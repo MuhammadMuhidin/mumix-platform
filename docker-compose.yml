@@ -62,6 +62,8 @@ services:
     build: ./services/order-service
     environment:
       PORT: "4002"
+      ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
+      ORDER_THEME_IDS: ${ORDER_THEME_IDS:-}
       DATABASE_URL: postgresql://${ORDER_DB_USER:?set ORDER_DB_USER}:${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}@order-db:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
     depends_on:
       order-db:
@@ -81,6 +83,11 @@ services:
     build: ./services/invitation-service
     environment:
       PORT: "4003"
+      REDIS_URL: redis://redis:6379
+      AUTH_SERVICE_URL: http://auth-service:4001
+      ORDER_SERVICE_URL: http://order-service:4002
+      ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
+      INVITATION_TRUST_PROXY: ${INVITATION_TRUST_PROXY:-}
       DATABASE_URL: postgresql://${INVITATION_DB_USER:?set INVITATION_DB_USER}:${INVITATION_DB_PASSWORD:?set INVITATION_DB_PASSWORD}@invitation-db:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
     depends_on:
       invitation-db:

@@ -7,6 +7,9 @@ export function createOrdersRepo(prisma: Pick<PrismaClient, 'order' | '$transact
     assign(customerId: string, themeId: string) {
       return prisma.order.create({ data: { customerId, themeId } });
     },
+    find(id: string) {
+      return prisma.order.findUnique({ where: { id } });
+    },
     pending() {
       return prisma.order.findMany({ where: { status: 'ASSIGNED' }, orderBy: newestFirst });
     },

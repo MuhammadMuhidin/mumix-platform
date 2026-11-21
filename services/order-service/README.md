@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | `POST /admin/orders` | Admin session | Creates an `ASSIGNED` order at version 1 from `{ customerId, themeId }`. |
 | `GET /admin/orders/pending` | Admin session | Lists `ASSIGNED` orders. Publication removes the order from this query automatically. |
+| `GET /internal/orders/:id/status` | Service bearer token | Reads the order status and version after a lost status update response. |
 | `PATCH /internal/orders/:id/status` | Service bearer token | Synchronizes `{ status, expectedVersion }`. Allowed transitions are `ASSIGNED → LIVE → EXPIRED`. A state or version conflict returns HTTP 409. |
 | `GET /orders` | Customer session | Lists all orders for the session's customer, newest first. |
 | `GET /orders/history` | Customer session | Lists the session customer's `EXPIRED` orders, most recently expired first. |

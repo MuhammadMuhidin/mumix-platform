@@ -22,6 +22,11 @@ export function createOrdersUseCases(
       if (!order) throw new ApiError(409, 'ORDER_CONFLICT', 'Order state or version does not match');
       return order;
     },
+    async readInternal(id: string) {
+      const order = await orders.find(id);
+      if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order was not found');
+      return order;
+    },
     pending: orders.pending,
     list: orders.list,
     history: orders.history,

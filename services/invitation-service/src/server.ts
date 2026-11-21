@@ -2,10 +2,18 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { z } from 'zod';
 import { createApp } from '@/app';
 import { PrismaClient } from '@/generated/prisma/client';
+import { createInvitationsRepo, createInvitationsUseCases, createOrderSync } from '@/modules/invitations';
+import { createInvitationRedis, createRedisClient } from '@/shared/redis';
+import { createAuthClient, createOrderClient } from '@/shared/service-client';
 
 const config = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4003),
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://redis:6379'),
+  AUTH_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://auth-service:4001'),
+  ORDER_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://order-service:4002'),
+  ORDER_STATUS_SYNC_TOKEN: z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/),
+  INVITATION_TRUST_PROXY: z.string().optional(),
 }).parse(process.env);
 
 const prisma = new PrismaClient({
@@ -15,11 +23,24 @@ const prisma = new PrismaClient({
     query_timeout: 1500,
   }),
 });
-const app = createApp(async () => {
-  await prisma.$queryRaw`SELECT 1`;
+const redis = createRedisClient(config.REDIS_URL);
+const orders = createOrderClient(config.ORDER_SERVICE_URL, config.ORDER_STATUS_SYNC_TOKEN);
+const orderSync = createOrderSync(prisma, orders, (error) => {
+  app.log.warn({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Order status sync will retry');
 });
+const app = createApp(async () => {
+  await prisma.invitation.count({ where: { id: '00000000-0000-0000-0000-000000000000' } });
+}, true, {
+  invitations: createInvitationsUseCases(createInvitationsRepo(prisma), orders, createInvitationRedis(redis), orderSync),
+  auth: createAuthClient(config.AUTH_SERVICE_URL),
+  trustProxy: config.INVITATION_TRUST_PROXY || undefined,
+});
+redis.on('error', (error: Error) => app.log.warn({ errorName: error.name }, 'Redis unavailable'));
 
+const stopSync = orderSync.start();
 app.addHook('onClose', async () => {
+  await stopSync();
+  redis.disconnect();
   await prisma.$disconnect();
 });
 
