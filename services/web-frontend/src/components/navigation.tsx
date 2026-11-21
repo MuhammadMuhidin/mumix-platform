@@ -17,7 +17,7 @@ export function Navigation({ area, current }: {
       </Link>
       {area ? (
         <nav className="actions" aria-label="Navigasi utama">
-          <Link href={area === 'admin' ? '/admin' : '/dashboard'}>{area === 'admin' ? 'Admin' : 'Pesanan Saya'}</Link>
+          {area === 'admin' && <Link href="/admin">Admin</Link>}
           <form action={logout}><button type="submit" className="quiet">Keluar</button></form>
         </nav>
       ) : <StoreNavigation current={current} />}

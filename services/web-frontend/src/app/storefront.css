@@ -172,7 +172,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   font-weight: 650;
 }
 .mumix-sidebar a:hover, .mumix-sidebar a:focus-visible { background: #e3f0e9; }
-.mumix-dashboard--customer .mumix-sidebar a { background: var(--accent); color: var(--button-text); }
+.mumix-sidebar a[aria-current="page"] { background: var(--accent); color: var(--button-text); }
 .mumix-dashboard-main {
   width: min(100%, 78rem);
   margin-inline: auto;
@@ -500,3 +500,20 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-theme-cover--puspa-jawa { background: linear-gradient(#faedc4ba, #faedc4d9), url('/storefront/puspa-jawa.webp') center / cover; color: #533016; }
 .mumix-theme-cover--ivory-studio { background: linear-gradient(#fff7e6ba, #fff7e6d9), url('/storefront/ivory-studio.webp') center / cover; color: #473830; }
 .mumix-theme-cover--azura { background: linear-gradient(#dceafdba, #dceafdd9), url('/storefront/azura.webp') center / cover; color: #1d3d64; }
+
+
+.mumix-summary-links {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin-top: 1.25rem;
+}
+.mumix-summary-links a {
+  display: block;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface);
+}
+.mumix-summary-links a:hover { border-color: var(--accent); background: #e3f0e9; }
+.mumix-order-list { margin-top: 1.25rem; }

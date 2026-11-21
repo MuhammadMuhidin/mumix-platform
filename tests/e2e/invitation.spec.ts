@@ -68,11 +68,13 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
 
   try {
     await login(admin, '/admin/login', adminEmail, adminPassword);
+    await admin.getByRole('link', { name: 'Data Pelanggan', exact: true }).click();
     await admin.getByLabel('Email pelanggan').fill(email);
     await admin.getByLabel('Kata sandi awal').fill(password);
     await admin.getByRole('button', { name: 'Buat Pelanggan' }).click();
     await expect(admin.getByText('Pelanggan dibuat.', { exact: true })).toBeVisible();
 
+    await admin.getByRole('link', { name: 'Penetapan Tema', exact: true }).click();
     const pending = admin.getByRole('region', { name: 'Menunggu publikasi' });
     const customerField = admin.getByLabel('Pelanggan', { exact: true });
     for (const theme of ['Botanical', 'Nocturne']) {
@@ -125,6 +127,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer.getByRole('button', { name: 'Publish' })).toHaveCount(0);
 
     await admin.bringToFront();
+    await admin.getByRole('link', { name: 'Pantau Undangan', exact: true }).click();
     await expect(pending.getByRole('listitem').filter({ hasText: email }).filter({ hasText: 'Botanical' })).toHaveCount(0);
     await expect(pending.getByRole('listitem').filter({ hasText: email }).filter({ hasText: 'Nocturne' })).toBeVisible();
     const monitor = admin.getByRole('region', { name: 'Pantau undangan' }).getByRole('listitem')
