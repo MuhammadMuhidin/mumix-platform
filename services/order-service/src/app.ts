@@ -1,8 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { registerHealthRoutes } from '@/modules/health';
+import { registerOrdersRoutes, type createOrdersUseCases } from '@/modules/orders';
+import type { createAuthClient } from '@/shared/auth-client';
+import { ApiError } from '@/shared/http';
 
-export function createApp(checkReadiness: () => Promise<void>, logger = true) {
+interface AppDependencies {
+  checkReadiness: () => Promise<void>;
+  orders: ReturnType<typeof createOrdersUseCases>;
+  auth: Pick<ReturnType<typeof createAuthClient>, 'authenticate'>;
+  internalToken?: string;
+}
+
+export function createApp({ checkReadiness, orders, auth, internalToken }: AppDependencies, logger = true) {
   const app = Fastify({
     logger: logger && {
       redact: [
@@ -17,7 +27,29 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true) {
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('x-request-id', request.id);
+    reply.header('cache-control', 'no-store');
   });
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ApiError) {
+      return reply.code(error.statusCode).send({
+        success: false, error: { code: error.code, message: error.message },
+      });
+    }
+    if (error instanceof Error && 'statusCode' in error
+      && typeof error.statusCode === 'number' && error.statusCode >= 400 && error.statusCode < 500) {
+      return reply.code(error.statusCode).send({
+        success: false, error: { code: 'INVALID_REQUEST', message: 'Request could not be processed' },
+      });
+    }
+    request.log.error({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Request failed');
+    return reply.code(500).send({
+      success: false, error: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
+    });
+  });
+  app.setNotFoundHandler((_request, reply) => reply.code(404).send({
+    success: false, error: { code: 'NOT_FOUND', message: 'Route not found' },
+  }));
   registerHealthRoutes(app, checkReadiness);
+  registerOrdersRoutes(app, orders, auth, internalToken);
   return app;
 }

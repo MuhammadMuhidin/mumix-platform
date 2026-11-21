@@ -1,9 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '@/app';
 
+function createHealthApp(checkReadiness: () => Promise<void>) {
+  return createApp({
+    checkReadiness,
+    orders: {
+      assign: vi.fn(), pending: vi.fn(), list: vi.fn(),
+      history: vi.fn(), monitoring: vi.fn(), transition: vi.fn(),
+    },
+    auth: { authenticate: vi.fn() },
+  }, false);
+}
+
 describe('GET /health', () => {
   it('reports readiness and echoes the request ID', async () => {
-    const app = createApp(async () => {}, false);
+    const app = createHealthApp(async () => {});
     try {
       const response = await app.inject({ url: '/health', headers: { 'x-request-id': 'health-test' } });
       expect(response.statusCode).toBe(200);
@@ -15,7 +26,7 @@ describe('GET /health', () => {
   });
 
   it('reports unavailable dependencies without exposing the underlying error', async () => {
-    const app = createApp(async () => { throw new Error('database offline'); }, false);
+    const app = createHealthApp(async () => { throw new Error('database offline'); });
     try {
       const response = await app.inject('/health');
       expect(response.statusCode).toBe(503);
@@ -30,7 +41,7 @@ describe('GET /health', () => {
 
   it('rejects unexpected query parameters before checking dependencies', async () => {
     const checkReadiness = vi.fn(async () => {});
-    const app = createApp(checkReadiness, false);
+    const app = createHealthApp(checkReadiness);
     try {
       const response = await app.inject('/health?unexpected=1');
       expect(response.statusCode).toBe(400);
