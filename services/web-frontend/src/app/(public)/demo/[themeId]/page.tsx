@@ -19,7 +19,7 @@ export default async function ThemeDemo({ params }: { params: Promise<{ themeId:
   return (
     <>
       <nav className="navigation mumix-navigation" aria-label="Navigasi demo">
-        <Link href="/#koleksi">← Kembali ke koleksi</Link>
+        <Link href="/collections">← Kembali ke koleksi</Link>
         <span>Demo {theme.name}</span>
       </nav>
       {theme.render({ content: example, slug: '', guestName: 'Tamu Undangan', children: null })}

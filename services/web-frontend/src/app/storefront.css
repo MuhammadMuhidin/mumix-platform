@@ -301,3 +301,202 @@ body:has(.mumix-page) { background: #fbf7f0; }
 }
 .mumix-customer-table summary { border-radius: .3rem; padding: .3rem; }
 .mumix-customer-table summary:hover { background: #e3f0e9; }
+
+.mumix-home-steps ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.4rem;
+  padding-inline-start: 1.35rem;
+}
+.mumix-home-steps li::marker { color: var(--accent); font-weight: 700; }
+.mumix-home-steps p { color: var(--muted); margin-top: .35rem; }
+
+.mumix-store-navigation .mumix-mobile-header, .mumix-bottom-nav { display: none; }
+.mumix-catalog-search { margin: 1.4rem 0 .8rem; }
+.mumix-catalog-search input {
+  padding: .8rem 1rem;
+  border-radius: .8rem;
+}
+.mumix-category-list {
+  display: flex;
+  gap: .45rem;
+  overflow-x: auto;
+  padding: .25rem .3rem .65rem;
+  margin-inline: -.3rem;
+}
+.mumix-category-list button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border-radius: .75rem;
+  border-color: var(--line);
+}
+.mumix-category-list button[aria-pressed="true"] {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.mumix-category-list small { margin-inline-start: .25rem; }
+.mumix-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.25rem), 1fr));
+  gap: clamp(.7rem, 2vw, 1.25rem);
+  margin-top: 1rem;
+}
+.mumix-catalog-grid .mumix-theme-card {
+  display: flex;
+  flex-direction: column;
+}
+.mumix-catalog-art {
+  --art-background: #183049;
+  --art-paper: #24445f;
+  --art-ink: #f4dbaf;
+  position: relative;
+  display: grid;
+  place-items: end center;
+  aspect-ratio: 1 / 1;
+  padding: .55rem;
+  background: linear-gradient(180deg, transparent, #0f161a58), var(--art-image, none) center / cover, var(--art-background);
+  color: var(--art-ink);
+  text-decoration: none;
+  overflow: hidden;
+}
+.mumix-art--botanical { --art-image: url('/storefront/wedding-flowers.webp'); --art-paper: #eef2dc; --art-ink: #203d30; }
+.mumix-art--velvet-rose { --art-image: url('/storefront/velvet-rose.webp'); --art-paper: #581d30; --art-ink: #ffe5bd; }
+.mumix-art--puspa-jawa { --art-image: url('/storefront/puspa-jawa.webp'); --art-paper: #f3e3c8; --art-ink: #533016; }
+.mumix-art--ivory-studio { --art-image: url('/storefront/ivory-studio.webp'); --art-paper: #fff7e6; --art-ink: #473830; }
+.mumix-art--azura { --art-image: url('/storefront/azura.webp'); --art-paper: #eaf1ff; --art-ink: #1d3d64; }
+.mumix-art-category {
+  position: absolute;
+  z-index: 1;
+  inset: .5rem auto auto .5rem;
+  color: white;
+  background: #102727e8;
+  padding: .2rem .5rem;
+  border-radius: 999px;
+  font-size: .7rem;
+}
+.mumix-art-screens {
+  width: 100%;
+  height: 79%;
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1fr;
+  align-items: end;
+  gap: 4%;
+  transition: transform 180ms ease;
+}
+.mumix-art-screens > span {
+  display: grid;
+  place-content: center;
+  height: 87%;
+  border: 1px solid currentColor;
+  border-radius: clamp(.2rem, 1.2vw, .65rem);
+  background: var(--art-paper);
+  box-shadow: 0 .3rem 1rem #10202045;
+  font: clamp(.5rem, 1.55vw, .9rem) Georgia, serif;
+  text-align: center;
+}
+.mumix-art-screens > span:nth-child(2) {
+  height: 100%;
+  border-width: 2px;
+  font-size: clamp(.63rem, 2vw, 1.2rem);
+  font-style: italic;
+}
+.mumix-catalog-art:hover .mumix-art-screens,
+.mumix-catalog-art:focus-visible .mumix-art-screens { transform: translateY(-.2rem); }
+.mumix-theme-code {
+  display: inline-block;
+  padding: .15rem .5rem;
+  border-radius: 1rem;
+  background: #e4f0ea;
+  color: var(--accent);
+  font-size: .72rem;
+  letter-spacing: .08em;
+  font-weight: 750;
+}
+.mumix-catalog-grid .mumix-card-details { flex: 1; display: flex; align-items: start; flex-direction: column; }
+.mumix-catalog-grid h2 { margin: .45rem 0; font-size: clamp(1.1rem, 3vw, 1.7rem); }
+.mumix-catalog-grid p { flex: 1; font-size: .88rem; }
+.mumix-catalog-grid button { width: 100%; min-height: 2.75rem; padding-inline: .35rem; }
+
+@media (max-width: 44rem) {
+  :root:has(.mumix-store-navigation) { scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  body:has(.mumix-store-navigation) { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+  .mumix-store-navigation {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    flex-wrap: nowrap;
+    align-items: center;
+    padding-block: .6rem;
+  }
+  .mumix-store-navigation .mumix-nav-desktop { display: none; }
+  .mumix-store-navigation .mumix-mobile-header { display: flex; flex-wrap: nowrap; gap: .15rem; }
+  .mumix-icon-button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+  }
+  .mumix-nav-icon { position: relative; display: inline-grid; }
+  .mumix-cart-badge {
+    position: absolute;
+    inset: -.35rem -.45rem auto auto;
+    display: grid;
+    place-items: center;
+    min-width: 1.05rem;
+    min-height: 1.05rem;
+    padding: 0 .15rem;
+    border: 1px solid white;
+    border-radius: 1rem;
+    background: #a92c36;
+    color: white;
+    font-size: .65rem;
+    font-weight: 750;
+    line-height: 1;
+  }
+  .mumix-bottom-nav {
+    position: fixed;
+    inset: auto .75rem calc(.6rem + env(safe-area-inset-bottom)) .75rem;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: .25rem;
+    background: #fffdf8f5;
+    backdrop-filter: blur(12px);
+    border: 1px solid #d5d8ce;
+    border-radius: 1.05rem;
+    box-shadow: 0 8px 28px #12333a26;
+  }
+  .mumix-bottom-nav a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .2rem;
+    padding: .48rem .15rem;
+    border-radius: .7rem;
+    color: var(--muted);
+    font-size: .72rem;
+  }
+  .mumix-store-navigation .mumix-icon-button[aria-current="page"] {
+    background: #e3f0e9;
+    border-radius: .7rem;
+    text-decoration: none;
+  }
+  .mumix-bottom-nav a[aria-current="page"] {
+    color: var(--accent);
+    background: #e3f0e9;
+    text-decoration: none;
+  }
+  .mumix-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mumix-catalog-grid .mumix-card-details { padding: .65rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-art-screens { transition: none; }
+}
+.mumix-theme-cover--velvet-rose { background: linear-gradient(#391020bb, #391020c9), url('/storefront/velvet-rose.webp') center / cover; color: #ffe5bd; }
+.mumix-theme-cover--puspa-jawa { background: linear-gradient(#faedc4ba, #faedc4d9), url('/storefront/puspa-jawa.webp') center / cover; color: #533016; }
+.mumix-theme-cover--ivory-studio { background: linear-gradient(#fff7e6ba, #fff7e6d9), url('/storefront/ivory-studio.webp') center / cover; color: #473830; }
+.mumix-theme-cover--azura { background: linear-gradient(#dceafdba, #dceafdd9), url('/storefront/azura.webp') center / cover; color: #1d3d64; }

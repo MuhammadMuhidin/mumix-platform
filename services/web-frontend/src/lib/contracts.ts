@@ -9,7 +9,7 @@ export const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 export const password = z.string().min(12).max(128);
 export const slugSyntax = z.string().min(3).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const reserved = new Set([
-  'admin', 'login', 'register', 'dashboard', 'cart', 'checkout', 'template', 'demo', 'api', 'assets', 'static',
+  'admin', 'login', 'register', 'dashboard', 'cart', 'checkout', 'template', 'collections', 'demo', 'api', 'assets', 'static',
   '_next', 'health', 'expired', '404', '500', 'robots.txt', 'sitemap.xml',
 ]);
 export const slug = slugSyntax.refine((value) => !reserved.has(value), 'Alamat ini dicadangkan.');

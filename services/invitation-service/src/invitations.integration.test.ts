@@ -149,7 +149,7 @@ describe('invitation lifecycle', () => {
     expect((await app.inject(options)).statusCode).toBe(401);
     expect((await app.inject({ ...options, headers: adminHeaders })).statusCode).toBe(403);
     expect((await app.inject({ ...options, headers: otherHeaders })).statusCode).toBe(404);
-    for (const reserved of ['admin', '404', 'robots.txt']) {
+    for (const reserved of ['admin', 'collections', '404', 'robots.txt']) {
       expect((await save(0, reserved)).json()).toMatchObject({ error: { code: 'RESERVED_SLUG' } });
     }
     expect((await save(0, 'Ani--Budi')).json()).toMatchObject({ error: { code: 'INVALID_SLUG' } });

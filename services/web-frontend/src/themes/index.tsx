@@ -1,25 +1,24 @@
+import type { ReactNode } from 'react';
+import { themeCatalog } from './catalog';
 import { themeContent } from './contract';
 import { Invitation, type InvitationProps } from './invitation';
 
-const themes = {
-  botanical: {
-    id: 'botanical',
-    name: 'Botanical',
-    description: 'Hijau lembut dan tipografi klasik untuk suasana taman.',
-    schema: themeContent,
-    render: (props: InvitationProps) => <Invitation {...props} variant="botanical" />,
-  },
-  nocturne: {
-    id: 'nocturne',
-    name: 'Nocturne',
-    description: 'Biru tengah malam dan aksen emas untuk resepsi yang intim.',
-    schema: themeContent,
-    render: (props: InvitationProps) => <Invitation {...props} variant="nocturne" />,
-  },
-} as const;
+export { themeCatalog };
 
-export const themeCatalog = Object.values(themes).map(({ id, name, description }) => ({ id, name, description }));
+const themes = new Map<string, CatalogThemeDefinition>(themeCatalog.map((theme) => [
+  theme.id,
+  {
+    ...theme,
+    schema: themeContent,
+    render: (props) => <Invitation {...props} variant={theme.id} />,
+  },
+]));
+
+type CatalogThemeDefinition = (typeof themeCatalog)[number] & {
+  schema: typeof themeContent;
+  render: (props: InvitationProps) => ReactNode;
+};
 
 export function getTheme(id: string) {
-  return Object.hasOwn(themes, id) ? themes[id as keyof typeof themes] : undefined;
+  return themes.get(id);
 }

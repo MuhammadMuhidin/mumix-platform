@@ -11,6 +11,9 @@ async function login(page: Page, url: string, email: string, password: string) {
 
 test('checkout WhatsApp uses only active themes from the browser cart', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Koleksi undangan' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Pilih desain' }).click();
+  await expect(page).toHaveURL(/\/collections$/);
   await expect(page.getByRole('heading', { name: 'Koleksi undangan' })).toBeVisible();
   await page.evaluate(() => localStorage.setItem('temu-janji-cart', JSON.stringify(['pensiun'])));
   await page.reload();
@@ -26,6 +29,28 @@ test('checkout WhatsApp uses only active themes from the browser cart', async ({
   expect(message).not.toMatch(/Nocturne|pensiun/);
   await page.reload();
   await expect(checkout).toBeVisible();
+});
+
+test('mobile navigation and collection filters use the shared cart', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const bottom = page.getByRole('navigation', { name: 'Navigasi bawah' });
+  await expect(bottom.getByRole('link')).toHaveText(['Beranda', 'Koleksi', 'Masuk']);
+  await expect(page.getByRole('button', { name: 'Menu lainnya' })).toHaveCount(0);
+  await bottom.getByRole('link', { name: 'Koleksi' }).click();
+  await expect(page.getByRole('article')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Adat Nusantara 1' }).click();
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Pilih Puspa Jawa' }).click();
+  await page.getByRole('searchbox', { name: 'Cari desain undangan' }).fill('azura');
+  await expect(page.getByText('Tidak ada desain yang cocok.')).toBeVisible();
+  await page.getByRole('button', { name: 'Semua 1' }).click();
+  await page.getByRole('link', { name: 'Lihat demo Azura' }).click();
+  await expect(page.getByRole('heading', { name: 'Laras & Bima' })).toBeVisible();
+  await page.getByRole('link', { name: 'Kembali ke koleksi' }).click();
+  await page.getByRole('link', { name: 'Keranjang (1)' }).click();
+  await page.getByRole('button', { name: 'Hapus Puspa Jawa' }).click();
+  await expect(page.getByRole('link', { name: 'Keranjang', exact: true })).toBeVisible();
 });
 
 test('Admin assigns two orders, customer publishes, guests respond, and Admin expires', async ({ page: admin, browser, baseURL }) => {

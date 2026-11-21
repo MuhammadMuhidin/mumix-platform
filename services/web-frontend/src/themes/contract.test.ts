@@ -12,7 +12,9 @@ const draft = {
 
 describe('code-locked themes', () => {
   it('uses the same contract for every catalog theme and rejects unknown IDs', () => {
-    expect(themeCatalog.length).toBeGreaterThanOrEqual(2);
+    expect(themeCatalog.map(({ id }) => id)).toEqual([
+      'botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura',
+    ]);
     for (const { id } of themeCatalog) expect(getTheme(id)?.schema).toBe(themeContent);
     expect(getTheme('retired')).toBeUndefined();
     expect(getTheme('constructor')).toBeUndefined();

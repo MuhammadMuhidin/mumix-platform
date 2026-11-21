@@ -19,7 +19,7 @@ export default async function Dashboard() {
       {orders.length === 0 ? (
         <section className="panel">
           <h2>Belum ada pesanan</h2>
-          <Link className="button" href="/#koleksi">Lihat koleksi undangan</Link>
+          <Link className="button" href="/collections">Lihat koleksi undangan</Link>
         </section>
       ) : (
         <ul className="mumix-orders">
