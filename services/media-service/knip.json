@@ -1,5 +1,5 @@
 {
-  "entry": ["src/server.ts"],
+  "entry": ["src/server.ts", "src/worker/server.ts"],
   "project": ["src/**/*.ts", "prisma/**/*.prisma"],
-  "ignoreDependencies": ["@prisma/client"]
+  "ignore": ["src/generated/prisma/**"]
 }
