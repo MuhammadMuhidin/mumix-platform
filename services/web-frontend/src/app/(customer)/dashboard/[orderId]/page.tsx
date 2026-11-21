@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationEditor } from '@/components/invitation-editor';
 import { MediaUpload } from '@/components/media-upload';
-import { Navigation } from '@/components/navigation';
+import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { id } from '@/lib/contracts';
 import { listOrders, loadAssets, loadInvitation, loadResponses } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
@@ -29,47 +29,44 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   const content = draftContent.safeParse(invitation?.content);
 
   return (
-    <>
-      <Navigation area="customer" />
-      <main className="shell">
-        <Link href="/dashboard">Kembali ke pesanan</Link>
-        <div className="section-heading"><h1>{theme?.name ?? order.themeId}</h1><span className="status">{status}</span></div>
-        {status === 'LIVE' && invitation && <a href={`/${invitation.slug}`}>Buka Undangan LIVE</a>}
-        {query.tersimpan === 'live' && status === 'LIVE' && <p role="status">Undangan sudah LIVE.</p>}
-        {query.tersimpan === '1' && <p role="status">Undangan tersimpan.</p>}
-        {status === 'EXPIRED' ? <p>Undangan sudah kedaluwarsa. Riwayat respons masih tersedia.</p> : (
-          <div className="workspace-grid">
-            <section className="panel">
-              <h2>Detail Undangan</h2>
-              {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
-                initialSlug={invitation?.slug ?? ''} current={content.data} locked={status === 'LIVE'}
-                version={invitation?.version ?? 0} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
-            </section>
-            {status === 'ASSIGNED' && theme && <MediaUpload orderId={order.id} orderVersion={order.version} assets={assets} />}
-          </div>
-        )}
-        <section className="workspace-grid">
-          <article className="panel">
-            <h2>Ucapan Tamu</h2>
-            {responsePage?.wishes.length ? (
-              <ul className="records">{responsePage.wishes.map(({ id, name, message }) =>
-                <li key={id}><strong>{name}</strong><p>{message}</p></li>)}</ul>
-            ) : <p>Belum ada ucapan di halaman ini.</p>}
-          </article>
-          <article className="panel">
-            <h2>RSVP Tamu</h2>
-            {responsePage?.rsvps.length ? (
-              <ul className="records">{responsePage.rsvps.map(({ id, name, attendance, guestCount }) =>
-                <li key={id}><strong>{name}</strong><p>{attendance === 'HADIR' ? `Hadir · ${guestCount} tamu` : 'Tidak hadir'}</p></li>)}</ul>
-            ) : <p>Belum ada RSVP di halaman ini.</p>}
-          </article>
-        </section>
-        <div className="actions">
-          {page > 0 && <Link href={`?halaman=${page - 1}`}>Sebelumnya</Link>}
-          {responsePage && Math.max(responsePage.wishes.length, responsePage.rsvps.length) === pageSize
-            && <Link href={`?halaman=${page + 1}`}>Berikutnya</Link>}
+    <DashboardLayout area="customer">
+      <Link href="/dashboard">Kembali ke pesanan</Link>
+      <div className="section-heading"><h1>{theme?.name ?? order.themeId}</h1><InvitationStatus status={status} /></div>
+      {status === 'LIVE' && invitation && <a href={`/${invitation.slug}`}>Buka Undangan LIVE</a>}
+      {query.tersimpan === 'live' && status === 'LIVE' && <p role="status">Undangan sudah LIVE.</p>}
+      {query.tersimpan === '1' && <p role="status">Undangan tersimpan.</p>}
+      {status === 'EXPIRED' ? <p>Undangan sudah kedaluwarsa. Riwayat respons masih tersedia.</p> : (
+        <div className="workspace-grid">
+          <section className="panel" id="detail-undangan">
+            <h2>Detail Undangan</h2>
+            {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
+              initialSlug={invitation?.slug ?? ''} current={content.data} locked={status === 'LIVE'}
+              version={invitation?.version ?? 0} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
+          </section>
+          {status === 'ASSIGNED' && theme && <MediaUpload orderId={order.id} orderVersion={order.version} assets={assets} />}
         </div>
-      </main>
-    </>
+      )}
+      <section className="workspace-grid">
+        <article className="panel" id="ucapan-tamu">
+          <h2>Ucapan Tamu</h2>
+          {responsePage?.wishes.length ? (
+            <ul className="records">{responsePage.wishes.map(({ id, name, message }) =>
+              <li key={id}><strong>{name}</strong><p>{message}</p></li>)}</ul>
+          ) : <p>Belum ada ucapan di halaman ini.</p>}
+        </article>
+        <article className="panel" id="rsvp-tamu">
+          <h2>RSVP Tamu</h2>
+          {responsePage?.rsvps.length ? (
+            <ul className="records">{responsePage.rsvps.map(({ id, name, attendance, guestCount }) =>
+              <li key={id}><strong>{name}</strong><p>{attendance === 'HADIR' ? `Hadir · ${guestCount} tamu` : 'Tidak hadir'}</p></li>)}</ul>
+          ) : <p>Belum ada RSVP di halaman ini.</p>}
+        </article>
+      </section>
+      <div className="actions">
+        {page > 0 && <Link href={`?halaman=${page - 1}`}>Sebelumnya</Link>}
+        {responsePage && Math.max(responsePage.wishes.length, responsePage.rsvps.length) === pageSize
+          && <Link href={`?halaman=${page + 1}`}>Berikutnya</Link>}
+      </div>
+    </DashboardLayout>
   );
 }

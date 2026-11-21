@@ -11,7 +11,7 @@ async function login(page: Page, url: string, email: string, password: string) {
 
 test('checkout WhatsApp uses only active themes from the browser cart', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Koleksi tema' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Koleksi undangan' })).toBeVisible();
   await page.evaluate(() => localStorage.setItem('temu-janji-cart', JSON.stringify(['pensiun'])));
   await page.reload();
   await page.getByRole('button', { name: 'Pilih Botanical' }).click();
@@ -48,7 +48,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await admin.getByRole('button', { name: 'Buat Pelanggan' }).click();
     await expect(admin.getByText('Pelanggan dibuat.', { exact: true })).toBeVisible();
 
-    const pending = admin.getByRole('region', { name: 'Assignment Menunggu' });
+    const pending = admin.getByRole('region', { name: 'Menunggu publikasi' });
     const customerField = admin.getByLabel('Pelanggan', { exact: true });
     for (const theme of ['Botanical', 'Nocturne']) {
       await customerField.selectOption({ label: email });
@@ -64,7 +64,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     const assigned = customer.getByRole('listitem').filter({ hasText: 'Botanical' });
     await assigned.getByRole('link', { name: 'Buka Undangan' }).click();
     await expect(customer).toHaveURL(/\/dashboard\/[a-f0-9-]{36}$/);
-    await expect(customer.getByText('ASSIGNED', { exact: true })).toBeVisible();
+    await expect(customer.getByText('Draf', { exact: true })).toBeVisible();
     const editorUrl = customer.url();
 
     const file = customer.getByLabel('Berkas foto atau video');
@@ -89,8 +89,12 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await guest.goto(`/${slug}`);
     await expect(guest.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible();
 
-    customer.once('dialog', (dialog) => dialog.accept());
     await customer.getByRole('button', { name: 'Publish', exact: true }).click();
+    const publish = customer.getByRole('dialog', { name: 'Konfirmasi tindakan' });
+    await publish.getByRole('button', { name: 'Batal' }).click();
+    await expect(publish).toBeHidden();
+    await customer.getByRole('button', { name: 'Publish', exact: true }).click();
+    await publish.getByRole('button', { name: 'Publikasikan' }).click();
     await expect(customer.getByText('Undangan sudah LIVE.', { exact: true })).toBeVisible();
     await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveAttribute('readonly', '');
     await expect(customer.getByRole('button', { name: 'Publish' })).toHaveCount(0);
@@ -98,9 +102,9 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await admin.bringToFront();
     await expect(pending.getByRole('listitem').filter({ hasText: email }).filter({ hasText: 'Botanical' })).toHaveCount(0);
     await expect(pending.getByRole('listitem').filter({ hasText: email }).filter({ hasText: 'Nocturne' })).toBeVisible();
-    const monitor = admin.getByRole('region', { name: 'Monitoring Undangan' }).getByRole('listitem')
+    const monitor = admin.getByRole('region', { name: 'Pantau undangan' }).getByRole('listitem')
       .filter({ hasText: email }).filter({ hasText: 'Botanical' });
-    await expect(monitor.getByText('LIVE', { exact: true })).toBeVisible();
+    await expect(monitor.getByText('Tayang', { exact: true })).toBeVisible();
 
     await guest.goto(`/${slug}`);
     await expect(guest.getByText('Tamu Undangan', { exact: true })).toBeVisible();
@@ -122,9 +126,9 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer.getByText('Selamat berbahagia!', { exact: true })).toBeVisible();
     await expect(customer.getByText('Hadir · 2 tamu', { exact: true })).toBeVisible();
 
-    admin.once('dialog', (dialog) => dialog.accept());
     await monitor.getByRole('button', { name: 'Manual Expire' }).click();
-    await expect(monitor.getByText('EXPIRED', { exact: true })).toBeVisible();
+    await admin.getByRole('dialog', { name: 'Konfirmasi tindakan' }).getByRole('button', { name: 'Manual Expire' }).click();
+    await expect(monitor.getByText('Kedaluwarsa', { exact: true })).toBeVisible();
     await expect(monitor.getByRole('button', { name: 'Manual Expire' })).toHaveCount(0);
     const expired = await guest.goto(`/${slug}?to=Kak+Nara`);
     expect(expired?.status()).toBe(410);
@@ -132,7 +136,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest.getByRole('button', { name: /Kirim Ucapan|Kirim RSVP/ })).toHaveCount(0);
     expect((await guest.request.get(gallery ?? '')).status()).toBe(410);
     await customer.goto(editorUrl);
-    await expect(customer.getByText('EXPIRED', { exact: true })).toBeVisible();
+    await expect(customer.getByText('Kedaluwarsa', { exact: true })).toBeVisible();
     await expect(customer.getByRole('button', { name: /Simpan|Publish|Unggah Media/ })).toHaveCount(0);
     await expect(customer.getByText('Hadir · 2 tamu', { exact: true })).toBeVisible();
   } finally {

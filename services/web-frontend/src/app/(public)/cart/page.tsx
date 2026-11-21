@@ -1,17 +1,17 @@
 import { connection } from 'next/server';
 import { Cart } from '@/components/cart';
 import { Navigation } from '@/components/navigation';
+import { storeContact } from '@/lib/store-contact';
 import { themeCatalog } from '@/themes';
 
 export default async function CartPage() {
   await connection();
-  const phone = process.env.ADMIN_WA;
   return (
     <>
-      <Navigation />
-      <main className="shell narrow">
+      <Navigation current="cart" />
+      <main className="mumix-page mumix-cart shell">
         <h1>Keranjang</h1>
-        <Cart themes={themeCatalog} phone={phone && /^[1-9]\d{6,14}$/.test(phone) ? phone : undefined} />
+        <Cart themes={themeCatalog} contact={storeContact()} />
       </main>
     </>
   );

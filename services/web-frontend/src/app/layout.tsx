@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import './globals.css';
+import './storefront.css';
 import '@/themes/invitation.css';
 
 export const metadata: Metadata = {
-  title: 'Temu Janji · Undangan Pernikahan',
+  title: 'Mumix Store · Undangan Pernikahan',
   description: 'Katalog tema dan undangan pernikahan digital.',
 };
 

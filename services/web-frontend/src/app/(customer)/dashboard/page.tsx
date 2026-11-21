@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { Navigation } from '@/components/navigation';
+import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
+import { ThemePreview } from '@/components/theme-preview';
 import { listOrders } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
@@ -7,24 +8,48 @@ import { getTheme } from '@/themes';
 export default async function Dashboard() {
   const session = await requireSession('CUSTOMER');
   const orders = await listOrders(session);
+
   return (
-    <>
-      <Navigation area="customer" />
-      <main className="shell">
+    <DashboardLayout area="customer">
+      <header className="mumix-dashboard-heading">
         <h1>Pesanan Saya</h1>
-        <p>{session.user.email}</p>
-        {orders.length === 0 ? <p>Belum ada pesanan.</p> : (
-          <ul className="records">
-            {orders.map((order) => (
-              <li key={order.id}>
-                <div><strong>{getTheme(order.themeId)?.name ?? order.themeId}</strong><p className="identifier">{order.id}</p></div>
-                <span className="status">{order.status}</span>
-                <Link href={`/dashboard/${order.id}`}>{order.status === 'EXPIRED' ? 'Lihat Riwayat' : 'Buka Undangan'}</Link>
+        <p>Kelola undangan pernikahanmu.</p>
+        <p className="identifier">{session.user.email}</p>
+      </header>
+      {orders.length === 0 ? (
+        <section className="panel">
+          <h2>Belum ada pesanan</h2>
+          <Link className="button" href="/#koleksi">Lihat koleksi undangan</Link>
+        </section>
+      ) : (
+        <ul className="mumix-orders">
+          {orders.map(({ id, themeId, status }) => {
+            const href = `/dashboard/${id}`;
+            return (
+              <li key={id} className="mumix-order">
+                <ThemePreview id={themeId} />
+                <div className="mumix-order-body">
+                  <div className="mumix-order-header">
+                    <div>
+                      <h2>{getTheme(themeId)?.name ?? themeId}</h2>
+                      <InvitationStatus status={status} />
+                    </div>
+                    <Link className="button" href={href}>
+                      {status === 'EXPIRED' ? 'Lihat Riwayat' : 'Buka Undangan'} <span aria-hidden="true">→</span>
+                    </Link>
+                  </div>
+                  <div className="actions mumix-order-links">
+                    {status !== 'EXPIRED' && <Link href={`${href}#detail-undangan`}>Detail undangan</Link>}
+                    <Link href={`${href}#rsvp-tamu`}>RSVP tamu</Link>
+                    <Link href={`${href}#ucapan-tamu`}>Ucapan tamu</Link>
+                  </div>
+                  <p className="identifier">ID pesanan {id}</p>
+                </div>
               </li>
-            ))}
-          </ul>
-        )}
-      </main>
-    </>
+            );
+          })}
+        </ul>
+      )}
+    </DashboardLayout>
   );
 }

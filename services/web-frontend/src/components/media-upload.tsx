@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
 import { z } from 'zod';
+import { ConfirmationDialog, useConfirmation } from './confirmation-dialog';
 
 const uploadError = z.object({ error: z.object({ message: z.string() }) });
 
@@ -13,9 +14,10 @@ export function MediaUpload({ orderId, orderVersion, assets }: {
 }) {
   const [status, setStatus] = useState({ pending: false, error: '', success: '' });
   const router = useRouter();
+  const { open, dialogProps } = useConfirmation();
   const running = useRef(false);
 
-  async function upload(event: FormEvent<HTMLFormElement>) {
+  function handleUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (running.current) return;
     const form = event.currentTarget;
@@ -23,7 +25,14 @@ export function MediaUpload({ orderId, orderVersion, assets }: {
     const file = data.get('file');
     const replaces = data.get('replacesId');
     if (!(file instanceof File) || !file.size) return;
-    if (replaces && !window.confirm('Ganti media yang sudah terunggah?')) return;
+    if (typeof replaces === 'string' && replaces) {
+      open(() => { void upload(form, file, replaces); });
+    } else {
+      void upload(form, file);
+    }
+  }
+
+  async function upload(form: HTMLFormElement, file: File, replaces?: string) {
     running.current = true;
     setStatus({ pending: true, error: '', success: '' });
     try {
@@ -32,7 +41,7 @@ export function MediaUpload({ orderId, orderVersion, assets }: {
         headers: {
           'content-type': file.type || 'application/octet-stream',
           'x-order-version': String(orderVersion),
-          ...(typeof replaces === 'string' && replaces ? { 'x-replaces-id': replaces } : {}),
+          ...(replaces ? { 'x-replaces-id': replaces } : {}),
         },
       });
       if (!response.ok) {
@@ -56,7 +65,7 @@ export function MediaUpload({ orderId, orderVersion, assets }: {
       <h2>Media</h2>
       <p>{photos}/10 foto · {videos}/1 video</p>
       <p>JPG, PNG, atau WebP hingga 5 MiB per foto. MP4 hingga 50 MiB.</p>
-      <form onSubmit={upload}>
+      <form onSubmit={handleUpload} aria-busy={status.pending}>
         <fieldset disabled={status.pending}>
           <label>Berkas foto atau video<input name="file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4" required /></label>
           {assets.length > 0 && <label>Ganti media<select name="replacesId" defaultValue="">
@@ -66,6 +75,7 @@ export function MediaUpload({ orderId, orderVersion, assets }: {
           <button type="submit">{status.pending ? 'Mengunggah…' : 'Unggah Media'}</button>
         </fieldset>
       </form>
+      <ConfirmationDialog {...dialogProps} label="Ganti media" message="Ganti media yang sudah terunggah?" />
       {status.error && <p className="error-text" role="alert">{status.error}</p>}
       {status.success && <p className="success-text" role="status">{status.success}</p>}
     </section>
