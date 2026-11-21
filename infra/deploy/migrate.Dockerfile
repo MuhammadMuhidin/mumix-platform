@@ -9,4 +9,5 @@ COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY prisma.config.ts ./
 COPY prisma ./prisma
+RUN pnpm exec prisma generate
 ENTRYPOINT ["pnpm", "exec", "prisma", "migrate", "deploy"]

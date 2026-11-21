@@ -29,6 +29,7 @@ x-node-service: &node-service
 services:
   web-frontend:
     <<: *node-service
+    container_name: web-frontend
     build: ./services/web-frontend
     networks: [internal, proxy]
     environment:
@@ -43,6 +44,7 @@ services:
 
   auth-service:
     <<: *node-service
+    container_name: auth-service
     build: ./services/auth-service
     environment:
       PORT: "4001"
@@ -53,6 +55,7 @@ services:
 
   auth-db:
     <<: *postgres
+    container_name: auth-db
     environment:
       POSTGRES_USER: ${AUTH_DB_USER:?set AUTH_DB_USER}
       POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD}
@@ -62,6 +65,7 @@ services:
 
   order-service:
     <<: *node-service
+    container_name: order-service
     build: ./services/order-service
     environment:
       PORT: "4002"
@@ -74,6 +78,7 @@ services:
 
   order-db:
     <<: *postgres
+    container_name: order-db
     environment:
       POSTGRES_USER: ${ORDER_DB_USER:?set ORDER_DB_USER}
       POSTGRES_PASSWORD: ${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}
@@ -83,6 +88,7 @@ services:
 
   invitation-service:
     <<: *node-service
+    container_name: invitation-service
     build: ./services/invitation-service
     environment:
       PORT: "4003"
@@ -99,6 +105,7 @@ services:
 
   invitation-db:
     <<: *postgres
+    container_name: invitation-db
     environment:
       POSTGRES_USER: ${INVITATION_DB_USER:?set INVITATION_DB_USER}
       POSTGRES_PASSWORD: ${INVITATION_DB_PASSWORD:?set INVITATION_DB_PASSWORD}
@@ -108,6 +115,7 @@ services:
 
   media-service:
     <<: *node-service
+    container_name: media-service
     build: ./services/media-service
     environment:
       <<: &media-env
@@ -130,6 +138,7 @@ services:
 
   media-worker:
     <<: *node-service
+    container_name: media-worker
     build: ./services/media-service
     command: [node, dist/worker/server.js]
     environment:
@@ -139,6 +148,7 @@ services:
 
   media-db:
     <<: *postgres
+    container_name: media-db
     environment:
       POSTGRES_USER: ${MEDIA_DB_USER:?set MEDIA_DB_USER}
       POSTGRES_PASSWORD: ${MEDIA_DB_PASSWORD:?set MEDIA_DB_PASSWORD}
@@ -148,6 +158,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    container_name: redis
     command: [redis-server, --appendonly, "yes", --maxmemory-policy, noeviction]
     restart: unless-stopped
     stop_grace_period: 30s
@@ -162,6 +173,7 @@ services:
 
   minio:
     build: ./infra/minio
+    container_name: minio
     command: [server, /data, --console-address, ":9001"]
     restart: unless-stopped
     stop_grace_period: 30s
