@@ -1,25 +1,31 @@
-import { PrismaPg } from '@prisma/adapter-pg';
 import { z } from 'zod';
 import { createApp } from '@/app';
-import { PrismaClient } from '@/generated/prisma/client';
+import { createAuthRepo, createAuthUseCases, createSessionStore } from '@/modules/auth';
+import { createUsersRepo, createUsersUseCases } from '@/modules/users';
+import { createPrisma } from '@/shared/prisma';
+import { createRedis } from '@/shared/redis';
 
 const config = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4001),
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://redis:6379'),
+  SESSION_TTL_SECONDS: z.coerce.number().int().min(1).max(604800).default(86400),
 }).parse(process.env);
 
-const prisma = new PrismaClient({
-  adapter: new PrismaPg({
-    connectionString: config.DATABASE_URL,
-    connectionTimeoutMillis: 1000,
-    query_timeout: 1500,
-  }),
-});
-const app = createApp(async () => {
-  await prisma.$queryRaw`SELECT 1`;
+const prisma = createPrisma(config.DATABASE_URL);
+const redis = createRedis(config.REDIS_URL);
+const app = createApp({
+  async checkReadiness() {
+    await Promise.all([prisma.$queryRaw`SELECT 1`, redis.ping()]);
+  },
+  auth: createAuthUseCases(createAuthRepo(prisma), createSessionStore(redis, config.SESSION_TTL_SECONDS)),
+  users: createUsersUseCases(createUsersRepo(prisma)),
 });
 
+redis.on('error', () => app.log.warn('Redis connection error'));
+
 app.addHook('onClose', async () => {
+  redis.disconnect();
   await prisma.$disconnect();
 });
 
