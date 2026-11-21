@@ -37,6 +37,9 @@ services:
       ORDER_SERVICE_URL: http://order-service:4002
       INVITATION_SERVICE_URL: http://invitation-service:4003
       MEDIA_SERVICE_URL: http://media-service:4004
+      MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
+      ADMIN_WA: ${ADMIN_WA:-}
+      TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
 
   auth-service:
     <<: *node-service
@@ -63,7 +66,7 @@ services:
     environment:
       PORT: "4002"
       ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
-      ORDER_THEME_IDS: ${ORDER_THEME_IDS:-}
+      ORDER_THEME_IDS: ${ORDER_THEME_IDS:-botanical,nocturne}
       DATABASE_URL: postgresql://${ORDER_DB_USER:?set ORDER_DB_USER}:${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}@order-db:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
     depends_on:
       order-db:
@@ -87,6 +90,7 @@ services:
       AUTH_SERVICE_URL: http://auth-service:4001
       ORDER_SERVICE_URL: http://order-service:4002
       ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
+      MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       INVITATION_TRUST_PROXY: ${INVITATION_TRUST_PROXY:-}
       DATABASE_URL: postgresql://${INVITATION_DB_USER:?set INVITATION_DB_USER}:${INVITATION_DB_PASSWORD:?set INVITATION_DB_PASSWORD}@invitation-db:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
     depends_on:
@@ -113,6 +117,7 @@ services:
         MINIO_BUCKET: wedding-media
         MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
         MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       PORT: "4004"
       ORDER_SERVICE_URL: http://order-service:4002
     depends_on: &media-dependencies

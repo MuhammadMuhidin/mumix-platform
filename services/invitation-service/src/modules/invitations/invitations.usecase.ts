@@ -109,6 +109,15 @@ export function createInvitationsUseCases(
   }
 
   return {
+    async publicMediaOrder(slug: string) {
+      const record = await repo.findPublicVersion(slug);
+      requireLive(record);
+      return { orderId: record.orderId };
+    },
+    async monitor(orderId: string) {
+      const { slug, status, version } = await invitationForOrder(orderId);
+      return { slug, status, version };
+    },
     async read(access: CustomerAccess) {
       await ownedOrder(access);
       return invitationData(await invitationForOrder(access.orderId));

@@ -10,7 +10,9 @@ const { config, prisma, storage, repo, jobs: createJobs, check } = createRuntime
 const app = createApp(check);
 const jobs = createJobs(app);
 
-registerMediaRoutes(app, createMediaUseCases(repo, storage, createOrderGuard(orderUrl), validateUpload), jobs.enqueue);
+const deliveryToken = z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional()
+  .parse(process.env.MEDIA_DELIVERY_TOKEN || undefined);
+registerMediaRoutes(app, createMediaUseCases(repo, storage, createOrderGuard(orderUrl), validateUpload), jobs.enqueue, deliveryToken);
 
 app.addHook('onClose', async () => {
   storage.close();

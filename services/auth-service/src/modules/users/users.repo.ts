@@ -6,6 +6,11 @@ const userFields = {
 
 export function createUsersRepo(prisma: PrismaClient) {
   return {
+    listCustomers() {
+      return prisma.user.findMany({
+        where: { role: 'CUSTOMER' }, orderBy: { email: 'asc' }, select: userFields,
+      });
+    },
     async createCustomer(email: string, passwordHash: string) {
       try {
         return await prisma.user.create({
@@ -19,9 +24,9 @@ export function createUsersRepo(prisma: PrismaClient) {
         throw error;
       }
     },
-    async updateCustomer(id: string, expectedVersion: number, change: { deletedAt: Date } | { passwordHash: string }) {
+    async updateCustomer(id: string, expectedVersion: number, change: { deletedAt: Date | null } | { passwordHash: string }) {
       return prisma.user.updateManyAndReturn({
-        where: { id, role: 'CUSTOMER', deletedAt: null, version: expectedVersion },
+        where: { id, role: 'CUSTOMER', deletedAt: 'deletedAt' in change && change.deletedAt === null ? { not: null } : null, version: expectedVersion },
         data: { ...change, version: { increment: 1 } },
         select: userFields,
       });

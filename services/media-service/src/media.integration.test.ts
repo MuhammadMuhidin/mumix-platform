@@ -31,6 +31,7 @@ function get(key: string, contentType: string, size: number) {
   return object.bytes;
 }
 const store: ObjectStore = {
+  presignDownload: vi.fn(async () => ({ url: 'http://minio.test/download' })),
   async presign(key, contentType, size) {
     return {
       url: `http://minio:9000/media/${key}`, expiresInSeconds: 900,

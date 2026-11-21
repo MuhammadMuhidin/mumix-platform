@@ -36,7 +36,7 @@ export function createInvitationsRepo(prisma: PrismaClient) {
     findByOrder: (orderId: string) => prisma.invitation.findUnique({ where: { orderId } }),
     findBySlug: (slug: string) => prisma.invitation.findUnique({ where: { slug } }),
     findPublicVersion: (slug: string) => prisma.invitation.findUnique({
-      where: { slug }, select: { status: true, version: true },
+      where: { slug }, select: { orderId: true, status: true, version: true },
     }),
     async create(data: Prisma.InvitationCreateManyInput) {
       const [created] = await prisma.invitation.createManyAndReturn({ data, skipDuplicates: true });

@@ -14,6 +14,6 @@ Customer and Admin requests use the bearer session issued by auth-service. The s
 
 Set `ORDER_THEME_IDS` to the comma-separated IDs from the frontend's code-locked theme registry for the deployed version. Assignment rejects unknown IDs. Set `ORDER_STATUS_SYNC_TOKEN` to a high-entropy URL-safe token of at least 32 characters and provision the same credential in the invitation service. The status endpoint rejects requests until the token is configured. The invitation service should call it after applying publication or expiration and send the current order version.
 
-Assignment and monitoring require a read contract from auth-service. The current auth-service has no `GET /users` route, so these two operations return HTTP 503 until it supplies an Admin-authenticated `GET /users` that returns `{ success: true, data: [{ id, email, role: "CUSTOMER", deletedAt, version }] }`. The directory includes customers with and without orders. `deletedAt` is null for active accounts and an ISO timestamp for inactive accounts.
+Assignment and monitoring use the Admin-authenticated `GET /users` endpoint in auth-service. The directory includes customers with and without orders. `deletedAt` is null for active accounts and an ISO timestamp for inactive accounts.
 
 Deploy the Prisma migration with `pnpm prisma migrate deploy` using this service's own PostgreSQL database. The Vitest integration suite runs the migration on ephemeral PGlite and exercises Fastify with the Prisma PostgreSQL adapter.

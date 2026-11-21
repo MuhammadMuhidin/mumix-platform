@@ -5,7 +5,9 @@
 | `GET /orders/:orderId/invitation` | Order owner | Returns the invitation and its current version. |
 | `PUT /orders/:orderId/invitation` | Order owner | Saves `{ expectedVersion, slug, content }`. Send version `0` for the first draft. Live content saves keep the published slug. |
 | `POST /orders/:orderId/invitation/publish` | Order owner | Publishes an `ASSIGNED` invitation from `{ expectedVersion }`. |
+| `GET /admin/invitations/:orderId` | Admin | Reads only the current slug, status, and invitation version. |
 | `POST /admin/invitations/:orderId/expire` | Admin | Expires a `LIVE` invitation from `{ expectedVersion }`. |
+| `GET /internal/public-invitations/:slug` | Media delivery token | Returns the order ID of a live invitation to the BFF. |
 | `GET /:slug` | Public | Returns live content from `inv:{slug}` when the cached version matches PostgreSQL. The frontend handles the personalized greeting. |
 | `POST /:slug/wishes` | Public | Creates a wish from `{ name, message, website? }`. |
 | `POST /:slug/rsvp` | Public | Records `{ name, attendance, guestCount, website? }`. Select `HADIR` with a count of 1–10 or `TIDAK_HADIR` with a count of 0. |

@@ -21,6 +21,7 @@ interface PresignedUpload {
 }
 
 export interface ObjectStore {
+  presignDownload(key: string): Promise<{ url: string }>;
   presign(key: string, contentType: string, size: number): Promise<PresignedUpload>;
   readUpload(key: string, contentType: string, size: number): Promise<Buffer>;
   readOriginal(key: string, contentType: string, size: number): Promise<Buffer>;
@@ -100,6 +101,10 @@ export function createObjectStore(config: StorageConfig) {
         url, expiresInSeconds: uploadTtl,
         headers: { 'content-type': contentType, 'content-length': String(size) },
       };
+    },
+    async presignDownload(key: string) {
+      const url = await getSignedUrl(s3, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: 60 });
+      return { url };
     },
     async readUpload(key, contentType, size) {
       try {

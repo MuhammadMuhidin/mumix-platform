@@ -14,16 +14,20 @@ export function createUsersUseCases(repo: UsersRepo) {
   async function updateCustomer(
     id: string,
     expectedVersion: number,
-    change: { deletedAt: Date } | { passwordHash: string },
+    change: { deletedAt: Date | null } | { passwordHash: string },
   ) {
     const [updated] = await repo.updateCustomer(id, expectedVersion, change);
     if (!updated) {
-      throw new ApiError(409, 'USER_UPDATE_CONFLICT', 'No active customer matches the expected version');
+      throw new ApiError(409, 'USER_UPDATE_CONFLICT', 'Customer state or version has changed');
     }
     return toUser(updated);
   }
 
   return {
+    list: repo.listCustomers,
+    activate(id: string, expectedVersion: number) {
+      return updateCustomer(id, expectedVersion, { deletedAt: null });
+    },
     async create(email: string, password: string) {
       const user = await repo.createCustomer(email, await hash(password));
       if (!user) throw new ApiError(409, 'EMAIL_IN_USE', 'Email is already in use');

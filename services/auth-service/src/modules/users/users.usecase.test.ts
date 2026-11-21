@@ -16,11 +16,11 @@ function setup() {
   const updateCustomer = vi.fn(async (
     _id: string,
     _version: number,
-    change: { deletedAt: Date } | { passwordHash: string },
+    change: { deletedAt: Date | null } | { passwordHash: string },
   ) => [{
     ...customer, version: 2, deletedAt: 'deletedAt' in change ? change.deletedAt : null,
   }]);
-  return { users: createUsersUseCases({ createCustomer, updateCustomer }), createCustomer, updateCustomer };
+  return { users: createUsersUseCases({ createCustomer, updateCustomer, listCustomers: vi.fn() }), createCustomer, updateCustomer };
 }
 
 describe('users use cases', () => {

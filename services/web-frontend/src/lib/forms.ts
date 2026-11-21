@@ -1,0 +1,31 @@
+import { BackendError } from './backend';
+
+export interface FormState {
+  error?: string;
+  success?: string;
+}
+
+const messages: Record<string, string> = {
+  INVALID_CREDENTIALS: 'Email atau kata sandi salah.',
+  EMAIL_IN_USE: 'Email sudah terdaftar.',
+  SLUG_TAKEN: 'Alamat undangan sudah dipakai. Coba alamat lain.',
+  SLUG_LOCKED: 'Alamat undangan LIVE sudah dikunci.',
+  RESERVED_SLUG: 'Alamat undangan ini dicadangkan.',
+  MEDIA_QUOTA_EXCEEDED: 'Kuota media untuk pesanan ini sudah penuh.',
+  MEDIA_TOO_LARGE: 'Ukuran berkas melebihi batas.',
+  UPLOAD_MISMATCH: 'Isi berkas berbeda dari jenis atau ukuran yang dipilih.',
+  INVALID_MEDIA: 'Berkas tidak dapat dibaca.',
+  RATE_LIMITED: 'Terlalu banyak percobaan. Coba lagi dalam satu menit.',
+};
+
+export function formError(error: unknown): FormState {
+  if (error instanceof BackendError) {
+    const message = messages[error.code];
+    if (message) return { error: message };
+    if (error.status === 409) return { error: 'Data telah berubah. Muat ulang halaman sebelum mencoba lagi.' };
+    if (error.status === 410) return { error: 'Undangan sudah kedaluwarsa.' };
+    if (error.status === 400 || error.status === 422) return { error: 'Periksa kembali data yang dimasukkan.' };
+    if (error.status === 401 || error.status === 403) return { error: 'Sesi sudah berakhir atau akses dibatasi. Silakan masuk kembali.' };
+  }
+  return { error: 'Layanan sedang tidak tersedia. Coba lagi.' };
+}

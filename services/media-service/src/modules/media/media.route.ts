@@ -1,6 +1,7 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { ApiError, parseRequest } from '@/shared/http';
+import { ApiError, emptyObject, parseRequest } from '@/shared/http';
 import type { createMediaUseCases } from './media.usecase';
 
 const orderParams = z.strictObject({ orderId: z.uuid() });
@@ -8,6 +9,7 @@ const assetParams = orderParams.extend({ id: z.uuid() });
 const version = z.int().min(1).max(2_147_483_647);
 const uploadRequest = z.strictObject({
   params: orderParams,
+  query: emptyObject,
   body: z.strictObject({
     expectedVersion: version,
     contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'video/mp4']),
@@ -17,6 +19,7 @@ const uploadRequest = z.strictObject({
 });
 const assetRequest = z.strictObject({
   params: assetParams,
+  query: emptyObject,
   body: z.strictObject({ expectedVersion: version }),
 });
 
@@ -32,7 +35,28 @@ export function registerMediaRoutes(
   app: FastifyInstance,
   media: ReturnType<typeof createMediaUseCases>,
   enqueue: (assetId: string) => Promise<unknown>,
+  deliveryToken?: string,
 ) {
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  const credential = deliveryToken && digest(`Bearer ${deliveryToken}`);
+
+  app.get('/internal/orders/:orderId/media/:id', async (request) => {
+    if (!credential || !timingSafeEqual(credential, digest(request.headers.authorization ?? ''))) {
+      throw new ApiError(401, 'UNAUTHENTICATED', 'A valid service credential is required');
+    }
+    const { params } = parseRequest(z.strictObject({ params: assetParams, query: emptyObject, body: z.undefined() }), request);
+    return { success: true, data: await media.resolveDownload(params.orderId, params.id) };
+  });
+
+  app.get('/orders/:orderId/media', async (request) => {
+    const { params, query } = parseRequest(z.strictObject({
+      params: orderParams,
+      query: z.strictObject({ expectedVersion: z.string().regex(/^\d{1,10}$/).transform(Number).pipe(version) }),
+      body: z.undefined(),
+    }), request);
+    return { success: true, data: await media.list(access(request, params.orderId, query.expectedVersion)) };
+  });
+
   app.post('/orders/:orderId/media/uploads', async (request, reply) => {
     const { params, body } = parseRequest(uploadRequest, request);
     const data = await media.reserve(access(request, params.orderId, body.expectedVersion), body);

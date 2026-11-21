@@ -38,6 +38,7 @@ export function createOrdersUseCases(
       return {
         customers: customers.map(({ id, email, deletedAt }) => ({ id, email, active: deletedAt === null })),
         activeOrders: records.filter(({ status }) => status !== 'EXPIRED'),
+        expiredOrders: records.filter(({ status }) => status === 'EXPIRED'),
         invitationStatuses: records.map(({ id, status }) => ({ orderId: id, status })),
       };
     },

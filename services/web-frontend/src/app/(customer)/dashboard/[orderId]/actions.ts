@@ -1,0 +1,77 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import { call } from '@/lib/backend';
+import { id, invitation, slug, version } from '@/lib/contracts';
+import { listOrders, loadAssets, loadInvitation } from '@/lib/customer';
+import { formError, type FormState } from '@/lib/forms';
+import { requireSession } from '@/lib/session';
+import { getTheme } from '@/themes';
+import { draftContent } from '@/themes/contract';
+
+const draftVersion = z.string().regex(/^\d{1,10}$/).transform(Number).pipe(z.union([version, z.literal(0)]));
+
+function event(data: FormData, prefix: string) {
+  return {
+    title: data.get(`${prefix}Title`), date: data.get(`${prefix}Date`), time: data.get(`${prefix}Time`),
+    venue: data.get(`${prefix}Venue`), address: data.get(`${prefix}Address`),
+  };
+}
+
+export async function saveInvitation(orderId: string, _state: FormState, data: FormData): Promise<FormState> {
+  const session = await requireSession('CUSTOMER');
+  const expectedVersion = draftVersion.safeParse(data.get('expectedVersion'));
+  const publish = data.get('intent') === 'publish';
+  if (!id.safeParse(orderId).success || !expectedVersion.success) return { error: 'Pesanan atau versi tidak valid.' };
+  const path = `/orders/${orderId}/invitation`;
+  const editor = `/dashboard/${orderId}`;
+
+  try {
+    const order = (await listOrders(session)).find(({ id }) => id === orderId);
+    if (!order) return { error: 'Pesanan tidak ditemukan.' };
+    const current = await loadInvitation(orderId, session);
+    const status = current && current.status !== 'ASSIGNED' ? current.status : order.status;
+    if (status === 'EXPIRED') return { error: 'Undangan sudah kedaluwarsa.' };
+    if ((current?.version ?? 0) !== expectedVersion.data || (publish && status !== 'ASSIGNED')) {
+      return { error: 'Data telah berubah. Muat ulang halaman sebelum mencoba lagi.' };
+    }
+
+    const theme = getTheme(order.themeId);
+    if (!theme) return { error: 'Tema pesanan tidak tersedia.' };
+    const address = slug.safeParse(status === 'LIVE' ? current?.slug : data.get('slug'));
+    if (!address.success) return { error: 'Gunakan alamat unik berisi 3–60 huruf kecil, angka, atau tanda hubung.' };
+    const second = event(data, 'second');
+    const rawContent = {
+      bride: data.get('bride'), groom: data.get('groom'), story: data.get('story'),
+      events: [event(data, 'first'), ...(Object.values(second).some(Boolean) ? [second] : [])],
+      gift: { bank: data.get('bank'), account: data.get('account'), holder: data.get('holder') },
+      media: status === 'ASSIGNED'
+        ? (await loadAssets(order, session)).map(({ id, kind }) => ({ id, kind }))
+        : (draftContent.safeParse(current?.content).data?.media ?? []),
+    };
+    const content = (publish || status === 'LIVE' ? theme.schema : draftContent).safeParse(rawContent);
+    if (!content.success) {
+      const issue = content.error.issues.find(({ code }) => code === 'custom');
+      return { error: issue?.message ?? 'Periksa kembali detail undangan.' };
+    }
+
+    const saved = await call('invitation', path, invitation, {
+      ...session, method: 'PUT', body: { expectedVersion: expectedVersion.data, slug: address.data, content: content.data },
+    });
+    revalidatePath(editor);
+    if (publish) {
+      await call('invitation', `${path}/publish`, invitation, {
+        ...session, method: 'POST', body: { expectedVersion: saved.version },
+      });
+      revalidatePath('/admin');
+      revalidatePath('/dashboard');
+    }
+    // The live public read is dynamic. Refresh the browser router cache after publication or edits.
+    revalidatePath(`/${address.data}`);
+  } catch (error) {
+    return formError(error);
+  }
+  redirect(`${editor}?tersimpan=${publish ? 'live' : '1'}`);
+}
