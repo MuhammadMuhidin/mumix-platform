@@ -46,8 +46,18 @@ for service in auth order invitation media; do
   database_url=$(docker compose config --format json | python3 -c \
     'import json, sys; print(json.load(sys.stdin)["services"][sys.argv[1]]["environment"]["DATABASE_URL"])' \
     "$service-service")
-  DATABASE_URL="$database_url" docker run --rm --network wedding-internal \
-    -e DATABASE_URL "wedding-migrate-$service"
+  for attempt in 1 2 3; do
+    if DATABASE_URL="$database_url" docker run --rm --network wedding-internal \
+      -e DATABASE_URL "wedding-migrate-$service"; then
+      break
+    fi
+    if [[ $attempt == 3 ]]; then
+      echo "Migrasi $service-service gagal setelah 3 percobaan." >&2
+      exit 1
+    fi
+    echo "Migrasi $service-service gagal. Mengulang percobaan $((attempt + 1))/3..." >&2
+    sleep 3
+  done
 done
 
 if [[ $mode == deploy ]]; then
