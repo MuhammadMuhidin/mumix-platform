@@ -99,19 +99,31 @@ services:
     <<: *node-service
     build: ./services/media-service
     environment:
+      <<: &media-env
+        DATABASE_URL: postgresql://${MEDIA_DB_USER:?set MEDIA_DB_USER}:${MEDIA_DB_PASSWORD:?set MEDIA_DB_PASSWORD}@media-db:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
+        REDIS_URL: redis://redis:6379
+        MINIO_ENDPOINT: http://minio:9000
+        MINIO_BUCKET: wedding-media
+        MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+        MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
       PORT: "4004"
-      DATABASE_URL: postgresql://${MEDIA_DB_USER:?set MEDIA_DB_USER}:${MEDIA_DB_PASSWORD:?set MEDIA_DB_PASSWORD}@media-db:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
-      REDIS_URL: redis://redis:6379
-      MINIO_ENDPOINT: http://minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
-    depends_on:
+      ORDER_SERVICE_URL: http://order-service:4002
+    depends_on: &media-dependencies
       media-db:
         condition: service_healthy
       redis:
         condition: service_healthy
       minio:
         condition: service_healthy
+
+  media-worker:
+    <<: *node-service
+    build: ./services/media-service
+    command: [node, dist/worker/server.js]
+    environment:
+      <<: *media-env
+      PORT: "4005"
+    depends_on: *media-dependencies
 
   media-db:
     <<: *postgres

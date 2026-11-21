@@ -5,13 +5,18 @@ RUN npm install --global pnpm@11.25.0
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY . .
-RUN pnpm build && pnpm prune --prod --ignore-scripts
+RUN pnpm build
+
+FROM build AS dependencies
+RUN pnpm prune --prod --ignore-scripts
 
 FROM node:24-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -r /var/lib/apt/lists/*
 ENV NODE_ENV=production
 ENV PORT=4004
 WORKDIR /app
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 USER node
 EXPOSE 4004
