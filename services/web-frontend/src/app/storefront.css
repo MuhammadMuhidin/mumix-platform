@@ -1,0 +1,303 @@
+body:has(.mumix-page) { background: #fbf7f0; }
+
+.mumix-page, .mumix-navigation {
+  --ink: #12333a;
+  --muted: #486368;
+  --paper: #fbf7f0;
+  --surface: #fffdf8;
+  --line: #d5d8ce;
+  --accent: #075851;
+  --button-text: #fffefa;
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+.mumix-page :is(h1, h2, h3) { font-weight: 500; }
+.mumix-page h2 { font-size: clamp(1.75rem, 3.8vw, 2.65rem); }
+.mumix-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  font: 700 1.25rem system-ui, sans-serif;
+  text-decoration: none;
+}
+.mumix-navigation a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .45rem;
+}
+.mumix-page .button:hover, .mumix-page button[type="submit"]:hover { background: #06453f; }
+
+.mumix-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  background: #f8efe1;
+  padding-inline: max(1rem, calc((100% - 68rem) / 2));
+}
+.mumix-hero-copy {
+  align-self: center;
+  padding: clamp(2rem, 6vw, 5rem) 0;
+  position: relative;
+  z-index: 1;
+}
+.mumix-hero h1 { font-size: clamp(2.75rem, 5.6vw, 5rem); }
+.mumix-hero-copy p { max-width: 30ch; margin: 1rem 0 1.5rem; }
+.mumix-hero-photo, .mumix-login-photo { position: relative; }
+.mumix-hero-photo { min-height: clamp(24rem, 42vw, 36rem); }
+.mumix-hero-photo img, .mumix-login-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mumix-hero-photo img { object-fit: contain; }
+.mumix-collection { padding-bottom: 1rem; scroll-margin-top: 1rem; }
+.mumix-theme-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface);
+}
+.mumix-theme-cover {
+  display: grid;
+  place-content: center;
+  gap: .5rem;
+  min-height: 13rem;
+  padding: 1rem;
+  text-align: center;
+  background: radial-gradient(ellipse at 25% 25%, #fffdf4, #dbe9dc);
+  color: #24483e;
+}
+.mumix-theme-cover span { font: italic clamp(1.25rem, 3vw, 2.35rem) Georgia, serif; }
+.mumix-theme-cover small {
+  font-size: .65rem;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+.mumix-theme-cover--nocturne {
+  background: radial-gradient(ellipse at 50% 25%, #2d4664, #14233a);
+  color: #f2d19a;
+}
+.mumix-card-details { padding: 1.15rem; }
+.mumix-card-details p { color: var(--muted); }
+.mumix-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mumix-cart { margin-top: clamp(2rem, 7vw, 5rem); }
+.mumix-cart-count { margin-bottom: 1.5rem; }
+.mumix-cart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(15rem, 2fr);
+  align-items: start;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.mumix-cart-items { list-style: none; padding: 0; margin: 0; }
+.mumix-cart-items li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .6rem;
+  padding: 1rem;
+  background: var(--surface);
+}
+.mumix-cart-items li + li { margin-top: .75rem; }
+.mumix-cart-items .mumix-theme-cover { width: 8rem; min-height: 9rem; border-radius: .35rem; }
+.mumix-cart-items .mumix-theme-cover span { font-size: 1.1rem; }
+.mumix-cart-items h2, .mumix-cart-summary h2 { font-size: 1.5rem; }
+.mumix-cart-empty, .mumix-cart-summary {
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border-radius: .65rem;
+  background: #e3f0e9;
+}
+.mumix-cart-summary p { margin-bottom: 1rem; }
+
+.mumix-login {
+  display: grid;
+  grid-template-columns: 42fr 58fr;
+  min-height: calc(100svh - 4.5rem);
+}
+.mumix-login-photo img { object-fit: cover; }
+.mumix-login-content {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(1.5rem, 6vw, 5rem);
+}
+.mumix-login-content > div { width: min(100%, 27rem); }
+.mumix-login h1 { font-size: clamp(2.4rem, 4.6vw, 4.35rem); }
+.mumix-login form { margin-top: 2rem; }
+.mumix-login input { padding: .75rem; }
+.mumix-login button[type="submit"] { width: 100%; margin-top: .9rem; }
+.mumix-login-note { color: var(--muted); font-size: .9rem; margin-top: 1rem; }
+.mumix-login-help { display: block; text-align: right; margin-top: .75rem; }
+.mumix-password label { margin-bottom: .25rem; }
+.mumix-password-input { display: flex; align-items: center; gap: .5rem; }
+.mumix-password-input button { padding: .75rem .6rem; }
+
+@media (max-width: 44rem) {
+  .mumix-navigation { flex-wrap: wrap; }
+  .mumix-hero, .mumix-cart-grid, .mumix-login { grid-template-columns: 1fr; }
+  .mumix-hero-copy { padding-bottom: 1rem; }
+  .mumix-hero-photo { min-height: clamp(15rem, 75vw, 24rem); }
+  .mumix-login-photo { min-height: 10rem; }
+}
+
+.mumix-dashboard {
+  min-height: calc(100svh - 4.5rem);
+  display: grid;
+  grid-template-columns: minmax(11rem, 15vw) minmax(0, 1fr);
+}
+.mumix-sidebar {
+  border-right: 1px solid var(--line);
+  padding: 1.5rem .85rem;
+  background: #f7f1e8;
+}
+.mumix-sidebar nav { display: grid; gap: .35rem; }
+.mumix-sidebar a {
+  display: block;
+  padding: .6rem .8rem;
+  border-radius: .4rem;
+  text-decoration: none;
+  font-weight: 650;
+}
+.mumix-sidebar a:hover, .mumix-sidebar a:focus-visible { background: #e3f0e9; }
+.mumix-dashboard--customer .mumix-sidebar a { background: var(--accent); color: var(--button-text); }
+.mumix-dashboard-main {
+  width: min(100%, 78rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 3.5vw, 3rem);
+}
+.mumix-dashboard-heading { margin-bottom: 1.5rem; }
+.mumix-dashboard h1 { font-size: clamp(2.5rem, 5vw, 4rem); }
+.mumix-dashboard h2 { font-size: clamp(1.45rem, 2.4vw, 2rem); }
+.mumix-dashboard [id] { scroll-margin-block-start: 1rem; }
+.mumix-dashboard .panel:target {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.mumix-admin-overview, .mumix-order-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.mumix-admin-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  flex: 1 1 18rem;
+  padding: 1rem;
+  margin: 0;
+  border-radius: .6rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.mumix-admin-stats > div { flex: 1; }
+.mumix-admin-stats > div + div { border-left: 1px solid var(--line); padding-left: 1rem; }
+.mumix-admin-stats dt { font-size: .85rem; }
+.mumix-admin-stats dd { margin: .25rem 0 0; font: 1.7rem Georgia, serif; }
+.mumix-admin-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.mumix-customer-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .9rem; }
+.mumix-customer-table :is(th, td) { padding: .65rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.mumix-customer-table th:first-child { width: 38%; }
+.mumix-customer-table th:nth-child(2) { width: 6.5rem; }
+.mumix-customer-table thead { background: #e5ead9; }
+.mumix-customer-table tbody tr + tr { border-top: 1px solid var(--line); }
+.mumix-customer-table form { margin-block: .65rem; }
+.mumix-status {
+  display: inline-block;
+  padding: .22rem .65rem;
+  border-radius: 999px;
+  background: #ecdfd7;
+  color: #583429;
+  font-size: .82rem;
+  font-weight: 650;
+}
+.mumix-status--assigned { background: #f8e3b8; color: #5b3b19; }
+.mumix-status--live { background: #dce9cc; color: #26432e; }
+.mumix-orders { padding: 0; margin: 0; list-style: none; display: grid; gap: 1rem; }
+.mumix-order {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+  align-items: stretch;
+  gap: clamp(.8rem, 2.5vw, 1.4rem);
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  background: var(--surface);
+}
+.mumix-order .mumix-theme-cover { min-height: 10rem; border-radius: .45rem; }
+.mumix-order .mumix-theme-cover span { font-size: 1.35rem; }
+.mumix-order-body { align-self: center; }
+.mumix-order-links {
+  border-block-start: 1px solid var(--line);
+  padding-block: .85rem;
+}
+.mumix-order .identifier { margin: 0; }
+
+.mumix-page :is(.button, button, input, select, textarea, .mumix-theme-card, .mumix-order),
+.mumix-navigation a, .mumix-dialog button {
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.mumix-page button.quiet:hover, .mumix-dialog button.quiet:hover { background: #e3f0e9; }
+.mumix-page :is(.button, button):active { transform: translateY(1px); }
+.mumix-page :is(.mumix-theme-card, .mumix-order):focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px #12333a14;
+}
+.mumix-page button[aria-pressed="true"] { background: #dcece3; }
+.mumix-page :is(input, select, textarea):focus { border-color: var(--accent); }
+.mumix-dialog {
+  --ink: #12333a;
+  --accent: #075851;
+  color: var(--ink);
+  background: #fffdf8;
+  width: min(28rem, calc(100% - 2rem));
+  border: 1px solid #d5d8ce;
+  border-radius: .85rem;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  box-shadow: 0 18px 60px #12333a38;
+}
+.mumix-dialog[open] { animation: mumix-dialog-in 180ms ease-out; }
+.mumix-dialog::backdrop { background-color: #102d36a0; }
+.mumix-dialog .actions { justify-content: flex-end; margin-block-start: 1.2rem; }
+@keyframes mumix-dialog-in {
+  from { opacity: 0; transform: translateY(.45rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 55rem) {
+  .mumix-dashboard, .mumix-admin-sections { grid-template-columns: 1fr; }
+  .mumix-sidebar { border-right: 0; border-bottom: 1px solid var(--line); padding: .5rem 1rem; }
+  .mumix-sidebar nav { display: flex; flex-wrap: wrap; }
+}
+@media (max-width: 33rem) {
+  .mumix-order { grid-template-columns: 1fr; }
+  .mumix-order .mumix-theme-cover { min-height: 8rem; }
+  .mumix-customer-table :is(th, td) { padding: .4rem .3rem; }
+  .mumix-customer-table th:nth-child(2) { width: 4.85rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-page *, .mumix-navigation *, .mumix-dialog[open], .mumix-dialog * {
+    animation-duration: 0s;
+    transition-duration: 0s;
+  }
+}
+
+.mumix-theme-cover--botanical {
+  background: linear-gradient(100deg, #fffdf4e8, #e3e9d78f), url('/storefront/wedding-flowers.webp') center / cover;
+}
+.mumix-customer-table summary { border-radius: .3rem; padding: .3rem; }
+.mumix-customer-table summary:hover { background: #e3f0e9; }

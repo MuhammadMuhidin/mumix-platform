@@ -66,14 +66,6 @@ summary { color: var(--accent); cursor: pointer; }
 .brand { font-size: 1.4rem; color: var(--ink); white-space: nowrap; }
 .shell { width: min(68rem, calc(100% - 2rem)); margin: 2rem auto 4rem; }
 .narrow { max-width: 35rem; }
-.store-hero {
-  border: 1px solid var(--line);
-  padding: clamp(1.5rem, 7vw, 5rem);
-  margin-bottom: 2.5rem;
-  background: #e6ece0;
-  border-radius: .75rem;
-}
-.store-hero p:last-child { max-width: 38rem; color: var(--muted); }
 .eyebrow { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; }
 .section-heading { justify-content: space-between; margin-bottom: 1rem; }
 .section-heading h1, .section-heading h2, .records p:last-child { margin: 0; }
@@ -87,18 +79,6 @@ summary { color: var(--accent); cursor: pointer; }
   margin-bottom: 1rem;
   min-width: 0;
 }
-.theme-card { padding: 0; overflow: hidden; }
-.theme-preview { display: grid; min-height: 12rem; padding: 1rem; place-items: center; background: var(--paper); color: var(--ink); }
-.theme-preview span {
-  display: grid;
-  place-items: center;
-  width: 8rem;
-  height: 8rem;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  font: italic 2rem Georgia, serif;
-}
-.theme-details { padding: 1.25rem; }
 .records { padding: 0; margin: 0 0 1rem; list-style: none; }
 .records > li {
   display: flex;

@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { z } from 'zod';
+import { ThemePreview } from './theme-preview';
 
 interface CatalogTheme {
   id: string;
@@ -59,44 +60,77 @@ function useCart(themes: readonly CatalogTheme[]) {
 export function Catalog({ themes }: { themes: readonly CatalogTheme[] }) {
   const { selection, toggle } = useCart(themes);
   return (
-    <>
-      <div className="section-heading"><h2>Koleksi tema</h2><Link href="/cart">Keranjang ({selection.length})</Link></div>
+    <section className="shell mumix-collection" id="koleksi" aria-labelledby="collection-title">
+      <div className="section-heading">
+        <h2 id="collection-title">Koleksi undangan</h2>
+        <Link href="/cart"><span aria-live="polite">Keranjang ({selection.length})</span></Link>
+      </div>
       <div className="grid">
         {themes.map(({ id, name, description }) => {
           const selected = selection.some((theme) => theme.id === id);
           return (
-            <article className="theme-card panel" key={id}>
-              <div className={`theme-preview ${id}`} aria-hidden="true"><span>R &amp; D</span></div>
-              <div className="theme-details">
-                <h3>{name}</h3><p>{description}</p>
-                <button type="button" className={selected ? 'quiet' : undefined}
-                  aria-pressed={selected} onClick={() => toggle(id)}>
-                  {selected ? `Hapus ${name}` : `Pilih ${name}`}
-                </button>
+            <article className="mumix-theme-card" key={id}>
+              <ThemePreview id={id} />
+              <div className="mumix-card-details">
+                <h3>{name}</h3>
+                <p>{description}</p>
+                <div className="actions">
+                  <Link href={`/demo/${id}`}>Lihat demo <span className="mumix-sr-only">{name}</span></Link>
+                  <button type="button" className="quiet" aria-pressed={selected} onClick={() => toggle(id)}>
+                    {selected ? `Hapus ${name}` : `Pilih ${name}`}
+                  </button>
+                </div>
               </div>
             </article>
           );
         })}
       </div>
-    </>
+    </section>
   );
 }
 
-export function Cart({ themes, phone }: { themes: readonly CatalogTheme[]; phone?: string }) {
+export function Cart({ themes, contact }: { themes: readonly CatalogTheme[]; contact?: string }) {
   const { selection, toggle } = useCart(themes);
   const message = ['Halo, saya ingin memesan tema undangan berikut.', '', ...selection.map(({ name }) => `- ${name}`)].join('\n');
-  if (selection.length === 0) return <p>Keranjang kosong. <Link href="/">Lihat katalog tema</Link></p>;
+
+  if (selection.length === 0) {
+    return (
+      <section className="mumix-cart-empty">
+        <h2>Keranjang kosong</h2>
+        <p>Pilih tema undangan untuk memulai pesananmu.</p>
+        <Link className="button" href="/#koleksi">Lihat koleksi</Link>
+      </section>
+    );
+  }
+
   return (
     <>
-      <ul className="records">
-        {selection.map(({ id, name }) => (
-          <li key={id}><strong>{name}</strong>
-            <button type="button" className="quiet" onClick={() => toggle(id)}>Hapus {name}</button></li>
-        ))}
-      </ul>
-      {phone ? <a className="button" href={`https://wa.me/${phone}?text=${encodeURIComponent(message)}`}
-        target="_blank" rel="noopener noreferrer">Checkout via WhatsApp</a>
-        : <p role="status">Checkout WhatsApp belum tersedia.</p>}
+      <p className="mumix-cart-count" role="status">{selection.length} tema di keranjang.</p>
+      <div className="mumix-cart-grid">
+        <ul className="mumix-cart-items">
+          {selection.map(({ id, name }) => (
+            <li key={id}>
+              <ThemePreview id={id} />
+              <div>
+                <h2>{name}</h2>
+                <p>Undangan website</p>
+                <div className="actions">
+                  <Link href={`/demo/${id}`}>Lihat demo <span className="mumix-sr-only">{name}</span></Link>
+                  <button type="button" className="quiet" onClick={() => toggle(id)}>Hapus {name}</button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <aside className="mumix-cart-summary" aria-labelledby="cart-summary-title">
+          <h2 id="cart-summary-title">Ringkasan pesanan</h2>
+          <p>Harga dan pembayaran dikonfirmasi melalui WhatsApp.</p>
+          {contact ? <a className="button" href={`${contact}?text=${encodeURIComponent(message)}`}
+            target="_blank" rel="noopener noreferrer">Checkout via WhatsApp <span aria-hidden="true">→</span></a>
+            : <p role="status">Checkout WhatsApp belum tersedia.</p>}
+        </aside>
+      </div>
+      <Link href="/#koleksi">← Lihat koleksi lainnya</Link>
     </>
   );
 }

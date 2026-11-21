@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useState, type ChangeEvent } from 'react';
+import { ConfirmationDialog, useConfirmation } from './confirmation-dialog';
 import type { FormAction } from './action-form';
 import { blankEvent, type ThemeContent } from '@/themes/contract';
 
@@ -11,6 +12,7 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
   version: number;
   locked: boolean;
 }) {
+  const { confirmSubmit, dialogProps } = useConfirmation();
   const [state, submit, pending] = useActionState(action, {});
   const [fields, setFields] = useState<Record<string, string>>(() => ({
     slug: initialSlug, bride: current?.bride ?? '', groom: current?.groom ?? '', story: current?.story ?? '',
@@ -31,10 +33,9 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
   }
 
   return (
-    <form action={submit} onSubmit={(event) => {
-      const trigger = (event.nativeEvent as SubmitEvent).submitter;
-      if (trigger instanceof HTMLButtonElement && trigger.value === 'publish'
-        && !window.confirm('Publikasikan undangan? Alamatnya akan dikunci.')) event.preventDefault();
+    <form action={submit} aria-busy={pending} onSubmit={(event) => {
+      const trigger = event.nativeEvent.submitter;
+      if (trigger instanceof HTMLButtonElement && trigger.value === 'publish') confirmSubmit(event);
     }}>
       <fieldset disabled={pending}>
         <input name="expectedVersion" type="hidden" value={version} />
@@ -69,6 +70,8 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
         </div>
       </fieldset>
       {state.error && <p className="error-text" role="alert">{state.error}</p>}
+      {!locked && <ConfirmationDialog {...dialogProps} label="Publikasikan"
+        message="Publikasikan undangan? Alamatnya akan dikunci." />}
     </form>
   );
 }
