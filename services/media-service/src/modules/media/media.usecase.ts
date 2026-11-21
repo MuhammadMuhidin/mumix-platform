@@ -57,6 +57,19 @@ export function createMediaUseCases(
   validateUpload: (bytes: Buffer, contentType: string) => Promise<void>,
 ) {
   return {
+    async list(access: MediaAccess) {
+      await checkOrder(access);
+      return (await repo.listAttached(access.orderId)).map(view);
+    },
+    async resolveDownload(orderId: string, id: string) {
+      const asset = await repo.findById(id);
+      if (!asset || asset.orderId !== orderId || !['ATTACHED', 'REPLACING'].includes(asset.status)) {
+        throw new ApiError(404, 'MEDIA_NOT_FOUND', 'Media was not found');
+      }
+      const keys = mediaKeys(asset);
+      const key = asset.processedAt ? (asset.kind === 'PHOTO' ? keys.webp : keys.video) : keys.original;
+      return store.presignDownload(key);
+    },
     reserve(access: MediaAccess, upload: Upload) {
       const { orderId } = access;
       const kind = upload.contentType === 'video/mp4' ? 'VIDEO' : 'PHOTO';

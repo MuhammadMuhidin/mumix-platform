@@ -1,0 +1,142 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+
+async function login(page: Page, url: string, email: string, password: string) {
+  await page.goto(url);
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Kata sandi', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${url.replace('/login', '')}/?$`));
+}
+
+test('checkout WhatsApp uses only active themes from the browser cart', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Koleksi tema' })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('temu-janji-cart', JSON.stringify(['pensiun'])));
+  await page.reload();
+  await page.getByRole('button', { name: 'Pilih Botanical' }).click();
+  await page.getByRole('button', { name: 'Pilih Nocturne' }).click();
+  await page.getByRole('link', { name: 'Keranjang (2)' }).click();
+  await page.getByRole('button', { name: 'Hapus Nocturne' }).click();
+  const checkout = page.getByRole('link', { name: 'Checkout via WhatsApp' });
+  await expect(checkout).toHaveAttribute('href', /^https:\/\/wa\.me\/[1-9]\d+\?text=/);
+  const href = await checkout.getAttribute('href');
+  const message = new URL(href ?? '').searchParams.get('text');
+  expect(message).toContain('Botanical');
+  expect(message).not.toMatch(/Nocturne|pensiun/);
+  await page.reload();
+  await expect(checkout).toBeVisible();
+});
+
+test('Admin assigns two orders, customer publishes, guests respond, and Admin expires', async ({ page: admin, browser, baseURL }) => {
+  const adminEmail = process.env.E2E_ADMIN_EMAIL;
+  const adminPassword = process.env.E2E_ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword) throw new Error('Set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD for a seeded admin.');
+  const suffix = randomUUID().slice(0, 12);
+  const email = `customer-${suffix}@example.com`;
+  const password = `Pelanggan-${suffix}-E2E`;
+  const slug = `rika-dimas-${suffix}`;
+  const customerContext = await browser.newContext({ baseURL });
+  const guestContext = await browser.newContext({ baseURL });
+  const customer = await customerContext.newPage();
+  const guest = await guestContext.newPage();
+
+  try {
+    await login(admin, '/admin/login', adminEmail, adminPassword);
+    await admin.getByLabel('Email pelanggan').fill(email);
+    await admin.getByLabel('Kata sandi awal').fill(password);
+    await admin.getByRole('button', { name: 'Buat Pelanggan' }).click();
+    await expect(admin.getByText('Pelanggan dibuat.', { exact: true })).toBeVisible();
+
+    const pending = admin.getByRole('region', { name: 'Assignment Menunggu' });
+    const customerField = admin.getByLabel('Pelanggan', { exact: true });
+    for (const theme of ['Botanical', 'Nocturne']) {
+      await customerField.selectOption({ label: email });
+      await admin.getByLabel('Tema', { exact: true }).selectOption({ label: theme });
+      await admin.getByRole('button', { name: 'Tetapkan Tema' }).click();
+      await expect(pending.getByRole('listitem').filter({ hasText: email }).filter({ hasText: theme })).toBeVisible();
+    }
+
+    await guest.goto('/admin');
+    await expect(guest).toHaveURL(/\/admin\/login$/);
+    await login(customer, '/dashboard/login', email, password);
+    await expect(customer.getByRole('link', { name: 'Buka Undangan' })).toHaveCount(2);
+    const assigned = customer.getByRole('listitem').filter({ hasText: 'Botanical' });
+    await assigned.getByRole('link', { name: 'Buka Undangan' }).click();
+    await expect(customer).toHaveURL(/\/dashboard\/[a-f0-9-]{36}$/);
+    await expect(customer.getByText('ASSIGNED', { exact: true })).toBeVisible();
+    const editorUrl = customer.url();
+
+    const file = customer.getByLabel('Berkas foto atau video');
+    await file.setInputFiles('fixtures/photo.png');
+    await customer.getByRole('button', { name: 'Unggah Media' }).click();
+    await expect(customer.getByText('1/10 foto · 0/1 video', { exact: true })).toBeVisible();
+    await file.setInputFiles('fixtures/clip.mp4');
+    await customer.getByRole('button', { name: 'Unggah Media' }).click();
+    await expect(customer.getByText('1/10 foto · 1/1 video', { exact: true })).toBeVisible();
+
+    await customer.getByLabel('Alamat undangan (slug)').fill(slug);
+    await customer.getByLabel('Nama mempelai perempuan').fill('Rika');
+    await customer.getByLabel('Nama mempelai laki-laki').fill('Dimas');
+    const event = customer.getByRole('group', { name: 'Acara utama' });
+    await event.getByLabel('Nama acara').fill('Akad');
+    await event.getByLabel('Tanggal').fill('2027-04-10');
+    await event.getByLabel('Waktu (WIB)').fill('10:00');
+    await event.getByLabel('Lokasi', { exact: true }).fill('Pendopo');
+    await event.getByLabel('Alamat lokasi').fill('Jalan Melati 10');
+    await customer.getByRole('button', { name: 'Simpan', exact: true }).click();
+    await expect(customer.getByText('Undangan tersimpan.', { exact: true })).toBeVisible();
+    await guest.goto(`/${slug}`);
+    await expect(guest.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible();
+
+    customer.once('dialog', (dialog) => dialog.accept());
+    await customer.getByRole('button', { name: 'Publish', exact: true }).click();
+    await expect(customer.getByText('Undangan sudah LIVE.', { exact: true })).toBeVisible();
+    await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveAttribute('readonly', '');
+    await expect(customer.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+
+    await admin.bringToFront();
+    await expect(pending.getByRole('listitem').filter({ hasText: email }).filter({ hasText: 'Botanical' })).toHaveCount(0);
+    await expect(pending.getByRole('listitem').filter({ hasText: email }).filter({ hasText: 'Nocturne' })).toBeVisible();
+    const monitor = admin.getByRole('region', { name: 'Monitoring Undangan' }).getByRole('listitem')
+      .filter({ hasText: email }).filter({ hasText: 'Botanical' });
+    await expect(monitor.getByText('LIVE', { exact: true })).toBeVisible();
+
+    await guest.goto(`/${slug}`);
+    await expect(guest.getByText('Tamu Undangan', { exact: true })).toBeVisible();
+    await guest.goto(`/${slug}?to=Kak+Nara`);
+    await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
+    await expect(guest.getByText('Kak Nara', { exact: true })).toBeVisible();
+    const gallery = await guest.getByRole('img', { name: 'Foto galeri 1' }).getAttribute('src');
+    const video = await guest.locator('video').getAttribute('src');
+    expect((await guest.request.get(gallery ?? '')).status()).toBe(200);
+    expect((await guest.request.get(video ?? '', { headers: { range: 'bytes=0-31' } })).status()).toBe(206);
+
+    await guest.getByLabel('Ucapan', { exact: true }).fill('Selamat berbahagia!');
+    await guest.getByRole('button', { name: 'Kirim Ucapan' }).click();
+    await expect(guest.getByText('Selamat berbahagia!', { exact: true })).toBeVisible();
+    await guest.getByLabel('Jumlah tamu jika hadir').fill('2');
+    await guest.getByRole('button', { name: 'Kirim RSVP' }).click();
+    await expect(guest.getByText('2 tamu hadir · 0 RSVP tidak hadir')).toBeVisible();
+    await customer.goto(editorUrl);
+    await expect(customer.getByText('Selamat berbahagia!', { exact: true })).toBeVisible();
+    await expect(customer.getByText('Hadir · 2 tamu', { exact: true })).toBeVisible();
+
+    admin.once('dialog', (dialog) => dialog.accept());
+    await monitor.getByRole('button', { name: 'Manual Expire' }).click();
+    await expect(monitor.getByText('EXPIRED', { exact: true })).toBeVisible();
+    await expect(monitor.getByRole('button', { name: 'Manual Expire' })).toHaveCount(0);
+    const expired = await guest.goto(`/${slug}?to=Kak+Nara`);
+    expect(expired?.status()).toBe(410);
+    await expect(guest.getByRole('heading', { name: 'Undangan Kedaluwarsa' })).toBeVisible();
+    await expect(guest.getByRole('button', { name: /Kirim Ucapan|Kirim RSVP/ })).toHaveCount(0);
+    expect((await guest.request.get(gallery ?? '')).status()).toBe(410);
+    await customer.goto(editorUrl);
+    await expect(customer.getByText('EXPIRED', { exact: true })).toBeVisible();
+    await expect(customer.getByRole('button', { name: /Simpan|Publish|Unggah Media/ })).toHaveCount(0);
+    await expect(customer.getByText('Hadir · 2 tamu', { exact: true })).toBeVisible();
+  } finally {
+    await customerContext.close();
+    await guestContext.close();
+  }
+});

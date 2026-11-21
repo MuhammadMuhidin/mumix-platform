@@ -27,6 +27,16 @@ export function registerUsersRoutes(
   users: ReturnType<typeof createUsersUseCases>,
   requireAdmin: (request: FastifyRequest) => Promise<void>,
 ) {
+  app.get('/users', { onRequest: requireAdmin }, async (request) => {
+    parseRequest(z.strictObject({ params: emptyObject, body: z.undefined() }), request);
+    return { success: true, data: await users.list() };
+  });
+
+  app.patch('/users/:id/activate', { onRequest: requireAdmin }, async (request) => {
+    const { params, body } = parseRequest(deactivateRequest, request);
+    return { success: true, data: await users.activate(params.id, body.expectedVersion) };
+  });
+
   app.post('/users', { onRequest: requireAdmin }, async (request, reply) => {
     const { body } = parseRequest(createRequest, request);
     const data = await users.create(body.email, body.password);

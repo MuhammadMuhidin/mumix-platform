@@ -40,6 +40,12 @@ export function createMediaRepo(prisma: PrismaClient) {
         take: batchSize,
       });
     },
+    listAttached(orderId: string) {
+      return prisma.mediaAsset.findMany({
+        where: { orderId, status: { in: ['ATTACHED', 'REPLACING'] } },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      });
+    },
     findById(id: string) {
       return prisma.mediaAsset.findUnique({ where: { id } });
     },

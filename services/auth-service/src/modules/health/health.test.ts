@@ -5,7 +5,7 @@ function setup(checkReadiness: () => Promise<void>) {
   return createApp({
     checkReadiness,
     auth: { login: vi.fn(), authenticate: vi.fn(), allowLogin: vi.fn() },
-    users: { create: vi.fn(), deactivate: vi.fn(), resetPassword: vi.fn() },
+    users: { create: vi.fn(), deactivate: vi.fn(), resetPassword: vi.fn(), list: vi.fn(), activate: vi.fn() },
   }, false);
 }
 

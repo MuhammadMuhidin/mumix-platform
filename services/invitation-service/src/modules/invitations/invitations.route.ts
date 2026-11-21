@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ApiError, emptyObject, parseRequest } from '@/shared/http';
@@ -47,6 +48,7 @@ export function registerInvitationRoutes(
   app: FastifyInstance,
   invitations: ReturnType<typeof createInvitationsUseCases>,
   auth: ReturnType<typeof createAuthClient>,
+  mediaDeliveryToken?: string,
 ) {
   async function requireRole(request: FastifyRequest, role: 'ADMIN' | 'CUSTOMER') {
     const authorization = request.headers.authorization;
@@ -84,11 +86,28 @@ export function registerInvitationRoutes(
     return { success: true, data: await invitations.responses({ ...access, ...params }, query.offset, query.limit) };
   });
 
+  app.get('/admin/invitations/:orderId', async (request) => {
+    await requireRole(request, 'ADMIN');
+    const { params } = parseRequest(readOrder, request);
+    return { success: true, data: await invitations.monitor(params.orderId) };
+  });
+
   app.post('/admin/invitations/:orderId/expire', async (request, reply) => {
     await requireRole(request, 'ADMIN');
     const { params, body } = parseRequest(transition, request);
     const { data, orderSynced } = await invitations.expire(params.orderId, body.expectedVersion, request.id);
     return reply.code(orderSynced ? 200 : 202).send({ success: true, data, meta: { orderSynced } });
+  });
+
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  const mediaCredential = mediaDeliveryToken && digest(`Bearer ${mediaDeliveryToken}`);
+
+  app.get('/internal/public-invitations/:slug', async (request) => {
+    if (!mediaCredential || !timingSafeEqual(mediaCredential, digest(request.headers.authorization ?? ''))) {
+      throw new ApiError(401, 'UNAUTHENTICATED', 'A valid service credential is required');
+    }
+    const { params } = parseRequest(publicInvitation.extend({ query: emptyObject }), request);
+    return { success: true, data: await invitations.publicMediaOrder(params.slug) };
   });
 
   app.get('/:slug', async (request) => {

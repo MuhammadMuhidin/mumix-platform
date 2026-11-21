@@ -9,6 +9,7 @@ interface AppDependencies {
   invitations: ReturnType<typeof createInvitationsUseCases>;
   auth: ReturnType<typeof createAuthClient>;
   trustProxy?: string;
+  mediaDeliveryToken?: string;
 }
 
 export function createApp(checkReadiness: () => Promise<void>, logger = true, api?: AppDependencies) {
@@ -50,6 +51,6 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true, ap
     success: false, error: { code: 'NOT_FOUND', message: 'Route not found' },
   }));
   registerHealthRoutes(app, checkReadiness);
-  if (api) registerInvitationRoutes(app, api.invitations, api.auth);
+  if (api) registerInvitationRoutes(app, api.invitations, api.auth, api.mediaDeliveryToken);
   return app;
 }

@@ -132,6 +132,8 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     const user = await createCustomer(email);
     const token = await login(email);
     for (const request of [
+      { method: 'GET', url: '/users' },
+      { method: 'PATCH', url: `/users/${user.id}/activate`, payload: { expectedVersion: 1 } },
       { method: 'POST', url: '/users', payload: { email: `blocked${domain}`, password } },
       { method: 'PATCH', url: `/users/${user.id}/deactivate`, payload: { expectedVersion: 1 } },
       { method: 'POST', url: `/users/${user.id}/reset-password`, payload: { expectedVersion: 1, password } },
@@ -195,6 +197,21 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
     const attempt = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password } });
     expect(attempt.statusCode).toBe(401);
+
+    const directory = await app.inject({ url: '/users', headers: bearer(adminToken) });
+    expect(directory.statusCode).toBe(200);
+    expect(directory.json().data).toContainEqual({
+      id: user.id, email, role: 'CUSTOMER', deletedAt: expect.any(String), version: 2,
+    });
+    expect(directory.json().data).not.toContainEqual(expect.objectContaining({ id: adminId }));
+
+    const activate = { ...request, url: `/users/${user.id}/activate` };
+    expect((await app.inject({ ...activate, payload: { expectedVersion: 1 } })).statusCode).toBe(409);
+    const activated = await app.inject({ ...activate, payload: { expectedVersion: 2 } });
+    expect(activated.statusCode).toBe(200);
+    expect(activated.json()).toMatchObject({ success: true, data: { id: user.id, active: true, version: 3 } });
+    expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
+    await login(email);
   });
 
   it('returns 409 without updating admin or missing accounts', async () => {

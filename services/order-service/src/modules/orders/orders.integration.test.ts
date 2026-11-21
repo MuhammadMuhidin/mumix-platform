@@ -212,6 +212,7 @@ describe('order access and monitoring', () => {
           { id: inactiveCustomer.id, active: false },
         ],
         activeOrders: [{ customerId: customer.id, status: 'ASSIGNED' }],
+        expiredOrders: [{ id: expiredId, customerId: customer.id, status: 'EXPIRED' }],
         invitationStatuses: expect.arrayContaining([{ orderId: expiredId, status: 'EXPIRED' }]),
       },
     });

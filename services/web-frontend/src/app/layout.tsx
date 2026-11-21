@@ -1,4 +1,12 @@
 import type { ReactNode } from 'react';
+import type { Metadata } from 'next';
+import './globals.css';
+import '@/themes/invitation.css';
+
+export const metadata: Metadata = {
+  title: 'Temu Janji · Undangan Pernikahan',
+  description: 'Katalog tema dan undangan pernikahan digital.',
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return <html lang="id"><body>{children}</body></html>;

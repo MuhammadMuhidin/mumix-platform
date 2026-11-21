@@ -13,6 +13,10 @@ const config = z.object({
   AUTH_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://auth-service:4001'),
   ORDER_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://order-service:4002'),
   ORDER_STATUS_SYNC_TOKEN: z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/),
+  MEDIA_DELIVERY_TOKEN: z.preprocess(
+    (value) => value === '' ? undefined : value,
+    z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
+  ),
   INVITATION_TRUST_PROXY: z.string().optional(),
 }).parse(process.env);
 
@@ -34,6 +38,7 @@ const app = createApp(async () => {
   invitations: createInvitationsUseCases(createInvitationsRepo(prisma), orders, createInvitationRedis(redis), orderSync),
   auth: createAuthClient(config.AUTH_SERVICE_URL),
   trustProxy: config.INVITATION_TRUST_PROXY || undefined,
+  mediaDeliveryToken: config.MEDIA_DELIVERY_TOKEN,
 });
 redis.on('error', (error: Error) => app.log.warn({ errorName: error.name }, 'Redis unavailable'));
 

@@ -1,0 +1,72 @@
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
+
+const service = {
+  auth: () => process.env.AUTH_SERVICE_URL ?? 'http://auth-service:4001',
+  order: () => process.env.ORDER_SERVICE_URL ?? 'http://order-service:4002',
+  invitation: () => process.env.INVITATION_SERVICE_URL ?? 'http://invitation-service:4003',
+  media: () => process.env.MEDIA_SERVICE_URL ?? 'http://media-service:4004',
+};
+
+const errorEnvelope = z.strictObject({
+  success: z.literal(false),
+  error: z.strictObject({ code: z.string(), message: z.string(), details: z.unknown().optional() }),
+});
+
+export class BackendError extends Error {
+  constructor(readonly status: number, readonly code: string) {
+    super(code);
+  }
+}
+
+export function unavailable() {
+  return new BackendError(503, 'SERVICE_UNAVAILABLE');
+}
+
+interface Options {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD';
+  body?: unknown;
+  token?: string;
+  requestId?: string;
+  timeout?: number;
+  clientIp?: string;
+}
+
+export async function upstream(target: keyof typeof service, path: string, options: Options = {}) {
+  return fetch(new URL(path, service[target]()), {
+    method: options.method ?? 'GET',
+    headers: {
+      'x-request-id': options.requestId ?? randomUUID(),
+      ...(options.clientIp ? { 'x-forwarded-for': options.clientIp } : {}),
+      ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+      ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),
+    },
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    cache: 'no-store',
+    redirect: 'error',
+    signal: AbortSignal.timeout(options.timeout ?? 5000),
+  }).catch(() => { throw unavailable(); });
+}
+
+export async function call<T>(target: keyof typeof service, path: string, schema: z.ZodType<T>, options?: Options) {
+  const response = await upstream(target, path, options);
+  const payload: unknown = response.status === 204 ? { success: true } : await response.json().catch(() => null);
+  if (!response.ok) {
+    const parsed = errorEnvelope.safeParse(payload);
+    throw new BackendError(response.status, parsed.success ? parsed.data.error.code : 'SERVICE_UNAVAILABLE');
+  }
+  const parsed = z.strictObject({
+    success: z.literal(true), data: schema, meta: z.record(z.string(), z.unknown()).optional(),
+  }).safeParse(payload);
+  if (!parsed.success) throw unavailable();
+  return parsed.data.data;
+}
+
+export async function optional<T>(result: Promise<T>, code: string) {
+  try {
+    return await result;
+  } catch (error) {
+    if (error instanceof BackendError && error.status === 404 && error.code === code) return null;
+    throw error;
+  }
+}

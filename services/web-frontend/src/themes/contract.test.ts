@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { getTheme, themeCatalog } from './index';
+import { blankEvent, draftContent, themeContent } from './contract';
+
+const draft = {
+  bride: 'Rika', groom: 'Dimas',
+  events: [blankEvent],
+  story: '',
+  gift: { bank: '', account: '', holder: '' },
+  media: [],
+};
+
+describe('code-locked themes', () => {
+  it('uses the same contract for every catalog theme and rejects unknown IDs', () => {
+    expect(themeCatalog.length).toBeGreaterThanOrEqual(2);
+    for (const { id } of themeCatalog) expect(getTheme(id)?.schema).toBe(themeContent);
+    expect(getTheme('retired')).toBeUndefined();
+    expect(getTheme('constructor')).toBeUndefined();
+  });
+
+  it('accepts a partial draft but requires the event details before publication', () => {
+    expect(draftContent.safeParse(draft).success).toBe(true);
+    expect(themeContent.safeParse(draft).success).toBe(false);
+    expect(themeContent.safeParse({
+      ...draft, events: [{ title: 'Akad', date: '2027-04-10', time: '10:00', venue: 'Pendopo', address: 'Jalan Melati' }],
+    }).success).toBe(true);
+  });
+});
