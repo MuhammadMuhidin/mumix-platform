@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
-const healthQuery = z.strictObject({});
+const healthQuery = z.object({}).strict();
 
 export function registerHealthRoutes(app: FastifyInstance, checkReadiness: () => Promise<void>) {
   app.get('/health', async (request, reply) => {
