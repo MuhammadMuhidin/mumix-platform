@@ -6,7 +6,7 @@ function createHealthApp(checkReadiness: () => Promise<void>) {
     checkReadiness,
     orders: {
       assign: vi.fn(), pending: vi.fn(), list: vi.fn(),
-      history: vi.fn(), monitoring: vi.fn(), transition: vi.fn(),
+      history: vi.fn(), monitoring: vi.fn(), transition: vi.fn(), readInternal: vi.fn(),
     },
     auth: { authenticate: vi.fn() },
   }, false);

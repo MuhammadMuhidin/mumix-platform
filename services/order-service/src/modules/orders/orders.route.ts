@@ -12,8 +12,8 @@ const assignmentRequest = z.strictObject({
   params: emptyObject,
   body: z.strictObject({ customerId: z.uuid(), themeId: themeIdSchema }),
 });
-const transitionRequest = z.strictObject({
-  params: z.strictObject({ id: z.uuid() }),
+const statusRequest = z.strictObject({ params: z.strictObject({ id: z.uuid() }), body: z.undefined() });
+const transitionRequest = statusRequest.extend({
   body: z.strictObject({
     status: z.enum(['LIVE', 'EXPIRED']),
     expectedVersion: z.int().min(1).max(2_147_483_647),
@@ -73,11 +73,21 @@ export function registerOrdersRoutes(
     return { success: true, data: await orders.history(user.id) };
   });
 
-  app.patch('/internal/orders/:id/status', async (request) => {
+  function requireService(request: FastifyRequest) {
     const authorization = request.headers.authorization;
     if (!internalAuthorization || !authorization || !timingSafeEqual(digest(authorization), internalAuthorization)) {
       throw new ApiError(401, 'UNAUTHENTICATED', 'A valid service credential is required');
     }
+  }
+
+  app.get('/internal/orders/:id/status', async (request) => {
+    requireService(request);
+    const { params } = parseRequest(statusRequest, request);
+    return { success: true, data: await orders.readInternal(params.id) };
+  });
+
+  app.patch('/internal/orders/:id/status', async (request) => {
+    requireService(request);
     const { params, body } = parseRequest(transitionRequest, request);
     return { success: true, data: await orders.transition(params.id, body.expectedVersion, body.status) };
   });

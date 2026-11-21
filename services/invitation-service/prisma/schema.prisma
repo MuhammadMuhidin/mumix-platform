@@ -8,3 +8,72 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum InvitationStatus {
+  ASSIGNED
+  LIVE
+  EXPIRED
+}
+
+enum Attendance {
+  HADIR
+  TIDAK_HADIR
+}
+
+enum OrderTransition {
+  LIVE
+  EXPIRED
+}
+
+model Invitation {
+  id           String             @id @default(uuid()) @db.Uuid
+  orderId      String             @unique @db.Uuid
+  themeId      String
+  slug         String             @unique @db.VarChar(60)
+  content      Json
+  status       InvitationStatus   @default(ASSIGNED)
+  version      Int                @default(1)
+  orderVersion Int
+  publishedAt  DateTime?
+  expiredAt    DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  wishes       GuestWish[]
+  rsvps        GuestRsvp[]
+  orderEvents  OrderStatusEvent[]
+}
+
+model GuestWish {
+  id           String     @id @default(uuid()) @db.Uuid
+  invitationId String     @db.Uuid
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Restrict)
+  name         String
+  message      String
+  createdAt    DateTime   @default(now())
+
+  @@index([invitationId, createdAt, id])
+}
+
+model GuestRsvp {
+  id           String     @id @default(uuid()) @db.Uuid
+  invitationId String     @db.Uuid
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Restrict)
+  name         String
+  attendance   Attendance
+  guestCount   Int
+  createdAt    DateTime   @default(now())
+
+  @@index([invitationId, createdAt, id])
+}
+
+model OrderStatusEvent {
+  invitationId  String          @db.Uuid
+  invitation    Invitation      @relation(fields: [invitationId], references: [id], onDelete: Restrict)
+  orderVersion  Int
+  status        OrderTransition
+  requestId     String
+  nextAttemptAt DateTime        @default(now())
+
+  @@id([invitationId, orderVersion])
+  @@index([nextAttemptAt])
+}

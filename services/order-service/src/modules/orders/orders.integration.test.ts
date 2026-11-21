@@ -103,6 +103,11 @@ describe('order lifecycle', () => {
     const published = await sync(id, 'LIVE', 1);
     expect(published.statusCode).toBe(200);
     expect(published.json()).toMatchObject({ data: { id, status: 'LIVE', version: 2 } });
+    const statusUrl = `/internal/orders/${id}/status`;
+    expect((await app.inject({ url: statusUrl, headers: adminHeaders })).statusCode).toBe(401);
+    const current = await app.inject({ url: statusUrl, headers: { authorization: `Bearer ${internalToken}` } });
+    expect(current.statusCode).toBe(200);
+    expect(current.json()).toEqual(published.json());
     expect((await pending()).json()).toEqual({ success: true, data: [] });
 
     const expired = await sync(id, 'EXPIRED', 2);
