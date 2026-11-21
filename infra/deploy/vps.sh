@@ -36,7 +36,7 @@ if ! docker network inspect proxy >/dev/null 2>&1; then
   docker network create proxy
 fi
 
-docker compose build
+docker compose build --parallel
 for service in auth order invitation media; do
   docker build -f infra/deploy/migrate.Dockerfile -t "wedding-migrate-$service" "services/$service-service"
 done
