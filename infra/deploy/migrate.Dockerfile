@@ -1,0 +1,9 @@
+FROM node:24-bookworm-slim
+WORKDIR /app
+ENV CI=true
+RUN npm install --global pnpm@11.25.0
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile --ignore-scripts
+COPY prisma.config.ts ./
+COPY prisma ./prisma
+ENTRYPOINT ["pnpm", "exec", "prisma", "migrate", "deploy"]

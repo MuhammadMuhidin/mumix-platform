@@ -23,6 +23,17 @@ async function main() {
   const { databaseUrl, email, password } = config.data;
   const prisma = createPrisma(databaseUrl);
   try {
+    const existing = await prisma.user.findUnique({
+      where: { email },
+      select: { role: true, deletedAt: true },
+    });
+    if (existing) {
+      if (existing.role !== 'ADMIN' || existing.deletedAt !== null) {
+        throw new Error('Email is already assigned to another account');
+      }
+      console.log('Admin account already exists.');
+      return;
+    }
     await prisma.user.create({ data: { email, passwordHash: await hash(password), role: 'ADMIN' } });
     console.log('Admin account created.');
   } finally {
