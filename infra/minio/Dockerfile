@@ -11,7 +11,7 @@ RUN apk add --no-cache git \
 FROM alpine:3.23
 RUN addgroup -S minio && adduser -S -G minio minio \
     && mkdir /data && chown minio:minio /data
-COPY --from=build /out/minio /usr/local/bin/minio
+COPY --chmod=0755 --from=build /out/minio /usr/local/bin/minio
 COPY --from=build /src/LICENSE /src/CREDITS /licenses/
 USER minio
 EXPOSE 9000 9001

@@ -148,7 +148,7 @@ services:
     volumes:
       - minio-data:/data
     healthcheck:
-      test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:9000/minio/health/ready]
+      test: [CMD, wget, -Y, "off", -q, -O, /dev/null, http://127.0.0.1:9000/minio/health/ready]
       interval: 5s
       timeout: 3s
       retries: 10
