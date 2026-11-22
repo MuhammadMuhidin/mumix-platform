@@ -4,10 +4,13 @@ import { connection } from 'next/server';
 import { Navigation } from '@/components/navigation';
 import { ScrollReveal } from '@/components/scroll-reveal';
 import { storeContact } from '@/lib/store-contact';
+import { loadThemeCatalog } from '@/lib/theme-presentation';
 
 export default async function HomePage() {
   await connection();
   const canOrder = Boolean(storeContact());
+  const catalog = await loadThemeCatalog();
+  const featured = catalog[0];
 
   return (
     <>
@@ -20,7 +23,7 @@ export default async function HomePage() {
             <p>Bagikan jadwal dan lokasi acara dalam satu tautan. Tamu bisa mengonfirmasi kehadiran dan mengirim ucapan langsung dari undangan.</p>
             <div className="actions mumix-hero-actions">
               <Link className="button mumix-hero-cta" href="/collections">Pilih desain <span aria-hidden="true">→</span></Link>
-              <Link className="mumix-hero-secondary" href="/demo/botanical">Lihat demo undangan <span aria-hidden="true">↗</span></Link>
+              {featured && <Link className="mumix-hero-secondary" href={`/demo/${featured.id}`}>Lihat demo undangan <span aria-hidden="true">↗</span></Link>}
             </div>
             <span className="mumix-hero-footnote">Temukan tema yang sesuai dengan ceritamu.</span>
           </div>

@@ -14,6 +14,61 @@ const reset = accountVersion.extend({ password });
 const assignment = z.strictObject({ customerId: id, themeId: z.string().min(1).max(128) });
 const accountStatus = z.enum(['activate', 'deactivate']);
 
+const themePricing = z.strictObject({
+  themeId: z.string().min(1).max(128),
+  expectedVersion: formVersion,
+  price: z.coerce.number().int().min(0).max(2_000_000_000),
+  originalPrice: z.coerce.number().int().min(1).max(2_000_000_000),
+}).refine((value) => value.originalPrice > value.price);
+const themeToggle = z.strictObject({
+  themeId: z.string().min(1).max(128),
+  expectedVersion: formVersion,
+  active: z.enum(['true', 'false']).transform((value) => value === 'true'),
+});
+
+export async function saveThemePrice(_state: FormState, data: FormData): Promise<FormState> {
+  const session = await requireSession('ADMIN');
+  const input = themePricing.safeParse({
+    themeId: data.get('themeId'), expectedVersion: data.get('expectedVersion'),
+    price: data.get('price'), originalPrice: data.get('originalPrice'),
+  });
+  if (!input.success) return { error: 'Harga coret harus lebih besar daripada harga tampil. Gunakan angka rupiah bulat.' };
+  try {
+    const { themeId, ...body } = input.data;
+    await call('invitation', `/admin/themes/${encodeURIComponent(themeId)}/pricing`,
+      z.strictObject({ themeId: z.string(), price: z.int(), originalPrice: z.int(), version: z.int() }),
+      { ...session, method: 'PATCH', body });
+    revalidatePath('/admin');
+    revalidatePath('/collections');
+    revalidatePath('/cart');
+    return { success: 'Harga tema diperbarui.' };
+  } catch (error) {
+    return formError(error);
+  }
+}
+
+export async function setThemeAvailability(_state: FormState, data: FormData): Promise<FormState> {
+  const session = await requireSession('ADMIN');
+  const input = themeToggle.safeParse({
+    themeId: data.get('themeId'), expectedVersion: data.get('expectedVersion'), active: data.get('active'),
+  });
+  if (!input.success) return { error: 'Status tema tidak valid.' };
+  try {
+    const { themeId, ...body } = input.data;
+    await call('order', `/admin/themes/${encodeURIComponent(themeId)}/availability`,
+      z.strictObject({ themeId: z.string(), active: z.boolean(), version: z.int() }),
+      { ...session, method: 'PATCH', body });
+    revalidatePath('/admin');
+    revalidatePath('/collections');
+    revalidatePath('/cart');
+    revalidatePath('/');
+    revalidatePath(`/demo/${themeId}`);
+    return { success: body.active ? 'Tema diaktifkan.' : 'Tema dinonaktifkan.' };
+  } catch (error) {
+    return formError(error);
+  }
+}
+
 export async function createCustomer(_state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('ADMIN');
   const body = credentials.safeParse({ email: data.get('email'), password: data.get('password') });

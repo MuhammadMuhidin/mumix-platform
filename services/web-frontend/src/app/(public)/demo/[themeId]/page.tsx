@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationGuestbook } from '@/components/invitation-guestbook';
 import { getTheme, renderTheme } from '@/themes';
-import { loadThemePresentation } from '@/lib/theme-presentation';
+import { loadThemeCatalog, loadThemePresentation } from '@/lib/theme-presentation';
 
 async function submitDemo(success: string) {
   'use server';
@@ -13,6 +13,8 @@ export default async function ThemeDemo({ params }: { params: Promise<{ themeId:
   const { themeId } = await params;
   const theme = getTheme(themeId);
   if (!theme) notFound();
+  const catalog = await loadThemeCatalog();
+  if (!catalog.some((item) => item.id === themeId)) notFound();
   const presentation = await loadThemePresentation(themeId);
   const content = theme.schema.safeParse(presentation.demoContent);
   if (!content.success) throw new Error('Data demo tema di database tidak sesuai kontrak undangan.');

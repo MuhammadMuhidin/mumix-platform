@@ -7,7 +7,9 @@ import { call, optional } from '@/lib/backend';
 import { customer, invitationSummary, monitoring, order } from '@/lib/contracts';
 import { requireSession } from '@/lib/session';
 import { loadThemeCatalog } from '@/lib/theme-presentation';
-import { assignTheme, changeAccount, createCustomer, expireInvitation, resetPassword } from './actions';
+import { AdminThemeToggle } from '@/components/admin-theme-toggle';
+import './theme-management.css';
+import { assignTheme, changeAccount, createCustomer, expireInvitation, resetPassword, saveThemePrice, setThemeAvailability } from './actions';
 
 function VersionFields({ id, version }: { id: string; version: number }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="expectedVersion" value={version} /></>;
@@ -16,16 +18,27 @@ function VersionFields({ id, version }: { id: string; version: number }) {
 export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
   const session = await requireSession('ADMIN');
   const { panel } = await searchParams;
-  const current = panel === 'pelanggan' || panel === 'tema' || panel === 'undangan' ? panel : undefined;
-  const titles = { pelanggan: 'Data Pelanggan', tema: 'Penetapan Tema', undangan: 'Pantau Undangan' };
-  const [customers, pending, overview, themes] = await Promise.all([
+  const current = panel === 'pelanggan' || panel === 'tema' || panel === 'data-tema' || panel === 'undangan' ? panel : undefined;
+  const titles = { pelanggan: 'Data Pelanggan', tema: 'Penetapan Tema', 'data-tema': 'Data Tema', undangan: 'Pantau Undangan' };
+  const adminThemePrice = z.strictObject({
+    themeId: z.string(), name: z.string(), code: z.string(), category: z.string(), description: z.string(),
+    price: z.int().nonnegative(), originalPrice: z.int().nonnegative(), version: z.int().min(1),
+  });
+  const adminThemeAvailability = z.strictObject({
+    themeId: z.string(), active: z.boolean(), version: z.int().min(1),
+    draftCount: z.int().nonnegative(), liveCount: z.int().nonnegative(),
+  });
+  const [customers, pending, overview, themes, themePrices, themeStates] = await Promise.all([
     call('auth', '/users', z.array(customer), session),
     call('order', '/admin/orders/pending', z.array(order), session),
     call('order', '/admin/monitoring', monitoring, session),
     loadThemeCatalog(),
+    call('invitation', '/admin/themes', z.array(adminThemePrice), session),
+    call('order', '/admin/themes', z.array(adminThemeAvailability), session),
   ]);
+  const themeStateById = new Map(themeStates.map((item) => [item.themeId, item]));
 
-  const themeNames = new Map(themes.map(theme => [theme.id, theme.name]));
+  const themeNames = new Map(themePrices.map(theme => [theme.themeId, theme.name]));
 
   // Read invitation state directly so an in-flight order synchronization cannot expose assignment actions.
   const liveCandidates = overview.activeOrders.filter((item) => item.status === 'LIVE');
@@ -77,6 +90,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
           <nav className="mumix-summary-links" aria-label="Pintasan pengelolaan" data-reveal>
             <Link href="/admin?panel=pelanggan">{active.length} pelanggan aktif →</Link>
             <Link href="/admin?panel=tema">Tetapkan tema →</Link>
+            <Link href="/admin?panel=data-tema">Kelola harga dan status tema →</Link>
             <Link href="/admin?panel=undangan">Pantau undangan →</Link>
           </nav>
         </>
@@ -149,6 +163,53 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
           </section>
           {pendingPanel}
         </div>
+      )}
+      {current === 'data-tema' && (
+        <section className="panel mumix-theme-management" data-reveal aria-labelledby="manage-themes-title">
+          <h2 id="manage-themes-title">Data Tema</h2>
+          <p>Harga tampil dan harga coret di koleksi berasal dari database. Harga coret wajib lebih besar daripada harga tampil.</p>
+          <p>Penonaktifan hanya diizinkan jika tema tidak memiliki pesanan Draf maupun LIVE. Undangan yang sudah LIVE tetap berjalan.</p>
+          <div className="mumix-theme-management-list">
+            {themePrices.map((theme) => {
+              const state = themeStateById.get(theme.themeId);
+              if (!state) return <p key={theme.themeId} role="alert">Status tema {theme.name} tidak tersedia. Periksa konfigurasi backend.</p>;
+              return <article key={theme.themeId} className="mumix-theme-management-card">
+                <div className="mumix-theme-management-heading">
+                  <div><h3>{theme.name}</h3><p>{theme.code} · {theme.category}</p></div>
+                  <span className={`mumix-status ${state.active ? 'mumix-status--live' : 'mumix-status--expired'}`}>
+                    {state.active ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
+                <div className="mumix-theme-management-controls">
+                  <div>
+                    <h4>Harga katalog</h4>
+                    <ActionForm action={saveThemePrice} label="Simpan Harga">
+                      <input type="hidden" name="themeId" value={theme.themeId} />
+                      <input type="hidden" name="expectedVersion" value={theme.version} />
+                      <label>Harga tampil (Rp)
+                        <input type="number" inputMode="numeric" name="price" defaultValue={theme.price}
+                          min={0} max={2000000000} step={1} required />
+                      </label>
+                      <label>Harga coret (Rp)
+                        <input type="number" inputMode="numeric" name="originalPrice" defaultValue={theme.originalPrice}
+                          min={1} max={2000000000} step={1} required />
+                      </label>
+                    </ActionForm>
+                  </div>
+                  <div>
+                    <h4>Ketersediaan tema</h4>
+                    <p>Draf: {state.draftCount} · LIVE: {state.liveCount}</p>
+                    <AdminThemeToggle
+                      themeId={theme.themeId} name={theme.name}
+                      active={state.active} version={state.version}
+                      draftCount={state.draftCount} liveCount={state.liveCount}
+                      action={setThemeAvailability} />
+                  </div>
+                </div>
+              </article>;
+            })}
+          </div>
+        </section>
       )}
       {current === 'undangan' && (
         <div className="mumix-admin-sections" data-reveal>

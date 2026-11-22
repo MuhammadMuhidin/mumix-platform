@@ -1,0 +1,15 @@
+.mumix-theme-management-list { display: grid; gap: 1.25rem; margin-top: 1.5rem; }
+.mumix-theme-management-card { border: 1px solid var(--line); border-radius: 1rem; background: var(--surface); padding: clamp(1rem, 2.5vw, 1.5rem); }
+.mumix-theme-management-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.mumix-theme-management-heading h3 { margin-bottom: .25rem; }
+.mumix-theme-management-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.5rem, 4vw, 3rem); margin-top: 1rem; }
+.mumix-theme-management-controls > div { min-width: 0; }
+.mumix-theme-management-controls h4 { margin: .2rem 0 .75rem; }
+.mumix-theme-switch { display: inline-flex; gap: .75rem; align-items: center; background: #666; color: #fff; min-height: 3rem; border-radius: 999px; }
+.mumix-theme-switch--on { background: #296646; }
+.mumix-theme-switch-track { display: inline-flex; align-items: center; width: 2.8rem; height: 1.5rem; padding: .18rem; background: #fff8; border-radius: 999px; }
+.mumix-theme-switch-track > span { display: block; width: 1.14rem; height: 1.14rem; background: white; border-radius: 50%; box-shadow: 0 1px 4px #0004; transition: transform .18s ease; }
+.mumix-theme-switch--on .mumix-theme-switch-track > span { transform: translateX(1.3rem); }
+.mumix-theme-switch-hint { margin-top: .65rem; max-width: 32rem; font-size: .9rem; }
+@media (max-width: 42rem) { .mumix-theme-management-controls { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .mumix-theme-switch-track > span { transition: none; } }
