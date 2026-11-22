@@ -144,14 +144,14 @@ describe('independent theme experiences', () => {
       expect(css).toContain('@media (prefers-reduced-motion:reduce)');
       expect(css).toContain('@media (hover:hover) and (pointer:fine)');
       expect(css.match(/@keyframes /g)?.length).toBeGreaterThanOrEqual(7);
-      const drift = css.match(/@keyframes (\\w+)Drift/);
+      const drift = css.match(/@keyframes ([A-Za-z]+)Drift/);
       expect(drift).not.toBeNull();
       if (drift) names.add(drift[1]);
 
       const html = renderToStaticMarkup(await renderTheme(theme.id, {
         content, labels, slug: 'example', guestName: 'Tamu', initiallyOpen: true, children: <div>RSVP</div>,
       }));
-      expect((html.match(/<i><\\/i>/g) ?? [])).toHaveLength(18);
+      expect(html.split('<i></i>').length - 1).toBe(18);
       expect(html).toContain('class="theme-microfield" aria-hidden="true"');
       expect(html).toContain('class="theme-atmosphere" aria-hidden="true"');
       expect((html.match(/class="theme-atmosphere-item theme-atmosphere-item--/g) ?? []).length)
