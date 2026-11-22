@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { ThemePreview } from '@/components/theme-preview';
-import { listOrders } from '@/lib/customer';
+import { listOrders, loadResponseCounts } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
 
@@ -12,6 +12,10 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
   const active = orders.filter(({ status }) => status !== 'EXPIRED');
   const archived = orders.filter(({ status }) => status === 'EXPIRED');
   const visibleOrders = history ? archived : active;
+  const ordersWithCounts = await Promise.all(visibleOrders.map(async (order) => ({
+    ...order,
+    counts: history ? null : await loadResponseCounts(order.id, session),
+  })));
 
   return (
     <DashboardLayout area="customer" current={history ? '/dashboard?panel=riwayat' : '/dashboard'}>
@@ -32,7 +36,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
           </section>
         ) : (
           <ul className="mumix-orders">
-            {visibleOrders.map(({ id, themeId, status }) => {
+            {ordersWithCounts.map(({ id, themeId, status, counts }) => {
               const href = `/dashboard/${id}`;
               return (
                 <li key={id} className="mumix-order">
@@ -49,8 +53,17 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
                     </div>
                     <div className="actions mumix-order-links">
                       {status !== 'EXPIRED' && <Link href={`${href}#detail-undangan`}>Detail undangan</Link>}
-                      <Link href={`${href}#rsvp-tamu`}>RSVP tamu</Link>
-                      <Link href={`${href}#ucapan-tamu`}>Ucapan tamu</Link>
+                      {counts ? (
+                        <>
+                          <span>RSVP tamu ({counts.rsvps})</span>
+                          <span>Ucapan tamu ({counts.wishes})</span>
+                        </>
+                      ) : (
+                        <>
+                          <Link href={`${href}#rsvp-tamu`}>RSVP tamu</Link>
+                          <Link href={`${href}#ucapan-tamu`}>Ucapan tamu</Link>
+                        </>
+                      )}
                     </div>
                     <p className="identifier">ID pesanan {id}</p>
                   </div>

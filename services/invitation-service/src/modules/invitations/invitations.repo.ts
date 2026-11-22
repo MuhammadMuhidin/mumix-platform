@@ -95,6 +95,14 @@ export function createInvitationsRepo(prisma: PrismaClient) {
         };
       });
     },
+    async responseCounts(invitationId: string) {
+      const where = { invitationId };
+      const [wishes, rsvps] = await Promise.all([
+        prisma.guestWish.count({ where }),
+        prisma.guestRsvp.count({ where }),
+      ]);
+      return { wishes, rsvps };
+    },
     async responses(invitationId: string, skip: number, take: number) {
       const [wishes, rsvps] = await Promise.all([
         prisma.guestWish.findMany({
