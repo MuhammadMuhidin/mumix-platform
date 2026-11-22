@@ -19,8 +19,8 @@ export function Invitation({ content, slug, guestName, children, variant, initia
   const { family, events } = content;
   const firstEvent = events[0];
   const portraits = [
-    { name: content.groom, title: 'Putra', order: family.groomChildOrder, father: family.groomFather, mother: family.groomMother, photo: content.groomPhoto },
     { name: content.bride, title: 'Putri', order: family.brideChildOrder, father: family.brideFather, mother: family.brideMother, photo: content.bridePhoto },
+    { name: content.groom, title: 'Putra', order: family.groomChildOrder, father: family.groomFather, mother: family.groomMother, photo: content.groomPhoto },
   ];
   return (
     <main className={`invitation ${variant}`}>
@@ -32,6 +32,13 @@ export function Invitation({ content, slug, guestName, children, variant, initia
           <p className="recipient">{guestName}</p>
         </>
       )}>
+        {firstEvent?.date && (
+          <p className="invitation-section invitation-intro">{dateFormat.format(new Date(`${firstEvent.date}T12:00:00+07:00`))}</p>
+        )}
+        <section className="invitation-section">
+          <h2>Doa Pernikahan</h2>
+          <p className="invitation-message">{content.prayer || 'Semoga pernikahan kami dilimpahi kasih, kebahagiaan, dan kebaikan dalam setiap langkah bersama.'}</p>
+        </section>
         <section className="invitation-section invitation-intro">
           <h2>Selamat Datang</h2>
           <p className="invitation-message">{content.welcome || 'Dengan sukacita, kami mengundang Anda untuk hadir dan merayakan pernikahan kami.'}</p>
@@ -65,7 +72,6 @@ export function Invitation({ content, slug, guestName, children, variant, initia
             ))}
           </div>
         </section>
-        {content.story && <section className="invitation-section"><h2>Kisah Kami</h2><div className="invitation-timeline">{content.story.split(/\n\s*\n/).map((part, index) => <p className="invitation-message" key={index}>{part}</p>)}</div></section>}
         {content.media.length > 0 && (
           <section className="invitation-section">
             <h2>Galeri</h2>
@@ -81,6 +87,8 @@ export function Invitation({ content, slug, guestName, children, variant, initia
             </div>
           </section>
         )}
+        {content.story && <section className="invitation-section"><h2>Kisah Kami</h2><div className="invitation-timeline">{content.story.split(/\n\s*\n/).map((part, index) => <p className="invitation-message" key={index}>{part}</p>)}</div></section>}
+        <section className="invitation-section">{children}</section>
         {content.gift.account && (
           <section className="invitation-section">
             <h2>Hadiah Pernikahan</h2>
@@ -88,11 +96,6 @@ export function Invitation({ content, slug, guestName, children, variant, initia
             <p>{content.gift.holder}</p>
           </section>
         )}
-        <section className="invitation-section">
-          <h2>Doa Pernikahan</h2>
-          <p className="invitation-message">{content.prayer || 'Semoga pernikahan kami dilimpahi kasih, kebahagiaan, dan kebaikan dalam setiap langkah bersama.'}</p>
-        </section>
-        <section className="invitation-section">{children}</section>
         <footer className="invitation-section invitation-intro">
           <h2>Terima Kasih</h2>
           <p>Terima kasih atas doa dan kehadiran Anda.</p>
