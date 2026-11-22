@@ -31,7 +31,7 @@ export function ScrollReveal({ children, className, as = 'main' }: { children: R
       observer.disconnect();
       for (const target of targets) target.classList.remove('will-reveal', 'is-revealed');
     };
-  }, []);
+  }, [children]);
 
   if (as === 'div') return <div ref={(node) => { root.current = node; }} className={className}>{children}</div>;
   return <main ref={root} className={className}>{children}</main>;

@@ -141,6 +141,138 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-login button[type="submit"] { width: 100%; margin-top: .9rem; }
 .mumix-login-note { color: var(--muted); font-size: .9rem; margin-top: 1rem; }
 .mumix-login-help { display: block; text-align: right; margin-top: .75rem; }
+/* Login and dashboard: the same restrained motion language as the storefront. */
+.mumix-login {
+  isolation: isolate;
+  background: linear-gradient(125deg, #f7f0e5 0%, #fbf7f0 66%, #f5f1e8 100%);
+}
+.mumix-login-photo {
+  overflow: hidden;
+  background: #e5e9dc;
+}
+.mumix-login-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(145deg, #07585115, transparent 55%, #12333a21);
+  pointer-events: none;
+}
+.mumix-login-photo img { object-fit: cover; }
+.mumix-login-content > div { max-width: 28rem; }
+.mumix-login-content .mumix-section-eyebrow { margin-bottom: 1rem; }
+.mumix-login-content h1 { line-height: 1.08; letter-spacing: -.045em; }
+.mumix-login-content > div > p:not(.mumix-login-note) {
+  color: var(--muted);
+  line-height: 1.7;
+}
+.mumix-login-content :is(input[type="email"], input[type="password"]) {
+  background: #fffdf8;
+  border-radius: .65rem;
+  padding: .8rem 1rem;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+.mumix-login-content input:focus-visible,
+.mumix-admin-login input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #07585118;
+}
+.mumix-login-content button[type="submit"],
+.mumix-admin-login button[type="submit"] {
+  border-radius: 999px;
+  min-height: 2.9rem;
+  transition: background-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+}
+.mumix-login-content button[type="submit"]:hover:not(:disabled),
+.mumix-admin-login button[type="submit"]:hover:not(:disabled) {
+  box-shadow: 0 10px 24px #07585120;
+}
+.mumix-admin-login { margin-block: clamp(2rem, 7vw, 5rem); }
+.mumix-admin-login-panel {
+  padding: clamp(1.5rem, 5vw, 2.6rem);
+  border-radius: 1rem;
+  border: 1px solid #d5d8ce;
+  box-shadow: 0 20px 50px #12333a10;
+}
+.mumix-admin-login h1 { margin-top: .7rem; }
+.mumix-admin-login-panel > p { color: var(--muted); line-height: 1.7; }
+.mumix-admin-login-panel input { border-radius: .65rem; padding: .8rem 1rem; }
+.mumix-dashboard {
+  background: var(--paper);
+}
+.mumix-dashboard .mumix-sidebar {
+  background: #f7f1e8;
+}
+.mumix-dashboard .mumix-sidebar a {
+  transition: color 200ms ease, background-color 200ms ease, transform 200ms ease;
+}
+.mumix-dashboard .mumix-dashboard-heading h1 {
+  letter-spacing: -.04em;
+}
+.mumix-dashboard .mumix-admin-stats {
+  border-radius: .85rem;
+  box-shadow: 0 3px 14px #12333a0a;
+}
+.mumix-dashboard .mumix-order,
+.mumix-dashboard .mumix-summary-links a {
+  border-radius: .85rem;
+  transition: transform 240ms ease, border-color 240ms ease, box-shadow 240ms ease, background-color 240ms ease;
+}
+.mumix-dashboard .mumix-summary-links a { text-decoration: none; }
+.mumix-dashboard .mumix-detail-actions a.button {
+  transition: background-color 200ms ease, border-color 200ms ease, transform 200ms ease;
+}
+.mumix-dashboard .mumix-order-header a.button span,
+.mumix-dashboard .mumix-detail-actions a.button span {
+  display: inline-block;
+  transition: transform 200ms ease;
+}
+.mumix-dashboard .mumix-order-header a.button:hover span,
+.mumix-dashboard .mumix-detail-actions a.button:hover span {
+  transform: translateX(.2rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mumix-login-photo { animation: mumix-login-photo-enter 700ms 100ms ease-out both; }
+  .mumix-login-content .mumix-section-eyebrow,
+  .mumix-admin-login .mumix-section-eyebrow {
+    animation: mumix-hero-enter 480ms 50ms both;
+  }
+  .mumix-login-content h1,
+  .mumix-admin-login h1 { animation: mumix-hero-enter 550ms 120ms both; }
+  .mumix-login-content > div > p,
+  .mumix-admin-login-panel > p { animation: mumix-hero-enter 550ms 190ms both; }
+  .mumix-login-content form,
+  .mumix-admin-login form { animation: mumix-hero-enter 550ms 240ms both; }
+  .mumix-dashboard .mumix-dashboard-heading { animation: mumix-hero-enter 500ms ease-out both; }
+  .mumix-dashboard .mumix-admin-stats { animation: mumix-hero-enter 530ms 70ms ease-out both; }
+}
+@keyframes mumix-login-photo-enter {
+  from { opacity: .55; transform: translateX(-1rem) scale(1.03); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .mumix-dashboard .mumix-order:hover,
+  .mumix-dashboard .mumix-summary-links a:hover {
+    transform: translateY(-.2rem);
+    border-color: #a2beb0;
+    box-shadow: 0 12px 28px #12333a15;
+  }
+  .mumix-dashboard .mumix-sidebar a:hover { transform: translateX(.12rem); }
+}
+@media (max-width: 44rem) {
+  .mumix-login-content { padding: clamp(1.5rem, 6vw, 3rem); }
+  .mumix-admin-login { margin-top: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-login *, .mumix-admin-login *,
+  .mumix-dashboard .mumix-dashboard-reveal *,
+  .mumix-dashboard .mumix-sidebar a {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
 .mumix-password label { margin-bottom: .25rem; }
 .mumix-password-input { display: flex; align-items: center; gap: .5rem; }
 .mumix-password-input button { padding: .75rem .6rem; }
@@ -837,134 +969,3 @@ body:has(.mumix-page) { background: #fbf7f0; }
 }
 
 
-/* Login and dashboard: the same restrained motion language as the storefront. */
-.mumix-login {
-  isolation: isolate;
-  background: linear-gradient(125deg, #f7f0e5 0%, #fbf7f0 66%, #f5f1e8 100%);
-}
-.mumix-login-photo {
-  overflow: hidden;
-  background: #e5e9dc;
-}
-.mumix-login-photo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(145deg, #07585115, transparent 55%, #12333a21);
-  pointer-events: none;
-}
-.mumix-login-photo img { object-fit: cover; }
-.mumix-login-content > div { max-width: 28rem; }
-.mumix-login-content .mumix-section-eyebrow { margin-bottom: 1rem; }
-.mumix-login-content h1 { line-height: 1.08; letter-spacing: -.045em; }
-.mumix-login-content > div > p:not(.mumix-login-note) {
-  color: var(--muted);
-  line-height: 1.7;
-}
-.mumix-login-content :is(input[type="email"], input[type="password"]) {
-  background: #fffdf8;
-  border-radius: .65rem;
-  padding: .8rem 1rem;
-  transition: border-color 200ms ease, box-shadow 200ms ease;
-}
-.mumix-login-content input:focus-visible,
-.mumix-admin-login input:focus-visible {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px #07585118;
-}
-.mumix-login-content button[type="submit"],
-.mumix-admin-login button[type="submit"] {
-  border-radius: 999px;
-  min-height: 2.9rem;
-  transition: background-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
-}
-.mumix-login-content button[type="submit"]:hover:not(:disabled),
-.mumix-admin-login button[type="submit"]:hover:not(:disabled) {
-  box-shadow: 0 10px 24px #07585120;
-}
-.mumix-admin-login { margin-block: clamp(2rem, 7vw, 5rem); }
-.mumix-admin-login-panel {
-  padding: clamp(1.5rem, 5vw, 2.6rem);
-  border-radius: 1rem;
-  border: 1px solid #d5d8ce;
-  box-shadow: 0 20px 50px #12333a10;
-}
-.mumix-admin-login h1 { margin-top: .7rem; }
-.mumix-admin-login-panel > p { color: var(--muted); line-height: 1.7; }
-.mumix-admin-login-panel input { border-radius: .65rem; padding: .8rem 1rem; }
-.mumix-dashboard {
-  background: var(--paper);
-}
-.mumix-dashboard .mumix-sidebar {
-  background: #f7f1e8;
-}
-.mumix-dashboard .mumix-sidebar a {
-  transition: color 200ms ease, background-color 200ms ease, transform 200ms ease;
-}
-.mumix-dashboard .mumix-dashboard-heading h1 {
-  letter-spacing: -.04em;
-}
-.mumix-dashboard .mumix-admin-stats {
-  border-radius: .85rem;
-  box-shadow: 0 3px 14px #12333a0a;
-}
-.mumix-dashboard .mumix-order,
-.mumix-dashboard .mumix-summary-links a {
-  border-radius: .85rem;
-  transition: transform 240ms ease, border-color 240ms ease, box-shadow 240ms ease, background-color 240ms ease;
-}
-.mumix-dashboard .mumix-summary-links a { text-decoration: none; }
-.mumix-dashboard .mumix-detail-actions a.button {
-  transition: background-color 200ms ease, border-color 200ms ease, transform 200ms ease;
-}
-.mumix-dashboard .mumix-order-header a.button span,
-.mumix-dashboard .mumix-detail-actions a.button span {
-  display: inline-block;
-  transition: transform 200ms ease;
-}
-.mumix-dashboard .mumix-order-header a.button:hover span,
-.mumix-dashboard .mumix-detail-actions a.button:hover span {
-  transform: translateX(.2rem);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .mumix-login-photo { animation: mumix-login-photo-enter 700ms 100ms ease-out both; }
-  .mumix-login-content .mumix-section-eyebrow,
-  .mumix-admin-login .mumix-section-eyebrow {
-    animation: mumix-hero-enter 480ms 50ms both;
-  }
-  .mumix-login-content h1,
-  .mumix-admin-login h1 { animation: mumix-hero-enter 550ms 120ms both; }
-  .mumix-login-content > div > p,
-  .mumix-admin-login-panel > p { animation: mumix-hero-enter 550ms 190ms both; }
-  .mumix-login-content form,
-  .mumix-admin-login form { animation: mumix-hero-enter 550ms 240ms both; }
-  .mumix-dashboard .mumix-dashboard-heading { animation: mumix-hero-enter 500ms ease-out both; }
-  .mumix-dashboard .mumix-admin-stats { animation: mumix-hero-enter 530ms 70ms ease-out both; }
-}
-@keyframes mumix-login-photo-enter {
-  from { opacity: .55; transform: translateX(-1rem) scale(1.03); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
-}
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .mumix-dashboard .mumix-order:hover,
-  .mumix-dashboard .mumix-summary-links a:hover {
-    transform: translateY(-.2rem);
-    border-color: #a2beb0;
-    box-shadow: 0 12px 28px #12333a15;
-  }
-  .mumix-dashboard .mumix-sidebar a:hover { transform: translateX(.12rem); }
-}
-@media (max-width: 44rem) {
-  .mumix-login-content { padding: clamp(1.5rem, 6vw, 3rem); }
-  .mumix-admin-login { margin-top: 2rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mumix-login *, .mumix-admin-login *,
-  .mumix-dashboard .mumix-dashboard-reveal *,
-  .mumix-dashboard .mumix-sidebar a {
-    animation: none !important;
-    transition: none !important;
-    transform: none !important;
-    opacity: 1 !important;
-  }
-}
