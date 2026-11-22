@@ -8,7 +8,7 @@ export function PuspaJawa(props: InvitationProps) {
   const { content, guestName, initiallyOpen, children } = props;
   const hasGallery = content.media.length > 0;
   const hasStory = Boolean(content.story);
-  return <main className={`invitation ${d.id} ${styles.theme}`}>
+  return <main className={'invitation puspa-jawa ' + styles.theme}>
     <InvitationOpening initiallyOpen={initiallyOpen} cover={<>
       <div className="gunungan" aria-hidden="true">❖</div>
       <Cover content={content} guestName={guestName}><p className="experience-tagline">Pawiwahan</p></Cover>

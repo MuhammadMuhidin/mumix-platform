@@ -8,7 +8,7 @@ export function IvoryStudio(props: InvitationProps) {
   const { content, guestName, initiallyOpen, children } = props;
   const hasGallery = content.media.length > 0;
   const hasStory = Boolean(content.story);
-  return <main className={`invitation ${d.id} ${styles.theme}`}>
+  return <main className={'invitation ivory-studio ' + styles.theme}>
     <InvitationOpening initiallyOpen={initiallyOpen} cover={<>
       <div className="issue" aria-hidden="true">THE WEDDING EDITION · Nº 01</div>
       <Cover content={content} guestName={guestName}><p className="experience-tagline">A Story in Two Names</p></Cover>

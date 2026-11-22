@@ -8,7 +8,7 @@ export function Azura(props: InvitationProps) {
   const { content, guestName, initiallyOpen, children } = props;
   const hasGallery = content.media.length > 0;
   const hasStory = Boolean(content.story);
-  return <main className={`invitation ${d.id} ${styles.theme}`}>
+  return <main className={'invitation azura ' + styles.theme}>
     <InvitationOpening initiallyOpen={initiallyOpen} cover={<>
       <div className="postmark" aria-hidden="true">✳ POSTCARD · WITH LOVE ✳</div>
       <Cover content={content} guestName={guestName}><p className="experience-tagline">Together, Wherever</p></Cover>
