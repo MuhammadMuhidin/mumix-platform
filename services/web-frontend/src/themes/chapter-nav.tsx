@@ -7,9 +7,14 @@ export function ChapterNav({ items, ariaLabel }: { items: { href: string; label:
   const [active, setActive] = useState(items[0]?.href ?? '');
 
   useEffect(() => {
-    const fromHash = items.find(item => item.href === window.location.hash);
-    if (fromHash) setActive(fromHash.href);
-    if (!('IntersectionObserver' in window)) return;
+    const onHashChange = () => {
+      const fromHash = items.find(item => item.href === window.location.hash);
+      if (fromHash) setActive(fromHash.href);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    if (!('IntersectionObserver' in window)) {
+      return () => window.removeEventListener('hashchange', onHashChange);
+    }
     const observer = new IntersectionObserver((entries) => {
       const current = entries.filter(entry => entry.isIntersecting)
         .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
@@ -19,7 +24,10 @@ export function ChapterNav({ items, ariaLabel }: { items: { href: string; label:
       const section = document.getElementById(item.href.slice(1));
       if (section) observer.observe(section);
     }
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('hashchange', onHashChange);
+    };
   }, [items]);
 
   return <nav className="experience-nav" aria-label={ariaLabel}>

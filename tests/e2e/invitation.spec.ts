@@ -88,6 +88,7 @@ test('six theme demos display floating navigation and galleries without filler',
       const href = await links.nth(i).getAttribute('href');
       expect(href?.startsWith('#')).toBe(true);
       await expect(page.locator(href ?? '#never')).toHaveCount(1);
+      await expect(links.nth(i)).not.toHaveText(/^\s*(?:\d{1,2}|[IVX]+)\s*[.\-—]/);
     }
   }
 });

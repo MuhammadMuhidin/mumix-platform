@@ -10,3 +10,14 @@ SET "labels" = "labels" || '{
   "thanksEyebrow": "", "thanksMessage": "", "thanksCouple": "",
   "presenceEyebrow": "", "galleryItem": "Foto", "galleryHeading": "Galeri"
 }'::jsonb;
+
+-- Hapus ordinal pada label navigasi agar navbar hanya memuat nama bagian.
+UPDATE "ThemePresentation" SET "labels" = "labels" || '{
+  "navWelcome": "Sambutan", "navCouple": "Mempelai",
+  "navEvents": "Acara", "navResponses": "Konfirmasi"
+}'::jsonb WHERE "themeId" = 'nocturne';
+
+UPDATE "ThemePresentation" SET "labels" = "labels" || '{
+  "navWelcome": "Pembuka", "navGallery": "Galeri",
+  "navEvents": "Acara", "navResponses": "Konfirmasi"
+}'::jsonb WHERE "themeId" = 'ivory-studio';
