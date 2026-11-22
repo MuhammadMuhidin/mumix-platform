@@ -20,3 +20,5 @@ pnpm --dir tests/e2e test
 ```
 
 Pilih Chromium alternatif dengan `E2E_CHROMIUM_PATH`. Jika memakai reverse proxy, gunakan URL HTTPS frontend. Tes membuat pelanggan, order, RSVP, dan ucapan unik; jangan arahkan ke database produksi. CI full-stack (setelah digabung) akan menjalankan tes ini dengan migrasi dan kredensial sementara.
+
+Untuk CI, job Playwright dipasang pada runner `ubuntu-24.04` (bukan `ubuntu-latest`): Playwright `1.57.0` belum mendukung instalasi Chromium pada Ubuntu 26.04. Pengujian lokal tetap bisa memakai OS yang didukung versi Playwright terpasang.
