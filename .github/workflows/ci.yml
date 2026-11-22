@@ -8,9 +8,6 @@ on:
       - 'infra/**'
       - 'docker-compose.yml'
       - 'tests/e2e/**'
-      - '.env.example'
-      - '.github/workflows/ci.yml'
-      - '.github/workflows/verify-themes.yml'
   push:
     branches: [main]
     paths:
@@ -18,9 +15,6 @@ on:
       - 'infra/**'
       - 'docker-compose.yml'
       - 'tests/e2e/**'
-      - '.env.example'
-      - '.github/workflows/ci.yml'
-      - '.github/workflows/verify-themes.yml'
   workflow_dispatch:
 
 permissions:
