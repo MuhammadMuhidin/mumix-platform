@@ -9,7 +9,7 @@ export default async function CollectionPage() {
 
   return (
     <>
-      <Navigation current="collection" />
+      <Navigation current="collection" themes={themes} />
       <main className="mumix-page mumix-collection-page">
         <Catalog themes={themes} />
       </main>

@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { logout } from '@/lib/auth-actions';
 import { StoreNavigation } from './store-navigation';
+import type { ThemeListing } from '@/themes/presentation';
 
-export function Navigation({ area, current }: {
+export function Navigation({ area, current, themes }: {
   area?: 'admin' | 'customer';
   current?: 'home' | 'collection' | 'cart' | 'login';
+  themes?: ThemeListing[];
 }) {
   return (
     <header className={`navigation mumix-navigation${area ? '' : ' mumix-store-navigation'}`}>
@@ -20,7 +22,7 @@ export function Navigation({ area, current }: {
           {area === 'admin' && <Link href="/admin">Admin</Link>}
           <form action={logout}><button type="submit" className="quiet">Keluar</button></form>
         </nav>
-      ) : <StoreNavigation current={current} />}
+      ) : <StoreNavigation current={current} themes={themes} />}
     </header>
   );
 }

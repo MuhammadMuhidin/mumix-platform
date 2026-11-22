@@ -4,14 +4,25 @@ import { connection } from 'next/server';
 import { Navigation } from '@/components/navigation';
 import { ScrollReveal } from '@/components/scroll-reveal';
 import { storeContact } from '@/lib/store-contact';
+import { loadThemeCatalog } from '@/lib/theme-presentation';
 
 export default async function HomePage() {
   await connection();
   const canOrder = Boolean(storeContact());
+  const catalog = await loadThemeCatalog();
+  const featured = catalog[0];
+  const featuredPreviews = [
+    { id: 'botanical', variant: 'botanical' },
+    { id: 'velvet-rose', variant: 'velvet' },
+    { id: 'ivory-studio', variant: 'ivory' },
+  ].flatMap(({ id, variant }) => {
+    const theme = catalog.find((item) => item.id === id);
+    return theme ? [{ ...theme, variant }] : [];
+  });
 
   return (
     <>
-      <Navigation current="home" />
+      <Navigation current="home" themes={catalog} />
       <ScrollReveal className="mumix-page mumix-home-page">
         <header className="mumix-hero">
           <div className="mumix-hero-copy">
@@ -20,7 +31,7 @@ export default async function HomePage() {
             <p>Bagikan jadwal dan lokasi acara dalam satu tautan. Tamu bisa mengonfirmasi kehadiran dan mengirim ucapan langsung dari undangan.</p>
             <div className="actions mumix-hero-actions">
               <Link className="button mumix-hero-cta" href="/collections">Pilih desain <span aria-hidden="true">→</span></Link>
-              <Link className="mumix-hero-secondary" href="/demo/botanical">Lihat demo undangan <span aria-hidden="true">↗</span></Link>
+              {featured && <Link className="mumix-hero-secondary" href={`/demo/${featured.id}`}>Lihat demo undangan <span aria-hidden="true">↗</span></Link>}
             </div>
             <span className="mumix-hero-footnote">Temukan tema yang sesuai dengan ceritamu.</span>
           </div>
@@ -38,11 +49,12 @@ export default async function HomePage() {
             <p>Jelajahi desain floral, klasik, adat Nusantara, hingga minimalis. Coba demonya sebelum menentukan pilihan.</p>
             <Link className="mumix-text-link" href="/collections">Jelajahi koleksi <span aria-hidden="true">↗</span></Link>
           </div>
-          <div className="mumix-feature-gallery" aria-hidden="true">
-            <span className="mumix-feature-preview mumix-feature-preview--botanical"><span>Botanical</span></span>
-            <span className="mumix-feature-preview mumix-feature-preview--velvet"><span>Velvet Rose</span></span>
-            <span className="mumix-feature-preview mumix-feature-preview--ivory"><span>Ivory Studio</span></span>
-          </div>
+          {featuredPreviews.length > 0 && <div className="mumix-feature-gallery" aria-hidden="true">
+            {featuredPreviews.map((theme) => <span key={theme.id}
+              className={`mumix-feature-preview mumix-feature-preview--${theme.variant}`}>
+              <span>{theme.name}</span>
+            </span>)}
+          </div>}
         </section>
 
         <section className="shell mumix-home-steps" aria-labelledby="home-steps-title">

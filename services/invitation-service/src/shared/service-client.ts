@@ -55,6 +55,14 @@ export function createAuthClient(baseUrl: string) {
 
 export function createOrderClient(baseUrl: string, token: string) {
   return {
+    async listThemeAvailability(requestId: string) {
+      const response = await call(new URL('/internal/themes/availability', baseUrl), `Bearer ${token}`,
+        requestId, z.array(z.strictObject({
+          themeId: z.string(), active: z.boolean(), version: z.int(),
+          draftCount: z.int(), liveCount: z.int(),
+        })), new ApiError(503, 'ORDER_UNAVAILABLE', 'Order service is unavailable'));
+      return response;
+    },
     async findOwned(id: string, authorization: string, requestId: string) {
       const orders = await call(new URL('/orders', baseUrl), authorization, requestId, z.array(order),
         new ApiError(503, 'ORDER_UNAVAILABLE', 'Order service is unavailable'));

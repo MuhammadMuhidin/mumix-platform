@@ -88,6 +88,7 @@ model ThemePresentation {
   description String
   originalPrice Int
   price       Int
+  version     Int @default(1)
   labels      Json
   demoContent Json
   demoMedia   Json

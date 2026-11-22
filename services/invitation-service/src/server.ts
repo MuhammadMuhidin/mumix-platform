@@ -41,8 +41,12 @@ const app = createApp(async () => {
   trustProxy: config.INVITATION_TRUST_PROXY || undefined,
   mediaDeliveryToken: config.MEDIA_DELIVERY_TOKEN,
   async listThemeCatalog() {
-    const rows = await prisma.themePresentation.findMany({ orderBy: { displayOrder: 'asc' } });
-    return rows.map(row => {
+    const [rows, availability] = await Promise.all([
+      prisma.themePresentation.findMany({ orderBy: { displayOrder: 'asc' } }),
+      orders.listThemeAvailability('theme-catalog'),
+    ]);
+    const enabled = new Set(availability.filter((theme) => theme.active).map((theme) => theme.themeId));
+    return rows.filter((row) => enabled.has(row.themeId)).map(row => {
       const demo = z.object({ bride: z.string(), groom: z.string() }).safeParse(row.demoContent);
       const labels = z.object({ navEvents: z.string(), navGallery: z.string(), coverEyebrow: z.string() }).safeParse(row.labels);
       if (!demo.success || !labels.success) throw new ApiError(500, 'INVALID_THEME_PRESENTATION', 'Invalid theme database content');
@@ -54,6 +58,24 @@ const app = createApp(async () => {
         previewCaption: labels.data.coverEyebrow,
       };
     });
+  },
+  async listAdminThemes() {
+    return prisma.themePresentation.findMany({
+      orderBy: { displayOrder: 'asc' },
+      select: {
+        themeId: true, name: true, code: true, category: true, description: true,
+        price: true, originalPrice: true, version: true,
+      },
+    });
+  },
+  async updateThemePricing(themeId, expectedVersion, price, originalPrice) {
+    const [updated] = await prisma.themePresentation.updateManyAndReturn({
+      where: { themeId, version: expectedVersion },
+      data: { price, originalPrice, version: { increment: 1 } },
+    });
+    if (!updated) throw new ApiError(409, 'THEME_PRICE_CONFLICT', 'Pricing was changed; reload first');
+    return { themeId: updated.themeId, price: updated.price,
+      originalPrice: updated.originalPrice, version: updated.version };
   },
   async getThemePresentation(themeId) {
     const data = await prisma.themePresentation.findUnique({ where: { themeId } });

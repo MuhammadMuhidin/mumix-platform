@@ -9,7 +9,7 @@ import { id } from '@/lib/contracts';
 import { listOrders, loadAssets, loadInvitation, loadResponseCounts, loadResponses } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
-import { loadThemeCatalog } from '@/lib/theme-presentation';
+import { loadThemeCatalog, loadThemePresentation } from '@/lib/theme-presentation';
 import { draftContent } from '@/themes/contract';
 import { saveInvitation } from './actions';
 
@@ -45,7 +45,8 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   const couple = [bride, groom].filter((name): name is string => typeof name === 'string' && !!name.trim())
     .map((name) => name.trim()).join(' & ') || 'Belum tercatat';
   const theme = getTheme(order.themeId);
-  const themeName = themes.find(item => item.id === order.themeId)?.name ?? order.themeId;
+  const activeThemeName = themes.find(item => item.id === order.themeId)?.name;
+  const themeName = activeThemeName ?? (await loadThemePresentation(order.themeId)).theme.name;
   const content = draftContent.safeParse(invitation?.content);
   const saveMessage = query.tersimpan === '1' ? 'Undangan tersimpan.'
     : query.tersimpan === 'live' && status === 'LIVE' ? 'Undangan sudah LIVE.' : undefined;

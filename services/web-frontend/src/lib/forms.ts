@@ -16,6 +16,10 @@ const messages: Record<string, string> = {
   UPLOAD_MISMATCH: 'Isi berkas berbeda dari jenis atau ukuran yang dipilih.',
   INVALID_MEDIA: 'Berkas tidak dapat dibaca.',
   RATE_LIMITED: 'Terlalu banyak percobaan. Coba lagi dalam satu menit.',
+  THEME_INACTIVE: 'Tema sedang nonaktif dan tidak dapat menerima pesanan baru.',
+  THEME_IN_USE: 'Tema tidak bisa dinonaktifkan karena masih memiliki pesanan Draf atau LIVE.',
+  THEME_PRICE_CONFLICT: 'Harga tema sudah berubah. Muat ulang halaman sebelum menyimpan.',
+  THEME_CONFLICT: 'Status tema sudah berubah. Muat ulang halaman sebelum mencoba lagi.',
 };
 
 export function formError(error: unknown): FormState {

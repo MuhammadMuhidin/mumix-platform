@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCart } from '@/lib/cart-store';
+import type { ThemeListing } from '@/themes/presentation';
 
 const destinations = [
   { id: 'home', label: 'Beranda', href: '/' },
@@ -37,8 +38,8 @@ function CartIcon({ count }: { count: number }) {
   );
 }
 
-export function StoreNavigation({ current }: { current?: Destination }) {
-  const { count } = useCart();
+export function StoreNavigation({ current, themes }: { current?: Destination; themes?: ThemeListing[] }) {
+  const { count } = useCart(themes);
   const cartLabel = count ? `Keranjang (${count})` : 'Keranjang';
 
   return (

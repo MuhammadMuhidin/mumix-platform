@@ -13,6 +13,10 @@ const assignmentRequest = z.strictObject({
   body: z.strictObject({ customerId: z.uuid(), themeId: themeIdSchema }),
 });
 const statusRequest = z.strictObject({ params: z.strictObject({ id: z.uuid() }), body: z.undefined() });
+const themeStatusChange = z.strictObject({
+  params: z.strictObject({ themeId: themeIdSchema }),
+  body: z.strictObject({ expectedVersion: z.int().min(1).max(2_147_483_647), active: z.boolean() }),
+});
 const transitionRequest = statusRequest.extend({
   body: z.strictObject({
     status: z.enum(['LIVE', 'EXPIRED']),
@@ -49,6 +53,18 @@ export function registerOrdersRoutes(
     return reply.code(201).send({ success: true, data });
   });
 
+  app.get('/admin/themes', async (request) => {
+    await requireRole(request, 'ADMIN');
+    parseRequest(emptyRequest, request);
+    return { success: true, data: await orders.listThemes() };
+  });
+
+  app.patch('/admin/themes/:themeId/availability', async (request) => {
+    await requireRole(request, 'ADMIN');
+    const { params, body } = parseRequest(themeStatusChange, request);
+    return { success: true, data: await orders.changeTheme(params.themeId, body.expectedVersion, body.active) };
+  });
+
   app.get('/admin/orders/pending', async (request) => {
     await requireRole(request, 'ADMIN');
     parseRequest(emptyRequest, request);
@@ -79,6 +95,12 @@ export function registerOrdersRoutes(
       throw new ApiError(401, 'UNAUTHENTICATED', 'A valid service credential is required');
     }
   }
+
+  app.get('/internal/themes/availability', async (request) => {
+    requireService(request);
+    parseRequest(emptyRequest, request);
+    return { success: true, data: await orders.listThemes() };
+  });
 
   app.get('/internal/orders/:id/status', async (request) => {
     requireService(request);

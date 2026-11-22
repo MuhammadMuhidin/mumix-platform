@@ -27,6 +27,18 @@ export function createOrdersUseCases(
       if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order was not found');
       return order;
     },
+    async listThemes() {
+      const [themes, counts] = await Promise.all([orders.listThemeAvailability(), orders.themeUsage()]);
+      return themes.filter((theme) => themeIds.has(theme.themeId)).map((theme) => ({
+        ...theme,
+        draftCount: counts.find((item) => item.themeId === theme.themeId && item.status === 'ASSIGNED')?._count._all ?? 0,
+        liveCount: counts.find((item) => item.themeId === theme.themeId && item.status === 'LIVE')?._count._all ?? 0,
+      }));
+    },
+    async changeTheme(themeId: string, expectedVersion: number, active: boolean) {
+      if (!themeIds.has(themeId)) throw new ApiError(404, 'THEME_NOT_FOUND', 'Theme is not registered');
+      return orders.updateThemeAvailability(themeId, expectedVersion, active);
+    },
     pending: orders.pending,
     list: orders.list,
     history: orders.history,

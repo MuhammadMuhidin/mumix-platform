@@ -7,6 +7,7 @@ const adminLinks = [
   { href: '/admin', label: 'Dashboard' },
   { href: '/admin?panel=pelanggan', label: 'Data Pelanggan' },
   { href: '/admin?panel=tema', label: 'Penetapan Tema' },
+  { href: '/admin?panel=data-tema', label: 'Data Tema' },
   { href: '/admin?panel=undangan', label: 'Pantau Undangan' },
 ];
 const customerLinks = [
