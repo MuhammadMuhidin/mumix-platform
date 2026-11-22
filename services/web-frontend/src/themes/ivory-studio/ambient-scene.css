@@ -218,3 +218,8 @@
   .invitation.ivory-studio .theme-atmosphere--section::before,
   .invitation.ivory-studio .theme-atmosphere--section::after {animation:none!important;opacity:.05;transform:none!important;}
 }
+
+/* Ivory's editorial grid must not confine the decorative overlay to column two. */
+.invitation.ivory-studio .invitation-section > .theme-atmosphere--section {
+  grid-column:1 / -1;
+}
