@@ -50,7 +50,7 @@ export function Catalog() {
                 <span className="mumix-theme-code">{code}</span>
                 <h2>{name}</h2>
                 <p>{description}</p>
-                <p className="mumix-price"><s>{formatPrice.format(originalPrice)}</s><strong>Mulai {formatPrice.format(price)}</strong></p>
+                <p className="mumix-price"><s>{formatPrice.format(originalPrice)}</s><strong>{formatPrice.format(price)}</strong></p>
                 {selected ? <span className="mumix-in-cart" role="status">✓ Sudah di keranjang</span>
                   : <button type="button" onClick={() => { add(id); setAddedTheme(name); }}>Masukkan keranjang</button>}
               </div>
