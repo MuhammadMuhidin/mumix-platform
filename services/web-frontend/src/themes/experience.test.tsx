@@ -204,6 +204,42 @@ describe('independent theme experiences', () => {
     }
   });
 
+
+  it('merender timeline Kisah Kami dari konten pelanggan untuk semua tema, demo dan LIVE', async () => {
+    const values: ThemeContent = {
+      ...content,
+      story: 'Pertama Bertemu\nKami berkenalan lewat teman.\n\nLamaran\nKeluarga kami berkumpul.\n\nCerita singkat tanpa judul',
+    };
+    for (const theme of themeCatalog) {
+      for (const demo of [true, false]) {
+        const html = renderToStaticMarkup(await renderTheme(theme.id, {
+          content: values, labels, guestName: 'Tamu', slug: demo ? '' : 'undangan-live',
+          initiallyOpen: true, children: <div>RSVP</div>,
+        }));
+        expect(html).toContain('class="experience-story-card"');
+        expect(html).toContain('class="experience-story"');
+        expect((html.match(/class="experience-story-item"/g) ?? [])).toHaveLength(3);
+        expect((html.match(/class="experience-story-dot" aria-hidden="true"/g) ?? [])).toHaveLength(3);
+        expect(html).toContain('<h3 class="experience-story-moment">Pertama Bertemu</h3>');
+        expect(html).toContain('Kami berkenalan lewat teman.');
+        expect(html).toContain('<h3 class="experience-story-moment">Lamaran</h3>');
+        expect(html).toContain('Keluarga kami berkumpul.');
+        expect(html).toContain('Cerita singkat tanpa judul');
+        expect(html).not.toContain('Kisah 1');
+        expect(html).not.toContain('Kisah 2');
+      }
+    }
+  });
+
+  it('tidak mengarang timeline bila cerita hanya teks kosong', async () => {
+    const html = renderToStaticMarkup(await renderTheme('botanical', {
+      content: { ...content, story: '' }, labels, slug: 'undangan', guestName: 'Tamu',
+      initiallyOpen: true, children: null,
+    }));
+    expect(html).not.toContain('experience-story-card');
+    expect(html).not.toContain('id="kisah"');
+  });
+
   it('menolak renderer yang tidak terdaftar', async () => {
     await expect(renderTheme('invalid-theme', { content, labels, slug: 'x', guestName: 'x', children: null })).rejects.toThrow();
   });
