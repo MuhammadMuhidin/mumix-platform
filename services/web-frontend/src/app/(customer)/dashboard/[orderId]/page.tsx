@@ -39,7 +39,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
             <span aria-hidden="true">← </span>Kembali ke pesanan
           </Link>
           {status === 'LIVE' && invitation && <a className="button" href={`/${invitation.slug}`}>
-            Buka Undangan <span aria-hidden="true">↗</span>
+            Buka Live <span aria-hidden="true">↗</span>
           </a>}
         </div>
         <div className="section-heading"><h1>{theme?.name ?? order.themeId}</h1><InvitationStatus status={status} /></div>
