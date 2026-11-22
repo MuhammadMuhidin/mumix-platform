@@ -9,6 +9,8 @@ import './legacy.css';
 import './decorations.css';
 import './motion.css';
 import './micro-interactions.css';
+import './ambient-scene.css';
+import { JawaAtmosphere } from './ambient-scene';
 import { ThemeMotion } from '../theme-motion';
 
 /** Isolated art direction and composition for puspa-jawa; business state remains shared. */
@@ -17,7 +19,7 @@ export function PuspaJawa(props: InvitationProps) {
   const { gallery: hasGallery, story: hasStory, welcome: hasWelcome, prayer: hasPrayer, gift: hasGift } = sectionPresence(content);
   const hasIntro = hasWelcome || hasPrayer;
   return <main className={'invitation puspa-jawa ' + styles.theme}>
-    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{ href: '#salam', label: hasWelcome ? props.labels.navWelcome : props.labels.prayerHeading }] : []),
+    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} ambience={<JawaAtmosphere />} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{ href: '#salam', label: hasWelcome ? props.labels.navWelcome : props.labels.prayerHeading }] : []),
         { href: '#mempelai', label: props.labels.navCouple },
         { href: '#acara', label: props.labels.navEvents },
         ...(hasStory ? [{ href: '#kisah', label: props.labels.navStory }] : []),

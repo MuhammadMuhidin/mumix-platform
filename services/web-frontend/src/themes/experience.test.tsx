@@ -126,7 +126,19 @@ describe('independent theme experiences', () => {
     for (const theme of themeCatalog) {
       const source = readFileSync(new URL('./' + theme.id + '/index.tsx', import.meta.url), 'utf8');
       const css = readFileSync(new URL('./' + theme.id + '/micro-interactions.css', import.meta.url), 'utf8');
+      const ambienceCss = readFileSync(new URL('./' + theme.id + '/ambient-scene.css', import.meta.url), 'utf8');
+      const ambienceSource = readFileSync(new URL('./' + theme.id + '/ambient-scene.tsx', import.meta.url), 'utf8');
       expect(source).toContain("import './micro-interactions.css'");
+      expect(source).toContain("import './ambient-scene.css'");
+      expect(source).toContain("from './ambient-scene'");
+      expect(source).toContain('ambience={<');
+      expect(ambienceSource).toContain('aria-hidden="true"');
+      expect(ambienceCss).toContain('.invitation.' + theme.id + ' .theme-atmosphere');
+      expect(ambienceCss).toContain('animation:');
+      expect(ambienceCss).toContain('infinite');
+      expect(ambienceCss).toContain('@media (prefers-reduced-motion:reduce)');
+      expect(ambienceCss).toContain('pointer-events:none');
+      expect((ambienceCss.match(/@keyframes /g) ?? []).length).toBeGreaterThanOrEqual(7);
       expect(source).toContain('className="theme-microfield" aria-hidden="true"');
       expect(css).toContain('.invitation.' + theme.id + ' .theme-microfield');
       expect(css).toContain('@media (prefers-reduced-motion:reduce)');
@@ -141,6 +153,9 @@ describe('independent theme experiences', () => {
       }));
       expect((html.match(/<i><\\/i>/g) ?? [])).toHaveLength(18);
       expect(html).toContain('class="theme-microfield" aria-hidden="true"');
+      expect(html).toContain('class="theme-atmosphere" aria-hidden="true"');
+      expect((html.match(/class="theme-atmosphere-item theme-atmosphere-item--/g) ?? []).length)
+        .toBeGreaterThanOrEqual(30);
       expect(html).not.toContain('heroTagline');
     }
     expect(names.size).toBe(themeCatalog.length);

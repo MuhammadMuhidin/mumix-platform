@@ -158,6 +158,14 @@ test('six unique theme atmospheres animate independently and remain decorative o
     await expect(particles).toHaveCount(18);
     await expect(particles.first()).not.toHaveCSS('animation-name', 'none');
     await expect(particles.nth(12)).toHaveCSS('display', 'none');
+    const atmosphere = page.locator('.theme-atmosphere');
+    await expect(atmosphere).toHaveCount(1);
+    await expect(atmosphere).toHaveAttribute('aria-hidden', 'true');
+    await expect(atmosphere).toHaveCSS('pointer-events', 'none');
+    const motifs = atmosphere.locator('.theme-atmosphere-item');
+    expect(await motifs.count()).toBeGreaterThanOrEqual(30);
+    await expect(motifs.first()).not.toHaveCSS('animation-name', 'none');
+    await expect(motifs.nth(18)).toHaveCSS('display', 'none');
     await page.getByRole('button', { name: 'Buka Undangan' }).click();
     await expect(page.locator('.experience-nav')).toBeVisible();
   }
@@ -168,6 +176,7 @@ test('reduced motion turns off all new decorative motion without hiding content'
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/demo/azura');
   await expect(page.locator('.theme-microfield i').first()).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.theme-atmosphere-item').first()).toHaveCSS('animation-name', 'none');
   await expect(page.locator('.invitation-hero-copy h1')).toBeVisible();
   await page.getByRole('button', { name: 'Buka Undangan' }).click();
   await expect(page.locator('#acara')).toBeVisible();
