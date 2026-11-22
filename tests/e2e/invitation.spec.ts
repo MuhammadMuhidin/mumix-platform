@@ -67,6 +67,34 @@ test('mobile navigation and collection filters use the shared cart', async ({ pa
   await expect(page.getByRole('link', { name: 'Keranjang', exact: true })).toBeVisible();
 });
 
+test('swiping collections changes categories in both directions', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/collections');
+  const grid = page.locator('.mumix-catalog-grid');
+  const swipe = (startX: number, endX: number) => grid.evaluate((node, coordinates) => {
+    const start = new Event('touchstart', { bubbles: true });
+    Object.defineProperty(start, 'touches', {
+      value: [{ clientX: coordinates.startX, clientY: 250 }],
+    });
+    node.dispatchEvent(start);
+    const end = new Event('touchend', { bubbles: true });
+    Object.defineProperty(end, 'changedTouches', {
+      value: [{ clientX: coordinates.endX, clientY: 250 }],
+    });
+    Object.defineProperty(end, 'touches', { value: [] });
+    node.dispatchEvent(end);
+  }, { startX, endX });
+
+  await expect(page.getByRole('article')).toHaveCount(6);
+  await swipe(300, 100);
+  await expect(page.getByRole('button', { name: 'Floral 2' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('article')).toHaveCount(2);
+
+  await swipe(100, 300);
+  await expect(page.getByRole('button', { name: 'Semua 6' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('article')).toHaveCount(6);
+});
+
 test('public storefront remains usable with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
