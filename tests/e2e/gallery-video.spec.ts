@@ -26,12 +26,14 @@ test('gallery videos span a full row in all six themes on mobile and desktop', a
       const measure = () => gallery.evaluate(element => {
         const figure = element.querySelector<HTMLElement>('.experience-gallery-video');
         const video = figure?.querySelector('video');
-        const photo = element.querySelector('figure:not(.experience-gallery-video)');
-        if (!figure || !video || !photo) throw new Error('Expected a video card and a photo card');
+        const photos = [...element.querySelectorAll('figure:not(.experience-gallery-video)')];
+        if (!figure || !video || photos.length === 0) throw new Error('Expected a video card and a photo card');
+        // Some themes feature the first photo across the full gallery row.
+        const smallestPhotoWidth = Math.min(...photos.map(photo => photo.getBoundingClientRect().width));
         return {
           galleryWidth: element.getBoundingClientRect().width,
           videoCardWidth: figure.getBoundingClientRect().width,
-          photoCardWidth: photo.getBoundingClientRect().width,
+          photoCardWidth: smallestPhotoWidth,
           videoWidth: video.getBoundingClientRect().width,
           objectFit: getComputedStyle(video).objectFit,
           aspectRatio: getComputedStyle(video).aspectRatio,
