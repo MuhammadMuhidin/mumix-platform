@@ -25,6 +25,7 @@ function SectionGlyph({ href }: { href: string }) {
 export function ChapterNav({ items, ariaLabel }: { items: { href: string; label: string }[]; ariaLabel: string }) {
   const navRef = useRef<HTMLElement>(null);
   const [active, setActive] = useState('');
+  const navigatingTo = useRef<string | null>(null);
 
   useEffect(() => {
     const sections = Array.from(document.querySelectorAll<HTMLElement>(
@@ -34,6 +35,8 @@ export function ChapterNav({ items, ariaLabel }: { items: { href: string; label:
 
     function updateActive() {
       frame = null;
+      // Keep the selected chapter highlighted while its smooth scroll is in progress.
+      if (navigatingTo.current) return;
       const marker = window.innerHeight * 0.35;
       const visible = sections.find((section) => {
         const bounds = section.getBoundingClientRect();
@@ -47,12 +50,32 @@ export function ChapterNav({ items, ariaLabel }: { items: { href: string; label:
       if (frame === null) frame = window.requestAnimationFrame(updateActive);
     }
 
+    function finishNavigation(event: Event) {
+      // The dock itself scrolls horizontally; only the page's scrollend completes navigation.
+      if (event.target !== document && event.target !== window) return;
+      navigatingTo.current = null;
+      scheduleUpdate();
+    }
+    function interruptNavigation() {
+      if (!navigatingTo.current) return;
+      navigatingTo.current = null;
+      scheduleUpdate();
+    }
+
     window.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate);
+    window.addEventListener('scrollend', finishNavigation);
+    window.addEventListener('wheel', interruptNavigation, { passive: true });
+    window.addEventListener('touchstart', interruptNavigation, { passive: true });
+    window.addEventListener('keydown', interruptNavigation);
     scheduleUpdate();
     return () => {
       window.removeEventListener('scroll', scheduleUpdate);
       window.removeEventListener('resize', scheduleUpdate);
+      window.removeEventListener('scrollend', finishNavigation);
+      window.removeEventListener('wheel', interruptNavigation);
+      window.removeEventListener('touchstart', interruptNavigation);
+      window.removeEventListener('keydown', interruptNavigation);
       if (frame !== null) window.cancelAnimationFrame(frame);
     };
   }, [items]);
@@ -77,6 +100,17 @@ export function ChapterNav({ items, ariaLabel }: { items: { href: string; label:
       aria-label={item.label} title={item.label}
       aria-current={active === item.href ? 'location' : undefined}
       onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const section = document.getElementById(item.href.slice(1));
+        if (section) {
+          event.preventDefault();
+          const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          navigatingTo.current = reducedMotion ? null : item.href;
+          setActive(item.href);
+          // Preserve normal anchor URLs and Back navigation without an abrupt hash jump.
+          if (window.location.hash !== item.href) window.history.pushState(null, '', item.href);
+          section.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'start' });
+        }
         // A pointer tap must not leave a stuck focus highlight; keyboard focus remains visible.
         if (event.detail > 0) event.currentTarget.blur();
       }}>
