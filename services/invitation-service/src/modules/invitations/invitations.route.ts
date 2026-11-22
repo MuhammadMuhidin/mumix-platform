@@ -80,6 +80,12 @@ export function registerInvitationRoutes(
     return reply.code(orderSynced ? 200 : 202).send({ success: true, data, meta: { orderSynced } });
   });
 
+  app.get('/orders/:orderId/invitation/response-counts', async (request) => {
+    const access = await requireRole(request, 'CUSTOMER');
+    const { params } = parseRequest(readOrder, request);
+    return { success: true, data: await invitations.responseCounts({ ...access, ...params }) };
+  });
+
   app.get('/orders/:orderId/invitation/responses', async (request) => {
     const access = await requireRole(request, 'CUSTOMER');
     const { params, query } = parseRequest(readResponses, request);

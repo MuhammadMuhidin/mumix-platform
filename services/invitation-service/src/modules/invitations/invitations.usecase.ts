@@ -197,6 +197,11 @@ export function createInvitationsUseCases(
       return repo.addRsvp(slug, cleanText(input.name), input.attendance, input.guestCount);
     },
     publicGuestbook: repo.publicGuestbook,
+    async responseCounts(access: CustomerAccess) {
+      await ownedOrder(access);
+      const invitation = await invitationForOrder(access.orderId);
+      return repo.responseCounts(invitation.id);
+    },
     async responses(access: CustomerAccess, skip: number, take: number) {
       await ownedOrder(access);
       const invitation = await invitationForOrder(access.orderId);

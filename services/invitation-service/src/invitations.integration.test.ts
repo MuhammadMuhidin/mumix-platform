@@ -259,6 +259,9 @@ describe('guest submissions', () => {
     expect(book.json()).toMatchObject({ data: { wishes: [{ name: 'Rina' }], attendance: { attending: 2, declined: 0 } } });
     const dashboard = await app.inject({ url: `${orderPath}/responses`, headers: customerHeaders });
     expect(dashboard.json()).toMatchObject({ data: { rsvps: [{ name: 'Rina', guestCount: 2 }] } });
+    const counts = await app.inject({ url: `${orderPath}/response-counts`, headers: customerHeaders });
+    expect(counts.json()).toMatchObject({ data: { wishes: 1, rsvps: 1 } });
+    expect((await app.inject({ url: `${orderPath}/response-counts`, headers: otherHeaders })).statusCode).toBe(404);
     expect((await app.inject({ url: `${orderPath}/responses`, headers: otherHeaders })).statusCode).toBe(404);
   });
 
