@@ -31,6 +31,26 @@ test('checkout WhatsApp uses only active themes from the browser cart', async ({
   await expect(checkout).toBeVisible();
 });
 
+test('cart shows consistent success toast after removal, including the last item', async ({ page }) => {
+  await page.goto('/collections');
+  await page.getByRole('button', { name: 'Masukkan keranjang' }).first().click();
+  await page.getByRole('button', { name: 'Masukkan keranjang' }).first().click();
+  await page.getByRole('link', { name: 'Keranjang (2)' }).click();
+
+  await page.getByRole('button', { name: 'Hapus Nocturne' }).click();
+  const toast = page.locator('.mumix-cart-toast');
+  await expect(toast).toHaveText(/Nocturne dihapus dari keranjang/);
+  await expect(page.getByText('1 tema di keranjang.')).toBeVisible();
+
+  await toast.getByRole('button', { name: 'Tutup notifikasi' }).click();
+  await expect(toast).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Hapus Botanical' }).click();
+  await expect(page.getByRole('heading', { name: 'Keranjang kosong' })).toBeVisible();
+  await expect(toast).toHaveText(/Botanical dihapus dari keranjang/);
+  await expect(toast.getByRole('link', { name: 'Lihat koleksi' })).toHaveAttribute('href', '/collections');
+});
+
 test('login views keep their forms accessible with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dashboard/login');
