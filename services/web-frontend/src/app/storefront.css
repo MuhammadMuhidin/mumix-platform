@@ -1012,9 +1012,20 @@ body:has(.mumix-page) { background: #fbf7f0; }
 }
 @media (max-width: 44rem) and (prefers-reduced-motion: no-preference) {
   @supports (view-transition-name: mumix-bottom-navigation) {
-    /* Give the nav its own snapshot rather than leaving it under the grid snapshot. */
+    /* Exclude BOTH navigations from the root snapshot: otherwise the sticky
+       logo/cart header can flash or jump on the first category transition. */
+    body:has(.mumix-collection-page) .mumix-store-navigation {
+      view-transition-name: mumix-top-navigation;
+    }
     body:has(.mumix-collection-page) .mumix-bottom-nav {
       view-transition-name: mumix-bottom-navigation;
+    }
+    html[data-mumix-catalog-direction]::view-transition-group(mumix-top-navigation) {
+      z-index: 110;
+    }
+    html[data-mumix-catalog-direction]::view-transition-old(mumix-top-navigation),
+    html[data-mumix-catalog-direction]::view-transition-new(mumix-top-navigation) {
+      animation: none;
     }
     html[data-mumix-catalog-direction]::view-transition-group(mumix-bottom-navigation) {
       z-index: 100;
