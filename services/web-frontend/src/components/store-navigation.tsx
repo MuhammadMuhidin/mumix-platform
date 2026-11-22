@@ -38,8 +38,7 @@ function CartIcon({ count }: { count: number }) {
 }
 
 export function StoreNavigation({ current }: { current?: Destination }) {
-  const { selection } = useCart();
-  const count = selection.length;
+  const { count } = useCart();
   const cartLabel = count ? `Keranjang (${count})` : 'Keranjang';
 
   return (

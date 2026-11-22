@@ -85,7 +85,7 @@ export type ThemeListing = z.infer<typeof themeListing>;
 export const loadThemeCatalog = cache(() => call('invitation', '/themes/catalog', z.array(themeListing)));
 
 export const themePresentation = z.strictObject({
-  theme: themeListing.pick({ id: true, name: true, code: true, category: true, description: true, originalPrice: true, price: true }).strict(),
+  theme: themeListing.pick({ id: true, name: true, code: true, category: true, description: true, originalPrice: true, price: true }),
   labels: themeLabels,
   demoContent: z.record(z.string(), z.json()),
   demoMedia: z.record(z.string(), z.string().startsWith('/storefront/')),
