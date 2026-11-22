@@ -108,8 +108,11 @@ test('entire theme card opens demo without changing add-to-cart behavior', async
   await expect(demo).toHaveCount(1);
   await expect(demo).toHaveAttribute('href', '/demo/botanical');
 
-  // Clicking card details, rather than the preview image, opens its demo.
-  await botanical.getByText('Hijau lembut dan tipografi klasik untuk suasana taman.').click();
+  // The full-card demo link intentionally overlays its details. Send a real
+  // pointer click at the description rather than locator.click() on the covered text.
+  const descriptionBox = await botanical.getByText('Hijau lembut dan tipografi klasik untuk suasana taman.').boundingBox();
+  if (!descriptionBox) throw new Error('Botanical description is not visible');
+  await page.mouse.click(descriptionBox.x + descriptionBox.width / 2, descriptionBox.y + descriptionBox.height / 2);
   await expect(page).toHaveURL(/\/demo\/botanical$/);
   await page.getByRole('link', { name: 'Kembali ke koleksi' }).click();
 
@@ -118,8 +121,10 @@ test('entire theme card opens demo without changing add-to-cart behavior', async
   await expect(page).toHaveURL(/\/collections$/);
   await expect(card.getByText('Sudah di keranjang', { exact: false })).toBeVisible();
 
-  // The price and title remain part of the demo link's hit area.
-  await card.locator('.mumix-price').click();
+  // The price region also navigates through the stretched semantic link.
+  const priceBox = await card.locator('.mumix-price').boundingBox();
+  if (!priceBox) throw new Error('Botanical price is not visible');
+  await page.mouse.click(priceBox.x + priceBox.width / 2, priceBox.y + priceBox.height / 2);
   await expect(page).toHaveURL(/\/demo\/botanical$/);
 });
 
@@ -378,7 +383,12 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
     await expect(guest.getByText('Kak Nara', { exact: true })).toBeVisible();
     await guest.getByRole('button', { name: 'Buka Undangan' }).click();
-    const gallery = await guest.getByRole('img', { name: 'Foto galeri 1' }).getAttribute('src');
+    // Gallery alt text comes from ThemePresentation.labels in PostgreSQL.
+    // Select the actual gallery image instead of assuming a hardcoded label.
+    const galleryImage = guest.locator('.experience-gallery img').first();
+    await expect(galleryImage).toBeVisible();
+    await expect(galleryImage).toHaveAttribute('alt', /\S/);
+    const gallery = await galleryImage.getAttribute('src');
     const video = await guest.locator('video').getAttribute('src');
     expect((await guest.request.get(gallery ?? '')).status()).toBe(200);
     expect((await guest.request.get(video ?? '', { headers: { range: 'bytes=0-31' } })).status()).toBe(206);
