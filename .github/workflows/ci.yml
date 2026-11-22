@@ -127,13 +127,30 @@ jobs:
           echo "E2E_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
           docker network create proxy
           docker compose config --quiet
-      - name: Build all production containers
-        run: docker compose build
-      - name: Build all database migration containers
+      - name: Inspect available Docker build storage
         run: |
+          df -h /
+          docker system df
+      - name: Build all production containers
+        run: |
+          docker compose build
+          # GitHub runners have limited disk: final tagged images remain intact.
+          docker builder prune --all --force
+          df -h /
+          docker system df
+      - name: Build all database migration containers
+        shell: bash
+        run: |
+          set -euo pipefail
           for service in auth order invitation media; do
-            docker build -f infra/deploy/migrate.Dockerfile \
+            echo "::group::Build migration image for $service"
+            docker build --progress=plain -f infra/deploy/migrate.Dockerfile \
               -t "wedding-ci-migrate-$service" "services/$service-service"
+            echo "::endgroup::"
+            # Remove unreferenced build cache, not images needed for the stack.
+            docker builder prune --all --force
+            df -h /
+            docker system df
           done
       - name: Start databases, Redis and MinIO
         run: docker compose up -d --wait --no-build auth-db order-db invitation-db media-db redis minio
