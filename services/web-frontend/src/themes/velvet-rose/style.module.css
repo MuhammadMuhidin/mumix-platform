@@ -3,6 +3,7 @@
 .theme :global(.invitation-hero) { background:linear-gradient(#360e21b8,#3a1121d4),url('/storefront/velvet-rose.webp') center/cover; }
 .theme :global(.invitation-hero-copy) { background:#fff4e5; color:#512336; max-width:34rem;padding:clamp(2rem,7vw,5rem);border:10px double #b78074;box-shadow:0 25px 80px #240c16a3;transform:rotate(-1deg); }
 .theme :global(.waxSeal) { border-radius:50%;background:#8a2b45;color:#ffe9d7;width:4rem;height:4rem;display:grid;place-items:center;margin:-4.8rem auto 2rem;font-size:2rem;box-shadow:0 4px 8px #4b152655; }
+.theme :global(.experience-nav) { background:#fff4e5f5;border-color:#b78074; }
 .theme :global(.experience-nav) a { font-style:italic; }
 .theme :global(.experience-welcome),.theme :global(.experience-tale),.theme :global(.experience-footer) { background:#fff8ef;max-width:45rem;box-shadow:0 8px 25px #682c3214;padding:clamp(2.5rem,8vw,5rem);transform:rotate(-.4deg); }
 .theme :global(.experience-welcome) { text-align:center; }

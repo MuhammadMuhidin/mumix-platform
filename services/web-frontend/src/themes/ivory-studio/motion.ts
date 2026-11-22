@@ -5,9 +5,9 @@ export const motionRules = [
   { selector: ".experience-couple article", name: "bingkaiBergeser" },
   { selector: ".experience-gallery figure:nth-child(even)", name: "gridMembesar" },
   { selector: ".experience-gallery figure:nth-child(odd)", name: "halamanBerputar" },
-  { selector: ".invitation-hero .issue", name: "ruangTerbuka" },
+  { selector: ".invitation-hero .eyebrow", name: "ruangTerbuka" },
   { selector: ".experience-welcome h2", name: "barisNaik" },
-  { selector: ".experience-events .eyebrow", name: "angkaMuncul" },
+  { selector: ".experience-events h3", name: "angkaMuncul" },
   { selector: ".experience-couple img", name: "fotoEditorial" },
   { selector: ".experience-footer strong", name: "judulTersusun" },
 ] as const;
