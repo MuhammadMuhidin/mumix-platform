@@ -30,6 +30,8 @@ let app: ReturnType<typeof createApp>;
 beforeAll(async () => {
   db = await PGlite.create();
   await db.exec(await readFile('prisma/migrations/20261121133000_create_orders/migration.sql', 'utf8'));
+  await db.exec(await readFile('prisma/migrations/20261122210000_theme_availability/migration.sql', 'utf8'));
+  await db.exec("INSERT INTO \"ThemeAvailability\" (\"themeId\") VALUES ('floral'), ('classic')");
   socket = new PGLiteSocketServer({ db, port: 0 });
   await socket.start();
   prisma = new PrismaClient({
@@ -59,6 +61,7 @@ beforeEach(async () => {
     return new Response(null, { status: 404 });
   }));
   await prisma.order.deleteMany();
+  await prisma.themeAvailability.updateMany({ data: { active: true, version: 1 } });
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -226,5 +229,61 @@ describe('order access and monitoring', () => {
     expect((await assign()).statusCode).toBe(503);
     expect((await app.inject({ url: '/admin/monitoring', headers: adminHeaders })).statusCode).toBe(503);
     expect(await prisma.order.count()).toBe(0);
+  });
+});
+
+describe('theme availability guards', () => {
+  function change(themeId: string, active: boolean, expectedVersion: number, headers = adminHeaders) {
+    return app.inject({
+      method: 'PATCH', url: `/admin/themes/${themeId}/availability`, headers,
+      payload: { expectedVersion, active },
+    });
+  }
+
+  it('requires admin access and protects the internal availability API', async () => {
+    expect((await app.inject('/admin/themes')).statusCode).toBe(401);
+    expect((await app.inject({ url: '/admin/themes', headers: customerHeaders })).statusCode).toBe(403);
+    expect((await change('floral', false, 1, customerHeaders)).statusCode).toBe(403);
+    expect((await app.inject('/internal/themes/availability')).statusCode).toBe(401);
+    const authorized = await app.inject({
+      url: '/internal/themes/availability', headers: { authorization: `Bearer ${internalToken}` },
+    });
+    expect(authorized.statusCode).toBe(200);
+    expect(authorized.json().data).toEqual(expect.arrayContaining([
+      expect.objectContaining({ themeId: 'floral', active: true, draftCount: 0, liveCount: 0 }),
+    ]));
+  });
+
+  it('rejects assignment to disabled themes and stale status versions', async () => {
+    const disabled = await change('floral', false, 1);
+    expect(disabled.statusCode).toBe(200);
+    expect(disabled.json().data).toMatchObject({ active: false, version: 2 });
+    expect((await assign()).statusCode).toBe(409);
+    expect((await change('floral', true, 1)).statusCode).toBe(409);
+    expect((await change('floral', true, 2)).statusCode).toBe(200);
+    expect((await assign()).statusCode).toBe(201);
+  });
+
+  it('blocks deactivation while the theme has draft or live orders', async () => {
+    const id = await createOrder();
+    const blocked = await change('floral', false, 1);
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json()).toMatchObject({ error: { code: 'THEME_IN_USE' } });
+    const statuses = await app.inject({ url: '/admin/themes', headers: adminHeaders });
+    expect(statuses.json().data).toEqual(expect.arrayContaining([
+      expect.objectContaining({ themeId: 'floral', draftCount: 1, liveCount: 0 }),
+    ]));
+    expect((await sync(id, 'LIVE', 1)).statusCode).toBe(200);
+    expect((await change('floral', false, 1)).statusCode).toBe(409);
+    expect((await sync(id, 'EXPIRED', 2)).statusCode).toBe(200);
+    expect((await change('floral', false, 1)).statusCode).toBe(200);
+  });
+
+  it('serializes concurrent assignment and deactivation', async () => {
+    const results = await Promise.all([assign(), change('floral', false, 1)]);
+    expect(results.map((result) => result.statusCode).sort()).toEqual([201, 409]);
+    const theme = await prisma.themeAvailability.findUniqueOrThrow({ where: { themeId: 'floral' } });
+    const inUse = await prisma.order.count({ where: { themeId: 'floral', status: { in: ['ASSIGNED', 'LIVE'] } } });
+    expect(theme.active || inUse === 0).toBe(true);
   });
 });

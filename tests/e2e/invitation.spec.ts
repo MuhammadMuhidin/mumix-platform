@@ -65,6 +65,25 @@ test('login views keep their forms accessible with reduced motion', async ({ pag
   await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible();
 });
 
+test('admin data tema rejects a crossed-out price below displayed price', async ({ page }) => {
+  const email = process.env.E2E_ADMIN_EMAIL;
+  const password = process.env.E2E_ADMIN_PASSWORD;
+  if (!email || !password) throw new Error('Admin E2E credentials are required');
+  await login(page, '/admin/login', email, password);
+  await page.getByRole('link', { name: 'Data Tema' }).click();
+  await expect(page.getByRole('heading', { name: 'Data Tema' })).toBeVisible();
+  const botanical = page.locator('.mumix-theme-management-card')
+    .filter({ has: page.getByRole('heading', { name: 'Botanical' }) });
+  await expect(botanical).toBeVisible();
+  await expect(botanical.getByRole('switch', { name: 'Status Botanical' })).toHaveAttribute('aria-checked', 'true');
+  await botanical.getByLabel('Harga tampil (Rp)').fill('150000');
+  await botanical.getByLabel('Harga coret (Rp)').fill('149000');
+  await botanical.getByRole('button', { name: 'Simpan Harga' }).click();
+  await expect(botanical.getByRole('alert')).toHaveText(/Harga coret harus lebih besar/);
+  await page.goto('/collections');
+  await expect(page.getByRole('article')).toHaveCount(6);
+});
+
 test('event heading, countdown and details are centered in theme demos', async ({ page }) => {
   await page.goto('/demo/botanical');
   await page.getByRole('button', { name: 'Buka Undangan' }).click();
