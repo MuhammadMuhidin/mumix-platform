@@ -5,6 +5,19 @@ import { listOrders, loadInvitation, loadResponseCounts } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
 
+const historyDate = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric',
+});
+const historyTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+function HistoryTimestamp({ value }: { value?: string | null }) {
+  if (!value) return 'Tidak tercatat';
+  const timestamp = new Date(value);
+  return <time dateTime={value}>{historyDate.format(timestamp)} · {historyTime.format(timestamp)} WIB</time>;
+}
+
 export default async function Dashboard({ searchParams }: PageProps<'/dashboard'>) {
   const session = await requireSession('CUSTOMER');
   const orders = await listOrders(session);
@@ -21,7 +34,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
     const bride = invitation?.content.bride;
     const groomName = (typeof groom === 'string' && groom.trim()) || 'Adam';
     const brideName = (typeof bride === 'string' && bride.trim()) || 'Hawa';
-    return { ...order, counts, couple: `${groomName} & ${brideName}` };
+    return { ...order, counts, publishedAt: invitation?.publishedAt, expiredAt: invitation?.expiredAt, couple: `${groomName} & ${brideName}` };
   }));
 
   return (
@@ -43,7 +56,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
           </section>
         ) : (
           <ul className="mumix-orders">
-            {orderCards.map(({ id, themeId, status, counts, couple }) => {
+            {orderCards.map(({ id, themeId, status, counts, couple, publishedAt, expiredAt }) => {
               const href = `/dashboard/${id}`;
               return (
                 <li key={id} className="mumix-order">
@@ -63,6 +76,14 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
                         <span>RSVP tamu ({counts.rsvps})</span>
                         <span>Ucapan tamu ({counts.wishes})</span>
                       </div>
+                    )}
+                    {history && (
+                      <dl>
+                        <dt>Mulai tayang</dt>
+                        <dd><HistoryTimestamp value={publishedAt} /></dd>
+                        <dt>Kedaluwarsa</dt>
+                        <dd><HistoryTimestamp value={expiredAt} /></dd>
+                      </dl>
                     )}
                     <p className="identifier">ID pesanan {id}</p>
                   </div>
