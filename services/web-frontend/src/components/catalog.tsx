@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useCart } from '@/lib/cart-store';
 import { themeCatalog } from '@/themes/catalog';
@@ -12,7 +12,14 @@ export function Catalog() {
   const { selection, add } = useCart();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Semua');
-  const [addedTheme, setAddedTheme] = useState<string>();
+  const [toast, setToast] = useState<{ themeName: string }>();
+
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = window.setTimeout(() => setToast(undefined), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
+
   const search = query.trim().toLocaleLowerCase('id');
   const matches = themeCatalog.filter((theme) =>
     [theme.name, theme.code, theme.category, theme.description].some((value) => value.toLocaleLowerCase('id').includes(search)));
@@ -52,16 +59,16 @@ export function Catalog() {
                 <p>{description}</p>
                 <p className="mumix-price"><s>{formatPrice.format(originalPrice)}</s><strong>Mulai {formatPrice.format(price)}</strong></p>
                 {selected ? <span className="mumix-in-cart" role="status">✓ Sudah di keranjang</span>
-                  : <button type="button" onClick={() => { add(id); setAddedTheme(name); }}>Masukkan keranjang</button>}
+                  : <button type="button" onClick={() => { add(id); setToast({ themeName: name }); }}>Masukkan keranjang</button>}
               </div>
             </article>
           );
         })}
       </div>
-      {addedTheme && <div className="mumix-cart-toast" role="status">
-        <span>{addedTheme} ditambahkan ke keranjang</span>
+      {toast && <div className="mumix-cart-toast" role="status">
+        <span>{toast.themeName} ditambahkan ke keranjang</span>
         <Link href="/cart">Lihat keranjang</Link>
-        <button type="button" className="quiet" aria-label="Tutup notifikasi" onClick={() => setAddedTheme(undefined)}>×</button>
+        <button type="button" className="quiet" aria-label="Tutup notifikasi" onClick={() => setToast(undefined)}>×</button>
       </div>}
     </section>
   );
