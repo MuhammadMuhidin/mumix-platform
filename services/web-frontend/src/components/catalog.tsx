@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import Link from 'next/link';
+import { flushSync } from 'react-dom';
 import { useCart } from '@/lib/cart-store';
 import { themeCatalog } from '@/themes/catalog';
 
@@ -15,6 +16,22 @@ export function Catalog() {
   const categoryList = useRef<HTMLDivElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const [toast, setToast] = useState<{ themeName: string }>();
+
+  function chooseCategory(next: string) {
+    if (next === category) return;
+    // Native view transitions morph surviving cards. Unsupported/reduced-motion
+    // browsers continue with an immediate, fully functional filter.
+    const transitionDocument = document as Document & {
+      startViewTransition?: (update: () => void) => void;
+    };
+    const start = transitionDocument.startViewTransition;
+    if (typeof start !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setCategory(next);
+      return;
+    }
+    start.call(document, () => flushSync(() => setCategory(next)));
+  }
 
   useEffect(() => {
     if (!toast) return;
@@ -40,7 +57,8 @@ export function Catalog() {
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) < 56 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
-    setCategory((current) => categories[categories.indexOf(current) + (dx < 0 ? 1 : -1)] ?? current);
+    const next = categories[categories.indexOf(category) + (dx < 0 ? 1 : -1)];
+    if (next) chooseCategory(next);
   }
 
   const search = query.trim().toLocaleLowerCase('id');
@@ -50,14 +68,18 @@ export function Catalog() {
 
   return (
     <section className="shell mumix-collection" id="koleksi" aria-labelledby="collection-title">
-      <h1 id="collection-title">Koleksi undangan</h1>
+      <div className="mumix-collection-heading">
+        <span className="mumix-section-eyebrow">Desain untuk hari istimewa</span>
+        <h1 id="collection-title">Koleksi undangan</h1>
+        <p>Temukan gayamu, lihat demo, lalu pilih tema yang paling pas untuk ceritamu.</p>
+      </div>
       <label className="mumix-catalog-search">
         <span className="mumix-sr-only">Cari desain undangan</span>
         <input type="search" placeholder="Cari desain undangan…" value={query} onChange={(event) => setQuery(event.target.value)} />
       </label>
       <div ref={categoryList} className="mumix-category-list" role="group" aria-label="Kategori undangan">
         {categories.map((name) => (
-          <button type="button" className="quiet" key={name} aria-pressed={category === name} onClick={() => setCategory(name)}>
+          <button type="button" className="quiet" key={name} aria-pressed={category === name} onClick={() => chooseCategory(name)}>
             {name} <small>{name === 'Semua' ? matches.length : matches.filter((theme) => theme.category === name).length}</small>
           </button>
         ))}
@@ -74,10 +96,11 @@ export function Catalog() {
           {visible.length ? `${visible.length} desain ditemukan` : 'Tidak ada desain yang cocok.'}
         </p>
         <div className="mumix-catalog-grid">
-          {visible.map(({ id, name, code, category, description, originalPrice, price }) => {
+          {visible.map(({ id, name, code, category, description, originalPrice, price }, index) => {
             const selected = selection.some((theme) => theme.id === id);
             return (
-              <article className="mumix-theme-card" key={id}>
+              <article className="mumix-theme-card" key={id}
+                style={{ viewTransitionName: 'mumix-theme-' + id, animationDelay: (Math.min(index, 5) * 45) + 'ms' }}>
                 <Link className={`mumix-catalog-art mumix-art--${id}`} href={`/demo/${id}`} aria-label={`Lihat demo ${name}`}>
                   <span className="mumix-art-category">{category}</span>
                   <span className="mumix-art-screens" aria-hidden="true">

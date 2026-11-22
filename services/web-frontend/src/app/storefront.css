@@ -569,3 +569,264 @@ body:has(.mumix-page) { background: #fbf7f0; }
   font-size: .875rem;
 }
 .mumix-order-dates dd { margin: 0; }
+
+
+/* Premium storefront motion: progressive enhancement for the two public pages. */
+.mumix-home-page, .mumix-collection-page { overflow: clip; }
+.mumix-hero { position: relative; overflow: hidden; isolation: isolate; }
+.mumix-hero::before {
+  content: '';
+  position: absolute;
+  width: min(48rem, 68vw);
+  aspect-ratio: 1;
+  right: -13rem;
+  top: -17rem;
+  border: 1px solid #a9baaa75;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.mumix-hero-copy { padding-right: clamp(1rem, 3vw, 3rem); }
+.mumix-hero-kicker, .mumix-section-eyebrow {
+  display: inline-block;
+  color: var(--accent);
+  font-size: .75rem;
+  font-weight: 750;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.mumix-hero-kicker { margin-bottom: 1.2rem; }
+.mumix-hero h1 {
+  max-width: 11.5ch;
+  font-size: clamp(2.9rem, 5.6vw, 5.3rem);
+  line-height: 1.03;
+  letter-spacing: -.055em;
+}
+.mumix-hero h1 em, .mumix-home-feature h2 em {
+  color: var(--accent);
+  font-weight: 400;
+}
+.mumix-hero-copy > p { max-width: 40ch; line-height: 1.8; }
+.mumix-hero-actions { gap: 1.25rem; margin-top: 1.7rem; }
+.mumix-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2rem;
+  border-radius: 999px;
+  padding: .9rem 1.4rem;
+  box-shadow: 0 .7rem 1.8rem #07585125;
+}
+.mumix-hero-cta span { transition: transform 240ms ease; }
+.mumix-hero-cta:hover span, .mumix-hero-cta:focus-visible span { transform: translateX(.3rem); }
+.mumix-hero-secondary, .mumix-text-link {
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: .15rem;
+}
+.mumix-hero-secondary span, .mumix-text-link span {
+  display: inline-block;
+  transition: transform 240ms ease;
+}
+.mumix-hero-secondary:hover span, .mumix-text-link:hover span,
+.mumix-hero-secondary:focus-visible span, .mumix-text-link:focus-visible span {
+  transform: translate(.2rem, -.2rem);
+}
+.mumix-hero-footnote { display: block; margin-top: 1.7rem; font-size: .8rem; color: var(--muted); }
+.mumix-hero-photo { isolation: isolate; display: grid; align-items: center; }
+.mumix-hero-photo::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 72%;
+  aspect-ratio: 1;
+  border: 1px solid #8faaa371;
+  border-radius: 50%;
+  inset: 15% auto auto 13%;
+  background: radial-gradient(circle, #ffffff85 0%, #e9e8d428 68%, transparent 70%);
+}
+.mumix-hero-photo img { z-index: 1; }
+.mumix-hero-photo-caption {
+  position: absolute;
+  z-index: 2;
+  right: .5rem;
+  bottom: 1.3rem;
+  padding: .55rem .9rem;
+  border-radius: 999px;
+  background: #fffdf8de;
+  border: 1px solid #dfdfd6;
+  font: italic .85rem Georgia, serif;
+  box-shadow: 0 8px 24px #12333a16;
+}
+.mumix-home-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 7vw, 6rem);
+  align-items: center;
+  padding-block: clamp(2rem, 5vw, 4rem);
+}
+.mumix-home-feature h2 { max-width: 15ch; margin-top: .9rem; }
+.mumix-home-feature p { max-width: 50ch; color: var(--muted); line-height: 1.8; margin-bottom: 1.4rem; }
+.mumix-feature-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .8rem;
+  align-items: center;
+  min-height: 15rem;
+  perspective: 900px;
+}
+.mumix-feature-preview {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: clamp(10rem, 20vw, 15rem);
+  padding: 1rem .35rem;
+  border: .35rem solid #fffdf8;
+  border-radius: .6rem;
+  background: #f7f2e7 center / cover;
+  box-shadow: 0 1rem 2rem #12333a1c;
+  color: #143b33;
+  font: italic clamp(.8rem, 1.9vw, 1.25rem) Georgia, serif;
+  transition: transform 350ms ease, box-shadow 350ms ease;
+}
+.mumix-feature-preview span { background: #fffdf8d9; padding: .15rem .4rem; border-radius: .2rem; }
+.mumix-feature-preview--botanical { background-image: url('/storefront/wedding-flowers.webp'); transform: rotate(-5deg) translateY(.5rem); }
+.mumix-feature-preview--velvet { background-image: url('/storefront/velvet-rose.webp'); transform: translateY(-1rem); }
+.mumix-feature-preview--ivory { background-image: url('/storefront/ivory-studio.webp'); transform: rotate(5deg) translateY(.5rem); }
+.mumix-section-heading { margin-bottom: 1.7rem; }
+.mumix-section-heading h2 { margin-top: .55rem; }
+.mumix-home-steps { padding-block: clamp(1.5rem, 4vw, 3rem); }
+.mumix-home-steps ol { padding-left: 0; list-style: none; counter-reset: mumix-step; }
+.mumix-home-steps li {
+  counter-increment: mumix-step;
+  padding: 1.4rem;
+  min-height: 12rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  transition: border-color 250ms ease, box-shadow 250ms ease, transform 250ms ease;
+}
+.mumix-home-steps li::before {
+  content: '0' counter(mumix-step);
+  display: block;
+  color: var(--accent);
+  margin-bottom: 1.1rem;
+  font: italic 1.8rem Georgia, serif;
+}
+.mumix-home-steps li strong { display: block; margin-bottom: .4rem; }
+.mumix-home-steps li p { line-height: 1.7; }
+.mumix-home-faq .grid { align-items: start; }
+.mumix-home-faq details {
+  border-radius: .85rem;
+  transition: border-color 250ms ease, box-shadow 250ms ease;
+}
+.mumix-home-faq summary { font-weight: 700; }
+.mumix-home-faq details[open] { border-color: #a2beb0; box-shadow: 0 8px 24px #12333a12; }
+.mumix-home-faq details[open] p { animation: mumix-faq-enter 260ms ease-out both; margin-top: .8rem; }
+.mumix-collection-heading { margin-bottom: 1.25rem; }
+.mumix-collection-heading h1 { margin: .5rem 0; }
+.mumix-collection-heading p { max-width: 50ch; color: var(--muted); }
+.mumix-collection .mumix-catalog-search input {
+  background: var(--surface);
+  border-radius: 999px;
+  padding: .9rem 1.3rem;
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+.mumix-collection .mumix-catalog-search input:focus-visible { box-shadow: 0 0 0 4px #07585116; }
+.mumix-category-list button { transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease, transform 220ms ease; }
+.mumix-category-list button:active { transform: scale(.97); }
+.mumix-catalog-grid { align-items: stretch; }
+.mumix-catalog-grid .mumix-theme-card {
+  transition: transform 280ms ease, box-shadow 280ms ease, border-color 280ms ease;
+}
+.mumix-catalog-art::after {
+  content: 'Lihat demo ↗';
+  position: absolute;
+  z-index: 2;
+  bottom: .85rem;
+  left: 50%;
+  width: max-content;
+  transform: translate(-50%, .65rem);
+  opacity: 0;
+  background: #fffdf8f2;
+  color: #12333a;
+  padding: .5rem .85rem;
+  border-radius: 999px;
+  font: 700 .82rem system-ui, sans-serif;
+  transition: transform 240ms ease, opacity 240ms ease;
+  pointer-events: none;
+}
+.mumix-catalog-grid .mumix-theme-card .mumix-card-details button { transition: transform 180ms ease, background-color 180ms ease; }
+.mumix-in-cart { animation: mumix-confirmation-in 220ms ease-out both; }
+.mumix-cart-toast { animation: mumix-toast-in 240ms ease-out both; }
+.mumix-page .will-reveal { opacity: 0; transform: translateY(1.35rem); }
+.mumix-page .will-reveal.is-revealed {
+  opacity: 1;
+  transform: none;
+  transition: opacity 550ms ease-out, transform 550ms cubic-bezier(.22, 1, .36, 1);
+}
+
+@keyframes mumix-hero-enter {
+  from { opacity: 0; transform: translateY(1.15rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mumix-photo-enter {
+  from { opacity: 0; transform: translateX(1.5rem) scale(.97); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes mumix-card-enter {
+  from { opacity: 0; transform: translateY(.8rem) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mumix-faq-enter {
+  from { opacity: 0; transform: translateY(-.3rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mumix-toast-in {
+  from { opacity: 0; transform: translate(-50%, .8rem); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+@keyframes mumix-confirmation-in {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mumix-hero-kicker { animation: mumix-hero-enter 480ms 40ms both; }
+  .mumix-hero h1 { animation: mumix-hero-enter 600ms 120ms both; }
+  .mumix-hero-copy > p { animation: mumix-hero-enter 580ms 210ms both; }
+  .mumix-hero-actions { animation: mumix-hero-enter 550ms 280ms both; }
+  .mumix-hero-footnote { animation: mumix-hero-enter 500ms 340ms both; }
+  .mumix-hero-photo img { animation: mumix-photo-enter 700ms 180ms both; }
+  .mumix-collection-heading { animation: mumix-hero-enter 500ms ease-out both; }
+  .mumix-catalog-grid .mumix-theme-card { animation: mumix-card-enter 380ms ease-out both; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .mumix-feature-gallery:hover .mumix-feature-preview--botanical { transform: rotate(-3deg) translateY(-.2rem); }
+  .mumix-feature-gallery:hover .mumix-feature-preview--velvet { transform: translateY(-1.5rem); }
+  .mumix-feature-gallery:hover .mumix-feature-preview--ivory { transform: rotate(3deg) translateY(-.2rem); }
+  .mumix-home-steps li:hover { transform: translateY(-.25rem); border-color: #a2beb0; box-shadow: 0 12px 28px #12333a12; }
+  .mumix-catalog-grid .mumix-theme-card:hover { transform: translateY(-.35rem); box-shadow: 0 18px 38px #12333a1b; border-color: #a2beb0; }
+  .mumix-catalog-art:hover::after, .mumix-catalog-art:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+  .mumix-catalog-art:hover .mumix-art-screens, .mumix-catalog-art:focus-visible .mumix-art-screens { transform: translateY(-.4rem) scale(1.025); }
+}
+@media (max-width: 44rem) {
+  .mumix-hero-copy { padding: 3rem 0 1rem; }
+  .mumix-hero h1 { max-width: 14ch; font-size: clamp(2.55rem, 11vw, 4.4rem); }
+  .mumix-hero-footnote { margin-top: 1.1rem; }
+  .mumix-hero-photo-caption { right: .6rem; bottom: .3rem; font-size: .72rem; }
+  .mumix-home-feature { grid-template-columns: 1fr; gap: 2.4rem; }
+  .mumix-feature-gallery { min-height: 11rem; }
+  .mumix-feature-preview { min-height: clamp(9rem, 40vw, 14rem); }
+  .mumix-home-steps li { min-height: 0; }
+  .mumix-catalog-art::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-home-page *, .mumix-collection-page *, .mumix-page .will-reveal,
+  .mumix-cart-toast, .mumix-in-cart {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+}

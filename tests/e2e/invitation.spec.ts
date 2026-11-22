@@ -53,6 +53,20 @@ test('mobile navigation and collection filters use the shared cart', async ({ pa
   await expect(page.getByRole('link', { name: 'Keranjang', exact: true })).toBeVisible();
 });
 
+test('public storefront remains usable with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator('.mumix-hero h1')).toBeVisible();
+  await expect(page.locator('.mumix-hero h1')).toHaveCSS('animation-duration', '0s');
+  await page.getByRole('link', { name: 'Pilih desain' }).click();
+  await expect(page.getByRole('article')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Floral 2' }).click();
+  await expect(page.getByRole('article')).toHaveCount(2);
+  await page.getByRole('searchbox', { name: 'Cari desain undangan' }).fill('velvet');
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: 'Lihat demo Velvet Rose' })).toBeVisible();
+});
+
 test('Admin assigns two orders, customer publishes, guests respond, and Admin expires', async ({ page: admin, browser, baseURL }) => {
   const adminEmail = process.env.E2E_ADMIN_EMAIL;
   const adminPassword = process.env.E2E_ADMIN_PASSWORD;
