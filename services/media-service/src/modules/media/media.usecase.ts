@@ -78,7 +78,7 @@ export function createMediaUseCases(
       }
 
       return repo.withOrder(orderId, async (tx) => {
-        await checkOrder(access);
+        await checkOrder(access, { replacing: Boolean(upload.replacesId) });
         if (upload.replacesId) {
           const previous = await repo.find(tx, orderId, upload.replacesId);
           if (!previous || previous.status !== 'ATTACHED' || previous.kind !== kind) {
@@ -117,8 +117,8 @@ export function createMediaUseCases(
         await store.put(keys.original, bytes, asset.contentType).catch(() => {
           throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Media storage is unavailable');
         });
-        // Order state may change while MinIO verification is running.
-        await checkOrder(access);
+        // Do not detach a file already referenced by a published invitation.
+        await checkOrder(access, { replacing: Boolean(asset.replacesId) });
         const updated = await tx.mediaAsset.update({
           where: { id },
           data: { status: 'ATTACHED', replacesId: null },

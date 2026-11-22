@@ -22,7 +22,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   const page = typeof query.halaman === 'string' && /^(?:[0-4]?\d{1,4})$/.test(query.halaman) ? Number(query.halaman) : 0;
   const pageSize = 20;
   const [assets, responsePage] = await Promise.all([
-    status === 'ASSIGNED' ? loadAssets(order, session) : [],
+    status !== 'EXPIRED' ? loadAssets(order, session) : [],
     invitation ? loadResponses(orderId, page * pageSize, pageSize, session) : null,
   ]);
   const theme = getTheme(order.themeId);
@@ -42,9 +42,9 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
             {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
               initialSlug={invitation?.slug ?? ''} current={content.data} locked={status === 'LIVE'}
                 version={invitation?.version ?? 0} orderId={orderId} orderVersion={order.version}
-                photos={(status === 'ASSIGNED' ? assets : content.data?.media ?? []).filter(({ kind }) => kind === 'PHOTO')} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
+                photos={assets.filter(({ kind }) => kind === 'PHOTO')} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
           </section>
-          {status === 'ASSIGNED' && theme && <MediaUpload orderId={order.id} orderVersion={order.version} assets={assets} />}
+          {theme && <MediaUpload orderId={order.id} orderVersion={order.version} assets={assets} allowReplacement={status === 'ASSIGNED'} />}
         </div>
       )}
       <section className="workspace-grid">

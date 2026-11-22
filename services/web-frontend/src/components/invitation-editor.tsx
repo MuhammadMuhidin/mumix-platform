@@ -155,10 +155,10 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
           {(['groom', 'bride'] as const).map((person) => (
             <fieldset className="sub-panel" key={person}>
               <legend>Foto mempelai {person === 'groom' ? 'pria' : 'wanita'}</legend>
-              {!locked && <label>Unggah foto
+              <label>Unggah foto
                 <input type="file" accept="image/jpeg,image/png,image/webp"
                   onChange={(event) => { void uploadPortrait(event, `${person}Photo`); }} />
-              </label>}
+              </label>
               <label>Pilih foto yang tersedia
                 <select {...input(`${person}Photo`)}>
                   <option value="">Tanpa foto</option>
