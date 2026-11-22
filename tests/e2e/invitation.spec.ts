@@ -404,10 +404,25 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest.getByRole('heading', { name: 'Undangan Kedaluwarsa' })).toBeVisible();
     await expect(guest.getByRole('button', { name: /Kirim Ucapan|Kirim RSVP/ })).toHaveCount(0);
     expect((await guest.request.get(gallery ?? '')).status()).toBe(410);
-    await customer.goto(editorUrl);
-    await expect(customer.getByText('Kedaluwarsa', { exact: true })).toBeVisible();
+    await customer.goto('/dashboard?panel=riwayat');
+    const historyCard = customer.getByRole('listitem').filter({ hasText: 'Botanical' });
+    await historyCard.getByRole('link', { name: 'Lihat Riwayat' }).click();
+    await expect(customer).toHaveURL(/\/dashboard\/[a-f0-9-]{36}$/);
+    await expect(customer.getByRole('heading', { name: 'Ringkasan Undangan' })).toBeVisible();
+    await expect(customer.getByText('Rika & Dimas', { exact: true })).toBeVisible();
+    await expect(customer.getByRole('region', { name: 'RSVP Tamu' }).locator('.mumix-history-total')).toHaveText('1');
+    await expect(customer.getByRole('region', { name: 'Ucapan Tamu' }).locator('.mumix-history-total')).toHaveText('1');
     await expect(customer.getByRole('button', { name: /Simpan|Publish|Unggah Media/ })).toHaveCount(0);
+
+    await customer.getByRole('link', { name: 'Lihat detail Ucapan' }).click();
+    await expect(customer).toHaveURL(/tab=ucapan/);
+    await expect(customer.getByText('Selamat berbahagia!', { exact: true })).toBeVisible();
+    await expect(customer.getByRole('link', { name: 'Ucapan Tamu (1)' })).toHaveAttribute('aria-current', 'page');
+
+    await customer.getByRole('link', { name: 'Lihat detail RSVP' }).click();
+    await expect(customer.getByRole('link', { name: 'RSVP Tamu (1)' })).toHaveAttribute('aria-current', 'page');
     await expect(customer.getByText('Hadir · 2 tamu', { exact: true })).toBeVisible();
+    await expect(customer.getByText('Selamat berbahagia!', { exact: true })).toHaveCount(0);
   } finally {
     await customerContext.close();
     await guestContext.close();
