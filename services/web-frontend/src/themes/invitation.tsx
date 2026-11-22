@@ -48,7 +48,7 @@ export function Invitation({ content, slug, guestName, children, variant, initia
               <article key={title}>
                 {photo && content.media.some(({ id, kind }) => id === photo && kind === 'PHOTO') && (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={`/api/media/${slug}/${photo}`} alt={`Foto ${name}`} loading="lazy" />
+                  <img src={demoMedia?.[photo] ?? `/api/media/${slug}/${photo}`} alt={`Foto ${name}`} loading="lazy" />
                 )}
                 <h3>{name}</h3>
                 {(father || mother) && <p>
