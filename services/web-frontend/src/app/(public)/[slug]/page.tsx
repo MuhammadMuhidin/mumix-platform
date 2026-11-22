@@ -4,7 +4,7 @@ import { BackendError, call } from '@/lib/backend';
 import { guestbook, slugSyntax } from '@/lib/contracts';
 import { personalize, readPublicInvitation } from '@/lib/public-invitation';
 import { getTheme, renderTheme } from '@/themes';
-import { loadThemePresentation } from '@/themes/presentation';
+import { loadThemePresentation } from '@/lib/theme-presentation';
 import { sendRsvp, sendWish } from './actions';
 
 export default async function LiveInvitation({ params, searchParams }: PageProps<'/[slug]'>) {

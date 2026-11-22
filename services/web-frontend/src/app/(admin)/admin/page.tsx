@@ -6,7 +6,7 @@ import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout
 import { call, optional } from '@/lib/backend';
 import { customer, invitationSummary, monitoring, order } from '@/lib/contracts';
 import { requireSession } from '@/lib/session';
-import { loadThemeCatalog } from '@/themes/presentation';
+import { loadThemeCatalog } from '@/lib/theme-presentation';
 import { assignTheme, changeAccount, createCustomer, expireInvitation, resetPassword } from './actions';
 
 function VersionFields({ id, version }: { id: string; version: number }) {

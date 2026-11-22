@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationGuestbook } from '@/components/invitation-guestbook';
 import { getTheme, renderTheme } from '@/themes';
-import { loadThemePresentation } from '@/themes/presentation';
+import { loadThemePresentation } from '@/lib/theme-presentation';
 
 async function submitDemo(success: string) {
   'use server';

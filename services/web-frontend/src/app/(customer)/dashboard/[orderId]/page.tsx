@@ -9,7 +9,7 @@ import { id } from '@/lib/contracts';
 import { listOrders, loadAssets, loadInvitation, loadResponseCounts, loadResponses } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
-import { loadThemeCatalog } from '@/themes/presentation';
+import { loadThemeCatalog } from '@/lib/theme-presentation';
 import { draftContent } from '@/themes/contract';
 import { saveInvitation } from './actions';
 

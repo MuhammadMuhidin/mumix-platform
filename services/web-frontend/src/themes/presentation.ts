@@ -1,6 +1,4 @@
-import { cache } from 'react';
 import { z } from 'zod';
-import { call } from '@/lib/backend';
 
 // Setiap label presentasi divalidasi saat dibaca dari invitation-db.
 export const themeLabels = z.strictObject({
@@ -82,7 +80,6 @@ export const themeListing = z.strictObject({
   previewEventsLabel: z.string(), previewGalleryLabel: z.string(), previewCaption: z.string(),
 });
 export type ThemeListing = z.infer<typeof themeListing>;
-export const loadThemeCatalog = cache(() => call('invitation', '/themes/catalog', z.array(themeListing)));
 
 export const themePresentation = z.strictObject({
   theme: themeListing.pick({ id: true, name: true, code: true, category: true, description: true, originalPrice: true, price: true }),
@@ -93,6 +90,3 @@ export const themePresentation = z.strictObject({
     id: z.string(), name: z.string(), message: z.string(), createdAt: z.iso.datetime(),
   })),
 });
-
-export const loadThemePresentation = cache((id: string) =>
-  call('invitation', '/theme-presentations/' + encodeURIComponent(id), themePresentation));

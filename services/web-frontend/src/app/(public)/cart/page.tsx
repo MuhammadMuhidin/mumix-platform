@@ -2,7 +2,7 @@ import { connection } from 'next/server';
 import { Cart } from '@/components/cart';
 import { Navigation } from '@/components/navigation';
 import { storeContact } from '@/lib/store-contact';
-import { loadThemeCatalog } from '@/themes/presentation';
+import { loadThemeCatalog } from '@/lib/theme-presentation';
 
 export default async function CartPage() {
   await connection();

@@ -4,7 +4,7 @@ import { ThemePreview } from '@/components/theme-preview';
 import { HistoryTimestamp } from '@/components/history-timestamp';
 import { listOrders, loadInvitation, loadResponseCounts } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
-import { loadThemeCatalog } from '@/themes/presentation';
+import { loadThemeCatalog } from '@/lib/theme-presentation';
 
 export default async function Dashboard({ searchParams }: PageProps<'/dashboard'>) {
   const session = await requireSession('CUSTOMER');
