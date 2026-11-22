@@ -31,7 +31,6 @@ export function ArchivedOrderHistory({
     });
     return '/dashboard/' + orderId + '?' + params.toString() + '#detail-riwayat';
   };
-  const total = tab === 'rsvp' ? counts.rsvps : counts.wishes;
 
   return (
     <>
@@ -52,13 +51,11 @@ export function ArchivedOrderHistory({
           <h2 id="riwayat-total-rsvp">RSVP Tamu</h2>
           <p className="mumix-history-total">{counts.rsvps}</p>
           <p className="mumix-history-metric-description">Respons RSVP diterima, bukan jumlah orang hadir.</p>
-          <Link className="button" href={detailHref('rsvp', rsvpPage)}>Lihat detail RSVP</Link>
         </section>
         <section className="panel mumix-history-metric" aria-labelledby="riwayat-total-ucapan">
           <h2 id="riwayat-total-ucapan">Ucapan Tamu</h2>
           <p className="mumix-history-total">{counts.wishes}</p>
           <p className="mumix-history-metric-description">Ucapan yang dikirim ke undangan.</p>
-          <Link className="button" href={detailHref('ucapan', wishPage)}>Lihat detail Ucapan</Link>
         </section>
       </div>
 
@@ -96,7 +93,7 @@ export function ArchivedOrderHistory({
             ) : <p>Belum ada ucapan tamu.</p>}
           </div>
         )}
-        {total > 0 && (
+        {totalPages > 1 && (
           <nav className="mumix-history-pagination" aria-label={'Halaman detail ' + (tab === 'rsvp' ? 'RSVP' : 'ucapan')}>
             {page > 0 ? <Link href={detailHref(tab, page - 1)}>← Sebelumnya</Link> : <span />}
             <span>Halaman {page + 1} dari {totalPages}</span>

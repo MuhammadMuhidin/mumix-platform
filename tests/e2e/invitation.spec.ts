@@ -414,15 +414,19 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer.getByRole('region', { name: 'Ucapan Tamu' }).locator('.mumix-history-total')).toHaveText('1');
     await expect(customer.getByRole('button', { name: /Simpan|Publish|Unggah Media/ })).toHaveCount(0);
 
-    await customer.getByRole('link', { name: 'Lihat detail Ucapan' }).click();
+    await expect(customer.getByRole('link', { name: /Lihat detail RSVP|Lihat detail Ucapan/ })).toHaveCount(0);
+    await expect(customer.locator('.mumix-history-pagination')).toHaveCount(0);
+    await customer.getByRole('link', { name: 'Ucapan Tamu (1)' }).click();
     await expect(customer).toHaveURL(/tab=ucapan/);
     await expect(customer.getByText('Selamat berbahagia!', { exact: true })).toBeVisible();
     await expect(customer.getByRole('link', { name: 'Ucapan Tamu (1)' })).toHaveAttribute('aria-current', 'page');
+    await expect(customer.locator('.mumix-history-pagination')).toHaveCount(0);
 
-    await customer.getByRole('link', { name: 'Lihat detail RSVP' }).click();
+    await customer.getByRole('link', { name: 'RSVP Tamu (1)' }).click();
     await expect(customer.getByRole('link', { name: 'RSVP Tamu (1)' })).toHaveAttribute('aria-current', 'page');
     await expect(customer.getByText('Hadir · 2 tamu', { exact: true })).toBeVisible();
     await expect(customer.getByText('Selamat berbahagia!', { exact: true })).toHaveCount(0);
+    await expect(customer.locator('.mumix-history-pagination')).toHaveCount(0);
   } finally {
     await customerContext.close();
     await guestContext.close();
