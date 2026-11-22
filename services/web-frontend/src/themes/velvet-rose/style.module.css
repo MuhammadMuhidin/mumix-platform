@@ -1,7 +1,33 @@
 
 .theme { --experience-width:56rem; --paper:#f9ede7; --surface:#fffaf2; --ink:#512336; --accent:#812941; --line:#d9b1aa; background:linear-gradient(110deg,#f9ede7,#f4e1e0);font-family:Georgia,serif; }
 .theme :global(.invitation-hero) { background:linear-gradient(#360e21b8,#3a1121d4),url('/storefront/velvet-rose.webp') center/cover; }
-.theme :global(.invitation-hero-copy) { background:#fff4e5; color:#512336; max-width:34rem;padding:clamp(2rem,7vw,5rem);border:10px double #b78074;box-shadow:0 25px 80px #240c16a3;transform:rotate(-1deg); }
+/* Keep the deep red velvet panel and its foreground in the same stylesheet.
+   Formerly legacy.css overrode only the panel, leaving the dark text invisible. */
+.theme :global(.invitation-hero-copy) {
+  width: min(33rem, 100%);
+  max-width: 34rem;
+  margin: auto;
+  padding: clamp(1.75rem, 6vw, 3.5rem);
+  border: 1px solid #e2bc83;
+  border-radius: 12rem 12rem .35rem .35rem;
+  background: linear-gradient(150deg, #49182cf5, #270b1bf7);
+  color: #fff3e2;
+  box-shadow: 0 25px 80px #240c16a3, inset 0 0 0 1px #e2bc832e;
+  transform: rotate(-1deg);
+}
+.theme :global(.invitation-hero-copy > p) {
+  color: #fff0db;
+  text-shadow: 0 2px 12px #190712b0;
+}
+.theme :global(.invitation-hero-copy h1) {
+  color: #fff5e7;
+  text-shadow: 0 2px 14px #190712c4;
+}
+.theme :global(.invitation-hero-copy h1 span) { color: #f5c98c; }
+.theme :global(.invitation-hero-copy .recipient) {
+  color: #fff5e7;
+  font-weight: 600;
+}
 .theme :global(.waxSeal) { border-radius:50%;background:#8a2b45;color:#ffe9d7;width:4rem;height:4rem;display:grid;place-items:center;margin:-4.8rem auto 2rem;font-size:2rem;box-shadow:0 4px 8px #4b152655; }
 .theme :global(.experience-nav) { background:#fff4e5f5;border-color:#b78074; }
 .theme :global(.experience-nav) a { font-style:italic; }
