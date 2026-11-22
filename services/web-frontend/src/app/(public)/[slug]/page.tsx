@@ -6,6 +6,13 @@ import { personalize, readPublicInvitation } from '@/lib/public-invitation';
 import { getTheme } from '@/themes';
 import { sendRsvp, sendWish } from './actions';
 
+const wishDate = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric',
+});
+const wishTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
 function GuestFields({ name }: { name: string }) {
   return (
     <>
@@ -32,7 +39,7 @@ export default async function LiveInvitation({ params, searchParams }: PageProps
     throw error;
   });
   if (!result) return <main className="shell"><h1>Undangan Kedaluwarsa</h1></main>;
-  const [invitation, { wishes, attendance }] = result;
+  const [invitation, { wishes }] = result;
   const theme = getTheme(invitation.themeId);
   const content = theme?.schema.safeParse(invitation.content);
   if (!theme || !content?.success) throw new Error('Undangan tidak dapat dirender.');
@@ -59,9 +66,19 @@ export default async function LiveInvitation({ params, searchParams }: PageProps
           </section>
         </div>
         <h2 id="ucapan">Ucapan Tamu</h2>
-        <p>{attendance.attending} tamu hadir · {attendance.declined} RSVP tidak hadir</p>
         {wishes.length === 0 ? <p>Belum ada ucapan di halaman ini.</p> : (
-          <ul className="records">{wishes.map(({ id, name, message }) => <li key={id}><strong>{name}</strong><p>{message}</p></li>)}</ul>
+          <ul className="records">
+            {wishes.map(({ id, name, message, createdAt }) => {
+              const sentAt = new Date(createdAt);
+              return (
+                <li key={id}>
+                  <strong>{name}</strong>{' - '}
+                  <time dateTime={createdAt}>{wishDate.format(sentAt)} {wishTime.format(sentAt)}</time>
+                  <p>{message}</p>
+                </li>
+              );
+            })}
+          </ul>
         )}
         <div className="actions">
           {offset > 0 && <a href={pageHref(offset / pageSize - 1)}>Sebelumnya</a>}
