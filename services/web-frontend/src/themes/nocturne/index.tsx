@@ -16,7 +16,6 @@ export function Nocturne(props: InvitationProps) {
   const hasStory = Boolean(content.story);
   const hasWelcome = Boolean(content.welcome?.trim());
   const hasPrayer = Boolean(content.prayer?.trim());
-  const hasIntro = hasWelcome || hasPrayer;
   return <main className={'invitation nocturne ' + styles.theme}>
     <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasWelcome ? [{href:'#salam',label:props.labels.navWelcome}] : []),{href:'#mempelai',label:props.labels.navCouple},{href:'#acara',label:props.labels.navEvents},{href:'#ucapan',label:props.labels.navResponses}]} />} cover={<>
       <div className="monogram" aria-hidden="true">✦</div>

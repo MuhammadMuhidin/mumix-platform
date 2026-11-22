@@ -16,7 +16,6 @@ export function IvoryStudio(props: InvitationProps) {
   const hasStory = Boolean(content.story);
   const hasWelcome = Boolean(content.welcome?.trim());
   const hasPrayer = Boolean(content.prayer?.trim());
-  const hasIntro = hasWelcome || hasPrayer;
   return <main className={'invitation ivory-studio ' + styles.theme}>
     <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasWelcome ? [{href:'#salam',label:props.labels.navWelcome}] : []),...(hasGallery ? [{href:'#galeri',label:props.labels.navGallery}] : []),{href:'#acara',label:props.labels.navEvents},{href:'#ucapan',label:props.labels.navResponses}]} />} cover={<>
       <Cover content={content} guestName={guestName} labels={props.labels} />

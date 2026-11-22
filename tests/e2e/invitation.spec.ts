@@ -77,7 +77,7 @@ test('six theme demos display floating navigation and galleries without filler',
     await expect(nav).toHaveCSS('z-index', '1000');
     await expect(page.locator('.experience-tagline')).toHaveCount(0);
     await expect(page.locator('.experience-gallery figcaption')).toHaveCount(0);
-    await expect(page.locator('.experience-gallery img').first()).toHaveAttribute('alt', /^Foto \\d+$/);
+    await expect(page.locator('.experience-gallery img').first()).toHaveAttribute('alt', /^Foto \d+$/);
     await expect(page.locator('.experience-events article .eyebrow')).toHaveCount(0);
     await expect(page.locator('.experience-story article > span')).toHaveCount(0);
     await expect(page.getByText('Dengan penuh cinta', { exact: true })).toHaveCount(0);
