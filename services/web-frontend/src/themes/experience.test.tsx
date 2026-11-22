@@ -173,6 +173,37 @@ describe('independent theme experiences', () => {
     expect(names.size).toBe(themeCatalog.length);
   });
 
+  it('menampilkan video berukuran khusus tanpa memengaruhi kartu foto pada demo maupun LIVE', async () => {
+    const photoId = '00000000-0000-4000-8000-000000000098';
+    const videoId = '00000000-0000-4000-8000-000000000097';
+    const mediaContent: ThemeContent = {
+      ...content,
+      media: [{ id: photoId, kind: 'PHOTO' }, { id: videoId, kind: 'VIDEO' }],
+    };
+
+    for (const theme of themeCatalog) {
+      for (const isDemo of [true, false]) {
+        const markup = renderToStaticMarkup(await renderTheme(theme.id, {
+          content: mediaContent,
+          labels,
+          guestName: 'Tamu',
+          slug: isDemo ? '' : 'undangan-live',
+          initiallyOpen: true,
+          ...(isDemo ? { demoMedia: { [photoId]: '/demo-photo.webp', [videoId]: '/demo-video.mp4' } } : {}),
+          children: <div>RSVP</div>,
+        }));
+        expect(markup).toContain('class="experience-gallery-video"');
+        expect((markup.match(/class="experience-gallery-video"/g) ?? [])).toHaveLength(1);
+        expect(markup).toContain('controls=""');
+        expect(markup).toContain('playsInline=""'); // React SSR uses native video attribute casing
+        expect(markup).toContain('preload="metadata"');
+        expect(markup).toContain(isDemo ? '/demo-video.mp4' : '/api/media/undangan-live/' + videoId);
+        expect(markup).toContain(isDemo ? '/demo-photo.webp' : '/api/media/undangan-live/' + photoId);
+        expect(markup).toContain('aria-label="' + labels.videoAlt + ' 2"');
+      }
+    }
+  });
+
   it('menolak renderer yang tidak terdaftar', async () => {
     await expect(renderTheme('invalid-theme', { content, labels, slug: 'x', guestName: 'x', children: null })).rejects.toThrow();
   });
