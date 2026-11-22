@@ -82,6 +82,10 @@ test('six theme demos display floating navigation and galleries without filler',
     await expect(page.locator('.experience-story article > span')).toHaveCount(0);
     await expect(page.getByText('Dengan penuh cinta', { exact: true })).toHaveCount(0);
     const links = nav.getByRole('link');
+    // All visible sections have an icon and accessible text label, without adding decoration text.
+    await expect(nav.locator('.experience-nav-icon')).toHaveCount(await links.count());
+    await expect(nav.locator('.experience-nav-icon').first()).toHaveAttribute('aria-hidden', 'true');
+    await expect(nav).toHaveCSS('border-radius', '999px');
     const count = await links.count();
     expect(count).toBeGreaterThanOrEqual(2);
     for (let i = 0; i < count; i++) {
