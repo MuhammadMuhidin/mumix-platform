@@ -6,6 +6,7 @@ import { storeContact } from '@/lib/store-contact';
 import { ActionForm } from './action-form';
 import { Navigation } from './navigation';
 import { PasswordField } from './password-field';
+import { ScrollReveal } from './scroll-reveal';
 
 export async function Login({ role }: { role: Role }) {
   const session = await readSession();
@@ -32,9 +33,14 @@ export async function Login({ role }: { role: Role }) {
     return (
       <>
         <Navigation />
-        <main className="shell narrow">
-          <section className="panel"><h1>Masuk Admin</h1>{form}</section>
-        </main>
+        <ScrollReveal className="shell narrow mumix-page mumix-admin-login">
+          <section className="panel mumix-admin-login-panel" data-reveal>
+            <span className="mumix-section-eyebrow">Area pengelolaan</span>
+            <h1>Masuk Admin</h1>
+            <p>Kelola pelanggan dan pantau undangan dari satu tempat.</p>
+            {form}
+          </section>
+        </ScrollReveal>
       </>
     );
   }
@@ -42,19 +48,20 @@ export async function Login({ role }: { role: Role }) {
   return (
     <>
       <Navigation current="login" />
-      <main className="mumix-page mumix-login">
+      <ScrollReveal className="mumix-page mumix-login">
         <div className="mumix-login-photo" aria-hidden="true">
           <Image src="/storefront/wedding-flowers.webp" alt="" width={887} height={887} sizes="(max-width: 44rem) 100vw, 42vw" />
         </div>
         <section className="mumix-login-content">
           <div>
+            <span className="mumix-section-eyebrow">Selamat datang kembali</span>
             <h1>Masuk ke Mumix Store</h1>
             <p>Lihat dan kelola pesanan undanganmu.</p>
             {form}
             <p className="mumix-login-note">Akun pelanggan disiapkan oleh admin setelah pesanan dikonfirmasi.</p>
           </div>
         </section>
-      </main>
+      </ScrollReveal>
     </>
   );
 }
