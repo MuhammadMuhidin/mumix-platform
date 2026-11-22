@@ -1,6 +1,7 @@
 import { InvitationOpening } from '../invitation-opening';
 import type { InvitationProps } from '../invitation';
-import { Cover, Welcome, Prayer, Couple, Events, Gallery, Story, Gift, Thanks, ChapterNav } from '../experience-parts';
+import { Cover, Welcome, Prayer, Couple, Events, Gallery, Story, Gift, Thanks } from '../experience-parts';
+import { ChapterNav } from '../chapter-nav';
 import styles from './style.module.css';
 import { motionRules } from './motion';
 import './legacy.css';
@@ -13,15 +14,16 @@ export function Azura(props: InvitationProps) {
   const { content, guestName, initiallyOpen, children } = props;
   const hasGallery = content.media.length > 0;
   const hasStory = Boolean(content.story);
+  const hasWelcome = Boolean(content.welcome?.trim());
+  const hasPrayer = Boolean(content.prayer?.trim());
+  const hasIntro = hasWelcome || hasPrayer;
   return <main className={'invitation azura ' + styles.theme}>
-    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} cover={<>
-      <div className="postmark" aria-hidden="true">{props.labels.heroDetail}</div>
-      <Cover content={content} guestName={guestName} labels={props.labels}><p className="experience-tagline">{props.labels.heroTagline}</p></Cover>
+    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{href:'#salam',label:props.labels.navWelcome}] : []),{href:'#acara',label:props.labels.navEvents},...(hasGallery ? [{href:'#galeri',label:props.labels.navGallery}] : []),{href:'#ucapan',label:props.labels.navResponses}]} />} cover={<>
+      <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
-      <ChapterNav ariaLabel={props.labels.navAria} items={[{href:'#salam',label:props.labels.navWelcome},{href:'#acara',label:props.labels.navEvents},{href:'#galeri',label:props.labels.navGallery},{href:'#ucapan',label:props.labels.navResponses}]} />
-      <section className="invitation-section experience-welcome" id="salam"><Welcome {...props}/><Prayer {...props}/></section>
+      {hasIntro && <section className="invitation-section experience-welcome" id="salam"><Welcome {...props}/><Prayer {...props}/></section>}
       <section className="invitation-section experience-ceremony" id="acara"><Events {...props}/></section><section className="invitation-section experience-people" id="mempelai"><Couple {...props}/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><Gallery {...props}/></section>}{hasStory && <section className="invitation-section experience-tale" id="kisah"><Story {...props}/></section>}
-      <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">{props.labels.presenceEyebrow}</p><h2>{props.labels.responseHeading}</h2>{children}</section>
+      <section className="invitation-section experience-guestbook" id="ucapan"><h2>{props.labels.responseHeading}</h2>{children}</section>
       <section className="invitation-section experience-gift"><Gift {...props}/></section>
       <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
     </InvitationOpening></ThemeMotion>
