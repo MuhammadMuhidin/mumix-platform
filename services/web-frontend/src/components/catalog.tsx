@@ -15,14 +15,15 @@ export function Catalog() {
   const [category, setCategory] = useState('Semua');
   const categoryList = useRef<HTMLDivElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const transitionSequence = useRef(0);
   const [toast, setToast] = useState<{ themeName: string }>();
 
   function chooseCategory(next: string) {
     if (next === category) return;
-    // Native view transitions morph surviving cards. Unsupported/reduced-motion
-    // browsers continue with an immediate, fully functional filter.
+    // Swipe forward/backward uses one gentle slide + crossfade of the whole grid.
+    // In older browsers, or with reduced motion, filtering remains instant.
     const transitionDocument = document as Document & {
-      startViewTransition?: (update: () => void) => void;
+      startViewTransition?: (update: () => void) => { finished: Promise<void> };
     };
     const start = transitionDocument.startViewTransition;
     if (typeof start !== 'function' ||
@@ -30,7 +31,21 @@ export function Catalog() {
       setCategory(next);
       return;
     }
-    start.call(document, () => flushSync(() => setCategory(next)));
+
+    const sequence = ++transitionSequence.current;
+    const root = document.documentElement;
+    root.dataset.mumixCatalogDirection =
+      categories.indexOf(next) > categories.indexOf(category) ? 'next' : 'previous';
+    const cleanup = () => {
+      if (transitionSequence.current === sequence) delete root.dataset.mumixCatalogDirection;
+    };
+    try {
+      const transition = start.call(document, () => flushSync(() => setCategory(next)));
+      void transition.finished.then(cleanup, cleanup);
+    } catch {
+      cleanup();
+      setCategory(next);
+    }
   }
 
   useEffect(() => {
@@ -100,7 +115,7 @@ export function Catalog() {
             const selected = selection.some((theme) => theme.id === id);
             return (
               <article className="mumix-theme-card" key={id}
-                style={{ viewTransitionName: 'mumix-theme-' + id, animationDelay: (Math.min(index, 5) * 45) + 'ms' }}>
+                style={{ animationDelay: (Math.min(index, 5) * 45) + 'ms' }}>
                 <Link className={`mumix-catalog-art mumix-art--${id}`} href={`/demo/${id}`} aria-label={`Lihat demo ${name}`}>
                   <span className="mumix-art-category">{category}</span>
                   <span className="mumix-art-screens" aria-hidden="true">
