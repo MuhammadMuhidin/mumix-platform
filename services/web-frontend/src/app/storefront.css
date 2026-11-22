@@ -948,7 +948,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
   .mumix-hero-photo img { animation: mumix-photo-enter 700ms 180ms both; }
   .mumix-collection-heading { animation: mumix-hero-enter 500ms ease-out both; }
   .mumix-catalog-grid .mumix-theme-card { animation: mumix-card-enter 380ms ease-out both; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
 }
 @media (hover: hover) and (pointer: fine) {
   .mumix-feature-gallery:hover .mumix-feature-preview--botanical { transform: rotate(-3deg) translateY(-.2rem); }
@@ -983,78 +982,14 @@ body:has(.mumix-page) { background: #fbf7f0; }
     transform: translateX(-50%) !important;
   }
   .mumix-in-cart { animation: none !important; transition: none !important; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
 }
 
-
-/* Horizontal collection swipe: a single directional slide + crossfade. */
+/* Local grid-only swipe: no View Transition top layer or sticky-header snapshot. */
 @media (prefers-reduced-motion: no-preference) {
-  @supports (view-transition-name: mumix-catalog-swipe) {
-    .mumix-catalog-grid { view-transition-name: mumix-catalog-swipe; }
-    /* Avoid stacking the original card entrance with the grid transition. */
-    .mumix-catalog-grid .mumix-theme-card { animation: none; }
-  }
-
-  html[data-mumix-catalog-direction="next"] {
-    --mumix-catalog-enter: 24px;
-    --mumix-catalog-exit: -24px;
-  }
-  html[data-mumix-catalog-direction="previous"] {
-    --mumix-catalog-enter: -24px;
-    --mumix-catalog-exit: 24px;
-  }
-  html[data-mumix-catalog-direction]::view-transition-old(root),
-  html[data-mumix-catalog-direction]::view-transition-new(root) { animation: none; }
-  html[data-mumix-catalog-direction]::view-transition-old(mumix-catalog-swipe) {
-    animation: mumix-catalog-swipe-out 260ms ease-in-out both;
-  }
-  html[data-mumix-catalog-direction]::view-transition-new(mumix-catalog-swipe) {
-    animation: mumix-catalog-swipe-in 260ms ease-in-out both;
-  }
+  .mumix-collection .mumix-catalog-grid .mumix-theme-card { animation: none; }
 }
-@keyframes mumix-catalog-swipe-out {
-  from { opacity: 1; transform: translateX(0); }
-  to { opacity: 0; transform: translateX(var(--mumix-catalog-exit, 0px)); }
-}
-@keyframes mumix-catalog-swipe-in {
-  from { opacity: 0; transform: translateX(var(--mumix-catalog-enter, 0px)); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-
-/* Keep the mobile bottom navigation above collection swipe snapshots.
-   View Transitions render in the browser top layer, beyond ordinary z-index. */
+/* Preserve stacking above ordinary content without snapshotting navigation. */
 @media (max-width: 44rem) {
   .mumix-store-navigation { z-index: 40; }
   .mumix-bottom-nav { z-index: 50; }
-}
-@media (max-width: 44rem) and (prefers-reduced-motion: no-preference) {
-  @supports (view-transition-name: mumix-bottom-navigation) {
-    /* Exclude BOTH navigations from the root snapshot: otherwise the sticky
-       logo/cart header can flash or jump on the first category transition. */
-    body:has(.mumix-collection-page) .mumix-store-navigation {
-      view-transition-name: mumix-top-navigation;
-    }
-    body:has(.mumix-collection-page) .mumix-bottom-nav {
-      view-transition-name: mumix-bottom-navigation;
-    }
-    html[data-mumix-catalog-direction]::view-transition-group(mumix-top-navigation) {
-      z-index: 110;
-    }
-    html[data-mumix-catalog-direction]::view-transition-old(mumix-top-navigation),
-    html[data-mumix-catalog-direction]::view-transition-new(mumix-top-navigation) {
-      animation: none;
-    }
-    html[data-mumix-catalog-direction]::view-transition-group(mumix-bottom-navigation) {
-      z-index: 100;
-    }
-    html[data-mumix-catalog-direction]::view-transition-old(mumix-bottom-navigation),
-    html[data-mumix-catalog-direction]::view-transition-new(mumix-bottom-navigation) {
-      animation: none;
-    }
-    /* Snapshots remain visual only: touch/click events reach the real nav. */
-    html[data-mumix-catalog-direction]::view-transition {
-      pointer-events: none;
-    }
-  }
 }
