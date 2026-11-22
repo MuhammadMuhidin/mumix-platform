@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getTheme, renderTheme, themeCatalog } from './index';
@@ -44,20 +45,39 @@ describe('independent theme experiences', () => {
     const markup = await Promise.all(themeCatalog.map(async theme => {
       expect(getTheme(theme.id)).toBeDefined();
       const rendered = await renderTheme(theme.id, {
-        content, labels, slug: 'example', guestName: 'Tamu', children: <div>RSVP</div>,
+        content, labels, slug: 'example', guestName: 'Tamu', initiallyOpen: true, children: <div>RSVP</div>,
       });
       const html = renderToStaticMarkup(rendered);
-      for (const token of [content.bride, content.groom, labels.eventsHeading, labels.coverEyebrow, labels.openingButton, 'RSVP', 'Pendopo']) {
+      for (const token of [content.bride, content.groom, labels.eventsHeading, labels.coverEyebrow, 'RSVP', 'Pendopo']) {
         expect(html).toContain(token);
       }
-      expect(html).toContain(labels.heroTagline);
-      expect(html).toContain(labels.presenceEyebrow);
+      expect(html).toContain('class="experience-nav"');
+      expect(html).not.toContain(labels.heroTagline);
+      expect(html).not.toContain(labels.presenceEyebrow);
+      expect(html).not.toContain(labels.welcomeEyebrow);
+      expect(html).not.toContain(labels.prayerFallback);
+      expect(html).not.toContain(labels.thanksMessage);
+      expect(html).not.toContain('experience-tagline');
+      expect(html).not.toContain('<figcaption');
       expect(html).not.toContain('Kehadiran Anda Berarti');
       expect(html).not.toContain('Acara Pernikahan');
       expect(html).not.toContain('Buka Undangan');
       return html;
     }));
     expect(new Set(markup).size).toBe(themeCatalog.length);
+  });
+
+  it('menjaga standar navbar bawah, tanpa slogan dan caption foto untuk tema baru', () => {
+    for (const theme of themeCatalog) {
+      const source = readFileSync(new URL('./' + theme.id + '/index.tsx', import.meta.url), 'utf8');
+      expect(source).toContain('navigation={<ChapterNav');
+      expect(source).not.toMatch(/labels\.(heroTagline|heroDetail|presenceEyebrow)/);
+      expect(source).not.toContain('experience-tagline');
+    }
+    const parts = readFileSync(new URL('./experience-parts.tsx', import.meta.url), 'utf8');
+    expect(parts).not.toContain('<figcaption');
+    expect(parts).not.toContain('padStart(2');
+    expect(parts).not.toContain('labels.galleryEyebrow');
   });
 
   it('menolak renderer yang tidak terdaftar', async () => {

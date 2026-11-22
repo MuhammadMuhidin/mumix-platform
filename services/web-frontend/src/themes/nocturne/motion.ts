@@ -3,7 +3,7 @@ export const motionRules = [
   { selector: ".invitation-hero h1", name: "tiraiMalam" },
   { selector: ".monogram", name: "kilauBintang" },
   { selector: ".experience-nav a", name: "garisEmas" },
-  { selector: ".invitation-hero .experience-tagline", name: "monogramGala" },
+  { selector: ".invitation-hero .eyebrow", name: "monogramGala" },
   { selector: ".experience-gallery figure", name: "fotoMalam" },
   { selector: ".experience-events article", name: "kartuGala" },
   { selector: ".experience-welcome h2", name: "judulMalam" },

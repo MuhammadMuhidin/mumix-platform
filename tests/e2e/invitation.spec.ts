@@ -65,6 +65,34 @@ test('login views keep their forms accessible with reduced motion', async ({ pag
   await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible();
 });
 
+test('six theme demos display floating navigation and galleries without filler', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const theme of ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura']) {
+    await page.goto('/demo/' + theme);
+    const nav = page.locator('.experience-nav');
+    await expect(nav).toHaveCount(0);
+    await page.getByRole('button', { name: 'Buka Undangan' }).click();
+    await expect(nav).toBeVisible();
+    await expect(nav).toHaveCSS('position', 'fixed');
+    await expect(nav).toHaveCSS('z-index', '1000');
+    await expect(page.locator('.experience-tagline')).toHaveCount(0);
+    await expect(page.locator('.experience-gallery figcaption')).toHaveCount(0);
+    await expect(page.locator('.experience-gallery img').first()).toHaveAttribute('alt', /^Foto \d+$/);
+    await expect(page.locator('.experience-events article .eyebrow')).toHaveCount(0);
+    await expect(page.locator('.experience-story article > span')).toHaveCount(0);
+    await expect(page.getByText('Dengan penuh cinta', { exact: true })).toHaveCount(0);
+    const links = nav.getByRole('link');
+    const count = await links.count();
+    expect(count).toBeGreaterThanOrEqual(2);
+    for (let i = 0; i < count; i++) {
+      const href = await links.nth(i).getAttribute('href');
+      expect(href?.startsWith('#')).toBe(true);
+      await expect(page.locator(href ?? '#never')).toHaveCount(1);
+      await expect(links.nth(i)).not.toHaveText(/^\s*(?:\d{1,2}|[IVX]+)\s*[.\-—]/);
+    }
+  }
+});
+
 test('event heading, countdown and details are centered in theme demos', async ({ page }) => {
   await page.goto('/demo/botanical');
   await page.getByRole('button', { name: 'Buka Undangan' }).click();

@@ -3,7 +3,7 @@ export const motionRules = [
   { selector: ".gunungan", name: "gununganNaik" },
   { selector: ".invitation-hero h1", name: "ukiranTerbuka" },
   { selector: ".experience-nav a", name: "batikBerjejer" },
-  { selector: ".invitation-hero .experience-tagline", name: "gapuraTerbuka" },
+  { selector: ".invitation-hero .eyebrow", name: "gapuraTerbuka" },
   { selector: ".experience-people h3", name: "kembangMayang" },
   { selector: ".experience-couple img", name: "bayanganWayang" },
   { selector: ".experience-gallery figure", name: "kainMenari" },
