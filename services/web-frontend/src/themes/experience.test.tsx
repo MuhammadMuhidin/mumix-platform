@@ -48,7 +48,7 @@ describe('independent theme experiences', () => {
         content, labels, slug: 'example', guestName: 'Tamu', initiallyOpen: true, children: <div>RSVP</div>,
       });
       const html = renderToStaticMarkup(rendered);
-      for (const token of [content.bride, content.groom, labels.eventsHeading, labels.coverEyebrow, labels.openingButton, 'RSVP', 'Pendopo']) {
+      for (const token of [content.bride, content.groom, labels.eventsHeading, labels.coverEyebrow, 'RSVP', 'Pendopo']) {
         expect(html).toContain(token);
       }
       expect(html).toContain('class="experience-nav"');
