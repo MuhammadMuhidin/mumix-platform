@@ -41,7 +41,8 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   ]);
   const groom = invitation?.content.groom;
   const bride = invitation?.content.bride;
-  const couple = [groom, bride].filter((name): name is string => typeof name === 'string' && !!name.trim())
+  // Match the public invitation's bride-then-groom ordering.
+  const couple = [bride, groom].filter((name): name is string => typeof name === 'string' && !!name.trim())
     .map((name) => name.trim()).join(' & ') || 'Belum tercatat';
   const theme = getTheme(order.themeId);
   const themeName = themes.find(item => item.id === order.themeId)?.name ?? order.themeId;

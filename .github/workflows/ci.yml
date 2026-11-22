@@ -127,27 +127,87 @@ jobs:
           echo "E2E_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
           docker network create proxy
           docker compose config --quiet
-      - name: Build all production containers
-        run: docker compose build
-      - name: Build all database migration containers
+      - name: Inspect available Docker build storage
         run: |
-          for service in auth order invitation media; do
-            docker build -f infra/deploy/migrate.Dockerfile \
-              -t "wedding-ci-migrate-$service" "services/$service-service"
-          done
-      - name: Start databases, Redis and MinIO
-        run: docker compose up -d --wait --no-build auth-db order-db invitation-db media-db redis minio
-      - name: Apply all PostgreSQL migrations
+          df -h /
+          docker system df
+      - name: Build production containers (max 2 parallel)
         shell: bash
         run: |
           set -euo pipefail
-          for service in auth order invitation media; do
-            database_url="$(docker compose config --format json | python3 -c \
+          docker compose --parallel 2 build
+          # Preserve tagged application images but reclaim the much larger
+          # unreferenced production build cache on the disk-limited runner.
+          docker builder prune --all --force
+          df -h /
+          docker system df
+      - name: Build migration images (2 parallel, shared cache)
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Two at a time limits disk/RAM pressure and reuses BuildKit layers.
+          for group in "auth order" "invitation media"; do
+            read -r -a services <<< "$group"
+            pids=()
+            for service in "${services[@]}"; do
+              (
+                docker build --progress=plain -f infra/deploy/migrate.Dockerfile \
+                  -t "wedding-ci-migrate-$service" "services/$service-service" \
+                  > "$RUNNER_TEMP/migration-build-$service.log" 2>&1
+              ) &
+              pids+=("$!")
+            done
+            failed=0
+            for i in "${!pids[@]}"; do
+              service="${services[$i]}"
+              if wait "${pids[$i]}"; then
+                echo "::notice::Built migration image for $service"
+              else
+                echo "::error::Migration image failed for $service"
+                cat "$RUNNER_TEMP/migration-build-$service.log"
+                failed=1
+              fi
+            done
+            if (( failed != 0 )); then exit 1; fi
+          done
+          # Do not prune between builds: it destroys the shared pnpm/Prisma layers.
+          docker builder prune --all --force
+          df -h /
+          docker system df
+      - name: Start databases, Redis and MinIO
+        run: docker compose up -d --wait --no-build auth-db order-db invitation-db media-db redis minio
+      - name: Apply independent PostgreSQL migrations in parallel
+        shell: bash
+        run: |
+          set -euo pipefail
+          services=(auth order invitation media)
+          pids=()
+          compose_json="$(docker compose config --format json)"
+          for service in "${services[@]}"; do
+            database_url="$(printf '%s' "$compose_json" | python3 -c \
               'import json,sys; print(json.load(sys.stdin)["services"][sys.argv[1]]["environment"]["DATABASE_URL"])' \
               "$service-service")"
-            docker run --rm --network wedding-internal \
-              -e DATABASE_URL="$database_url" "wedding-ci-migrate-$service"
+            (
+              docker run --rm --network wedding-internal \
+                -e DATABASE_URL="$database_url" "wedding-ci-migrate-$service" \
+                > "$RUNNER_TEMP/migration-run-$service.log" 2>&1
+            ) &
+            pids+=("$!")
           done
+          failed=0
+          for i in "${!pids[@]}"; do
+            service="${services[$i]}"
+            if wait "${pids[$i]}"; then
+              echo "::group::Migration completed: $service"
+              cat "$RUNNER_TEMP/migration-run-$service.log"
+              echo "::endgroup::"
+            else
+              echo "::error::Migration failed: $service"
+              cat "$RUNNER_TEMP/migration-run-$service.log"
+              failed=1
+            fi
+          done
+          if (( failed != 0 )); then exit 1; fi
       - name: Seed isolated CI admin
         run: |
           docker compose run --rm --no-deps -T \
