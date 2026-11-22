@@ -51,6 +51,9 @@ jobs:
           cache-dependency-path: services/${{ matrix.service }}/pnpm-lock.yaml
       - name: Install dependencies (locked)
         run: pnpm --dir services/${{ matrix.service }} install --frozen-lockfile --ignore-scripts
+      - name: Install native media test tools
+        if: matrix.service == 'media-service'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Typecheck
         run: pnpm --dir services/${{ matrix.service }} typecheck
       - name: Lint
