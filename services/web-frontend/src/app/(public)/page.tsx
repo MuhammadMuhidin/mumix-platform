@@ -54,7 +54,7 @@ export default async function HomePage() {
               className={`mumix-feature-preview mumix-feature-preview--${theme.variant}`}>
               <span>{theme.name}</span>
             </span>)}
-          </div>
+          </div>}
         </section>
 
         <section className="shell mumix-home-steps" aria-labelledby="home-steps-title">
