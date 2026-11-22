@@ -9,11 +9,12 @@ export interface InvitationProps {
   guestName: string;
   children: ReactNode;
   initiallyOpen?: boolean;
+  demoMedia?: Record<string, string>;
 }
 
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' });
 
-export function Invitation({ content, slug, guestName, children, variant, initiallyOpen }: InvitationProps & {
+export function Invitation({ content, slug, guestName, children, variant, initiallyOpen, demoMedia }: InvitationProps & {
   variant: CatalogTheme['id'];
 }) {
   const { family, events } = content;
@@ -77,7 +78,7 @@ export function Invitation({ content, slug, guestName, children, variant, initia
             <h2>Galeri</h2>
             <div className="grid">
               {content.media.map(({ id, kind }, index) => {
-                const url = `/api/media/${slug}/${id}`;
+                const url = demoMedia?.[id] ?? `/api/media/${slug}/${id}`;
                 return kind === 'PHOTO'
                   // Same-origin BFF delivery maintains the invitation's access rules.
                   // eslint-disable-next-line @next/next/no-img-element
