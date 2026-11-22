@@ -6,8 +6,8 @@ import { personalize, readPublicInvitation } from '@/lib/public-invitation';
 import { getTheme } from '@/themes';
 import { sendRsvp, sendWish } from './actions';
 
-const wishDate = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', year: 'numeric',
+const wishDate = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric',
 });
 const wishTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
@@ -67,13 +67,13 @@ export default async function LiveInvitation({ params, searchParams }: PageProps
         </div>
         <h2 id="ucapan">Ucapan Tamu</h2>
         {wishes.length === 0 ? <p>Belum ada ucapan di halaman ini.</p> : (
-          <ul className="records">
+          <ul className="records records--wishes" role="list" aria-label="Ucapan tamu" tabIndex={0}>
             {wishes.map(({ id, name, message, createdAt }) => {
               const sentAt = new Date(createdAt);
               return (
                 <li key={id}>
                   <strong>{name}</strong>{' - '}
-                  <time dateTime={createdAt}>{wishDate.format(sentAt)} {wishTime.format(sentAt)}</time>
+                  <time dateTime={createdAt}>{wishDate.format(sentAt)} · {wishTime.format(sentAt)} WIB</time>
                   <p>{message}</p>
                 </li>
               );

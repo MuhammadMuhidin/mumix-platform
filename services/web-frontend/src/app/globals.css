@@ -80,6 +80,17 @@ summary { color: var(--accent); cursor: pointer; }
   min-width: 0;
 }
 .records { padding: 0; margin: 0 0 1rem; list-style: none; }
+.records--wishes {
+  max-block-size: min(24rem, 55vh);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.records--wishes:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .records > li {
   display: flex;
   flex-wrap: wrap;
