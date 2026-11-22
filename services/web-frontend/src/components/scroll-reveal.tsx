@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
 /** Content remains visible without JavaScript, observer support, or reduced-motion permission. */
-export function ScrollReveal({ children, className }: { children: ReactNode; className: string }) {
+export function ScrollReveal({ children, className, as = 'main' }: { children: ReactNode; className: string; as?: 'main' | 'div' }) {
   const root = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -33,5 +33,6 @@ export function ScrollReveal({ children, className }: { children: ReactNode; cla
     };
   }, []);
 
+  if (as === 'div') return <div ref={(node) => { root.current = node; }} className={className}>{children}</div>;
   return <main ref={root} className={className}>{children}</main>;
 }

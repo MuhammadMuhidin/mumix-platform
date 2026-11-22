@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Navigation } from './navigation';
+import { ScrollReveal } from './scroll-reveal';
 
 const adminLinks = [
   { href: '/admin', label: 'Dashboard' },
@@ -28,7 +29,9 @@ export function DashboardLayout({ area, current, children }: {
               <Link key={href} href={href} aria-current={current === href ? 'page' : undefined}>{label}</Link>)}
           </nav>
         </aside>
-        <main className="mumix-dashboard-main">{children}</main>
+        <main className="mumix-dashboard-main">
+          <ScrollReveal as="div" className="mumix-dashboard-reveal">{children}</ScrollReveal>
+        </main>
       </div>
     </>
   );

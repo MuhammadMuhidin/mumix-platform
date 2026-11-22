@@ -33,7 +33,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
 
   return (
     <DashboardLayout area="customer">
-      <header className="mumix-detail-header">
+      <header className="mumix-detail-header" data-reveal>
         <div className="actions mumix-detail-actions">
           <Link className="button mumix-detail-back" href={status === 'EXPIRED' ? '/dashboard?panel=riwayat' : '/dashboard'}>
             <span aria-hidden="true">← </span>Kembali ke pesanan
@@ -46,7 +46,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
       </header>
       {saveMessage && <InvitationSaveToast key={`${invitation?.version}-${query.tersimpan}`} message={saveMessage} />}
       {status === 'EXPIRED' ? <p>Undangan sudah kedaluwarsa. Riwayat respons masih tersedia.</p> : (
-        <div className="workspace-grid">
+        <div className="workspace-grid" data-reveal>
           <section className="panel" id="detail-undangan">
             <h2>Detail Undangan</h2>
             {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
@@ -57,7 +57,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
           {theme && <MediaUpload orderId={order.id} orderVersion={order.version} assets={assets} allowReplacement={status === 'ASSIGNED'} />}
         </div>
       )}
-      <section className="workspace-grid">
+      <section className="workspace-grid" data-reveal>
         <article className="panel" id="ucapan-tamu">
           <h2>Ucapan Tamu</h2>
           {responsePage?.wishes.length ? (

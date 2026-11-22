@@ -39,16 +39,16 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
 
   return (
     <DashboardLayout area="customer" current={history ? '/dashboard?panel=riwayat' : '/dashboard'}>
-      <header className="mumix-dashboard-heading">
+      <header className="mumix-dashboard-heading" data-reveal>
         <h1>{history ? 'Riwayat Pesanan' : 'Pesanan Saya'}</h1>
 
         <p className="identifier">{session.user.email}</p>
       </header>
-      <dl className="mumix-admin-stats">
+      <dl className="mumix-admin-stats" data-reveal>
         <div><dt>Pesanan berjalan</dt><dd>{active.length}</dd></div>
         <div><dt>Riwayat pesanan</dt><dd>{archived.length}</dd></div>
       </dl>
-      <div className="mumix-order-list">
+      <div className="mumix-order-list" data-reveal>
         {visibleOrders.length === 0 ? (
           <section className="panel">
             <h2>{history ? 'Belum ada riwayat pesanan' : 'Belum ada pesanan berjalan'}</h2>

@@ -58,20 +58,20 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
   return (
     <DashboardLayout area="admin" current={current ? `/admin?panel=${current}` : '/admin'}>
       <AdminRefresh />
-      <header className="mumix-dashboard-heading">
+      <header className="mumix-dashboard-heading" data-reveal>
         <h1>{current ? titles[current] : 'Dashboard Admin'}</h1>
         {!current && <p>Ringkasan pelanggan dan undangan pernikahan.</p>}
       </header>
       {!current && (
         <>
-          <div className="mumix-admin-overview">
+          <div className="mumix-admin-overview" data-reveal>
             <dl className="mumix-admin-stats">
               <div><dt>Pelanggan</dt><dd>{customers.length}</dd></div>
               <div><dt>Draf</dt><dd>{visiblePending.length}</dd></div>
               <div><dt>Tayang</dt><dd>{liveCount}</dd></div>
             </dl>
           </div>
-          <nav className="mumix-summary-links" aria-label="Pintasan pengelolaan">
+          <nav className="mumix-summary-links" aria-label="Pintasan pengelolaan" data-reveal>
             <Link href="/admin?panel=pelanggan">{active.length} pelanggan aktif →</Link>
             <Link href="/admin?panel=tema">Tetapkan tema →</Link>
             <Link href="/admin?panel=undangan">Pantau undangan →</Link>
@@ -80,14 +80,14 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
       )}
       {current === 'pelanggan' && (
         <>
-          <section className="panel" id="buat-pelanggan">
+          <section className="panel" id="buat-pelanggan" data-reveal>
             <h2>Buat Pelanggan</h2>
             <ActionForm action={createCustomer} label="Buat Pelanggan">
               <label>Email pelanggan<input type="email" name="email" required maxLength={254} /></label>
               <label>Kata sandi awal<input type="password" name="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label>
             </ActionForm>
           </section>
-          <section className="panel" id="pelanggan">
+          <section className="panel" id="pelanggan" data-reveal>
             <h2>Pelanggan</h2>
             {customers.length === 0 ? <p>Belum ada pelanggan.</p> : (
               <table className="mumix-customer-table">
@@ -126,7 +126,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
         </>
       )}
       {current === 'tema' && (
-        <div className="workspace-grid">
+        <div className="workspace-grid" data-reveal>
           <section className="panel" id="penetapan-tema">
             <h2>Penetapan tema</h2>
             {active.length === 0 ? <p>Buat atau aktifkan pelanggan untuk menetapkan tema.</p> : (
@@ -148,7 +148,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
         </div>
       )}
       {current === 'undangan' && (
-        <div className="mumix-admin-sections">
+        <div className="mumix-admin-sections" data-reveal>
           {pendingPanel}
           <section className="panel" id="pantau-undangan" aria-labelledby="monitor-heading">
             <h2 id="monitor-heading">Pantau undangan</h2>

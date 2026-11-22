@@ -31,6 +31,20 @@ test('checkout WhatsApp uses only active themes from the browser cart', async ({
   await expect(checkout).toBeVisible();
 });
 
+test('login views keep their forms accessible with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/dashboard/login');
+  await expect(page.getByRole('heading', { name: 'Masuk ke Mumix Store' })).toBeVisible();
+  await expect(page.locator('.mumix-login-content h1')).toHaveCSS('animation-duration', '0s');
+  await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Kata sandi', { exact: true })).toBeVisible();
+
+  await page.goto('/admin/login');
+  await expect(page.getByRole('heading', { name: 'Masuk Admin' })).toBeVisible();
+  await expect(page.locator('.mumix-admin-login-panel h1')).toHaveCSS('animation-duration', '0s');
+  await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible();
+});
+
 test('mobile navigation and collection filters use the shared cart', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
@@ -82,6 +96,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
 
   try {
     await login(admin, '/admin/login', adminEmail, adminPassword);
+    await expect(admin.locator('.mumix-dashboard-reveal')).toBeVisible();
     await admin.getByRole('link', { name: 'Data Pelanggan', exact: true }).click();
     await admin.getByLabel('Email pelanggan').fill(email);
     await admin.getByLabel('Kata sandi awal').fill(password);
@@ -101,6 +116,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await guest.goto('/admin');
     await expect(guest).toHaveURL(/\/admin\/login$/);
     await login(customer, '/dashboard/login', email, password);
+    await expect(customer.locator('.mumix-dashboard-reveal')).toBeVisible();
     await expect(customer.getByRole('link', { name: 'Buka Undangan' })).toHaveCount(2);
     const assigned = customer.getByRole('listitem').filter({ hasText: 'Botanical' });
     await assigned.getByRole('link', { name: 'Buka Undangan' }).click();
