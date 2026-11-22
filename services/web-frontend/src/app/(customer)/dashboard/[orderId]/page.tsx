@@ -50,7 +50,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
         <article className="panel" id="ucapan-tamu">
           <h2>Ucapan Tamu</h2>
           {responsePage?.wishes.length ? (
-            <ul className="records">{responsePage.wishes.map(({ id, name, message }) =>
+            <ul className="records records--wishes" role="list" aria-label="Ucapan tamu" tabIndex={0}>{responsePage.wishes.map(({ id, name, message }) =>
               <li key={id}><strong>{name}</strong><p>{message}</p></li>)}</ul>
           ) : <p>Belum ada ucapan di halaman ini.</p>}
         </article>

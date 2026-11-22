@@ -67,7 +67,7 @@ export default async function LiveInvitation({ params, searchParams }: PageProps
         </div>
         <h2 id="ucapan">Ucapan Tamu</h2>
         {wishes.length === 0 ? <p>Belum ada ucapan di halaman ini.</p> : (
-          <ul className="records">
+          <ul className="records records--wishes" role="list" aria-label="Ucapan tamu" tabIndex={0}>
             {wishes.map(({ id, name, message, createdAt }) => {
               const sentAt = new Date(createdAt);
               return (
