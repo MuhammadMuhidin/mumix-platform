@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { getTheme, themeCatalog } from './index';
+import { getTheme, renderTheme, themeCatalog } from './index';
 import type { ThemeContent } from './contract';
-import { motionPresets } from './motion-presets';
+import { themeLabels } from './presentation';
+import { motionRules as botanicalMotion } from './botanical/motion';
+import { motionRules as nocturneMotion } from './nocturne/motion';
+import { motionRules as velvetMotion } from './velvet-rose/motion';
+import { motionRules as jawaMotion } from './puspa-jawa/motion';
+import { motionRules as ivoryMotion } from './ivory-studio/motion';
+import { motionRules as azuraMotion } from './azura/motion';
 
 const content: ThemeContent = {
   bride: 'Laras', groom: 'Bima',
@@ -11,49 +17,44 @@ const content: ThemeContent = {
   story: 'Pertemuan\nCerita pertama', gift: { bank: 'Bank', account: '123', holder: 'Laras' },
   media: [],
 };
+const labels = themeLabels.parse(Object.fromEntries(
+  Object.keys(themeLabels.shape).map(key => [key, 'DATA_DB_' + key]),
+));
+const effects = [botanicalMotion, nocturneMotion, velvetMotion, jawaMotion, ivoryMotion, azuraMotion];
+
 describe('independent theme experiences', () => {
-  it('memiliki sepuluh animasi berbeda untuk setiap tema', () => {
-    const allNames = new Set<string>();
-    for (const { id } of themeCatalog) {
-      const entries = motionPresets[id];
+  it('memisahkan 10 animasi unik di folder masing-masing tema', () => {
+    const names = effects.flatMap(entries => entries.map(entry => entry.name));
+    expect(effects).toHaveLength(themeCatalog.length);
+    for (const entries of effects) {
       expect(entries).toHaveLength(10);
       expect(new Set(entries.map(entry => entry.name)).size).toBe(10);
-      for (const entry of entries) {
-        expect(entry.selector.length).toBeGreaterThan(0);
-        expect(allNames.has(entry.name)).toBe(false);
-        allNames.add(entry.name);
-      }
+      for (const entry of entries) expect(entry.selector.length).toBeGreaterThan(0);
     }
-    expect(allNames.size).toBe(60);
+    expect(new Set(names).size).toBe(60);
   });
 
-  it('renders all six independently with common business content', () => {
-    const markup = themeCatalog.map(theme => {
-      const result = getTheme(theme.id);
-      expect(result).toBeDefined();
-      const html = renderToStaticMarkup(result!.render({content,slug:'example',guestName:'Tamu',children:<div>RSVP</div>}));
-      for (const token of ['Laras', 'Bima', 'Acara Pernikahan', 'RSVP', 'Pendopo']) expect(html).toContain(token);
+  it('merender semua tema dengan isi dan label yang disediakan, tanpa teks bawaan tema', async () => {
+    const markup = await Promise.all(themeCatalog.map(async theme => {
+      expect(getTheme(theme.id)).toBeDefined();
+      const rendered = await renderTheme(theme.id, {
+        content, labels, slug: 'example', guestName: 'Tamu', children: <div>RSVP</div>,
+      });
+      const html = renderToStaticMarkup(rendered);
+      for (const token of [content.bride, content.groom, labels.eventsHeading, labels.coverEyebrow, labels.openingButton, 'RSVP', 'Pendopo']) {
+        expect(html).toContain(token);
+      }
+      expect(html).toContain(labels.heroTagline);
+      expect(html).toContain(labels.presenceEyebrow);
+      expect(html).not.toContain('Kehadiran Anda Berarti');
+      expect(html).not.toContain('Acara Pernikahan');
+      expect(html).not.toContain('Buka Undangan');
       return html;
-    });
-    expect(new Set(markup).size).toBe(6);
+    }));
+    expect(new Set(markup).size).toBe(themeCatalog.length);
   });
-  it('menampilkan teks pengantar tema dalam bahasa Indonesia', () => {
-    const larangan = [
-      'The Wedding Of', 'Save the date', 'Our memories', 'Our story',
-      'With love', 'With gratitude', 'Your presence matters',
-      'An Evening to Remember', 'Letters of Love', 'A Story in Two Names',
-      'Together, Wherever', 'THE WEDDING EDITION', 'POSTCARD',
-    ];
-    for (const theme of themeCatalog) {
-      const render = getTheme(theme.id)?.render;
-      expect(render).toBeDefined();
-      const html = renderToStaticMarkup(render!({
-        content, slug: 'contoh', guestName: 'Tamu Undangan',
-        children: <p>Konfirmasi Kehadiran</p>,
-      }));
-      for (const frasa of larangan) expect(html).not.toContain(frasa);
-      expect(html).toContain('Undangan Pernikahan');
-      expect(html).toContain('Kehadiran Anda Berarti');
-    }
+
+  it('menolak renderer yang tidak terdaftar', async () => {
+    await expect(renderTheme('invalid-theme', { content, labels, slug: 'x', guestName: 'x', children: null })).rejects.toThrow();
   });
 });

@@ -70,7 +70,7 @@ services:
     environment:
       PORT: "4002"
       ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
-      ORDER_THEME_IDS: ${ORDER_THEME_IDS:-botanical,nocturne}
+      ORDER_THEME_IDS: ${ORDER_THEME_IDS:-botanical,nocturne,velvet-rose,puspa-jawa,ivory-studio,azura}
       DATABASE_URL: postgresql://${ORDER_DB_USER:?set ORDER_DB_USER}:${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}@order-db:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
     depends_on:
       order-db:

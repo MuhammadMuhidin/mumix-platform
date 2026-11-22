@@ -15,7 +15,7 @@ You are acting as a **Senior Principal Software Engineer, System Architect, and 
 - **Database-per-Service:** Each backend service owns a dedicated PostgreSQL 16+ container/database (`auth-db`, `order-db`, `invitation-db`, `media-db`). Cross-service database queries or foreign keys are strictly forbidden.
 - **Network-Only Inter-Service Communication:** Services communicate exclusively via internal Docker HTTP REST APIs (`http://<service-name>:<port>`) or Redis/BullMQ queues, validating 100% of external and internal payloads at runtime with **Zod**.
 - **Library Maximization:** Prefer battle-tested libraries over custom hand-rolled utilities: `fastify`, `prisma`, `zod`, `ioredis`, `bullmq`, `@aws-sdk/client-s3`, `sharp`, `fluent-ffmpeg`, `pino`, `argon2`, `lucide-react`, `vitest`, and `playwright`.
-- **Code-Locked UI Themes:** All wedding invitation theme layouts, animations, and schemas live inside `services/web-frontend/src/themes/` (locked in code). Backend services only store and validate `themeId` as a string.
+- **Isolated Presentation Themes:** Every invitation theme owns its renderer, motion selector rules, and CSS inside `services/web-frontend/src/themes/<themeId>/`; only the chosen renderer is dynamically imported. Theme business content is stored in `Invitation.content`, and **all visible label strings, demo content, and demo responses come from `ThemePresentation` in invitation-db**, keyed by `themeId`. No hardcoded headings, taglines, labels, or example values inside runtime theme modules. Backend validates/stores the chosen `themeId` and provides presentation data via an internal-facing service endpoint.
 - **Zero Dead Code Policy:** Never leave unused files, orphaned components, commented-out blocks, unused variables, empty folders, or unresolved imports (`knip` must report zero issues).
 
 ---
@@ -52,7 +52,7 @@ project-wedding-invitation-store/
 
 ### Stateful Services & Container Rules
 - **`redis` (Redis 7+):** Session store, sliding-window rate limiter, look-aside cache for live invitations, and BullMQ job broker.
-- **`minio` (MinIO S3-Compatible Storage):** Stores original uploads, optimized WebP/AVIF variants, `1200x630px` OpenGraph thumbnails, and compressed 720p MP4 videos.
+- **`minio` (MinIO S3-Compatible Storage):** Stores original uploads, optimized WebP photos, `1200x630px` JPEG OpenGraph thumbnails, and compressed 720p MP4 videos.
 - **Healthchecks & Graceful Shutdown:** Every container in `docker-compose.yml` **must** define an explicit `healthcheck`, persistent named volumes for stateful services (`*-db`, `redis`, `minio`), and `restart: unless-stopped`. All Node.js/Fastify/Next.js processes **must** handle `SIGTERM` / `SIGINT` (`stop_grace_period: 30s`) to drain HTTP servers, Prisma pools, Redis clients, and BullMQ workers cleanly.
 
 ---
@@ -102,7 +102,7 @@ services/<service-name>/
 
 ### 4.3 Two-Phase Media Pipeline (`media-service`)
 - **Quota Guard & Presigned URLs:** Atomically verify order media quotas inside a transaction before creating a `MediaAsset` row in `PENDING` state and issuing a short-lived MinIO Presigned PUT URL. Transition to `ATTACHED` once upload verification succeeds.
-- **Async BullMQ `media-worker`:** Process uploaded photos with `sharp` (responsive WebP/AVIF + dedicated `1200x630px` OpenGraph thumbnail `< 300 KB` for WhatsApp link previews) and transcode videos with `ffmpeg` to 720p H.264 MP4.
+- **Async BullMQ `media-worker`:** Process uploaded photos with `sharp` (WebP (up to 1920px) + dedicated `1200x630px` JPEG OpenGraph thumbnail `< 300 KB` for WhatsApp link previews) and transcode videos with `ffmpeg` to 720p H.264 MP4.
 - **Garbage Collection Cron:** Daily BullMQ scheduled job deletes `PENDING` assets older than 24 hours and `ORPHANED` (replaced/deleted) assets older than 7 days from MinIO.
 
 ---
@@ -145,6 +145,17 @@ Never mark a task complete until all checks pass with zero errors:
 
 ---
 
-## 7. Guardrails
+## 7. Kontrak Isolasi Tema (Wajib)
+
+- Folder `src/themes/<themeId>/` adalah batas kepemilikan tampilan. Renderer, animasi, aturan scroll dan semua CSS khusus tema harus berada di situ; hindari impor global CSS tema lain dari `app/layout.tsx`.
+- `src/themes/index.tsx` hanya memuat katalog metadata/kontrak secara sinkron dan menggunakan `import()` untuk memuat renderer saat dipakai. Jangan mengimpor semua renderer secara statis di halaman katalog, admin, atau editor.
+- `src/themes/experience-parts.tsx` dan `src/themes/invitation-opening.tsx` boleh dibagikan hanya untuk presentasi fungsional yang dipilih; tema bebas membangun layout sendiri. Keputusan RSVP, media, kuota, dan lifecycle tidak boleh ditulis ulang di tema.
+- Semua nilai undangan dan seluruh label teks runtime **harus berasal dari database**. Gunakan `Invitation.content` untuk nilai milik pelanggan dan `ThemePresentation.labels` untuk label per tema. Konten demo juga disediakan oleh `ThemePresentation`; jangan hardcode sample data atau fallback label di komponen produksi.
+- Seed `ThemePresentation` melalui migrasi terpisah per tema baru; pastikan seluruh key sesuai `src/themes/presentation.ts`. Jika data database hilang/tidak valid, tampilkan error terkelola, bukan teks bawaan yang ditanam dalam kode.
+- Dekorasi CSS, ikon grafis, nama kelas, dan format fungsi boleh berada dalam tema; mereka bukan nilai bisnis/label. Tetap patuhi `prefers-reduced-motion` dan aksesibilitas.
+
+---
+
+## 8. Guardrails
 - **Forbidden Commands:** Never execute `docker compose down -v`, `rm -rf` on root/volume paths, or `DROP DATABASE/TABLE` without explicit user approval.
 - **Immutable Migrations & Secrets:** Never edit already-applied Prisma migration files and never read, hardcode, or commit real `.env` files (use `.env.example`).
