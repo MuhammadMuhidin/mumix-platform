@@ -54,17 +54,19 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true, ap
     success: false, error: { code: 'NOT_FOUND', message: 'Route not found' },
   }));
   registerHealthRoutes(app, checkReadiness);
-  if (api?.listThemeCatalog) {
+  const listThemeCatalog = api?.listThemeCatalog;
+  if (listThemeCatalog) {
     app.get('/themes/catalog', async () => ({
-      success: true, data: await api.listThemeCatalog!(),
+      success: true, data: await listThemeCatalog(),
     }));
   }
-  if (api?.getThemePresentation) {
+  const getThemePresentation = api?.getThemePresentation;
+  if (getThemePresentation) {
     app.get('/theme-presentations/:themeId', async (request) => {
       const { themeId } = z.strictObject({
         themeId: z.string().min(1).max(128).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
       }).parse(request.params);
-      return { success: true, data: await api.getThemePresentation!(themeId) };
+      return { success: true, data: await getThemePresentation(themeId) };
     });
   }
   if (api) registerInvitationRoutes(app, api.invitations, api.auth, api.mediaDeliveryToken);

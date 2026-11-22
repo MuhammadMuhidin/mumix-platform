@@ -8,4 +8,3 @@ export const themeCatalog = [
   { id: 'ivory-studio' },
   { id: 'azura' },
 ] as const;
-export type ThemeId = (typeof themeCatalog)[number]['id'];
