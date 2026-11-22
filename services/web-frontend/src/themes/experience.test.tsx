@@ -23,6 +23,12 @@ const labels = themeLabels.parse(Object.fromEntries(
 const effects = [botanicalMotion, nocturneMotion, velvetMotion, jawaMotion, ivoryMotion, azuraMotion];
 
 describe('independent theme experiences', () => {
+  it('menerima label tambahan khusus tema dari database tanpa menambah field global', () => {
+    const result = themeLabels.safeParse({ ...labels, uniqueThemeCaption: 'TEKS_DARI_DB' });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.uniqueThemeCaption).toBe('TEKS_DARI_DB');
+  });
+
   it('memisahkan 10 animasi unik di folder masing-masing tema', () => {
     const names = effects.flatMap(entries => entries.map(entry => entry.name));
     expect(effects).toHaveLength(themeCatalog.length);

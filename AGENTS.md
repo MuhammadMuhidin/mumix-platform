@@ -151,7 +151,7 @@ Never mark a task complete until all checks pass with zero errors:
 - `src/themes/index.tsx` hanya memuat ID tema dan kontrak secara sinkron dan menggunakan `import()` untuk memuat renderer saat dipakai. Jangan mengimpor semua renderer secara statis di halaman katalog, admin, atau editor.
 - `src/themes/experience-parts.tsx` dan `src/themes/invitation-opening.tsx` boleh dibagikan hanya untuk presentasi fungsional yang dipilih; tema bebas membangun layout sendiri. Keputusan RSVP, media, kuota, dan lifecycle tidak boleh ditulis ulang di tema.
 - Semua nilai undangan dan seluruh label teks runtime **harus berasal dari database**. Gunakan `Invitation.content` untuk nilai milik pelanggan dan `ThemePresentation.labels` serta metadata dari `ThemePresentation` untuk label/harga/deskripsi per tema. Konten demo juga disediakan oleh `ThemePresentation`; jangan hardcode sample data atau fallback label di komponen produksi.
-- Seed `ThemePresentation` melalui migrasi terpisah per tema baru; pastikan seluruh key sesuai `src/themes/presentation.ts`. Jika data database hilang/tidak valid, tampilkan error terkelola, bukan teks bawaan yang ditanam dalam kode.
+- Seed `ThemePresentation` melalui migrasi terpisah per tema baru; wajib mengisi key bersama sesuai `src/themes/presentation.ts`, dan setiap tema boleh menambah key label sendiri di JSON database tanpa mengubah kontrak tema lain. Jika data database hilang/tidak valid, tampilkan error terkelola, bukan teks bawaan yang ditanam dalam kode.
 - Dekorasi CSS, ikon grafis, nama kelas, dan format fungsi boleh berada dalam tema; mereka bukan nilai bisnis/label. Tetap patuhi `prefers-reduced-motion` dan aksesibilitas.
 
 ---

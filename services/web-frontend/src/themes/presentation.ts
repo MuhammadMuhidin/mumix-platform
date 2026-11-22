@@ -69,7 +69,7 @@ export const themeLabels = z.strictObject({
   demoBack: z.string().max(1500),
   demoTitle: z.string().max(1500),
   demoSuccess: z.string().max(1500),
-});
+}).catchall(z.string().max(1500));
 export type ThemeLabels = z.infer<typeof themeLabels>;
 
 export const themeListing = z.strictObject({
