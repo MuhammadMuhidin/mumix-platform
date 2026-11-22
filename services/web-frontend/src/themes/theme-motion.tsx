@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
-import { motionPresets, type AnimatedThemeId } from './motion-presets';
+export interface MotionRule { selector: string; name: string }
+
 
 /** Mengatur kelas animasi tanpa mengubah struktur DOM yang dikelola React. */
-export function ThemeMotion({ theme, children }: { theme: AnimatedThemeId; children: ReactNode }) {
+export function ThemeMotion({ rules, children }: { rules: readonly MotionRule[]; children: ReactNode }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -23,7 +24,7 @@ export function ThemeMotion({ theme, children }: { theme: AnimatedThemeId; child
       }
     }, { threshold: 0.08, rootMargin: '0px 0px 4% 0px' });
 
-    for (const { selector, name } of motionPresets[theme]) {
+    for (const { selector, name } of rules) {
       root.querySelectorAll<HTMLElement>(selector).forEach((element) => {
         if (elements.has(element)) return;
         element.dataset.gerak = name;
@@ -42,7 +43,7 @@ export function ThemeMotion({ theme, children }: { theme: AnimatedThemeId; child
         element.classList.remove('terlihat');
       }
     };
-  }, [theme]);
+  }, [rules]);
 
   return <div ref={rootRef} className="experience-motion-root">{children}</div>;
 }

@@ -1,0 +1,24 @@
+/* Aturan tampilan velvet-rose dipindah keluar dari stylesheet global. */
+.invitation.velvet-rose {
+  --paper: #fff1ed;
+  --surface: #fffaf7;
+  --ink: #421925;
+  --accent: #74243b;
+  --line: #e5bfc2;
+}
+
+.velvet-rose .invitation-hero {
+  background: linear-gradient(#2607124d, #260712b0), url('/storefront/velvet-rose.webp') center / cover;
+  color: #fff0db;
+}
+
+.velvet-rose .invitation-hero-copy {
+  width: min(33rem, 100%);
+  margin: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  border: 1px solid #e2bc83;
+  border-radius: 12rem 12rem .2rem .2rem;
+  background: #401223d9;
+}
+
+.velvet-rose .invitation-hero h1 span { color: #edc28d; }

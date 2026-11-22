@@ -1,0 +1,13 @@
+// Aturan motion milik tema ini; tidak ada katalog motion lintas tema.
+export const motionRules = [
+  { selector: ".invitation-hero h1", name: "tiraiMalam" },
+  { selector: ".monogram", name: "kilauBintang" },
+  { selector: ".experience-nav a", name: "garisEmas" },
+  { selector: ".invitation-hero .experience-tagline", name: "monogramGala" },
+  { selector: ".experience-gallery figure", name: "fotoMalam" },
+  { selector: ".experience-events article", name: "kartuGala" },
+  { selector: ".experience-welcome h2", name: "judulMalam" },
+  { selector: ".experience-couple article", name: "sorotPanggung" },
+  { selector: ".experience-story article", name: "galeriGelap" },
+  { selector: ".experience-footer strong", name: "penutupGala" },
+] as const;
