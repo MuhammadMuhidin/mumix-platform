@@ -56,7 +56,8 @@
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+  transition: flex-basis .32s cubic-bezier(.22,.8,.22,1), gap .32s ease, padding .32s ease,
+    background .25s ease, color .25s ease, box-shadow .3s ease;
 }
 @media (hover: hover) and (pointer: fine) {
   .invitation .experience-nav a:hover:not([aria-current="location"]) {
@@ -96,6 +97,7 @@
   opacity: 0;
   white-space: nowrap;
   text-overflow: ellipsis;
+  transition: max-width .32s cubic-bezier(.22,.8,.22,1), opacity .2s ease;
 }
 .invitation .experience-nav a[aria-current="location"] .experience-nav-label,
 .invitation .experience-nav a:focus-visible .experience-nav-label {

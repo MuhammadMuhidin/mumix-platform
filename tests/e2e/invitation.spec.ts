@@ -642,3 +642,50 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await guestContext.close();
   }
 });
+
+test('Velvet Rose cover lettering stays readable on phone and desktop', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/demo/velvet-rose');
+    const cover = page.locator('.invitation-hero-copy');
+    await expect(cover).toHaveCSS('color', 'rgb(255, 243, 226)');
+    await expect(cover.locator('h1')).toHaveCSS('color', 'rgb(255, 245, 231)');
+    await expect(cover.locator('h1 span')).toHaveCSS('color', 'rgb(245, 201, 140)');
+    await expect(cover.locator('.eyebrow')).toHaveCSS('color', 'rgb(255, 240, 219)');
+    await expect(cover.locator('.recipient')).toHaveCSS('color', 'rgb(255, 245, 231)');
+    await page.getByRole('button', { name: 'Buka Undangan' }).click();
+    await expect(cover.locator('h1')).toBeVisible();
+  }
+});
+
+test('invitation nav smooth-scrolls to clicked chapters with animated active labels', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/demo/velvet-rose');
+  await page.getByRole('button', { name: 'Buka Undangan' }).click();
+  const ceremony = page.locator('.experience-nav a[href="#acara"]');
+  await expect(ceremony).toHaveCSS('transition-property', /flex-basis/);
+  await expect(ceremony.locator('.experience-nav-label')).toHaveCSS('transition-property', /max-width/);
+
+  // Record the actual scrollIntoView mode used by the anchor click.
+  await page.evaluate(() => {
+    const scrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (options) {
+      if (this.id === 'acara' || this.id === 'mempelai') {
+        document.documentElement.dataset.invitationScrollMode =
+          typeof options === 'object' ? String(options.behavior) : 'auto';
+      }
+      return scrollIntoView.call(this, options);
+    };
+  });
+  await ceremony.click();
+  await expect(page).toHaveURL(/#acara$/);
+  await expect(page.locator('html')).toHaveAttribute('data-invitation-scroll-mode', 'smooth');
+  await expect(ceremony).toHaveAttribute('aria-current', 'location');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const couple = page.locator('.experience-nav a[href="#mempelai"]');
+  await couple.click();
+  await expect(page).toHaveURL(/#mempelai$/);
+  await expect(page.locator('html')).toHaveAttribute('data-invitation-scroll-mode', 'instant');
+});
