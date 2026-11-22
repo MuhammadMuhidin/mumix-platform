@@ -35,3 +35,11 @@
 @media (prefers-reduced-motion: reduce) {
  .invitation *, .invitation *::before, .invitation *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Konten hanya disembunyikan jika JavaScript dan IntersectionObserver sudah aktif. */
+@media (prefers-reduced-motion: no-preference) {
+ .invitation[data-animasi-aktif="true"] [data-gerak]:not(.terlihat) { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+ .invitation [data-gerak] { animation: none !important; opacity: 1 !important; }
+}

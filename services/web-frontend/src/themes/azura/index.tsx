@@ -2,6 +2,7 @@ import { InvitationOpening } from '../invitation-opening';
 import type { InvitationProps } from '../invitation';
 import { Cover, Welcome, Prayer, Couple, Events, Gallery, Story, Gift, Thanks, ChapterNav } from '../experience-parts';
 import styles from './style.module.css';
+import { ThemeMotion } from '../theme-motion';
 
 /** Isolated art direction and composition for azura; business state remains shared. */
 export function Azura(props: InvitationProps) {
@@ -9,7 +10,7 @@ export function Azura(props: InvitationProps) {
   const hasGallery = content.media.length > 0;
   const hasStory = Boolean(content.story);
   return <main className={'invitation azura ' + styles.theme}>
-    <InvitationOpening initiallyOpen={initiallyOpen} cover={<>
+    <ThemeMotion theme="azura"><InvitationOpening initiallyOpen={initiallyOpen} cover={<>
       <div className="postmark" aria-hidden="true">✳ KARTU POS · PENUH CINTA ✳</div>
       <Cover content={content} guestName={guestName}><p className="experience-tagline">Bersama ke Mana Pun</p></Cover>
     </>}>
@@ -19,6 +20,6 @@ export function Azura(props: InvitationProps) {
       <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">Kehadiran Anda Berarti</p><h2>Konfirmasi &amp; Ucapan</h2>{children}</section>
       <section className="invitation-section experience-gift"><Gift {...props}/></section>
       <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
-    </InvitationOpening>
+    </InvitationOpening></ThemeMotion>
   </main>;
 }
