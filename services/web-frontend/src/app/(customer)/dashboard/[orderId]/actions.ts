@@ -43,17 +43,21 @@ export async function saveInvitation(orderId: string, _state: FormState, data: F
     const address = slug.safeParse(status === 'LIVE' ? current?.slug : data.get('slug'));
     if (!address.success) return { error: 'Gunakan alamat unik berisi 3–60 huruf kecil, angka, atau tanda hubung.' };
     const second = event(data, 'second');
+    const media = status === 'ASSIGNED'
+      ? (await loadAssets(order, session)).map(({ id, kind }) => ({ id, kind }))
+      : (draftContent.safeParse(current?.content).data?.media ?? []);
+    const portrait = (field: string) => media.find(({ id, kind }) => kind === 'PHOTO' && id === data.get(field))?.id;
     const rawContent = {
       bride: data.get('bride'), groom: data.get('groom'), story: data.get('story'),
+      welcome: data.get('welcome') ?? undefined, prayer: data.get('prayer') ?? undefined,
+      groomPhoto: portrait('groomPhoto'), bridePhoto: portrait('bridePhoto'),
       family: {
         brideFather: data.get('brideFather'), brideMother: data.get('brideMother'), brideChildOrder: data.get('brideChildOrder'),
         groomFather: data.get('groomFather'), groomMother: data.get('groomMother'), groomChildOrder: data.get('groomChildOrder'),
       },
       events: [event(data, 'first'), ...(Object.values(second).some(Boolean) ? [second] : [])],
       gift: { bank: data.get('bank'), account: data.get('account'), holder: data.get('holder') },
-      media: status === 'ASSIGNED'
-        ? (await loadAssets(order, session)).map(({ id, kind }) => ({ id, kind }))
-        : (draftContent.safeParse(current?.content).data?.media ?? []),
+      media,
     };
     const content = (publish || status === 'LIVE' ? theme.schema : draftContent).safeParse(rawContent);
     if (!content.success) {

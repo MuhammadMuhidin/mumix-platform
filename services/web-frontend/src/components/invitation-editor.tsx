@@ -8,6 +8,8 @@ import { blankEvent, type ThemeContent } from '@/themes/contract';
 function initialFields(current: ThemeContent | undefined, initialSlug: string) {
   return {
     slug: initialSlug, bride: current?.bride ?? '', groom: current?.groom ?? '', story: current?.story ?? '',
+    welcome: current?.welcome ?? '', prayer: current?.prayer ?? '',
+    groomPhoto: current?.groomPhoto ?? '', bridePhoto: current?.bridePhoto ?? '',
     brideFather: current?.family.brideFather ?? '', brideMother: current?.family.brideMother ?? '', brideChildOrder: current?.family.brideChildOrder ?? '',
     groomFather: current?.family.groomFather ?? '', groomMother: current?.family.groomMother ?? '', groomChildOrder: current?.family.groomChildOrder ?? '',
     bank: current?.gift.bank ?? '', account: current?.gift.account ?? '', holder: current?.gift.holder ?? '',
@@ -17,13 +19,14 @@ function initialFields(current: ThemeContent | undefined, initialSlug: string) {
   };
 }
 
-export function InvitationEditor({ action, current, initialSlug, version, locked, orderId }: {
+export function InvitationEditor({ action, current, initialSlug, version, locked, orderId, photos }: {
   action: FormAction;
   current?: ThemeContent;
   initialSlug: string;
   version: number;
   locked: boolean;
   orderId: string;
+  photos: { id: string }[];
 }) {
   const { confirmSubmit, dialogProps } = useConfirmation();
   const [state, submit, pending] = useActionState(action, {});
@@ -91,7 +94,7 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
   function input(name: string) {
     return {
       name, value: fields[name],
-      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const value = event.target.value;
         setFields((previous) => ({ ...previous, [name]: value }));
       },
@@ -110,6 +113,17 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
         <div className="grid">
           <label>Nama mempelai perempuan<input {...input('bride')} maxLength={120} /></label>
           <label>Nama mempelai laki-laki<input {...input('groom')} maxLength={120} /></label>
+        </div>
+        <div className="grid">
+          {(['groom', 'bride'] as const).map((person) => (
+            <label key={person}>
+              Foto mempelai {person === 'groom' ? 'laki-laki' : 'perempuan'}
+              <select {...input(`${person}Photo`)}>
+                <option value="">Tanpa foto</option>
+                {photos.map(({ id }, index) => <option key={id} value={id}>Foto galeri {index + 1}</option>)}
+              </select>
+            </label>
+          ))}
         </div>
         <fieldset className="sub-panel">
           <legend>Keluarga mempelai</legend>
@@ -140,6 +154,8 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
             <label>Alamat lokasi<textarea {...input(`${prefix}Address`)} maxLength={300} /></label>
           </fieldset>
         ))}
+        <label>Ucapan sambutan<textarea {...input('welcome')} maxLength={1500} rows={3} /></label>
+        <label>Doa pernikahan<textarea {...input('prayer')} maxLength={1500} rows={3} /></label>
         <label>Kisah cinta<textarea {...input('story')} maxLength={3000} rows={4} /></label>
         <fieldset className="sub-panel">
           <legend>Rekening hadiah (opsional)</legend>

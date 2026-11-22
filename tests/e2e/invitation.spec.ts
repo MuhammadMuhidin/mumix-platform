@@ -145,6 +145,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await guest.goto(`/${slug}?to=Kak+Nara`);
     await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
     await expect(guest.getByText('Kak Nara', { exact: true })).toBeVisible();
+    await guest.getByRole('button', { name: 'Buka Undangan' }).click();
     const gallery = await guest.getByRole('img', { name: 'Foto galeri 1' }).getAttribute('src');
     const video = await guest.locator('video').getAttribute('src');
     expect((await guest.request.get(gallery ?? '')).status()).toBe(200);
