@@ -16,7 +16,7 @@ export function PuspaJawa(props: InvitationProps) {
       <ChapterNav items={[{href:'#salam',label:'Pambuka'},{href:'#mempelai',label:'Penganten'},{href:'#acara',label:'Adicara'},{href:'#ucapan',label:'Pangestu'}]} />
       <section className="invitation-section experience-welcome" id="salam"><Prayer {...props}/><Welcome {...props}/></section>
       <section className="invitation-section experience-people" id="mempelai"><Couple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><Events {...props}/></section>{hasStory && <section className="invitation-section experience-tale" id="kisah"><Story {...props}/></section>}{hasGallery && <section className="invitation-section experience-memories" id="galeri"><Gallery {...props}/></section>}
-      <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">Your presence matters</p><h2>Konfirmasi &amp; Ucapan</h2>{children}</section>
+      <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">Kehadiran Anda Berarti</p><h2>Konfirmasi &amp; Ucapan</h2>{children}</section>
       <section className="invitation-section experience-gift"><Gift {...props}/></section>
       <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
     </InvitationOpening>

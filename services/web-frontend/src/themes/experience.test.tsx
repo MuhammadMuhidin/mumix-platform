@@ -21,4 +21,23 @@ describe('independent theme experiences', () => {
     });
     expect(new Set(markup).size).toBe(6);
   });
+  it('menampilkan teks pengantar tema dalam bahasa Indonesia', () => {
+    const larangan = [
+      'The Wedding Of', 'Save the date', 'Our memories', 'Our story',
+      'With love', 'With gratitude', 'Your presence matters',
+      'An Evening to Remember', 'Letters of Love', 'A Story in Two Names',
+      'Together, Wherever', 'THE WEDDING EDITION', 'POSTCARD',
+    ];
+    for (const theme of themeCatalog) {
+      const render = getTheme(theme.id)?.render;
+      expect(render).toBeDefined();
+      const html = renderToStaticMarkup(render!({
+        content, slug: 'contoh', guestName: 'Tamu Undangan',
+        children: <p>Konfirmasi Kehadiran</p>,
+      }));
+      for (const frasa of larangan) expect(html).not.toContain(frasa);
+      expect(html).toContain('Undangan Pernikahan');
+      expect(html).toContain('Kehadiran Anda Berarti');
+    }
+  });
 });

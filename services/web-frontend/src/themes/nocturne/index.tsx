@@ -11,12 +11,12 @@ export function Nocturne(props: InvitationProps) {
   return <main className={'invitation nocturne ' + styles.theme}>
     <InvitationOpening initiallyOpen={initiallyOpen} cover={<>
       <div className="monogram" aria-hidden="true">✦</div>
-      <Cover content={content} guestName={guestName}><p className="experience-tagline">An Evening to Remember</p></Cover>
+      <Cover content={content} guestName={guestName}><p className="experience-tagline">Malam Penuh Kenangan</p></Cover>
     </>}>
-      <ChapterNav items={[{href:'#salam',label:'I. Welcome'},{href:'#mempelai',label:'II. Couple'},{href:'#acara',label:'III. Evening'},{href:'#ucapan',label:'IV. RSVP'}]} />
+      <ChapterNav items={[{href:'#salam',label:'I. Sambutan'},{href:'#mempelai',label:'II. Mempelai'},{href:'#acara',label:'III. Acara'},{href:'#ucapan',label:'IV. Konfirmasi'}]} />
       <section className="invitation-section experience-welcome" id="salam"><Welcome {...props}/></section>
       <section className="invitation-section experience-people" id="mempelai"><Couple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><Events {...props}/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><Gallery {...props}/></section>}{hasStory && <section className="invitation-section experience-tale" id="kisah"><Story {...props}/></section>}<section className="invitation-section experience-prayer"><Prayer {...props}/></section>
-      <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">Your presence matters</p><h2>Konfirmasi &amp; Ucapan</h2>{children}</section>
+      <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">Kehadiran Anda Berarti</p><h2>Konfirmasi &amp; Ucapan</h2>{children}</section>
       <section className="invitation-section experience-gift"><Gift {...props}/></section>
       <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
     </InvitationOpening>

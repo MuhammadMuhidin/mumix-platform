@@ -10,13 +10,13 @@ export function IvoryStudio(props: InvitationProps) {
   const hasStory = Boolean(content.story);
   return <main className={'invitation ivory-studio ' + styles.theme}>
     <InvitationOpening initiallyOpen={initiallyOpen} cover={<>
-      <div className="issue" aria-hidden="true">THE WEDDING EDITION · Nº 01</div>
-      <Cover content={content} guestName={guestName}><p className="experience-tagline">A Story in Two Names</p></Cover>
+      <div className="issue" aria-hidden="true">EDISI PERNIKAHAN · NO. 01</div>
+      <Cover content={content} guestName={guestName}><p className="experience-tagline">Dua Nama, Satu Cerita</p></Cover>
     </>}>
-      <ChapterNav items={[{href:'#salam',label:'01 — Intro'},{href:'#galeri',label:'02 — Frames'},{href:'#acara',label:'03 — Date'},{href:'#ucapan',label:'04 — RSVP'}]} />
+      <ChapterNav items={[{href:'#salam',label:'01 — Pembuka'},{href:'#galeri',label:'02 — Galeri'},{href:'#acara',label:'03 — Acara'},{href:'#ucapan',label:'04 — Konfirmasi'}]} />
       <section className="invitation-section experience-welcome" id="salam"><Welcome {...props}/></section>
       {hasGallery && <section className="invitation-section experience-memories" id="galeri"><Gallery {...props}/></section>}<section className="invitation-section experience-people" id="mempelai"><Couple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><Events {...props}/></section>{hasStory && <section className="invitation-section experience-tale" id="kisah"><Story {...props}/></section>}<section className="invitation-section experience-prayer"><Prayer {...props}/></section>
-      <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">Your presence matters</p><h2>Konfirmasi &amp; Ucapan</h2>{children}</section>
+      <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">Kehadiran Anda Berarti</p><h2>Konfirmasi &amp; Ucapan</h2>{children}</section>
       <section className="invitation-section experience-gift"><Gift {...props}/></section>
       <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
     </InvitationOpening>

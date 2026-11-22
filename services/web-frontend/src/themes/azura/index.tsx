@@ -10,13 +10,13 @@ export function Azura(props: InvitationProps) {
   const hasStory = Boolean(content.story);
   return <main className={'invitation azura ' + styles.theme}>
     <InvitationOpening initiallyOpen={initiallyOpen} cover={<>
-      <div className="postmark" aria-hidden="true">✳ POSTCARD · WITH LOVE ✳</div>
-      <Cover content={content} guestName={guestName}><p className="experience-tagline">Together, Wherever</p></Cover>
+      <div className="postmark" aria-hidden="true">✳ KARTU POS · PENUH CINTA ✳</div>
+      <Cover content={content} guestName={guestName}><p className="experience-tagline">Bersama ke Mana Pun</p></Cover>
     </>}>
-      <ChapterNav items={[{href:'#salam',label:'Welcome'},{href:'#acara',label:'Itinerary'},{href:'#galeri',label:'Postcards'},{href:'#ucapan',label:'Reply'}]} />
+      <ChapterNav items={[{href:'#salam',label:'Sambutan'},{href:'#acara',label:'Agenda'},{href:'#galeri',label:'Galeri'},{href:'#ucapan',label:'Balasan'}]} />
       <section className="invitation-section experience-welcome" id="salam"><Welcome {...props}/><Prayer {...props}/></section>
       <section className="invitation-section experience-ceremony" id="acara"><Events {...props}/></section><section className="invitation-section experience-people" id="mempelai"><Couple {...props}/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><Gallery {...props}/></section>}{hasStory && <section className="invitation-section experience-tale" id="kisah"><Story {...props}/></section>}
-      <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">Your presence matters</p><h2>Konfirmasi &amp; Ucapan</h2>{children}</section>
+      <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">Kehadiran Anda Berarti</p><h2>Konfirmasi &amp; Ucapan</h2>{children}</section>
       <section className="invitation-section experience-gift"><Gift {...props}/></section>
       <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
     </InvitationOpening>
