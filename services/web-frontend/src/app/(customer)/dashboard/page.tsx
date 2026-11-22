@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { ThemePreview } from '@/components/theme-preview';
-import { listOrders, loadResponseCounts } from '@/lib/customer';
+import { listOrders, loadInvitation, loadResponseCounts } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
 
@@ -12,10 +12,17 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
   const active = orders.filter(({ status }) => status !== 'EXPIRED');
   const archived = orders.filter(({ status }) => status === 'EXPIRED');
   const visibleOrders = history ? archived : active;
-  const ordersWithCounts = await Promise.all(visibleOrders.map(async (order) => ({
-    ...order,
-    counts: history ? null : await loadResponseCounts(order.id, session),
-  })));
+  const orderCards = await Promise.all(visibleOrders.map(async (order) => {
+    const [invitation, counts] = await Promise.all([
+      loadInvitation(order.id, session),
+      history ? null : loadResponseCounts(order.id, session),
+    ]);
+    const groom = invitation?.content.groom;
+    const bride = invitation?.content.bride;
+    const groomName = (typeof groom === 'string' && groom.trim()) || 'Adam';
+    const brideName = (typeof bride === 'string' && bride.trim()) || 'Hawa';
+    return { ...order, counts, couple: `${groomName} & ${brideName}` };
+  }));
 
   return (
     <DashboardLayout area="customer" current={history ? '/dashboard?panel=riwayat' : '/dashboard'}>
@@ -36,11 +43,11 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
           </section>
         ) : (
           <ul className="mumix-orders">
-            {ordersWithCounts.map(({ id, themeId, status, counts }) => {
+            {orderCards.map(({ id, themeId, status, counts, couple }) => {
               const href = `/dashboard/${id}`;
               return (
                 <li key={id} className="mumix-order">
-                  <ThemePreview id={themeId} />
+                  <ThemePreview id={themeId} couple={couple} />
                   <div className="mumix-order-body">
                     <div className="mumix-order-header">
                       <div>
