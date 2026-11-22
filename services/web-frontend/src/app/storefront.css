@@ -720,6 +720,74 @@ body:has(.mumix-page) { background: #fbf7f0; }
 }
 .mumix-order-dates dd { margin: 0; }
 
+/* Archived customer orders: responsive read-only response summary. */
+.mumix-history-overview { padding: clamp(1.2rem, 3vw, 2rem); }
+.mumix-history-overview h2 { margin-top: .5rem; }
+.mumix-history-overview > p { color: var(--muted); max-width: 58ch; }
+.mumix-history-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0 0;
+}
+.mumix-history-meta div { border-top: 1px solid var(--line); padding-top: .75rem; min-width: 0; }
+.mumix-history-meta dt { color: var(--muted); font-size: .85rem; }
+.mumix-history-meta dd { margin: .25rem 0 0; overflow-wrap: anywhere; font-weight: 650; }
+.mumix-history-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.mumix-history-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .4rem;
+  padding: clamp(1.2rem, 3vw, 1.7rem);
+}
+.mumix-history-metric h2 { margin: 0; font-size: 1.25rem; }
+.mumix-history-total { font: 400 clamp(2.5rem, 7vw, 4rem) Georgia, serif; line-height: 1.2; margin: .3rem 0 0; }
+.mumix-history-metric-description { color: var(--muted); flex: 1; margin-bottom: .9rem; font-size: .9rem; }
+.mumix-history-metric .button { border-radius: 999px; }
+.mumix-history-details { padding: clamp(1.2rem, 3vw, 2rem); }
+.mumix-history-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 1.2rem 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .85rem;
+}
+.mumix-history-tabs a {
+  padding: .6rem 1rem;
+  border-radius: 999px;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: .9rem;
+  font-weight: 650;
+}
+.mumix-history-tabs a:hover,
+.mumix-history-tabs a:focus-visible { background: #e3f0e9; }
+.mumix-history-tabs a[aria-current="page"] { color: var(--button-text); background: var(--accent); }
+.mumix-history-responses > li { align-items: start; }
+.mumix-history-responses > li strong { min-width: min(12rem, 100%); overflow-wrap: anywhere; }
+.mumix-history-responses > li p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mumix-history-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: 1.25rem;
+  font-size: .9rem;
+}
+@media (max-width: 38rem) {
+  .mumix-history-meta, .mumix-history-metrics { grid-template-columns: 1fr; }
+  .mumix-history-metric .button { width: 100%; text-align: center; }
+}
+
+
 
 /* Premium storefront motion: progressive enhancement for the two public pages. */
 .mumix-home-page, .mumix-collection-page { overflow: clip; }

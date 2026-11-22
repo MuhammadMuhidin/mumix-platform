@@ -4,8 +4,9 @@ import { InvitationEditor } from '@/components/invitation-editor';
 import { InvitationSaveToast } from '@/components/invitation-save-toast';
 import { MediaUpload } from '@/components/media-upload';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
+import { ArchivedOrderHistory } from '@/components/archived-order-history';
 import { id } from '@/lib/contracts';
-import { listOrders, loadAssets, loadInvitation, loadResponses } from '@/lib/customer';
+import { listOrders, loadAssets, loadInvitation, loadResponseCounts, loadResponses } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
 import { draftContent } from '@/themes/contract';
@@ -20,19 +21,33 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   if (!order) notFound();
   const invitation = await loadInvitation(orderId, session);
   const status = invitation && invitation.status !== 'ASSIGNED' ? invitation.status : order.status;
-  const page = typeof query.halaman === 'string' && /^(?:[0-4]?\d{1,4})$/.test(query.halaman) ? Number(query.halaman) : 0;
+  const archived = status === 'EXPIRED';
+  const tab = query.tab === 'ucapan' ? 'ucapan' : 'rsvp';
+  const readPage = (value: unknown) =>
+    typeof value === 'string' && /^(?:[0-4]?\d{1,4})$/.test(value) ? Number(value) : 0;
+  const rsvpPage = readPage(query.halamanRsvp);
+  const wishPage = readPage(query.halamanUcapan);
   const pageSize = 20;
+  const counts = archived && invitation ? await loadResponseCounts(orderId, session) : null;
+  const total = counts ? (tab === 'rsvp' ? counts.rsvps : counts.wishes) : 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const historyPage = Math.min(tab === 'rsvp' ? rsvpPage : wishPage, totalPages - 1);
+  const page = archived ? historyPage : readPage(query.halaman);
   const [assets, responsePage] = await Promise.all([
-    status !== 'EXPIRED' ? loadAssets(order, session) : [],
-    invitation ? loadResponses(orderId, page * pageSize, pageSize, session) : null,
+    archived ? [] : loadAssets(order, session),
+    invitation && (!archived || total > 0) ? loadResponses(orderId, page * pageSize, pageSize, session) : null,
   ]);
+  const groom = invitation?.content.groom;
+  const bride = invitation?.content.bride;
+  const couple = [groom, bride].filter((name): name is string => typeof name === 'string' && !!name.trim())
+    .map((name) => name.trim()).join(' & ') || 'Belum tercatat';
   const theme = getTheme(order.themeId);
   const content = draftContent.safeParse(invitation?.content);
   const saveMessage = query.tersimpan === '1' ? 'Undangan tersimpan.'
     : query.tersimpan === 'live' && status === 'LIVE' ? 'Undangan sudah LIVE.' : undefined;
 
   return (
-    <DashboardLayout area="customer">
+    <DashboardLayout area="customer" current={archived ? '/dashboard?panel=riwayat' : '/dashboard'}>
       <header className="mumix-detail-header" data-reveal>
         <div className="actions mumix-detail-actions">
           <Link className="button mumix-detail-back" href={status === 'EXPIRED' ? '/dashboard?panel=riwayat' : '/dashboard'}>
@@ -45,7 +60,22 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
         <div className="section-heading"><h1>{theme?.name ?? order.themeId}</h1><InvitationStatus status={status} /></div>
       </header>
       {saveMessage && <InvitationSaveToast key={`${invitation?.version}-${query.tersimpan}`} message={saveMessage} />}
-      {status === 'EXPIRED' ? <p>Undangan sudah kedaluwarsa. Riwayat respons masih tersedia.</p> : (
+      {archived ? (
+        <ArchivedOrderHistory
+          orderId={orderId}
+          themeName={theme?.name ?? order.themeId}
+          couple={couple}
+          publishedAt={invitation?.publishedAt ?? null}
+          expiredAt={invitation?.expiredAt ?? null}
+          counts={counts ?? { rsvps: 0, wishes: 0 }}
+          responses={responsePage}
+          tab={tab}
+          rsvpPage={rsvpPage}
+          wishPage={wishPage}
+          page={historyPage}
+          totalPages={totalPages}
+        />
+      ) : (
         <div className="workspace-grid" data-reveal>
           <section className="panel" id="detail-undangan">
             <h2>Detail Undangan</h2>
@@ -57,6 +87,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
           {theme && <MediaUpload orderId={order.id} orderVersion={order.version} assets={assets} allowReplacement={status === 'ASSIGNED'} />}
         </div>
       )}
+      {!archived && <>
       <section className="workspace-grid" data-reveal>
         <article className="panel" id="ucapan-tamu">
           <h2>Ucapan Tamu</h2>
@@ -78,6 +109,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
         {responsePage && Math.max(responsePage.wishes.length, responsePage.rsvps.length) === pageSize
           && <Link href={`?halaman=${page + 1}`}>Berikutnya</Link>}
       </div>
+      </>}
     </DashboardLayout>
   );
 }

@@ -1,22 +1,10 @@
 import Link from 'next/link';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { ThemePreview } from '@/components/theme-preview';
+import { HistoryTimestamp } from '@/components/history-timestamp';
 import { listOrders, loadInvitation, loadResponseCounts } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
-
-const historyDate = new Intl.DateTimeFormat('id-ID', {
-  timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric',
-});
-const historyTime = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-
-function HistoryTimestamp({ value }: { value?: string | null }) {
-  if (!value) return 'Tidak tercatat';
-  const timestamp = new Date(value);
-  return <time dateTime={value}>{historyDate.format(timestamp)} · {historyTime.format(timestamp)} WIB</time>;
-}
 
 export default async function Dashboard({ searchParams }: PageProps<'/dashboard'>) {
   const session = await requireSession('CUSTOMER');
