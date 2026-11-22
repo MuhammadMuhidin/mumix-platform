@@ -821,12 +821,17 @@ body:has(.mumix-page) { background: #fbf7f0; }
   .mumix-catalog-art::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mumix-home-page *, .mumix-collection-page *, .mumix-page .will-reveal,
-  .mumix-cart-toast, .mumix-in-cart {
+  .mumix-home-page *, .mumix-collection-page *, .mumix-page .will-reveal {
     animation: none !important;
     transition: none !important;
     transform: none !important;
     opacity: 1 !important;
   }
+  .mumix-cart-toast {
+    animation: none !important;
+    transition: none !important;
+    transform: translateX(-50%) !important;
+  }
+  .mumix-in-cart { animation: none !important; transition: none !important; }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
 }

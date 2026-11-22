@@ -8,7 +8,7 @@ export default async function CollectionPage() {
   return (
     <>
       <Navigation current="collection" />
-      <main className="mumix-page">
+      <main className="mumix-page mumix-collection-page">
         <Catalog />
       </main>
     </>
