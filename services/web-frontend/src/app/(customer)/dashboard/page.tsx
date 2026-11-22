@@ -4,12 +4,15 @@ import { ThemePreview } from '@/components/theme-preview';
 import { HistoryTimestamp } from '@/components/history-timestamp';
 import { listOrders, loadInvitation, loadResponseCounts } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
-import { loadThemeCatalog } from '@/lib/theme-presentation';
+import { loadThemeCatalog, loadThemePresentation } from '@/lib/theme-presentation';
 
 export default async function Dashboard({ searchParams }: PageProps<'/dashboard'>) {
   const session = await requireSession('CUSTOMER');
   const [orders, themes] = await Promise.all([listOrders(session), loadThemeCatalog()]);
   const themeById = new Map(themes.map(theme => [theme.id, theme]));
+  const missingThemeIds = [...new Set(orders.map((item) => item.themeId))].filter((themeId) => !themeById.has(themeId));
+  const archivedThemeNames = new Map(await Promise.all(missingThemeIds.map(async (themeId) =>
+    [themeId, (await loadThemePresentation(themeId)).theme.name] as const)));
   const history = (await searchParams).panel === 'riwayat';
   const active = orders.filter(({ status }) => status !== 'EXPIRED');
   const archived = orders.filter(({ status }) => status === 'EXPIRED');
@@ -53,7 +56,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
                   <div className="mumix-order-body">
                     <div className="mumix-order-header">
                       <div>
-                        <h2>{themeById.get(themeId)?.name ?? themeId}</h2>
+                        <h2>{themeById.get(themeId)?.name ?? archivedThemeNames.get(themeId) ?? themeId}</h2>
                         <InvitationStatus status={status} />
                       </div>
                       <Link className="button" href={href}>
