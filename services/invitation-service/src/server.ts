@@ -41,7 +41,7 @@ const app = createApp(async () => {
   trustProxy: config.INVITATION_TRUST_PROXY || undefined,
   mediaDeliveryToken: config.MEDIA_DELIVERY_TOKEN,
   async listThemeCatalog() {
-    const rows = await prisma.themePresentation.findMany({ orderBy: { themeId: 'asc' } });
+    const rows = await prisma.themePresentation.findMany({ orderBy: { displayOrder: 'asc' } });
     return rows.map(row => {
       const demo = z.object({ bride: z.string(), groom: z.string() }).safeParse(row.demoContent);
       const labels = z.object({ navEvents: z.string(), navGallery: z.string(), coverEyebrow: z.string() }).safeParse(row.labels);

@@ -38,3 +38,13 @@ ALTER TABLE "ThemePresentation" ALTER COLUMN "category" SET NOT NULL;
 ALTER TABLE "ThemePresentation" ALTER COLUMN "description" SET NOT NULL;
 ALTER TABLE "ThemePresentation" ALTER COLUMN "originalPrice" SET NOT NULL;
 ALTER TABLE "ThemePresentation" ALTER COLUMN "price" SET NOT NULL;
+
+-- Posisi daftar tema juga diatur dari database agar susunan kartu konsisten.
+ALTER TABLE "ThemePresentation" ADD COLUMN "displayOrder" INTEGER;
+UPDATE "ThemePresentation" SET "displayOrder" = 1 WHERE "themeId" = 'botanical';
+UPDATE "ThemePresentation" SET "displayOrder" = 2 WHERE "themeId" = 'nocturne';
+UPDATE "ThemePresentation" SET "displayOrder" = 3 WHERE "themeId" = 'velvet-rose';
+UPDATE "ThemePresentation" SET "displayOrder" = 4 WHERE "themeId" = 'puspa-jawa';
+UPDATE "ThemePresentation" SET "displayOrder" = 5 WHERE "themeId" = 'ivory-studio';
+UPDATE "ThemePresentation" SET "displayOrder" = 6 WHERE "themeId" = 'azura';
+ALTER TABLE "ThemePresentation" ALTER COLUMN "displayOrder" SET NOT NULL;
