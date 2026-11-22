@@ -26,7 +26,7 @@ export function Couple({ content, slug, demoMedia, labels }: Props) {
   return <div className="experience-couple">{people.map(person => <article key={person.label}>
     {person.photo && content.media.some(media => media.id === person.photo && media.kind === 'PHOTO') &&
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={demoMedia?.[person.photo] ?? `/api/media/${slug}/${person.photo}`} alt={`Foto ${person.name}`} loading="lazy" />}
+      <img src={demoMedia?.[person.photo] ?? `/api/media/${slug}/${person.photo}`} alt={`${labels.photoAlt} ${person.name}`} loading="lazy" />}
     <p className="eyebrow">{person.label}</p><h3>{person.name}</h3>
     {(person.father || person.mother) && <p>{person.label}{person.order ? ' ' + person.order : ''} {labels.childOf}
       {person.father && <> {labels.fatherTitle} {person.father.replace(/^(?:bapak|pak)\s+/i, '')}</>}

@@ -52,7 +52,7 @@ export function Countdown({ startsAt, labels }: { startsAt: string; labels: Them
   ] as const;
 
   return (
-    <dl className="invitation-countdown" aria-label="Hitung mundur acara utama">
+    <dl className="invitation-countdown" aria-label={labels.countdownAria}>
       {units.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
   );

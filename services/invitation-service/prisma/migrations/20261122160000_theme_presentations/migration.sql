@@ -16,3 +16,5 @@ INSERT INTO "ThemePresentation" ("themeId","labels","demoContent","demoMedia","d
 
 -- Nama default tamu juga bersumber dari database.
 UPDATE "ThemePresentation" SET "labels" = jsonb_set("labels", '{guestDefaultName}', '"Tamu Undangan"'::jsonb, true);
+
+UPDATE "ThemePresentation" SET "labels" = jsonb_set("labels", '{countdownAria}', '"Hitung mundur acara utama"'::jsonb, true);

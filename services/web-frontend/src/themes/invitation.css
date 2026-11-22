@@ -19,10 +19,6 @@
 
 .invitation-section img, .invitation-section video { width: 100%; border-radius: .4rem; }
 
-@media (max-width: 38rem) {
-  .ivory-studio .invitation-hero { grid-template-columns: 1fr; }
-  .ivory-studio .invitation-hero::after { min-height: 14rem; }
-}
 
 .invitation-intro { text-align: center; }
 .invitation-message { white-space: pre-wrap; overflow-wrap: anywhere; }

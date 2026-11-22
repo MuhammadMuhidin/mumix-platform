@@ -7,6 +7,7 @@ export const themeLabels = z.strictObject({
   coverEyebrow: z.string().max(1500),
   coverRecipient: z.string().max(1500),
   openingButton: z.string().max(1500),
+  countdownAria: z.string().max(1500),
   countdownFinished: z.string().max(1500),
   countdownDays: z.string().max(1500),
   countdownHours: z.string().max(1500),
