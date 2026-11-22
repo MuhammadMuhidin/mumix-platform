@@ -67,6 +67,44 @@ describe('independent theme experiences', () => {
     expect(new Set(markup).size).toBe(themeCatalog.length);
   });
 
+  it('menggunakan susunan section yang sama untuk demo dan LIVE ketika nilainya identik', async () => {
+    const photoId = '00000000-0000-4000-8000-000000000099';
+    const contentVariants: ThemeContent[] = [
+      {
+        ...content, story: '', gift: { bank: '', account: '', holder: '' },
+        media: [], welcome: undefined, prayer: undefined,
+      },
+      {
+        ...content, welcome: 'Sambutan dari pelanggan', prayer: 'Doa dari pelanggan',
+        media: [{ id: photoId, kind: 'PHOTO' }],
+      },
+    ];
+    const sections = (markup: string) => [...markup.matchAll(/<(?:section|footer)\b[^>]*class="invitation-section[^"]*"[^>]*>/g)]
+      .map(([tag]) => tag);
+
+    for (const theme of themeCatalog) {
+      for (const values of contentVariants) {
+        const demo = renderToStaticMarkup(await renderTheme(theme.id, {
+          content: values, labels, guestName: 'Tamu', slug: '', initiallyOpen: true,
+          demoMedia: { [photoId]: '/storefront/wedding-flowers.webp' }, children: <div>Respons</div>,
+        }));
+        const live = renderToStaticMarkup(await renderTheme(theme.id, {
+          content: values, labels, guestName: 'Tamu', slug: 'undangan-live', initiallyOpen: true,
+          children: <div>Respons</div>,
+        }));
+        expect(sections(demo)).toEqual(sections(live));
+        const ids = new Set(sections(demo).flatMap(tag => [...tag.matchAll(/id="([^"]+)"/g)].map(match => match[1])));
+        const anchors = [...demo.matchAll(/<a\b[^>]*href="#([^"]+)"/g)].map(match => match[1]);
+        expect(new Set(anchors).size).toBe(anchors.length);
+        for (const anchor of anchors) expect(ids.has(anchor)).toBe(true);
+        if (!values.gift.account) {
+          expect(demo).not.toContain('experience-gift');
+          expect(live).not.toContain('experience-gift');
+        }
+      }
+    }
+  });
+
   it('menjaga standar navbar bawah, tanpa slogan dan caption foto untuk tema baru', () => {
     for (const theme of themeCatalog) {
       const source = readFileSync(new URL('./' + theme.id + '/index.tsx', import.meta.url), 'utf8');

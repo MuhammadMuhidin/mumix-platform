@@ -1,39 +1,65 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-/** Navigasi melayang hanya untuk bagian yang benar-benar tersedia. */
+/** Demo and LIVE share the same viewport-based active section and navigable anchors. */
 export function ChapterNav({ items, ariaLabel }: { items: { href: string; label: string }[]; ariaLabel: string }) {
-  const [active, setActive] = useState(items[0]?.href ?? '');
+  const navRef = useRef<HTMLElement>(null);
+  const [active, setActive] = useState('');
 
   useEffect(() => {
-    const onHashChange = () => {
-      const fromHash = items.find(item => item.href === window.location.hash);
-      if (fromHash) setActive(fromHash.href);
-    };
-    window.addEventListener('hashchange', onHashChange);
-    if (!('IntersectionObserver' in window)) {
-      return () => window.removeEventListener('hashchange', onHashChange);
+    const sections = Array.from(document.querySelectorAll<HTMLElement>(
+      '.invitation-open-content .invitation-section',
+    ));
+    let frame: number | null = null;
+
+    function updateActive() {
+      frame = null;
+      const marker = window.innerHeight * 0.35;
+      const visible = sections.find((section) => {
+        const bounds = section.getBoundingClientRect();
+        return bounds.top <= marker && bounds.bottom > marker;
+      });
+      const href = visible?.id ? '#' + visible.id : '';
+      setActive((current) => current === href ? current : href);
     }
-    const observer = new IntersectionObserver((entries) => {
-      const current = entries.filter(entry => entry.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (current) setActive('#' + current.target.id);
-    }, { rootMargin: '-15% 0px -65% 0px', threshold: 0 });
-    for (const item of items) {
-      const section = document.getElementById(item.href.slice(1));
-      if (section) observer.observe(section);
+
+    function scheduleUpdate() {
+      if (frame === null) frame = window.requestAnimationFrame(updateActive);
     }
+
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
+    scheduleUpdate();
     return () => {
-      observer.disconnect();
-      window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
+      if (frame !== null) window.cancelAnimationFrame(frame);
     };
   }, [items]);
 
-  return <nav className="experience-nav" aria-label={ariaLabel}>
+  useEffect(() => {
+    if (!active) return;
+    const nav = navRef.current;
+    const link = [...(nav?.querySelectorAll<HTMLAnchorElement>('a') ?? [])]
+      .find((item) => item.getAttribute('href') === active);
+    if (!nav || !link) return;
+
+    // Scroll only the floating bar; scrollIntoView would also scroll the invitation.
+    const left = link.offsetLeft + link.offsetWidth / 2 - nav.clientWidth / 2;
+    nav.scrollTo({
+      left,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }, [active]);
+
+  return <nav ref={navRef} className="experience-nav" aria-label={ariaLabel}>
     {items.map(item => <a key={item.href} href={item.href}
       aria-current={active === item.href ? 'location' : undefined}
-      onClick={() => setActive(item.href)}>
+      onClick={(event) => {
+        // Prevent the touch focus/hover trail without removing keyboard focus styles.
+        if (event.detail > 0) event.currentTarget.blur();
+      }}>
       <span className="experience-nav-dot" aria-hidden="true" />
       <span>{item.label}</span>
     </a>)}
