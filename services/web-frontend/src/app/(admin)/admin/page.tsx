@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { z } from 'zod';
 import { ActionForm } from '@/components/action-form';
 import { AdminRefresh } from '@/components/admin-refresh';
@@ -87,12 +86,6 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
               <div><dt>Tayang</dt><dd>{liveCount}</dd></div>
             </dl>
           </div>
-          <nav className="mumix-summary-links" aria-label="Pintasan pengelolaan" data-reveal>
-            <Link href="/admin?panel=pelanggan">{active.length} pelanggan aktif →</Link>
-            <Link href="/admin?panel=tema">Tetapkan tema →</Link>
-            <Link href="/admin?panel=data-tema">Kelola harga dan status tema →</Link>
-            <Link href="/admin?panel=undangan">Pantau undangan →</Link>
-          </nav>
         </>
       )}
       {current === 'pelanggan' && (

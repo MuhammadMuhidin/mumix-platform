@@ -54,11 +54,28 @@ export function Gallery(props: Props) {
   </div></>;
 }
 export function Story({ content, labels }: Props) {
-  return <><h2>{labels.storyHeading}</h2><div className="experience-story">
-    {content.story.split(/\n\s*\n/).filter(Boolean).map((part, index) => <article key={index}>
-      <p className="invitation-message">{part}</p>
-    </article>)}</div></>;
+  // One blank-line-separated paragraph is one timeline moment. A first line
+  // followed by more lines is the customer's own title, not an invented label.
+  const moments = content.story.split(/\n\s*\n/).map(part => {
+    const [first = '', ...rest] = part.trim().split('\n').map(line => line.trim()).filter(Boolean);
+    return { title: rest.length ? first : '', description: rest.length ? rest.join('\n') : first };
+  }).filter(moment => moment.title || moment.description);
+  if (!moments.length) return null;
+
+  return <div className="experience-story-card">
+    <h2>{labels.storyHeading}</h2>
+    <div className="experience-story">
+      {moments.map(({ title, description }, index) => <article key={index} className="experience-story-item">
+        <span className="experience-story-dot" aria-hidden="true" />
+        <div className="experience-story-body">
+          {title && <h3 className="experience-story-moment">{title}</h3>}
+          {description && <p className="invitation-message">{description}</p>}
+        </div>
+      </article>)}
+    </div>
+  </div>;
 }
+
 export function Gift({ content, labels }: Props) {
   if (!content.gift.account) return null;
   return <><h2>{labels.giftHeading}</h2>
