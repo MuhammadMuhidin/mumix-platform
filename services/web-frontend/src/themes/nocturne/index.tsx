@@ -32,11 +32,11 @@ export function Nocturne(props: InvitationProps) {
       <div className="monogram" aria-hidden="true">✦</div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
-      {hasWelcome && <section className="invitation-section experience-welcome" id="salam"><Welcome {...props}/></section>}
-      <section className="invitation-section experience-people" id="mempelai"><Couple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><Events {...props}/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><Gallery {...props}/></section>}{hasStory && <section className="invitation-section experience-tale" id="kisah"><Story {...props}/></section>}{hasPrayer && <section className="invitation-section experience-prayer" id="doa"><Prayer {...props}/></section>}
-      <section className="invitation-section experience-guestbook" id="ucapan"><h2>{props.labels.responseHeading}</h2>{children}</section>
-      {hasGift && <section className="invitation-section experience-gift" id="hadiah"><Gift {...props}/></section>}
-      <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
+      {hasWelcome && <section className="invitation-section experience-welcome" id="salam"><NocturneAtmosphere chapter="salam" /><Welcome {...props}/></section>}
+      <section className="invitation-section experience-people" id="mempelai"><NocturneAtmosphere chapter="mempelai" /><Couple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><NocturneAtmosphere chapter="acara" /><Events {...props}/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><NocturneAtmosphere chapter="galeri" /><Gallery {...props}/></section>}{hasStory && <section className="invitation-section experience-tale" id="kisah"><NocturneAtmosphere chapter="kisah" /><Story {...props}/></section>}{hasPrayer && <section className="invitation-section experience-prayer" id="doa"><NocturneAtmosphere chapter="doa" /><Prayer {...props}/></section>}
+      <section className="invitation-section experience-guestbook" id="ucapan"><NocturneAtmosphere chapter="ucapan" /><h2>{props.labels.responseHeading}</h2>{children}</section>
+      {hasGift && <section className="invitation-section experience-gift" id="hadiah"><NocturneAtmosphere chapter="hadiah" /><Gift {...props}/></section>}
+      <footer className="invitation-section experience-footer"><NocturneAtmosphere chapter="penutup" /><Thanks {...props}/></footer>
     </InvitationOpening></ThemeMotion>
   </main>;
 }

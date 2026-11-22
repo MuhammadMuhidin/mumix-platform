@@ -9,9 +9,15 @@ const artwork: Record<'butterfly' | 'flower' | 'leaf' | 'bird', ReactNode> = {
 };
 const motifs = ["butterfly","flower","leaf","bird","butterfly","flower","leaf","bird","butterfly","flower","leaf","bird","butterfly","flower","leaf","bird","butterfly","flower","leaf","bird","butterfly","flower","leaf","bird","butterfly","flower","leaf","butterfly","leaf","butterfly"] as const;
 
-export function BotanicalAtmosphere() {
-  return <div className="theme-atmosphere" aria-hidden="true">
-    {motifs.map((motif, index) =>
+export function BotanicalAtmosphere({ chapter }: { chapter?: string } = {}) {
+  // Slightly different decorative cast for every chapter; cover retains all its motifs.
+  const offsets: Record<string, number> = {"salam":0,"mempelai":6,"acara":12,"galeri":18,"kisah":23,"doa":27,"ucapan":9,"hadiah":15,"penutup":20};
+  const selectedMotifs = chapter
+    ? Array.from({ length: 16 }, (_, index) => motifs[(index + (offsets[chapter] ?? 0)) % motifs.length])
+    : motifs;
+  return <div className={chapter ? 'theme-atmosphere theme-atmosphere--section' : 'theme-atmosphere'}
+    data-chapter={chapter} aria-hidden="true">
+    {selectedMotifs.map((motif, index) =>
       <span className={'theme-atmosphere-item theme-atmosphere-item--' + motif} key={index}>
         {artwork[motif]}
       </span>

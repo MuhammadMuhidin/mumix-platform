@@ -32,11 +32,11 @@ export function VelvetRose(props: InvitationProps) {
       <div className="waxSeal" aria-hidden="true">♥</div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
-      {hasIntro && <section className="invitation-section experience-welcome" id="salam"><Prayer {...props}/><Welcome {...props}/></section>}
-      {hasStory && <section className="invitation-section experience-tale" id="kisah"><Story {...props}/></section>}<section className="invitation-section experience-people" id="mempelai"><Couple {...props}/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><Gallery {...props}/></section>}<section className="invitation-section experience-ceremony" id="acara"><Events {...props}/></section>
-      <section className="invitation-section experience-guestbook" id="ucapan"><h2>{props.labels.responseHeading}</h2>{children}</section>
-      {hasGift && <section className="invitation-section experience-gift" id="hadiah"><Gift {...props}/></section>}
-      <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
+      {hasIntro && <section className="invitation-section experience-welcome" id="salam"><VelvetAtmosphere chapter="salam" /><Prayer {...props}/><Welcome {...props}/></section>}
+      {hasStory && <section className="invitation-section experience-tale" id="kisah"><VelvetAtmosphere chapter="kisah" /><Story {...props}/></section>}<section className="invitation-section experience-people" id="mempelai"><VelvetAtmosphere chapter="mempelai" /><Couple {...props}/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><VelvetAtmosphere chapter="galeri" /><Gallery {...props}/></section>}<section className="invitation-section experience-ceremony" id="acara"><VelvetAtmosphere chapter="acara" /><Events {...props}/></section>
+      <section className="invitation-section experience-guestbook" id="ucapan"><VelvetAtmosphere chapter="ucapan" /><h2>{props.labels.responseHeading}</h2>{children}</section>
+      {hasGift && <section className="invitation-section experience-gift" id="hadiah"><VelvetAtmosphere chapter="hadiah" /><Gift {...props}/></section>}
+      <footer className="invitation-section experience-footer"><VelvetAtmosphere chapter="penutup" /><Thanks {...props}/></footer>
     </InvitationOpening></ThemeMotion>
   </main>;
 }

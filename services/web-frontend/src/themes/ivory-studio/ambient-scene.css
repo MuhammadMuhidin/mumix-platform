@@ -141,3 +141,85 @@
   }
   .invitation.ivory-studio .theme-atmosphere-item {opacity:.16;}
 }
+
+
+/* Every populated chapter has its own decorative cast, moving continuously.
+   Both layers are painted underneath actual headings, media, forms and controls. */
+.invitation.ivory-studio .invitation-open-content .invitation-section {
+  position:relative;
+  isolation:isolate;
+}
+.invitation.ivory-studio .invitation-section > .theme-atmosphere--section {
+  position:absolute;
+  inset:0;
+  z-index:0;
+  contain:paint;
+  pointer-events:none;
+  overflow:hidden;
+  border-radius:inherit;
+}
+.invitation.ivory-studio .invitation-section > :not(.theme-atmosphere) {
+  position:relative;
+  z-index:1;
+}
+.invitation.ivory-studio .theme-atmosphere--section .theme-atmosphere-item {
+  width:calc(1.72rem * var(--air-size, 1));
+  height:calc(1.72rem * var(--air-size, 1));
+  opacity:.48;
+}
+.invitation.ivory-studio .theme-atmosphere--section::before,
+.invitation.ivory-studio .theme-atmosphere--section::after {
+  content:'';
+  position:absolute;
+  inset:auto;
+  pointer-events:none;
+  z-index:0;
+  width:clamp(7rem,28vw,18rem);
+  aspect-ratio:1;
+  border-radius:50%;
+  opacity:.16;
+  background:radial-gradient(circle,#c7b7a280,#e5d6c744 35%,transparent 72%);
+  animation:PaperOrbitChapterGlow 19s ease-in-out infinite alternate;
+}
+.invitation.ivory-studio .theme-atmosphere--section::before {top:-3rem;left:-5rem;}
+.invitation.ivory-studio .theme-atmosphere--section::after {
+  right:-4rem;
+  bottom:-3rem;
+  background:radial-gradient(circle,#e5d6c766,#c7b7a235 36%,transparent 72%);
+  animation-delay:-10s;
+  animation-duration:13s;
+}
+@keyframes PaperOrbitChapterGlow {
+  0% {transform:translate3d(-14px,16px,0) scale(.7);opacity:.08;}
+  45% {transform:translate3d(8px,-12px,0) scale(1.16);opacity:.32;}
+  100% {transform:translate3d(22px,-28px,0) scale(.88);opacity:.12;}
+}
+.invitation.ivory-studio .theme-atmosphere--section[data-chapter="galeri"] .theme-atmosphere-item,
+.invitation.ivory-studio .theme-atmosphere--section[data-chapter="kisah"] .theme-atmosphere-item {
+  animation-duration:calc(var(--air-speed,12s) * 1.12);
+}
+.invitation.ivory-studio .theme-atmosphere--section[data-chapter="acara"] .theme-atmosphere-item,
+.invitation.ivory-studio .theme-atmosphere--section[data-chapter="ucapan"] .theme-atmosphere-item {
+  animation-duration:calc(var(--air-speed,12s) * .92);
+}
+@media (max-width:48rem) {
+  .invitation.ivory-studio .theme-atmosphere--section .theme-atmosphere-item:nth-child(n+10) {display:none;}
+  .invitation.ivory-studio .theme-atmosphere--section .theme-atmosphere-item {
+    width:calc(1.26rem * var(--air-size,1));
+    height:calc(1.26rem * var(--air-size,1));
+  }
+  .invitation.ivory-studio .theme-atmosphere--section::before,
+  .invitation.ivory-studio .theme-atmosphere--section::after {width:7rem;opacity:.08;}
+}
+@media (max-width:28rem) {
+  .invitation.ivory-studio .theme-atmosphere--section .theme-atmosphere-item:nth-child(n+7) {display:none;}
+}
+@media (prefers-reduced-motion:reduce) {
+  .invitation.ivory-studio .theme-atmosphere--section::before,
+  .invitation.ivory-studio .theme-atmosphere--section::after {animation:none!important;opacity:.05;transform:none!important;}
+}
+
+/* Ivory's editorial grid must not confine the decorative overlay to column two. */
+.invitation.ivory-studio .invitation-section > .theme-atmosphere--section {
+  grid-column:1 / -1;
+}

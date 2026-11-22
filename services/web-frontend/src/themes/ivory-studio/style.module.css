@@ -21,3 +21,22 @@
 .theme :global(.invitation-open-content:not([hidden])) {animation:ivoryEnter .8s ease both;}
 @keyframes ivoryEnter {from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
 @media(max-width:48rem){.theme :global(.invitation-hero){grid-template-columns:1fr;}.theme :global(.invitation-hero)::after{height:12rem;}.theme :global(.invitation-section){display:block;}.theme :global(.experience-gallery) figure,.theme :global(.experience-gallery) figure:nth-child(4n+1){grid-column:span 3;}}
+
+
+/* Closing salutation is one centered composition, unlike the editorial columns above. */
+.theme :global(.experience-footer) {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:.75rem;
+  text-align:center;
+}
+.theme :global(.experience-footer > h2),
+.theme :global(.experience-footer > strong) {
+  display:block;
+  width:100%;
+  margin-inline:auto;
+  text-align:center;
+  grid-column:1 / -1;
+}
