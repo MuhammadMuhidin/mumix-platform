@@ -15,7 +15,6 @@ const inactiveCustomer = { id: '00000000-0000-4000-8000-000000000004', email: 'i
 const adminHeaders = { authorization: `Bearer ${'A'.repeat(43)}`, 'x-request-id': 'order-test' };
 const customerHeaders = { authorization: `Bearer ${'C'.repeat(43)}` };
 const internalToken = 'S'.repeat(43);
-const catalog = new Set(['floral', 'classic']);
 const accounts = [
   { ...customer, deletedAt: null, version: 1 },
   { ...otherCustomer, deletedAt: null, version: 1 },
@@ -31,6 +30,7 @@ beforeAll(async () => {
   db = await PGlite.create();
   await db.exec(await readFile('prisma/migrations/20261121133000_create_orders/migration.sql', 'utf8'));
   await db.exec(await readFile('prisma/migrations/20261122210000_theme_availability/migration.sql', 'utf8'));
+  await db.exec(await readFile('prisma/migrations/20261122213000_default_new_themes_inactive/migration.sql', 'utf8'));
   await db.exec("INSERT INTO \"ThemeAvailability\" (\"themeId\") VALUES ('floral'), ('classic')");
   socket = new PGLiteSocketServer({ db, port: 0 });
   await socket.start();
@@ -40,7 +40,7 @@ beforeAll(async () => {
   const auth = createAuthClient('http://auth-service:4001');
   app = createApp({
     checkReadiness: async () => {},
-    orders: createOrdersUseCases(createOrdersRepo(prisma), auth, catalog),
+    orders: createOrdersUseCases(createOrdersRepo(prisma), auth),
     auth,
     internalToken,
   }, false);
@@ -61,6 +61,7 @@ beforeEach(async () => {
     return new Response(null, { status: 404 });
   }));
   await prisma.order.deleteMany();
+  await prisma.themeAvailability.deleteMany({ where: { themeId: 'future-theme' } });
   await prisma.themeAvailability.updateMany({ data: { active: true, version: 1 } });
 });
 
@@ -253,6 +254,33 @@ describe('theme availability guards', () => {
     expect(authorized.json().data).toEqual(expect.arrayContaining([
       expect.objectContaining({ themeId: 'floral', active: true, draftCount: 0, liveCount: 0 }),
     ]));
+  });
+
+  it('lists all database-registered themes without a separate environment allowlist', async () => {
+    const res = await app.inject({ url: '/admin/themes', headers: adminHeaders });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.map((theme: { themeId: string }) => theme.themeId)).toEqual([
+      'azura', 'botanical', 'classic', 'floral', 'ivory-studio', 'nocturne', 'puspa-jawa', 'velvet-rose',
+    ]);
+  });
+
+  it('registers future themes as inactive until explicitly enabled by admin', async () => {
+    const themeId = 'future-theme';
+    const created = await prisma.themeAvailability.create({ data: { themeId } });
+    expect(created).toMatchObject({ themeId, active: false, version: 1 });
+
+    const availability = await app.inject({
+      url: '/internal/themes/availability',
+      headers: { authorization: `Bearer ${internalToken}` },
+    });
+    expect(availability.statusCode).toBe(200);
+    expect(availability.json().data).toEqual(expect.arrayContaining([
+      expect.objectContaining({ themeId, active: false, draftCount: 0, liveCount: 0 }),
+    ]));
+
+    expect((await assign(customer.id, themeId)).statusCode).toBe(409);
+    expect((await change(themeId, true, 1)).statusCode).toBe(200);
+    expect((await assign(customer.id, themeId)).statusCode).toBe(201);
   });
 
   it('rejects assignment to disabled themes and stale status versions', async () => {

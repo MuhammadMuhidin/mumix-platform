@@ -20,7 +20,7 @@
 
 | Perubahan | Pelaku | Syarat/akibat |
 | --- | --- | --- |
-| Baru → `ASSIGNED` | Admin | Akun aktif, `themeId` masuk allowlist `ORDER_THEME_IDS` dan status aktif pada `order-db` (dicek atomik saat insert). |
+| Baru → `ASSIGNED` | Admin | Akun aktif, `themeId` terdaftar dan aktif pada `order-db.ThemeAvailability` (dicek atomik saat insert; tidak memakai ENV). |
 | `ASSIGNED` → `LIVE` | Pelanggan | Konten memenuhi `themeContent`; slug unik/valid; `publishedAt` dicatat; hilang dari pending Admin. |
 | `LIVE` → `LIVE` (edit konten) | Pelanggan | `expectedVersion` sesuai, slug terkunci; invalidasi cache `inv:{slug}`. |
 | `LIVE` → `EXPIRED` | Admin | Manual Expire; hapus cache; tutup akses publik dan seluruh mutasi. |
@@ -37,11 +37,11 @@ Semua mutasi menggunakan pemeriksaan versi dan transaksi untuk mencegah benturan
 
 ## Data vs. tampilan tema
 
-`Invitation.content` (PostgreSQL `invitation-db`) adalah sumber data pesanan. Semua label, judul, navigasi, tombol, teks alternatif, metadata/harga koleksi, serta demo (`demoContent`, `demoMedia`, `demoWishes`) berasal dari `ThemePresentation` per `themeId`. **Tema hanya mengatur UI/UX, CSS, dan animasi secara terisolasi:** tidak boleh membuat teks/label/fallback hardcode maupun menduplikasi bisnis, akses, RSVP, atau lifecycle. Demo tidak menulis RSVP/ucapan produksi. Tema baru memerlukan registry frontend, allowlist order-service, dan migrasi/seed database sebelum ditayangkan.
+`Invitation.content` (PostgreSQL `invitation-db`) adalah sumber data pesanan. Semua label, judul, navigasi, tombol, teks alternatif, metadata/harga koleksi, serta demo (`demoContent`, `demoMedia`, `demoWishes`) berasal dari `ThemePresentation` per `themeId`. **Tema hanya mengatur UI/UX, CSS, dan animasi secara terisolasi:** tidak boleh membuat teks/label/fallback hardcode maupun menduplikasi bisnis, akses, RSVP, atau lifecycle. Demo tidak menulis RSVP/ucapan produksi. Tema baru memerlukan registry frontend dan migrasi kedua database (`ThemePresentation`, `ThemeAvailability`) sebelum ditayangkan. Status awal nonaktif, tanpa perubahan ENV.
 
 ## Pengelolaan data tema oleh Admin
 
 - Menu `/admin?panel=data-tema` mengatur `price` (harga tampil) dan `originalPrice` (harga coret) melalui invitation-service. Validasi API dan constraint database mewajibkan `originalPrice > price >= 0`. Update menggunakan `expectedVersion`.
 - Status aktif/nonaktif berada di `order-db.ThemeAvailability`. Transaksi penetapan pesanan memegang `FOR SHARE` pada tema, sedangkan penonaktifan memegang `FOR UPDATE` serta memblokir bila terdapat pesanan Draf (`ASSIGNED`) atau LIVE. Operasi ini serial dan aman dari race.
-- Tema nonaktif tidak tampil dalam katalog/keranjang atau demo dan tidak menerima pesanan baru, namun undangan LIVE dan riwayat tetap dapat dibaca. Tema baru wajib didaftarkan ke `ThemePresentation` dan `ThemeAvailability`, registry frontend, serta allowlist.
+- Tema nonaktif tidak tampil dalam katalog/keranjang atau demo dan tidak menerima pesanan baru, namun undangan LIVE dan riwayat tetap dapat dibaca. Tema baru wajib didaftarkan ke `ThemePresentation` dan `ThemeAvailability` melalui migrasi serta registry frontend; status awal nonaktif dan hanya diaktifkan setelah demo/renderer tervalidasi.
 - Harga katalog merupakan informasi awal sebelum kesepakatan WhatsApp; mengubahnya tidak menagih ulang pesanan yang sudah ada.

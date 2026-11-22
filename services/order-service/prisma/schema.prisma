@@ -31,6 +31,6 @@ model Order {
 
 model ThemeAvailability {
   themeId String @id
-  active Boolean @default(true)
+  active Boolean @default(false)
   version Int @default(1)
 }

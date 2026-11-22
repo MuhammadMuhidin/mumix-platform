@@ -1,6 +1,6 @@
 # Playwright E2E
 
-Jalankan terhadap **stack pengujian terisolasi**, bukan produksi: empat database PostgreSQL yang sudah dimigrasi, seluruh service, Redis, MinIO privat, dan media-worker. Siapkan `ADMIN_WA`, `MEDIA_DELIVERY_TOKEN`, serta `ORDER_THEME_IDS` yang mencakup minimal `botanical,nocturne`.
+Jalankan terhadap **stack pengujian terisolasi**, bukan produksi: empat database PostgreSQL yang sudah dimigrasi, seluruh service, Redis, MinIO privat, dan media-worker. Siapkan `ADMIN_WA` dan `MEDIA_DELIVERY_TOKEN`. Pastikan migrasi tema di kedua database telah berjalan (termasuk Botanical dan Nocturne yang aktif); tidak diperlukan konfigurasi daftar tema di ENV.
 
 Seed Admin setelah auth-service hidup:
 
