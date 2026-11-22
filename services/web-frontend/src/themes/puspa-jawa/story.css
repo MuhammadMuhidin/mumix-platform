@@ -14,7 +14,7 @@
   max-width: 54rem;
   margin: 0 auto;
   padding: clamp(1.5rem, 5vw, 3.4rem);
-  border: 3px double solid #c7a16d;
+  border: 3px double #c7a16d;
   border-radius: .8rem;
   background-image:repeating-linear-gradient(45deg,#e4af5e09 0 1px,transparent 1px 22px),linear-gradient(140deg,var(--story-base),var(--story-bottom));
   color: var(--story-ink);
