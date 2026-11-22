@@ -155,7 +155,9 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest.getByText('Selamat berbahagia!', { exact: true })).toBeVisible();
     await guest.getByLabel('Jumlah tamu jika hadir').fill('2');
     await guest.getByRole('button', { name: 'Kirim RSVP' }).click();
-    await expect(guest.getByText('2 tamu hadir · 0 RSVP tidak hadir')).toBeVisible();
+    await expect(guest.getByText(/RSVP tidak hadir/)).toHaveCount(0);
+    const wish = guest.getByRole('listitem').filter({ hasText: 'Selamat berbahagia!' });
+    await expect(wish.locator('time')).toHaveText(/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
     await customer.goto(editorUrl);
     await expect(customer.getByText('Selamat berbahagia!', { exact: true })).toBeVisible();
     await expect(customer.getByText('Hadir · 2 tamu', { exact: true })).toBeVisible();
