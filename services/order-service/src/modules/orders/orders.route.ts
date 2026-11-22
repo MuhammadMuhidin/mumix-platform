@@ -5,7 +5,7 @@ import type { createAuthClient } from '@/shared/auth-client';
 import { ApiError, emptyObject, parseRequest } from '@/shared/http';
 import type { createOrdersUseCases } from './orders.usecase';
 
-export const themeIdSchema = z.string().min(1).max(128).regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/);
+const themeIdSchema = z.string().min(1).max(128).regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/);
 
 const emptyRequest = z.strictObject({ params: emptyObject, body: z.undefined() });
 const assignmentRequest = z.strictObject({
