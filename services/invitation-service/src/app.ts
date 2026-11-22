@@ -63,10 +63,11 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true, ap
   const getThemePresentation = api?.getThemePresentation;
   if (getThemePresentation) {
     app.get('/theme-presentations/:themeId', async (request) => {
-      const { themeId } = z.strictObject({
+      const parsed = z.strictObject({
         themeId: z.string().min(1).max(128).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-      }).parse(request.params);
-      return { success: true, data: await getThemePresentation(themeId) };
+      }).safeParse(request.params);
+      if (!parsed.success) throw new ApiError(400, 'INVALID_THEME_ID', 'Invalid theme ID');
+      return { success: true, data: await getThemePresentation(parsed.data.themeId) };
     });
   }
   if (api) registerInvitationRoutes(app, api.invitations, api.auth, api.mediaDeliveryToken);
