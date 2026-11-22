@@ -52,7 +52,7 @@ export function Invitation({ content, slug, guestName, children, variant, initia
                 )}
                 <h3>{name}</h3>
                 {(father || mother) && <p>
-                  {title}{order && ` ke-${order}`}{father && ` dari Bapak ${father.replace(/^(?:bapak|pak)\s+/i, '')}`}
+                  {title}{order && ` ${order}`}{father && ` dari Bapak ${father.replace(/^(?:bapak|pak)\s+/i, '')}`}
                   {mother && <>{father ? <><br />&amp; </> : ' dari '}Ibu {mother.replace(/^ibu\s+/i, '')}</>}
                 </p>}
               </article>
