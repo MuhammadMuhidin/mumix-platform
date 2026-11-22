@@ -1,5 +1,6 @@
 import { InvitationOpening } from '../invitation-opening';
 import type { InvitationProps } from '../invitation';
+import { sectionPresence } from '../section-presence';
 import { Cover, Welcome, Prayer, Couple, Events, Gallery, Story, Gift, Thanks } from '../experience-parts';
 import { ChapterNav } from '../chapter-nav';
 import styles from './style.module.css';
@@ -12,20 +13,23 @@ import { ThemeMotion } from '../theme-motion';
 /** Isolated art direction and composition for velvet-rose; business state remains shared. */
 export function VelvetRose(props: InvitationProps) {
   const { content, guestName, initiallyOpen, children } = props;
-  const hasGallery = content.media.length > 0;
-  const hasStory = Boolean(content.story);
-  const hasWelcome = Boolean(content.welcome?.trim());
-  const hasPrayer = Boolean(content.prayer?.trim());
+  const { gallery: hasGallery, story: hasStory, welcome: hasWelcome, prayer: hasPrayer, gift: hasGift } = sectionPresence(content);
   const hasIntro = hasWelcome || hasPrayer;
   return <main className={'invitation velvet-rose ' + styles.theme}>
-    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{href:'#salam',label:props.labels.navWelcome}] : []),...(hasStory ? [{href:'#kisah',label:props.labels.navStory}] : []),{href:'#acara',label:props.labels.navEvents},{href:'#ucapan',label:props.labels.navResponses}]} />} cover={<>
+    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{ href: '#salam', label: hasWelcome ? props.labels.navWelcome : props.labels.prayerHeading }] : []),
+        ...(hasStory ? [{ href: '#kisah', label: props.labels.navStory }] : []),
+        { href: '#mempelai', label: props.labels.navCouple },
+        ...(hasGallery ? [{ href: '#galeri', label: props.labels.navGallery }] : []),
+        { href: '#acara', label: props.labels.navEvents },
+        { href: '#ucapan', label: props.labels.navResponses },
+        ...(hasGift ? [{ href: '#hadiah', label: props.labels.giftHeading }] : [])]} />} cover={<>
       <div className="waxSeal" aria-hidden="true">♥</div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
       {hasIntro && <section className="invitation-section experience-welcome" id="salam"><Prayer {...props}/><Welcome {...props}/></section>}
       {hasStory && <section className="invitation-section experience-tale" id="kisah"><Story {...props}/></section>}<section className="invitation-section experience-people" id="mempelai"><Couple {...props}/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><Gallery {...props}/></section>}<section className="invitation-section experience-ceremony" id="acara"><Events {...props}/></section>
       <section className="invitation-section experience-guestbook" id="ucapan"><h2>{props.labels.responseHeading}</h2>{children}</section>
-      <section className="invitation-section experience-gift"><Gift {...props}/></section>
+      {hasGift && <section className="invitation-section experience-gift" id="hadiah"><Gift {...props}/></section>}
       <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
     </InvitationOpening></ThemeMotion>
   </main>;

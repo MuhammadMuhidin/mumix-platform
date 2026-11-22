@@ -112,6 +112,46 @@ test('admin data tema rejects a crossed-out price below displayed price', async 
   await expect(page.getByRole('article')).toHaveCount(6);
 });
 
+test('floating invitation navbar tracks scrolled sections without a stale tap trail', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/demo/botanical');
+  await page.getByRole('button', { name: 'Buka Undangan' }).click();
+  const nav = page.locator('.experience-nav');
+  const couple = nav.locator('a[href="#mempelai"]');
+  const ceremony = nav.locator('a[href="#acara"]');
+  await couple.click();
+  await expect(couple).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)');
+  await page.locator('#mempelai').evaluate((node) => node.scrollIntoView({ behavior: 'instant', block: 'start' }));
+  await expect(couple).toHaveAttribute('aria-current', 'location');
+  await page.locator('#acara').evaluate((node) => node.scrollIntoView({ behavior: 'instant', block: 'start' }));
+  await expect(ceremony).toHaveAttribute('aria-current', 'location');
+  await expect(couple).not.toHaveAttribute('aria-current', 'location');
+  await expect(nav.locator('a[aria-current="location"]')).toHaveCount(1);
+});
+
+test('landing hero actions stay on the same line on narrow mobile screens', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto('/');
+    const rects = await page.locator('.mumix-hero-actions').evaluate((element) => {
+      const primary = element.querySelector('.mumix-hero-cta')?.getBoundingClientRect();
+      const secondary = element.querySelector('.mumix-hero-secondary')?.getBoundingClientRect();
+      if (!primary || !secondary) throw new Error('Both hero actions must be present');
+      return {
+        primaryCenter: primary.y + primary.height / 2,
+        secondaryCenter: secondary.y + secondary.height / 2,
+        primaryRight: primary.right, secondaryLeft: secondary.left, secondaryRight: secondary.right,
+        viewportWidth: window.innerWidth,
+      };
+    });
+    expect(Math.abs(rects.primaryCenter - rects.secondaryCenter)).toBeLessThan(3);
+    expect(rects.secondaryLeft).toBeGreaterThan(rects.primaryRight);
+    expect(rects.secondaryRight).toBeLessThanOrEqual(rects.viewportWidth - 5);
+  }
+});
+
 test('event heading, countdown and details are centered in theme demos', async ({ page }) => {
   await page.goto('/demo/botanical');
   await page.getByRole('button', { name: 'Buka Undangan' }).click();
