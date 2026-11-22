@@ -58,19 +58,12 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
                         {status === 'EXPIRED' ? 'Lihat Riwayat' : 'Buka Undangan'} <span aria-hidden="true">→</span>
                       </Link>
                     </div>
-                    <div className="actions mumix-order-links">
-                      {counts ? (
-                        <>
-                          <span>RSVP tamu ({counts.rsvps})</span>
-                          <span>Ucapan tamu ({counts.wishes})</span>
-                        </>
-                      ) : (
-                        <>
-                          <Link href={`${href}#rsvp-tamu`}>RSVP tamu</Link>
-                          <Link href={`${href}#ucapan-tamu`}>Ucapan tamu</Link>
-                        </>
-                      )}
-                    </div>
+                    {counts && (
+                      <div className="actions mumix-order-links">
+                        <span>RSVP tamu ({counts.rsvps})</span>
+                        <span>Ucapan tamu ({counts.wishes})</span>
+                      </div>
+                    )}
                     <p className="identifier">ID pesanan {id}</p>
                   </div>
                 </li>
