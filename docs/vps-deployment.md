@@ -1,17 +1,17 @@
-# Deploy ke VPS
+# Deployment VPS
 
-Siapkan Git, GNU Make, Docker dengan Compose v2, Python 3, dan `flock` dari util-linux.
+**Prasyarat:** Git, GNU Make, Docker + Compose v2, Python 3, `flock` (util-linux), domain HTTPS dan reverse proxy di network Docker `proxy`.
 
-1. Setelah clone repositori, jalankan `make deploy`. Pada checkout baru, perintah membuat `.env` lalu berhenti agar Anda bisa mengisinya.
-2. Isi password database dan MinIO, `ORDER_STATUS_SYNC_TOKEN`, `MEDIA_DELIVERY_TOKEN`, `ADMIN_WA`, serta `ORDER_THEME_IDS`. Gunakan token acak yang berbeda dan pilih nilai produksi untuk semua kredensial contoh.
-3. Sebelum deploy, samakan `ORDER_THEME_IDS` dengan registry di `services/web-frontend/src/themes/catalog.ts` (saat ini: `botanical,nocturne,velvet-rose,puspa-jawa,ivory-studio,azura`). Migrasi `ThemePresentation` menyimpan label dan data demo keenam tema di `invitation-db`; jangan lewati migrasi atau halaman demo/live akan gagal memuat presentasi.
-4. Jalankan lagi `make deploy` dan masukkan email serta kata sandi Admin saat diminta. Otomasi bisa mengirim `ADMIN_EMAIL` dan `ADMIN_PASSWORD` melalui environment. Jika email sudah terdaftar sebagai Admin aktif, kata sandinya tetap berlaku.
-5. Sambungkan reverse proxy ke network `proxy` dan arahkan domain HTTPS ke `http://web-frontend:3000`. Panel Admin berada di `/admin`.
+## Instalasi pertama
 
-Untuk pembaruan, jalankan `make update` dari branch VPS yang mengikuti branch deployment. Target menjalankan `git pull --ff-only`, membangun image, menerapkan migrasi, lalu mengganti container aplikasi dan menunggu pemeriksaan kesehatan. Migrasi yang gagal menghentikan penggantian container aplikasi. Pertahankan kompatibilitas migrasi dengan aplikasi yang masih berjalan selama pembaruan.
+1. Clone repo, jalankan `make deploy`. Jika `.env` belum ada, skrip menyalin `.env.example` secara privat lalu berhenti.
+2. Isi seluruh kredensial PostgreSQL/MinIO, token berbeda (≥32 karakter) untuk `ORDER_STATUS_SYNC_TOKEN` dan `MEDIA_DELIVERY_TOKEN`, `ADMIN_WA`, serta `ORDER_THEME_IDS`. Jangan gunakan password/token contoh.
+3. Sinkronkan allowlist `ORDER_THEME_IDS` dengan `services/web-frontend/src/themes/catalog.ts`: `botanical,nocturne,velvet-rose,puspa-jawa,ivory-studio,azura`. Migrasi `ThemePresentation` di `invitation-db` wajib menyediakan label, metadata katalog/harga dan data demo untuk keenam ID tersebut.
+4. Ulangi `make deploy`. Masukkan email/sandi Admin (12–128 karakter); untuk noninteraktif gunakan `ADMIN_EMAIL` dan `ADMIN_PASSWORD`. Akun Admin aktif yang sudah ada tidak direset.
+5. Arahkan reverse proxy HTTPS ke `http://web-frontend:3000` melalui network `proxy`. Panel Admin: `/admin`.
 
+## Update dan tema baru
 
-Tema baru harus memiliki folder sendiri untuk renderer, CSS, dan animasi. Sinkronkan ID katalog frontend, `ORDER_THEME_IDS`, dan row `ThemePresentation` via migrasi yang bersifat tambah-data sebelum merilis tema. Validasi sumber label/database dengan halaman `/demo/<themeId>` dan undangan yang sedang LIVE sebelum serta setelah update. Jangan membuat fallback teks hardcode pada renderer.
+`make update` melakukan `git pull --ff-only`, build image, menjalankan migrasi **sebelum** mengganti container, lalu menunggu healthcheck. Bila migrasi gagal, penggantian aplikasi dibatalkan. Jaga kompatibilitas migrasi dengan versi aplikasi yang masih berjalan.
 
-
-Metadata katalog—nama, kode, kategori, deskripsi, harga dan contoh kartu—diambil dari `ThemePresentation`, bukan hardcode di frontend. Migrasi harus menyertakan semua kolom ini dan konten demo agar katalog, keranjang, panel Admin, dan dashboard pelanggan tetap bekerja.
+Tema baru membutuhkan renderer/CSS/motion independen, ID pada registry dan `ORDER_THEME_IDS`, serta migrasi tambah-data `ThemePresentation` (termasuk metadata, seluruh label, dan demo). Jangan menanam fallback teks dalam kode. Uji `/demo/<themeId>` dan undangan `LIVE` sebelum/sesudah rilis. Untuk aturan lengkap lihat [AGENTS.md](../AGENTS.md).

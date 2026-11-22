@@ -1,29 +1,26 @@
-# Invitation service
+# Invitation Service
 
-| Method and path | Access | Request and result |
+Service Fastify ini menyimpan undangan, RSVP, ucapan, dan presentasi tema di `invitation-db`.
+
+| Endpoint | Akses | Keterangan |
 | --- | --- | --- |
-| `GET /orders/:orderId/invitation` | Order owner | Returns the invitation and its current version. |
-| `PUT /orders/:orderId/invitation` | Order owner | Saves `{ expectedVersion, slug, content }`. Send version `0` for the first draft. Live content saves keep the published slug. |
-| `POST /orders/:orderId/invitation/publish` | Order owner | Publishes an `ASSIGNED` invitation from `{ expectedVersion }`. |
-| `GET /admin/invitations/:orderId` | Admin | Reads only the current slug, status, and invitation version. |
-| `POST /admin/invitations/:orderId/expire` | Admin | Expires a `LIVE` invitation from `{ expectedVersion }`. |
-| `GET /internal/public-invitations/:slug` | Media delivery token | Returns the order ID of a live invitation to the BFF. |
-| `GET /:slug` | Public | Returns live content from `inv:{slug}` when the cached version matches PostgreSQL. The frontend handles the personalized greeting. |
-| `POST /:slug/wishes` | Public | Creates a wish from `{ name, message, website? }`. |
-| `POST /:slug/rsvp` | Public | Records `{ name, attendance, guestCount, website? }`. Select `HADIR` with a count of 1–10 or `TIDAK_HADIR` with a count of 0. |
-| `GET /:slug/wishes` | Public | Lists wishes and returns aggregate attendance counts. |
-| `GET /orders/:orderId/invitation/response-counts` | Order owner | Mengembalikan total RSVP dan ucapan untuk pesanan. |
-| `GET /orders/:orderId/invitation/responses` | Order owner | Lists wishes and individual RSVPs. |
-| `GET /themes/catalog` | Public (BFF) | Returns theme metadata, pricing and database-derived preview text from `ThemePresentation` in invitation-db. |
-| `GET /theme-presentations/:themeId` | Public (BFF) | Returns `theme`, `labels`, `demoContent`, `demoMedia`, and `demoWishes` from `ThemePresentation` in invitation-db. |
+| `GET /orders/:orderId/invitation` | Pelanggan pemilik | Ambil data dan versi. |
+| `PUT /orders/:orderId/invitation` | Pelanggan pemilik | `{ expectedVersion, slug, content }`; versi `0` untuk buat; saat LIVE slug tetap. |
+| `POST /orders/:orderId/invitation/publish` | Pelanggan pemilik | Publish dari `{ expectedVersion }`. |
+| `GET /orders/:orderId/invitation/response-counts` | Pelanggan pemilik | Total RSVP dan ucapan. |
+| `GET /orders/:orderId/invitation/responses` | Pelanggan pemilik | Rincian RSVP dan ucapan. |
+| `GET /admin/invitations/:orderId` | Admin | Monitoring slug, status, versi. |
+| `POST /admin/invitations/:orderId/expire` | Admin | Expire dari `{ expectedVersion }`. |
+| `GET /internal/public-invitations/:slug` | Token media internal | Cari order undangan LIVE untuk BFF. |
+| `GET /:slug` | Publik | Konten LIVE (cache `inv:{slug}`). |
+| `GET /:slug/wishes` | Publik | Daftar ucapan dan agregat kehadiran. |
+| `POST /:slug/wishes` | Publik | `{ name, message, website? }`. |
+| `POST /:slug/rsvp` | Publik | `{ name, attendance, guestCount, website? }`. |
+| `GET /themes/catalog` | BFF/publik | Metadata, harga, dan preview dari database. |
+| `GET /theme-presentations/:themeId` | BFF/publik | `theme`, `labels`, `demoContent`, `demoMedia`, `demoWishes`. |
 
-Use bearer sessions from auth-service. The list routes accept `offset` and `limit` with defaults of 0 and 20. The maximum page size is 50. Guests leave the honeypot field `website` empty. Each client IP can submit five requests per invitation and endpoint in a sliding minute. Configure `INVITATION_TRUST_PROXY` with the trusted BFF address or CIDR when it forwards guest IPs.
+**Validasi:** pagination `offset=0`, `limit=20` (maksimal 50); nama tamu 1–60, ucapan 1–500 karakter. `HADIR` 1–10 tamu; `TIDAK_HADIR` 0. Kosongkan honeypot `website`. Rate limit: 5 permintaan/IP/menit untuk setiap endpoint tamu dan undangan; konfigurasi `INVITATION_TRUST_PROXY` jika BFF meneruskan IP asli.
 
-Drafts store JSON objects. Publication requires nonempty content. Theme-specific field validation belongs to the frontend theme schema. A stale invitation version returns `409`. After expiration, public access and further mutations return `410`.
+**Status:** draf menyimpan JSON; publish menuntut data wajib dan kontrak `themeContent` frontend. `expectedVersion` basi → `409`; `EXPIRED` → `410`. `LIVE` boleh diubah kontennya tanpa ganti slug dan menghapus cache Redis. Semua payload undangan berasal dari `Invitation.content`; label/demo/metadata **hanya** `ThemePresentation`, bukan JSX tema.
 
-Set the same `ORDER_STATUS_SYNC_TOKEN` in invitation-service and order-service. Publish and expire return `200` when order-service confirms the update. An upstream failure returns `202` with `meta.orderSynced: false` after the invitation transition commits. The service retries pending updates from PostgreSQL in order after a restart or service outage.
-
-Apply this service's schema to its PostgreSQL database with `pnpm prisma migrate deploy` before starting the service.
-
-
-Theme renderer frontend wajib mengambil seluruh label dan teks demo dari endpoint presentasi di atas. Baris disiapkan melalui migrasi Prisma dan disimpan per `themeId` tanpa fallback nilai hardcode. Skema input JSON untuk invitation pelanggan tetap `Invitation.content` dan tidak diubah oleh refaktor ini.
+**Sinkronisasi order:** samakan `ORDER_STATUS_SYNC_TOKEN` dengan order-service. Publish/expire mengembalikan `200` bila order terbarui; bila upstream gagal, `202` dengan `meta.orderSynced: false`, dan retry tertunda dari PostgreSQL. Terapkan migrasi `pnpm prisma migrate deploy` pada database milik service **sebelum** aplikasi diaktifkan.

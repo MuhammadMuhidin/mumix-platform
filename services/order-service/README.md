@@ -1,19 +1,17 @@
-# Order service
+# Order Service
 
-| Method and path | Access | Result |
+| Endpoint | Akses | Fungsi |
 | --- | --- | --- |
-| `POST /admin/orders` | Admin session | Creates an `ASSIGNED` order at version 1 from `{ customerId, themeId }`. |
-| `GET /admin/orders/pending` | Admin session | Lists `ASSIGNED` orders. Publication removes the order from this query automatically. |
-| `GET /internal/orders/:id/status` | Service bearer token | Reads the order status and version after a lost status update response. |
-| `PATCH /internal/orders/:id/status` | Service bearer token | Synchronizes `{ status, expectedVersion }`. Allowed transitions are `ASSIGNED → LIVE → EXPIRED`. A state or version conflict returns HTTP 409. |
-| `GET /orders` | Customer session | Lists all orders for the session's customer, newest first. |
-| `GET /orders/history` | Customer session | Lists the session customer's `EXPIRED` orders, most recently expired first. |
-| `GET /admin/monitoring` | Admin session | Returns `customers`, `activeOrders` (`ASSIGNED`/`LIVE`), `expiredOrders` (`EXPIRED`), and `invitationStatuses` for each order. |
+| `POST /admin/orders` | Admin | Buat order `ASSIGNED` versi 1 dari `{ customerId, themeId }`. |
+| `GET /admin/orders/pending` | Admin | Daftar `ASSIGNED`; setelah publish otomatis hilang. |
+| `GET /admin/monitoring` | Admin | `customers`, `activeOrders`, `expiredOrders`, `invitationStatuses`. |
+| `GET /orders` | Pelanggan | Semua order sendiri, terbaru dahulu. |
+| `GET /orders/history` | Pelanggan | Order `EXPIRED` sendiri, terbaru kedaluwarsa dahulu. |
+| `GET /internal/orders/:id/status` | Token antarlayanan | Baca status/versi setelah respons status hilang. |
+| `PATCH /internal/orders/:id/status` | Token antarlayanan | `{ status, expectedVersion }`; hanya `ASSIGNED → LIVE → EXPIRED`, konflik `409`. |
 
-Customer and Admin requests use the bearer session issued by auth-service. The service checks the session through `GET /auth/session` and forwards the request ID to auth-service.
+Permintaan Admin/pelanggan memakai bearer session auth-service (`GET /auth/session`) dan meneruskan `x-request-id`. Assignment hanya untuk pelanggan aktif dari `GET /users`, dengan `themeId` dalam allowlist `ORDER_THEME_IDS` yang harus sama dengan registry frontend. Tema tidak dikelola lewat Admin.
 
-Set `ORDER_THEME_IDS` to the comma-separated IDs from the frontend's code-locked theme registry for the deployed version. Assignment rejects unknown IDs. Set `ORDER_STATUS_SYNC_TOKEN` to a high-entropy URL-safe token of at least 32 characters and provision the same credential in the invitation service. The status endpoint rejects requests until the token is configured. The invitation service should call it after applying publication or expiration and send the current order version.
+`ORDER_STATUS_SYNC_TOKEN` wajib token URL-safe acak ≥32 karakter dan sama dengan invitation-service. Endpoint internal menolak akses tanpa token; sinkronisasi memakai versi order saat ini. Monitoring juga mencakup pelanggan tanpa pesanan (`deletedAt = null` berarti aktif).
 
-Assignment and monitoring use the Admin-authenticated `GET /users` endpoint in auth-service. The directory includes customers with and without orders. `deletedAt` is null for active accounts and an ISO timestamp for inactive accounts.
-
-Deploy the Prisma migration with `pnpm prisma migrate deploy` using this service's own PostgreSQL database. The Vitest integration suite runs the migration on ephemeral PGlite and exercises Fastify with the Prisma PostgreSQL adapter.
+Jalankan migrasi Prisma terhadap `order-db` sebelum aplikasi. Unit/integration test Vitest memakai PGlite + Prisma PostgreSQL adapter.

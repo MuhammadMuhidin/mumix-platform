@@ -1,15 +1,15 @@
 # Playwright E2E
 
-Use a dedicated test stack with the four database migrations applied, Redis, a private MinIO bucket, and the media worker. Set `ADMIN_WA` and the shared `MEDIA_DELIVERY_TOKEN` before starting the frontend, and include `botanical,nocturne` in `ORDER_THEME_IDS`.
+Jalankan terhadap **stack pengujian terisolasi**, bukan produksi: empat database PostgreSQL yang sudah dimigrasi, seluruh service, Redis, MinIO privat, dan media-worker. Siapkan `ADMIN_WA`, `MEDIA_DELIVERY_TOKEN`, serta `ORDER_THEME_IDS` yang mencakup minimal `botanical,nocturne`.
 
-Seed an Admin if needed. With the Compose auth service running, pass the chosen test credentials through the environment.
+Seed Admin setelah auth-service hidup:
 
 ```sh
 export ADMIN_EMAIL ADMIN_PASSWORD
 docker compose exec -e ADMIN_EMAIL -e ADMIN_PASSWORD auth-service node dist/create-admin.js
 ```
 
-From the repository root, install dependencies and run the suite against the frontend URL. Chromium can be installed by Playwright or selected with `E2E_CHROMIUM_PATH`.
+Jalankan browser test dari root repository:
 
 ```sh
 pnpm --dir tests/e2e install --frozen-lockfile
@@ -19,4 +19,4 @@ export E2E_ADMIN_EMAIL="$ADMIN_EMAIL" E2E_ADMIN_PASSWORD="$ADMIN_PASSWORD"
 pnpm --dir tests/e2e test
 ```
 
-The test creates unique customers, assignments, and guest responses. Use the frontend's HTTPS URL when a reverse proxy supplies ingress.
+Pilih Chromium alternatif dengan `E2E_CHROMIUM_PATH`. Jika memakai reverse proxy, gunakan URL HTTPS frontend. Tes membuat pelanggan, order, RSVP, dan ucapan unik; jangan arahkan ke database produksi. CI full-stack (setelah digabung) akan menjalankan tes ini dengan migrasi dan kredensial sementara.

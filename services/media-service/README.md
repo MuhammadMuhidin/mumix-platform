@@ -1,24 +1,24 @@
-# Media service
+# Media Service dan Worker
 
-The API is internal. Forward the customer's bearer session to it through the BFF. Media-service validates the session, order ownership, state, and requested order version against order-service. Each media mutation requires an `ASSIGNED` order. An expired order returns 410 and a live or stale order returns 409.
+API internal; BFF meneruskan bearer session pelanggan. Service memeriksa kepemilikan, status, dan `expectedVersion` lewat order-service. Order `EXPIRED` → `410`, versi basi → `409`. Penggantian media (`replacesId`) hanya untuk `ASSIGNED`; media terpasang tidak dapat dihapus langsung.
 
-| Method and path | Request JSON | Result |
+| Endpoint | Data | Hasil |
 | --- | --- | --- |
-| `GET /orders/:orderId/media?expectedVersion=...` | — | Lists attached assets for the owned, editable order. |
-| `POST /orders/:orderId/media/uploads` | `{ expectedVersion, contentType, sizeBytes, replacesId? }` | Returns 201 with a `PENDING` asset and a 15-minute MinIO PUT URL. |
-| `POST /orders/:orderId/media/:id/confirm` | `{ expectedVersion }` | Verifies the staged bytes, stores the original, and returns the `ATTACHED` asset. Repeat the request to retrieve the generated variant keys when processing finishes. |
-| `DELETE /orders/:orderId/media/:id` | `{ expectedVersion }` | Cancels a reservation and marks it `ORPHANED`. A direct delete of attached media returns 409. |
+| `GET /orders/:orderId/media?expectedVersion=...` | Versi order | Daftar media terpasang. |
+| `POST /orders/:orderId/media/uploads` | `{ expectedVersion, contentType, sizeBytes, replacesId? }` | `201`: asset `PENDING` dan URL MinIO PUT berlaku 15 menit. |
+| `POST /orders/:orderId/media/:id/confirm` | `{ expectedVersion }` | Verifikasi ukuran/tipe/bytes, simpan `ATTACHED`, jadwalkan olah; panggil ulang untuk melihat variants. |
+| `DELETE /orders/:orderId/media/:id` | `{ expectedVersion }` | `204` membatalkan `PENDING`; menghapus `ATTACHED` langsung ditolak `409`. |
+| `GET /internal/orders/:orderId/media/:id` | `MEDIA_DELIVERY_TOKEN` | URL GET singkat untuk media terpasang. |
 
-Send the unchanged bytes to the signed URL with the returned `Content-Type` and `Content-Length`. Use the internal MinIO endpoint from the BFF. Uploads must match the exact reservation. The limits are ten JPG, PNG, or WebP photos of up to 5 MiB each and one MP4 video of up to 50 MiB per order. Reservations count toward the quota.
+**Upload:** kirim bytes persis dengan `Content-Type` dan `Content-Length` pada URL presigned menggunakan endpoint MinIO internal. Per order maksimal **10 foto** JPEG/PNG/WebP @ **5 MiB** dan **1 video** MP4 @ **50 MiB**; slot `PENDING` dihitung. Untuk mengganti, kirim `replacesId` dengan jenis media sama; file sebelumnya tetap tersedia sampai konfirmasi, lalu `ORPHANED`. Pembatalan/kedaluwarsa reservasi mengembalikan file semula.
 
-To replace an attached file, supply its ID as `replacesId` and reserve the same media kind. The prior file remains available while its replacement reserves the same slot. Confirmation marks the old asset `ORPHANED`. Canceling the reservation or letting it expire restores the old asset to its normal state.
+**Worker:** API memakai `pnpm start`; pekerja terpisah `pnpm start:worker` (`PORT=4005`). Gunakan PostgreSQL, Redis, dan bucket MinIO privat yang sama; runtime membuat bucket bila belum tersedia. FFmpeg wajib tersedia dalam image worker. BullMQ menghasilkan WebP ≤1920px, JPEG OG 1200×630 <300 KB, video MP4 H.264 720p. Rekonsiliasi setiap menit; GC pukul 00:00 UTC membuang `PENDING` >24 jam, `ORPHANED` >7 hari, dan staging terpakai yang kedaluwarsa.
 
-## Worker and deployment
+**Migrasi:** gunakan image khusus `infra/deploy/migrate.Dockerfile` (sama seperti `make deploy` / `make update`), bukan asumsi adanya Prisma CLI pada image runtime. Contoh dari root repo:
 
-Start the API with `pnpm start` and the worker with `pnpm start:worker` after building. Both use the same PostgreSQL, Redis, and MinIO settings from `.env.example`. Set the worker's `PORT` to 4005 if using the API's environment file. The API and worker create the configured private MinIO bucket if it is missing. Both processes use FFmpeg executables from the container image.
+```sh
+docker build -f infra/deploy/migrate.Dockerfile -t wedding-media-migrations services/media-service
+docker run --rm --network wedding-internal -e DATABASE_URL="$DATABASE_URL" wedding-media-migrations
+```
 
-Run `pnpm prisma migrate deploy` with a connection to `media-db` before starting the API and worker. To run migrations on the Compose network, build the migration image with `docker build --target build -t wedding-media-migrations services/media-service`. With `DATABASE_URL` exported for `media-db`, run `docker run --rm --network wedding-internal -e DATABASE_URL wedding-media-migrations pnpm prisma migrate deploy`.
-
-The worker writes WebP photos up to 1920px on the longest side, 1200×630 JPEG Open Graph thumbnails under 300 KB, and 720p H.264 MP4 videos. It reconciles unprocessed attachments every minute to recover missed queue submissions. At midnight UTC, it removes pending assets older than 24 hours, orphaned assets older than seven days, and expired staging objects for attached assets.
-
-Set the same `MEDIA_DELIVERY_TOKEN` on the API and BFF. The internal delivery endpoint returns a short-lived MinIO GET URL for an attached asset. The BFF checks the live invitation and streams the file on the public origin.
+Samakan `MEDIA_DELIVERY_TOKEN` antara BFF, media API, dan invitation-service. BFF mengonfirmasi undangan masih LIVE sebelum meneruskan media publik.
