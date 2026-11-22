@@ -23,7 +23,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
     const bride = invitation?.content.bride;
     const groomName = (typeof groom === 'string' && groom.trim()) || themeById.get(order.themeId)?.previewGroom || '';
     const brideName = (typeof bride === 'string' && bride.trim()) || themeById.get(order.themeId)?.previewBride || '';
-    return { ...order, counts, publishedAt: invitation?.publishedAt, expiredAt: invitation?.expiredAt, couple: `${groomName} & ${brideName}` };
+    return { ...order, counts, publishedAt: invitation?.publishedAt, expiredAt: invitation?.expiredAt, couple: `${brideName} & ${groomName}` };
   }));
 
   return (
