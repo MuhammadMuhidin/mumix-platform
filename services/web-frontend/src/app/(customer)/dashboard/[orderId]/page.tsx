@@ -76,40 +76,40 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
           totalPages={totalPages}
         />
       ) : (
-        <div className="workspace-grid" data-reveal>
-          <section className="panel" id="detail-undangan">
-            <h2>Detail Undangan</h2>
-            {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
-              initialSlug={invitation?.slug ?? ''} current={content.data} locked={status === 'LIVE'}
-                version={invitation?.version ?? 0} orderId={orderId} orderVersion={order.version}
-                photos={assets.filter(({ kind }) => kind === 'PHOTO')} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
-          </section>
-          {theme && <MediaUpload orderId={order.id} orderVersion={order.version} assets={assets} allowReplacement={status === 'ASSIGNED'} />}
+        <>
+          <div className="workspace-grid" data-reveal>
+            <section className="panel" id="detail-undangan">
+              <h2>Detail Undangan</h2>
+              {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
+                initialSlug={invitation?.slug ?? ''} current={content.data} locked={status === 'LIVE'}
+                  version={invitation?.version ?? 0} orderId={orderId} orderVersion={order.version}
+                  photos={assets.filter(({ kind }) => kind === 'PHOTO')} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
+            </section>
+            {theme && <MediaUpload orderId={order.id} orderVersion={order.version} assets={assets} allowReplacement={status === 'ASSIGNED'} />}
+          </div>
+        <section className="workspace-grid" data-reveal>
+          <article className="panel" id="ucapan-tamu">
+            <h2>Ucapan Tamu</h2>
+            {responsePage?.wishes.length ? (
+              <ul className="records records--wishes" role="list" aria-label="Ucapan tamu" tabIndex={0}>{responsePage.wishes.map(({ id, name, message }) =>
+                <li key={id}><strong>{name}</strong><p>{message}</p></li>)}</ul>
+            ) : <p>Belum ada ucapan di halaman ini.</p>}
+          </article>
+          <article className="panel" id="rsvp-tamu">
+            <h2>RSVP Tamu</h2>
+            {responsePage?.rsvps.length ? (
+              <ul className="records">{responsePage.rsvps.map(({ id, name, attendance, guestCount }) =>
+                <li key={id}><strong>{name}</strong><p>{attendance === 'HADIR' ? `Hadir · ${guestCount} tamu` : 'Tidak hadir'}</p></li>)}</ul>
+            ) : <p>Belum ada RSVP di halaman ini.</p>}
+          </article>
+        </section>
+        <div className="actions">
+          {page > 0 && <Link href={`?halaman=${page - 1}`}>Sebelumnya</Link>}
+          {responsePage && Math.max(responsePage.wishes.length, responsePage.rsvps.length) === pageSize
+            && <Link href={`?halaman=${page + 1}`}>Berikutnya</Link>}
         </div>
+        </>
       )}
-      {!archived && <>
-      <section className="workspace-grid" data-reveal>
-        <article className="panel" id="ucapan-tamu">
-          <h2>Ucapan Tamu</h2>
-          {responsePage?.wishes.length ? (
-            <ul className="records records--wishes" role="list" aria-label="Ucapan tamu" tabIndex={0}>{responsePage.wishes.map(({ id, name, message }) =>
-              <li key={id}><strong>{name}</strong><p>{message}</p></li>)}</ul>
-          ) : <p>Belum ada ucapan di halaman ini.</p>}
-        </article>
-        <article className="panel" id="rsvp-tamu">
-          <h2>RSVP Tamu</h2>
-          {responsePage?.rsvps.length ? (
-            <ul className="records">{responsePage.rsvps.map(({ id, name, attendance, guestCount }) =>
-              <li key={id}><strong>{name}</strong><p>{attendance === 'HADIR' ? `Hadir · ${guestCount} tamu` : 'Tidak hadir'}</p></li>)}</ul>
-          ) : <p>Belum ada RSVP di halaman ini.</p>}
-        </article>
-      </section>
-      <div className="actions">
-        {page > 0 && <Link href={`?halaman=${page - 1}`}>Sebelumnya</Link>}
-        {responsePage && Math.max(responsePage.wishes.length, responsePage.rsvps.length) === pageSize
-          && <Link href={`?halaman=${page + 1}`}>Berikutnya</Link>}
-      </div>
-      </>}
     </DashboardLayout>
   );
 }
