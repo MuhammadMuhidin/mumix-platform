@@ -18,22 +18,26 @@ export function Catalog() {
   const transitionSequence = useRef(0);
   const gridRef = useRef<HTMLDivElement>(null);
   const gridAnimation = useRef<Animation | null>(null);
-  const displayedCategory = useRef('Semua');
+  const renderedCategory = useRef('Semua');
+  const requestedCategory = useRef('Semua');
   const [toast, setToast] = useState<{ themeName: string }>();
 
   function chooseCategory(next: string) {
-    const previous = displayedCategory.current;
+    const previous = requestedCategory.current;
     if (next === previous) return;
+    requestedCategory.current = next;
 
     // Animate only the catalog grid, never the document or sticky navigation.
     // Short exit/entry phases preserve swipe direction without root snapshots.
     const sequence = ++transitionSequence.current;
     gridAnimation.current?.cancel();
     gridAnimation.current = null;
+    // Reversing a pending swipe cancels it before the grid changes category.
+    if (next === renderedCategory.current) return;
     const grid = gridRef.current;
     if (!grid || typeof grid.animate !== 'function' ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      displayedCategory.current = next;
+      renderedCategory.current = next;
       setCategory(next);
       return;
     }
@@ -47,7 +51,7 @@ export function Catalog() {
 
     void exit.finished.then(() => {
       if (sequence !== transitionSequence.current) return;
-      displayedCategory.current = next;
+      renderedCategory.current = next;
       flushSync(() => setCategory(next));
       exit.cancel();
       const enter = grid.animate([
@@ -92,7 +96,7 @@ export function Catalog() {
     if (Math.abs(dx) < 56 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
     // A swipe must not activate the stretched demo link under the finger.
     event.preventDefault();
-    const next = categories[categories.indexOf(category) + (dx < 0 ? 1 : -1)];
+    const next = categories[categories.indexOf(requestedCategory.current) + (dx < 0 ? 1 : -1)];
     if (next) chooseCategory(next);
   }
 

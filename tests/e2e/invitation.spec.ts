@@ -167,6 +167,31 @@ test('mobile bottom nav stays above swiping collections and remains tappable', a
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('rapid reverse collection swipes cancel the pending category without sticking', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/collections');
+
+  const swipe = (startX: number, endX: number) => page.locator('.mumix-catalog-grid').evaluate((node, points) => {
+    const begin = new Event('touchstart', { bubbles: true });
+    Object.defineProperty(begin, 'touches', { value: [{ clientX: points.startX, clientY: 250 }] });
+    node.dispatchEvent(begin);
+    const end = new Event('touchend', { bubbles: true });
+    Object.defineProperty(end, 'touches', { value: [] });
+    Object.defineProperty(end, 'changedTouches', { value: [{ clientX: points.endX, clientY: 250 }] });
+    node.dispatchEvent(end);
+  }, { startX, endX });
+
+  await swipe(300, 100);
+  await swipe(100, 300);
+  await expect(page.getByRole('button', { name: 'Semua 6' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('article')).toHaveCount(6);
+
+  await swipe(300, 100);
+  await swipe(300, 100);
+  await expect(page.getByRole('button', { name: 'Klasik 1' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('article')).toHaveCount(1);
+});
+
 test('initial mobile collection swipe keeps logo and cart header stable', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/collections');
