@@ -6,8 +6,8 @@ export const motionRules = [
   { selector: ".experience-welcome h2", name: "riakMelebar" },
   { selector: ".experience-ceremony h2", name: "buihMenyapu" },
   { selector: ".experience-events article", name: "perahuBerlayar" },
-  { selector: ".invitation-hero .postmark", name: "matahariTerbit" },
-  { selector: ".invitation-hero .experience-tagline", name: "awanMengalun" },
+  { selector: ".invitation-hero .recipient", name: "matahariTerbit" },
+  { selector: ".invitation-hero .eyebrow", name: "awanMengalun" },
   { selector: ".experience-gallery figure:nth-child(even)", name: "albumPesisir" },
   { selector: ".experience-footer strong", name: "sapaanPantai" },
 ] as const;

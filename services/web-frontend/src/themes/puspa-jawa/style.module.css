@@ -4,7 +4,7 @@
 .theme :global(.invitation-hero-copy) {background:#fff5e2ee;border:7px double #966b3a;padding:clamp(1.8rem,6vw,5rem);max-width:36rem;clip-path:polygon(0 7%,9% 7%,9% 0,91% 0,91% 7%,100% 7%,100% 100%,0 100%);}
 .theme :global(.gunungan) {color:#805628;font-size:4rem;}
 .theme :global(.invitation-hero h1) {letter-spacing:.03em;}
-.theme :global(.experience-nav) {background:#e8d5b8;border-top:2px solid #9f7340;border-bottom:2px solid #9f7340;padding:.5rem;}
+.theme :global(.experience-nav) {background:#e8d5b8f5;border-color:#9f7340;}
 .theme :global(.experience-welcome),.theme :global(.experience-footer) {max-width:48rem;text-align:center;border-inline:3px double #ab7d42;}
 .theme :global(.invitation-section h2) {text-align:center;}
 .theme :global(.experience-couple) article {border:5px double #b88e56;padding:2rem;background:#fff5dd;}

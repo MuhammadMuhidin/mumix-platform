@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ThemeLabels } from './presentation';
 
-export function InvitationOpening({ cover, children, initiallyOpen = false, labels }: { cover: ReactNode; children: ReactNode; initiallyOpen?: boolean; labels: ThemeLabels }) {
+export function InvitationOpening({ cover, children, initiallyOpen = false, labels, navigation }: { cover: ReactNode; children: ReactNode; initiallyOpen?: boolean; labels: ThemeLabels; navigation?: ReactNode }) {
   const [opened, setOpened] = useState(initiallyOpen);
   const content = useRef<HTMLDivElement>(null);
 
@@ -20,6 +20,7 @@ export function InvitationOpening({ cover, children, initiallyOpen = false, labe
         </div>
       </header>
       <div className="invitation-open-content" ref={content} tabIndex={-1} hidden={!opened}>{children}</div>
+      {opened && navigation}
     </>
   );
 }

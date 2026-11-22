@@ -45,7 +45,7 @@ export function InvitationGuestbook({ guestName, wishes, wishAction, rsvpAction,
           </ActionForm>
         </section>
       </div>
-      <h2 id="ucapan">{labels.guestWishesHeading}</h2>
+      <h2 id="daftar-ucapan">{labels.guestWishesHeading}</h2>
       {wishes.length === 0 ? <p>{labels.guestNoWishes}</p> : (
         <ul className="records records--wishes" role="list" aria-label={labels.guestWishesHeading} tabIndex={0}>
           {wishes.map(({ id, name, message, createdAt }) => {
