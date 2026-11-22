@@ -95,6 +95,34 @@ test('swiping collections changes categories in both directions', async ({ page 
   await expect(page.getByRole('article')).toHaveCount(6);
 });
 
+
+test('mobile bottom nav stays above swiping collections and remains tappable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/collections');
+
+  const bottom = page.getByRole('navigation', { name: 'Navigasi bawah' });
+  await expect(bottom).toHaveCSS('z-index', '50');
+  await expect(bottom).toHaveCSS('view-transition-name', 'mumix-bottom-navigation');
+
+  await page.locator('.mumix-catalog-grid').evaluate((node) => {
+    const begin = new Event('touchstart', { bubbles: true });
+    Object.defineProperty(begin, 'touches', {
+      value: [{ clientX: 300, clientY: 250 }],
+    });
+    node.dispatchEvent(begin);
+    const end = new Event('touchend', { bubbles: true });
+    Object.defineProperty(end, 'changedTouches', {
+      value: [{ clientX: 100, clientY: 250 }],
+    });
+    Object.defineProperty(end, 'touches', { value: [] });
+    node.dispatchEvent(end);
+  });
+
+  await expect(page.getByRole('button', { name: 'Floral 2' })).toHaveAttribute('aria-pressed', 'true');
+  await bottom.getByRole('link', { name: 'Beranda' }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('public storefront remains usable with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');

@@ -1002,3 +1002,30 @@ body:has(.mumix-page) { background: #fbf7f0; }
   from { opacity: 0; transform: translateX(var(--mumix-catalog-enter, 0px)); }
   to { opacity: 1; transform: translateX(0); }
 }
+
+
+/* Keep the mobile bottom navigation above collection swipe snapshots.
+   View Transitions render in the browser top layer, beyond ordinary z-index. */
+@media (max-width: 44rem) {
+  .mumix-store-navigation { z-index: 40; }
+  .mumix-bottom-nav { z-index: 50; }
+}
+@media (max-width: 44rem) and (prefers-reduced-motion: no-preference) {
+  @supports (view-transition-name: mumix-bottom-navigation) {
+    /* Give the nav its own snapshot rather than leaving it under the grid snapshot. */
+    body:has(.mumix-collection-page) .mumix-bottom-nav {
+      view-transition-name: mumix-bottom-navigation;
+    }
+    html[data-mumix-catalog-direction]::view-transition-group(mumix-bottom-navigation) {
+      z-index: 100;
+    }
+    html[data-mumix-catalog-direction]::view-transition-old(mumix-bottom-navigation),
+    html[data-mumix-catalog-direction]::view-transition-new(mumix-bottom-navigation) {
+      animation: none;
+    }
+    /* Snapshots remain visual only: touch/click events reach the real nav. */
+    html[data-mumix-catalog-direction]::view-transition {
+      pointer-events: none;
+    }
+  }
+}
