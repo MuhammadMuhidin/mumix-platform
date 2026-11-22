@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationEditor } from '@/components/invitation-editor';
+import { InvitationSaveToast } from '@/components/invitation-save-toast';
 import { MediaUpload } from '@/components/media-upload';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { id } from '@/lib/contracts';
@@ -27,14 +28,23 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   ]);
   const theme = getTheme(order.themeId);
   const content = draftContent.safeParse(invitation?.content);
+  const saveMessage = query.tersimpan === '1' ? 'Undangan tersimpan.'
+    : query.tersimpan === 'live' && status === 'LIVE' ? 'Undangan sudah LIVE.' : undefined;
 
   return (
     <DashboardLayout area="customer">
-      <Link href="/dashboard">Kembali ke pesanan</Link>
-      <div className="section-heading"><h1>{theme?.name ?? order.themeId}</h1><InvitationStatus status={status} /></div>
-      {status === 'LIVE' && invitation && <a href={`/${invitation.slug}`}>Buka Undangan LIVE</a>}
-      {query.tersimpan === 'live' && status === 'LIVE' && <p role="status">Undangan sudah LIVE.</p>}
-      {query.tersimpan === '1' && <p role="status">Undangan tersimpan.</p>}
+      <header className="mumix-detail-header">
+        <div className="actions mumix-detail-actions">
+          <Link className="button mumix-detail-back" href={status === 'EXPIRED' ? '/dashboard?panel=riwayat' : '/dashboard'}>
+            <span aria-hidden="true">← </span>Kembali ke pesanan
+          </Link>
+          {status === 'LIVE' && invitation && <a className="button" href={`/${invitation.slug}`}>
+            Buka Undangan <span aria-hidden="true">↗</span>
+          </a>}
+        </div>
+        <div className="section-heading"><h1>{theme?.name ?? order.themeId}</h1><InvitationStatus status={status} /></div>
+      </header>
+      {saveMessage && <InvitationSaveToast key={`${invitation?.version}-${query.tersimpan}`} message={saveMessage} />}
       {status === 'EXPIRED' ? <p>Undangan sudah kedaluwarsa. Riwayat respons masih tersedia.</p> : (
         <div className="workspace-grid">
           <section className="panel" id="detail-undangan">
