@@ -18,10 +18,11 @@ const paths = {
   login: 'M14 4h6v16h-6 M3 12h12m-4-4 4 4-4 4',
 };
 
-function Icon({ name }: { name: keyof typeof paths }) {
+function Icon({ name, active = false }: { name: keyof typeof paths; active?: boolean }) {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      className={active ? 'mumix-nav-svg--active' : undefined} strokeWidth={active ? '2.8' : '1.5'}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={paths[name]} />
     </svg>
   );
@@ -56,7 +57,7 @@ export function StoreNavigation({ current }: { current?: Destination }) {
       <nav className="mumix-bottom-nav" aria-label="Navigasi bawah">
         {destinations.filter(({ id }) => id !== 'cart').map(({ id, label, href }) => (
           <Link key={id} href={href} aria-current={current === id ? 'page' : undefined}>
-            <Icon name={id} />
+            <Icon name={id} active={current === id} />
             <span>{label}</span>
           </Link>
         ))}

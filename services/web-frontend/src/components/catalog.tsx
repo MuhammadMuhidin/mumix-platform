@@ -6,11 +6,13 @@ import { useCart } from '@/lib/cart-store';
 import { themeCatalog } from '@/themes/catalog';
 
 const categories = ['Semua', ...new Set(themeCatalog.map(({ category }) => category))];
+const formatPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 
 export function Catalog() {
-  const { selection, toggle } = useCart();
+  const { selection, add } = useCart();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Semua');
+  const [addedTheme, setAddedTheme] = useState<string>();
   const search = query.trim().toLocaleLowerCase('id');
   const matches = themeCatalog.filter((theme) =>
     [theme.name, theme.code, theme.category, theme.description].some((value) => value.toLocaleLowerCase('id').includes(search)));
@@ -34,7 +36,7 @@ export function Catalog() {
         {visible.length ? `${visible.length} desain ditemukan` : 'Tidak ada desain yang cocok.'}
       </p>
       <div className="mumix-catalog-grid">
-        {visible.map(({ id, name, code, category, description }) => {
+        {visible.map(({ id, name, code, category, description, originalPrice, price }) => {
           const selected = selection.some((theme) => theme.id === id);
           return (
             <article className="mumix-theme-card" key={id}>
@@ -48,14 +50,19 @@ export function Catalog() {
                 <span className="mumix-theme-code">{code}</span>
                 <h2>{name}</h2>
                 <p>{description}</p>
-                <button type="button" className="quiet" aria-pressed={selected} onClick={() => toggle(id)}>
-                  {selected ? `Hapus ${name}` : `Pilih ${name}`}
-                </button>
+                <p className="mumix-price"><s>{formatPrice.format(originalPrice)}</s><strong>Mulai {formatPrice.format(price)}</strong></p>
+                {selected ? <span className="mumix-in-cart" role="status">✓ Sudah di keranjang</span>
+                  : <button type="button" onClick={() => { add(id); setAddedTheme(name); }}>Masukkan keranjang</button>}
               </div>
             </article>
           );
         })}
       </div>
+      {addedTheme && <div className="mumix-cart-toast" role="status">
+        <span>{addedTheme} ditambahkan ke keranjang</span>
+        <Link href="/cart">Lihat keranjang</Link>
+        <button type="button" className="quiet" aria-label="Tutup notifikasi" onClick={() => setAddedTheme(undefined)}>×</button>
+      </div>}
     </section>
   );
 }

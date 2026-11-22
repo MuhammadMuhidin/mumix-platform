@@ -10,10 +10,19 @@ const event = z.strictObject({
 });
 
 const mediaReference = z.strictObject({ id: z.uuid(), kind: z.enum(['PHOTO', 'VIDEO']) });
+const family = z.strictObject({
+  brideFather: shortText.default(''),
+  brideMother: shortText.default(''),
+  brideChildOrder: shortText.default(''),
+  groomFather: shortText.default(''),
+  groomMother: shortText.default(''),
+  groomChildOrder: shortText.default(''),
+}).default({ brideFather: '', brideMother: '', brideChildOrder: '', groomFather: '', groomMother: '', groomChildOrder: '' });
 
 export const draftContent = z.strictObject({
   bride: shortText,
   groom: shortText,
+  family,
   events: z.array(event).min(1).max(2),
   story: z.string().trim().max(3000),
   gift: z.strictObject({ bank: shortText, account: shortText, holder: shortText }),
@@ -23,6 +32,9 @@ export const draftContent = z.strictObject({
 export const themeContent = draftContent.superRefine((value, context) => {
   if (!value.bride || !value.groom) {
     context.addIssue({ code: 'custom', message: 'Isi nama kedua mempelai.' });
+  }
+  if (!value.family.brideFather || !value.family.brideMother || !value.family.groomFather || !value.family.groomMother) {
+    context.addIssue({ code: 'custom', message: 'Lengkapi nama orang tua kedua mempelai.' });
   }
   for (const [index, item] of value.events.entries()) {
     if (!item.title || !item.date || !item.time || !item.venue || !item.address) {

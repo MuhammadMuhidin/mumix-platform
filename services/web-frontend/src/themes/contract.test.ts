@@ -4,6 +4,7 @@ import { blankEvent, draftContent, themeContent } from './contract';
 
 const draft = {
   bride: 'Rika', groom: 'Dimas',
+  family: { brideFather: '', brideMother: '', brideChildOrder: '', groomFather: '', groomMother: '', groomChildOrder: '' },
   events: [blankEvent],
   story: '',
   gift: { bank: '', account: '', holder: '' },
@@ -24,7 +25,9 @@ describe('code-locked themes', () => {
     expect(draftContent.safeParse(draft).success).toBe(true);
     expect(themeContent.safeParse(draft).success).toBe(false);
     expect(themeContent.safeParse({
-      ...draft, events: [{ title: 'Akad', date: '2027-04-10', time: '10:00', venue: 'Pendopo', address: 'Jalan Melati' }],
+      ...draft,
+      family: { brideFather: 'Bapak Rika', brideMother: 'Ibu Rika', brideChildOrder: 'pertama', groomFather: 'Bapak Dimas', groomMother: 'Ibu Dimas', groomChildOrder: 'kedua' },
+      events: [{ title: 'Akad', date: '2027-04-10', time: '10:00', venue: 'Pendopo', address: 'Jalan Melati' }],
     }).success).toBe(true);
   });
 });

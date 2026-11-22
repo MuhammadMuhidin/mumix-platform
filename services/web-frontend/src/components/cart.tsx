@@ -5,7 +5,7 @@ import { useCart } from '@/lib/cart-store';
 import { ThemePreview } from './theme-preview';
 
 export function Cart({ contact }: { contact?: string }) {
-  const { selection, toggle } = useCart();
+  const { selection, remove } = useCart();
   const message = ['Halo, saya ingin memesan tema undangan berikut.', '', ...selection.map(({ name }) => `- ${name}`)].join('\n');
 
   if (selection.length === 0) {
@@ -31,7 +31,7 @@ export function Cart({ contact }: { contact?: string }) {
                 <p>Undangan website</p>
                 <div className="actions">
                   <Link href={`/demo/${id}`}>Lihat demo <span className="mumix-sr-only">{name}</span></Link>
-                  <button type="button" className="quiet" onClick={() => toggle(id)}>Hapus {name}</button>
+                  <button type="button" className="quiet" onClick={() => remove(id)}>Hapus {name}</button>
                 </div>
               </div>
             </li>
