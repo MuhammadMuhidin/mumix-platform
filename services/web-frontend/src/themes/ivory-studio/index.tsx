@@ -2,6 +2,7 @@ import { InvitationOpening } from '../invitation-opening';
 import type { InvitationProps } from '../invitation';
 import { Cover, Welcome, Prayer, Couple, Events, Gallery, Story, Gift, Thanks, ChapterNav } from '../experience-parts';
 import styles from './style.module.css';
+import { ThemeMotion } from '../theme-motion';
 
 /** Isolated art direction and composition for ivory-studio; business state remains shared. */
 export function IvoryStudio(props: InvitationProps) {
@@ -9,7 +10,7 @@ export function IvoryStudio(props: InvitationProps) {
   const hasGallery = content.media.length > 0;
   const hasStory = Boolean(content.story);
   return <main className={'invitation ivory-studio ' + styles.theme}>
-    <InvitationOpening initiallyOpen={initiallyOpen} cover={<>
+    <ThemeMotion theme="ivory-studio"><InvitationOpening initiallyOpen={initiallyOpen} cover={<>
       <div className="issue" aria-hidden="true">EDISI PERNIKAHAN · NO. 01</div>
       <Cover content={content} guestName={guestName}><p className="experience-tagline">Dua Nama, Satu Cerita</p></Cover>
     </>}>
@@ -19,6 +20,6 @@ export function IvoryStudio(props: InvitationProps) {
       <section className="invitation-section experience-guestbook" id="ucapan"><p className="eyebrow">Kehadiran Anda Berarti</p><h2>Konfirmasi &amp; Ucapan</h2>{children}</section>
       <section className="invitation-section experience-gift"><Gift {...props}/></section>
       <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
-    </InvitationOpening>
+    </InvitationOpening></ThemeMotion>
   </main>;
 }

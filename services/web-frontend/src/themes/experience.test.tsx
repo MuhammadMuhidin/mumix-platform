@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getTheme, themeCatalog } from './index';
 import type { ThemeContent } from './contract';
+import { motionPresets } from './motion-presets';
 
 const content: ThemeContent = {
   bride: 'Laras', groom: 'Bima',
@@ -11,6 +12,21 @@ const content: ThemeContent = {
   media: [],
 };
 describe('independent theme experiences', () => {
+  it('memiliki sepuluh animasi berbeda untuk setiap tema', () => {
+    const allNames = new Set<string>();
+    for (const { id } of themeCatalog) {
+      const entries = motionPresets[id];
+      expect(entries).toHaveLength(10);
+      expect(new Set(entries.map(entry => entry.name)).size).toBe(10);
+      for (const entry of entries) {
+        expect(entry.selector.length).toBeGreaterThan(0);
+        expect(allNames.has(entry.name)).toBe(false);
+        allNames.add(entry.name);
+      }
+    }
+    expect(allNames.size).toBe(60);
+  });
+
   it('renders all six independently with common business content', () => {
     const markup = themeCatalog.map(theme => {
       const result = getTheme(theme.id);

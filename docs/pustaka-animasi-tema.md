@@ -1,8 +1,16 @@
 # Pustaka 60 Animasi Khas Tema Mumix
 
-Dokumen ini berisi **60 kombinasi CSS** untuk enam tema (masing-masing 10), lengkap dengan `@keyframes`, `transform`, class pemicu ketika elemen terlihat, serta pilihan pengendali DOM. **Ini katalog kode referensi, belum diaktifkan pada halaman produksi.**
+Dokumen ini berisi **60 kombinasi CSS** untuk enam tema (masing-masing 10), lengkap dengan `@keyframes`, `transform`, class pemicu ketika elemen terlihat, serta pilihan pengendali DOM. **Seluruh 60 resep sekarang dipasang pada enam tema.** Aktivasi terjadi ketika elemen undangan masuk ke area pandang, dengan satu pengendali React dan `IntersectionObserver`.
 
 Semua label untuk tamu harus berbahasa Indonesia. Nama variabel, class, dan metode tetap dapat menggunakan sintaks teknis.
+
+## Implementasi yang aktif
+
+- `src/themes/motion-presets.ts`: memilih 10 elemen dan efek berbeda per tema.
+- `src/themes/theme-motion.tsx`: pengendali DOM terlingkup, menambah `data-gerak` dan class `terlihat` saat elemen masuk layar.
+- `src/themes/<id>/motion.css`: 10 keyframes per tema, 60 animasi total.
+- Setiap renderer `index.tsx` memasang `ThemeMotion` dan tetap memakai komponen bisnis bersama.
+- Animasi hanya berjalan satu kali. JavaScript mati dan mode pengurangan gerak tetap menampilkan konten.
 
 ## Cara mengaktifkan hanya ketika elemen terlihat
 
@@ -583,7 +591,7 @@ export function PengendaliAnimasi({ children }: { children: ReactNode }) {
 
 Pengendali mencari elemen `.invitation` di dalam pembungkus dan memberi atribut `data-animasi-aktif` pada elemen tersebut. Pasang pengendali satu kali di tingkat halaman, bukan pada tiap section.
 
-## Contoh jQuery (hanya untuk laman non-React)
+## Contoh jQuery (alternatif, tidak dipasang pada Next.js)
 
 Contoh ini mengubah class saja, tidak mengubah isi DOM. Paket jQuery **tidak dipasang** pada layanan Next.js ini dan tidak direkomendasikan ditambahkan hanya untuk animasi.
 
