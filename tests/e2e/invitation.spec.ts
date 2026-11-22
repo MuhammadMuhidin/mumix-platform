@@ -79,7 +79,9 @@ test('six theme demos display floating navigation and galleries without filler',
     await expect(page.locator('.experience-gallery figcaption')).toHaveCount(0);
     await expect(page.locator('.experience-gallery img').first()).toHaveAttribute('alt', /^Foto \d+$/);
     await expect(page.locator('.experience-events article .eyebrow')).toHaveCount(0);
-    await expect(page.locator('.experience-story article > span')).toHaveCount(0);
+    // Timeline dots are inert decorations, not the old filler section numbers.
+    await expect(page.locator('.experience-story article > span:not([aria-hidden="true"])')).toHaveCount(0);
+    await expect(page.locator('.experience-story .experience-story-dot').first()).toHaveAttribute('aria-hidden', 'true');
     await expect(page.getByText('Dengan penuh cinta', { exact: true })).toHaveCount(0);
     const links = nav.getByRole('link');
     // All visible sections have an icon and accessible text label, without adding decoration text.
@@ -248,6 +250,10 @@ test('landing hero actions stay on the same line on narrow mobile screens', asyn
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 760 });
     await page.goto('/');
+    // Next.js streams catalog data; an attached hero may still live in a hidden
+    // Suspense staging tree while the visible page is showing its loading state.
+    await expect(page.locator('.mumix-hero-cta')).toBeVisible();
+    await expect(page.locator('.mumix-hero-secondary')).toBeVisible();
     const rects = await page.locator('.mumix-hero-actions').evaluate((element) => {
       const primary = element.querySelector('.mumix-hero-cta')?.getBoundingClientRect();
       const secondary = element.querySelector('.mumix-hero-secondary')?.getBoundingClientRect();
@@ -593,7 +599,8 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     expect((await guest.request.get(gallery ?? '')).status()).toBe(200);
     expect((await guest.request.get(video ?? '', { headers: { range: 'bytes=0-31' } })).status()).toBe(206);
 
-    await guest.getByLabel('Ucapan', { exact: true }).fill('Selamat berbahagia!');
+    // The floating nav link also has aria-label='Ucapan'; target the form textbox.
+    await guest.getByRole('textbox', { name: 'Ucapan', exact: true }).fill('Selamat berbahagia!');
     await guest.getByRole('button', { name: 'Kirim Ucapan' }).click();
     await expect(guest.getByText('Selamat berbahagia!', { exact: true })).toBeVisible();
     await guest.getByLabel('Jumlah tamu jika hadir').fill('2');
