@@ -2,13 +2,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ScrollReveal } from '@/components/scroll-reveal';
 import { storefrontFontClasses } from '@/lib/storefront-fonts';
+import { selectFeaturedThemes } from '@/lib/featured-themes';
 import type { ThemeListing } from '@/themes/presentation';
-
-const featuredThemeAssets = [
-  { id: 'botanical', variant: 'botanical', image: '/storefront/wedding-flowers.webp' },
-  { id: 'velvet-rose', variant: 'velvet', image: '/storefront/velvet-rose.webp' },
-  { id: 'ivory-studio', variant: 'ivory', image: '/storefront/ivory-studio.webp' },
-] as const;
 
 const features = [
   {
@@ -64,10 +59,7 @@ export function HomeLanding({
   contactUrl?: string;
 }) {
   // Only active themes returned by the catalog service can be linked or featured.
-  const featuredPreviews = featuredThemeAssets.flatMap(({ id, variant, image }) => {
-    const theme = themes.find(item => item.id === id);
-    return theme ? [{ ...theme, variant, image }] : [];
-  });
+  const featuredPreviews = selectFeaturedThemes(themes);
   const featured = featuredPreviews[0] ?? themes[0];
 
   return (
