@@ -65,6 +65,18 @@ test('login views keep their forms accessible with reduced motion', async ({ pag
   await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible();
 });
 
+test('event heading, countdown and details are centered in theme demos', async ({ page }) => {
+  await page.goto('/demo/botanical');
+  await page.getByRole('button', { name: 'Buka Undangan' }).click();
+  const eventSection = page.locator('#acara');
+  await expect(eventSection.getByRole('heading', { name: 'Acara Pernikahan' })).toBeVisible();
+  await expect(eventSection).toHaveCSS('text-align', 'center');
+  const countdown = eventSection.locator('.invitation-countdown');
+  await expect(countdown).toHaveAttribute('aria-label', 'Hitung mundur acara utama');
+  await expect(countdown).toHaveCSS('justify-content', 'center');
+  await expect(eventSection.getByText('Taman Laras')).toBeVisible();
+});
+
 test('mobile navigation and collection filters use the shared cart', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');

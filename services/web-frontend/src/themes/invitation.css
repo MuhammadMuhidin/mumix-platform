@@ -17,6 +17,9 @@
 .invitation-family { max-width: 38rem; margin-inline: auto; font-size: .95rem; }
 .nocturne .invitation-hero { max-width: 68rem; margin: auto; border: 1px solid var(--line); }
 .invitation-section { width: min(58rem, calc(100% - 2rem)); margin: 2.5rem auto 0; }
+/* The event section shares centered alignment in published and demo invitations. */
+.invitation #acara { text-align: center; }
+.invitation #acara .invitation-countdown { justify-content: center; }
 .invitation-section img, .invitation-section video { width: 100%; border-radius: .4rem; }
 
 .invitation.velvet-rose {
