@@ -9,5 +9,5 @@ export const motionRules = [
   { selector: ".experience-couple article", name: "bingkaiBunga" },
   { selector: ".experience-couple img", name: "fotoTaman" },
   { selector: ".experience-events article", name: "aksenBotani" },
-  { selector: ".experience-gallery figure, .experience-footer strong", name: "cahayaTaman" },
+  { selector: ".experience-gallery figure:not(.experience-gallery-video), .experience-footer strong", name: "cahayaTaman" },
 ] as const;

@@ -44,3 +44,22 @@
 .theme :global(.experience-gallery) img {border-radius:0;aspect-ratio:1;}
 .theme :global(.invitation-open-content:not([hidden])) {animation:velvetUnfold 1s ease-out both;}
 @keyframes velvetUnfold {from{opacity:0;transform:translateY(22px) rotate(.5deg)}to{opacity:1;transform:none}}
+
+/* The single video is a viewing surface, never a small photo-grid tile. */
+.theme :global(.experience-gallery > figure.experience-gallery-video) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, 64rem);
+  padding: clamp(.4rem, 1vw, .85rem);
+  transform: none;
+}
+.theme :global(.experience-gallery > figure.experience-gallery-video video) {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(78svh, 48rem);
+  aspect-ratio: auto;
+  object-fit: contain;
+  background: #210b17;
+  border-radius: .4rem;
+}
