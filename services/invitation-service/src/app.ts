@@ -65,12 +65,15 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true, ap
   }
   const management = api;
   if (management?.listAdminThemes && management.updateThemePricing) {
+    const adminAuthenticate = management.auth.authenticate;
+    const readThemes = management.listAdminThemes;
+    const updatePricing = management.updateThemePricing;
     async function requireThemeAdmin(request: FastifyRequest) {
       const authorization = request.headers.authorization;
       if (!authorization || !/^Bearer [A-Za-z0-9_-]{43}$/i.test(authorization)) {
         throw new ApiError(401, 'UNAUTHENTICATED', 'A valid session is required');
       }
-      const user = await management.auth.authenticate(authorization, request.id);
+      const user = await adminAuthenticate(authorization, request.id);
       if (user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'Admin access is required');
     }
     const themeParams = z.strictObject({
@@ -85,14 +88,14 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true, ap
     });
     app.get('/admin/themes', async (request) => {
       await requireThemeAdmin(request);
-      return { success: true, data: await management.listAdminThemes() };
+      return { success: true, data: await readThemes() };
     });
     app.patch('/admin/themes/:themeId/pricing', async (request) => {
       await requireThemeAdmin(request);
       const params = themeParams.safeParse(request.params);
       const body = pricing.safeParse(request.body);
       if (!params.success || !body.success) throw new ApiError(400, 'INVALID_THEME_PRICING', 'Invalid theme pricing');
-      return { success: true, data: await management.updateThemePricing(
+      return { success: true, data: await updatePricing(
         params.data.themeId, body.data.expectedVersion, body.data.price, body.data.originalPrice,
       ) };
     });

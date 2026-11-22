@@ -233,7 +233,8 @@ describe('order access and monitoring', () => {
 });
 
 describe('theme availability guards', () => {
-  function change(themeId: string, active: boolean, expectedVersion: number, headers = adminHeaders) {
+  function change(themeId: string, active: boolean, expectedVersion: number,
+    headers: { authorization: string; 'x-request-id'?: string } = adminHeaders) {
     return app.inject({
       method: 'PATCH', url: `/admin/themes/${themeId}/availability`, headers,
       payload: { expectedVersion, active },

@@ -71,7 +71,7 @@ test('admin data tema rejects a crossed-out price below displayed price', async 
   if (!email || !password) throw new Error('Admin E2E credentials are required');
   await login(page, '/admin/login', email, password);
   await page.getByRole('link', { name: 'Data Tema' }).click();
-  await expect(page.getByRole('heading', { name: 'Data Tema' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Data Tema', level: 1 })).toBeVisible();
   const botanical = page.locator('.mumix-theme-management-card')
     .filter({ has: page.getByRole('heading', { name: 'Botanical' }) });
   await expect(botanical).toBeVisible();
