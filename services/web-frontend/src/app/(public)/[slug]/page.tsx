@@ -45,7 +45,7 @@ export default async function LiveInvitation({ params, searchParams }: PageProps
   if (!theme || !content?.success) throw new Error('Undangan tidak dapat dirender.');
   const pageHref = (page: number) => `?${new URLSearchParams({ to: guestName, halaman: String(page) })}#ucapan`;
   return theme.render({
-    content: content.data, slug, guestName,
+    content: content.data, slug, guestName, initiallyOpen: typeof query.halaman === 'string',
     children: (
       <>
         <div className="grid">

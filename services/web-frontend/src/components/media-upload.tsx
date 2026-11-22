@@ -2,10 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent } from 'react';
-import { z } from 'zod';
+import { uploadMedia } from '@/lib/upload-media';
 import { ConfirmationDialog, useConfirmation } from './confirmation-dialog';
-
-const uploadError = z.object({ error: z.object({ message: z.string() }) });
 
 export function MediaUpload({ orderId, orderVersion, assets }: {
   orderId: string;
@@ -36,18 +34,7 @@ export function MediaUpload({ orderId, orderVersion, assets }: {
     running.current = true;
     setStatus({ pending: true, error: '', success: '' });
     try {
-      const response = await fetch(`/api/orders/${orderId}/media`, {
-        method: 'POST', body: file,
-        headers: {
-          'content-type': file.type || 'application/octet-stream',
-          'x-order-version': String(orderVersion),
-          ...(replaces ? { 'x-replaces-id': replaces } : {}),
-        },
-      });
-      if (!response.ok) {
-        const parsed = uploadError.safeParse(await response.json().catch(() => null));
-        throw new Error(parsed.success ? parsed.data.error.message : 'Unggahan gagal. Coba lagi.');
-      }
+      await uploadMedia(orderId, orderVersion, file, replaces);
       form.reset();
       setStatus({ pending: false, error: '', success: 'Media terunggah.' });
       router.refresh();
