@@ -14,7 +14,8 @@
 | `GET /:slug/wishes` | Public | Lists wishes and returns aggregate attendance counts. |
 | `GET /orders/:orderId/invitation/response-counts` | Order owner | Mengembalikan total RSVP dan ucapan untuk pesanan. |
 | `GET /orders/:orderId/invitation/responses` | Order owner | Lists wishes and individual RSVPs. |
-| `GET /theme-presentations/:themeId` | Public (BFF) | Returns `labels`, `demoContent`, `demoMedia`, and `demoWishes` from `ThemePresentation` in invitation-db. |
+| `GET /themes/catalog` | Public (BFF) | Returns theme metadata, pricing and database-derived preview text from `ThemePresentation` in invitation-db. |
+| `GET /theme-presentations/:themeId` | Public (BFF) | Returns `theme`, `labels`, `demoContent`, `demoMedia`, and `demoWishes` from `ThemePresentation` in invitation-db. |
 
 Use bearer sessions from auth-service. The list routes accept `offset` and `limit` with defaults of 0 and 20. The maximum page size is 50. Guests leave the honeypot field `website` empty. Each client IP can submit five requests per invitation and endpoint in a sliding minute. Configure `INVITATION_TRUST_PROXY` with the trusted BFF address or CIDR when it forwards guest IPs.
 

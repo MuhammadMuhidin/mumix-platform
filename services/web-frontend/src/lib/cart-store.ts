@@ -54,7 +54,7 @@ export function useCart(catalog: ThemeListing[] = []) {
   }
 
   function remove(id: string) {
-    const active = selection.map((item) => item.id);
+    const active = validIds;
     fallback = JSON.stringify(active.filter((item) => item !== id));
     try {
       localStorage.setItem(storageKey, fallback);

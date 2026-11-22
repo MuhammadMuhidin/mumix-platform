@@ -12,3 +12,6 @@ Untuk pembaruan, jalankan `make update` dari branch VPS yang mengikuti branch de
 
 
 Tema baru harus memiliki folder sendiri untuk renderer, CSS, dan animasi. Sinkronkan ID katalog frontend, `ORDER_THEME_IDS`, dan row `ThemePresentation` via migrasi yang bersifat tambah-data sebelum merilis tema. Validasi sumber label/database dengan halaman `/demo/<themeId>` dan undangan yang sedang LIVE sebelum serta setelah update. Jangan membuat fallback teks hardcode pada renderer.
+
+
+Metadata katalog—nama, kode, kategori, deskripsi, harga dan contoh kartu—diambil dari `ThemePresentation`, bukan hardcode di frontend. Migrasi harus menyertakan semua kolom ini dan konten demo agar katalog, keranjang, panel Admin, dan dashboard pelanggan tetap bekerja.
