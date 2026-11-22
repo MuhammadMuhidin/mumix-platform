@@ -50,6 +50,7 @@ export const themeLabels = z.strictObject({
   navGallery: z.string().max(1500),
   navStory: z.string().max(1500),
   navResponses: z.string().max(1500),
+  guestDefaultName: z.string().max(1500),
   guestWishHeading: z.string().max(1500),
   guestWishButton: z.string().max(1500),
   guestWishLabel: z.string().max(1500),

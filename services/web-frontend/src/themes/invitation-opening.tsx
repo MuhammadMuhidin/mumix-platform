@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ThemeLabels } from './presentation';
 
-export function InvitationOpening({ cover, children, initiallyOpen = false }: { cover: ReactNode; children: ReactNode; initiallyOpen?: boolean }) {
+export function InvitationOpening({ cover, children, initiallyOpen = false, labels }: { cover: ReactNode; children: ReactNode; initiallyOpen?: boolean; labels: ThemeLabels }) {
   const [opened, setOpened] = useState(initiallyOpen);
   const content = useRef<HTMLDivElement>(null);
 
@@ -15,7 +16,7 @@ export function InvitationOpening({ cover, children, initiallyOpen = false }: { 
       <header className="invitation-hero">
         <div className="invitation-hero-copy">
           {cover}
-          {!opened && <button type="button" onClick={() => setOpened(true)}>Buka Undangan</button>}
+          {!opened && <button type="button" onClick={() => setOpened(true)}>{labels.openingButton}</button>}
         </div>
       </header>
       <div className="invitation-open-content" ref={content} tabIndex={-1} hidden={!opened}>{children}</div>
@@ -23,7 +24,7 @@ export function InvitationOpening({ cover, children, initiallyOpen = false }: { 
   );
 }
 
-export function Countdown({ startsAt }: { startsAt: string }) {
+export function Countdown({ startsAt, labels }: { startsAt: string; labels: ThemeLabels }) {
   const [seconds, setSeconds] = useState<number | null>(null);
 
   useEffect(() => {
@@ -42,12 +43,12 @@ export function Countdown({ startsAt }: { startsAt: string }) {
   }, [startsAt]);
 
   if (seconds === null) return null;
-  if (seconds === 0) return <p>Waktu acara utama telah tiba.</p>;
+  if (seconds === 0) return <p>{labels.countdownFinished}</p>;
   const units = [
-    ['Hari', Math.floor(seconds / 86400)],
-    ['Jam', Math.floor(seconds / 3600) % 24],
-    ['Menit', Math.floor(seconds / 60) % 60],
-    ['Detik', seconds % 60],
+    [labels.countdownDays, Math.floor(seconds / 86400)],
+    [labels.countdownHours, Math.floor(seconds / 3600) % 24],
+    [labels.countdownMinutes, Math.floor(seconds / 60) % 60],
+    [labels.countdownSeconds, seconds % 60],
   ] as const;
 
   return (
