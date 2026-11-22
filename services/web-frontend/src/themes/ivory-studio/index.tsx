@@ -8,6 +8,9 @@ import { motionRules } from './motion';
 import './legacy.css';
 import './decorations.css';
 import './motion.css';
+import './micro-interactions.css';
+import './ambient-scene.css';
+import { IvoryAtmosphere } from './ambient-scene';
 import { ThemeMotion } from '../theme-motion';
 
 /** Isolated art direction and composition for ivory-studio; business state remains shared. */
@@ -15,7 +18,7 @@ export function IvoryStudio(props: InvitationProps) {
   const { content, guestName, initiallyOpen, children } = props;
   const { gallery: hasGallery, story: hasStory, welcome: hasWelcome, prayer: hasPrayer, gift: hasGift } = sectionPresence(content);
   return <main className={'invitation ivory-studio ' + styles.theme}>
-    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasWelcome ? [{ href: '#salam', label: props.labels.navWelcome }] : []),
+    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} ambience={<IvoryAtmosphere />} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasWelcome ? [{ href: '#salam', label: props.labels.navWelcome }] : []),
         ...(hasGallery ? [{ href: '#galeri', label: props.labels.navGallery }] : []),
         { href: '#mempelai', label: props.labels.navCouple },
         { href: '#acara', label: props.labels.navEvents },
@@ -23,6 +26,9 @@ export function IvoryStudio(props: InvitationProps) {
         ...(hasPrayer ? [{ href: '#doa', label: props.labels.prayerHeading }] : []),
         { href: '#ucapan', label: props.labels.navResponses },
         ...(hasGift ? [{ href: '#hadiah', label: props.labels.giftHeading }] : [])]} />} cover={<>
+      <div className="theme-microfield" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, index) => <i key={index} />)}
+      </div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
       {hasWelcome && <section className="invitation-section experience-welcome" id="salam"><Welcome {...props}/></section>}

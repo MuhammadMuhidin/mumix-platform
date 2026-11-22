@@ -8,6 +8,9 @@ import { motionRules } from './motion';
 import './legacy.css';
 import './decorations.css';
 import './motion.css';
+import './micro-interactions.css';
+import './ambient-scene.css';
+import { VelvetAtmosphere } from './ambient-scene';
 import { ThemeMotion } from '../theme-motion';
 
 /** Isolated art direction and composition for velvet-rose; business state remains shared. */
@@ -16,13 +19,16 @@ export function VelvetRose(props: InvitationProps) {
   const { gallery: hasGallery, story: hasStory, welcome: hasWelcome, prayer: hasPrayer, gift: hasGift } = sectionPresence(content);
   const hasIntro = hasWelcome || hasPrayer;
   return <main className={'invitation velvet-rose ' + styles.theme}>
-    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{ href: '#salam', label: hasWelcome ? props.labels.navWelcome : props.labels.prayerHeading }] : []),
+    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} ambience={<VelvetAtmosphere />} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{ href: '#salam', label: hasWelcome ? props.labels.navWelcome : props.labels.prayerHeading }] : []),
         ...(hasStory ? [{ href: '#kisah', label: props.labels.navStory }] : []),
         { href: '#mempelai', label: props.labels.navCouple },
         ...(hasGallery ? [{ href: '#galeri', label: props.labels.navGallery }] : []),
         { href: '#acara', label: props.labels.navEvents },
         { href: '#ucapan', label: props.labels.navResponses },
         ...(hasGift ? [{ href: '#hadiah', label: props.labels.giftHeading }] : [])]} />} cover={<>
+      <div className="theme-microfield" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, index) => <i key={index} />)}
+      </div>
       <div className="waxSeal" aria-hidden="true">♥</div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>

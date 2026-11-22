@@ -8,6 +8,9 @@ import { motionRules } from './motion';
 import './legacy.css';
 import './decorations.css';
 import './motion.css';
+import './micro-interactions.css';
+import './ambient-scene.css';
+import { NocturneAtmosphere } from './ambient-scene';
 import { ThemeMotion } from '../theme-motion';
 
 /** Isolated art direction and composition for nocturne; business state remains shared. */
@@ -15,7 +18,7 @@ export function Nocturne(props: InvitationProps) {
   const { content, guestName, initiallyOpen, children } = props;
   const { gallery: hasGallery, story: hasStory, welcome: hasWelcome, prayer: hasPrayer, gift: hasGift } = sectionPresence(content);
   return <main className={'invitation nocturne ' + styles.theme}>
-    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasWelcome ? [{ href: '#salam', label: props.labels.navWelcome }] : []),
+    <ThemeMotion rules={motionRules}><InvitationOpening initiallyOpen={initiallyOpen} labels={props.labels} ambience={<NocturneAtmosphere />} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasWelcome ? [{ href: '#salam', label: props.labels.navWelcome }] : []),
         { href: '#mempelai', label: props.labels.navCouple },
         { href: '#acara', label: props.labels.navEvents },
         ...(hasGallery ? [{ href: '#galeri', label: props.labels.navGallery }] : []),
@@ -23,6 +26,9 @@ export function Nocturne(props: InvitationProps) {
         ...(hasPrayer ? [{ href: '#doa', label: props.labels.prayerHeading }] : []),
         { href: '#ucapan', label: props.labels.navResponses },
         ...(hasGift ? [{ href: '#hadiah', label: props.labels.giftHeading }] : [])]} />} cover={<>
+      <div className="theme-microfield" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, index) => <i key={index} />)}
+      </div>
       <div className="monogram" aria-hidden="true">✦</div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>

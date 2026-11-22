@@ -121,6 +121,46 @@ describe('independent theme experiences', () => {
     expect(parts).not.toContain('labels.galleryEyebrow');
   });
 
+  it('memberi keenam tema detail interaktif khusus tanpa menambah teks undangan', async () => {
+    const names = new Set<string>();
+    for (const theme of themeCatalog) {
+      const source = readFileSync(new URL('./' + theme.id + '/index.tsx', import.meta.url), 'utf8');
+      const css = readFileSync(new URL('./' + theme.id + '/micro-interactions.css', import.meta.url), 'utf8');
+      const ambienceCss = readFileSync(new URL('./' + theme.id + '/ambient-scene.css', import.meta.url), 'utf8');
+      const ambienceSource = readFileSync(new URL('./' + theme.id + '/ambient-scene.tsx', import.meta.url), 'utf8');
+      expect(source).toContain("import './micro-interactions.css'");
+      expect(source).toContain("import './ambient-scene.css'");
+      expect(source).toContain("from './ambient-scene'");
+      expect(source).toContain('ambience={<');
+      expect(ambienceSource).toContain('aria-hidden="true"');
+      expect(ambienceCss).toContain('.invitation.' + theme.id + ' .theme-atmosphere');
+      expect(ambienceCss).toContain('animation:');
+      expect(ambienceCss).toContain('infinite');
+      expect(ambienceCss).toContain('@media (prefers-reduced-motion:reduce)');
+      expect(ambienceCss).toContain('pointer-events:none');
+      expect((ambienceCss.match(/@keyframes /g) ?? []).length).toBeGreaterThanOrEqual(7);
+      expect(source).toContain('className="theme-microfield" aria-hidden="true"');
+      expect(css).toContain('.invitation.' + theme.id + ' .theme-microfield');
+      expect(css).toContain('@media (prefers-reduced-motion:reduce)');
+      expect(css).toContain('@media (hover:hover) and (pointer:fine)');
+      expect(css.match(/@keyframes /g)?.length).toBeGreaterThanOrEqual(7);
+      const drift = css.match(/@keyframes ([A-Za-z]+)Drift/);
+      expect(drift).not.toBeNull();
+      if (drift) names.add(drift[1]);
+
+      const html = renderToStaticMarkup(await renderTheme(theme.id, {
+        content, labels, slug: 'example', guestName: 'Tamu', initiallyOpen: true, children: <div>RSVP</div>,
+      }));
+      expect(html.split('<i></i>').length - 1).toBe(18);
+      expect(html).toContain('class="theme-microfield" aria-hidden="true"');
+      expect(html).toContain('class="theme-atmosphere" aria-hidden="true"');
+      expect((html.match(/class="theme-atmosphere-item theme-atmosphere-item--/g) ?? []).length)
+        .toBeGreaterThanOrEqual(30);
+      expect(html).not.toContain('heroTagline');
+    }
+    expect(names.size).toBe(themeCatalog.length);
+  });
+
   it('menolak renderer yang tidak terdaftar', async () => {
     await expect(renderTheme('invalid-theme', { content, labels, slug: 'x', guestName: 'x', children: null })).rejects.toThrow();
   });
