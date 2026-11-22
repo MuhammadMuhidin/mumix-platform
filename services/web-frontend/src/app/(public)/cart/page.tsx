@@ -9,7 +9,7 @@ export default async function CartPage() {
   const themes = await loadThemeCatalog();
   return (
     <>
-      <Navigation current="cart" />
+      <Navigation current="cart" themes={themes} />
       <main className="mumix-page mumix-cart shell">
         <h1>Keranjang</h1>
         <Cart contact={storeContact()} themes={themes} />

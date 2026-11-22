@@ -11,10 +11,18 @@ export default async function HomePage() {
   const canOrder = Boolean(storeContact());
   const catalog = await loadThemeCatalog();
   const featured = catalog[0];
+  const featuredPreviews = [
+    { id: 'botanical', variant: 'botanical' },
+    { id: 'velvet-rose', variant: 'velvet' },
+    { id: 'ivory-studio', variant: 'ivory' },
+  ].flatMap(({ id, variant }) => {
+    const theme = catalog.find((item) => item.id === id);
+    return theme ? [{ ...theme, variant }] : [];
+  });
 
   return (
     <>
-      <Navigation current="home" />
+      <Navigation current="home" themes={catalog} />
       <ScrollReveal className="mumix-page mumix-home-page">
         <header className="mumix-hero">
           <div className="mumix-hero-copy">
@@ -41,10 +49,11 @@ export default async function HomePage() {
             <p>Jelajahi desain floral, klasik, adat Nusantara, hingga minimalis. Coba demonya sebelum menentukan pilihan.</p>
             <Link className="mumix-text-link" href="/collections">Jelajahi koleksi <span aria-hidden="true">↗</span></Link>
           </div>
-          <div className="mumix-feature-gallery" aria-hidden="true">
-            <span className="mumix-feature-preview mumix-feature-preview--botanical"><span>Botanical</span></span>
-            <span className="mumix-feature-preview mumix-feature-preview--velvet"><span>Velvet Rose</span></span>
-            <span className="mumix-feature-preview mumix-feature-preview--ivory"><span>Ivory Studio</span></span>
+          {featuredPreviews.length > 0 && <div className="mumix-feature-gallery" aria-hidden="true">
+            {featuredPreviews.map((theme) => <span key={theme.id}
+              className={`mumix-feature-preview mumix-feature-preview--${theme.variant}`}>
+              <span>{theme.name}</span>
+            </span>)}
           </div>
         </section>
 
