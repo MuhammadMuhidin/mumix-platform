@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import Fastify from 'fastify';
 import { registerHealthRoutes } from '@/modules/health';
 import { registerInvitationRoutes, type createInvitationsUseCases } from '@/modules/invitations';
@@ -10,6 +11,8 @@ interface AppDependencies {
   auth: ReturnType<typeof createAuthClient>;
   trustProxy?: string;
   mediaDeliveryToken?: string;
+  getThemePresentation?: (themeId: string) => Promise<unknown>;
+  listThemeCatalog?: () => Promise<unknown>;
 }
 
 export function createApp(checkReadiness: () => Promise<void>, logger = true, api?: AppDependencies) {
@@ -51,6 +54,22 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true, ap
     success: false, error: { code: 'NOT_FOUND', message: 'Route not found' },
   }));
   registerHealthRoutes(app, checkReadiness);
+  const listThemeCatalog = api?.listThemeCatalog;
+  if (listThemeCatalog) {
+    app.get('/themes/catalog', async () => ({
+      success: true, data: await listThemeCatalog(),
+    }));
+  }
+  const getThemePresentation = api?.getThemePresentation;
+  if (getThemePresentation) {
+    app.get('/theme-presentations/:themeId', async (request) => {
+      const parsed = z.strictObject({
+        themeId: z.string().min(1).max(128).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      }).safeParse(request.params);
+      if (!parsed.success) throw new ApiError(400, 'INVALID_THEME_ID', 'Invalid theme ID');
+      return { success: true, data: await getThemePresentation(parsed.data.themeId) };
+    });
+  }
   if (api) registerInvitationRoutes(app, api.invitations, api.auth, api.mediaDeliveryToken);
   return app;
 }

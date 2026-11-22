@@ -1,8 +1,8 @@
-export function ThemePreview({ id, couple }: { id: string; couple?: string }) {
+export function ThemePreview({ id, couple, caption }: { id: string; couple: string; caption: string }) {
   return (
-    <div className={`mumix-theme-cover mumix-theme-cover--${id}`} role={couple ? 'img' : undefined} aria-label={couple} aria-hidden={!couple}>
-      <span>{couple ?? 'Laras & Bima'}</span>
-      <small>Undangan pernikahan</small>
+    <div className={`mumix-theme-cover mumix-theme-cover--${id}`} role="img" aria-label={couple}>
+      <span>{couple}</span>
+      <small>{caption}</small>
     </div>
   );
 }

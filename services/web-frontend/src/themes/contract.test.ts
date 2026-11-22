@@ -12,7 +12,7 @@ const draft = {
 };
 
 describe('code-locked themes', () => {
-  it('uses the same contract for every catalog theme and rejects unknown IDs', () => {
+  it('uses the same contract for every code-locked theme ID and rejects unknown IDs', () => {
     expect(themeCatalog.map(({ id }) => id)).toEqual([
       'botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura',
     ]);

@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useCart } from '@/lib/cart-store';
 import { ThemePreview } from './theme-preview';
+import type { ThemeListing } from '@/themes/presentation';
 
-export function Cart({ contact }: { contact?: string }) {
-  const { selection, remove } = useCart();
+export function Cart({ contact, themes }: { contact?: string; themes: ThemeListing[] }) {
+  const { selection, remove } = useCart(themes);
   const [removedTheme, setRemovedTheme] = useState<string>();
   const message = ['Halo, saya ingin memesan tema undangan berikut.', '', ...selection.map(({ name }) => '- ' + name)].join('\n');
 
@@ -34,9 +35,9 @@ export function Cart({ contact }: { contact?: string }) {
           <p className="mumix-cart-count" role="status">{selection.length} tema di keranjang.</p>
           <div className="mumix-cart-grid">
             <ul className="mumix-cart-items">
-              {selection.map(({ id, name }) => (
+              {selection.map(({ id, name, previewBride, previewGroom, previewCaption }) => (
                 <li key={id}>
-                  <ThemePreview id={id} />
+                  <ThemePreview id={id} couple={`${previewBride} & ${previewGroom}`} caption={previewCaption} />
                   <div>
                     <h2>{name}</h2>
                     <p>Undangan website</p>

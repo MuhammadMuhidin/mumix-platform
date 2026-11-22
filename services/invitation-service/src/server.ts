@@ -4,6 +4,7 @@ import { createApp } from '@/app';
 import { PrismaClient } from '@/generated/prisma/client';
 import { createInvitationsRepo, createInvitationsUseCases, createOrderSync } from '@/modules/invitations';
 import { createInvitationRedis, createRedisClient } from '@/shared/redis';
+import { ApiError } from '@/shared/http';
 import { createAuthClient, createOrderClient } from '@/shared/service-client';
 
 const config = z.object({
@@ -39,6 +40,26 @@ const app = createApp(async () => {
   auth: createAuthClient(config.AUTH_SERVICE_URL),
   trustProxy: config.INVITATION_TRUST_PROXY || undefined,
   mediaDeliveryToken: config.MEDIA_DELIVERY_TOKEN,
+  async listThemeCatalog() {
+    const rows = await prisma.themePresentation.findMany({ orderBy: { displayOrder: 'asc' } });
+    return rows.map(row => {
+      const demo = z.object({ bride: z.string(), groom: z.string() }).safeParse(row.demoContent);
+      const labels = z.object({ navEvents: z.string(), navGallery: z.string(), coverEyebrow: z.string() }).safeParse(row.labels);
+      if (!demo.success || !labels.success) throw new ApiError(500, 'INVALID_THEME_PRESENTATION', 'Invalid theme database content');
+      return {
+        id: row.themeId, name: row.name, code: row.code, category: row.category,
+        description: row.description, originalPrice: row.originalPrice, price: row.price,
+        previewBride: demo.data.bride, previewGroom: demo.data.groom,
+        previewEventsLabel: labels.data.navEvents, previewGalleryLabel: labels.data.navGallery,
+        previewCaption: labels.data.coverEyebrow,
+      };
+    });
+  },
+  async getThemePresentation(themeId) {
+    const data = await prisma.themePresentation.findUnique({ where: { themeId } });
+    if (!data) throw new ApiError(404, 'THEME_NOT_FOUND', 'Theme presentation was not found');
+    return { theme: { id: data.themeId, name: data.name, code: data.code, category: data.category, description: data.description, originalPrice: data.originalPrice, price: data.price }, labels: data.labels, demoContent: data.demoContent, demoMedia: data.demoMedia, demoWishes: data.demoWishes };
+  },
 });
 redis.on('error', (error: Error) => app.log.warn({ errorName: error.name }, 'Redis unavailable'));
 

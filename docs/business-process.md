@@ -4,8 +4,8 @@
 
 | Role | Allowed Capabilities | Strict Prohibitions |
 | :--- | :--- | :--- |
-| **Public (Visitor)** | - Browse code-locked theme catalog.<br>- Add/remove themes in client-side cart.<br>- Checkout via `wa.me` message generator.<br>- View `LIVE` invitation at `/{slug}/?to=Nama+Tamu`.<br>- Submit Guestbook wishes & RSVP attendance. | - Cannot access `/admin` or `/dashboard`.<br>- Cannot view `ASSIGNED` or `EXPIRED` invitations. |
-| **Customer** | - Login using Admin-provisioned credentials.<br>- Manage multiple independent orders (`1:N`).<br>- Fill couple/event details & choose unique `slug`.<br>- Upload photos & video to MinIO within quota.<br>- Publish (`ASSIGNED` -> `LIVE`) & cannot edit while `LIVE`.<br>- View RSVP & guestbook wishes per order. | - Cannot create new orders or assign themes themselves.<br>- Cannot change `slug` once status becomes `LIVE`.<br>- Cannot re-activate an `EXPIRED` invitation. |
+| **Public (Visitor)** | - Browse themes registered in code while names, categories, descriptions and prices are retrieved from invitation-db.<br>- Add/remove themes in client-side cart.<br>- Checkout via `wa.me` message generator.<br>- View `LIVE` invitation at `/{slug}/?to=Nama+Tamu`.<br>- Submit Guestbook wishes & RSVP attendance. | - Cannot access `/admin` or `/dashboard`.<br>- Cannot view `ASSIGNED` or `EXPIRED` invitations. |
+| **Customer** | - Login using Admin-provisioned credentials.<br>- Manage multiple independent orders (`1:N`).<br>- Fill couple/event details & choose unique `slug`.<br>- Upload photos & video to MinIO within quota.<br>- Publish (`ASSIGNED` -> `LIVE`) & dapat memperbarui konten selama `LIVE`, kecuali slug yang terkunci.<br>- View RSVP & guestbook wishes per order. | - Cannot create new orders or assign themes themselves.<br>- Cannot change `slug` once status becomes `LIVE`.<br>- Cannot re-activate an `EXPIRED` invitation. |
 | **Admin** | - Create/activate/deactivate customer login accounts & reset customer passwords.<br>- Assign `themeId` to a customer (`status: ASSIGNED`).<br>- **Read-only monitoring** of customers, orders, and `LIVE` invitations.<br>- Trigger **Manual Expire** (`LIVE` -> `EXPIRED`). | - **No Theme CRUD:** Themes are locked in `web-frontend/src/themes/`.<br>- **No Content Editing:** Cannot edit customer invitation text, photos, or videos.<br>- Cannot reassign or edit an order once it becomes `LIVE`. |
 
 ---
@@ -43,7 +43,7 @@
 | :--- | :--- | :--- | :--- |
 | *(None)* | `ASSIGNED` | Admin | Target customer account exists & is active; `themeId` exists in code-locked theme registry. Appears in Admin's pending assignment list. |
 | `ASSIGNED` | `LIVE` | Customer | Required fields match theme schema; `slug` is unique and not reserved; `publishedAt = now()`. **Removes item from Admin's pending assignment list.** |
-| `LIVE` | `LIVE` *(Update)* | Customer | Allowed while `status === 'LIVE'`. `slug` remains locked/immutable. Invalidates Redis cache `inv:{slug}`. |
+| `LIVE` | `LIVE` *(Update)* | Customer | Konten dapat diperbarui dengan pemeriksaan versi; `slug` tetap terkunci dan tidak boleh berubah. Menginvalidasi Redis cache `inv:{slug}`. |
 | `LIVE` | `EXPIRED` | Admin | **Manual Expire** action. Invalidates Redis cache `inv:{slug}`, closes public route `/{slug}`, and blocks all further mutations. |
 | `EXPIRED` | *(Terminal)* | — | Final state. Cannot revert to `LIVE` or `ASSIGNED`. Customer must place a new order for a new invitation. |
 
@@ -60,7 +60,7 @@ Each order has an isolated media quota enforced transactionally by `media-servic
 ### 4.2 URL Slug Constraints (`/{slug}`)
 - **Format:** Lowercase alphanumeric and hyphens only (`^[a-z0-9]+(?:-[a-z0-9]+)*$`), length `3-60` characters.
 - **Uniqueness:** Enforced via a database `UNIQUE` constraint on `Invitation.slug` in `invitation-db`.
-- **Reserved Slugs (Strictly Rejected):** `admin`, `login`, `register`, `dashboard`, `cart`, `checkout`, `template`, `demo`, `api`, `assets`, `static`, `_next`, `health`, `expired`, `404`, `500`, `robots.txt`, `sitemap.xml`.
+- **Reserved Slugs (Strictly Rejected):** `admin`, `login`, `register`, `dashboard`, `cart`, `checkout`, `template`, `collections`, `demo`, `api`, `assets`, `static`, `_next`, `health`, `expired`, `404`, `500`, `robots.txt`, `sitemap.xml`.
 
 ---
 
@@ -76,3 +76,13 @@ Each order has an isolated media quota enforced transactionally by `media-servic
    - Public invitation fetches normalize cache keys by ignoring `?to=` and `utm_*` parameters so all guests opening personalized links hit a single Redis cached payload (`inv:{slug}`).
 5. **Suspended Customer Account with Active `LIVE` Invitation:**
    - Deactivating a customer account in `auth-service` immediately revokes their Redis login sessions, while any already-`LIVE` invitations remain publicly accessible until Admin explicitly triggers **Manual Expire**.
+
+---
+
+## 6. Isolasi Tema dan Sumber Teks Presentasi
+
+- Kontrak konten undangan (mempelai, keluarga, acara, media, cerita, rekening) disimpan sebagai JSON di `Invitation.content` (`invitation-db`). Tema hanya menerima konten terverifikasi untuk dirender.
+- Seluruh label yang tampil dalam undangan—judul, navigasi, opening, countdown, teks alternatif, dan formulir tamu—diambil dari `ThemePresentation.labels` dalam `invitation-db`, berdasarkan `themeId`. Renderer tidak boleh memasukkan teks label atau contoh sebagai literal JSX.
+- `ThemePresentation.demoContent`, `demoMedia`, dan `demoWishes`, beserta metadata katalog (`name`, `code`, `category`, `description`, `price`, `originalPrice`, `displayOrder`), juga merupakan data database. Konten demo tidak ditanam di frontend, dan submit demo tidak membuat RSVP/ucapan produksi.
+- Kontrak bisnis, status, RSVP, ucapan, dan kontrol keamanan tetap satu sumber bersama; tiap tema memiliki renderer, susunan, CSS, dan konfigurasi motion sendiri.
+- Saat menambahkan tema baru, masukkan `themeId` ke registry frontend dan allowlist order-service, lalu migrasikan/seed `ThemePresentation` untuk tema tersebut sebelum dapat membuka demo/live. Tidak ada fallback teks hardcode bila row DB tidak ada atau tidak sesuai skema.

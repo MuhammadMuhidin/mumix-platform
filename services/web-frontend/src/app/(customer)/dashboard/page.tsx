@@ -4,11 +4,12 @@ import { ThemePreview } from '@/components/theme-preview';
 import { HistoryTimestamp } from '@/components/history-timestamp';
 import { listOrders, loadInvitation, loadResponseCounts } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
-import { getTheme } from '@/themes';
+import { loadThemeCatalog } from '@/lib/theme-presentation';
 
 export default async function Dashboard({ searchParams }: PageProps<'/dashboard'>) {
   const session = await requireSession('CUSTOMER');
-  const orders = await listOrders(session);
+  const [orders, themes] = await Promise.all([listOrders(session), loadThemeCatalog()]);
+  const themeById = new Map(themes.map(theme => [theme.id, theme]));
   const history = (await searchParams).panel === 'riwayat';
   const active = orders.filter(({ status }) => status !== 'EXPIRED');
   const archived = orders.filter(({ status }) => status === 'EXPIRED');
@@ -20,8 +21,8 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
     ]);
     const groom = invitation?.content.groom;
     const bride = invitation?.content.bride;
-    const groomName = (typeof groom === 'string' && groom.trim()) || 'Adam';
-    const brideName = (typeof bride === 'string' && bride.trim()) || 'Hawa';
+    const groomName = (typeof groom === 'string' && groom.trim()) || themeById.get(order.themeId)?.previewGroom || '';
+    const brideName = (typeof bride === 'string' && bride.trim()) || themeById.get(order.themeId)?.previewBride || '';
     return { ...order, counts, publishedAt: invitation?.publishedAt, expiredAt: invitation?.expiredAt, couple: `${groomName} & ${brideName}` };
   }));
 
@@ -48,11 +49,11 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
               const href = `/dashboard/${id}`;
               return (
                 <li key={id} className="mumix-order">
-                  <ThemePreview id={themeId} couple={couple} />
+                  <ThemePreview id={themeId} couple={couple} caption={themeById.get(themeId)?.previewCaption ?? ''} />
                   <div className="mumix-order-body">
                     <div className="mumix-order-header">
                       <div>
-                        <h2>{getTheme(themeId)?.name ?? themeId}</h2>
+                        <h2>{themeById.get(themeId)?.name ?? themeId}</h2>
                         <InvitationStatus status={status} />
                       </div>
                       <Link className="button" href={href}>

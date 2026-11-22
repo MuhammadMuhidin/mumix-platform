@@ -8,7 +8,7 @@
 | `PATCH /internal/orders/:id/status` | Service bearer token | Synchronizes `{ status, expectedVersion }`. Allowed transitions are `ASSIGNED → LIVE → EXPIRED`. A state or version conflict returns HTTP 409. |
 | `GET /orders` | Customer session | Lists all orders for the session's customer, newest first. |
 | `GET /orders/history` | Customer session | Lists the session customer's `EXPIRED` orders, most recently expired first. |
-| `GET /admin/monitoring` | Admin session | Returns the customer directory, `ASSIGNED` and `LIVE` orders, and the synchronized invitation status of each order. |
+| `GET /admin/monitoring` | Admin session | Returns `customers`, `activeOrders` (`ASSIGNED`/`LIVE`), `expiredOrders` (`EXPIRED`), and `invitationStatuses` for each order. |
 
 Customer and Admin requests use the bearer session issued by auth-service. The service checks the session through `GET /auth/session` and forwards the request ID to auth-service.
 

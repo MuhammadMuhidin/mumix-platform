@@ -3,7 +3,8 @@ import { InvitationGuestbook } from '@/components/invitation-guestbook';
 import { BackendError, call } from '@/lib/backend';
 import { guestbook, slugSyntax } from '@/lib/contracts';
 import { personalize, readPublicInvitation } from '@/lib/public-invitation';
-import { getTheme } from '@/themes';
+import { getTheme, renderTheme } from '@/themes';
+import { loadThemePresentation } from '@/lib/theme-presentation';
 import { sendRsvp, sendWish } from './actions';
 
 export default async function LiveInvitation({ params, searchParams }: PageProps<'/[slug]'>) {
@@ -13,7 +14,6 @@ export default async function LiveInvitation({ params, searchParams }: PageProps
   const pageSize = 20;
   const offset = typeof query.halaman === 'string' && /^(?:[0-4]?\d{1,4})$/.test(query.halaman)
     ? Number(query.halaman) * pageSize : 0;
-  const guestName = personalize(query.to);
   const result = await Promise.all([
     readPublicInvitation(slug),
     call('invitation', `/${slug}/wishes?offset=${offset}&limit=${pageSize}`, guestbook),
@@ -27,10 +27,12 @@ export default async function LiveInvitation({ params, searchParams }: PageProps
   const theme = getTheme(invitation.themeId);
   const content = theme?.schema.safeParse(invitation.content);
   if (!theme || !content?.success) throw new Error('Undangan tidak dapat dirender.');
+  const { labels } = await loadThemePresentation(invitation.themeId);
+  const guestName = personalize(query.to, labels.guestDefaultName);
   const pageHref = (page: number) => `?${new URLSearchParams({ to: guestName, halaman: String(page) })}#ucapan`;
-  return theme.render({
-    content: content.data, slug, guestName, initiallyOpen: typeof query.halaman === 'string',
-    children: <InvitationGuestbook guestName={guestName} wishes={wishes}
+  return renderTheme(invitation.themeId, {
+    content: content.data, labels, slug, guestName, initiallyOpen: typeof query.halaman === 'string',
+    children: <InvitationGuestbook guestName={guestName} labels={labels} wishes={wishes}
       wishAction={sendWish.bind(null, slug)} rsvpAction={sendRsvp.bind(null, slug)}
       previousHref={offset > 0 ? pageHref(offset / pageSize - 1) : undefined}
       nextHref={wishes.length === pageSize ? pageHref(offset / pageSize + 1) : undefined} />,
