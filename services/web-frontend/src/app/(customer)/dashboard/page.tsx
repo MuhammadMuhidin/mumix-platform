@@ -78,7 +78,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
                       </div>
                     )}
                     {history && (
-                      <dl>
+                      <dl className="mumix-order-dates">
                         <dt>Mulai tayang</dt>
                         <dd><HistoryTimestamp value={publishedAt} /></dd>
                         <dt>Kedaluwarsa</dt>
