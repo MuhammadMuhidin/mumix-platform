@@ -95,6 +95,9 @@ describe('independent theme experiences', () => {
         expect(sections(demo)).toEqual(sections(live));
         const ids = new Set(sections(demo).flatMap(tag => [...tag.matchAll(/id="([^"]+)"/g)].map(match => match[1])));
         const anchors = [...demo.matchAll(/<a\b[^>]*href="#([^"]+)"/g)].map(match => match[1]);
+        const liveAnchors = [...live.matchAll(/<a\b[^>]*href="#([^"]+)"/g)].map(match => match[1]);
+        expect(anchors).toEqual(liveAnchors);
+        expect(anchors).toHaveLength(sections(demo).length - 1);
         expect(new Set(anchors).size).toBe(anchors.length);
         for (const anchor of anchors) expect(ids.has(anchor)).toBe(true);
         if (!values.gift.account) {
