@@ -8,6 +8,7 @@ import { motionRules } from './motion';
 import './legacy.css';
 import './decorations.css';
 import './motion.css';
+import './micro-interactions.css';
 import { ThemeMotion } from '../theme-motion';
 
 /** Isolated art direction and composition for velvet-rose; business state remains shared. */
@@ -23,6 +24,9 @@ export function VelvetRose(props: InvitationProps) {
         { href: '#acara', label: props.labels.navEvents },
         { href: '#ucapan', label: props.labels.navResponses },
         ...(hasGift ? [{ href: '#hadiah', label: props.labels.giftHeading }] : [])]} />} cover={<>
+      <div className="theme-microfield" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, index) => <i key={index} />)}
+      </div>
       <div className="waxSeal" aria-hidden="true">♥</div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>

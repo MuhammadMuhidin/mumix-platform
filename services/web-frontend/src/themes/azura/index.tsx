@@ -8,6 +8,7 @@ import { motionRules } from './motion';
 import './legacy.css';
 import './decorations.css';
 import './motion.css';
+import './micro-interactions.css';
 import { ThemeMotion } from '../theme-motion';
 
 /** Isolated art direction and composition for azura; business state remains shared. */
@@ -23,6 +24,9 @@ export function Azura(props: InvitationProps) {
         ...(hasStory ? [{ href: '#kisah', label: props.labels.navStory }] : []),
         { href: '#ucapan', label: props.labels.navResponses },
         ...(hasGift ? [{ href: '#hadiah', label: props.labels.giftHeading }] : [])]} />} cover={<>
+      <div className="theme-microfield" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, index) => <i key={index} />)}
+      </div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
       {hasIntro && <section className="invitation-section experience-welcome" id="salam"><Welcome {...props}/><Prayer {...props}/></section>}

@@ -8,6 +8,7 @@ import { motionRules } from './motion';
 import './legacy.css';
 import './decorations.css';
 import './motion.css';
+import './micro-interactions.css';
 import { ThemeMotion } from '../theme-motion';
 
 /** Isolated art direction and composition for puspa-jawa; business state remains shared. */
@@ -23,6 +24,9 @@ export function PuspaJawa(props: InvitationProps) {
         ...(hasGallery ? [{ href: '#galeri', label: props.labels.navGallery }] : []),
         { href: '#ucapan', label: props.labels.navResponses },
         ...(hasGift ? [{ href: '#hadiah', label: props.labels.giftHeading }] : [])]} />} cover={<>
+      <div className="theme-microfield" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, index) => <i key={index} />)}
+      </div>
       <div className="gunungan" aria-hidden="true">❖</div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>

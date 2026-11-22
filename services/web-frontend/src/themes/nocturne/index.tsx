@@ -8,6 +8,7 @@ import { motionRules } from './motion';
 import './legacy.css';
 import './decorations.css';
 import './motion.css';
+import './micro-interactions.css';
 import { ThemeMotion } from '../theme-motion';
 
 /** Isolated art direction and composition for nocturne; business state remains shared. */
@@ -23,6 +24,9 @@ export function Nocturne(props: InvitationProps) {
         ...(hasPrayer ? [{ href: '#doa', label: props.labels.prayerHeading }] : []),
         { href: '#ucapan', label: props.labels.navResponses },
         ...(hasGift ? [{ href: '#hadiah', label: props.labels.giftHeading }] : [])]} />} cover={<>
+      <div className="theme-microfield" aria-hidden="true">
+        {Array.from({ length: 18 }, (_, index) => <i key={index} />)}
+      </div>
       <div className="monogram" aria-hidden="true">✦</div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>

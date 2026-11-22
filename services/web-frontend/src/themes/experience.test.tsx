@@ -121,6 +121,31 @@ describe('independent theme experiences', () => {
     expect(parts).not.toContain('labels.galleryEyebrow');
   });
 
+  it('memberi keenam tema detail interaktif khusus tanpa menambah teks undangan', async () => {
+    const names = new Set<string>();
+    for (const theme of themeCatalog) {
+      const source = readFileSync(new URL('./' + theme.id + '/index.tsx', import.meta.url), 'utf8');
+      const css = readFileSync(new URL('./' + theme.id + '/micro-interactions.css', import.meta.url), 'utf8');
+      expect(source).toContain("import './micro-interactions.css'");
+      expect(source).toContain('className="theme-microfield" aria-hidden="true"');
+      expect(css).toContain('.invitation.' + theme.id + ' .theme-microfield');
+      expect(css).toContain('@media (prefers-reduced-motion:reduce)');
+      expect(css).toContain('@media (hover:hover) and (pointer:fine)');
+      expect(css.match(/@keyframes /g)?.length).toBeGreaterThanOrEqual(7);
+      const drift = css.match(/@keyframes (\\w+)Drift/);
+      expect(drift).not.toBeNull();
+      if (drift) names.add(drift[1]);
+
+      const html = renderToStaticMarkup(await renderTheme(theme.id, {
+        content, labels, slug: 'example', guestName: 'Tamu', initiallyOpen: true, children: <div>RSVP</div>,
+      }));
+      expect((html.match(/<i><\\/i>/g) ?? [])).toHaveLength(18);
+      expect(html).toContain('class="theme-microfield" aria-hidden="true"');
+      expect(html).not.toContain('heroTagline');
+    }
+    expect(names.size).toBe(themeCatalog.length);
+  });
+
   it('menolak renderer yang tidak terdaftar', async () => {
     await expect(renderTheme('invalid-theme', { content, labels, slug: 'x', guestName: 'x', children: null })).rejects.toThrow();
   });
