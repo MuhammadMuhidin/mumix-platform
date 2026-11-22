@@ -55,7 +55,7 @@ export function useCart(catalog?: ThemeListing[]) {
   }, [catalog, normalized, stored]);
 
   function add(id: string) {
-    if (!catalog.some(theme => theme.id === id)) return;
+    if (!catalog?.some(theme => theme.id === id)) return;
     const active = eligibleIds;
     if (active.includes(id)) return;
     fallback = JSON.stringify([...active, id]);
