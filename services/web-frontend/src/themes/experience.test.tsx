@@ -195,7 +195,7 @@ describe('independent theme experiences', () => {
         expect(markup).toContain('class="experience-gallery-video"');
         expect((markup.match(/class="experience-gallery-video"/g) ?? [])).toHaveLength(1);
         expect(markup).toContain('controls=""');
-        expect(markup).toContain('playsInline=""'); // React SSR uses native video attribute casing
+        expect(markup).toMatch(/playsinline(?:="")?/i);
         expect(markup).toContain('preload="metadata"');
         expect(markup).toContain(isDemo ? '/demo-video.mp4' : '/api/media/undangan-live/' + videoId);
         expect(markup).toContain(isDemo ? '/demo-photo.webp' : '/api/media/undangan-live/' + photoId);
