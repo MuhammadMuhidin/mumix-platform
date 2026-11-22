@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('all six themes present the customer's story as a readable themed timeline', async ({ page }) => {
+test("all six themes present the customer's story as a readable themed timeline", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
