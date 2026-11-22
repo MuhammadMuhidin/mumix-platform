@@ -20,6 +20,8 @@ export function Invitation({ content, slug, guestName, children, variant }: Invi
         <div className="invitation-hero-copy">
           <p className="eyebrow">Undangan Pernikahan</p>
           <h1>{content.bride} <span>&amp;</span> {content.groom}</h1>
+          <p className="invitation-family">Putri {content.family.brideChildOrder || '—'} dari {content.family.brideFather || '—'} &amp; {content.family.brideMother || '—'}<br />
+            Putra {content.family.groomChildOrder || '—'} dari {content.family.groomFather || '—'} &amp; {content.family.groomMother || '—'}</p>
           <p>Kepada Yth.</p>
           <p className="recipient">{guestName}</p>
           <a className="button" href="#acara">Lihat Acara</a>

@@ -1,26 +1,92 @@
 'use client';
 
-import { useActionState, useState, type ChangeEvent } from 'react';
+import { useActionState, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { ConfirmationDialog, useConfirmation } from './confirmation-dialog';
 import type { FormAction } from './action-form';
 import { blankEvent, type ThemeContent } from '@/themes/contract';
 
-export function InvitationEditor({ action, current, initialSlug, version, locked }: {
+function initialFields(current: ThemeContent | undefined, initialSlug: string) {
+  return {
+    slug: initialSlug, bride: current?.bride ?? '', groom: current?.groom ?? '', story: current?.story ?? '',
+    brideFather: current?.family.brideFather ?? '', brideMother: current?.family.brideMother ?? '', brideChildOrder: current?.family.brideChildOrder ?? '',
+    groomFather: current?.family.groomFather ?? '', groomMother: current?.family.groomMother ?? '', groomChildOrder: current?.family.groomChildOrder ?? '',
+    bank: current?.gift.bank ?? '', account: current?.gift.account ?? '', holder: current?.gift.holder ?? '',
+    ...Object.fromEntries(['first', 'second'].flatMap((prefix, index) =>
+      Object.entries(current?.events[index] ?? blankEvent)
+        .map(([key, value]) => [`${prefix}${key[0].toUpperCase()}${key.slice(1)}`, value]))),
+  };
+}
+
+export function InvitationEditor({ action, current, initialSlug, version, locked, orderId }: {
   action: FormAction;
   current?: ThemeContent;
   initialSlug: string;
   version: number;
   locked: boolean;
+  orderId: string;
 }) {
   const { confirmSubmit, dialogProps } = useConfirmation();
   const [state, submit, pending] = useActionState(action, {});
-  const [fields, setFields] = useState<Record<string, string>>(() => ({
-    slug: initialSlug, bride: current?.bride ?? '', groom: current?.groom ?? '', story: current?.story ?? '',
-    bank: current?.gift.bank ?? '', account: current?.gift.account ?? '', holder: current?.gift.holder ?? '',
-    ...Object.fromEntries(['first', 'second'].flatMap((prefix, index) =>
-      Object.entries(current?.events[index] ?? blankEvent)
-        .map(([key, value]) => [`${prefix}${key[0].toUpperCase()}${key.slice(1)}`, value]))),
-  }));
+  const [fields, setFields] = useState<Record<string, string>>(() => initialFields(current, initialSlug));
+  const [initialSnapshot] = useState(() => JSON.stringify(fields));
+  const draftKey = `mumix-invitation-draft:${orderId}:${version}`;
+  const leaveDialog = useRef<HTMLDialogElement>(null);
+  const leaveUrl = useRef<string | undefined>(undefined);
+  const bypassLeaveGuard = useRef(false);
+  const dirty = JSON.stringify(fields) !== initialSnapshot;
+
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(draftKey);
+      if (!saved) return;
+      const parsed: unknown = JSON.parse(saved);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const timeout = window.setTimeout(() => {
+          setFields((previous) => ({ ...previous, ...parsed as Record<string, string> }));
+        });
+        return () => window.clearTimeout(timeout);
+      }
+    } catch {
+      // A damaged temporary draft is ignored.
+    }
+  }, [draftKey]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(fields));
+    } catch {
+      // The navigation guard still protects changes when session storage is unavailable.
+    }
+  }, [dirty, draftKey, fields]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(event: BeforeUnloadEvent) {
+      if (bypassLeaveGuard.current) return;
+      event.preventDefault();
+      event.returnValue = '';
+    }
+    function intercept(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest<HTMLAnchorElement>('a[href]');
+      const href = anchor?.getAttribute('href');
+      if (!anchor || !href || href.startsWith('#') || anchor.target === '_blank') return;
+      const destination = new URL(anchor.href, window.location.href);
+      if (bypassLeaveGuard.current || destination.origin !== window.location.origin || destination.href === window.location.href) return;
+      event.preventDefault();
+      leaveUrl.current = destination.href;
+      leaveDialog.current?.showModal();
+    }
+    window.addEventListener('beforeunload', warn);
+    document.addEventListener('click', intercept, true);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('click', intercept, true);
+    };
+  }, [dirty]);
 
   function input(name: string) {
     return {
@@ -45,6 +111,23 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
           <label>Nama mempelai perempuan<input {...input('bride')} maxLength={120} /></label>
           <label>Nama mempelai laki-laki<input {...input('groom')} maxLength={120} /></label>
         </div>
+        <fieldset className="sub-panel">
+          <legend>Keluarga mempelai</legend>
+          <div className="grid">
+            <div>
+              <h3>Keluarga mempelai perempuan</h3>
+              <label>Nama ayah mempelai perempuan<input {...input('brideFather')} maxLength={120} /></label>
+              <label>Nama ibu mempelai perempuan<input {...input('brideMother')} maxLength={120} /></label>
+              <label>Anak ke-<input {...input('brideChildOrder')} maxLength={40} placeholder="contoh: pertama" /></label>
+            </div>
+            <div>
+              <h3>Keluarga mempelai laki-laki</h3>
+              <label>Nama ayah mempelai laki-laki<input {...input('groomFather')} maxLength={120} /></label>
+              <label>Nama ibu mempelai laki-laki<input {...input('groomMother')} maxLength={120} /></label>
+              <label>Anak ke-<input {...input('groomChildOrder')} maxLength={40} placeholder="contoh: kedua" /></label>
+            </div>
+          </div>
+        </fieldset>
         {(['first', 'second'] as const).map((prefix) => (
           <fieldset className="sub-panel" key={prefix}>
             <legend>{prefix === 'first' ? 'Acara utama' : 'Acara kedua (opsional)'}</legend>
@@ -70,8 +153,21 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
         </div>
       </fieldset>
       {state.error && <p className="error-text" role="alert">{state.error}</p>}
+      {dirty && <p className="success-text" role="status">Perubahan tersimpan sementara di perangkat ini.</p>}
       {!locked && <ConfirmationDialog {...dialogProps} label="Publikasikan"
         message="Publikasikan undangan? Alamatnya akan dikunci." />}
+      <dialog ref={leaveDialog} className="mumix-dialog" aria-labelledby="leave-title">
+        <h2 id="leave-title">Simpan perubahan dulu?</h2>
+        <p>Data undangan yang sedang kamu edit tersimpan sementara di perangkat ini.</p>
+        <div className="actions">
+          <button type="button" className="quiet" autoFocus onClick={() => leaveDialog.current?.close()}>Tetap di halaman</button>
+          <button type="button" onClick={() => {
+            if (!leaveUrl.current) return;
+            bypassLeaveGuard.current = true;
+            window.location.assign(leaveUrl.current);
+          }}>Tinggalkan halaman</button>
+        </div>
+      </dialog>
     </form>
   );
 }

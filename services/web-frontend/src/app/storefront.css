@@ -416,7 +416,14 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-catalog-grid .mumix-card-details { flex: 1; display: flex; align-items: start; flex-direction: column; }
 .mumix-catalog-grid h2 { margin: .45rem 0; font-size: clamp(1.1rem, 3vw, 1.7rem); }
 .mumix-catalog-grid p { flex: 1; font-size: .88rem; }
-.mumix-catalog-grid button { width: 100%; min-height: 2.75rem; padding-inline: .35rem; }
+.mumix-catalog-grid button, .mumix-in-cart { width: 100%; min-height: 2.75rem; padding-inline: .35rem; }
+.mumix-price { display: grid; gap: .12rem; margin: .5rem 0 .75rem; }
+.mumix-price s { color: #737a77; }
+.mumix-price strong { color: #c84a42; font-size: 1.1rem; }
+.mumix-in-cart { display: grid; place-items: center; border-radius: .35rem; background: #e3edd8; color: #17453c; font-weight: 700; }
+.mumix-cart-toast { position: fixed; z-index: 8; left: 50%; bottom: calc(5.7rem + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .75rem; width: min(calc(100% - 2rem), 33rem); padding: .85rem 1rem; border: 1px solid #bfd3ba; border-radius: .75rem; background: #f7fbf2; box-shadow: 0 .5rem 1.5rem #12333a24; }
+.mumix-cart-toast span { flex: 1; }
+.mumix-cart-toast button { width: auto; min-height: auto; padding: 0; border: 0; font-size: 1.4rem; }
 
 @media (max-width: 44rem) {
   :root:has(.mumix-store-navigation) { scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
@@ -471,14 +478,16 @@ body:has(.mumix-page) { background: #fbf7f0; }
     box-shadow: 0 8px 28px #12333a26;
   }
   .mumix-bottom-nav a {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: .2rem;
     padding: .48rem .15rem;
     border-radius: .7rem;
-    color: var(--muted);
+    color: #a6b1b1;
     font-size: .72rem;
+    text-decoration: none;
   }
   .mumix-store-navigation .mumix-icon-button[aria-current="page"] {
     background: #e3f0e9;
@@ -487,8 +496,17 @@ body:has(.mumix-page) { background: #fbf7f0; }
   }
   .mumix-bottom-nav a[aria-current="page"] {
     color: var(--accent);
-    background: #e3f0e9;
     text-decoration: none;
+    font-weight: 750;
+  }
+  .mumix-bottom-nav a[aria-current="page"]::before {
+    content: '';
+    position: absolute;
+    top: -.25rem;
+    width: 2rem;
+    height: .24rem;
+    border-radius: 999px;
+    background: var(--accent);
   }
   .mumix-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mumix-catalog-grid .mumix-card-details { padding: .65rem; }

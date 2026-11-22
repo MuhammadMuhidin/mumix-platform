@@ -41,7 +41,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
             <h2>Detail Undangan</h2>
             {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
               initialSlug={invitation?.slug ?? ''} current={content.data} locked={status === 'LIVE'}
-              version={invitation?.version ?? 0} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
+                version={invitation?.version ?? 0} orderId={orderId} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
           </section>
           {status === 'ASSIGNED' && theme && <MediaUpload orderId={order.id} orderVersion={order.version} assets={assets} />}
         </div>

@@ -45,6 +45,10 @@ export async function saveInvitation(orderId: string, _state: FormState, data: F
     const second = event(data, 'second');
     const rawContent = {
       bride: data.get('bride'), groom: data.get('groom'), story: data.get('story'),
+      family: {
+        brideFather: data.get('brideFather'), brideMother: data.get('brideMother'), brideChildOrder: data.get('brideChildOrder'),
+        groomFather: data.get('groomFather'), groomMother: data.get('groomMother'), groomChildOrder: data.get('groomChildOrder'),
+      },
       events: [event(data, 'first'), ...(Object.values(second).some(Boolean) ? [second] : [])],
       gift: { bank: data.get('bank'), account: data.get('account'), holder: data.get('holder') },
       media: status === 'ASSIGNED'

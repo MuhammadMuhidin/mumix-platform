@@ -17,8 +17,8 @@ test('checkout WhatsApp uses only active themes from the browser cart', async ({
   await expect(page.getByRole('heading', { name: 'Koleksi undangan' })).toBeVisible();
   await page.evaluate(() => localStorage.setItem('temu-janji-cart', JSON.stringify(['pensiun'])));
   await page.reload();
-  await page.getByRole('button', { name: 'Pilih Botanical' }).click();
-  await page.getByRole('button', { name: 'Pilih Nocturne' }).click();
+  await page.getByRole('button', { name: 'Masukkan keranjang' }).first().click();
+  await page.getByRole('button', { name: 'Masukkan keranjang' }).first().click();
   await page.getByRole('link', { name: 'Keranjang (2)' }).click();
   await page.getByRole('button', { name: 'Hapus Nocturne' }).click();
   const checkout = page.getByRole('link', { name: 'Checkout via WhatsApp' });
@@ -41,7 +41,7 @@ test('mobile navigation and collection filters use the shared cart', async ({ pa
   await expect(page.getByRole('article')).toHaveCount(6);
   await page.getByRole('button', { name: 'Adat Nusantara 1' }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Pilih Puspa Jawa' }).click();
+  await page.getByRole('button', { name: 'Masukkan keranjang' }).click();
   await page.getByRole('searchbox', { name: 'Cari desain undangan' }).fill('azura');
   await expect(page.getByText('Tidak ada desain yang cocok.')).toBeVisible();
   await page.getByRole('button', { name: 'Semua 1' }).click();
@@ -105,6 +105,12 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await customer.getByLabel('Alamat undangan (slug)').fill(slug);
     await customer.getByLabel('Nama mempelai perempuan').fill('Rika');
     await customer.getByLabel('Nama mempelai laki-laki').fill('Dimas');
+    await customer.getByLabel('Nama ayah mempelai perempuan').fill('Bapak Rika');
+    await customer.getByLabel('Nama ibu mempelai perempuan').fill('Ibu Rika');
+    await customer.getByLabel('Anak ke-').first().fill('pertama');
+    await customer.getByLabel('Nama ayah mempelai laki-laki').fill('Bapak Dimas');
+    await customer.getByLabel('Nama ibu mempelai laki-laki').fill('Ibu Dimas');
+    await customer.getByLabel('Anak ke-').last().fill('kedua');
     const event = customer.getByRole('group', { name: 'Acara utama' });
     await event.getByLabel('Nama acara').fill('Akad');
     await event.getByLabel('Tanggal').fill('2027-04-10');

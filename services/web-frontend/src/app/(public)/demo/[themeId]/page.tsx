@@ -6,6 +6,7 @@ import type { ThemeContent } from '@/themes/contract';
 const example: ThemeContent = {
   bride: 'Laras',
   groom: 'Bima',
+  family: { brideFather: 'Bapak Hendra', brideMother: 'Ibu Ratna', brideChildOrder: 'pertama', groomFather: 'Bapak Ahmad', groomMother: 'Ibu Siti', groomChildOrder: 'kedua' },
   events: [{ title: 'Resepsi', date: '2027-06-12', time: '11:00', venue: 'Taman Laras', address: 'Jakarta' }],
   story: '',
   gift: { bank: '', account: '', holder: '' },

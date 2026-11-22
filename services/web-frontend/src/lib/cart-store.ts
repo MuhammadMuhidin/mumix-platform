@@ -37,9 +37,10 @@ export function useCart() {
   }
   const selection = themeCatalog.filter(({ id }) => ids.includes(id));
 
-  function toggle(id: CatalogTheme['id']) {
+  function add(id: CatalogTheme['id']) {
     const active = selection.map((item) => item.id);
-    fallback = JSON.stringify(active.includes(id) ? active.filter((item) => item !== id) : [...active, id]);
+    if (active.includes(id)) return;
+    fallback = JSON.stringify([...active, id]);
     try {
       localStorage.setItem(storageKey, fallback);
     } catch {
@@ -47,6 +48,17 @@ export function useCart() {
     }
     dispatchEvent(new Event(changeEvent));
   }
-  return { selection, toggle };
+
+  function remove(id: CatalogTheme['id']) {
+    const active = selection.map((item) => item.id);
+    fallback = JSON.stringify(active.filter((item) => item !== id));
+    try {
+      localStorage.setItem(storageKey, fallback);
+    } catch {
+      // Keep the cart available for this browser session if storage is blocked.
+    }
+    dispatchEvent(new Event(changeEvent));
+  }
+  return { selection, add, remove };
 }
 
