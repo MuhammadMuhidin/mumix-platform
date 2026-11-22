@@ -6,11 +6,9 @@ import type { createOrdersRepo } from './orders.repo';
 export function createOrdersUseCases(
   orders: ReturnType<typeof createOrdersRepo>,
   accounts: Pick<ReturnType<typeof createAuthClient>, 'listCustomers'>,
-  themeIds: ReadonlySet<string>,
 ) {
   return {
     async assign(customerId: string, themeId: string, authorization: string, requestId: string) {
-      if (!themeIds.has(themeId)) throw new ApiError(400, 'INVALID_THEME', 'Unknown or retired theme');
       const customers = await accounts.listCustomers(authorization, requestId);
       if (!customers.some((customer) => customer.id === customerId && customer.deletedAt === null)) {
         throw new ApiError(404, 'CUSTOMER_NOT_FOUND', 'Active customer account was not found');
@@ -29,14 +27,13 @@ export function createOrdersUseCases(
     },
     async listThemes() {
       const [themes, counts] = await Promise.all([orders.listThemeAvailability(), orders.themeUsage()]);
-      return themes.filter((theme) => themeIds.has(theme.themeId)).map((theme) => ({
+      return themes.map((theme) => ({
         ...theme,
         draftCount: counts.find((item) => item.themeId === theme.themeId && item.status === 'ASSIGNED')?._count._all ?? 0,
         liveCount: counts.find((item) => item.themeId === theme.themeId && item.status === 'LIVE')?._count._all ?? 0,
       }));
     },
     async changeTheme(themeId: string, expectedVersion: number, active: boolean) {
-      if (!themeIds.has(themeId)) throw new ApiError(404, 'THEME_NOT_FOUND', 'Theme is not registered');
       return orders.updateThemeAvailability(themeId, expectedVersion, active);
     },
     pending: orders.pending,
