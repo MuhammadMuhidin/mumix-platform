@@ -97,6 +97,36 @@ test('six theme demos display floating navigation and galleries without filler',
   }
 });
 
+test('invitation dock stays compact with icons and shows only the active label', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/demo/botanical');
+    await page.getByRole('button', { name: 'Buka Undangan' }).click();
+    const nav = page.locator('.experience-nav');
+    await expect(nav).toBeVisible();
+
+    const before = await nav.boundingBox();
+    expect(before).not.toBeNull();
+    expect(before?.width ?? 999).toBeLessThanOrEqual(450);
+    expect(before?.width ?? 999).toBeLessThan(width - 16);
+
+    const links = nav.getByRole('link');
+    const inactive = links.first();
+    await expect(inactive).toHaveAttribute('aria-label', /.+/);
+    await expect(inactive.locator('.experience-nav-label')).toHaveAttribute('aria-hidden', 'true');
+    await expect(inactive.locator('.experience-nav-label')).toHaveCSS('max-width', '0px');
+
+    await page.locator('#acara').evaluate((node) => node.scrollIntoView({ behavior: 'instant', block: 'start' }));
+    const active = nav.locator('a[href="#acara"]');
+    await expect(active).toHaveAttribute('aria-current', 'location');
+    await expect(active.locator('.experience-nav-label')).toHaveCSS('opacity', '1');
+    await expect(nav.locator('a[aria-current="location"]')).toHaveCount(1);
+    await expect(nav.locator('a:not([aria-current="location"]) .experience-nav-label').first())
+      .toHaveCSS('opacity', '0');
+  }
+});
+
 test('admin data tema rejects a crossed-out price below displayed price', async ({ page }) => {
   const email = process.env.E2E_ADMIN_EMAIL;
   const password = process.env.E2E_ADMIN_PASSWORD;

@@ -74,13 +74,14 @@ export function ChapterNav({ items, ariaLabel }: { items: { href: string; label:
 
   return <nav ref={navRef} className="experience-nav" aria-label={ariaLabel}>
     {items.map(item => <a key={item.href} href={item.href}
+      aria-label={item.label} title={item.label}
       aria-current={active === item.href ? 'location' : undefined}
       onClick={(event) => {
         // A pointer tap must not leave a stuck focus highlight; keyboard focus remains visible.
         if (event.detail > 0) event.currentTarget.blur();
       }}>
       <SectionGlyph href={item.href} />
-      <span className="experience-nav-label">{item.label}</span>
+      <span className="experience-nav-label" aria-hidden="true">{item.label}</span>
     </a>)}
   </nav>;
 }
