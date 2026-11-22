@@ -3,6 +3,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 import './storefront.css';
 import '@/themes/invitation.css';
+import '@/themes/experience-base.css';
+import '@/themes/ornaments.css';
 
 export const metadata: Metadata = {
   title: 'Mumix Store · Undangan Pernikahan',

@@ -1,0 +1,19 @@
+
+.theme { --experience-width:56rem; --paper:#f9ede7; --surface:#fffaf2; --ink:#512336; --accent:#812941; --line:#d9b1aa; background:linear-gradient(110deg,#f9ede7,#f4e1e0);font-family:Georgia,serif; }
+.theme :global(.invitation-hero) { background:linear-gradient(#360e21b8,#3a1121d4),url('/storefront/velvet-rose.webp') center/cover; }
+.theme :global(.invitation-hero-copy) { background:#fff4e5; color:#512336; max-width:34rem;padding:clamp(2rem,7vw,5rem);border:10px double #b78074;box-shadow:0 25px 80px #240c16a3;transform:rotate(-1deg); }
+.theme :global(.waxSeal) { border-radius:50%;background:#8a2b45;color:#ffe9d7;width:4rem;height:4rem;display:grid;place-items:center;margin:-4.8rem auto 2rem;font-size:2rem;box-shadow:0 4px 8px #4b152655; }
+.theme :global(.experience-nav) a { font-style:italic; }
+.theme :global(.experience-welcome),.theme :global(.experience-tale),.theme :global(.experience-footer) { background:#fff8ef;max-width:45rem;box-shadow:0 8px 25px #682c3214;padding:clamp(2.5rem,8vw,5rem);transform:rotate(-.4deg); }
+.theme :global(.experience-welcome) { text-align:center; }
+.theme :global(.experience-tale) { margin-top:3rem; }
+.theme :global(.experience-tale) article { border-left:0;border-bottom:1px dashed #b78074; }
+.theme :global(.experience-couple) article:nth-child(2) { transform:rotate(2deg); }
+.theme :global(.experience-couple) article:first-child { transform:rotate(-2deg); }
+.theme :global(.experience-couple) img {border:12px solid white;border-bottom-width:35px;box-shadow:0 8px 18px #34121b48;border-radius:0;}
+.theme :global(.experience-gallery) {grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem; }
+.theme :global(.experience-gallery) figure {background:white;padding:.7rem .7rem 1.5rem;box-shadow:0 5px 15px #51233627;transform:rotate(-3deg);}
+.theme :global(.experience-gallery) figure:nth-child(2n) {transform:translateY(1.5rem) rotate(4deg);}
+.theme :global(.experience-gallery) img {border-radius:0;aspect-ratio:1;}
+.theme :global(.invitation-open-content:not([hidden])) {animation:velvetUnfold 1s ease-out both;}
+@keyframes velvetUnfold {from{opacity:0;transform:translateY(22px) rotate(.5deg)}to{opacity:1;transform:none}}
