@@ -31,11 +31,11 @@ export function IvoryStudio(props: InvitationProps) {
       </div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
-      {hasWelcome && <section className="invitation-section experience-welcome" id="salam"><Welcome {...props}/></section>}
-      {hasGallery && <section className="invitation-section experience-memories" id="galeri"><Gallery {...props}/></section>}<section className="invitation-section experience-people" id="mempelai"><Couple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><Events {...props}/></section>{hasStory && <section className="invitation-section experience-tale" id="kisah"><Story {...props}/></section>}{hasPrayer && <section className="invitation-section experience-prayer" id="doa"><Prayer {...props}/></section>}
-      <section className="invitation-section experience-guestbook" id="ucapan"><h2>{props.labels.responseHeading}</h2>{children}</section>
-      {hasGift && <section className="invitation-section experience-gift" id="hadiah"><Gift {...props}/></section>}
-      <footer className="invitation-section experience-footer"><Thanks {...props}/></footer>
+      {hasWelcome && <section className="invitation-section experience-welcome" id="salam"><IvoryAtmosphere chapter="salam" /><Welcome {...props}/></section>}
+      {hasGallery && <section className="invitation-section experience-memories" id="galeri"><IvoryAtmosphere chapter="galeri" /><Gallery {...props}/></section>}<section className="invitation-section experience-people" id="mempelai"><IvoryAtmosphere chapter="mempelai" /><Couple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><IvoryAtmosphere chapter="acara" /><Events {...props}/></section>{hasStory && <section className="invitation-section experience-tale" id="kisah"><IvoryAtmosphere chapter="kisah" /><Story {...props}/></section>}{hasPrayer && <section className="invitation-section experience-prayer" id="doa"><IvoryAtmosphere chapter="doa" /><Prayer {...props}/></section>}
+      <section className="invitation-section experience-guestbook" id="ucapan"><IvoryAtmosphere chapter="ucapan" /><h2>{props.labels.responseHeading}</h2>{children}</section>
+      {hasGift && <section className="invitation-section experience-gift" id="hadiah"><IvoryAtmosphere chapter="hadiah" /><Gift {...props}/></section>}
+      <footer className="invitation-section experience-footer"><IvoryAtmosphere chapter="penutup" /><Thanks {...props}/></footer>
     </InvitationOpening></ThemeMotion>
   </main>;
 }

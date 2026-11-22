@@ -158,7 +158,7 @@ test('six unique theme atmospheres animate independently and remain decorative o
     await expect(particles).toHaveCount(18);
     await expect(particles.first()).not.toHaveCSS('animation-name', 'none');
     await expect(particles.nth(12)).toHaveCSS('display', 'none');
-    const atmosphere = page.locator('.theme-atmosphere');
+    const atmosphere = page.locator('.invitation-hero > .theme-atmosphere');
     await expect(atmosphere).toHaveCount(1);
     await expect(atmosphere).toHaveAttribute('aria-hidden', 'true');
     await expect(atmosphere).toHaveCSS('pointer-events', 'none');
@@ -180,6 +180,49 @@ test('reduced motion turns off all new decorative motion without hiding content'
   await expect(page.locator('.invitation-hero-copy h1')).toBeVisible();
   await page.getByRole('button', { name: 'Buka Undangan' }).click();
   await expect(page.locator('#acara')).toBeVisible();
+});
+
+test('all populated invitation sections have independent looping motifs for every theme', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const theme of ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura']) {
+    await page.goto('/demo/' + theme);
+    await page.getByRole('button', { name: 'Buka Undangan' }).click();
+    const sections = page.locator('.invitation-open-content .invitation-section');
+    const overlays = page.locator('.invitation-open-content .theme-atmosphere--section');
+    const count = await sections.count();
+    expect(count).toBeGreaterThanOrEqual(4);
+    await expect(overlays).toHaveCount(count);
+    for (let index = 0; index < count; index++) {
+      const section = sections.nth(index);
+      const overlay = section.locator(':scope > .theme-atmosphere--section');
+      await expect(overlay).toHaveCount(1);
+      await expect(overlay).toHaveAttribute('aria-hidden', 'true');
+      await expect(overlay).toHaveCSS('pointer-events', 'none');
+      const chapter = (await section.getAttribute('id')) ?? 'penutup';
+      await expect(overlay).toHaveAttribute('data-chapter', chapter);
+      const motifs = overlay.locator('.theme-atmosphere-item');
+      await expect(motifs).toHaveCount(16);
+      await expect(motifs.first()).not.toHaveCSS('animation-name', 'none');
+      await expect(motifs.nth(9)).toHaveCSS('display', 'none');
+    }
+    await expect(page.locator('.experience-nav')).toBeVisible();
+  }
+});
+
+test('Ivory Studio closing heading and couple names align centrally on mobile and desktop', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/demo/ivory-studio');
+    await page.getByRole('button', { name: 'Buka Undangan' }).click();
+    const footer = page.locator('.experience-footer');
+    const heading = footer.locator(':scope > h2');
+    const couple = footer.locator(':scope > strong');
+    await expect(footer).toHaveCSS('display', 'flex');
+    await expect(heading).toHaveCSS('text-align', 'center');
+    await expect(couple).toHaveCSS('text-align', 'center');
+  }
 });
 
 test('floating invitation navbar tracks scrolled sections without a stale tap trail', async ({ page }) => {

@@ -132,6 +132,13 @@ describe('independent theme experiences', () => {
       expect(source).toContain("import './ambient-scene.css'");
       expect(source).toContain("from './ambient-scene'");
       expect(source).toContain('ambience={<');
+      expect(source).toContain('chapter="penutup"');
+      expect(ambienceSource).toContain('chapter?: string');
+      expect(ambienceSource).toContain('length: 16');
+      expect(ambienceCss).toContain('theme-atmosphere--section');
+      expect(ambienceCss).toContain('data-chapter');
+      expect(ambienceCss).toContain('@media (max-width:48rem)');
+      expect(ambienceCss).toContain('@media (prefers-reduced-motion:reduce)');
       expect(ambienceSource).toContain('aria-hidden="true"');
       expect(ambienceCss).toContain('.invitation.' + theme.id + ' .theme-atmosphere');
       expect(ambienceCss).toContain('animation:');
@@ -154,6 +161,11 @@ describe('independent theme experiences', () => {
       expect(html.split('<i></i>').length - 1).toBe(18);
       expect(html).toContain('class="theme-microfield" aria-hidden="true"');
       expect(html).toContain('class="theme-atmosphere" aria-hidden="true"');
+      const sectionCount = [...html.matchAll(/<(?:section|footer) +class="invitation-section[^"]*"[^>]*>/g)].length;
+      expect(sectionCount).toBeGreaterThanOrEqual(4);
+      expect(html.split('class="theme-atmosphere theme-atmosphere--section"').length - 1)
+        .toBe(sectionCount);
+      expect(html).toContain('data-chapter="penutup"');
       expect((html.match(/class="theme-atmosphere-item theme-atmosphere-item--/g) ?? []).length)
         .toBeGreaterThanOrEqual(30);
       expect(html).not.toContain('heroTagline');
