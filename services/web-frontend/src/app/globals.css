@@ -101,6 +101,17 @@ summary { color: var(--accent); cursor: pointer; }
   overflow-wrap: anywhere;
 }
 .records > li > p { flex-basis: 100%; }
+
+.wish-byline {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.wish-byline-time {
+  display: inline-block;
+  max-width: 100%;
+  font-size: .875em;
+}
 .records details { min-width: min(100%, 14rem); }
 .identifier { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
 .status { font-size: .8rem; font-weight: 700; letter-spacing: .035em; padding: .2rem .55rem; border: 1px solid var(--line); border-radius: .2rem; }
