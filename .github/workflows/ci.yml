@@ -1,0 +1,180 @@
+name: CI - full stack
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - 'infra/**'
+      - 'docker-compose.yml'
+      - 'tests/e2e/**'
+  push:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - 'infra/**'
+      - 'docker-compose.yml'
+      - 'tests/e2e/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  services:
+    name: Service - ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [auth-service, order-service, invitation-service, media-service, web-frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: services/${{ matrix.service }}/pnpm-lock.yaml
+      - name: Install dependencies (locked)
+        run: pnpm --dir services/${{ matrix.service }} install --frozen-lockfile --ignore-scripts
+      - name: Install native media test tools
+        if: matrix.service == 'media-service'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Typecheck
+        run: pnpm --dir services/${{ matrix.service }} typecheck
+      - name: Lint
+        run: pnpm --dir services/${{ matrix.service }} lint
+      - name: Unit and integration tests
+        run: pnpm --dir services/${{ matrix.service }} test
+      - name: Unused code and dependencies
+        run: pnpm --dir services/${{ matrix.service }} knip
+      - name: Production build
+        run: pnpm --dir services/${{ matrix.service }} build
+
+  infrastructure:
+    name: Infrastructure - validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check shell script syntax
+        run: bash -n infra/deploy/vps.sh
+      - name: Validate Docker Compose configuration
+        run: docker compose --env-file .env.example config --quiet
+
+  e2e:
+    name: Full stack - migrations and Playwright
+    needs: [services, infrastructure]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      CI: 'true'
+      COMPOSE_FILE: docker-compose.yml:ci.compose.override.yml
+      E2E_BASE_URL: http://127.0.0.1:3000
+      E2E_ADMIN_EMAIL: ci-admin@example.test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: tests/e2e/pnpm-lock.yaml
+      - name: Install Playwright dependencies
+        run: |
+          pnpm --dir tests/e2e install --frozen-lockfile --ignore-scripts
+          pnpm --dir tests/e2e exec playwright install --with-deps chromium
+      - name: Create isolated CI configuration
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import secrets
+
+          source = Path('.env.example').read_text()
+          source = source.replace(
+              'ORDER_STATUS_SYNC_TOKEN=replace-with-random-url-safe-sync-token',
+              'ORDER_STATUS_SYNC_TOKEN=' + secrets.token_urlsafe(32),
+          ).replace(
+              'MEDIA_DELIVERY_TOKEN=replace-with-random-url-safe-media-delivery-token',
+              'MEDIA_DELIVERY_TOKEN=' + secrets.token_urlsafe(32),
+          )
+          config = Path('.env')
+          config.write_text(source)
+          config.chmod(0o600)
+          PY
+          cat > ci.compose.override.yml <<'YAML'
+          services:
+            web-frontend:
+              ports:
+                - '127.0.0.1:3000:3000'
+          YAML
+          echo "ADMIN_EMAIL=$E2E_ADMIN_EMAIL" >> "$GITHUB_ENV"
+          admin_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          echo "::add-mask::$admin_password"
+          echo "ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
+          echo "E2E_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
+          docker network create proxy
+          docker compose config --quiet
+      - name: Build all production containers
+        run: docker compose build
+      - name: Build all database migration containers
+        run: |
+          for service in auth order invitation media; do
+            docker build -f infra/deploy/migrate.Dockerfile \
+              -t "wedding-ci-migrate-$service" "services/$service-service"
+          done
+      - name: Start databases, Redis and MinIO
+        run: docker compose up -d --wait --no-build auth-db order-db invitation-db media-db redis minio
+      - name: Apply all PostgreSQL migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          for service in auth order invitation media; do
+            database_url="$(docker compose config --format json | python3 -c \
+              'import json,sys; print(json.load(sys.stdin)["services"][sys.argv[1]]["environment"]["DATABASE_URL"])' \
+              "$service-service")"
+            docker run --rm --network wedding-internal \
+              -e DATABASE_URL="$database_url" "wedding-ci-migrate-$service"
+          done
+      - name: Seed isolated CI admin
+        run: |
+          docker compose run --rm --no-deps -T \
+            -e ADMIN_EMAIL -e ADMIN_PASSWORD \
+            auth-service node dist/create-admin.js
+      - name: Start and health-check full stack
+        run: |
+          docker compose up -d --wait --no-build
+          curl --fail --silent --show-error --retry 15 --retry-connrefused \
+            --retry-delay 2 http://127.0.0.1:3000/health
+          curl --fail --silent --show-error http://127.0.0.1:3000/collections > /dev/null
+      - name: Run browser end-to-end suite
+        run: pnpm --dir tests/e2e test
+      - name: Upload Playwright diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-diagnostics
+          path: |
+            tests/e2e/test-results/
+            tests/e2e/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Show container diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps || true
+          docker compose logs --no-color --tail=100 || true
+      - name: Stop isolated CI containers
+        if: always()
+        run: docker compose down --remove-orphans || true
