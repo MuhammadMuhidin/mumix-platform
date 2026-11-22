@@ -6,7 +6,7 @@ import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout
 import { call, optional } from '@/lib/backend';
 import { customer, invitationSummary, monitoring, order } from '@/lib/contracts';
 import { requireSession } from '@/lib/session';
-import { getTheme, themeCatalog } from '@/themes';
+import { loadThemeCatalog } from '@/themes/presentation';
 import { assignTheme, changeAccount, createCustomer, expireInvitation, resetPassword } from './actions';
 
 function VersionFields({ id, version }: { id: string; version: number }) {
@@ -18,11 +18,14 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
   const { panel } = await searchParams;
   const current = panel === 'pelanggan' || panel === 'tema' || panel === 'undangan' ? panel : undefined;
   const titles = { pelanggan: 'Data Pelanggan', tema: 'Penetapan Tema', undangan: 'Pantau Undangan' };
-  const [customers, pending, overview] = await Promise.all([
+  const [customers, pending, overview, themes] = await Promise.all([
     call('auth', '/users', z.array(customer), session),
     call('order', '/admin/orders/pending', z.array(order), session),
     call('order', '/admin/monitoring', monitoring, session),
+    loadThemeCatalog(),
   ]);
+
+  const themeNames = new Map(themes.map(theme => [theme.id, theme.name]));
 
   // Read invitation state directly so an in-flight order synchronization cannot expose assignment actions.
   const liveCandidates = overview.activeOrders.filter((item) => item.status === 'LIVE');
@@ -46,7 +49,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
       {visiblePending.length === 0 ? <p>Tidak ada assignment menunggu.</p> : (
         <ul className="records">
           {visiblePending.map(({ id, themeId, customerId }) => (
-            <li key={id}><strong>{getTheme(themeId)?.name ?? themeId}</strong>
+            <li key={id}><strong>{themeNames.get(themeId) ?? themeId}</strong>
               <span>{emails.get(customerId) ?? customerId}</span><InvitationStatus status="ASSIGNED" />
               <span className="identifier">{id}</span></li>
           ))}
@@ -139,7 +142,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
                 <label className="field-label" htmlFor="assignment-theme">Tema</label>
                 <select className="field-control" id="assignment-theme" name="themeId" required defaultValue="">
                   <option value="" disabled>Pilih tema</option>
-                  {themeCatalog.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
+                  {themes.map(({ id, name }) => <option value={id} key={id}>{name}</option>)}
                 </select>
               </ActionForm>
             )}
@@ -159,7 +162,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
                   const detail = invitations.get(id);
                   return (
                     <li key={id}>
-                      <div>{item && <strong>{getTheme(item.themeId)?.name ?? item.themeId} · {emails.get(item.customerId)}</strong>}
+                      <div>{item && <strong>{themeNames.get(item.themeId) ?? item.themeId} · {emails.get(item.customerId)}</strong>}
                         <p className="identifier">{id}</p></div>
                       <InvitationStatus status={status} />
                       {detail?.status === 'LIVE' && <>

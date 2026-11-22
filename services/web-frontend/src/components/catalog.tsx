@@ -4,13 +4,13 @@ import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import Link from 'next/link';
 import { flushSync } from 'react-dom';
 import { useCart } from '@/lib/cart-store';
-import { themeCatalog } from '@/themes/catalog';
+import type { ThemeListing } from '@/themes/presentation';
 
-const categories = ['Semua', ...new Set(themeCatalog.map(({ category }) => category))];
 const formatPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 
-export function Catalog() {
-  const { selection, add } = useCart();
+export function Catalog({ themes }: { themes: ThemeListing[] }) {
+  const categories = ['Semua', ...new Set(themes.map(({ category }) => category))];
+  const { selection, add } = useCart(themes);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('Semua');
   const categoryList = useRef<HTMLDivElement>(null);
@@ -101,7 +101,7 @@ export function Catalog() {
   }
 
   const search = query.trim().toLocaleLowerCase('id');
-  const matches = themeCatalog.filter((theme) =>
+  const matches = themes.filter((theme) =>
     [theme.name, theme.code, theme.category, theme.description].some((value) => value.toLocaleLowerCase('id').includes(search)));
   const visible = category === 'Semua' ? matches : matches.filter((theme) => theme.category === category);
 
@@ -135,7 +135,7 @@ export function Catalog() {
           {visible.length ? `${visible.length} desain ditemukan` : 'Tidak ada desain yang cocok.'}
         </p>
         <div ref={gridRef} className="mumix-catalog-grid">
-          {visible.map(({ id, name, code, category, description, originalPrice, price }, index) => {
+          {visible.map(({ id, name, code, category, description, originalPrice, price, previewBride, previewGroom, previewEventsLabel, previewGalleryLabel }, index) => {
             const selected = selection.some((theme) => theme.id === id);
             return (
               <article className="mumix-theme-card" key={id}
@@ -143,7 +143,7 @@ export function Catalog() {
                 <div className={`mumix-catalog-art mumix-art--${id}`} aria-hidden="true">
                   <span className="mumix-art-category">{category}</span>
                   <span className="mumix-art-screens">
-                    <span>Acara</span><span>Laras<br />&amp; Bima</span><span>Galeri</span>
+                    <span>{previewEventsLabel}</span><span>{previewBride}<br />&amp; {previewGroom}</span><span>{previewGalleryLabel}</span>
                   </span>
                 </div>
                 <div className="mumix-card-details">

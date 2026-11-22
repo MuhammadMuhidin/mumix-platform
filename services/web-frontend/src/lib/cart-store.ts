@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
-import { themeCatalog, type CatalogTheme } from '@/themes/catalog';
+import type { ThemeListing } from '@/themes/presentation';
 
 const storageKey = 'temu-janji-cart';
 const changeEvent = 'temu-janji-cart-change';
@@ -26,7 +26,7 @@ function snapshot() {
   }
 }
 
-export function useCart() {
+export function useCart(catalog: ThemeListing[]) {
   const stored = useSyncExternalStore(subscribe, snapshot, () => '[]');
   let ids: string[] = [];
   try {
@@ -35,9 +35,10 @@ export function useCart() {
   } catch {
     // A malformed browser cache is treated as an empty cart.
   }
-  const selection = themeCatalog.filter(({ id }) => ids.includes(id));
+  const selection = catalog.filter(({ id }) => ids.includes(id));
 
-  function add(id: CatalogTheme['id']) {
+  function add(id: string) {
+    if (!catalog.some(theme => theme.id === id)) return;
     const active = selection.map((item) => item.id);
     if (active.includes(id)) return;
     fallback = JSON.stringify([...active, id]);
@@ -49,7 +50,7 @@ export function useCart() {
     dispatchEvent(new Event(changeEvent));
   }
 
-  function remove(id: CatalogTheme['id']) {
+  function remove(id: string) {
     const active = selection.map((item) => item.id);
     fallback = JSON.stringify(active.filter((item) => item !== id));
     try {

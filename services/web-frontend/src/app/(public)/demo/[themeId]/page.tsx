@@ -23,7 +23,7 @@ export default async function ThemeDemo({ params }: { params: Promise<{ themeId:
     <>
       <nav className="navigation mumix-navigation" aria-label={labels.demoTitle}>
         <Link href="/collections">← {labels.demoBack}</Link>
-        <span>{labels.demoTitle} {theme.name}</span>
+        <span>{labels.demoTitle} {presentation.theme.name}</span>
       </nav>
       {await renderTheme(themeId, {
         content: content.data, labels, slug: '', guestName: labels.guestDefaultName,

@@ -9,6 +9,7 @@ import { id } from '@/lib/contracts';
 import { listOrders, loadAssets, loadInvitation, loadResponseCounts, loadResponses } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
+import { loadThemeCatalog } from '@/themes/presentation';
 import { draftContent } from '@/themes/contract';
 import { saveInvitation } from './actions';
 
@@ -17,7 +18,8 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   const [{ orderId }, query] = await Promise.all([params, searchParams]);
   if (!id.safeParse(orderId).success) notFound();
 
-  const order = (await listOrders(session)).find(({ id }) => id === orderId);
+  const [orders, themes] = await Promise.all([listOrders(session), loadThemeCatalog()]);
+  const order = orders.find(({ id }) => id === orderId);
   if (!order) notFound();
   const invitation = await loadInvitation(orderId, session);
   const status = invitation && invitation.status !== 'ASSIGNED' ? invitation.status : order.status;
@@ -42,6 +44,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   const couple = [groom, bride].filter((name): name is string => typeof name === 'string' && !!name.trim())
     .map((name) => name.trim()).join(' & ') || 'Belum tercatat';
   const theme = getTheme(order.themeId);
+  const themeName = themes.find(item => item.id === order.themeId)?.name ?? order.themeId;
   const content = draftContent.safeParse(invitation?.content);
   const saveMessage = query.tersimpan === '1' ? 'Undangan tersimpan.'
     : query.tersimpan === 'live' && status === 'LIVE' ? 'Undangan sudah LIVE.' : undefined;
@@ -57,13 +60,13 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
             Buka Live <span aria-hidden="true">↗</span>
           </a>}
         </div>
-        <div className="section-heading"><h1>{theme?.name ?? order.themeId}</h1><InvitationStatus status={status} /></div>
+        <div className="section-heading"><h1>{themeName}</h1><InvitationStatus status={status} /></div>
       </header>
       {saveMessage && <InvitationSaveToast key={`${invitation?.version}-${query.tersimpan}`} message={saveMessage} />}
       {archived ? (
         <ArchivedOrderHistory
           orderId={orderId}
-          themeName={theme?.name ?? order.themeId}
+          themeName={themeName}
           couple={couple}
           publishedAt={invitation?.publishedAt ?? null}
           expiredAt={invitation?.expiredAt ?? null}
