@@ -16,37 +16,55 @@ export function Catalog() {
   const categoryList = useRef<HTMLDivElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const transitionSequence = useRef(0);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const gridAnimation = useRef<Animation | null>(null);
+  const displayedCategory = useRef('Semua');
   const [toast, setToast] = useState<{ themeName: string }>();
 
   function chooseCategory(next: string) {
-    if (next === category) return;
-    // Swipe forward/backward uses one gentle slide + crossfade of the whole grid.
-    // In older browsers, or with reduced motion, filtering remains instant.
-    const transitionDocument = document as Document & {
-      startViewTransition?: (update: () => void) => { finished: Promise<void> };
-    };
-    const start = transitionDocument.startViewTransition;
-    if (typeof start !== 'function' ||
+    const previous = displayedCategory.current;
+    if (next === previous) return;
+
+    // Animate only the catalog grid, never the document or sticky navigation.
+    // Short exit/entry phases preserve swipe direction without root snapshots.
+    const sequence = ++transitionSequence.current;
+    gridAnimation.current?.cancel();
+    gridAnimation.current = null;
+    const grid = gridRef.current;
+    if (!grid || typeof grid.animate !== 'function' ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      displayedCategory.current = next;
       setCategory(next);
       return;
     }
 
-    const sequence = ++transitionSequence.current;
-    const root = document.documentElement;
-    root.dataset.mumixCatalogDirection =
-      categories.indexOf(next) > categories.indexOf(category) ? 'next' : 'previous';
-    const cleanup = () => {
-      if (transitionSequence.current === sequence) delete root.dataset.mumixCatalogDirection;
-    };
-    try {
-      const transition = start.call(document, () => flushSync(() => setCategory(next)));
-      void transition.finished.then(cleanup, cleanup);
-    } catch {
-      cleanup();
-      setCategory(next);
-    }
+    const direction = categories.indexOf(next) > categories.indexOf(previous) ? 1 : -1;
+    const exit = grid.animate([
+      { opacity: 1, transform: 'translateX(0)' },
+      { opacity: 0, transform: `translateX(${direction * -16}px)` },
+    ], { duration: 110, easing: 'ease-in', fill: 'forwards' });
+    gridAnimation.current = exit;
+
+    void exit.finished.then(() => {
+      if (sequence !== transitionSequence.current) return;
+      displayedCategory.current = next;
+      flushSync(() => setCategory(next));
+      exit.cancel();
+      const enter = grid.animate([
+        { opacity: 0, transform: `translateX(${direction * 24}px)` },
+        { opacity: 1, transform: 'translateX(0)' },
+      ], { duration: 150, easing: 'ease-out' });
+      gridAnimation.current = enter;
+      void enter.finished.then(() => {
+        if (sequence === transitionSequence.current) gridAnimation.current = null;
+      }, () => {});
+    }, () => {});
   }
+
+  useEffect(() => () => {
+    transitionSequence.current += 1;
+    gridAnimation.current?.cancel();
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -112,7 +130,7 @@ export function Catalog() {
         <p className={visible.length ? 'mumix-sr-only' : undefined} role="status">
           {visible.length ? `${visible.length} desain ditemukan` : 'Tidak ada desain yang cocok.'}
         </p>
-        <div className="mumix-catalog-grid">
+        <div ref={gridRef} className="mumix-catalog-grid">
           {visible.map(({ id, name, code, category, description, originalPrice, price }, index) => {
             const selected = selection.some((theme) => theme.id === id);
             return (

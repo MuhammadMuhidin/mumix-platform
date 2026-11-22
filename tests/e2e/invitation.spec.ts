@@ -146,7 +146,7 @@ test('mobile bottom nav stays above swiping collections and remains tappable', a
 
   const bottom = page.getByRole('navigation', { name: 'Navigasi bawah' });
   await expect(bottom).toHaveCSS('z-index', '50');
-  await expect(bottom).toHaveCSS('view-transition-name', 'mumix-bottom-navigation');
+  await expect(bottom).toHaveCSS('view-transition-name', 'none');
 
   await page.locator('.mumix-catalog-grid').evaluate((node) => {
     const begin = new Event('touchstart', { bubbles: true });
@@ -174,7 +174,7 @@ test('initial mobile collection swipe keeps logo and cart header stable', async 
   const header = page.locator('.mumix-store-navigation');
   const brand = header.getByRole('link', { name: 'Mumix Store' });
   const cart = header.getByRole('link', { name: 'Keranjang', exact: true });
-  await expect(header).toHaveCSS('view-transition-name', 'mumix-top-navigation');
+  await expect(header).toHaveCSS('view-transition-name', 'none');
   await expect(brand).toBeVisible();
   await expect(cart).toBeVisible();
 
@@ -182,8 +182,18 @@ test('initial mobile collection swipe keeps logo and cart header stable', async 
   const beforeBrand = await brand.boundingBox();
   const beforeCart = await cart.boundingBox();
 
-  // The first swipe is the regression case: no previous category transition.
-  await page.locator('.mumix-catalog-grid').evaluate((node) => {
+  // Check every animation frame: comparing only before/after misses a transient jump.
+  const movement = await page.locator('.mumix-catalog-grid').evaluate(async (node) => {
+    const header = document.querySelector<HTMLElement>('.mumix-store-navigation');
+    const brand = header?.querySelector<HTMLElement>('.mumix-brand');
+    const cart = header?.querySelector<HTMLElement>('.mumix-mobile-header');
+    if (!header || !brand || !cart) throw new Error('Mobile navigation not found');
+    const start = {
+      header: header.getBoundingClientRect().top,
+      brand: brand.getBoundingClientRect().top,
+      cart: cart.getBoundingClientRect().top,
+    };
+    const max = { header: 0, brand: 0, cart: 0 };
     const begin = new Event('touchstart', { bubbles: true });
     Object.defineProperty(begin, 'touches', {
       value: [{ clientX: 300, clientY: 250 }],
@@ -195,14 +205,24 @@ test('initial mobile collection swipe keeps logo and cart header stable', async 
     });
     Object.defineProperty(end, 'touches', { value: [] });
     node.dispatchEvent(end);
+    for (let frame = 0; frame < 24; frame++) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      max.header = Math.max(max.header, Math.abs(header.getBoundingClientRect().top - start.header));
+      max.brand = Math.max(max.brand, Math.abs(brand.getBoundingClientRect().top - start.brand));
+      max.cart = Math.max(max.cart, Math.abs(cart.getBoundingClientRect().top - start.cart));
+    }
+    return max;
   });
+  expect(movement.header).toBeLessThan(1);
+  expect(movement.brand).toBeLessThan(1);
+  expect(movement.cart).toBeLessThan(1);
 
   await expect(page.getByRole('button', { name: 'Floral 2' })).toHaveAttribute('aria-pressed', 'true');
   await expect(brand).toBeVisible();
   await expect(cart).toBeVisible();
-  await expect.poll(() => page.evaluate(
-    () => document.documentElement.dataset.mumixCatalogDirection ?? '',
-  )).toBe('');
+  await expect.poll(() => page.locator('.mumix-catalog-grid').evaluate(
+    (grid) => grid.getAnimations({ subtree: false }).length,
+  )).toBe(0);
 
   const after = await header.boundingBox();
   const afterBrand = await brand.boundingBox();
