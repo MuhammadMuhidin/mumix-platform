@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { logout } from '@/lib/auth-actions';
 import { StoreNavigation } from './store-navigation';
+import { storefrontFontClasses } from '@/lib/storefront-fonts';
 import type { ThemeListing } from '@/themes/presentation';
 
 export function Navigation({ area, current, themes }: {
@@ -9,7 +10,7 @@ export function Navigation({ area, current, themes }: {
   themes?: ThemeListing[];
 }) {
   return (
-    <header className={`navigation mumix-navigation${area ? '' : ' mumix-store-navigation'}`}>
+    <header className={`navigation mumix-navigation${area ? '' : ' mumix-store-navigation ' + storefrontFontClasses}`}>
       <Link className="brand mumix-brand" href="/">
         <svg viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
           <rect x="1.5" y="2" width="29" height="20" rx="2" />

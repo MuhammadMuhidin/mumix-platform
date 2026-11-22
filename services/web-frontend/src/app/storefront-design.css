@@ -1,0 +1,57 @@
+/* Storefront-only design tokens. Invitation renderers remain independent. */
+.mumix-page,
+.mumix-store-navigation {
+  --mumix-display: var(--font-mumix-display, Georgia), Georgia, serif;
+  --mumix-body: var(--font-mumix-body, Arial), Arial, sans-serif;
+  --mumix-gold: #b58a62;
+  --mumix-radius: 1rem;
+  --mumix-section-space: clamp(3.5rem, 7vw, 7rem);
+  --mumix-content-width: 74rem;
+  --mumix-shadow: 0 20px 65px #12333a14;
+  font-family: var(--mumix-body);
+}
+
+.mumix-page :is(h1, h2, h3),
+.mumix-store-navigation .mumix-brand {
+  font-family: var(--mumix-display);
+  font-weight: 500;
+  text-wrap: balance;
+}
+.mumix-page :is(h1, h2, h3) { letter-spacing: -.035em; }
+.mumix-page h2 { font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.13; }
+.mumix-page h3 { font-size: clamp(1.3rem, 2.3vw, 1.7rem); line-height: 1.22; }
+.mumix-page p { line-height: 1.65; }
+.mumix-page .shell {
+  width: min(var(--mumix-content-width), calc(100% - clamp(2rem, 5vw, 4rem)));
+}
+.mumix-page a:focus-visible,
+.mumix-store-navigation a:focus-visible,
+.mumix-page summary:focus-visible {
+  outline: 3px solid var(--mumix-gold);
+  outline-offset: 4px;
+}
+.mumix-page a.button {
+  min-height: 3rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .7rem;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.mumix-store-navigation .mumix-brand { letter-spacing: -.035em; }
+.mumix-store-navigation .mumix-nav-desktop a {
+  padding-block: .55rem;
+  font-size: .94rem;
+  transition: color 220ms ease;
+}
+.mumix-store-navigation .mumix-nav-desktop a:hover { color: #075851; }
+@media (max-width:44rem) {
+  .mumix-page h2 { font-size: clamp(1.875rem, 8vw, 2.35rem); }
+  .mumix-page a.button { min-height: 3rem; font-size: .95rem; }
+  .mumix-store-navigation .mumix-brand { font-size: 1.16rem; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .mumix-store-navigation .mumix-nav-desktop a { transition: none; }
+}
