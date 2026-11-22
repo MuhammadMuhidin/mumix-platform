@@ -1,26 +1,10 @@
 import { notFound } from 'next/navigation';
-import { ActionForm } from '@/components/action-form';
+import { InvitationGuestbook } from '@/components/invitation-guestbook';
 import { BackendError, call } from '@/lib/backend';
 import { guestbook, slugSyntax } from '@/lib/contracts';
 import { personalize, readPublicInvitation } from '@/lib/public-invitation';
 import { getTheme } from '@/themes';
 import { sendRsvp, sendWish } from './actions';
-
-const wishDate = new Intl.DateTimeFormat('id-ID', {
-  timeZone: 'Asia/Jakarta', day: 'numeric', month: 'long', year: 'numeric',
-});
-const wishTime = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-
-function GuestFields({ name }: { name: string }) {
-  return (
-    <>
-      <label>Nama tamu<input name="name" defaultValue={name === 'Tamu Undangan' ? '' : name} required maxLength={60} /></label>
-      <div hidden><label>Situs web<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
-    </>
-  );
-}
 
 export default async function LiveInvitation({ params, searchParams }: PageProps<'/[slug]'>) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
@@ -46,47 +30,9 @@ export default async function LiveInvitation({ params, searchParams }: PageProps
   const pageHref = (page: number) => `?${new URLSearchParams({ to: guestName, halaman: String(page) })}#ucapan`;
   return theme.render({
     content: content.data, slug, guestName, initiallyOpen: typeof query.halaman === 'string',
-    children: (
-      <>
-        <div className="grid">
-          <section className="panel">
-            <h2>Tulis Ucapan</h2>
-            <ActionForm action={sendWish.bind(null, slug)} label="Kirim Ucapan">
-              <GuestFields name={guestName} />
-              <label>Ucapan<textarea name="message" required maxLength={500} /></label>
-            </ActionForm>
-          </section>
-          <section className="panel">
-            <h2>Konfirmasi Kehadiran</h2>
-            <ActionForm action={sendRsvp.bind(null, slug)} label="Kirim RSVP">
-              <GuestFields name={guestName} />
-              <label>Kehadiran<select name="attendance"><option value="HADIR">Hadir</option><option value="TIDAK_HADIR">Tidak Hadir</option></select></label>
-              <label>Jumlah tamu jika hadir<input name="guestCount" type="number" min={1} max={10} defaultValue={1} /></label>
-            </ActionForm>
-          </section>
-        </div>
-        <h2 id="ucapan">Ucapan Tamu</h2>
-        {wishes.length === 0 ? <p>Belum ada ucapan di halaman ini.</p> : (
-          <ul className="records records--wishes" role="list" aria-label="Ucapan tamu" tabIndex={0}>
-            {wishes.map(({ id, name, message, createdAt }) => {
-              const sentAt = new Date(createdAt);
-              return (
-                <li key={id}>
-                  <div className="wish-byline">
-                    <strong>{name}</strong>{' '}
-                    <span className="wish-byline-time">{'-\u00a0'}<time dateTime={createdAt}>{wishDate.format(sentAt)} · {wishTime.format(sentAt)} WIB</time></span>
-                  </div>
-                  <p>{message}</p>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <div className="actions">
-          {offset > 0 && <a href={pageHref(offset / pageSize - 1)}>Sebelumnya</a>}
-          {wishes.length === pageSize && <a href={pageHref(offset / pageSize + 1)}>Berikutnya</a>}
-        </div>
-      </>
-    ),
+    children: <InvitationGuestbook guestName={guestName} wishes={wishes}
+      wishAction={sendWish.bind(null, slug)} rsvpAction={sendRsvp.bind(null, slug)}
+      previousHref={offset > 0 ? pageHref(offset / pageSize - 1) : undefined}
+      nextHref={wishes.length === pageSize ? pageHref(offset / pageSize + 1) : undefined} />,
   });
 }
