@@ -22,7 +22,7 @@ export interface MediaAccess {
 }
 
 export function createOrderGuard(baseUrl: string) {
-  return async ({ orderId, expectedVersion, authorization, requestId }: MediaAccess) => {
+  return async ({ orderId, expectedVersion, authorization, requestId }: MediaAccess, { replacing = false } = {}) => {
     const unavailable = new ApiError(503, 'ORDER_UNAVAILABLE', 'Order service is unavailable');
     const response = await fetch(new URL('/orders', baseUrl), {
       headers: { authorization, 'x-request-id': requestId },
@@ -41,7 +41,7 @@ export function createOrderGuard(baseUrl: string) {
     const order = parsed.data.data.find(({ id }) => id === orderId);
     if (!order) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order was not found');
     if (order.status === 'EXPIRED') throw new ApiError(410, 'ORDER_EXPIRED', 'Order has expired');
-    if (order.status !== 'ASSIGNED' || order.version !== expectedVersion) {
+    if ((replacing && order.status !== 'ASSIGNED') || order.version !== expectedVersion) {
       throw new ApiError(409, 'ORDER_CONFLICT', 'Order is locked or its version has changed');
     }
   };

@@ -43,9 +43,7 @@ export async function saveInvitation(orderId: string, _state: FormState, data: F
     const address = slug.safeParse(status === 'LIVE' ? current?.slug : data.get('slug'));
     if (!address.success) return { error: 'Gunakan alamat unik berisi 3–60 huruf kecil, angka, atau tanda hubung.' };
     const second = event(data, 'second');
-    const media = status === 'ASSIGNED'
-      ? (await loadAssets(order, session)).map(({ id, kind }) => ({ id, kind }))
-      : (draftContent.safeParse(current?.content).data?.media ?? []);
+    const media = (await loadAssets(order, session)).map(({ id, kind }) => ({ id, kind }));
     const portrait = (field: string) => media.find(({ id, kind }) => kind === 'PHOTO' && id === data.get(field))?.id;
     const rawContent = {
       bride: data.get('bride'), groom: data.get('groom'), story: data.get('story'),

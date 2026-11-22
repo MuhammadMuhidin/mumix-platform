@@ -35,7 +35,7 @@ export function Invitation({ content, slug, guestName, children, variant, initia
         {firstEvent?.date && (
           <p className="invitation-section invitation-intro">{dateFormat.format(new Date(`${firstEvent.date}T12:00:00+07:00`))}</p>
         )}
-        <section className="invitation-section">
+        <section className="invitation-section invitation-intro">
           <h2>Doa Pernikahan</h2>
           <p className="invitation-message">{content.prayer || 'Semoga pernikahan kami dilimpahi kasih, kebahagiaan, dan kebaikan dalam setiap langkah bersama.'}</p>
         </section>

@@ -155,7 +155,10 @@ it('rejects oversized files, unauthorized requests, and invalid order states', a
   expect((await reserve({}, `/orders/${foreignOrderId}/media`)).statusCode).toBe(404);
   expect((await reserve({ expectedVersion: 2 })).statusCode).toBe(409);
   orderStatus = 'LIVE';
-  expect((await reserve()).statusCode).toBe(409);
+  expect((await reserve()).statusCode).toBe(201);
+  const liveReplacement = await reserve({ replacesId: foreignOrderId });
+  expect(liveReplacement.statusCode).toBe(409);
+  expect(liveReplacement.json()).toMatchObject({ error: { code: 'ORDER_CONFLICT' } });
   orderStatus = 'EXPIRED';
   expect((await reserve()).statusCode).toBe(410);
 });
