@@ -3,13 +3,21 @@ import type { ReactNode } from 'react';
 import { Navigation } from './navigation';
 
 const adminLinks = [
-  { href: '#pelanggan', label: 'Pelanggan' },
-  { href: '#penetapan-tema', label: 'Penetapan tema' },
-  { href: '#pantau-undangan', label: 'Pantau undangan' },
+  { href: '/admin', label: 'Dashboard' },
+  { href: '/admin?panel=pelanggan', label: 'Data Pelanggan' },
+  { href: '/admin?panel=tema', label: 'Penetapan Tema' },
+  { href: '/admin?panel=undangan', label: 'Pantau Undangan' },
 ];
-const customerLinks = [{ href: '/dashboard', label: 'Pesanan Saya' }];
+const customerLinks = [
+  { href: '/dashboard', label: 'Pesanan Saya' },
+  { href: '/dashboard?panel=riwayat', label: 'Riwayat Pesanan' },
+];
 
-export function DashboardLayout({ area, children }: { area: 'admin' | 'customer'; children: ReactNode }) {
+export function DashboardLayout({ area, current, children }: {
+  area: 'admin' | 'customer';
+  current?: string;
+  children: ReactNode;
+}) {
   return (
     <>
       <Navigation area={area} />
@@ -17,7 +25,7 @@ export function DashboardLayout({ area, children }: { area: 'admin' | 'customer'
         <aside className="mumix-sidebar">
           <nav aria-label={area === 'admin' ? 'Bagian dashboard admin' : 'Bagian dashboard pelanggan'}>
             {(area === 'admin' ? adminLinks : customerLinks).map(({ href, label }) =>
-              <Link key={href} href={href}>{label}</Link>)}
+              <Link key={href} href={href} aria-current={current === href ? 'page' : undefined}>{label}</Link>)}
           </nav>
         </aside>
         <main className="mumix-dashboard-main">{children}</main>

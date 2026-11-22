@@ -7,7 +7,7 @@ import { type createInvitationsRepo, requireLive } from './invitations.repo';
 import type { createOrderSync } from './order-sync';
 
 const reservedSlugs = new Set([
-  'admin', 'login', 'register', 'dashboard', 'cart', 'checkout', 'template', 'demo', 'api', 'assets',
+  'admin', 'login', 'register', 'dashboard', 'cart', 'checkout', 'template', 'collections', 'demo', 'api', 'assets',
   'static', '_next', 'health', 'expired', '404', '500', 'robots.txt', 'sitemap.xml',
 ]);
 const validSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

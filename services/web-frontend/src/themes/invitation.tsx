@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { CatalogTheme } from './catalog';
 import type { ThemeContent } from './contract';
 
 export interface InvitationProps {
@@ -11,16 +12,18 @@ export interface InvitationProps {
 const dateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' });
 
 export function Invitation({ content, slug, guestName, children, variant }: InvitationProps & {
-  variant: 'botanical' | 'nocturne';
+  variant: CatalogTheme['id'];
 }) {
   return (
     <main className={`invitation ${variant}`}>
       <header className="invitation-hero">
-        <p className="eyebrow">Undangan Pernikahan</p>
-        <h1>{content.bride} <span>&amp;</span> {content.groom}</h1>
-        <p>Kepada Yth.</p>
-        <p className="recipient">{guestName}</p>
-        <a className="button" href="#acara">Lihat Acara</a>
+        <div className="invitation-hero-copy">
+          <p className="eyebrow">Undangan Pernikahan</p>
+          <h1>{content.bride} <span>&amp;</span> {content.groom}</h1>
+          <p>Kepada Yth.</p>
+          <p className="recipient">{guestName}</p>
+          <a className="button" href="#acara">Lihat Acara</a>
+        </div>
       </header>
       <section className="invitation-section" id="acara">
         <h2>Acara Pernikahan</h2>
