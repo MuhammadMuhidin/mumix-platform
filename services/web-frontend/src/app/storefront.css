@@ -535,3 +535,25 @@ body:has(.mumix-page) { background: #fbf7f0; }
 }
 .mumix-summary-links a:hover { border-color: var(--accent); background: #e3f0e9; }
 .mumix-order-list { margin-top: 1.25rem; }
+
+.mumix-detail-header { display: grid; gap: .85rem; margin-block-end: 1.5rem; }
+.mumix-detail-header .section-heading { margin: 0; }
+.mumix-detail-actions { justify-content: space-between; gap: .6rem; }
+.mumix-detail-back { background: transparent; color: var(--accent); }
+.mumix-detail-actions .button { white-space: normal; }
+.mumix-save-toast {
+  position: fixed;
+  z-index: 10;
+  inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)) auto;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  max-width: calc(100% - 2rem);
+  padding: .55rem .75rem;
+  border: 1px solid #bfd3ba;
+  border-radius: .75rem;
+  background: #f7fbf2;
+  color: #17453c;
+  box-shadow: 0 .5rem 1.5rem #12333a24;
+}
+.mumix-save-toast p { margin: 0; }
