@@ -1,0 +1,17 @@
+
+.theme {--experience-width:66rem;--paper:#eaf5ff;--surface:#fffefa;--ink:#205172;--accent:#246c91;--line:#a6cadb;background:linear-gradient(#e5f5ff,#f9f8ef);font-family:Trebuchet MS,Arial,sans-serif;}
+.theme :global(.invitation-hero) {background:linear-gradient(#d7f2ff62,#ddf3ff9c),url('/storefront/azura.webp') center/cover;}
+.theme :global(.invitation-hero-copy) {max-width:37rem;padding:clamp(2rem,6vw,5rem);border-radius:48% 48% 3px 3px / 24% 24% 3px 3px;background:#fffdf0e8;border:2px solid #6aa0b9;box-shadow:0 12px 40px #13567d33;}
+.theme :global(.postmark) {border:2px dashed #4684a1;border-radius:50%;width:8rem;height:8rem;display:grid;place-items:center;margin:0 auto 1.5rem;font-size:.65rem;letter-spacing:.12em;transform:rotate(-12deg);}
+.theme :global(.experience-nav) {background:#fffdf0b8;border-radius:6rem;position:sticky;top:.5rem;z-index:5;padding:.5rem;box-shadow:0 3px 15px #22556b16;}
+.theme :global(.experience-welcome),.theme :global(.experience-footer) {text-align:center;max-width:50rem;}
+.theme :global(.experience-couple) img {border-radius:10rem 10rem 1rem 1rem;border:7px solid white;}
+.theme :global(.experience-ceremony) {background:#fefcf3;border:2px dashed #7dafc7;max-width:60rem;border-radius:1rem;transform:rotate(-.5deg);text-align:center;}
+.theme :global(.experience-events) article {border:0;border-radius:1rem;background:#e4f3fb;text-align:left;box-shadow:0 8px 15px #20517214;}
+.theme :global(.experience-gallery) {grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem;}
+.theme :global(.experience-gallery) figure {padding:.7rem;background:white;box-shadow:0 6px 18px #135a7e24;transform:rotate(2deg);}
+.theme :global(.experience-gallery) figure:nth-child(2n) {transform:rotate(-3deg) translateY(1rem);}
+.theme :global(.experience-gallery) img {border-radius:.15rem;aspect-ratio:4/3;}
+.theme :global(.experience-story) article {border:0;background:#fffdf1;border-radius:1rem;padding:1.5rem;}
+.theme :global(.invitation-open-content:not([hidden])) {animation:azuraSail 1.1s ease-out both;}
+@keyframes azuraSail {from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
