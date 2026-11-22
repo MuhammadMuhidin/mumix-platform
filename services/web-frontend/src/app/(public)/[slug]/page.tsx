@@ -72,8 +72,10 @@ export default async function LiveInvitation({ params, searchParams }: PageProps
               const sentAt = new Date(createdAt);
               return (
                 <li key={id}>
-                  <strong>{name}</strong>{' - '}
-                  <time dateTime={createdAt}>{wishDate.format(sentAt)} · {wishTime.format(sentAt)} WIB</time>
+                  <div className="wish-byline">
+                    <strong>{name}</strong>{' '}
+                    <span className="wish-byline-time">{'-\u00a0'}<time dateTime={createdAt}>{wishDate.format(sentAt)} · {wishTime.format(sentAt)} WIB</time></span>
+                  </div>
                   <p>{message}</p>
                 </li>
               );
