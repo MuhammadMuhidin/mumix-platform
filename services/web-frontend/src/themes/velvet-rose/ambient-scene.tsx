@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { VelvetCakeArt } from './cake-art';
 
 /** Art-only, inert scene unique to velvet-rose. Every motif loops independently. */
 const artwork: Record<'butterfly' | 'petal' | 'flower' | 'star', ReactNode> = {
@@ -22,5 +23,6 @@ export function VelvetAtmosphere({ chapter }: { chapter?: string } = {}) {
         {artwork[motif]}
       </span>
     )}
+    <VelvetCakeArt />
   </div>;
 }
