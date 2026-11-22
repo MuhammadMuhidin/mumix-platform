@@ -544,7 +544,9 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-save-toast {
   position: fixed;
   z-index: 10;
-  inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)) auto;
+  inset: calc(1rem + env(safe-area-inset-top)) 0 auto;
+  width: fit-content;
+  margin-inline: auto;
   display: flex;
   align-items: center;
   gap: .75rem;

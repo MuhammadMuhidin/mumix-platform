@@ -59,7 +59,6 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
                       </Link>
                     </div>
                     <div className="actions mumix-order-links">
-                      {status !== 'EXPIRED' && <Link href={`${href}#detail-undangan`}>Detail undangan</Link>}
                       {counts ? (
                         <>
                           <span>RSVP tamu ({counts.rsvps})</span>
