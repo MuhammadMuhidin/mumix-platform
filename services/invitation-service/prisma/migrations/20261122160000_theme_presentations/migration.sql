@@ -18,3 +18,23 @@ INSERT INTO "ThemePresentation" ("themeId","labels","demoContent","demoMedia","d
 UPDATE "ThemePresentation" SET "labels" = jsonb_set("labels", '{guestDefaultName}', '"Tamu Undangan"'::jsonb, true);
 
 UPDATE "ThemePresentation" SET "labels" = jsonb_set("labels", '{countdownAria}', '"Hitung mundur acara utama"'::jsonb, true);
+
+-- Metadata toko dan harga juga berasal dari database, bukan katalog JSX.
+ALTER TABLE "ThemePresentation" ADD COLUMN "name" TEXT;
+ALTER TABLE "ThemePresentation" ADD COLUMN "code" TEXT;
+ALTER TABLE "ThemePresentation" ADD COLUMN "category" TEXT;
+ALTER TABLE "ThemePresentation" ADD COLUMN "description" TEXT;
+ALTER TABLE "ThemePresentation" ADD COLUMN "originalPrice" INTEGER;
+ALTER TABLE "ThemePresentation" ADD COLUMN "price" INTEGER;
+UPDATE "ThemePresentation" SET "name"='Botanical', "code"='MX-001', "category"='Floral', "description"='Hijau lembut dan tipografi klasik untuk suasana taman.', "originalPrice"=149000, "price"=75000 WHERE "themeId"='botanical';
+UPDATE "ThemePresentation" SET "name"='Nocturne', "code"='MX-002', "category"='Klasik', "description"='Biru tengah malam dan aksen emas untuk resepsi yang intim.', "originalPrice"=149000, "price"=75000 WHERE "themeId"='nocturne';
+UPDATE "ThemePresentation" SET "name"='Velvet Rose', "code"='MX-003', "category"='Floral', "description"='Mawar burgundy dan aksen emas dalam bingkai romantis.', "originalPrice"=149000, "price"=75000 WHERE "themeId"='velvet-rose';
+UPDATE "ThemePresentation" SET "name"='Puspa Jawa', "code"='MX-004', "category"='Adat Nusantara', "description"='Nuansa tanah dan emas dengan latar joglo Jawa.', "originalPrice"=199000, "price"=120000 WHERE "themeId"='puspa-jawa';
+UPDATE "ThemePresentation" SET "name"='Ivory Studio', "code"='MX-005', "category"='Minimalis', "description"='Palet ivory, tipografi modern, dan ruang yang lega.', "originalPrice"=149000, "price"=75000 WHERE "themeId"='ivory-studio';
+UPDATE "ThemePresentation" SET "name"='Azura', "code"='MX-006', "category"='Pesisir', "description"='Biru laut, siluet lengkung, dan cahaya pesisir yang lembut.', "originalPrice"=149000, "price"=75000 WHERE "themeId"='azura';
+ALTER TABLE "ThemePresentation" ALTER COLUMN "name" SET NOT NULL;
+ALTER TABLE "ThemePresentation" ALTER COLUMN "code" SET NOT NULL;
+ALTER TABLE "ThemePresentation" ALTER COLUMN "category" SET NOT NULL;
+ALTER TABLE "ThemePresentation" ALTER COLUMN "description" SET NOT NULL;
+ALTER TABLE "ThemePresentation" ALTER COLUMN "originalPrice" SET NOT NULL;
+ALTER TABLE "ThemePresentation" ALTER COLUMN "price" SET NOT NULL;

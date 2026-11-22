@@ -81,6 +81,12 @@ model OrderStatusEvent {
 // Data teks dan konten contoh dibaca dari PostgreSQL; renderer hanya menangani tampilan.
 model ThemePresentation {
   themeId     String @id
+  name        String
+  code        String
+  category    String
+  description String
+  originalPrice Int
+  price       Int
   labels      Json
   demoContent Json
   demoMedia   Json

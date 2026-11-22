@@ -74,7 +74,18 @@ export const themeLabels = z.strictObject({
 });
 export type ThemeLabels = z.infer<typeof themeLabels>;
 
+export const themeListing = z.strictObject({
+  id: z.string().min(1),
+  name: z.string(), code: z.string(), category: z.string(), description: z.string(),
+  originalPrice: z.int().nonnegative(), price: z.int().nonnegative(),
+  previewBride: z.string(), previewGroom: z.string(),
+  previewEventsLabel: z.string(), previewGalleryLabel: z.string(), previewCaption: z.string(),
+});
+export type ThemeListing = z.infer<typeof themeListing>;
+export const loadThemeCatalog = cache(() => call('invitation', '/themes/catalog', z.array(themeListing)));
+
 export const themePresentation = z.strictObject({
+  theme: themeListing.pick({ id: true, name: true, code: true, category: true, description: true, originalPrice: true, price: true }).strict(),
   labels: themeLabels,
   demoContent: z.record(z.string(), z.json()),
   demoMedia: z.record(z.string(), z.string().startsWith('/storefront/')),

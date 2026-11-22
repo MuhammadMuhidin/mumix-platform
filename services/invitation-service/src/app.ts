@@ -12,6 +12,7 @@ interface AppDependencies {
   trustProxy?: string;
   mediaDeliveryToken?: string;
   getThemePresentation?: (themeId: string) => Promise<unknown>;
+  listThemeCatalog?: () => Promise<unknown>;
 }
 
 export function createApp(checkReadiness: () => Promise<void>, logger = true, api?: AppDependencies) {
@@ -53,6 +54,11 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true, ap
     success: false, error: { code: 'NOT_FOUND', message: 'Route not found' },
   }));
   registerHealthRoutes(app, checkReadiness);
+  if (api?.listThemeCatalog) {
+    app.get('/themes/catalog', async () => ({
+      success: true, data: await api.listThemeCatalog!(),
+    }));
+  }
   if (api?.getThemePresentation) {
     app.get('/theme-presentations/:themeId', async (request) => {
       const { themeId } = z.strictObject({
