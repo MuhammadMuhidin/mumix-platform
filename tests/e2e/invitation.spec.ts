@@ -123,6 +123,51 @@ test('mobile bottom nav stays above swiping collections and remains tappable', a
   await expect(page).toHaveURL(/\/$/);
 });
 
+test('initial mobile collection swipe keeps logo and cart header stable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/collections');
+
+  const header = page.locator('.mumix-store-navigation');
+  const brand = header.getByRole('link', { name: 'Mumix Store' });
+  const cart = header.getByRole('link', { name: 'Keranjang', exact: true });
+  await expect(header).toHaveCSS('view-transition-name', 'mumix-top-navigation');
+  await expect(brand).toBeVisible();
+  await expect(cart).toBeVisible();
+
+  const before = await header.boundingBox();
+  const beforeBrand = await brand.boundingBox();
+  const beforeCart = await cart.boundingBox();
+
+  // The first swipe is the regression case: no previous category transition.
+  await page.locator('.mumix-catalog-grid').evaluate((node) => {
+    const begin = new Event('touchstart', { bubbles: true });
+    Object.defineProperty(begin, 'touches', {
+      value: [{ clientX: 300, clientY: 250 }],
+    });
+    node.dispatchEvent(begin);
+    const end = new Event('touchend', { bubbles: true });
+    Object.defineProperty(end, 'changedTouches', {
+      value: [{ clientX: 100, clientY: 250 }],
+    });
+    Object.defineProperty(end, 'touches', { value: [] });
+    node.dispatchEvent(end);
+  });
+
+  await expect(page.getByRole('button', { name: 'Floral 2' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(brand).toBeVisible();
+  await expect(cart).toBeVisible();
+  await expect.poll(() => page.evaluate(
+    () => document.documentElement.dataset.mumixCatalogDirection ?? '',
+  )).toBe('');
+
+  const after = await header.boundingBox();
+  const afterBrand = await brand.boundingBox();
+  const afterCart = await cart.boundingBox();
+  expect(before && after && Math.abs(before.y - after.y)).toBeLessThan(1);
+  expect(beforeBrand && afterBrand && Math.abs(beforeBrand.x - afterBrand.x)).toBeLessThan(1);
+  expect(beforeCart && afterCart && Math.abs(beforeCart.x - afterCart.x)).toBeLessThan(1);
+});
+
 test('public storefront remains usable with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
