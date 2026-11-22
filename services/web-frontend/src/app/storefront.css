@@ -140,7 +140,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-login input { padding: .75rem; }
 .mumix-login button[type="submit"] { width: 100%; margin-top: .9rem; }
 .mumix-login-note { color: var(--muted); font-size: .9rem; margin-top: 1rem; }
-.mumix-login-help { display: block; text-align: right; margin-top: .75rem; }
 /* Login and dashboard: the same restrained motion language as the storefront. */
 .mumix-login {
   isolation: isolate;
@@ -272,10 +271,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
     opacity: 1 !important;
   }
 }
-
-.mumix-password label { margin-bottom: .25rem; }
-.mumix-password-input { display: flex; align-items: center; gap: .5rem; }
-.mumix-password-input button { padding: .75rem .6rem; }
 
 @media (max-width: 44rem) {
   .mumix-navigation { flex-wrap: wrap; }

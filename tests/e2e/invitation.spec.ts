@@ -57,11 +57,21 @@ test('login views keep their forms accessible with reduced motion', async ({ pag
   await expect(page.getByRole('heading', { name: 'Masuk ke Mumix Store' })).toBeVisible();
   await expect(page.locator('.mumix-login-content h1')).toHaveCSS('animation-duration', '0s');
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Kata sandi', { exact: true })).toBeVisible();
+  const customerPassword = page.getByLabel('Kata sandi', { exact: true });
+  await expect(customerPassword).toBeVisible();
+  await expect(customerPassword).toHaveAttribute('type', 'password');
+  await expect(customerPassword).toHaveAttribute('autocomplete', 'current-password');
+  await expect(page.getByRole('button', { name: /^(Lihat|Sembunyikan)$/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Lupa kata sandi?' })).toHaveCount(0);
 
   await page.goto('/admin/login');
   await expect(page.getByRole('heading', { name: 'Masuk Admin' })).toBeVisible();
   await expect(page.locator('.mumix-admin-login-panel h1')).toHaveCSS('animation-duration', '0s');
+  const adminPassword = page.getByLabel('Kata sandi', { exact: true });
+  await expect(adminPassword).toHaveAttribute('type', 'password');
+  await expect(adminPassword).toHaveAttribute('autocomplete', 'current-password');
+  await expect(page.getByRole('button', { name: /^(Lihat|Sembunyikan)$/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Lupa kata sandi?' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible();
 });
 
