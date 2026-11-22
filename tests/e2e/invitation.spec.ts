@@ -67,6 +67,30 @@ test('mobile navigation and collection filters use the shared cart', async ({ pa
   await expect(page.getByRole('link', { name: 'Keranjang', exact: true })).toBeVisible();
 });
 
+test('entire theme card opens demo without changing add-to-cart behavior', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/collections');
+
+  const botanical = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Botanical' }) });
+  const demo = botanical.getByRole('link', { name: 'Lihat demo Botanical' });
+  await expect(demo).toHaveCount(1);
+  await expect(demo).toHaveAttribute('href', '/demo/botanical');
+
+  // Clicking card details, rather than the preview image, opens its demo.
+  await botanical.getByText('Hijau lembut dan tipografi klasik untuk suasana taman.').click();
+  await expect(page).toHaveURL(/\/demo\/botanical$/);
+  await page.getByRole('link', { name: 'Kembali ke koleksi' }).click();
+
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Botanical' }) });
+  await card.getByRole('button', { name: 'Masukkan keranjang' }).click();
+  await expect(page).toHaveURL(/\/collections$/);
+  await expect(card.getByText('Sudah di keranjang', { exact: false })).toBeVisible();
+
+  // The price and title remain part of the demo link's hit area.
+  await card.locator('.mumix-price').click();
+  await expect(page).toHaveURL(/\/demo\/botanical$/);
+});
+
 test('swiping collections changes categories in both directions', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/collections');

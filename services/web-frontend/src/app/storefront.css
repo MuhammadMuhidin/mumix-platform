@@ -475,8 +475,26 @@ body:has(.mumix-page) { background: #fbf7f0; }
   margin-top: 1rem;
 }
 .mumix-catalog-grid .mumix-theme-card {
+  position: relative;
   display: flex;
   flex-direction: column;
+  cursor: pointer;
+}
+/* Stretch the one semantic demo link over the card, excluding its cart button. */
+.mumix-card-demo-link { color: inherit; text-decoration: none; }
+.mumix-card-demo-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+.mumix-catalog-grid .mumix-card-details button {
+  position: relative;
+  z-index: 4;
+}
+.mumix-catalog-grid .mumix-theme-card:has(.mumix-card-demo-link:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 .mumix-catalog-art {
   --art-background: #183049;
@@ -533,8 +551,8 @@ body:has(.mumix-page) { background: #fbf7f0; }
   font-size: clamp(.63rem, 2vw, 1.2rem);
   font-style: italic;
 }
-.mumix-catalog-art:hover .mumix-art-screens,
-.mumix-catalog-art:focus-visible .mumix-art-screens { transform: translateY(-.2rem); }
+.mumix-theme-card:hover .mumix-art-screens,
+.mumix-theme-card:focus-within .mumix-art-screens { transform: translateY(-.2rem); }
 .mumix-theme-code {
   display: inline-block;
   padding: .15rem .5rem;
@@ -938,8 +956,8 @@ body:has(.mumix-page) { background: #fbf7f0; }
   .mumix-feature-gallery:hover .mumix-feature-preview--ivory { transform: rotate(3deg) translateY(-.2rem); }
   .mumix-home-steps li:hover { transform: translateY(-.25rem); border-color: #a2beb0; box-shadow: 0 12px 28px #12333a12; }
   .mumix-catalog-grid .mumix-theme-card:hover { transform: translateY(-.35rem); box-shadow: 0 18px 38px #12333a1b; border-color: #a2beb0; }
-  .mumix-catalog-art:hover::after, .mumix-catalog-art:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
-  .mumix-catalog-art:hover .mumix-art-screens, .mumix-catalog-art:focus-visible .mumix-art-screens { transform: translateY(-.4rem) scale(1.025); }
+  .mumix-theme-card:hover .mumix-catalog-art::after, .mumix-theme-card:focus-within .mumix-catalog-art::after { opacity: 1; transform: translate(-50%, 0); }
+  .mumix-theme-card:hover .mumix-art-screens, .mumix-theme-card:focus-within .mumix-art-screens { transform: translateY(-.4rem) scale(1.025); }
 }
 @media (max-width: 44rem) {
   .mumix-hero-copy { padding: 3rem 0 1rem; }

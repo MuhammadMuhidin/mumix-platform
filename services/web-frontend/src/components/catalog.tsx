@@ -72,6 +72,8 @@ export function Catalog() {
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (Math.abs(dx) < 56 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    // A swipe must not activate the stretched demo link under the finger.
+    event.preventDefault();
     const next = categories[categories.indexOf(category) + (dx < 0 ? 1 : -1)];
     if (next) chooseCategory(next);
   }
@@ -116,15 +118,15 @@ export function Catalog() {
             return (
               <article className="mumix-theme-card" key={id}
                 style={{ animationDelay: (Math.min(index, 5) * 45) + 'ms' }}>
-                <Link className={`mumix-catalog-art mumix-art--${id}`} href={`/demo/${id}`} aria-label={`Lihat demo ${name}`}>
+                <div className={`mumix-catalog-art mumix-art--${id}`} aria-hidden="true">
                   <span className="mumix-art-category">{category}</span>
-                  <span className="mumix-art-screens" aria-hidden="true">
+                  <span className="mumix-art-screens">
                     <span>Acara</span><span>Laras<br />&amp; Bima</span><span>Galeri</span>
                   </span>
-                </Link>
+                </div>
                 <div className="mumix-card-details">
                   <span className="mumix-theme-code">{code}</span>
-                  <h2>{name}</h2>
+                  <h2><Link href={`/demo/${id}`} className="mumix-card-demo-link" aria-label={`Lihat demo ${name}`}>{name}</Link></h2>
                   <p>{description}</p>
                   <p className="mumix-price"><s>{formatPrice.format(originalPrice)}</s><strong>{formatPrice.format(price)}</strong></p>
                   {selected ? <span className="mumix-in-cart" role="status">✓ Sudah di keranjang</span>
