@@ -559,3 +559,13 @@ body:has(.mumix-page) { background: #fbf7f0; }
   box-shadow: 0 .5rem 1.5rem #12333a24;
 }
 .mumix-save-toast p { margin: 0; }
+
+.mumix-order-dates {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: .35rem .6rem;
+  margin: 0 0 .75rem;
+  font-size: .875rem;
+}
+.mumix-order-dates dd { margin: 0; }
