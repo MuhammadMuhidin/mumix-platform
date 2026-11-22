@@ -77,3 +77,12 @@ model OrderStatusEvent {
   @@id([invitationId, orderVersion])
   @@index([nextAttemptAt])
 }
+
+// Data teks dan konten contoh dibaca dari PostgreSQL; renderer hanya menangani tampilan.
+model ThemePresentation {
+  themeId     String @id
+  labels      Json
+  demoContent Json
+  demoMedia   Json
+  demoWishes  Json
+}

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import Fastify from 'fastify';
 import { registerHealthRoutes } from '@/modules/health';
 import { registerInvitationRoutes, type createInvitationsUseCases } from '@/modules/invitations';
@@ -10,6 +11,7 @@ interface AppDependencies {
   auth: ReturnType<typeof createAuthClient>;
   trustProxy?: string;
   mediaDeliveryToken?: string;
+  getThemePresentation?: (themeId: string) => Promise<unknown>;
 }
 
 export function createApp(checkReadiness: () => Promise<void>, logger = true, api?: AppDependencies) {
@@ -51,6 +53,14 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true, ap
     success: false, error: { code: 'NOT_FOUND', message: 'Route not found' },
   }));
   registerHealthRoutes(app, checkReadiness);
+  if (api?.getThemePresentation) {
+    app.get('/theme-presentations/:themeId', async (request) => {
+      const { themeId } = z.strictObject({
+        themeId: z.string().min(1).max(128).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      }).parse(request.params);
+      return { success: true, data: await api.getThemePresentation!(themeId) };
+    });
+  }
   if (api) registerInvitationRoutes(app, api.invitations, api.auth, api.mediaDeliveryToken);
   return app;
 }

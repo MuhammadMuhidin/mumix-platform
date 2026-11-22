@@ -4,6 +4,7 @@ import { createApp } from '@/app';
 import { PrismaClient } from '@/generated/prisma/client';
 import { createInvitationsRepo, createInvitationsUseCases, createOrderSync } from '@/modules/invitations';
 import { createInvitationRedis, createRedisClient } from '@/shared/redis';
+import { ApiError } from '@/shared/http';
 import { createAuthClient, createOrderClient } from '@/shared/service-client';
 
 const config = z.object({
@@ -39,6 +40,11 @@ const app = createApp(async () => {
   auth: createAuthClient(config.AUTH_SERVICE_URL),
   trustProxy: config.INVITATION_TRUST_PROXY || undefined,
   mediaDeliveryToken: config.MEDIA_DELIVERY_TOKEN,
+  async getThemePresentation(themeId) {
+    const data = await prisma.themePresentation.findUnique({ where: { themeId } });
+    if (!data) throw new ApiError(404, 'THEME_NOT_FOUND', 'Theme presentation was not found');
+    return { labels: data.labels, demoContent: data.demoContent, demoMedia: data.demoMedia, demoWishes: data.demoWishes };
+  },
 });
 redis.on('error', (error: Error) => app.log.warn({ errorName: error.name }, 'Redis unavailable'));
 
