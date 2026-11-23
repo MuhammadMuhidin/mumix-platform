@@ -39,6 +39,7 @@ export function AdminSidebar({ current }: { current?: string }) {
   useEffect(() => {
     if (!open) return;
     const previousOverflow = document.body.style.overflow;
+    const triggerButton = trigger.current;
     document.body.style.overflow = 'hidden';
     drawer.current?.querySelector<HTMLButtonElement>('.mumix-admin-drawer-close')?.focus();
 
@@ -66,7 +67,7 @@ export function AdminSidebar({ current }: { current?: string }) {
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousOverflow;
-      trigger.current?.focus();
+      triggerButton?.focus();
     };
   }, [open]);
 
