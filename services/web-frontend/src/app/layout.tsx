@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import './globals.css';
 import './storefront.css';
 import './storefront-design.css';
+import './storefront-florals.css';
 import '@/themes/invitation.css';
 import '@/themes/experience-base.css';
 
