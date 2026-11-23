@@ -81,7 +81,8 @@ test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja',
     await expect(menu).toHaveCount(0);
     await expect(avatar).toBeFocused();
     await avatar.click();
-    await page.getByRole('heading', { name: 'Dashboard Admin' }).click();
+    // Click outside the sticky header/popover without Playwright auto-scrolling content behind it.
+    await page.mouse.click(12, 500);
     await expect(menu).toHaveCount(0);
     await avatar.click();
     await menu.getByRole('button', { name: 'Keluar' }).click();
