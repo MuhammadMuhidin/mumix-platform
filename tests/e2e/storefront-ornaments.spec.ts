@@ -42,18 +42,7 @@ test('floral motifs appear throughout storefront without blocking controls or ca
 
   await page.goto('/collections');
   await page.getByRole('link', { name: 'Lihat demo Botanical' }).click();
-  await expect(page).toHaveURL(new RegExp('/demo/botanical
-});
-
-test('prefers-reduced-motion keeps illustrations static and visible', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  const motif = page.locator('.mumix-floral-scene--hero .mumix-floral-motif').first();
-  await expect(motif).toBeVisible();
-  await expect(motif).toHaveCSS('animation-name', 'none');
-});
-));
+  await expect(page).toHaveURL(new RegExp('/demo/botanical$'));
 });
 
 test('prefers-reduced-motion keeps illustrations static and visible', async ({ page }) => {
