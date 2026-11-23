@@ -33,7 +33,7 @@ export function PuspaJawa(props: InvitationProps) {
       <div className="gunungan" aria-hidden="true">❖</div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
-      {hasIntro && <section className="invitation-section experience-welcome" id="salam"><JawaAtmosphere chapter="salam" /><Prayer {...props}/><Welcome {...props}/></section>}
+      {hasIntro && <section className="invitation-section experience-welcome" id="salam"><JawaAtmosphere chapter="salam" /><Welcome {...props}/><Prayer {...props}/></section>}
       <section className="invitation-section experience-people" id="mempelai"><JawaAtmosphere chapter="mempelai" /><Couple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><JawaAtmosphere chapter="acara" /><Events {...props}/></section>{hasStory && <section className="invitation-section experience-tale" id="kisah"><JawaAtmosphere chapter="kisah" /><Story {...props}/></section>}{hasGallery && <section className="invitation-section experience-memories" id="galeri"><JawaAtmosphere chapter="galeri" /><Gallery {...props}/></section>}
       <section className="invitation-section experience-guestbook" id="ucapan"><JawaAtmosphere chapter="ucapan" /><h2>{props.labels.responseHeading}</h2>{children}</section>
       {hasGift && <section className="invitation-section experience-gift" id="hadiah"><JawaAtmosphere chapter="hadiah" /><Gift {...props}/></section>}
