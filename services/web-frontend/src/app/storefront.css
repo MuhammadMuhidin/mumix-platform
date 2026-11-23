@@ -493,63 +493,199 @@ body:has(.mumix-page) { background: #fbf7f0; }
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+/* Katalog: sampul tema ditampilkan di layar ponsel, bukan tiga panel dekoratif.
+   Perangkat dibuat dengan CSS supaya nama contoh tetap mengikuti katalog dari database. */
 .mumix-catalog-art {
-  --art-background: #183049;
-  --art-paper: #24445f;
-  --art-ink: #f4dbaf;
+  --art-image: linear-gradient(145deg, #dee5df, #b9cfc6);
+  --art-paper: #e8e9dd;
+  --art-ink: #254d48;
+  --art-screen-top: #f9f7eced;
+  --art-screen-bottom: #f3efe066;
+  --art-stage-a: #f7f1e8;
+  --art-stage-b: #d8e3d9;
+  --art-halo: #dfeae0;
+  --art-type-shadow: #ffffff8c;
+  --phone-turn: -8deg;
+  --phone-angle: -5deg;
+  --phone-offset: 0rem;
   position: relative;
   display: grid;
-  place-items: end center;
-  aspect-ratio: 1 / 1;
-  padding: .55rem;
-  background: linear-gradient(180deg, transparent, #0f161a58), var(--art-image, none) center / cover, var(--art-background);
-  color: var(--art-ink);
-  text-decoration: none;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  padding: .75rem;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 52% 45%, var(--art-halo) 0 37%, transparent 37.5%),
+    linear-gradient(155deg, var(--art-stage-a), var(--art-stage-b));
   overflow: hidden;
 }
-.mumix-art--botanical { --art-image: url('/storefront/wedding-flowers.webp'); --art-paper: #eef2dc; --art-ink: #203d30; }
-.mumix-art--velvet-rose { --art-image: url('/storefront/velvet-rose.webp'); --art-paper: #581d30; --art-ink: #ffe5bd; }
-.mumix-art--puspa-jawa { --art-image: url('/storefront/puspa-jawa.webp'); --art-paper: #f3e3c8; --art-ink: #533016; }
-.mumix-art--ivory-studio { --art-image: url('/storefront/ivory-studio.webp'); --art-paper: #fff7e6; --art-ink: #473830; }
-.mumix-art--azura { --art-image: url('/storefront/azura.webp'); --art-paper: #eaf1ff; --art-ink: #1d3d64; }
+.mumix-catalog-art::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 83%;
+  aspect-ratio: 1;
+  left: 9%;
+  top: 15%;
+  border: 1px solid #fffdf89e;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.mumix-art--botanical {
+  --art-image: url('/storefront/wedding-flowers.webp');
+  --art-paper: #e8f0e2;
+  --art-ink: #27594c;
+  --art-stage-a: #fcf5e9;
+  --art-stage-b: #bcd8c9;
+  --art-halo: #d8e8d9;
+  --phone-turn: -11deg;
+  --phone-angle: -7deg;
+}
+.mumix-art--nocturne {
+  --art-image:
+    radial-gradient(circle at 26% 31%, #d9c68d 0 1px, transparent 2px),
+    radial-gradient(circle at 72% 43%, #f1d9a8 0 1px, transparent 2px),
+    radial-gradient(circle at 43% 69%, #f5dca1 0 1px, transparent 2px),
+    linear-gradient(160deg, #14243d, #263b59 60%, #0d1429);
+  --art-paper: #15243d;
+  --art-ink: #f3d9a9;
+  --art-screen-top: #0c1931a8;
+  --art-screen-bottom: #07142885;
+  --art-stage-a: #dae0e8;
+  --art-stage-b: #8796ad;
+  --art-halo: #afbed0;
+  --art-type-shadow: #071226;
+  --phone-turn: 11deg;
+  --phone-angle: 8deg;
+  --phone-offset: .2rem;
+}
+.mumix-art--velvet-rose {
+  --art-image: url('/storefront/velvet-rose.webp');
+  --art-paper: #401325;
+  --art-ink: #ffe2bc;
+  --art-screen-top: #270c20ed;
+  --art-screen-bottom: #22061770;
+  --art-stage-a: #f2e5e4;
+  --art-stage-b: #bb8a91;
+  --art-halo: #d8adb1;
+  --art-type-shadow: #240c15;
+  --phone-turn: -7deg;
+  --phone-angle: -4deg;
+  --phone-offset: .3rem;
+}
+.mumix-art--puspa-jawa {
+  --art-image: url('/storefront/puspa-jawa.webp');
+  --art-paper: #f3e3c8;
+  --art-ink: #59371d;
+  --art-screen-top: #f7e8d9ec;
+  --art-screen-bottom: #e5cba15e;
+  --art-stage-a: #f9eee1;
+  --art-stage-b: #d8bb94;
+  --art-halo: #ead6b9;
+  --phone-turn: 9deg;
+  --phone-angle: 6deg;
+  --phone-offset: -.25rem;
+}
+.mumix-art--ivory-studio {
+  --art-image: url('/storefront/ivory-studio.webp');
+  --art-paper: #fff7e6;
+  --art-ink: #473830;
+  --art-screen-top: #fffaf0f0;
+  --art-screen-bottom: #faead76a;
+  --art-stage-a: #f9f7f3;
+  --art-stage-b: #ded7cc;
+  --art-halo: #eee9e0;
+  --phone-turn: -13deg;
+  --phone-angle: -9deg;
+  --phone-offset: .2rem;
+}
+.mumix-art--azura {
+  --art-image: url('/storefront/azura.webp');
+  --art-paper: #eaf1ff;
+  --art-ink: #1d3d64;
+  --art-screen-top: #edf5f9ec;
+  --art-screen-bottom: #d6e9fc66;
+  --art-stage-a: #f2f8fb;
+  --art-stage-b: #a6c9d9;
+  --art-halo: #c8e4ec;
+  --phone-turn: 12deg;
+  --phone-angle: 10deg;
+  --phone-offset: -.15rem;
+}
 .mumix-art-category {
   position: absolute;
   z-index: 1;
-  inset: .5rem auto auto .5rem;
+  inset: .65rem auto auto .65rem;
   color: white;
-  background: #102727e8;
-  padding: .2rem .5rem;
+  background: #102727dc;
+  padding: .25rem .55rem;
   border-radius: 999px;
   font-size: .7rem;
 }
-.mumix-art-screens {
-  width: 100%;
-  height: 79%;
-  display: grid;
-  grid-template-columns: 1fr 1.2fr 1fr;
-  align-items: end;
-  gap: 4%;
-  transition: transform 180ms ease;
+.mumix-phone-mockup {
+  display: block;
+  position: relative;
+  height: 81%;
+  aspect-ratio: 9 / 19;
+  border: clamp(3px, .45vw, 6px) solid #171b20;
+  border-radius: clamp(1rem, 2.1vw, 1.95rem);
+  background: linear-gradient(110deg, #535653, #191c20 35%, #31353a 80%, #888983);
+  outline: 1px solid #96948a;
+  box-shadow: .65rem 1.1rem 1.7rem #1a202c35, 1.25rem 2.1rem 2.8rem #1a202c27;
+  transform: perspective(750px) rotateY(var(--phone-turn)) rotateZ(var(--phone-angle)) translateY(var(--phone-offset));
+  transform-style: preserve-3d;
+  transition: transform 350ms cubic-bezier(.2, .75, .3, 1), box-shadow 350ms ease;
+  pointer-events: none;
 }
-.mumix-art-screens > span {
+.mumix-phone-mockup::before {
+  content: '';
+  position: absolute;
+  width: 2px;
+  height: 17%;
+  left: -5px;
+  top: 23%;
+  border-radius: 4px 0 0 4px;
+  background: #98978f;
+}
+.mumix-phone-screen {
+  position: absolute;
+  inset: 2px;
+  display: block;
+  overflow: hidden;
+  border-radius: clamp(.75rem, 1.75vw, 1.5rem);
+  background-color: var(--art-paper);
+  background-image:
+    linear-gradient(180deg, var(--art-screen-top) 0%, transparent 48%, var(--art-screen-bottom) 100%),
+    var(--art-image);
+  background-position: center;
+  background-size: cover;
+}
+.mumix-phone-couple {
+  position: absolute;
+  z-index: 1;
+  inset: 16% 6% auto;
   display: grid;
-  place-content: center;
-  height: 87%;
-  border: 1px solid currentColor;
-  border-radius: clamp(.2rem, 1.2vw, .65rem);
-  background: var(--art-paper);
-  box-shadow: 0 .3rem 1rem #10202045;
-  font: clamp(.5rem, 1.55vw, .9rem) Georgia, serif;
+  justify-items: center;
+  color: var(--art-ink);
+  font: italic 500 clamp(.62rem, 1.2vw, 1.08rem)/1.12 Georgia, 'Times New Roman', serif;
   text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 1px 5px var(--art-type-shadow);
 }
-.mumix-art-screens > span:nth-child(2) {
-  height: 100%;
-  border-width: 2px;
-  font-size: clamp(.63rem, 2vw, 1.2rem);
-  font-style: italic;
+.mumix-phone-couple > span { max-width: 100%; overflow-wrap: anywhere; }
+.mumix-phone-ampersand { font-size: .82em; }
+.mumix-phone-island {
+  position: absolute;
+  z-index: 2;
+  top: 5px;
+  left: 50%;
+  width: 34%;
+  height: clamp(.35rem, .85vw, .65rem);
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #111318;
+  box-shadow: 0 1px 2px #0005;
 }
-.mumix-theme-card:hover .mumix-art-screens,
-.mumix-theme-card:focus-within .mumix-art-screens { transform: translateY(-.2rem); }
 .mumix-theme-code {
   display: inline-block;
   padding: .15rem .5rem;
@@ -657,9 +793,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
   }
   .mumix-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mumix-catalog-grid .mumix-card-details { padding: .65rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mumix-art-screens { transition: none; }
 }
 .mumix-theme-cover--velvet-rose { background: linear-gradient(#391020bb, #391020c9), url('/storefront/velvet-rose.webp') center / cover; color: #ffe5bd; }
 .mumix-theme-cover--puspa-jawa { background: linear-gradient(#faedc4ba, #faedc4d9), url('/storefront/puspa-jawa.webp') center / cover; color: #533016; }
@@ -1019,7 +1152,11 @@ body:has(.mumix-page) { background: #fbf7f0; }
   .mumix-home-steps li:hover { transform: translateY(-.25rem); border-color: #a2beb0; box-shadow: 0 12px 28px #12333a12; }
   .mumix-catalog-grid .mumix-theme-card:hover { transform: translateY(-.35rem); box-shadow: 0 18px 38px #12333a1b; border-color: #a2beb0; }
   .mumix-theme-card:hover .mumix-catalog-art::after, .mumix-theme-card:focus-within .mumix-catalog-art::after { opacity: 1; transform: translate(-50%, 0); }
-  .mumix-theme-card:hover .mumix-art-screens, .mumix-theme-card:focus-within .mumix-art-screens { transform: translateY(-.4rem) scale(1.025); }
+  .mumix-theme-card:hover .mumix-phone-mockup,
+  .mumix-theme-card:focus-within .mumix-phone-mockup {
+    transform: perspective(750px) rotateY(var(--phone-turn)) rotateZ(var(--phone-angle)) translateY(calc(var(--phone-offset) - .4rem)) scale(1.025);
+    box-shadow: .85rem 1.5rem 2rem #1a202c35, 1.4rem 2.3rem 3rem #1a202c28;
+  }
 }
 @media (max-width: 44rem) {
   /* Keep both primary actions in one aligned row on mobile. */

@@ -137,15 +137,22 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
           {visible.length ? `${visible.length} desain ditemukan` : 'Tidak ada desain yang cocok.'}
         </p>
         <div ref={gridRef} className="mumix-catalog-grid">
-          {visible.map(({ id, name, code, category, description, originalPrice, price, previewBride, previewGroom, previewEventsLabel, previewGalleryLabel }, index) => {
+          {visible.map(({ id, name, code, category, description, originalPrice, price, previewBride, previewGroom }, index) => {
             const selected = selection.some((theme) => theme.id === id);
             return (
               <article className="mumix-theme-card" key={id}
                 style={{ animationDelay: (Math.min(index, 5) * 45) + 'ms' }}>
                 <div className={`mumix-catalog-art mumix-art--${id}`} aria-hidden="true">
                   <span className="mumix-art-category">{category}</span>
-                  <span className="mumix-art-screens">
-                    <span>{previewEventsLabel}</span><span>{previewBride}<br />&amp; {previewGroom}</span><span>{previewGalleryLabel}</span>
+                  <span className="mumix-phone-mockup">
+                    <span className="mumix-phone-screen">
+                      <span className="mumix-phone-couple">
+                        <span>{previewBride}</span>
+                        <span className="mumix-phone-ampersand">&amp;</span>
+                        <span>{previewGroom}</span>
+                      </span>
+                    </span>
+                    <span className="mumix-phone-island" />
                   </span>
                 </div>
                 <div className="mumix-card-details">
