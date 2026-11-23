@@ -14,9 +14,9 @@ export async function Login({ role }: { role: Role }) {
   const form = (
     <ActionForm action={login.bind(null, role)} label="Masuk">
       <label>Email<input type="email" name="email" required maxLength={254} autoComplete="username"
-        placeholder={isAdmin ? undefined : 'Masukkan email kamu'} /></label>
+        placeholder="Masukkan email" /></label>
       <label>Kata sandi<input name="password" type="password" required maxLength={128}
-        autoComplete="current-password" placeholder={isAdmin ? undefined : 'Masukkan kata sandi'} /></label>
+        autoComplete="current-password" placeholder="Masukkan kata sandi" /></label>
       <div hidden><label>Situs web<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
     </ActionForm>
   );

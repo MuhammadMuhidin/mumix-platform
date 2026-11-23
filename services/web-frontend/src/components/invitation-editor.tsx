@@ -11,6 +11,8 @@ function initialFields(current: ThemeContent | undefined, initialSlug: string) {
   return {
     slug: initialSlug, bride: current?.bride ?? '', groom: current?.groom ?? '', story: current?.story ?? '',
     welcome: current?.welcome ?? '', prayer: current?.prayer ?? '',
+    verseText: current?.verse?.text ?? '', verseTranslation: current?.verse?.translation ?? '',
+    verseSource: current?.verse?.source ?? '',
     groomPhoto: current?.groomPhoto ?? '', bridePhoto: current?.bridePhoto ?? '',
     brideFather: current?.family.brideFather ?? '', brideMother: current?.family.brideMother ?? '', brideChildOrder: current?.family.brideChildOrder ?? '',
     groomFather: current?.family.groomFather ?? '', groomMother: current?.family.groomMother ?? '', groomChildOrder: current?.family.groomChildOrder ?? '',
@@ -198,7 +200,14 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
           </fieldset>
         ))}
         <label>Ucapan sambutan<textarea {...input('welcome')} maxLength={1500} rows={3} /></label>
-        <label>Doa pernikahan<textarea {...input('prayer')} maxLength={1500} rows={3} /></label>
+        <label>Doa pernikahan (opsional)<textarea {...input('prayer')} maxLength={1500} rows={3} /></label>
+        <fieldset className="sub-panel">
+          <legend>Ayat atau kutipan pernikahan (opsional)</legend>
+          <p>Isi ketiga kolom jika ingin menampilkan kutipan. Kosongkan semuanya untuk menyembunyikan bagian ini.</p>
+          <label>Teks ayat atau kutipan<textarea {...input('verseText')} maxLength={1600} rows={4} dir="auto" /></label>
+          <label>Makna atau terjemahan<textarea {...input('verseTranslation')} maxLength={2000} rows={3} /></label>
+          <label>Sumber ayat atau kutipan<input {...input('verseSource')} maxLength={150} placeholder="Contoh: QS. Ar-Rum (30): 21" /></label>
+        </fieldset>
         <label>Kisah cinta<textarea {...input('story')} maxLength={3000} rows={4} /></label>
         <fieldset className="sub-panel">
           <legend>Rekening hadiah (opsional)</legend>
