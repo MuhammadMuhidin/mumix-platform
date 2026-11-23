@@ -630,14 +630,14 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
       const playing = new WeakMap<HTMLMediaElement, boolean>();
       Object.defineProperty(HTMLMediaElement.prototype, 'paused', {
         configurable: true,
-        get() { return !playing.get(this); },
+        get: function (this: HTMLMediaElement) { return !playing.get(this); },
       });
-      HTMLMediaElement.prototype.play = function () {
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
         this.dataset.playAttempts = String(Number(this.dataset.playAttempts ?? 0) + 1);
         playing.set(this, true);
         return Promise.resolve();
       };
-      HTMLMediaElement.prototype.pause = function () {
+      HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) {
         this.dataset.pauseAttempts = String(Number(this.dataset.pauseAttempts ?? 0) + 1);
         playing.set(this, false);
       };
