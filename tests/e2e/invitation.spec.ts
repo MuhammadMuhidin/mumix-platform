@@ -51,6 +51,60 @@ test('cart shows consistent success toast after removal, including the last item
   await expect(toast.getByRole('link', { name: 'Lihat koleksi' })).toHaveAttribute('href', '/collections');
 });
 
+
+test('menu admin mobile berupa hamburger dan drawer tanpa ruang kosong', async ({ page }) => {
+  const email = process.env.E2E_ADMIN_EMAIL;
+  const password = process.env.E2E_ADMIN_PASSWORD;
+  if (!email || !password) throw new Error('Kredensial admin E2E wajib disediakan.');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, '/admin/login', email, password);
+
+  const toolbar = page.locator('.mumix-admin-mobile-toolbar');
+  const toggle = page.getByRole('button', { name: 'Buka menu admin' });
+  const main = page.locator('.mumix-dashboard-main');
+
+  await expect(toolbar).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.mumix-admin-desktop-sidebar')).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Menu admin' })).toBeHidden();
+
+  // Dashboard harus langsung mengikuti menu ringkas, bukan ada spacer setinggi layar.
+  const menuBox = await toolbar.boundingBox();
+  const contentBox = await main.boundingBox();
+  expect(menuBox).not.toBeNull();
+  expect(contentBox).not.toBeNull();
+  expect(contentBox?.y ?? 9999).toBeLessThan((menuBox?.y ?? 0) + (menuBox?.height ?? 0) + 4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  await toggle.click();
+  const drawer = page.getByRole('dialog', { name: 'Menu admin' });
+  await expect(drawer).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(drawer.getByRole('link')).toHaveCount(5);
+  await expect(drawer.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  await toggle.click();
+  await drawer.getByRole('link', { name: 'Data Pelanggan' }).click();
+  await expect(page).toHaveURL(/\/admin\?panel=pelanggan$/);
+  await expect(drawer).toBeHidden();
+  await expect(toolbar).toContainText('Data Pelanggan');
+
+  await toggle.click();
+  await expect(drawer.getByRole('link', { name: 'Data Pelanggan' })).toHaveAttribute('aria-current', 'page');
+  await drawer.getByRole('button', { name: 'Tutup panel admin' }).click();
+  await expect(drawer).toBeHidden();
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(toolbar).toBeHidden();
+  await expect(page.locator('.mumix-admin-desktop-sidebar')).toBeVisible();
+  await expect(page.locator('.mumix-admin-desktop-sidebar').getByRole('link', { name: 'Data Pelanggan' }))
+    .toHaveAttribute('aria-current', 'page');
+});
+
 test('login views keep their forms accessible with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dashboard/login');
