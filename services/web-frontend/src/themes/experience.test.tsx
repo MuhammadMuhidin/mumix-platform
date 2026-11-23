@@ -242,6 +242,8 @@ describe('independent theme experiences', () => {
         expect((markup.match(/class="experience-gallery-video"/g) ?? [])).toHaveLength(1);
         expect(markup).toContain('controls=""');
         expect(markup).toMatch(/playsinline(?:="")?/i);
+        expect(markup).toMatch(/muted(?:="")?/i);
+        expect(markup).not.toMatch(/autoplay(?:="")?/i);
         expect(markup).toContain('preload="metadata"');
         expect(markup).toContain(isDemo ? '/demo-video.mp4' : '/api/media/undangan-live/' + videoId);
         expect(markup).toContain(isDemo ? '/demo-photo.webp' : '/api/media/undangan-live/' + photoId);
