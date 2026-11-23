@@ -1542,3 +1542,11 @@ body:has(.mumix-page) { background: #fbf7f0; }
 @media (prefers-reduced-motion: reduce) {
   .mumix-account-avatar, .mumix-account-popover .mumix-account-logout { transition: none; }
 }
+
+/* Six Collections phone previews share their cover photos with DEMO. */
+.mumix-art--botanical { --art-image: url('/storefront/demo-id-2026-botanical-cover.webp'); }
+.mumix-art--nocturne { --art-image: url('/storefront/demo-id-2026-nocturne-cover.webp'); }
+.mumix-art--velvet-rose { --art-image: url('/storefront/demo-id-2026-velvet-rose-cover.webp'); }
+.mumix-art--puspa-jawa { --art-image: url('/storefront/demo-id-2026-puspa-jawa-cover.webp'); }
+.mumix-art--ivory-studio { --art-image: url('/storefront/demo-id-2026-ivory-studio-cover.webp'); }
+.mumix-art--azura { --art-image: url('/storefront/demo-id-2026-azura-cover.webp'); }
