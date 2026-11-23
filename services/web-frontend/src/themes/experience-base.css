@@ -145,3 +145,23 @@
 @media (prefers-reduced-motion: reduce) {
  .invitation [data-gerak] { animation: none !important; opacity: 1 !important; }
 }
+
+/* Demo-only photo layer. LIVE invitations retain their original theme design. */
+.invitation .invitation-hero-demo-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: center 32%;
+  opacity: .43;
+  pointer-events: none;
+}
+.invitation .invitation-hero-demo-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, #090c181a 0%, transparent 25%, #090c1817 75%, #090c1826 100%);
+  pointer-events: none;
+}
+.invitation .invitation-hero:has(.invitation-hero-demo-photo) .invitation-hero-copy { z-index: 3; }

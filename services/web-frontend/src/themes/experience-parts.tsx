@@ -56,8 +56,13 @@ export function Events({ content, labels }: Props) {
     </article>)}</div></>;
 }
 export function Gallery(props: Props) {
+  // DEMO only: don't repeat the bride/groom profile images in the gallery.
+  // LIVE preserves the customer's original gallery data and ordering.
+  const galleryMedia = props.demoMedia
+    ? props.content.media.filter(({ id, kind }) => kind !== 'PHOTO' || (id !== props.content.bridePhoto && id !== props.content.groomPhoto))
+    : props.content.media;
   return <><h2>{props.labels.galleryHeading}</h2><div className="experience-gallery">
-    {props.content.media.map(({ id, kind }, index) => kind === 'PHOTO' ?
+    {galleryMedia.map(({ id, kind }, index) => kind === 'PHOTO' ?
       // eslint-disable-next-line @next/next/no-img-element
       <figure key={id}><img src={mediaUrl(props, id)} alt={`${props.labels.photoAlt} ${index + 1}`} loading="lazy" /></figure>
       : <figure key={id} className="experience-gallery-video"><ViewportVideo src={mediaUrl(props, id)} label={`${props.labels.videoAlt} ${index + 1}`} /></figure>)}
