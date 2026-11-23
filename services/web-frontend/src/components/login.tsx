@@ -5,6 +5,7 @@ import { readSession, type Role } from '@/lib/session';
 import { ActionForm } from './action-form';
 import { Navigation } from './navigation';
 import { ScrollReveal } from './scroll-reveal';
+import { StorefrontOrnaments } from './storefront-ornaments';
 
 export async function Login({ role }: { role: Role }) {
   const session = await readSession();
@@ -26,6 +27,7 @@ export async function Login({ role }: { role: Role }) {
       <>
         <Navigation />
         <ScrollReveal className="shell narrow mumix-page mumix-admin-login">
+          <StorefrontOrnaments scene="admin" />
           <section className="panel mumix-admin-login-panel" data-reveal>
             <span className="mumix-section-eyebrow">Area pengelolaan</span>
             <h1>Masuk Admin</h1>
@@ -45,6 +47,7 @@ export async function Login({ role }: { role: Role }) {
           <Image src="/storefront/wedding-flowers.webp" alt="" width={887} height={887} sizes="(max-width: 44rem) 100vw, 42vw" />
         </div>
         <section className="mumix-login-content">
+          <StorefrontOrnaments scene="customer" />
           <div>
             <span className="mumix-section-eyebrow">Selamat datang kembali</span>
             <h1>Masuk ke Mumix Store</h1>
