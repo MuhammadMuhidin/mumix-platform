@@ -205,8 +205,9 @@ test('invitation dock stays compact with icons and shows only the active label',
     expect(before?.width ?? 999).toBeLessThanOrEqual(450);
     expect(before?.width ?? 999).toBeLessThan(width - 16);
 
-    const links = nav.getByRole('link');
-    const inactive = links.first();
+    // PR #69 membuka section Sambutan terlebih dahulu, sehingga link pertama
+    // bisa menjadi aktif. Pilih link yang benar-benar nonaktif, bukan indeks tetap.
+    const inactive = nav.locator('a:not([aria-current="location"])').first();
     await expect(inactive).toHaveAttribute('aria-label', /.+/);
     await expect(inactive.locator('.experience-nav-label')).toHaveAttribute('aria-hidden', 'true');
     await expect(inactive.locator('.experience-nav-label')).toHaveCSS('max-width', '0px');
