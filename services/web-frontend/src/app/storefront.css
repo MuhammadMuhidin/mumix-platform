@@ -407,6 +407,8 @@ body:has(.mumix-page) { background: #fbf7f0; }
 }
 @media (max-width: 55rem) {
   .mumix-dashboard, .mumix-admin-sections { grid-template-columns: 1fr; }
+  /* Keep the content directly below the navigation; don't stretch empty grid rows. */
+  .mumix-dashboard { align-content: start; }
   .mumix-sidebar { border-right: 0; border-bottom: 1px solid var(--line); padding: .5rem 1rem; }
   .mumix-sidebar nav { display: flex; flex-wrap: wrap; }
 }
@@ -1138,4 +1140,144 @@ body:has(.mumix-page) { background: #fbf7f0; }
     color: var(--muted);
     line-height: 1.7;
   }
+}
+
+/* Keep the admin desktop sidebar background and divider full-height. */
+.mumix-dashboard--admin .mumix-admin-sidebar-container {
+  min-width: 0;
+  background: #f7f1e8;
+  border-right: 1px solid var(--line);
+}
+.mumix-dashboard--admin .mumix-admin-desktop-sidebar { border-right: 0; }
+@media (max-width: 55rem) {
+  .mumix-dashboard--admin .mumix-admin-sidebar-container { border-right: 0; }
+}
+
+/* Admin navigation uses the existing sidebar on desktop; only phones get a drawer. */
+.mumix-admin-mobile-toolbar,
+.mumix-admin-mobile-drawer,
+.mumix-admin-sidebar-backdrop { display: none; }
+
+@media (max-width: 44rem) {
+  .mumix-dashboard--admin .mumix-admin-sidebar-container { min-width: 0; }
+
+  .mumix-dashboard--admin .mumix-admin-desktop-sidebar { display: none; }
+  .mumix-dashboard--admin .mumix-admin-mobile-toolbar {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    min-height: 4rem;
+    padding: .55rem max(1rem, env(safe-area-inset-left));
+    border-bottom: 1px solid var(--line);
+    background: #f7f1e8;
+  }
+  .mumix-dashboard--admin .mumix-admin-menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+    min-width: 5.75rem;
+    min-height: 2.75rem;
+    padding: .55rem .8rem;
+    border: 1px solid var(--accent);
+    border-radius: .7rem;
+    background: var(--surface);
+    color: var(--accent);
+    font-size: .95rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mumix-dashboard--admin .mumix-admin-current-panel {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+    font-size: .95rem;
+    font-weight: 650;
+  }
+  .mumix-dashboard--admin .mumix-admin-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: #122d3480;
+    cursor: pointer;
+  }
+  .mumix-dashboard--admin .mumix-admin-mobile-drawer:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 1091;
+    width: min(21rem, 86vw);
+    height: 100dvh;
+    padding: max(1.2rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0 1.2rem 1.2rem 0;
+    background: var(--surface);
+    box-shadow: 1rem 0 3rem #122d3440;
+    animation: mumix-admin-drawer-enter .24s ease-out both;
+  }
+  .mumix-dashboard--admin .mumix-admin-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .15rem .4rem .8rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .mumix-dashboard--admin .mumix-admin-drawer-header strong {
+    color: var(--ink);
+    font-size: 1.15rem;
+  }
+  .mumix-dashboard--admin .mumix-admin-drawer-close {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: .7rem;
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .mumix-dashboard--admin .mumix-admin-mobile-drawer nav {
+    display: grid;
+    align-content: start;
+    gap: .35rem;
+  }
+  .mumix-dashboard--admin .mumix-admin-mobile-drawer nav a {
+    display: flex;
+    align-items: center;
+    min-height: 3rem;
+    padding: .8rem 1rem;
+    border-radius: .7rem;
+    font-size: .98rem;
+    line-height: 1.35;
+  }
+  .mumix-dashboard--admin .mumix-admin-mobile-drawer nav a[aria-current="page"] {
+    background: var(--accent);
+    color: var(--button-text);
+  }
+  .mumix-dashboard--admin :is(.mumix-admin-menu-button, .mumix-admin-drawer-close, .mumix-admin-mobile-drawer nav a):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  @keyframes mumix-admin-drawer-enter {
+    from { opacity: .7; transform: translateX(-1rem); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+}
+@media (max-width: 44rem) and (prefers-reduced-motion: reduce) {
+  .mumix-dashboard--admin .mumix-admin-mobile-drawer { animation: none; }
 }
