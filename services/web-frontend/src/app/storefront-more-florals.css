@@ -160,6 +160,13 @@
 .mumix-floral-scene--customer .mumix-floral-motif:nth-child(4) { right: -3%; top: 47%; }
 .mumix-floral-scene--customer .mumix-floral-motif:nth-child(5) { left: 0; bottom: 2%; }
 .mumix-floral-scene--customer .mumix-floral-motif:nth-child(6) { right: 1%; bottom: 1%; }
+/* Pada admin panel dekorasi tetap tampak, tetapi hanya di tepian kartu.
+   Bagian tengah formulir dipertahankan bersih. */
+.mumix-admin-login > .mumix-floral-scene--admin {
+  z-index: 2;
+  -webkit-mask-image: linear-gradient(to right, #000 0%, #000 6%, transparent 28%, transparent 72%, #000 94%, #000 100%);
+  mask-image: linear-gradient(to right, #000 0%, #000 6%, transparent 28%, transparent 72%, #000 94%, #000 100%);
+}
 .mumix-floral-scene--admin .mumix-floral-motif:nth-child(1) { left: -2%; top: 0; }
 .mumix-floral-scene--admin .mumix-floral-motif:nth-child(2) { right: -1%; top: 0; }
 .mumix-floral-scene--admin .mumix-floral-motif:nth-child(3) { left: -3%; top: 43%; }
@@ -192,11 +199,12 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .mumix-floral-motif:nth-child(2n + 1) {
-    animation: mumix-floral-drift 16s ease-in-out infinite alternate;
+  .mumix-floral-motif:nth-child(2),
+  .mumix-floral-motif:nth-child(5) {
+    animation: mumix-floral-drift 18s ease-in-out infinite alternate;
   }
-  .mumix-floral-motif:nth-child(4n) {
-    animation: mumix-floral-drift 20s ease-in-out -7s infinite alternate-reverse;
+  .mumix-floral-motif:nth-child(8) {
+    animation: mumix-floral-drift 22s ease-in-out -7s infinite alternate-reverse;
   }
 }
 @keyframes mumix-floral-drift {
