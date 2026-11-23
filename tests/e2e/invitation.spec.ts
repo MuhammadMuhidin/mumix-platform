@@ -66,6 +66,14 @@ test('menu admin mobile berupa hamburger dan drawer tanpa ruang kosong', async (
 
   await expect(toolbar).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  // Hamburger only: no visible "Menu" caption, pill, or button border.
+  await expect(toggle).toHaveText('');
+  await expect(toggle.locator('svg')).toBeVisible();
+  await expect(toggle).toHaveCSS('border-top-style', 'none');
+  await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const touchTarget = await toggle.boundingBox();
+  expect(touchTarget?.width).toBeGreaterThanOrEqual(44);
+  expect(touchTarget?.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('.mumix-admin-desktop-sidebar')).toBeHidden();
   await expect(page.getByRole('dialog', { name: 'Menu admin' })).toBeHidden();
 
