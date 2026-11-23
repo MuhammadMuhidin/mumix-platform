@@ -624,17 +624,22 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await guest.goto(`/${slug}`);
     await expect(guest.getByText('Tamu Undangan', { exact: true })).toBeVisible();
     await guest.goto(`/${slug}?to=Kak+Nara`);
-    // Pantau pemanggilan play/pause tanpa bergantung pada codec video runner CI.
+    // Simulasikan state media untuk menguji lifecycle scroll secara deterministik
+    // meskipun runner Chromium tidak mendukung codec dari fixture MP4.
     await guest.addInitScript(() => {
-      const originalPlay = HTMLMediaElement.prototype.play;
-      const originalPause = HTMLMediaElement.prototype.pause;
+      const playing = new WeakMap<HTMLMediaElement, boolean>();
+      Object.defineProperty(HTMLMediaElement.prototype, 'paused', {
+        configurable: true,
+        get() { return !playing.get(this); },
+      });
       HTMLMediaElement.prototype.play = function () {
         this.dataset.playAttempts = String(Number(this.dataset.playAttempts ?? 0) + 1);
-        return originalPlay.call(this);
+        playing.set(this, true);
+        return Promise.resolve();
       };
       HTMLMediaElement.prototype.pause = function () {
         this.dataset.pauseAttempts = String(Number(this.dataset.pauseAttempts ?? 0) + 1);
-        return originalPause.call(this);
+        playing.set(this, false);
       };
     });
     await guest.reload();
