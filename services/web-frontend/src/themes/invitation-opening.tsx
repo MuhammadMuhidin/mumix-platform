@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ThemeLabels } from './presentation';
 
-export function InvitationOpening({ cover, children, ambience, initiallyOpen = false, labels, navigation }: { cover: ReactNode; children: ReactNode; ambience?: ReactNode; initiallyOpen?: boolean; labels: ThemeLabels; navigation?: ReactNode }) {
+export function InvitationOpening({ cover, coverImage, children, ambience, initiallyOpen = false, labels, navigation }: { cover: ReactNode; coverImage?: string; children: ReactNode; ambience?: ReactNode; initiallyOpen?: boolean; labels: ThemeLabels; navigation?: ReactNode }) {
   const [opened, setOpened] = useState(initiallyOpen);
   const content = useRef<HTMLDivElement>(null);
 
@@ -22,6 +22,10 @@ export function InvitationOpening({ cover, children, ambience, initiallyOpen = f
   return (
     <>
       <header className="invitation-hero">
+        {coverImage && <>
+          <div className="invitation-hero-demo-photo" style={{ backgroundImage: `url("${coverImage}")` }} aria-hidden="true" />
+          <div className="invitation-hero-demo-shade" aria-hidden="true" />
+        </>}
         {ambience}
         <div className="invitation-hero-copy">
           {cover}
