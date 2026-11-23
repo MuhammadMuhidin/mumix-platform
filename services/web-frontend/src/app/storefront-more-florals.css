@@ -1,0 +1,208 @@
+/* Lanjutan PR #73: ornamen dekoratif tersebar ke seluruh halaman.
+   SVG tetap ilustrasi, tidak menambah teks maupun elemen interaktif. */
+
+/* Tiap scene melekat pada seksinya dan tidak mengubah ukuran grid/flex. */
+.mumix-home-page :is(
+  .mumix-home-feature,
+  .mumix-home-proof,
+  .mumix-home-steps,
+  .mumix-home-faq
+),
+.mumix-collection-page .mumix-collection,
+.mumix-login .mumix-login-content,
+.mumix-admin-login {
+  position: relative;
+  isolation: isolate;
+}
+.mumix-home-page :is(
+  .mumix-home-feature,
+  .mumix-home-proof,
+  .mumix-home-steps,
+  .mumix-home-faq,
+  .mumix-home-final-cta
+) > :not(.mumix-floral-scene),
+.mumix-collection-page .mumix-collection > :not(.mumix-floral-scene) {
+  position: relative;
+  z-index: 1;
+}
+.mumix-home-page .mumix-hero-photo { z-index: 1; }
+.mumix-login .mumix-login-content > div,
+.mumix-admin-login .mumix-admin-login-panel {
+  position: relative;
+  z-index: 1;
+}
+.mumix-floral-scene {
+  --floral-main: url('/storefront/ornaments/landing-blossom.svg');
+  --floral-detail: url('/storefront/ornaments/landing-petals.svg');
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
+  contain: layout paint;
+}
+.mumix-floral-scene--hero,
+.mumix-floral-scene--featured,
+.mumix-floral-scene--proof,
+.mumix-floral-scene--steps,
+.mumix-floral-scene--faq,
+.mumix-floral-scene--final {
+  --floral-main: url('/storefront/ornaments/landing-blossom.svg');
+  --floral-detail: url('/storefront/ornaments/landing-petals.svg');
+}
+.mumix-floral-scene--collections {
+  --floral-main: url('/storefront/ornaments/collections-botanical.svg');
+  --floral-detail: url('/storefront/ornaments/collections-buds.svg');
+}
+.mumix-floral-scene--customer {
+  --floral-main: url('/storefront/ornaments/customer-camellia.svg');
+  --floral-detail: url('/storefront/ornaments/customer-butterfly.svg');
+}
+.mumix-floral-scene--admin {
+  --floral-main: url('/storefront/ornaments/admin-sage.svg');
+  --floral-detail: url('/storefront/ornaments/admin-gold-flourish.svg');
+}
+.mumix-floral-motif {
+  --motif-size: clamp(5rem, 10vw, 10rem);
+  --motif-turn: -8deg;
+  position: absolute;
+  display: block;
+  width: var(--motif-size);
+  aspect-ratio: 1;
+  background: var(--floral-main) center / contain no-repeat;
+  opacity: .40;
+  transform: rotate(var(--motif-turn));
+  transform-origin: center;
+  will-change: auto;
+}
+.mumix-floral-motif:nth-child(even) {
+  background-image: var(--floral-detail);
+  opacity: .48;
+}
+.mumix-floral-motif:nth-child(1) {
+  left: -2%; top: 2%; --motif-size: clamp(7rem, 15vw, 14rem); --motif-turn: -17deg;
+}
+.mumix-floral-motif:nth-child(2) {
+  right: 1%; top: 3%; --motif-size: clamp(5.5rem, 10vw, 9rem); --motif-turn: 23deg;
+}
+.mumix-floral-motif:nth-child(3) {
+  left: -1%; top: 37%; --motif-size: clamp(5rem, 9vw, 9.5rem); --motif-turn: 47deg;
+}
+.mumix-floral-motif:nth-child(4) {
+  right: -2%; top: 44%; --motif-size: clamp(6rem, 11vw, 11rem); --motif-turn: -38deg;
+}
+.mumix-floral-motif:nth-child(5) {
+  left: 5%; bottom: 2%; --motif-size: clamp(5.5rem, 11vw, 10rem); --motif-turn: 85deg;
+}
+.mumix-floral-motif:nth-child(6) {
+  right: 4%; bottom: 1%; --motif-size: clamp(5rem, 10vw, 9rem); --motif-turn: 145deg;
+}
+.mumix-floral-motif:nth-child(7) {
+  left: 48%; top: 7%; --motif-size: clamp(4.5rem, 8vw, 8rem); --motif-turn: -65deg;
+  opacity: .25;
+}
+.mumix-floral-motif:nth-child(8) {
+  right: 24%; bottom: 5%; --motif-size: clamp(4rem, 7vw, 7rem); --motif-turn: 114deg;
+  opacity: .34;
+}
+.mumix-floral-motif:nth-child(9) {
+  left: 28%; top: 74%; --motif-size: clamp(4rem, 7vw, 7rem); --motif-turn: -27deg;
+  opacity: .3;
+}
+.mumix-floral-motif:nth-child(10) {
+  right: 29%; top: 26%; --motif-size: clamp(4.5rem, 8vw, 8rem); --motif-turn: 19deg;
+  opacity: .3;
+}
+
+/* Landing: varian ukuran, sisi, dan jumlah berbeda per section. */
+.mumix-floral-scene--hero .mumix-floral-motif:nth-child(1) { left: -3%; top: 13%; }
+.mumix-floral-scene--hero .mumix-floral-motif:nth-child(2) { right: 0; top: 1%; }
+.mumix-floral-scene--hero .mumix-floral-motif:nth-child(4) { right: 1%; top: 60%; }
+.mumix-floral-scene--hero .mumix-floral-motif:nth-child(7) { left: 39%; top: 5%; }
+.mumix-floral-scene--featured .mumix-floral-motif:nth-child(1) { top: 2%; left: 36%; }
+.mumix-floral-scene--featured .mumix-floral-motif:nth-child(2) { right: 1%; top: 7%; }
+.mumix-floral-scene--featured .mumix-floral-motif:nth-child(4) { right: 40%; top: 58%; }
+.mumix-floral-scene--proof .mumix-floral-motif {
+  opacity: .23;
+  filter: brightness(1.25) saturate(.68);
+}
+.mumix-floral-scene--proof .mumix-floral-motif:nth-child(even) { opacity: .3; }
+.mumix-floral-scene--steps .mumix-floral-motif:nth-child(1) { top: 0; left: 78%; }
+.mumix-floral-scene--steps .mumix-floral-motif:nth-child(3) { top: 57%; left: 22%; }
+.mumix-floral-scene--faq .mumix-floral-motif:nth-child(1) { left: 38%; top: 4%; }
+.mumix-floral-scene--faq .mumix-floral-motif:nth-child(3) { left: 27%; top: 43%; }
+.mumix-floral-scene--final .mumix-floral-motif {
+  opacity: .27;
+  filter: brightness(1.25) saturate(.7);
+}
+.mumix-floral-scene--final .mumix-floral-motif:nth-child(even) { opacity: .39; }
+
+/* Collections: dedaunan dan ranting sage di sela area judul serta pinggir kartu. */
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(1) { top: 1%; left: 2%; }
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(2) { top: 8%; right: 1%; }
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(3) { top: 32%; left: -2%; }
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(4) { top: 35%; right: -1%; }
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(5) { bottom: 29%; left: 1%; }
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(6) { bottom: 30%; right: 2%; }
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(7) { top: 17%; left: 70%; }
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(8) { bottom: 5%; right: 2%; }
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(9) { bottom: 10%; left: 0; }
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(10) { top: 11%; right: 30%; }
+.mumix-floral-scene--collections .mumix-floral-motif { opacity: .30; }
+.mumix-floral-scene--collections .mumix-floral-motif:nth-child(even) { opacity: .38; }
+
+/* Login: aksen mengitari panel, tidak ditempatkan di atas formulir. */
+.mumix-floral-scene--customer .mumix-floral-motif:nth-child(1) { left: -4%; top: 3%; }
+.mumix-floral-scene--customer .mumix-floral-motif:nth-child(2) { right: 1%; top: 4%; }
+.mumix-floral-scene--customer .mumix-floral-motif:nth-child(3) { left: -4%; top: 44%; }
+.mumix-floral-scene--customer .mumix-floral-motif:nth-child(4) { right: -3%; top: 47%; }
+.mumix-floral-scene--customer .mumix-floral-motif:nth-child(5) { left: 0; bottom: 2%; }
+.mumix-floral-scene--customer .mumix-floral-motif:nth-child(6) { right: 1%; bottom: 1%; }
+.mumix-floral-scene--admin .mumix-floral-motif:nth-child(1) { left: -2%; top: 0; }
+.mumix-floral-scene--admin .mumix-floral-motif:nth-child(2) { right: -1%; top: 0; }
+.mumix-floral-scene--admin .mumix-floral-motif:nth-child(3) { left: -3%; top: 43%; }
+.mumix-floral-scene--admin .mumix-floral-motif:nth-child(4) { right: -3%; top: 45%; }
+.mumix-floral-scene--admin .mumix-floral-motif:nth-child(5) { left: 0; bottom: 1%; }
+.mumix-floral-scene--admin .mumix-floral-motif:nth-child(6) { right: 0; bottom: 1%; }
+.mumix-floral-scene--admin .mumix-floral-motif { opacity: .38; }
+.mumix-floral-scene--admin .mumix-floral-motif:nth-child(even) { opacity: .47; }
+
+@media (max-width: 44rem) {
+  .mumix-floral-motif {
+    --motif-size: clamp(4.25rem, 22vw, 6.5rem);
+    opacity: .34;
+  }
+  .mumix-floral-motif:nth-child(1),
+  .mumix-floral-motif:nth-child(2) {
+    --motif-size: clamp(5rem, 25vw, 7.5rem);
+  }
+  .mumix-floral-motif:nth-child(even) { opacity: .4; }
+  /* Minimal enam aksen tersebar per layar/section mobile. */
+  .mumix-floral-motif:nth-child(n + 7) { display: none; }
+  .mumix-floral-scene--proof .mumix-floral-motif,
+  .mumix-floral-scene--final .mumix-floral-motif { opacity: .25; }
+  .mumix-floral-scene--hero .mumix-floral-motif:nth-child(3) { left: -7%; top: 36%; }
+  .mumix-floral-scene--hero .mumix-floral-motif:nth-child(4) { right: -5%; top: 58%; }
+  .mumix-floral-scene--collections .mumix-floral-motif:nth-child(1) { left: -3%; top: 2%; }
+  .mumix-floral-scene--collections .mumix-floral-motif:nth-child(2) { right: -3%; top: 12%; }
+  .mumix-floral-scene--customer .mumix-floral-motif:nth-child(3),
+  .mumix-floral-scene--admin .mumix-floral-motif:nth-child(3) { left: -5%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mumix-floral-motif:nth-child(2n + 1) {
+    animation: mumix-floral-drift 16s ease-in-out infinite alternate;
+  }
+  .mumix-floral-motif:nth-child(4n) {
+    animation: mumix-floral-drift 20s ease-in-out -7s infinite alternate-reverse;
+  }
+}
+@keyframes mumix-floral-drift {
+  from { transform: translateY(0) rotate(var(--motif-turn)); }
+  to { transform: translateY(-.4rem) rotate(calc(var(--motif-turn) + 3deg)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-floral-motif { animation: none !important; transition: none !important; }
+}
