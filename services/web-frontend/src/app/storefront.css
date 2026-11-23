@@ -1142,6 +1142,17 @@ body:has(.mumix-page) { background: #fbf7f0; }
   }
 }
 
+/* Keep the admin desktop sidebar background and divider full-height. */
+.mumix-dashboard--admin .mumix-admin-sidebar-container {
+  min-width: 0;
+  background: #f7f1e8;
+  border-right: 1px solid var(--line);
+}
+.mumix-dashboard--admin .mumix-admin-desktop-sidebar { border-right: 0; }
+@media (max-width: 55rem) {
+  .mumix-dashboard--admin .mumix-admin-sidebar-container { border-right: 0; }
+}
+
 /* Admin navigation uses the existing sidebar on desktop; only phones get a drawer. */
 .mumix-admin-mobile-toolbar,
 .mumix-admin-mobile-drawer,
