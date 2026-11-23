@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { flushSync } from 'react-dom';
 import { useCart } from '@/lib/cart-store';
 import type { ThemeListing } from '@/themes/presentation';
+import { StorefrontOrnaments } from '@/components/storefront-ornaments';
 
 const formatPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 
@@ -107,6 +108,7 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
 
   return (
     <section className="shell mumix-collection" id="koleksi" aria-labelledby="collection-title">
+      <StorefrontOrnaments scene="collections" />
       <div className="mumix-collection-heading">
         <span className="mumix-section-eyebrow">Desain untuk hari istimewa</span>
         <h1 id="collection-title">Koleksi undangan</h1>
