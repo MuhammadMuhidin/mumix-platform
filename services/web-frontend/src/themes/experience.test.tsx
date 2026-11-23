@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getTheme, renderTheme, themeCatalog } from './index';
-import type { ThemeContent } from './contract';
+import { draftContent, themeContent, type ThemeContent } from './contract';
 import { themeLabels } from './presentation';
 import { motionRules as botanicalMotion } from './botanical/motion';
 import { motionRules as nocturneMotion } from './nocturne/motion';
@@ -106,6 +106,52 @@ describe('independent theme experiences', () => {
         }
       }
     }
+  });
+
+
+  it('menampilkan sambutan dan ayat terstruktur di keenam tema dengan komponen demo/live identik', async () => {
+    const withVerse: ThemeContent = {
+      ...content,
+      welcome: 'Selamat datang di pernikahan kami.',
+      prayer: undefined,
+      verse: {
+        text: 'وَجَعَلَ بَيْنَكُمْ مَوَدَّةً وَرَحْمَةً',
+        translation: 'Allah menumbuhkan kasih sayang di antara pasangan.',
+        source: 'QS. Ar-Rum (30): 21',
+      },
+    };
+    for (const theme of themeCatalog) {
+      const rendered = [];
+      for (const demo of [true, false]) {
+        const html = renderToStaticMarkup(await renderTheme(theme.id, {
+          content: withVerse, labels, guestName: 'Tamu',
+          slug: demo ? '' : 'undangan-live', initiallyOpen: true, children: null,
+        }));
+        expect(html).toContain('Selamat datang di pernikahan kami.');
+        expect(html).toContain('class="experience-verse"');
+        expect(html).toContain('class="experience-verse-original" dir="rtl" lang="ar"');
+        expect(html).toContain('Allah menumbuhkan kasih sayang di antara pasangan.');
+        expect(html).toContain('QS. Ar-Rum (30): 21');
+        rendered.push(html);
+      }
+      expect(rendered[0]).toBe(rendered[1]);
+
+      const withoutOptional: ThemeContent = { ...content, welcome: undefined, prayer: undefined, verse: undefined };
+      const html = renderToStaticMarkup(await renderTheme(theme.id, {
+        content: withoutOptional, labels, guestName: 'Tamu', slug: 'undangan-live',
+        initiallyOpen: true, children: null,
+      }));
+      expect(html).not.toContain('experience-verse');
+      expect(html).not.toContain('id="salam"');
+      expect(html).not.toContain('id="doa"');
+    }
+  });
+
+  it('menolak kutipan tidak lengkap saat publish tetapi memperbolehkan draft serta tanpa kutipan', () => {
+    const partial = { ...content, verse: { text: 'Ayat', translation: '', source: '' } };
+    expect(draftContent.safeParse(partial).success).toBe(true);
+    expect(themeContent.safeParse(partial).success).toBe(false);
+    expect(themeContent.safeParse({ ...content, verse: undefined }).success).toBe(true);
   });
 
   it('menjaga standar navbar bawah, tanpa slogan dan caption foto untuk tema baru', () => {

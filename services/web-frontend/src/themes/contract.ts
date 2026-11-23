@@ -25,6 +25,11 @@ export const draftContent = z.strictObject({
   family,
   welcome: z.string().trim().max(1500).optional(),
   prayer: z.string().trim().max(1500).optional(),
+  verse: z.strictObject({
+    text: z.string().trim().max(1600),
+    translation: z.string().trim().max(2000),
+    source: z.string().trim().max(150),
+  }).optional(),
   groomPhoto: z.uuid().optional(),
   bridePhoto: z.uuid().optional(),
   events: z.array(event).min(1).max(2),
@@ -44,6 +49,9 @@ export const themeContent = draftContent.superRefine((value, context) => {
     if (!item.title || !item.date || !item.time || !item.venue || !item.address) {
       context.addIssue({ code: 'custom', message: `Lengkapi detail acara ${index + 1}.` });
     }
+  }
+  if (value.verse && Object.values(value.verse).some(Boolean) && !Object.values(value.verse).every(Boolean)) {
+    context.addIssue({ code: 'custom', message: 'Lengkapi teks, makna/terjemahan, dan sumber ayat atau kutipan.' });
   }
   const giftFields = Object.values(value.gift);
   if (giftFields.some(Boolean) && !giftFields.every(Boolean)) {

@@ -75,6 +75,34 @@ test('login views keep their forms accessible with reduced motion', async ({ pag
   await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible();
 });
 
+
+test('mobile login admin dan pelanggan konsisten tanpa gambar atau overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const metrics: { width: number; inputHeight: number; buttonHeight: number }[] = [];
+  for (const url of ['/dashboard/login', '/admin/login']) {
+    await page.goto(url);
+    const card = page.locator(url.startsWith('/admin') ? '.mumix-admin-login-panel' : '.mumix-login-content > div');
+    await expect(card).toBeVisible();
+    await expect(card).toHaveCSS('border-radius', '16px');
+    await expect(page.locator('.mumix-login-photo')).toBeHidden();
+    await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute('placeholder', 'Masukkan email');
+    await expect(page.getByLabel('Kata sandi', { exact: true })).toHaveAttribute('placeholder', 'Masukkan kata sandi');
+    const bounds = await card.boundingBox();
+    const input = await page.getByLabel('Email', { exact: true }).boundingBox();
+    const button = await page.getByRole('button', { name: 'Masuk', exact: true }).boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(input).not.toBeNull();
+    expect(button).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThan(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+    metrics.push({ width: bounds!.width, inputHeight: input!.height, buttonHeight: button!.height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+  expect(Math.abs(metrics[0].width - metrics[1].width)).toBeLessThan(2);
+  expect(Math.abs(metrics[0].inputHeight - metrics[1].inputHeight)).toBeLessThan(2);
+  expect(Math.abs(metrics[0].buttonHeight - metrics[1].buttonHeight)).toBeLessThan(2);
+});
+
 test('six theme demos display floating navigation and galleries without filler', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   for (const theme of ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura']) {

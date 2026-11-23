@@ -16,9 +16,18 @@ export function Welcome({ content, labels }: Props) {
     <p className="invitation-message">{content.welcome}</p></>;
 }
 export function Prayer({ content, labels }: Props) {
-  if (!content.prayer?.trim()) return null;
+  const verse = content.verse;
+  const hasVerse = Boolean(verse && (verse.text || verse.translation || verse.source));
+  if (!content.prayer?.trim() && !hasVerse) return null;
+  const isArabic = Boolean(verse?.text && /[\u0600-\u06FF]/.test(verse.text));
   return <><h2>{labels.prayerHeading}</h2>
-    <p className="invitation-message">{content.prayer}</p></>;
+    {hasVerse && verse && <blockquote className="experience-verse">
+      {verse.text && <p className="experience-verse-original" dir={isArabic ? 'rtl' : 'auto'} lang={isArabic ? 'ar' : undefined}>{verse.text}</p>}
+      {verse.translation && <p className="experience-verse-translation">{verse.translation}</p>}
+      {verse.source && <cite className="experience-verse-source">{verse.source}</cite>}
+    </blockquote>}
+    {content.prayer?.trim() && <p className="invitation-message">{content.prayer}</p>}
+  </>;
 }
 export function Couple({ content, slug, demoMedia, labels }: Props) {
   const people = [
