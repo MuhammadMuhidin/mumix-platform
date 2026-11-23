@@ -8,7 +8,15 @@ export function InvitationOpening({ cover, children, ambience, initiallyOpen = f
   const content = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (opened && !initiallyOpen) content.current?.focus();
+    if (!opened || initiallyOpen) return;
+    // Focus stays on the opened content for keyboard and screen-reader users,
+    // while the first available section is shown immediately after the cover.
+    const container = content.current;
+    container?.focus({ preventScroll: true });
+    container?.querySelector<HTMLElement>('.invitation-section')?.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
   }, [opened, initiallyOpen]);
 
   return (
