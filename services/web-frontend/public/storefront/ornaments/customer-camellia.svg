@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+  <!-- Camellia and a line-drawn butterfly: warmer personal customer space. -->
+  <path d="M-5 261c74-30 93-90 123-162M81 154c26 16 44 15 67-1" stroke="#8B9E88" stroke-width="2.2" stroke-linecap="round"/>
+  <g fill="#AFC2A7" fill-opacity=".54" stroke="#879B83" stroke-opacity=".52">
+    <ellipse cx="31" cy="231" rx="11" ry="28" transform="rotate(40 31 231)"/>
+    <ellipse cx="65" cy="197" rx="11" ry="25" transform="rotate(-49 65 197)"/>
+    <ellipse cx="103" cy="140" rx="11" ry="28" transform="rotate(49 103 140)"/>
+    <ellipse cx="136" cy="157" rx="9" ry="23" transform="rotate(-46 136 157)"/>
+  </g>
+  <g transform="translate(122 100)" fill="#EEC6C2" fill-opacity=".65" stroke="#CB999A" stroke-opacity=".7" stroke-width="1.2">
+    <ellipse cy="-30" rx="17" ry="30"/>
+    <ellipse cy="-30" rx="17" ry="30" transform="rotate(60)"/>
+    <ellipse cy="-30" rx="17" ry="30" transform="rotate(120)"/>
+    <ellipse cy="-30" rx="17" ry="30" transform="rotate(180)"/>
+    <ellipse cy="-30" rx="17" ry="30" transform="rotate(240)"/>
+    <ellipse cy="-30" rx="17" ry="30" transform="rotate(300)"/>
+  </g>
+  <circle cx="122" cy="100" r="9" fill="#DDC39B"/>
+  <circle cx="122" cy="100" r="3" fill="#BFA377"/>
+  <path d="M234 56c-18-25-40-8-25 11 10 10 18 11 25 13-9 6-21 22-7 27 12 3 17-15 19-27 4 15 15 27 24 20 10-10-8-23-21-25 16-6 31-17 19-26-9-9-21 0-22 24M242 73l2 33m-1-33-9-11m11 11 9-13" stroke="#C39CA5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M211 132c-7 8-7 16-3 20M198 173c-5 8-4 13 2 16" stroke="#D5A8A7" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="2 7"/>
+  <g fill="#E8B4B9" fill-opacity=".45"><path d="M253 230q18-16 25 0-12 18-25 0Z"/><path d="M278 264q13-12 21 3-14 15-21-3Z"/></g>
+</svg>
