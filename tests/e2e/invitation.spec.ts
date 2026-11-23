@@ -52,6 +52,46 @@ test('cart shows consistent success toast after removal, including the last item
 });
 
 
+test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja', async ({ page }) => {
+  const email = process.env.E2E_ADMIN_EMAIL;
+  const password = process.env.E2E_ADMIN_PASSWORD;
+  if (!email || !password) throw new Error('Kredensial admin E2E wajib disediakan.');
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await login(page, '/admin/login', email, password);
+    const avatar = page.getByRole('button', { name: 'Buka menu akun' });
+    await expect(avatar).toBeVisible();
+    await expect(avatar).toHaveCSS('border-radius', '50%');
+    await expect(avatar).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('button', { name: 'Keluar', exact: true })).toHaveCount(0);
+    await avatar.click();
+    const menu = page.getByRole('group', { name: 'Menu akun' });
+    await expect(menu).toBeVisible();
+    await expect(avatar).toHaveAttribute('aria-expanded', 'true');
+    await expect(menu.getByText('Administrator', { exact: true })).toBeVisible();
+    await expect(menu.getByText(email, { exact: true })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Keluar' })).toBeVisible();
+    const rect = await menu.boundingBox();
+    expect(rect).not.toBeNull();
+    expect(rect?.x ?? -1).toBeGreaterThanOrEqual(0);
+    expect((rect?.x ?? 0) + (rect?.width ?? 0)).toBeLessThanOrEqual(width);
+
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(avatar).toBeFocused();
+    await avatar.click();
+    // Click outside the sticky header/popover without Playwright auto-scrolling content behind it.
+    await page.mouse.click(12, 500);
+    await expect(menu).toHaveCount(0);
+    await avatar.click();
+    await menu.getByRole('button', { name: 'Keluar' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goto('/admin');
+    await expect(page).toHaveURL(/\/admin\/login$/);
+  }
+});
+
 test('menu admin mobile berupa hamburger dan drawer tanpa ruang kosong', async ({ page }) => {
   const email = process.env.E2E_ADMIN_EMAIL;
   const password = process.env.E2E_ADMIN_PASSWORD;
@@ -631,6 +671,15 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest).toHaveURL(/\/admin\/login$/);
     await login(customer, '/dashboard/login', email, password);
     await expect(customer.locator('.mumix-dashboard-reveal')).toBeVisible();
+    const customerAvatar = customer.getByRole('button', { name: 'Buka menu akun' });
+    await expect(customerAvatar).toBeVisible();
+    await customerAvatar.click();
+    const customerMenu = customer.getByRole('group', { name: 'Menu akun' });
+    await expect(customerMenu.getByText('Pelanggan', { exact: true })).toBeVisible();
+    await expect(customerMenu.getByText(email, { exact: true })).toBeVisible();
+    await expect(customerMenu.getByRole('button', { name: 'Keluar' })).toBeVisible();
+    await customer.keyboard.press('Escape');
+    await expect(customerMenu).toHaveCount(0);
     await expect(customer.getByRole('link', { name: 'Buka Undangan' })).toHaveCount(2);
     const assigned = customer.getByRole('listitem').filter({ hasText: 'Botanical' });
     await assigned.getByRole('link', { name: 'Buka Undangan' }).click();
