@@ -36,6 +36,8 @@ function firstSection(html: string) {
 
 describe('standar sambutan semua tema', () => {
   it('menampilkan Selamat Datang lalu ayat/doa sebagai section pertama, identik demo dan LIVE', async () => {
+    const { welcome, prayer, verse } = content;
+    if (!welcome || !prayer || !verse) throw new Error('Data contoh sambutan tidak lengkap.');
     for (const theme of themeCatalog) {
       const results = await Promise.all([true, false].map(demo => markup(theme.id, content, demo)));
       expect(results[0]).toBe(results[1]);
@@ -49,12 +51,12 @@ describe('standar sambutan semua tema', () => {
         const intro = first.html.slice(start, first.html.indexOf('</section>', start));
         const positions = [
           intro.indexOf('<h2>' + labels.welcomeHeading + '</h2>'),
-          intro.indexOf(content.welcome!),
+          intro.indexOf(welcome),
           intro.indexOf('<h2>' + labels.prayerHeading + '</h2>'),
-          intro.indexOf(content.verse!.text),
-          intro.indexOf(content.verse!.translation),
-          intro.indexOf(content.verse!.source),
-          intro.indexOf(content.prayer!),
+          intro.indexOf(verse.text),
+          intro.indexOf(verse.translation),
+          intro.indexOf(verse.source),
+          intro.indexOf(prayer),
         ];
         expect(positions.every(index => index >= 0)).toBe(true);
         expect(positions).toEqual([...positions].sort((a, b) => a - b));
