@@ -22,9 +22,10 @@ test('collection cards show six distinct angled phone previews without mobile ov
 
       const angle = await phone.evaluate(node =>
         getComputedStyle(node).getPropertyValue('--phone-angle').trim());
-      expect(angle).toMatch(new RegExp('^-?[0-9]+deg
+      expect(angle).toMatch(new RegExp('^-?[0-9]+deg$'));
       angles.add(angle);
-      await expect(card.locator('.mumix-card-demo-link')).toHaveAttribute('href', new RegExp('^/demo/'));
+      await expect(card.locator('.mumix-card-demo-link'))
+        .toHaveAttribute('href', new RegExp('^/demo/'));
     }
 
     expect(angles.size).toBe(6);
@@ -32,60 +33,7 @@ test('collection cards show six distinct angled phone previews without mobile ov
   }
 
   await page.getByRole('link', { name: 'Lihat demo Botanical' }).click();
-  await expect(page).toHaveURL(new RegExp('/demo/botanical
-});
-
-test('collection phone covers remain visible with reduced motion', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/collections');
-  const phone = page.locator('.mumix-phone-mockup').first();
-  await expect(phone).toBeVisible();
-  await expect(phone).toHaveCSS('transition-duration', '0s');
-});
-));
-      angles.add(angle);
-      await expect(card.locator('.mumix-card-demo-link')).toHaveAttribute('href', /^\\/demo\\//);
-    }
-
-    expect(angles.size).toBe(6);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  }
-
-  await page.getByRole('link', { name: 'Lihat demo Botanical' }).click();
-  await expect(page).toHaveURL(/\\/demo\\/botanical$/);
-});
-
-test('collection phone covers remain visible with reduced motion', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/collections');
-  const phone = page.locator('.mumix-phone-mockup').first();
-  await expect(phone).toBeVisible();
-  await expect(phone).toHaveCSS('transition-duration', '0s');
-});
-));
-});
-
-test('collection phone covers remain visible with reduced motion', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/collections');
-  const phone = page.locator('.mumix-phone-mockup').first();
-  await expect(phone).toBeVisible();
-  await expect(phone).toHaveCSS('transition-duration', '0s');
-});
-));
-      angles.add(angle);
-      await expect(card.locator('.mumix-card-demo-link')).toHaveAttribute('href', /^\\/demo\\//);
-    }
-
-    expect(angles.size).toBe(6);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  }
-
-  await page.getByRole('link', { name: 'Lihat demo Botanical' }).click();
-  await expect(page).toHaveURL(/\\/demo\\/botanical$/);
+  await expect(page).toHaveURL(new RegExp('/demo/botanical$'));
 });
 
 test('collection phone covers remain visible with reduced motion', async ({ page }) => {
