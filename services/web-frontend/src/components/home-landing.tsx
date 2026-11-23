@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { ScrollReveal } from '@/components/scroll-reveal';
+import { StorefrontOrnaments } from '@/components/storefront-ornaments';
 import { storefrontFontClasses } from '@/lib/storefront-fonts';
 import { selectFeaturedThemes } from '@/lib/featured-themes';
 import type { ThemeListing } from '@/themes/presentation';
@@ -65,6 +66,7 @@ export function HomeLanding({
   return (
     <ScrollReveal className={`mumix-page mumix-home-page ${storefrontFontClasses}`}>
       <header className="mumix-hero">
+        <StorefrontOrnaments scene="hero" />
         <div className="mumix-hero-copy">
           <span className="mumix-hero-kicker">MUMIX · UNDANGAN DIGITAL</span>
           <h1>Undangan pernikahan <em>digital</em> untuk kisahmu.</h1>
@@ -97,6 +99,7 @@ export function HomeLanding({
       </header>
 
       <section className="shell mumix-home-feature" aria-labelledby="home-feature-title" data-reveal>
+        <StorefrontOrnaments scene="featured" />
         <div className="mumix-home-feature-copy">
           <span className="mumix-section-eyebrow">Koleksi pilihan</span>
           <h2 id="home-feature-title">Setiap cerita punya <em>suasananya sendiri.</em></h2>
@@ -121,6 +124,7 @@ export function HomeLanding({
       </section>
 
       <section className="mumix-home-proof" aria-labelledby="home-proof-title">
+        <StorefrontOrnaments scene="proof" />
         <div className="shell">
           <div className="mumix-home-proof-heading" data-reveal>
             <span className="mumix-section-eyebrow">Lebih dari undangan</span>
@@ -140,6 +144,7 @@ export function HomeLanding({
       </section>
 
       <section className="shell mumix-home-steps" aria-labelledby="home-steps-title">
+        <StorefrontOrnaments scene="steps" />
         <div className="mumix-section-heading" data-reveal>
           <span className="mumix-section-eyebrow">Langkah sederhana</span>
           <h2 id="home-steps-title">Dari pilih desain hingga dibagikan.</h2>
@@ -154,6 +159,7 @@ export function HomeLanding({
       </section>
 
       <section className="shell mumix-home-faq" aria-labelledby="home-faq-title">
+        <StorefrontOrnaments scene="faq" />
         <div className="mumix-section-heading" data-reveal>
           <span className="mumix-section-eyebrow">Informasi untukmu</span>
           <h2 id="home-faq-title">Pertanyaan umum</h2>
@@ -179,6 +185,7 @@ export function HomeLanding({
       </section>
 
       <section className="shell mumix-home-final-cta" aria-labelledby="home-final-title" data-reveal>
+        <StorefrontOrnaments scene="final" />
         <span className="mumix-section-eyebrow">Mulai dari desain pilihanmu</span>
         <h2 id="home-final-title">Temukan undangan yang <em>sesuai ceritamu.</em></h2>
         <p>Lihat pilihan tema dan coba demonya sebelum memesan.</p>

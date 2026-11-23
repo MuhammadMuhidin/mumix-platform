@@ -4,6 +4,7 @@ import './globals.css';
 import './storefront.css';
 import './storefront-design.css';
 import './storefront-florals.css';
+import './storefront-more-florals.css';
 import '@/themes/invitation.css';
 import '@/themes/experience-base.css';
 
