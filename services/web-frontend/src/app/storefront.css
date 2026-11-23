@@ -1172,20 +1172,21 @@ body:has(.mumix-page) { background: #fbf7f0; }
     background: #f7f1e8;
   }
   .mumix-dashboard--admin .mumix-admin-menu-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: .55rem;
-    min-width: 5.75rem;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
     min-height: 2.75rem;
-    padding: .55rem .8rem;
-    border: 1px solid var(--accent);
-    border-radius: .7rem;
-    background: var(--surface);
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
     color: var(--accent);
-    font-size: .95rem;
-    font-weight: 700;
     cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
   .mumix-dashboard--admin .mumix-admin-current-panel {
     min-width: 0;
