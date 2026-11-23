@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { InvitationProps } from './invitation';
 import { Countdown } from './invitation-opening';
+import { ViewportVideo } from './viewport-video';
 
 type Props = Pick<InvitationProps, 'content' | 'slug' | 'demoMedia' | 'labels'>;
 const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' });
@@ -59,7 +60,7 @@ export function Gallery(props: Props) {
     {props.content.media.map(({ id, kind }, index) => kind === 'PHOTO' ?
       // eslint-disable-next-line @next/next/no-img-element
       <figure key={id}><img src={mediaUrl(props, id)} alt={`${props.labels.photoAlt} ${index + 1}`} loading="lazy" /></figure>
-      : <figure key={id} className="experience-gallery-video"><video src={mediaUrl(props, id)} controls playsInline preload="metadata" aria-label={`${props.labels.videoAlt} ${index + 1}`} /></figure>)}
+      : <figure key={id} className="experience-gallery-video"><ViewportVideo src={mediaUrl(props, id)} label={`${props.labels.videoAlt} ${index + 1}`} /></figure>)}
   </div></>;
 }
 export function Story({ content, labels }: Props) {

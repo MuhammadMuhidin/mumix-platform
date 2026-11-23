@@ -624,6 +624,25 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await guest.goto(`/${slug}`);
     await expect(guest.getByText('Tamu Undangan', { exact: true })).toBeVisible();
     await guest.goto(`/${slug}?to=Kak+Nara`);
+    // Simulasikan state media untuk menguji lifecycle scroll secara deterministik
+    // meskipun runner Chromium tidak mendukung codec dari fixture MP4.
+    await guest.addInitScript(() => {
+      const playing = new WeakMap<HTMLMediaElement, boolean>();
+      Object.defineProperty(HTMLMediaElement.prototype, 'paused', {
+        configurable: true,
+        get: function (this: HTMLMediaElement) { return !playing.get(this); },
+      });
+      HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+        this.dataset.playAttempts = String(Number(this.dataset.playAttempts ?? 0) + 1);
+        playing.set(this, true);
+        return Promise.resolve();
+      };
+      HTMLMediaElement.prototype.pause = function (this: HTMLMediaElement) {
+        this.dataset.pauseAttempts = String(Number(this.dataset.pauseAttempts ?? 0) + 1);
+        playing.set(this, false);
+      };
+    });
+    await guest.reload();
     await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
     await expect(guest.getByText('Kak Nara', { exact: true })).toBeVisible();
     await guest.getByRole('button', { name: 'Buka Undangan' }).click();
@@ -636,6 +655,14 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     const video = await guest.locator('video').getAttribute('src');
     expect((await guest.request.get(gallery ?? '')).status()).toBe(200);
     expect((await guest.request.get(video ?? '', { headers: { range: 'bytes=0-31' } })).status()).toBe(206);
+    // Viewport-driven video starts muted and pauses after another section takes focus.
+    const player = guest.locator('.experience-gallery-video video');
+    await expect(player).toHaveAttribute('muted', '');
+    await player.scrollIntoViewIfNeeded();
+    await expect.poll(() => player.evaluate(element => Number((element as HTMLVideoElement).dataset.playAttempts ?? 0))).toBeGreaterThan(0);
+    const pausedBefore = await player.evaluate(element => Number((element as HTMLVideoElement).dataset.pauseAttempts ?? 0));
+    await guest.locator('#mempelai').scrollIntoViewIfNeeded();
+    await expect.poll(() => player.evaluate(element => Number((element as HTMLVideoElement).dataset.pauseAttempts ?? 0))).toBeGreaterThan(pausedBefore);
 
     // The floating nav link also has aria-label='Ucapan'; target the form textbox.
     await guest.getByRole('textbox', { name: 'Ucapan', exact: true }).fill('Selamat berbahagia!');
