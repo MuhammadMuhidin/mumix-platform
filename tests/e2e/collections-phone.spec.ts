@@ -109,3 +109,41 @@ test('product details open in a modal without moving the collection cards or pag
   await expect(page.locator('.mumix-theme-card').first().getByText('Sudah di keranjang', { exact: false })).toBeVisible();
   await expect(page).toHaveURL(/\/collections$/);
 });
+
+test('cart buttons stay on one line and toast remains near the viewport top after scrolling', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [320, 360, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/collections');
+    await page.evaluate(() => localStorage.removeItem('temu-janji-cart'));
+    await page.reload();
+    const cards = page.locator('.mumix-theme-card');
+    await expect(cards).toHaveCount(6);
+    await expect(page.locator('.mumix-card-demo-caption')).toHaveCount(0);
+    const button = cards.last().getByRole('button', { name: 'Masukkan keranjang' });
+    await button.scrollIntoViewIfNeeded();
+    await expect(button).toHaveCSS('white-space', 'nowrap');
+    expect(await button.evaluate(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const text = range.getBoundingClientRect();
+      const bounds = node.getBoundingClientRect();
+      return range.getClientRects().length === 1 && text.left >= bounds.left && text.right <= bounds.right;
+    })).toBe(true);
+    const scroll = await page.evaluate(() => window.scrollY);
+    await button.click();
+    const toast = page.locator('.mumix-cart-toast');
+    await expect(toast.getByRole('status')).toContainText('ditambahkan ke keranjang');
+    await expect(toast.getByRole('link', { name: 'Lihat keranjang' })).toHaveAttribute('href', '/cart');
+    await expect(toast).toHaveCSS('position', 'fixed');
+    const bounds = await toast.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds?.y).toBeLessThan(110);
+    expect(bounds?.height).toBeLessThan(100);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+    await toast.getByRole('button', { name: 'Tutup notifikasi' }).click();
+    await expect(toast).toHaveCount(0);
+    await expect(cards.last().getByText('Sudah di keranjang', { exact: false })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});

@@ -701,9 +701,28 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-price s { color: #737a77; }
 .mumix-price strong { color: #c84a42; font-size: 1.1rem; }
 .mumix-in-cart { display: grid; place-items: center; border-radius: .35rem; background: #e3edd8; color: #17453c; font-weight: 700; }
-.mumix-cart-toast { position: fixed; z-index: 8; left: 50%; bottom: calc(5.7rem + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: .75rem; width: min(calc(100% - 2rem), 33rem); padding: .85rem 1rem; border: 1px solid #bfd3ba; border-radius: .75rem; background: #f7fbf2; box-shadow: 0 .5rem 1.5rem #12333a24; }
-.mumix-cart-toast span { flex: 1; }
-.mumix-cart-toast button { width: auto; min-height: auto; padding: 0; border: 0; font-size: 1.4rem; }
+.mumix-cart-toast {
+  position: fixed; z-index: 100; top: calc(4.5rem + env(safe-area-inset-top));
+  inset-inline: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 1.5rem);
+  box-sizing: border-box; display: flex; align-items: center; gap: .55rem;
+  padding: .45rem .55rem; border: 1px solid #bfd3ba; border-radius: .75rem;
+  background: #fffdf8; color: #12333a; box-shadow: 0 .35rem 1.1rem #12333a26;
+  font: 500 .78rem/1.35 system-ui, sans-serif;
+}
+.mumix-cart-toast-icon { display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: #e3f0e9; color: #075851; }
+.mumix-cart-toast-copy { min-width: 0; display: grid; gap: .12rem; overflow-wrap: anywhere; }
+.mumix-cart-toast-copy > span { font-weight: 650; }
+.mumix-cart-toast-copy a { width: fit-content; color: #075851; font-size: .72rem; text-underline-offset: .2em; }
+.mumix-cart-toast .mumix-cart-toast-close { display: grid; place-items: center; flex: none; width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; border-radius: .45rem; background: transparent; color: #486368; }
+.mumix-cart-toast-close:hover { background: #e3f0e9; }
+.mumix-cart-toast :is(button, a):focus-visible { outline: 2px solid #075851; outline-offset: 2px; }
+.mumix-catalog-grid .mumix-card-details .mumix-add-to-cart, .mumix-catalog-grid .mumix-in-cart { margin-top: auto; white-space: nowrap; }
+@media (max-width: 44rem) {
+  .mumix-catalog-grid .mumix-card-details .mumix-add-to-cart, .mumix-catalog-grid .mumix-in-cart {
+    font-size: clamp(.625rem, 2.85vw, .875rem); padding-inline: .2rem; min-height: 2.75rem;
+  }
+}
+
 
 @media (max-width: 44rem) {
   :root:has(.mumix-store-navigation) { scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
@@ -1081,23 +1100,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-catalog-grid .mumix-theme-card {
   transition: transform 280ms ease, box-shadow 280ms ease, border-color 280ms ease;
 }
-.mumix-catalog-art::after {
-  content: 'Lihat demo ↗';
-  position: absolute;
-  z-index: 2;
-  bottom: .85rem;
-  left: 50%;
-  width: max-content;
-  transform: translate(-50%, .65rem);
-  opacity: 0;
-  background: #fffdf8f2;
-  color: #12333a;
-  padding: .5rem .85rem;
-  border-radius: 999px;
-  font: 700 .82rem system-ui, sans-serif;
-  transition: transform 240ms ease, opacity 240ms ease;
-  pointer-events: none;
-}
 .mumix-catalog-grid .mumix-theme-card .mumix-card-details button { transition: transform 180ms ease, background-color 180ms ease; }
 .mumix-in-cart { animation: mumix-confirmation-in 220ms ease-out both; }
 .mumix-cart-toast { animation: mumix-toast-in 240ms ease-out both; }
@@ -1125,8 +1127,8 @@ body:has(.mumix-page) { background: #fbf7f0; }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes mumix-toast-in {
-  from { opacity: 0; transform: translate(-50%, .8rem); }
-  to { opacity: 1; transform: translate(-50%, 0); }
+  from { opacity: 0; transform: translateY(-.45rem); }
+  to { opacity: 1; transform: translateY(0); }
 }
 @keyframes mumix-confirmation-in {
   from { opacity: 0; transform: scale(.96); }
@@ -1148,7 +1150,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
   .mumix-feature-gallery:hover .mumix-feature-preview--ivory { transform: rotate(3deg) translateY(-.2rem); }
   .mumix-home-steps li:hover { transform: translateY(-.25rem); border-color: #a2beb0; box-shadow: 0 12px 28px #12333a12; }
   .mumix-catalog-grid .mumix-theme-card:hover { transform: translateY(-.35rem); box-shadow: 0 18px 38px #12333a1b; border-color: #a2beb0; }
-  .mumix-theme-card:hover .mumix-catalog-art::after, .mumix-theme-card:focus-within .mumix-catalog-art::after { opacity: 1; transform: translate(-50%, 0); }
   .mumix-theme-card:hover .mumix-phone-mockup,
   .mumix-theme-card:focus-within .mumix-phone-mockup {
     transform: perspective(750px) rotateY(var(--phone-turn)) rotateZ(var(--phone-angle)) translateY(calc(var(--phone-offset) - .4rem)) scale(1.025);
@@ -1185,7 +1186,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
   .mumix-feature-gallery { min-height: 11rem; }
   .mumix-feature-preview { min-height: clamp(9rem, 40vw, 14rem); }
   .mumix-home-steps li { min-height: 0; }
-  .mumix-catalog-art::after { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mumix-home-page *, .mumix-collection-page *, .mumix-page .will-reveal {
@@ -1197,7 +1197,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   .mumix-cart-toast {
     animation: none !important;
     transition: none !important;
-    transform: translateX(-50%) !important;
+    transform: none !important;
   }
   .mumix-in-cart { animation: none !important; transition: none !important; }
 }
@@ -1568,7 +1568,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
   .mumix-card-info-arrow { transition: none; }
   .mumix-card-inclusions:hover .mumix-card-info-arrow { transform: none; }
 }
-.mumix-card-demo-caption { display: block; margin-top: auto; margin-bottom: .55rem; color: var(--accent); text-decoration: underline; text-underline-offset: .2em; font-size: .85rem; font-weight: 650; }
 .mumix-product-specs { margin: 1rem 0 0; }
 .mumix-product-specs > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: .8rem; padding: .8rem 0; border-top: 1px solid var(--line); }
 .mumix-product-specs dt { font-weight: 700; }

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useCart } from '@/lib/cart-store';
 import { productTerms } from '@/lib/collection-product';
 import { ThemePreview } from './theme-preview';
+import { CartToast } from './cart-toast';
 import type { ThemeListing } from '@/themes/presentation';
 
 export function Cart({ contact, themes }: { contact?: string; themes: ThemeListing[] }) {
@@ -62,14 +63,7 @@ export function Cart({ contact, themes }: { contact?: string; themes: ThemeListi
           <Link href="/collections">← Lihat koleksi lainnya</Link>
         </>
       )}
-      {removedTheme && (
-        <div className="mumix-cart-toast" role="status">
-          <span>{removedTheme} dihapus dari keranjang</span>
-          <Link href="/collections">Lihat koleksi</Link>
-          <button type="button" className="quiet" aria-label="Tutup notifikasi"
-            onClick={() => setRemovedTheme(undefined)}>×</button>
-        </div>
-      )}
+      {removedTheme && <CartToast message={removedTheme + ' dihapus dari keranjang'} href="/collections" linkLabel="Lihat koleksi" onClose={() => setRemovedTheme(undefined)} />}
     </>
   );
 }
