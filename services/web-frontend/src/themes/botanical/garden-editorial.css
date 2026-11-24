@@ -65,7 +65,7 @@
 @keyframes botanicalVineGrow {from{transform:scaleY(.04)}to{transform:scaleY(1)}}
 @media (prefers-reduced-motion:no-preference) {
   .invitation.botanical .invitation-hero > .invitation-hero-demo-photo {animation:botanicalCoverBreath 18s ease-out both}
-  .invitation.botanical .invitation-hero:not([data-garden-active]) > .invitation-hero-demo-photo {animation-play-state:paused}
+  .invitation.botanical[data-garden-observed] .invitation-hero:not([data-garden-active]) > .invitation-hero-demo-photo {animation-play-state:paused}
 }
 @keyframes botanicalCoverBreath {from{transform:scale(1.035)}to{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce) {
@@ -73,3 +73,8 @@
   .invitation.botanical .experience-story-card > .experience-story::before {animation:none!important;transform:none!important}
   .invitation.botanical :is(.invitation-hero-copy > button,.experience-map-link,.experience-guestbook button):active {transform:none}
 }
+
+/* Keep the cover atmosphere below text and above the photograph/shade. */
+.invitation.botanical .invitation-hero > .theme-atmosphere {z-index:2}
+.invitation.botanical .invitation-hero:has(> .invitation-hero-demo-photo) > .invitation-hero-copy {z-index:3}
+.invitation.botanical .experience-footer .theme-atmosphere--section {opacity:.75}

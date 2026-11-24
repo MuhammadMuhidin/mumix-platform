@@ -262,6 +262,7 @@
 .invitation.botanical[data-garden-observed] :is(.invitation-hero,.invitation-section):not([data-garden-active]) :is(.theme-atmosphere,.theme-atmosphere *, .theme-microfield *, .experience-gallery figure, .invitation-countdown dd),
 .invitation.botanical[data-garden-observed] :is(.invitation-hero,.invitation-section):not([data-garden-active]) :is(.theme-atmosphere,.invitation-hero-copy,.experience-events article,.experience-couple article,h2)::after,
 .invitation.botanical[data-garden-observed] :is(.invitation-hero,.invitation-section):not([data-garden-active]) .theme-atmosphere::before,
+.invitation.botanical[data-garden-observed] .invitation-section:not([data-garden-active]) .experience-story-dot,
 .invitation.botanical[data-garden-hidden] *, .invitation.botanical[data-garden-hidden] *::before,.invitation.botanical[data-garden-hidden] *::after {animation-play-state:paused!important}
 @media (prefers-reduced-motion:reduce) {
   .invitation.botanical .theme-atmosphere-item--sprig,
