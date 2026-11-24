@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import Link from 'next/link';
 import { flushSync } from 'react-dom';
 import { useCart } from '@/lib/cart-store';
+import { CartToast } from './cart-toast';
 import type { ThemeListing } from '@/themes/presentation';
 import { StorefrontOrnaments } from '@/components/storefront-ornaments';
 import { ThemeProductDetails, CollectionProductDialog } from './collection-product-info';
@@ -184,9 +185,8 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
                   <p>{description}</p>
                   <p className="mumix-price"><s>{formatPrice.format(originalPrice)}</s><strong>{formatPrice.format(price)}</strong></p>
                   <ThemeProductDetails onOpen={trigger => openDetails(name, trigger)} />
-                  <span className="mumix-card-demo-caption" aria-hidden="true">Lihat demo ↗</span>
                   {selected ? <span className="mumix-in-cart" role="status">✓ Sudah di keranjang</span>
-                    : <button type="button" onClick={() => { add(id); setToast({ themeName: name }); }}>Masukkan keranjang</button>}
+                    : <button type="button" className="mumix-add-to-cart" onClick={() => { add(id); setToast({ themeName: name }); }}>Masukkan keranjang</button>}
                 </div>
               </article>
             );
@@ -194,11 +194,7 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
         </div>
       </div>
       <CollectionProductDialog dialogRef={detailDialog} themeName={detailTheme} onClose={restoreDetailsOrigin} />
-      {toast && <div className="mumix-cart-toast" role="status">
-        <span>{toast.themeName} ditambahkan ke keranjang</span>
-        <Link href="/cart">Lihat keranjang</Link>
-        <button type="button" className="quiet" aria-label="Tutup notifikasi" onClick={() => setToast(undefined)}>×</button>
-      </div>}
+      {toast && <CartToast message={toast.themeName + ' ditambahkan ke keranjang'} href="/cart" linkLabel="Lihat keranjang" onClose={() => setToast(undefined)} />}
     </section>
   );
 }
