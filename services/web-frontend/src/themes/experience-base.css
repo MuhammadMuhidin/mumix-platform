@@ -165,3 +165,28 @@
   pointer-events: none;
 }
 .invitation .invitation-hero:has(.invitation-hero-demo-photo) .invitation-hero-copy { z-index: 3; }
+
+/* Match Nocturne's clear, edge-to-edge demo cover on the other five themes.
+   Keep each theme's LIVE cover and Nocturne's approved composition untouched. */
+.invitation:not(.nocturne):has(> .invitation-hero .invitation-hero-demo-photo) {
+  min-height: 100svh;
+  padding-bottom: 0;
+}
+.invitation:not(.nocturne) > .invitation-hero:has(.invitation-hero-demo-photo) {
+  min-height: 100svh;
+  margin-block: 0;
+  overflow: hidden;
+}
+.invitation:not(.nocturne) > .invitation-hero .invitation-hero-demo-photo {
+  opacity: 1;
+  background-position: center 32%;
+}
+.invitation:not(.nocturne) > .invitation-hero .invitation-hero-demo-shade {
+  background: linear-gradient(180deg, #090c182b 0%, #090c180d 45%, #090c1840 100%);
+}
+/* Decorative pseudo-elements must not form an opaque layer above the couple. */
+.invitation:not(.nocturne) > .invitation-hero:has(.invitation-hero-demo-photo)::after {
+  z-index: 0;
+}
+/* The pre-open state must not reserve space for hidden invitation sections. */
+.invitation .invitation-open-content[hidden] { display: none !important; }
