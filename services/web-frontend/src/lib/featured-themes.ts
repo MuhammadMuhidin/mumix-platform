@@ -1,15 +1,15 @@
 import type { ThemeListing } from '@/themes/presentation';
 
-// Artwork paths are storefront assets, never a replacement for database theme data.
+// Only featured IDs and layout variants are selected here; cover artwork is shared in storefront.css.
 const featuredArtwork = [
-  { id: 'botanical', variant: 'botanical', image: '/storefront/wedding-flowers.webp' },
-  { id: 'velvet-rose', variant: 'velvet', image: '/storefront/velvet-rose.webp' },
-  { id: 'ivory-studio', variant: 'ivory', image: '/storefront/ivory-studio.webp' },
+  { id: 'botanical', variant: 'botanical' },
+  { id: 'velvet-rose', variant: 'velvet' },
+  { id: 'ivory-studio', variant: 'ivory' },
 ] as const;
 
 export function selectFeaturedThemes(catalog: ThemeListing[]) {
-  return featuredArtwork.flatMap(({ id, variant, image }) => {
+  return featuredArtwork.flatMap(({ id, variant }) => {
     const theme = catalog.find(item => item.id === id);
-    return theme ? [{ ...theme, variant, image }] : [];
+    return theme ? [{ ...theme, variant }] : [];
   });
 }
