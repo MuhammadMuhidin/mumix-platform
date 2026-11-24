@@ -19,7 +19,7 @@ for (const width of [390, 1280]) {
       await expect(image).toHaveAttribute('src', firstSrc ?? '');
       const panel = dialog.locator('.gallery-lightbox-panel');
       const stage = dialog.locator('.gallery-lightbox-stage');
-      await expect(image).toHaveCSS('object-fit', 'contain');
+      await expect(image).toHaveCSS('object-fit', 'scale-down');
       const initial = await stage.boundingBox();
       if (!initial) throw new Error('Gallery stage has no bounding box');
       const panelInitial = await panel.boundingBox();
@@ -61,4 +61,49 @@ for (const width of [390, 1280]) {
       await expect(dialog).not.toBeVisible();
     }
   });
+}
+
+// Exercise normal motion too: reduced-motion alone hides photo-filter regressions.
+for (const width of [390, 1280]) {
+  for (const theme of ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura']) {
+    test(theme + ': HD gallery without photo effects at ' + width + 'px', async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto('/demo/' + theme);
+      await page.getByRole('button', { name: 'Buka Undangan' }).click();
+      const triggers = page.locator('.gallery-photo-trigger');
+      await expect(triggers).toHaveCount(6);
+      for (const trigger of await triggers.all()) {
+        await trigger.scrollIntoViewIfNeeded();
+        const photo = trigger.locator('img');
+        const figure = trigger.locator('..');
+        await expect(photo).toHaveAttribute('src', /[?]v=hd-gallery-clarity-1$/);
+        await expect.poll(() => photo.evaluate(node => {
+          const img = node as HTMLImageElement;
+          return img.complete && Math.max(img.naturalWidth, img.naturalHeight) >= 1536 && Math.min(img.naturalWidth, img.naturalHeight) >= 900;
+        })).toBe(true);
+        for (const surface of [figure, trigger, photo]) {
+          await expect(surface).toHaveCSS('filter', 'none');
+          await expect(surface).toHaveCSS('transform', 'none');
+          await expect(surface).toHaveCSS('opacity', '1');
+        }
+        expect(await figure.evaluate(node => getComputedStyle(node, '::after').content)).toBe('none');
+        const source = await photo.getAttribute('src');
+        await trigger.click();
+        const dialog = page.locator('dialog.gallery-lightbox');
+        const image = dialog.locator('.gallery-lightbox-image');
+        await expect(dialog).toBeVisible();
+        await expect(image).toHaveAttribute('src', source ?? '');
+        await expect(image).toHaveCSS('object-fit', 'scale-down');
+        await expect(image).toHaveCSS('filter', 'none');
+        await expect(image).toHaveCSS('transform', 'none');
+        await expect.poll(() => image.evaluate(node => {
+          const img = node as HTMLImageElement;
+          return img.complete && Math.max(img.naturalWidth, img.naturalHeight) >= 1536 && Math.min(img.naturalWidth, img.naturalHeight) >= 900;
+        })).toBe(true);
+        await dialog.getByRole('button', { name: 'Tutup galeri' }).click();
+        await expect(dialog).not.toBeVisible();
+      }
+    });
+  }
 }

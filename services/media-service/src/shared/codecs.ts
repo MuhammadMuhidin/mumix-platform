@@ -65,8 +65,8 @@ export async function validateUpload(bytes: Buffer, contentType: string) {
 
 export async function renderPhoto(bytes: Buffer) {
   const image = sharp(bytes, { limitInputPixels: maxPhotoPixels }).rotate();
-  const webp = await image.clone().resize(1920, 1920, { fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: 82 }).toBuffer();
+  const webp = await image.clone().resize(2560, 2560, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 90 }).toBuffer();
 
   const og = image.resize(1200, 630, { fit: 'cover' }).flatten({ background: '#ffffff' });
   for (const quality of [85, 72, 58, 42, 25, 10]) {
