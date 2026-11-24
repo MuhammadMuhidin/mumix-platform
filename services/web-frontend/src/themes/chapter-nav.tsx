@@ -87,12 +87,24 @@ export function ChapterNav({ items, ariaLabel }: { items: { href: string; label:
       .find((item) => item.getAttribute('href') === active);
     if (!nav || !link) return;
 
-    // Center the active tab inside the dock only, never scroll the invitation itself.
-    const left = link.offsetLeft + link.offsetWidth / 2 - nav.clientWidth / 2;
-    nav.scrollTo({
-      left,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-    });
+    // Center using the actual rendered geometry, including the animated label.
+    // Only scroll the dock, never the page. Re-measure after label expansion.
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function centerActive() {
+      if (!nav || !link) return;
+      const bounds = link.getBoundingClientRect();
+      const dock = nav.getBoundingClientRect();
+      const left = nav.scrollLeft + bounds.left + bounds.width / 2 - dock.left - nav.clientLeft - nav.clientWidth / 2;
+      nav.scrollTo({ left, behavior: reducedMotion ? 'instant' : 'smooth' });
+    }
+    function onLabelTransition(event: TransitionEvent) {
+      if (event.propertyName === 'max-width' && event.target instanceof HTMLElement &&
+          event.target.classList.contains('experience-nav-label') &&
+          event.target.closest('a') === link) centerActive();
+    }
+    centerActive();
+    if (!reducedMotion) nav.addEventListener('transitionend', onLabelTransition);
+    return () => nav.removeEventListener('transitionend', onLabelTransition);
   }, [active]);
 
   return <nav ref={navRef} className="experience-nav" aria-label={ariaLabel}>

@@ -12,6 +12,7 @@ export function GalleryLightbox({ media, heading, closeLabel, previousLabel, nex
   const photos = media.filter(item => item.kind === 'PHOTO');
   const [activeId, setActiveId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const origin = useRef<{ trigger: HTMLButtonElement; x: number; y: number } | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const index = photos.findIndex(photo => photo.id === activeId);
   const active = photos[index];
@@ -24,6 +25,26 @@ export function GalleryLightbox({ media, heading, closeLabel, previousLabel, nex
     else if (!isOpen && element.open) element.close();
   }, [isOpen]);
 
+  function openPhoto(id: string, trigger: HTMLButtonElement) {
+    // Touch browsers may leave focus on the invitation container rather than
+    // the tapped button. Save the viewport before showModal changes focus.
+    origin.current = { trigger, x: window.scrollX, y: window.scrollY };
+    trigger.focus({ preventScroll: true });
+    setActiveId(id);
+  }
+
+  function restoreOrigin() {
+    const previous = origin.current;
+    origin.current = null;
+    touchStart.current = null;
+    setActiveId(null);
+    if (!previous) return;
+    // Native dialog focus restoration has already run and the :has([open])
+    // scroll lock is removed. Restore focus without a second scroll jump.
+    if (previous.trigger.isConnected) previous.trigger.focus({ preventScroll: true });
+    window.scrollTo({ left: previous.x, top: previous.y, behavior: 'instant' });
+  }
+
   function move(offset: number) {
     if (index < 0 || photos.length < 2) return;
     setActiveId(photos[(index + offset + photos.length) % photos.length].id);
@@ -33,7 +54,7 @@ export function GalleryLightbox({ media, heading, closeLabel, previousLabel, nex
     <div className="experience-gallery">
       {media.map(item => item.kind === 'PHOTO' ?
         <figure key={item.id}>
-          <button type="button" className="gallery-photo-trigger" aria-haspopup="dialog" onClick={() => setActiveId(item.id)}>
+          <button type="button" className="gallery-photo-trigger" aria-haspopup="dialog" onClick={event => openPhoto(item.id, event.currentTarget)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={item.src} alt={item.label} loading="lazy" />
           </button>
@@ -41,7 +62,7 @@ export function GalleryLightbox({ media, heading, closeLabel, previousLabel, nex
         : <figure key={item.id} className="experience-gallery-video"><ViewportVideo src={item.src} label={item.label} /></figure>)}
     </div>
     {photos.length > 0 && <dialog ref={dialog} className="gallery-lightbox" aria-label={heading}
-      onClose={() => setActiveId(null)}
+      onClose={restoreOrigin}
       onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}
       onKeyDown={event => {
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
