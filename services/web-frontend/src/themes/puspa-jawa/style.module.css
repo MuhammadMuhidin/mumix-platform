@@ -2,7 +2,6 @@
 .theme { --experience-width:63rem;--paper:#f3e8d4;--surface:#fff6e4;--ink:#4c301b;--accent:#815526;--line:#bd9a6a;font-family:Georgia,serif;background:repeating-linear-gradient(45deg,#f3e8d4 0 24px,#f1e3ca 24px 25px); }
 .theme :global(.invitation-hero) {background:linear-gradient(#27190d42,#27190d42),url('/storefront/puspa-jawa.webp') center/cover;}
 .theme :global(.invitation-hero-copy) {background:#fff5e2ee;border:7px double #966b3a;padding:clamp(1.8rem,6vw,5rem);max-width:36rem;clip-path:polygon(0 7%,9% 7%,9% 0,91% 0,91% 7%,100% 7%,100% 100%,0 100%);}
-.theme :global(.gunungan) {color:#805628;font-size:4rem;}
 .theme :global(.invitation-hero h1) {letter-spacing:.03em;}
 .theme :global(.experience-nav) {background:#e8d5b8f5;border-color:#9f7340;}
 .theme :global(.experience-welcome),.theme :global(.experience-footer) {max-width:48rem;text-align:center;border-inline:3px double #ab7d42;}

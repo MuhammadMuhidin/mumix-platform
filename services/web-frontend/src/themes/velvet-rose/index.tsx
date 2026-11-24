@@ -32,7 +32,6 @@ export function VelvetRose(props: InvitationProps) {
       <div className="theme-microfield" aria-hidden="true">
         {Array.from({ length: 18 }, (_, index) => <i key={index} />)}
       </div>
-      <div className="waxSeal" aria-hidden="true">♥</div>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
       {hasIntro && <section className="invitation-section experience-welcome" id="salam"><VelvetAtmosphere chapter="salam" /><Welcome {...props}/><Prayer {...props}/></section>}

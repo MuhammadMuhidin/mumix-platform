@@ -1,6 +1,6 @@
 // Aturan motion milik tema ini; tidak ada katalog motion lintas tema.
 export const motionRules = [
-  { selector: ".waxSeal", name: "segelLilin" },
+  { selector: ".invitation-hero-copy > button", name: "segelLilin" },
   { selector: ".invitation-hero h1", name: "suratTerbuka" },
   { selector: ".experience-gallery figure:not(.experience-gallery-video):nth-child(odd)", name: "polaroidKiri" },
   { selector: ".experience-gallery figure:not(.experience-gallery-video):nth-child(even)", name: "polaroidKanan" },

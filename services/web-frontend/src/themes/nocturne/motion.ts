@@ -1,7 +1,7 @@
 // Aturan motion milik tema ini; tidak ada katalog motion lintas tema.
 export const motionRules = [
   { selector: ".invitation-hero h1", name: "tiraiMalam" },
-  { selector: ".monogram", name: "kilauBintang" },
+  { selector: ".invitation-hero-copy > button", name: "kilauBintang" },
   { selector: ".experience-nav a", name: "garisEmas" },
   { selector: ".invitation-hero .eyebrow", name: "monogramGala" },
   { selector: ".experience-gallery figure:not(.experience-gallery-video)", name: "fotoMalam" },
