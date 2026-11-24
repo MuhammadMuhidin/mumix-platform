@@ -13,6 +13,7 @@ test('landing and collections describe the same invitation features and limits',
     await expect(landing).toContainText('Maksimal 13 foto');
     await expect(landing).toContainText('hingga 10 foto galeri');
     await expect(landing).toContainText('Maksimal 2 acara');
+    await expect(landing).toContainText('WhatsApp dengan nama tamu personal');
     await expect(landing).toContainText('1 video MP4');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const faq = page.locator('.mumix-home-faq');
@@ -35,6 +36,7 @@ test('landing and collections describe the same invitation features and limits',
     await expect(modal).toContainText('hingga 10 foto galeri');
     await expect(modal).toContainText('Maksimal 1 video MP4');
     await expect(modal).toContainText('Maksimal 2 acara');
+    await expect(modal).toContainText('WhatsApp dengan nama tamu personal');
     await expect(modal).toContainText('Setelah diterbitkan, seluruh data undangan terkunci.');
     await expect(modal).toContainText('Masa aktif undangan 1 bulan sejak diterbitkan (LIVE).');
     await expect(modal).toContainText('Harga yang tampil sudah all-in untuk seluruh fitur undangan selama masa aktif, tanpa biaya tambahan.');

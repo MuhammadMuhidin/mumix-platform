@@ -19,8 +19,8 @@ const googleMapsUrl = z.string().trim().max(2048).refine(value => {
 
 const event = z.strictObject({
   title: shortText,
-  date: z.union([z.iso.date(), z.literal('')]),
-  time: z.union([z.iso.time({ precision: -1 }), z.literal('')]),
+  date: z.string().trim().pipe(z.union([z.iso.date(), z.literal('')])),
+  time: z.string().trim().pipe(z.union([z.iso.time({ precision: -1 }), z.literal('')])),
   venue: shortText,
   address: z.string().trim().max(300),
   mapsUrl: googleMapsUrl,
@@ -50,7 +50,9 @@ export const draftContent = z.strictObject({
   groomPhoto: z.uuid().optional(),
   bridePhoto: z.uuid().optional(),
   coverPhoto: z.uuid().optional(),
-  events: z.array(event).min(1).max(2),
+  events: z.array(event).min(1).max(2)
+    // A blank optional second event is not an event; preserve partial entries for validation.
+    .transform(events => events.filter((item, index) => index === 0 || Object.values(item).some(Boolean))),
   story: z.string().trim().max(3000),
   gift: z.strictObject({ bank: shortText, account: shortText, holder: shortText }),
   media: z.array(mediaReference).max(14),

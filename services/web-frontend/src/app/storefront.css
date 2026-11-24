@@ -956,22 +956,25 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-detail-actions .button { white-space: normal; }
 .mumix-save-toast {
   position: fixed;
-  z-index: 10;
-  inset: calc(1rem + env(safe-area-inset-top)) 0 auto;
+  z-index: 1100;
+  inset: calc(4.5rem + env(safe-area-inset-top)) 0 auto;
   width: fit-content;
   margin-inline: auto;
   display: flex;
   align-items: center;
-  gap: .75rem;
-  max-width: calc(100% - 2rem);
-  padding: .55rem .75rem;
+  gap: .5rem;
+  max-width: calc(100% - 1.5rem);
+  box-sizing: border-box;
+  padding: .35rem .5rem;
+  font: 500 .875rem/1.35 system-ui, sans-serif;
   border: 1px solid #bfd3ba;
   border-radius: .75rem;
   background: #f7fbf2;
   color: #17453c;
   box-shadow: 0 .5rem 1.5rem #12333a24;
 }
-.mumix-save-toast p { margin: 0; }
+.mumix-save-toast p { margin: 0; overflow-wrap: anywhere; }
+.mumix-save-toast > button { display: grid; place-items: center; flex: none; min-height: 2.5rem; width: 2.5rem; padding: 0; border: 0; background: transparent; color: inherit; }
 
 .mumix-order-dates {
   display: grid;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { InvitationSaveToast } from './invitation-save-toast';
 import { MediaUpload, type EditorAsset, type PhotoRole } from './media-upload';
 import type { FormAction } from './action-form';
 import { blankEvent, type ThemeContent } from '@/themes/contract';
@@ -33,7 +34,16 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
   const [state, submit, pending] = useActionState(action, {});
   const [uploading, setUploading] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>(() => initialFields(current, initialSlug));
-  const [initialSnapshot] = useState(() => JSON.stringify(fields));
+  const [initialSnapshot, setInitialSnapshot] = useState(() => JSON.stringify(fields));
+  const [fieldVersion, setFieldVersion] = useState(version);
+  // Revalidation can deliver a new saved version without remounting the editor.
+  // Reconcile during render so the next submission never uses stale fields/version.
+  if (version !== fieldVersion) {
+    const next = initialFields(current, initialSlug);
+    setFieldVersion(version);
+    setFields(next);
+    setInitialSnapshot(JSON.stringify(next));
+  }
   const draftKey = `mumix-invitation-draft:${orderId}:${version}`;
   const leaveDialog = useRef<HTMLDialogElement>(null);
   const leaveUrl = useRef<string | undefined>(undefined);
@@ -64,6 +74,15 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
       // The navigation guard still protects changes when session storage is unavailable.
     }
   }, [dirty, draftKey, fields]);
+
+  useEffect(() => {
+    if (state.savedVersion === undefined || state.previousVersion === undefined) return;
+    try {
+      sessionStorage.removeItem(`mumix-invitation-draft:${orderId}:${state.previousVersion}`);
+    } catch {
+      // Saving still succeeded if browser storage is unavailable.
+    }
+  }, [orderId, state.savedVersion, state.previousVersion]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -120,6 +139,7 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
           <legend>Informasi undangan</legend>
         <label>Alamat undangan (slug)<input {...input('slug')} required minLength={3}
           maxLength={60} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" /></label>
+        <p className="mumix-editor-hint">Alamat dapat diubah selama draf, termasuk setelah review. Setelah publikasi, alamat terkunci permanen.</p>
         <div className="grid">
           <label>Nama mempelai perempuan<input {...input('bride')} maxLength={120} /></label>
           <label>Nama mempelai laki-laki<input {...input('groom')} maxLength={120} /></label>
@@ -150,6 +170,7 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
         {(['first', 'second'] as const).map((prefix) => (
           <fieldset className="sub-panel" key={prefix}>
             <legend>{prefix === 'first' ? 'Acara utama' : 'Acara kedua (opsional)'}</legend>
+            {prefix === 'second' && <p className="mumix-editor-hint">Jika hanya ada satu acara, kosongkan seluruh kolom acara kedua.</p>}
             <label>Nama acara<input {...input(`${prefix}Title`)} maxLength={120} /></label>
             <div className="grid">
               <label>Tanggal<input type="date" {...input(`${prefix}Date`)} /></label>
@@ -160,6 +181,9 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
             <label>Link Google Maps (opsional)<input type="url" {...input(`${prefix}MapsUrl`)} maxLength={2048}
               placeholder="https://maps.app.goo.gl/..." /></label>
             <p className="mumix-editor-hint">Salin tautan melalui menu Bagikan di Google Maps.</p>
+            {prefix === 'second' && <button type="button" className="quiet" onClick={() => {
+              setFields(previous => ({ ...previous, ...Object.fromEntries(Object.keys(blankEvent).map(key => [`second${key[0].toUpperCase()}${key.slice(1)}`, ''])) }));
+            }}>Kosongkan acara kedua</button>}
           </fieldset>
         ))}
         <fieldset className="sub-panel">
@@ -186,9 +210,10 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
         </fieldset>
         <div className="actions mumix-editor-actions">
           <button type="submit" name="intent" value="save">{pending ? 'Memproses…' : 'Simpan'}</button>
-          <button type="submit" name="intent" value="review">Review Undangan</button>
+          <button type="submit" name="intent" value="review">Review</button>
         </div>
       </fieldset>
+      {state.success && state.savedVersion !== undefined && <InvitationSaveToast key={state.savedVersion} message={state.success} />}
       {state.error && <p className="error-text" role="alert">{state.error}</p>}
       {dirty && <p className="success-text" role="status">Perubahan tersimpan sementara di perangkat ini.</p>}
       <dialog ref={leaveDialog} className="mumix-dialog" aria-labelledby="leave-title">

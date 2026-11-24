@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationEditor } from '@/components/invitation-editor';
+import { ShareInvitation } from '@/components/share-invitation';
 import { InvitationSaveToast } from '@/components/invitation-save-toast';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { ArchivedOrderHistory } from '@/components/archived-order-history';
@@ -47,8 +48,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   const activeThemeName = themes.find(item => item.id === order.themeId)?.name;
   const themeName = activeThemeName ?? (await loadThemePresentation(order.themeId)).theme.name;
   const content = draftContent.safeParse(invitation?.content);
-  const saveMessage = query.tersimpan === '1' ? 'Undangan tersimpan.'
-    : query.tersimpan === 'live' && status === 'LIVE' ? 'Undangan sudah LIVE.' : undefined;
+  const saveMessage = query.tersimpan === 'live' && status === 'LIVE' ? 'Undangan sudah LIVE.' : undefined;
 
   return (
     <DashboardLayout area="customer" current={archived ? '/dashboard?panel=riwayat' : '/dashboard'}>
@@ -84,12 +84,21 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
           {status === 'ASSIGNED' ? <div className="workspace-grid" data-reveal>
             <section className="panel mumix-order-editor-panel" id="detail-undangan" style={{ gridColumn: '1 / -1' }}>
               <h2>Detail Undangan</h2>
-              {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
+              {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={orderId}
                 initialSlug={invitation?.slug ?? ''} current={content.data}
                   version={invitation?.version ?? 0} orderId={orderId} orderVersion={order.version}
                   assets={assets} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
             </section>
-          </div> : <section className="panel" data-reveal><h2>Undangan telah diterbitkan</h2><p>Konten, foto, video, dan alamat undangan tidak dapat diubah kembali.</p><p>{couple}</p>{invitation && <p><a href={`/${invitation.slug}`}>/{invitation.slug}</a></p>}</section>}
+          </div> : (
+            <section className="panel" data-reveal>
+              <h2>Undangan telah diterbitkan</h2>
+              <p>Konten, foto, video, dan alamat undangan tidak dapat diubah kembali.</p>
+              <p>{couple}</p>
+              {invitation && <label>Alamat undangan (slug)<input value={invitation.slug} readOnly aria-describedby="published-slug-hint" /></label>}
+              {invitation && <p id="published-slug-hint" className="mumix-editor-hint">Alamat terkunci sejak publikasi.</p>}
+              {status === 'LIVE' && invitation && <ShareInvitation slug={invitation.slug} couple={couple} />}
+            </section>
+          )}
         <section className="workspace-grid" data-reveal>
           <article className="panel" id="ucapan-tamu">
             <h2>Ucapan Tamu</h2>

@@ -27,7 +27,7 @@ export const productFeatureGroups = [
     icon: 'profile',
     title: 'Personalisasi undangan',
     features: [feature.profile, feature.cover, feature.guest],
-    description: 'Tampilkan profil pasangan dan keluarga, foto sampul pilihan, serta nama tamu pada tautan undangan.',
+    description: 'Tampilkan profil pasangan dan keluarga, foto sampul pilihan, serta bagikan undangan LIVE melalui WhatsApp dengan nama tamu personal.',
   },
   {
     icon: 'calendar',
@@ -78,7 +78,7 @@ export const collectionSpecifications = [
   ['Pembayaran', `${productTerms.price} ${productTerms.payment}`],
   ['Edit undangan', productTerms.editing],
   ['Review undangan', 'Pratinjau privat dengan data pelanggan sebelum publikasi mandiri.'],
-  ['Alamat undangan', 'Satu tautan undangan pribadi per pesanan, dapat dipersonalisasi dengan nama tamu.'],
+  ['Alamat undangan', 'Satu tautan undangan pribadi per pesanan. Bagikan undangan LIVE melalui WhatsApp dengan nama tamu personal.'],
   ['Dashboard', 'Akun pelanggan diberikan Admin setelah pembayaran dikonfirmasi. Isi data, review, dan publikasikan sendiri.'],
   ['Respons tamu', 'Pantau ringkasan dan detail RSVP serta ucapan tamu melalui dashboard.'],
 ] as const;

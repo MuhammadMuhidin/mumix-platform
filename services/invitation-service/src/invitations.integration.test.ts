@@ -188,6 +188,19 @@ describe('invitation lifecycle', () => {
     expect((await app.inject(`/${slug}`)).json()).toMatchObject({ data: { content: expanded } });
   });
 
+  it('publishes a single event when the optional second event is cleared', async () => {
+    const blank = { title: '', date: '', time: '', venue: '', address: '', mapsUrl: '' };
+    const partial = { ...blank, title: 'Akad' };
+    expect((await save(0, slug, orderId, { ...content, events: [...content.events, partial] })).statusCode).toBe(201);
+    expect((await publish()).statusCode).toBe(400);
+    const cleared = { ...blank, title: '  ', venue: ' ', address: ' ', mapsUrl: ' ' };
+    const updated = await save(1, slug, orderId, { ...content, events: [...content.events, cleared] });
+    expect(updated.statusCode).toBe(200);
+    expect(updated.json()).toMatchObject({ data: { content: { events: content.events } } });
+    expect((await publish(2)).statusCode).toBe(200);
+    expect((await app.inject(`/${slug}`)).json()).toMatchObject({ data: { content: { events: content.events } } });
+  });
+
   it('requires content, publishes with the order version, and shares one cache across personalized URLs', async () => {
     expect((await save(0, slug, orderId, { ...content, unexpected: true })).statusCode).toBe(400);
     expect((await save(0, slug, orderId, { ...content, events: [{ ...content.events[0], mapsUrl: 'https://evil.test/maps' }] })).statusCode).toBe(400);

@@ -14,10 +14,13 @@ import { draftContent } from '@/themes/contract';
 const draftVersion = z.string().regex(/^\d{1,10}$/).transform(Number).pipe(z.union([version, z.literal(0)]));
 
 function event(data: FormData, prefix: string) {
+  function read(suffix: string) {
+    const value = data.get(`${prefix}${suffix}`);
+    return typeof value === 'string' ? value.trim() : value ?? '';
+  }
   return {
-    title: data.get(`${prefix}Title`), date: data.get(`${prefix}Date`), time: data.get(`${prefix}Time`),
-    venue: data.get(`${prefix}Venue`), address: data.get(`${prefix}Address`),
-    mapsUrl: data.get(`${prefix}MapsUrl`) ?? '',
+    title: read('Title'), date: read('Date'), time: read('Time'),
+    venue: read('Venue'), address: read('Address'), mapsUrl: read('MapsUrl'),
   };
 }
 
@@ -76,15 +79,17 @@ export async function saveInvitation(orderId: string, _state: FormState, data: F
       return { error: issue?.message ?? 'Periksa kembali detail undangan.' };
     }
 
-    await call('invitation', path, invitation, {
+    const saved = await call('invitation', path, invitation, {
       ...session, method: 'PUT', body: { expectedVersion: expectedVersion.data, slug: address.data, content: content.data },
     });
     revalidatePath(editor);
     revalidatePath(`${editor}/review`);
+    // Saving stays on the current route; only review navigates away.
+    if (!review) return { success: 'Undangan tersimpan.', savedVersion: saved.version, previousVersion: expectedVersion.data };
   } catch (error) {
     return formError(error);
   }
-  redirect(review ? `${editor}/review` : `${editor}?tersimpan=1`);
+  redirect(`${editor}/review`);
 }
 
 export async function publishInvitation(orderId: string, reviewedVersion: number, reviewedMedia: string[], _state: FormState, _data: FormData): Promise<FormState> {

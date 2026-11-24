@@ -689,6 +689,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer).toHaveURL(/\/dashboard\/[a-f0-9-]{36}$/);
     await expect(customer.getByText('Draf', { exact: true })).toBeVisible();
     const editorUrl = customer.url();
+    await expect(customer.getByRole('button', { name: 'Bagikan via WhatsApp' })).toHaveCount(0);
     const media = customer.getByRole('group', { name: 'Media Undangan' });
     await expect(media.getByRole('heading', { name: 'Mempelai Pria', exact: true })).toBeVisible();
     await expect(media.getByRole('heading', { name: 'Mempelai Wanita', exact: true })).toBeVisible();
@@ -733,29 +734,95 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await event.getByLabel('Alamat lokasi').fill('Jalan Melati 10');
     const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=Bogor';
     await event.getByLabel('Link Google Maps (opsional)').fill(mapsUrl);
-    await customer.getByRole('button', { name: 'Simpan', exact: true }).click();
-    await expect(customer.getByText('Undangan tersimpan.', { exact: true })).toBeVisible();
+    const secondEvent = customer.getByRole('group', { name: 'Acara kedua (opsional)' });
+    await secondEvent.getByLabel('Nama acara').fill('   ');
+    await secondEvent.getByLabel('Alamat lokasi').fill('   ');
+    const saveButton = customer.getByRole('button', { name: 'Simpan', exact: true });
+    for (const width of [390, 1280]) {
+      await customer.setViewportSize({ width, height: 844 });
+      // Scroll to the save controls before submitting, not as a side effect of click.
+      await saveButton.scrollIntoViewIfNeeded();
+      const before = await customer.evaluate(() => window.scrollY);
+      expect(before).toBeGreaterThan(100);
+      await saveButton.click();
+      const toast = customer.locator('body > .mumix-save-toast');
+      await expect(toast).toContainText('Undangan tersimpan.');
+      await expect(customer).toHaveURL(editorUrl);
+      await expect(saveButton).toBeEnabled();
+      await expect.poll(async () => Math.abs(await customer.evaluate(() => window.scrollY) - before)).toBeLessThan(50);
+      const toastBox = await toast.boundingBox();
+      expect(toastBox).not.toBeNull();
+      expect(toastBox!.y).toBeGreaterThan(0);
+      expect(toastBox!.y + toastBox!.height).toBeLessThan(844);
+      expect(await toast.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return !!top && element.contains(top);
+      })).toBe(true);
+      await toast.getByRole('button', { name: 'Tutup notifikasi' }).click();
+      await expect(toast).toHaveCount(0);
+    }
+    if (desktopViewport) await customer.setViewportSize(desktopViewport);
     await guest.goto(`/${slug}`);
     await expect(guest.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible();
 
     await expect(async () => {
-      await customer.getByRole('button', { name: 'Review Undangan', exact: true }).click();
+      await customer.getByRole('button', { name: 'Review', exact: true }).click();
       await expect(customer).toHaveURL(/\/review$/, { timeout: 3000 });
     }).toPass({ timeout: 120_000 });
     const reviewUrl = customer.url();
     await expect(customer.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
+    await expect(customer.getByRole('heading', { name: 'Review Undangan' })).toHaveCount(0);
+    await expect(customer.getByRole('button', { name: 'Bagikan via WhatsApp' })).toHaveCount(0);
+    const controls = customer.getByRole('complementary', { name: 'Tindakan review' });
+    await expect(controls).toHaveCSS('position', 'fixed');
+    await expect.poll(async () => (await customer.locator('.invitation-hero').boundingBox())?.y).toBe(0);
+    await controls.getByText('Tindakan', { exact: true }).click();
+    await expect(controls.getByRole('button', { name: 'Publikasikan' })).toBeHidden();
+    await controls.getByText('Tindakan', { exact: true }).click();
+    await controls.getByRole('link', { name: 'Kembali Edit' }).click();
+    await expect(customer.getByLabel('Alamat undangan (slug)')).toBeEditable();
+    await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveValue(slug);
+    await secondEvent.getByLabel('Nama acara').fill('Resepsi tambahan');
+    await customer.getByRole('button', { name: 'Review', exact: true }).click();
+    await expect(customer.getByRole('alert').filter({ hasText: 'Lengkapi detail acara 2.' })).toBeVisible();
+    await secondEvent.getByRole('button', { name: 'Kosongkan acara kedua' }).click();
+    await expect(secondEvent.getByLabel('Nama acara')).toHaveValue('');
+    await customer.getByRole('button', { name: 'Review', exact: true }).click();
+    await expect(customer).toHaveURL(reviewUrl);
     await guest.goto(reviewUrl);
     await expect(guest).toHaveURL(/\/dashboard\/login/);
     await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toHaveCount(0);
-    await customer.getByRole('region', { name: 'Review Undangan' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
+    await customer.getByRole('complementary', { name: 'Tindakan review' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
     const publish = customer.getByRole('dialog', { name: 'Konfirmasi tindakan' });
     await publish.getByRole('button', { name: 'Batal' }).click();
     await expect(publish).toBeHidden();
-    await customer.getByRole('region', { name: 'Review Undangan' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
+    await customer.getByRole('complementary', { name: 'Tindakan review' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
     await publish.getByRole('button', { name: 'Publikasikan' }).click();
     await expect(customer.getByText('Undangan sudah LIVE.', { exact: true })).toBeVisible();
-    await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveCount(0);
-    await expect(customer.getByRole('button', { name: /Review Undangan|Publikasikan|Simpan/ })).toHaveCount(0);
+    await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveValue(slug);
+    await expect(customer.getByLabel('Alamat undangan (slug)')).not.toBeEditable();
+    await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveAttribute('readonly', '');
+    await customer.getByRole('button', { name: 'Bagikan via WhatsApp' }).click();
+    const share = customer.getByRole('dialog', { name: 'Bagikan via WhatsApp' });
+    await expect(share).toBeVisible();
+    await expect(share.getByRole('button', { name: 'Lanjutkan ke WhatsApp' })).toBeDisabled();
+    await share.getByLabel('Nama tamu').fill('  ');
+    await expect(share.getByRole('button', { name: 'Lanjutkan ke WhatsApp' })).toBeDisabled();
+    await share.getByLabel('Nama tamu').fill('Kak Nara & keluarga');
+    const whatsapp = share.getByRole('link', { name: 'Lanjutkan ke WhatsApp' });
+    const shareUrl = new URL((await whatsapp.getAttribute('href')) ?? '');
+    expect(shareUrl.origin).toBe('https://wa.me');
+    const personalized = new URL(`/${slug}`, customer.url());
+    personalized.searchParams.set('to', 'Kak Nara & keluarga');
+    expect(shareUrl.searchParams.get('text')).toContain(personalized.toString());
+    expect(shareUrl.searchParams.get('text')).toContain('Rika & Dimas');
+    await expect(whatsapp).toHaveAttribute('target', '_blank');
+    await share.getByRole('button', { name: 'Batal' }).click();
+    await expect(share).toBeHidden();
+    await guest.goto(personalized.toString());
+    await expect(guest.getByText('Kak Nara & keluarga', { exact: true })).toBeVisible();
+    await expect(customer.getByRole('button', { name: /Review|Publikasikan|Simpan/ })).toHaveCount(0);
 
     await admin.bringToFront();
     await admin.getByRole('link', { name: 'Pantau Undangan', exact: true }).click();
@@ -827,7 +894,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer.getByText('Hadir · 2 tamu', { exact: true })).toBeVisible();
 
     await expect(customer.getByLabel('Unggah Foto Sampul', { exact: true })).toHaveCount(0);
-    await expect(customer.getByRole('button', { name: 'Review Undangan' })).toHaveCount(0);
+    await expect(customer.getByRole('button', { name: 'Review' })).toHaveCount(0);
     await customer.goto(reviewUrl);
     await expect(customer.getByRole('button', { name: 'Publikasikan' })).toHaveCount(0);
     await customer.goto(editorUrl);
@@ -842,6 +909,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest.getByRole('button', { name: /Kirim Ucapan|Kirim RSVP/ })).toHaveCount(0);
     expect((await guest.request.get(gallery ?? '')).status()).toBe(410);
     await customer.goto('/dashboard?panel=riwayat');
+    await expect(customer.getByRole('button', { name: 'Bagikan via WhatsApp' })).toHaveCount(0);
     const historyCard = customer.getByRole('listitem').filter({ hasText: 'Botanical' });
     await historyCard.getByRole('link', { name: 'Lihat Riwayat' }).click();
     await expect(customer).toHaveURL(/\/dashboard\/[a-f0-9-]{36}$/);
