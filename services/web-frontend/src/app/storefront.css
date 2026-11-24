@@ -533,7 +533,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
 }
 /* Shared demo cover artwork for Collections and landing previews. */
 .mumix-art--botanical {
-  --art-image: url('/storefront/demo-id-2026-botanical-cover.webp');
+  --art-image: url('/storefront/demo-id-2026-botanical-cover.webp?v=hd-hijab-101');
   --art-paper: #e8f0e2;
   --art-ink: #27594c;
   --art-stage-a: #fcf5e9;
@@ -543,7 +543,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   --phone-angle: -7deg;
 }
 .mumix-art--nocturne {
-  --art-image: url('/storefront/demo-id-2026-nocturne-cover.webp');
+  --art-image: url('/storefront/demo-id-2026-nocturne-cover.webp?v=hd-hijab-101');
   --art-paper: #15243d;
   --art-ink: #f3d9a9;
   --art-screen-top: #0c1931a8;
@@ -557,7 +557,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   --phone-offset: .2rem;
 }
 .mumix-art--velvet-rose {
-  --art-image: url('/storefront/demo-id-2026-velvet-rose-cover.webp');
+  --art-image: url('/storefront/demo-id-2026-velvet-rose-cover.webp?v=hd-hijab-101');
   --art-paper: #401325;
   --art-ink: #ffe2bc;
   --art-screen-top: #270c20ed;
@@ -571,7 +571,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   --phone-offset: .3rem;
 }
 .mumix-art--puspa-jawa {
-  --art-image: url('/storefront/demo-id-2026-puspa-jawa-cover.webp');
+  --art-image: url('/storefront/demo-id-2026-puspa-jawa-cover.webp?v=hd-hijab-101');
   --art-paper: #f3e3c8;
   --art-ink: #59371d;
   --art-screen-top: #f7e8d9ec;
@@ -584,7 +584,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   --phone-offset: -.25rem;
 }
 .mumix-art--ivory-studio {
-  --art-image: url('/storefront/demo-id-2026-ivory-studio-cover.webp');
+  --art-image: url('/storefront/demo-id-2026-ivory-studio-cover.webp?v=hd-hijab-101');
   --art-paper: #fff7e6;
   --art-ink: #473830;
   --art-screen-top: #fffaf0f0;
@@ -597,7 +597,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   --phone-offset: .2rem;
 }
 .mumix-art--azura {
-  --art-image: url('/storefront/demo-id-2026-azura-cover.webp');
+  --art-image: url('/storefront/demo-id-2026-azura-cover.webp?v=hd-hijab-101');
   --art-paper: #eaf1ff;
   --art-ink: #1d3d64;
   --art-screen-top: #edf5f9ec;

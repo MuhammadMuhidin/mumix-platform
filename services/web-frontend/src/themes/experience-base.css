@@ -146,6 +146,14 @@
  .invitation [data-gerak] { animation: none !important; opacity: 1 !important; }
 }
 
+/* A supplied cover is the only photographic background. Never blend it with
+   the legacy stock photograph behind a translucent image. Keep the theme's
+   fallback only when no cover is supplied. The neutral base also preserves
+   the approved Nocturne contrast without showing an unrelated couple. */
+.invitation .experience-motion-root > .invitation-hero:has(> .invitation-hero-demo-photo) {
+  background-image: none;
+  background-color: var(--paper);
+}
 /* Photo layer shared by DEMO and LIVE; Nocturne keeps its approved styling. */
 .invitation .invitation-hero-demo-photo {
   position: absolute;

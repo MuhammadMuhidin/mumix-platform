@@ -10,7 +10,7 @@ test('Collections phone thumbnails match each DEMO theme cover', async ({ page }
     await expect(art).toBeVisible();
     const background = await art.evaluate(element =>
       getComputedStyle(element).getPropertyValue('--art-image'));
-    expect(background).toContain('demo-id-2026-' + theme + '-cover.webp');
+    expect(background).toContain('demo-id-2026-' + theme + '-cover.webp?v=hd-hijab-101');
   }
 });
 
@@ -53,6 +53,15 @@ for (const theme of themes) {
     await page.goto('/demo/' + theme);
     const cover = page.locator('.invitation-hero-demo-photo');
     await expect(cover).toBeVisible();
+    const hero = page.locator('.invitation-hero');
+    await expect(hero).toHaveCSS('background-image', 'none');
+    const after = await hero.evaluate(element => getComputedStyle(element, '::after').backgroundImage);
+    if (theme === 'ivory-studio') {
+      expect(await hero.evaluate(element => getComputedStyle(element, '::after').content)).toBe('none');
+    } else {
+      expect(after).not.toContain('/storefront/');
+    }
+    await expect(cover).toHaveCSS('background-image', /cover\.webp\?v=hd-hijab-101/);
     await expect(cover).toHaveCSS('background-image',
       new RegExp('demo-id-2026-' + theme + '-cover\\.webp'));
 
@@ -77,7 +86,7 @@ for (const theme of themes) {
         new RegExp('demo-id-2026-' + theme + '-' + role + '\\.webp'));
     }
 
-    const coverUrl = '/storefront/demo-id-2026-' + theme + '-cover.webp';
+    const coverUrl = '/storefront/demo-id-2026-' + theme + '-cover.webp?v=hd-hijab-101';
     const coverDimensions = await page.evaluate(async (url) => {
       const image = new Image();
       image.src = url;
