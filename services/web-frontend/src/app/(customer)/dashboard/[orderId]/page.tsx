@@ -82,7 +82,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
       ) : (
         <>
           <div className="workspace-grid" data-reveal>
-            <section className="panel" id="detail-undangan" style={{ gridColumn: '1 / -1' }}>
+            <section className="panel mumix-order-editor-panel" id="detail-undangan" style={{ gridColumn: '1 / -1' }}>
               <h2>Detail Undangan</h2>
               {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
                 initialSlug={invitation?.slug ?? ''} current={content.data} locked={status === 'LIVE'}

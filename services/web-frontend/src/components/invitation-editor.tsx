@@ -111,7 +111,7 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
   }
 
   return (
-    <form action={submit} aria-busy={pending || uploading} onSubmit={(event) => {
+    <form className="mumix-invitation-editor" action={submit} aria-busy={pending || uploading} onSubmit={(event) => {
       if (uploading) {
         event.preventDefault();
         return;
@@ -121,12 +121,15 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
     }}>
       <fieldset disabled={pending || uploading}>
         <input name="expectedVersion" type="hidden" value={version} />
+        <fieldset className="sub-panel">
+          <legend>Informasi undangan</legend>
         <label>Alamat undangan (slug)<input {...input('slug')} readOnly={locked} required minLength={3}
           maxLength={60} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" /></label>
         <div className="grid">
           <label>Nama mempelai perempuan<input {...input('bride')} maxLength={120} /></label>
           <label>Nama mempelai laki-laki<input {...input('groom')} maxLength={120} /></label>
         </div>
+        </fieldset>
         <MediaUpload orderId={orderId} orderVersion={orderVersion} assets={assets}
           roles={{ coverPhoto: fields.coverPhoto, groomPhoto: fields.groomPhoto, bridePhoto: fields.bridePhoto }}
           onRole={setPhoto} onBusy={setUploading} />
@@ -161,26 +164,32 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
             <label>Alamat lokasi<textarea {...input(`${prefix}Address`)} maxLength={300} /></label>
             <label>Link Google Maps (opsional)<input type="url" {...input(`${prefix}MapsUrl`)} maxLength={2048}
               placeholder="https://maps.app.goo.gl/..." /></label>
-            <p>Salin tautan lokasi dari menu Bagikan di Google Maps. Tamu dapat membuka lokasi langsung dari undangan.</p>
+            <p className="mumix-editor-hint">Salin tautan melalui menu Bagikan di Google Maps.</p>
           </fieldset>
         ))}
-        <label>Ucapan sambutan<textarea {...input('welcome')} maxLength={1500} rows={3} /></label>
-        <label>Doa pernikahan (opsional)<textarea {...input('prayer')} maxLength={1500} rows={3} /></label>
+        <fieldset className="sub-panel">
+          <legend>Sambutan dan doa</legend>
+          <label>Ucapan sambutan<textarea {...input('welcome')} maxLength={1500} rows={3} /></label>
+          <label>Doa pernikahan (opsional)<textarea {...input('prayer')} maxLength={1500} rows={3} /></label>
+        </fieldset>
         <fieldset className="sub-panel">
           <legend>Ayat atau kutipan pernikahan (opsional)</legend>
-          <p>Isi ketiga kolom jika ingin menampilkan kutipan. Kosongkan semuanya untuk menyembunyikan bagian ini.</p>
+          <p className="mumix-editor-hint">Isi ketiga kolom atau kosongkan semuanya.</p>
           <label>Teks ayat atau kutipan<textarea {...input('verseText')} maxLength={1600} rows={4} dir="auto" /></label>
           <label>Makna atau terjemahan<textarea {...input('verseTranslation')} maxLength={2000} rows={3} /></label>
           <label>Sumber ayat atau kutipan<input {...input('verseSource')} maxLength={150} placeholder="Contoh: QS. Ar-Rum (30): 21" /></label>
         </fieldset>
-        <label>Kisah cinta<textarea {...input('story')} maxLength={3000} rows={4} /></label>
+        <fieldset className="sub-panel">
+          <legend>Kisah cinta</legend>
+          <label>Kisah cinta<textarea {...input('story')} maxLength={3000} rows={4} /></label>
+        </fieldset>
         <fieldset className="sub-panel">
           <legend>Rekening hadiah (opsional)</legend>
           <label>Bank<input {...input('bank')} maxLength={120} /></label>
           <label>Nomor rekening<input {...input('account')} maxLength={120} /></label>
           <label>Nama pemilik rekening<input {...input('holder')} maxLength={120} /></label>
         </fieldset>
-        <div className="actions">
+        <div className="actions mumix-editor-actions">
           <button type="submit" name="intent" value="save">{pending ? 'Memproses…' : 'Simpan'}</button>
           {!locked && <button type="submit" name="intent" value="publish">Publish</button>}
         </div>

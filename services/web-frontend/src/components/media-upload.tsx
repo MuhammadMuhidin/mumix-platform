@@ -106,7 +106,8 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
   }
 
   function fileControl(label: string, accept: string, role?: PhotoRole, previous?: EditorAsset, disabled = false) {
-    return <label className={styles.upload}>{label}
+    return <label className={styles.upload}>
+      <span>{label}</span>
       <input aria-label={label} type="file" accept={accept} disabled={busy || missing || disabled || previous?.replacing}
         onChange={event => { void upload(event, role, previous); }} />
     </label>;
@@ -115,13 +116,12 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
   const imageTypes = 'image/jpeg,image/png,image/webp';
   return <fieldset className="sub-panel">
     <legend>Media Undangan</legend>
-    <p>Setelah foto sampul atau mempelai baru siap dan pratinjau terlihat, klik Simpan agar foto tampil di undangan. Untuk undangan LIVE, perubahan detail tidak memerlukan publish ulang.</p>
-    <p>{photos.length}/10 foto · {video ? 1 : 0}/1 video</p>
-    <progress className={styles.progress} max={10} value={photos.length} aria-label="Kuota foto" />
-    <p>1 sampul, 1 foto pria, 1 foto wanita, hingga 7 foto galeri. JPG, PNG, WebP maksimal 5 MiB; MP4 maksimal 50 MiB.</p>
-    <p>{photos.length}/{limits.photos} foto · {video ? 1 : 0}/{limits.videos} video</p>
-    <progress className={styles.progress} max={limits.photos} value={photos.length} aria-label="Kuota foto" />
-    <p>1 sampul, 1 foto pria, 1 foto wanita, hingga {limits.galleryPhotos} foto galeri. JPG, PNG, WebP maksimal {limits.photoMiB} MiB; MP4 maksimal {limits.videoMiB} MiB.</p>
+    <div className={styles.quota}>
+      <p className={styles.quotaCount}>{photos.length}/{limits.photos} foto · {video ? 1 : 0}/{limits.videos} video</p>
+      <progress className={styles.progress} max={limits.photos} value={photos.length} aria-label="Kuota foto" />
+      <p className={styles.hint}>1 sampul, 2 foto mempelai, hingga {limits.galleryPhotos} foto galeri. JPG/PNG/WebP ≤ {limits.photoMiB} MiB; MP4 ≤ {limits.videoMiB} MiB.</p>
+    </div>
+    <p className={styles.hint}>Klik Simpan setelah foto siap. Undangan LIVE tidak perlu dipublikasikan ulang.</p>
     <div className={styles.roles}>
       {rolesList.map(({ key, label }) => {
         const selected = photos.find(item => item.id === roles[key]);
@@ -138,7 +138,7 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
         </section>;
       })}
     </div>
-    <h3>Galeri Foto ({gallery.length}/{limits.galleryPhotos})</h3>
+    <h3 className={styles.sectionTitle}>Galeri Foto ({gallery.length}/{limits.galleryPhotos})</h3>
     {gallery.length > limits.galleryPhotos && <p>Foto lama tetap disimpan. Pilih foto dari galeri untuk mengisi sampul dan mempelai.</p>}
     <div className={styles.gallery}>
       {gallery.map((item, index) => <section key={item.id} className={styles.slot}>
@@ -148,7 +148,7 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
       </section>)}
     </div>
     {fileControl('Unggah foto galeri', imageTypes, undefined, undefined, photos.length >= limits.photos || gallery.length >= limits.galleryPhotos)}
-    <h3>Video Pernikahan</h3>
+    <h3 className={styles.sectionTitle}>Video Pernikahan</h3>
     {video?.variants ? <video className={styles.video} controls preload="metadata" src={previewUrl(orderId, video)} /> : video && <p>Sedang diproses…</p>}
     {fileControl(video ? 'Ganti video' : 'Unggah video', 'video/mp4', undefined, video)}
     {busy && <p role="status">Mengunggah media…</p>}

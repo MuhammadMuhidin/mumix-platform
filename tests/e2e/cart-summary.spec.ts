@@ -23,6 +23,7 @@ for (const width of [390, 1280]) {
     await page.goto('/cart');
     const summary = page.getByRole('complementary', { name: 'Ringkasan pesanan' });
     await expect(summary).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Ringkasan ↓', exact: true })).toHaveCount(0);
     const verify = async (items: typeof prices) => {
       const subtotal = items.reduce((sum, item) => sum + item.original, 0);
       const total = items.reduce((sum, item) => sum + item.current, 0);

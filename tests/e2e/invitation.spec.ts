@@ -689,6 +689,17 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer).toHaveURL(/\/dashboard\/[a-f0-9-]{36}$/);
     await expect(customer.getByText('Draf', { exact: true })).toBeVisible();
     const editorUrl = customer.url();
+    const media = customer.getByRole('group', { name: 'Media Undangan' });
+    await expect(media.getByRole('progressbar', { name: 'Kuota foto' })).toHaveCount(1);
+    await expect(media.getByText('0/10 foto · 0/1 video', { exact: true })).toHaveCount(1);
+    await expect(media.getByText(/1 sampul, 2 foto mempelai/)).toHaveCount(1);
+    const desktopViewport = customer.viewportSize();
+    for (const width of [320, 390]) {
+      await customer.setViewportSize({ width, height: 844 });
+      expect(await customer.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await expect(media.getByLabel('Unggah Foto Sampul', { exact: true })).toBeEnabled();
+    }
+    if (desktopViewport) await customer.setViewportSize(desktopViewport);
 
     await customer.getByLabel('Unggah foto galeri', { exact: true }).setInputFiles('fixtures/photo.png');
     await expect(customer.getByText('1/10 foto · 0/1 video', { exact: true })).toBeVisible();

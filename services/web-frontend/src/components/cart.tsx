@@ -53,7 +53,6 @@ export function Cart({ contact, themes }: { contact?: string; themes: ThemeListi
         <>
           <div className="mumix-cart-toolbar">
             <p className="mumix-cart-count" role="status">{selection.length} tema di keranjang.</p>
-            <a className="mumix-cart-summary-jump" href="#cart-summary-title">Ringkasan ↓</a>
           </div>
           <div className="mumix-cart-grid">
             <ul className="mumix-cart-items">
