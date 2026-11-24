@@ -6,6 +6,7 @@ import { Cover, Welcome, Prayer, Couple, Events, Gallery, Story, Gift, Thanks } 
 import { ChapterNav } from '../chapter-nav';
 import { ThemeMotion } from '../theme-motion';
 import { PostmarkAtmosphere } from './ambient-scene';
+import { PostalArtwork } from './postal-artwork';
 import { motionRules } from './motion';
 import styles from './style.module.css';
 import './motion.css';
@@ -30,16 +31,15 @@ export function Postmark(props: InvitationProps) {
         ]} />} cover={<>
           <div className="theme-microfield" aria-hidden="true">{Array.from({ length: 18 }, (_, index) => <i key={index} />)}</div>
           <Cover content={content} guestName={guestName} labels={labels} />
-          <div className="postmark-envelope" aria-hidden="true"><span /><i className="postmark-flap" /><b /></div>
         </>}>
-        {intro && <section className="invitation-section experience-welcome" id="salam"><PostmarkAtmosphere chapter="salam" /><Welcome {...props} /><Prayer {...props} /></section>}
-        <section className="invitation-section experience-people" id="mempelai"><PostmarkAtmosphere chapter="mempelai" /><Couple {...props} /></section>
-        <section className="invitation-section experience-ceremony" id="acara"><PostmarkAtmosphere chapter="acara" /><Events {...props} /></section>
-        {story && <section className="invitation-section experience-tale" id="kisah"><PostmarkAtmosphere chapter="kisah" /><Story {...props} /></section>}
-        {gallery && <section className="invitation-section experience-memories" id="galeri"><PostmarkAtmosphere chapter="galeri" /><Gallery {...props} /></section>}
-        {gift && <section className="invitation-section experience-gift" id="hadiah"><PostmarkAtmosphere chapter="hadiah" /><Gift {...props} /></section>}
-        <section className="invitation-section experience-guestbook" id="ucapan"><PostmarkAtmosphere chapter="ucapan" /><h2>{labels.responseHeading}</h2>{children}</section>
-        <footer className="invitation-section experience-footer"><PostmarkAtmosphere chapter="penutup" /><Thanks {...props} /></footer>
+        {intro && <section className="invitation-section experience-welcome" id="salam"><PostmarkAtmosphere chapter="salam" /><PostalArtwork chapter="salam" /><Welcome {...props} /><Prayer {...props} /></section>}
+        <section className="invitation-section experience-people" id="mempelai"><PostmarkAtmosphere chapter="mempelai" /><PostalArtwork chapter="mempelai" /><Couple {...props} /></section>
+        <section className="invitation-section experience-ceremony" id="acara"><PostmarkAtmosphere chapter="acara" /><PostalArtwork chapter="acara" /><Events {...props} /></section>
+        {story && <section className="invitation-section experience-tale" id="kisah"><PostmarkAtmosphere chapter="kisah" /><PostalArtwork chapter="kisah" /><Story {...props} /></section>}
+        {gallery && <section className="invitation-section experience-memories" id="galeri"><PostmarkAtmosphere chapter="galeri" /><PostalArtwork chapter="galeri" /><Gallery {...props} /></section>}
+        {gift && <section className="invitation-section experience-gift" id="hadiah"><PostmarkAtmosphere chapter="hadiah" /><PostalArtwork chapter="hadiah" /><Gift {...props} /></section>}
+        <section className="invitation-section experience-guestbook" id="ucapan"><PostmarkAtmosphere chapter="ucapan" /><PostalArtwork chapter="ucapan" /><h2>{labels.responseHeading}</h2>{children}</section>
+        <footer className="invitation-section experience-footer"><PostmarkAtmosphere chapter="penutup" /><PostalArtwork chapter="penutup" /><Thanks {...props} /></footer>
       </InvitationOpening>
     </ThemeMotion>
   </main>;
