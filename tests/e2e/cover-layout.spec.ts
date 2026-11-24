@@ -27,3 +27,55 @@ for (const theme of themes) {
     });
   }
 }
+
+const allThemes = [...themes, 'nocturne', 'postmark'] as const;
+for (const theme of allThemes) {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 980, height: 1600 }, { width: 1440, height: 900 }]) {
+    test(`${theme}: cover crop stays stable on opening and scrolling at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto('/demo/' + theme);
+      const desktop = viewport.width > 768;
+      const frame = page.locator(desktop ? '.invitation-desktop-photo' : '.invitation-hero');
+      const photo = frame.locator(desktop ? 'img' : '.invitation-hero-demo-photo');
+      await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      await expect(photo).toHaveCSS('animation-name', 'none');
+      await expect(photo).toHaveCSS('transform', 'none');
+      const crop = () => photo.evaluate(img => {
+        const rect = img.getBoundingClientRect();
+        const parent = img.parentElement?.getBoundingClientRect();
+        return { width: rect.width, height: rect.height, left: rect.left - (parent?.left ?? 0), top: rect.top - (parent?.top ?? 0) };
+      });
+      const before = await crop();
+      expect(before.height).toBeGreaterThanOrEqual(viewport.height - 1);
+      await page.getByRole('button', { name: 'Buka Undangan' }).click();
+      await expect(page.locator('.invitation-open-content')).toBeVisible();
+      await expect.poll(crop).toEqual(before);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect.poll(crop).toEqual(before);
+      if (desktop) await expect(frame).toHaveCSS('position', 'fixed');
+
+      // Desktop Playwright does not collapse mobile browser chrome. Shrink just
+      // the clipping frame while keeping the large viewport constant, then
+      // restore it, to exercise the same relationship without resizing lvh.
+      await frame.evaluate(node => {
+        node.style.setProperty('height', 'calc(100lvh - 120px)');
+        node.style.setProperty('min-height', '0');
+        node.style.setProperty('flex', 'none');
+      });
+      try {
+        await expect.poll(async () => (await frame.boundingBox())?.height ?? 0).toBeLessThanOrEqual(viewport.height - 119);
+        await expect.poll(crop).toEqual(before);
+        await expect(photo).toHaveCSS('object-fit', 'cover');
+        await expect(frame).toHaveCSS('overflow', 'hidden');
+      } finally {
+        await frame.evaluate(node => {
+          node.style.removeProperty('height');
+          node.style.removeProperty('min-height');
+          node.style.removeProperty('flex');
+        });
+      }
+      await expect.poll(crop).toEqual(before);
+    });
+  }
+}
