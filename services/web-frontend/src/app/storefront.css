@@ -1765,7 +1765,7 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
 }
 
 .mumix-art--postmark {
-  --art-image: url('/storefront/demo-id-2026-ivory-studio-cover.webp');
+  --art-image: url('/storefront/demo-id-2026-postmark-cover.png');
   --art-paper: #f7f0e3;
   --art-ink: #7c293c;
 }
