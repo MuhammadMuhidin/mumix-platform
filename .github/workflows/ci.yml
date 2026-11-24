@@ -84,6 +84,7 @@ jobs:
       - name: Validate security deployment scripts
         run: |
           bash -n infra/deploy/database-access.sh
+          python3 infra/deploy/database-config.test.py
           sh -n infra/minio/provision.sh
           sh -n infra/redis/runtime.sh
           bash -n infra/security/scan.sh
