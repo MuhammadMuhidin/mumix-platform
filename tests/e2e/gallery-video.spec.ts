@@ -42,12 +42,13 @@ test('gallery videos span a full row in all six themes on mobile and desktop', a
       });
 
       for (const location of ['first', 'last']) {
-        if (location === 'last') {
-          await gallery.evaluate(element => {
-            const figure = element.querySelector('.experience-gallery-video');
-            if (figure) element.append(figure);
-          });
-        }
+        await gallery.evaluate((element, position) => {
+          const figure = element.querySelector('.experience-gallery-video');
+          if (figure) {
+            if (position === 'first') element.prepend(figure);
+            else element.append(figure);
+          }
+        }, location);
 
         const box = await measure();
         expect(box.gridColumnEnd).toBe('-1');
