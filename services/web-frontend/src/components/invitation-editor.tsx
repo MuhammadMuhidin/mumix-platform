@@ -120,6 +120,7 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
           <legend>Informasi undangan</legend>
         <label>Alamat undangan (slug)<input {...input('slug')} required minLength={3}
           maxLength={60} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" /></label>
+        <p className="mumix-editor-hint">Alamat dapat diubah selama draf, termasuk setelah review. Setelah publikasi, alamat terkunci permanen.</p>
         <div className="grid">
           <label>Nama mempelai perempuan<input {...input('bride')} maxLength={120} /></label>
           <label>Nama mempelai laki-laki<input {...input('groom')} maxLength={120} /></label>
@@ -186,7 +187,7 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
         </fieldset>
         <div className="actions mumix-editor-actions">
           <button type="submit" name="intent" value="save">{pending ? 'Memproses…' : 'Simpan'}</button>
-          <button type="submit" name="intent" value="review">Review Undangan</button>
+          <button type="submit" name="intent" value="review">Review</button>
         </div>
       </fieldset>
       {state.error && <p className="error-text" role="alert">{state.error}</p>}

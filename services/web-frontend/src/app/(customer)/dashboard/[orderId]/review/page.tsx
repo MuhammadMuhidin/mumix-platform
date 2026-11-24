@@ -9,6 +9,7 @@ import { loadThemePresentation } from '@/lib/theme-presentation';
 import { getTheme, renderTheme } from '@/themes';
 import { DEMO_COVER_MEDIA_ID } from '@/themes/demo-photo-ids';
 import { publishInvitation } from '../actions';
+import styles from './review-controls.module.css';
 
 async function previewResponse() {
   'use server';
@@ -37,18 +38,21 @@ export default async function ReviewInvitation({ params }: { params: Promise<{ o
     ?? content.data.media.find(item => item.kind === 'PHOTO' && item.id !== content.data.bridePhoto && item.id !== content.data.groomPhoto);
   if (cover) media[DEMO_COVER_MEDIA_ID] = media[cover.id];
   return <>
-    <section className="shell panel" aria-label="Review Undangan">
-      <h1>Review Undangan</h1>
-      <p>Pratinjau privat. Periksa seluruh data sebelum publikasi.</p>
-      <Link className="button quiet" href={editor}>Kembali Edit</Link>
-      {ready ? <ActionForm action={publishInvitation.bind(null, orderId, current.version, revisions)}
-        label="Publikasikan" confirmation="Pastikan seluruh data sudah benar. Setelah diterbitkan, konten, foto, video, dan alamat undangan tidak dapat diubah kembali. Masa aktif satu bulan dimulai sejak publikasi." />
-        : <p role="status">Media berubah atau masih diproses. Kembali ke editor dan review ulang.</p>}
-    </section>
     {await renderTheme(order.themeId, {
       content: content.data, labels, slug: '', guestName: labels.guestDefaultName, demoMedia: media,
       children: <InvitationGuestbook guestName={labels.guestDefaultName} labels={labels} wishes={[]}
         wishAction={previewResponse} rsvpAction={previewResponse} />,
     })}
+    <aside className={styles.controls} aria-label="Tindakan review">
+      <details open>
+        <summary>Tindakan</summary>
+        <div className={styles.actions}>
+          <Link className="button quiet" href={editor}>Kembali Edit</Link>
+          {ready ? <ActionForm action={publishInvitation.bind(null, orderId, current.version, revisions)}
+            label="Publikasikan" confirmation="Pastikan seluruh data sudah benar. Setelah diterbitkan, konten, foto, video, dan alamat undangan tidak dapat diubah kembali. Masa aktif satu bulan dimulai sejak publikasi." />
+            : <p role="status">Media berubah atau masih diproses. Kembali ke editor dan review ulang.</p>}
+        </div>
+      </details>
+    </aside>
   </>;
 }

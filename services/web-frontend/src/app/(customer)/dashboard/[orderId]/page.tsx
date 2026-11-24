@@ -89,7 +89,15 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
                   version={invitation?.version ?? 0} orderId={orderId} orderVersion={order.version}
                   assets={assets} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
             </section>
-          </div> : <section className="panel" data-reveal><h2>Undangan telah diterbitkan</h2><p>Konten, foto, video, dan alamat undangan tidak dapat diubah kembali.</p><p>{couple}</p>{invitation && <p><a href={`/${invitation.slug}`}>/{invitation.slug}</a></p>}</section>}
+          </div> : (
+            <section className="panel" data-reveal>
+              <h2>Undangan telah diterbitkan</h2>
+              <p>Konten, foto, video, dan alamat undangan tidak dapat diubah kembali.</p>
+              <p>{couple}</p>
+              {invitation && <label>Alamat undangan (slug)<input value={invitation.slug} readOnly aria-describedby="published-slug-hint" /></label>}
+              {invitation && <p id="published-slug-hint" className="mumix-editor-hint">Alamat terkunci sejak publikasi.</p>}
+            </section>
+          )}
         <section className="workspace-grid" data-reveal>
           <article className="panel" id="ucapan-tamu">
             <h2>Ucapan Tamu</h2>

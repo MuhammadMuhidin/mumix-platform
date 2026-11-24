@@ -739,23 +739,37 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible();
 
     await expect(async () => {
-      await customer.getByRole('button', { name: 'Review Undangan', exact: true }).click();
+      await customer.getByRole('button', { name: 'Review', exact: true }).click();
       await expect(customer).toHaveURL(/\/review$/, { timeout: 3000 });
     }).toPass({ timeout: 120_000 });
     const reviewUrl = customer.url();
     await expect(customer.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
+    await expect(customer.getByRole('heading', { name: 'Review Undangan' })).toHaveCount(0);
+    const controls = customer.getByRole('complementary', { name: 'Tindakan review' });
+    await expect(controls).toHaveCSS('position', 'fixed');
+    await expect.poll(async () => (await customer.locator('.invitation-hero').boundingBox())?.y).toBe(0);
+    await controls.getByText('Tindakan', { exact: true }).click();
+    await expect(controls.getByRole('button', { name: 'Publikasikan' })).toBeHidden();
+    await controls.getByText('Tindakan', { exact: true }).click();
+    await controls.getByRole('link', { name: 'Kembali Edit' }).click();
+    await expect(customer.getByLabel('Alamat undangan (slug)')).toBeEditable();
+    await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveValue(slug);
+    await customer.getByRole('button', { name: 'Review', exact: true }).click();
+    await expect(customer).toHaveURL(reviewUrl);
     await guest.goto(reviewUrl);
     await expect(guest).toHaveURL(/\/dashboard\/login/);
     await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toHaveCount(0);
-    await customer.getByRole('region', { name: 'Review Undangan' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
+    await customer.getByRole('complementary', { name: 'Tindakan review' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
     const publish = customer.getByRole('dialog', { name: 'Konfirmasi tindakan' });
     await publish.getByRole('button', { name: 'Batal' }).click();
     await expect(publish).toBeHidden();
-    await customer.getByRole('region', { name: 'Review Undangan' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
+    await customer.getByRole('complementary', { name: 'Tindakan review' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
     await publish.getByRole('button', { name: 'Publikasikan' }).click();
     await expect(customer.getByText('Undangan sudah LIVE.', { exact: true })).toBeVisible();
-    await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveCount(0);
-    await expect(customer.getByRole('button', { name: /Review Undangan|Publikasikan|Simpan/ })).toHaveCount(0);
+    await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveValue(slug);
+    await expect(customer.getByLabel('Alamat undangan (slug)')).not.toBeEditable();
+    await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveAttribute('readonly', '');
+    await expect(customer.getByRole('button', { name: /Review|Publikasikan|Simpan/ })).toHaveCount(0);
 
     await admin.bringToFront();
     await admin.getByRole('link', { name: 'Pantau Undangan', exact: true }).click();
@@ -827,7 +841,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer.getByText('Hadir · 2 tamu', { exact: true })).toBeVisible();
 
     await expect(customer.getByLabel('Unggah Foto Sampul', { exact: true })).toHaveCount(0);
-    await expect(customer.getByRole('button', { name: 'Review Undangan' })).toHaveCount(0);
+    await expect(customer.getByRole('button', { name: 'Review' })).toHaveCount(0);
     await customer.goto(reviewUrl);
     await expect(customer.getByRole('button', { name: 'Publikasikan' })).toHaveCount(0);
     await customer.goto(editorUrl);
