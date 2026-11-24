@@ -21,6 +21,22 @@ describe('code-locked themes', () => {
     expect(getTheme('constructor')).toBeUndefined();
   });
 
+  it('supports a dedicated cover reference without changing old invitations', () => {
+    const coverPhoto = '00000000-0000-4000-8000-000000000001';
+    expect(draftContent.parse({ ...draft, coverPhoto, media: [{ id: coverPhoto, kind: 'PHOTO' }] }).coverPhoto).toBe(coverPhoto);
+    expect(draftContent.parse(draft).coverPhoto).toBeUndefined();
+    expect(draftContent.safeParse({ ...draft, coverPhoto: 'invalid' }).success).toBe(false);
+  });
+
+  it('accepts only Google Maps HTTPS links, while allowing empty and legacy fields', () => {
+    for (const mapsUrl of ['', 'https://maps.app.goo.gl/example', 'https://www.google.com/maps/search/?api=1&query=Bogor', 'https://goo.gl/maps/example']) {
+      expect(draftContent.safeParse({ ...draft, events: [{ ...blankEvent, mapsUrl }] }).success).toBe(true);
+    }
+    for (const mapsUrl of ['javascript:alert(1)', 'http://maps.google.com/', 'https://google.com.evil.test/maps', 'https://www.google.com/url?q=https://evil.test', 'https://evil.test@maps.google.com/']) {
+      expect(draftContent.safeParse({ ...draft, events: [{ ...blankEvent, mapsUrl }] }).success).toBe(false);
+    }
+  });
+
   it('accepts a partial draft but requires the event details before publication', () => {
     expect(draftContent.safeParse(draft).success).toBe(true);
     expect(themeContent.safeParse(draft).success).toBe(false);

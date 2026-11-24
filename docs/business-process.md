@@ -31,7 +31,7 @@ Semua mutasi menggunakan pemeriksaan versi dan transaksi untuk mencegah benturan
 ## Batasan konten, media, dan slug
 
 - Sebelum publish, kedua nama mempelai, keempat nama orang tua, dan detail setiap acara wajib lengkap; informasi rekening jika mulai diisi wajib lengkap. Skema aktual: `services/web-frontend/src/themes/contract.ts`.
-- Media per order: maksimal **10 foto** JPG/PNG/WebP @ **5 MiB**, **1 MP4** @ **50 MiB**. Reservasi `PENDING` ikut dihitung secara transaksional, sehingga upload paralel tidak melewati kuota. Media terlampir tidak dapat dihapus langsung; penggantian jenis yang sama menjaga file lama hingga konfirmasi, kemudian menandai yang lama `ORPHANED`. Penggantian dibatasi status `ASSIGNED` sesuai guard service; semua mutasi ditolak saat `EXPIRED`.
+- Media per order: maksimal **10 foto** JPG/PNG/WebP @ **5 MiB**, **1 MP4** @ **50 MiB**. Reservasi `PENDING` ikut dihitung secara transaksional, sehingga upload paralel tidak melewati kuota. Media terlampir tidak dapat dihapus langsung; penggantian jenis yang sama pada `ASSIGNED` dan `LIVE` menjaga ID logis serta file lama hingga seluruh varian baru selesai diproses, kemudian menandai file lama `ORPHANED`. Semua mutasi ditolak saat `EXPIRED`. Editor membedakan sampul, kedua potret, hingga tujuh foto galeri dan satu video; foto lama tidak dihapus saat migrasi. Pratinjau dashboard hanya dapat diakses pemilik pesanan.
 - Slug: huruf kecil/angka/tanda hubung tanpa pengulangan, panjang **3–60**, unik di `Invitation.slug`. Daftar reservasi: `admin`, `login`, `register`, `dashboard`, `cart`, `checkout`, `template`, `collections`, `demo`, `api`, `assets`, `static`, `_next`, `health`, `expired`, `404`, `500`, `robots.txt`, `sitemap.xml`.
 - Redis menyimpan satu payload per `inv:{slug}`, terlepas dari `?to=` atau `utm_*`; pembaruan konten LIVE dan expiry menginvalidasinya.
 
@@ -45,3 +45,5 @@ Semua mutasi menggunakan pemeriksaan versi dan transaksi untuk mencegah benturan
 - Status aktif/nonaktif berada di `order-db.ThemeAvailability`. Transaksi penetapan pesanan memegang `FOR SHARE` pada tema, sedangkan penonaktifan memegang `FOR UPDATE` serta memblokir bila terdapat pesanan Draf (`ASSIGNED`) atau LIVE. Operasi ini serial dan aman dari race.
 - Tema nonaktif tidak tampil dalam katalog/keranjang atau demo dan tidak menerima pesanan baru, namun undangan LIVE dan riwayat tetap dapat dibaca. Tema baru wajib didaftarkan ke `ThemePresentation` dan `ThemeAvailability` melalui migrasi serta registry frontend; status awal nonaktif dan hanya diaktifkan setelah demo/renderer tervalidasi.
 - Harga katalog merupakan informasi awal sebelum kesepakatan WhatsApp; mengubahnya tidak menagih ulang pesanan yang sudah ada.
+
+- Setiap acara dapat menyimpan `mapsUrl` opsional berupa tautan HTTPS Google Maps. Undangan DEMO/LIVE merender tombol lokasi per acara hanya jika tautan tersedia; label tombol berasal dari `ThemePresentation.labels.mapsButton`.

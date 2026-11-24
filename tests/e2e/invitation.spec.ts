@@ -687,12 +687,17 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer.getByText('Draf', { exact: true })).toBeVisible();
     const editorUrl = customer.url();
 
-    const file = customer.getByLabel('Berkas foto atau video');
-    await file.setInputFiles('fixtures/photo.png');
-    await customer.getByRole('button', { name: 'Unggah Media' }).click();
+    await customer.getByLabel('Unggah foto galeri', { exact: true }).setInputFiles('fixtures/photo.png');
     await expect(customer.getByText('1/10 foto · 0/1 video', { exact: true })).toBeVisible();
-    await file.setInputFiles('fixtures/clip.mp4');
-    await customer.getByRole('button', { name: 'Unggah Media' }).click();
+    await expect(customer.getByRole('button', { name: 'Lihat foto galeri 1' })).toBeVisible({ timeout: 120_000 });
+    await customer.getByRole('button', { name: 'Lihat foto galeri 1' }).click();
+    await expect(customer.getByRole('dialog', { name: 'Pratinjau foto' })).toBeVisible();
+    await customer.getByRole('dialog', { name: 'Pratinjau foto' }).getByRole('button', { name: 'Tutup' }).click();
+    const thumbnail = customer.getByRole('button', { name: 'Lihat foto galeri 1' }).locator('img');
+    const previewPath = await thumbnail.getAttribute('src');
+    expect(previewPath).toBeTruthy();
+    expect((await guest.request.get(previewPath ?? '')).status()).toBe(401);
+    await customer.getByLabel('Unggah video', { exact: true }).setInputFiles('fixtures/clip.mp4');
     await expect(customer.getByText('1/10 foto · 1/1 video', { exact: true })).toBeVisible();
 
     await customer.getByLabel('Alamat undangan (slug)').fill(slug);
@@ -710,6 +715,8 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await event.getByLabel('Waktu (WIB)').fill('10:00');
     await event.getByLabel('Lokasi', { exact: true }).fill('Pendopo');
     await event.getByLabel('Alamat lokasi').fill('Jalan Melati 10');
+    const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=Bogor';
+    await event.getByLabel('Link Google Maps (opsional)').fill(mapsUrl);
     await customer.getByRole('button', { name: 'Simpan', exact: true }).click();
     await expect(customer.getByText('Undangan tersimpan.', { exact: true })).toBeVisible();
     await guest.goto(`/${slug}`);
@@ -758,6 +765,8 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
     await expect(guest.getByText('Kak Nara', { exact: true })).toBeVisible();
     await guest.getByRole('button', { name: 'Buka Undangan' }).click();
+    await expect(guest.getByRole('link', { name: 'Buka Google Maps', exact: true })).toHaveAttribute('href', mapsUrl);
+    await expect(guest.getByRole('link', { name: 'Buka Google Maps', exact: true })).toHaveAttribute('target', '_blank');
     // Gallery alt text comes from ThemePresentation.labels in PostgreSQL.
     // Select the actual gallery image instead of assuming a hardcoded label.
     const galleryImage = guest.locator('.experience-gallery img').first();

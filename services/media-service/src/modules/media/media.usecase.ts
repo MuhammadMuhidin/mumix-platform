@@ -29,7 +29,8 @@ export function mediaKeys({ orderId, id }: Pick<MediaAsset, 'orderId' | 'id'>) {
 function view(asset: MediaAsset) {
   const keys = mediaKeys(asset);
   return {
-    id: asset.id,
+    id: asset.slotId ?? asset.id,
+    replacing: asset.status === 'REPLACING',
     orderId: asset.orderId,
     kind: asset.kind,
     status: asset.status === 'REPLACING' ? 'ATTACHED' as const : asset.status,
@@ -62,7 +63,7 @@ export function createMediaUseCases(
       return (await repo.listAttached(access.orderId)).map(view);
     },
     async resolveDownload(orderId: string, id: string) {
-      const asset = await repo.findById(id);
+      const asset = await repo.resolveSlot(orderId, id);
       if (!asset || asset.orderId !== orderId || !['ATTACHED', 'REPLACING'].includes(asset.status)) {
         throw new ApiError(404, 'MEDIA_NOT_FOUND', 'Media was not found');
       }
@@ -79,12 +80,14 @@ export function createMediaUseCases(
       }
 
       return repo.withOrder(orderId, async (tx) => {
-        await checkOrder(access, { replacing: Boolean(upload.replacesId) });
+        await checkOrder(access);
+        let previousId: string | undefined;
         if (upload.replacesId) {
-          const previous = await repo.find(tx, orderId, upload.replacesId);
+          const previous = await repo.findSlot(tx, orderId, upload.replacesId);
           if (!previous || previous.status !== 'ATTACHED' || previous.kind !== kind) {
             throw new ApiError(409, 'INVALID_REPLACEMENT', 'Replacement requires an attached asset of the same kind');
           }
+          previousId = previous.id;
           // The new PENDING row reserves this slot while the old file remains available.
           await tx.mediaAsset.update({ where: { id: previous.id }, data: { status: 'REPLACING' } });
         }
@@ -97,7 +100,7 @@ export function createMediaUseCases(
         const id = randomUUID();
         const put = await store.presign(mediaKeys({ orderId, id }).staging, upload.contentType, upload.sizeBytes);
         const asset = await tx.mediaAsset.create({
-          data: { id, orderId, kind, contentType: upload.contentType, sizeBytes: upload.sizeBytes, replacesId: upload.replacesId },
+          data: { id, orderId, kind, contentType: upload.contentType, sizeBytes: upload.sizeBytes, replacesId: previousId },
         });
         return { asset: view(asset), upload: put };
       });
@@ -118,18 +121,12 @@ export function createMediaUseCases(
         await store.put(keys.original, bytes, asset.contentType).catch(() => {
           throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Media storage is unavailable');
         });
-        // Do not detach a file already referenced by a published invitation.
-        await checkOrder(access, { replacing: Boolean(asset.replacesId) });
+        // Preserve the old slot until the worker has stored every new variant.
+        await checkOrder(access);
         const updated = await tx.mediaAsset.update({
           where: { id },
-          data: { status: 'ATTACHED', replacesId: null },
+          data: { status: 'ATTACHED' },
         });
-        if (asset.replacesId) {
-          await tx.mediaAsset.update({
-            where: { id: asset.replacesId, status: 'REPLACING' },
-            data: { status: 'ORPHANED', orphanedAt: new Date() },
-          });
-        }
         return view(updated);
       });
     },
@@ -168,7 +165,7 @@ export function createMediaCleanup(repo: ReturnType<typeof createMediaRepo>, sto
           if (!asset) return;
 
           const keys = mediaKeys(asset);
-          const stalePending = asset.status === 'PENDING' && asset.createdAt < pendingBefore;
+          const stalePending = (asset.status === 'PENDING' || (asset.status === 'ATTACHED' && asset.replacesId && !asset.processedAt)) && asset.createdAt < pendingBefore;
           const staleOrphan = asset.status === 'ORPHANED' && asset.orphanedAt && asset.orphanedAt < orphanedBefore;
           if (stalePending || staleOrphan) {
             await store.remove(Object.values(keys));

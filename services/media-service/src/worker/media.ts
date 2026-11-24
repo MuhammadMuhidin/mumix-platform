@@ -34,7 +34,16 @@ export function createMediaProcessor(repo: MediaRepo, store: ObjectStore) {
       for (const { key, bytes, contentType } of variants) {
         await store.put(key, bytes, contentType);
       }
-      await tx.mediaAsset.update({ where: { id: assetId }, data: { processedAt: new Date() } });
+      if (current.replacesId) {
+        const previous = await repo.find(tx, current.orderId, current.replacesId);
+        if (!previous || previous.status !== 'REPLACING') throw new Error('Replacement slot is no longer reserved');
+        await tx.mediaAsset.update({ where: { id: previous.id }, data: { status: 'ORPHANED', orphanedAt: new Date() } });
+        await tx.mediaAsset.update({ where: { id: assetId }, data: {
+          slotId: previous.slotId ?? previous.id, createdAt: previous.createdAt, replacesId: null, processedAt: new Date(),
+        } });
+      } else {
+        await tx.mediaAsset.update({ where: { id: assetId }, data: { processedAt: new Date() } });
+      }
     });
   };
 }

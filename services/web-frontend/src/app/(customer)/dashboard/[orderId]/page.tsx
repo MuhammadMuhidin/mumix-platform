@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationEditor } from '@/components/invitation-editor';
 import { InvitationSaveToast } from '@/components/invitation-save-toast';
-import { MediaUpload } from '@/components/media-upload';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { ArchivedOrderHistory } from '@/components/archived-order-history';
 import { id } from '@/lib/contracts';
@@ -83,14 +82,13 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
       ) : (
         <>
           <div className="workspace-grid" data-reveal>
-            <section className="panel" id="detail-undangan">
+            <section className="panel" id="detail-undangan" style={{ gridColumn: '1 / -1' }}>
               <h2>Detail Undangan</h2>
               {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
                 initialSlug={invitation?.slug ?? ''} current={content.data} locked={status === 'LIVE'}
                   version={invitation?.version ?? 0} orderId={orderId} orderVersion={order.version}
-                  photos={assets.filter(({ kind }) => kind === 'PHOTO')} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
+                  assets={assets} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
             </section>
-            {theme && <MediaUpload orderId={order.id} orderVersion={order.version} assets={assets} allowReplacement={status === 'ASSIGNED'} />}
           </div>
         <section className="workspace-grid" data-reveal>
           <article className="panel" id="ucapan-tamu">

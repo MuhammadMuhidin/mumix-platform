@@ -49,6 +49,7 @@ export const rsvpResult = rsvp;
 export const mediaType = z.enum(['image/jpeg', 'image/png', 'image/webp', 'video/mp4']);
 export const asset = z.strictObject({
   id, orderId: id, kind: z.enum(['PHOTO', 'VIDEO']), status: z.enum(['PENDING', 'ATTACHED', 'ORPHANED']),
+  replacing: z.boolean().optional(),
   contentType: mediaType, sizeBytes: z.int().positive(),
   variants: z.union([
     z.null(), z.strictObject({ webp: z.string(), openGraph: z.string() }), z.strictObject({ video: z.string() }),

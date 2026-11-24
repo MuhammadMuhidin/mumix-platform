@@ -322,7 +322,7 @@ describe('independent theme experiences', () => {
   });
 });
 
-describe('cover photo selection for the five updated themes', () => {
+describe('cover photo selection for all themes', () => {
   it('uses a dedicated DEMO photo and a customer gallery photo for LIVE', async () => {
     const bridePhoto = '00000000-0000-4000-8000-000000000001';
     const video = '00000000-0000-4000-8000-000000000002';
@@ -331,12 +331,16 @@ describe('cover photo selection for the five updated themes', () => {
       ...content, bridePhoto,
       media: [{ id: bridePhoto, kind: 'PHOTO' }, { id: video, kind: 'VIDEO' }, { id: galleryPhoto, kind: 'PHOTO' }],
     };
-    for (const theme of themeCatalog.filter(theme => theme.id !== 'nocturne')) {
+    for (const theme of themeCatalog) {
       const props = { content: values, labels, guestName: 'Tamu', children: null };
       const demo = renderToStaticMarkup(await renderTheme(theme.id, {
         ...props, slug: '', demoMedia: { [DEMO_COVER_MEDIA_ID]: '/demo-cover.webp' },
       }));
       const live = renderToStaticMarkup(await renderTheme(theme.id, { ...props, slug: 'undangan-live' }));
+      const explicit = renderToStaticMarkup(await renderTheme(theme.id, {
+        ...props, slug: 'undangan-live', content: { ...values, coverPhoto: bridePhoto },
+      }));
+      expect(explicit.slice(0, explicit.indexOf('</header>'))).toContain('/api/media/undangan-live/' + bridePhoto);
       const noPhoto = renderToStaticMarkup(await renderTheme(theme.id, {
         ...props, slug: 'undangan-live', content: { ...values, media: values.media.slice(0, 2) },
       }));
@@ -346,6 +350,29 @@ describe('cover photo selection for the five updated themes', () => {
       expect(hero(live)).not.toContain('/api/media/undangan-live/' + bridePhoto);
       expect(hero(live)).not.toContain('/api/media/undangan-live/' + video);
       expect(hero(noPhoto)).not.toContain('invitation-hero-demo-photo');
+    }
+  });
+});
+
+describe('Google Maps links across themes', () => {
+  it('renders an independent location link for each populated event in demo and LIVE', async () => {
+    const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=Bogor';
+    const secondUrl = 'https://maps.app.goo.gl/example';
+    for (const theme of themeCatalog) {
+      for (const demo of [true, false]) {
+        const props = { labels, slug: demo ? '' : 'undangan-live', guestName: 'Tamu', children: null,
+          ...(demo ? { demoMedia: {} } : {}) };
+        const html = renderToStaticMarkup(await renderTheme(theme.id, { ...props, content: {
+          ...content, events: [{ ...content.events[0], mapsUrl }, { ...content.events[0], title: 'Resepsi', mapsUrl: secondUrl }],
+        } }));
+        expect(html.match(/class="experience-map-link"/g)).toHaveLength(2);
+        expect(html).toContain('href="https://www.google.com/maps/search/?api=1&amp;query=Bogor"');
+        expect(html).toContain('href="' + secondUrl + '"');
+        expect(html).toContain('rel="noopener noreferrer"');
+        expect(html).toContain(labels.mapsButton);
+        const legacy = renderToStaticMarkup(await renderTheme(theme.id, { ...props, content }));
+        expect(legacy).not.toContain('class="experience-map-link"');
+      }
     }
   });
 });

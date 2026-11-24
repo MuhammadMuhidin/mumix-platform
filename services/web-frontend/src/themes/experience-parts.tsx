@@ -1,3 +1,4 @@
+import { galleryMedia } from './gallery-media';
 import type { ReactNode } from 'react';
 import type { InvitationProps } from './invitation';
 import { Countdown } from './invitation-opening';
@@ -53,18 +54,20 @@ export function Events({ content, labels }: Props) {
       <h3>{event.title}</h3>
       <p>{event.date ? dateLabel(event.date) : ''}{event.time ? ` · ${event.time} ${labels.timezone}` : ''}</p>
       <strong>{event.venue}</strong><p>{event.address}</p>
+      {event.mapsUrl && <a className="experience-map-link" href={event.mapsUrl} target="_blank" rel="noopener noreferrer">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>
+        </svg>
+        {labels.mapsButton}
+      </a>}
     </article>)}</div></>;
 }
 export function Gallery(props: Props) {
-  // DEMO only: don't repeat the bride/groom profile images in the gallery.
-  // LIVE preserves the customer's original gallery data and ordering.
-  const galleryMedia = props.demoMedia
-    ? props.content.media.filter(({ id, kind }) => kind !== 'PHOTO' || (id !== props.content.bridePhoto && id !== props.content.groomPhoto))
-    : props.content.media;
+  const items = galleryMedia(props.content);
   return <><h2>{props.labels.galleryHeading}</h2>
     <GalleryLightbox heading={props.labels.galleryHeading} closeLabel={props.labels.galleryClose}
       previousLabel={props.labels.guestPrevious} nextLabel={props.labels.guestNext}
-      media={galleryMedia.map(({ id, kind }, index) => ({
+      media={items.map(({ id, kind }, index) => ({
         id, kind, src: mediaUrl(props, id),
         label: `${kind === 'PHOTO' ? props.labels.photoAlt : props.labels.videoAlt} ${index + 1}`,
       }))} />
