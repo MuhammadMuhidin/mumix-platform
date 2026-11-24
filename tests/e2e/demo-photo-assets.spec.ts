@@ -44,11 +44,21 @@ for (const theme of themes) {
         new RegExp('demo-id-2026-' + theme + '-' + role + '\\.webp'));
     }
 
-    const urls = ['/storefront/demo-id-2026-' + theme + '-cover.webp'];
+    const coverUrl = '/storefront/demo-id-2026-' + theme + '-cover.webp';
+    const coverLongEdge = await page.evaluate(async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return Math.max(image.naturalWidth, image.naturalHeight);
+    }, coverUrl);
+    expect(coverLongEdge, theme + ' cover resolution').toBeGreaterThanOrEqual(1600);
+    const urls = [coverUrl];
     for (const image of [coupleImages.nth(0), coupleImages.nth(1), ...await gallery.all()]) {
       await image.scrollIntoViewIfNeeded();
-      await expect.poll(async () => image.evaluate(node => (node as HTMLImageElement).naturalWidth))
-        .toBeGreaterThan(0);
+      await expect.poll(async () => image.evaluate(node => {
+        const photo = node as HTMLImageElement;
+        return photo.naturalWidth && photo.naturalHeight ? Math.max(photo.naturalWidth, photo.naturalHeight) : 0;
+      })).toBeGreaterThanOrEqual(1600);
       urls.push(await image.getAttribute('src') ?? '');
     }
     expect(new Set(urls).size).toBe(9);

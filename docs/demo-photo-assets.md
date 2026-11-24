@@ -12,7 +12,7 @@ Enam tema: Botanical, Nocturne, Velvet Rose, Puspa Jawa, Ivory Studio, dan Azura
 | Galeri pertama | `demo-id-2026-{theme}-gallery.webp` |
 | Lima galeri tambahan | `demo-id-2026-{theme}-gallery-02.webp` sampai `gallery-06.webp` |
 
-Total target: 54 WebP, sembilan foto per tema, enam foto galeri yang berbeda dari foto profil maupun sampul.
+Total target: 54 WebP, sembilan foto per tema, enam foto galeri yang berbeda dari foto profil maupun sampul. Setiap foto harus berasal dari generasi tunggal beresolusi asli minimal 1600 piksel pada sisi terpanjang, bukan hasil potong thumbnail/kolase atau upscale. Sampul wajib memperlihatkan kedua mempelai dan hijab wanita dengan jelas. Profil bride/groom hanya memuat mempelai yang sesuai.
 
 ## Implementasi
 
@@ -39,4 +39,4 @@ Unit test memeriksa 54 aset unik dan pemetaan migrasi. Playwright memeriksa enam
 
 ## Status
 
-Branch draft ini sudah berisi 54 aset WebP kandidat (24 berkas lama diganti, 30 berkas baru ditambahkan), dengan Git blob SHA yang diverifikasi. Seluruh perempuan yang terlihat pada gambar hasil generasi mengenakan hijab. Botanical memakai lembar galeri 3×2 beresolusi sekitar 508×508 px per foto. Sejumlah foto pada lima tema lain dipotong dari overview beresolusi thumbnail; perlu dibuat ulang pada resolusi yang layak produksi. Kesamaan wajah, busana antarsumber, dan kualitas tampilan belum sepenuhnya terverifikasi. Catatan review manual belum dibuat. **Jangan merge** sebelum penggantian foto beresolusi rendah, review visual, dan gate relevan lulus. Foto adalah ilustrasi AI, bukan foto pelanggan sungguhan.
+PR #90 telah masuk main dengan 54 aset kandidat, termasuk gambar resolusi rendah. Branch ini menambahkan persyaratan HD pada skrip instalasi/review dan Playwright. Penggantian seluruh aset belum selesai. Jangan buka PR sebelum 54 foto baru lolos resolusi, review visual (hijab, konsistensi pasangan, peran, ketajaman dan pose unik), serta gate relevan. Validasi ukuran piksel tidak mendeteksi upscale atau membuktikan konsistensi wajah; review sumber dan visual tetap wajib.
