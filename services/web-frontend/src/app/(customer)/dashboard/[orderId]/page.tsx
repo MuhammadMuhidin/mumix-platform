@@ -35,7 +35,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   const historyPage = Math.min(tab === 'rsvp' ? rsvpPage : wishPage, totalPages - 1);
   const page = archived ? historyPage : readPage(query.halaman);
   const [assets, responsePage] = await Promise.all([
-    archived ? [] : loadAssets(order, session),
+    status === 'ASSIGNED' ? loadAssets(order, session) : [],
     invitation && (!archived || total > 0) ? loadResponses(orderId, page * pageSize, pageSize, session) : null,
   ]);
   const groom = invitation?.content.groom;
@@ -58,7 +58,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
             <span aria-hidden="true">← </span>Kembali ke pesanan
           </Link>
           {status === 'LIVE' && invitation && <a className="button" href={`/${invitation.slug}`}>
-            Buka Live <span aria-hidden="true">↗</span>
+            Buka Undangan <span aria-hidden="true">↗</span>
           </a>}
         </div>
         <div className="section-heading"><h1>{themeName}</h1><InvitationStatus status={status} /></div>
@@ -81,15 +81,15 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
         />
       ) : (
         <>
-          <div className="workspace-grid" data-reveal>
+          {status === 'ASSIGNED' ? <div className="workspace-grid" data-reveal>
             <section className="panel mumix-order-editor-panel" id="detail-undangan" style={{ gridColumn: '1 / -1' }}>
               <h2>Detail Undangan</h2>
               {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
-                initialSlug={invitation?.slug ?? ''} current={content.data} locked={status === 'LIVE'}
+                initialSlug={invitation?.slug ?? ''} current={content.data}
                   version={invitation?.version ?? 0} orderId={orderId} orderVersion={order.version}
                   assets={assets} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
             </section>
-          </div>
+          </div> : <section className="panel" data-reveal><h2>Undangan telah diterbitkan</h2><p>Konten, foto, video, dan alamat undangan tidak dapat diubah kembali.</p><p>{couple}</p>{invitation && <p><a href={`/${invitation.slug}`}>/{invitation.slug}</a></p>}</section>}
         <section className="workspace-grid" data-reveal>
           <article className="panel" id="ucapan-tamu">
             <h2>Ucapan Tamu</h2>

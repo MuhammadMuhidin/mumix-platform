@@ -156,10 +156,10 @@ it('rejects oversized files, unauthorized requests, and invalid order states', a
   expect((await reserve({}, `/orders/${foreignOrderId}/media`)).statusCode).toBe(404);
   expect((await reserve({ expectedVersion: 2 })).statusCode).toBe(409);
   orderStatus = 'LIVE';
-  expect((await reserve()).statusCode).toBe(201);
+  expect((await reserve()).statusCode).toBe(409);
   const liveReplacement = await reserve({ replacesId: foreignOrderId });
   expect(liveReplacement.statusCode).toBe(409);
-  expect(liveReplacement.json()).toMatchObject({ error: { code: 'INVALID_REPLACEMENT' } });
+  expect(liveReplacement.json()).toMatchObject({ error: { code: 'MEDIA_LOCKED' } });
   orderStatus = 'EXPIRED';
   expect((await reserve()).statusCode).toBe(410);
 });
@@ -230,7 +230,6 @@ it('shares the quota slot during replacement and collects pending and orphaned f
   expect(await prisma.mediaAsset.findUnique({ where: { id: old.id } })).toMatchObject({ status: 'ATTACHED' });
 
   await createMediaProcessor(repo, store)(old.id);
-  orderStatus = 'LIVE';
   const replacement = await uploadPhoto({ replacesId: old.id });
   expect(await prisma.mediaAsset.findUnique({ where: { id: old.id } })).toMatchObject({ status: 'REPLACING' });
   expect(await repo.resolveSlot(orderId, old.id)).toMatchObject({ id: old.id });

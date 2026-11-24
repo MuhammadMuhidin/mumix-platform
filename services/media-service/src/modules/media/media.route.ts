@@ -57,6 +57,15 @@ export function registerMediaRoutes(
     return { success: true, data: await media.list(access(request, params.orderId, query.expectedVersion)) };
   });
 
+  app.post('/orders/:orderId/media/publish', async (request) => {
+    const { params, body } = parseRequest(z.strictObject({
+      params: orderParams, query: emptyObject,
+      body: z.strictObject({ expectedVersion: version, invitationVersion: version,
+        revisions: z.array(z.string().max(256)).max(14) }),
+    }), request);
+    return { success: true, data: await media.publish(access(request, params.orderId, body.expectedVersion), body.invitationVersion, body.revisions) };
+  });
+
   app.post('/orders/:orderId/media/uploads', async (request, reply) => {
     const { params, body } = parseRequest(uploadRequest, request);
     const data = await media.reserve(access(request, params.orderId, body.expectedVersion), body);

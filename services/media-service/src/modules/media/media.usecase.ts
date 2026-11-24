@@ -56,11 +56,31 @@ export function createMediaUseCases(
   store: ObjectStore,
   checkOrder: ReturnType<typeof createOrderGuard>,
   validateUpload: (bytes: Buffer, contentType: string) => Promise<void>,
+  publishInvitation?: (access: MediaAccess, invitationVersion: number) => Promise<unknown>,
 ) {
   return {
     async list(access: MediaAccess) {
       await checkOrder(access);
       return (await repo.listAttached(access.orderId)).map(view);
+    },
+    publish(access: MediaAccess, invitationVersion: number, revisions: string[]) {
+      return repo.withOrder(access.orderId, async (tx) => {
+        await checkOrder(access, true);
+        const assets = await tx.mediaAsset.findMany({ where: { orderId: access.orderId, status: { in: ['PENDING', 'ATTACHED', 'REPLACING'] } } });
+        if (assets.some(item => item.status !== 'ATTACHED' || !item.processedAt || item.replacesId)) {
+          throw new ApiError(409, 'MEDIA_NOT_READY', 'Media is still processing');
+        }
+        const current = assets.map(item => {
+          const keys = mediaKeys(item);
+          return item.kind === 'PHOTO' ? keys.webp : keys.video;
+        }).sort();
+        if (JSON.stringify(current) !== JSON.stringify([...revisions].sort())) {
+          throw new ApiError(409, 'REVIEW_CHANGED', 'Media changed since review');
+        }
+        if (!publishInvitation) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Publication coordinator is unavailable');
+        // Keep the per-order media lock until the authoritative invitation transition completes.
+        return publishInvitation(access, invitationVersion);
+      });
     },
     async resolveDownload(orderId: string, id: string) {
       const asset = await repo.resolveSlot(orderId, id);
@@ -80,7 +100,7 @@ export function createMediaUseCases(
       }
 
       return repo.withOrder(orderId, async (tx) => {
-        await checkOrder(access);
+        await checkOrder(access, true);
         let previousId: string | undefined;
         if (upload.replacesId) {
           const previous = await repo.findSlot(tx, orderId, upload.replacesId);
@@ -107,7 +127,7 @@ export function createMediaUseCases(
     },
     confirm(access: MediaAccess, id: string) {
       return repo.withOrder(access.orderId, async (tx) => {
-        await checkOrder(access);
+        await checkOrder(access, true);
         const asset = await repo.find(tx, access.orderId, id);
         if (!asset || asset.status === 'ORPHANED') throw new ApiError(404, 'MEDIA_NOT_FOUND', 'Media was not found');
         if (asset.status !== 'PENDING') return view(asset);
@@ -122,7 +142,7 @@ export function createMediaUseCases(
           throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Media storage is unavailable');
         });
         // Preserve the old slot until the worker has stored every new variant.
-        await checkOrder(access);
+        await checkOrder(access, true);
         const updated = await tx.mediaAsset.update({
           where: { id },
           data: { status: 'ATTACHED' },
@@ -132,7 +152,7 @@ export function createMediaUseCases(
     },
     remove(access: MediaAccess, id: string) {
       return repo.withOrder(access.orderId, async (tx) => {
-        await checkOrder(access);
+        await checkOrder(access, true);
         const asset = await repo.find(tx, access.orderId, id);
         if (!asset) throw new ApiError(404, 'MEDIA_NOT_FOUND', 'Media was not found');
         if (asset.status === 'ORPHANED') return;
