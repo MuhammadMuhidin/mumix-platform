@@ -71,6 +71,7 @@ beforeAll(async () => {
   app = createApp(async () => {}, false, {
     invitations: createInvitationsUseCases(createInvitationsRepo(prisma), orders, redis, sync),
     auth: createAuthClient('http://auth-service:4001'),
+    mediaDeliveryToken: syncToken,
   });
 }, 15_000);
 
@@ -131,7 +132,7 @@ function save(expectedVersion = 0, selectedSlug = slug, id = orderId, draftConte
 
 function publish(expectedVersion = 1) {
   return app.inject({
-    method: 'POST', url: `${orderPath}/publish`, headers: customerHeaders, payload: { expectedVersion },
+    method: 'POST', url: `${orderPath}/publish`, headers: { ...customerHeaders, 'x-media-publication-token': syncToken }, payload: { expectedVersion },
   });
 }
 
@@ -206,11 +207,21 @@ describe('invitation lifecycle', () => {
     expect(first.json().data).not.toHaveProperty('orderId');
     expect(first.json().data).not.toHaveProperty('to');
     expect(mockRedis.set.mock.calls.map(([key]) => key)).toEqual([`inv:${slug}`]);
-    expect((await save(3, 'new-slug')).json()).toMatchObject({ error: { code: 'SLUG_LOCKED' } });
+    expect((await save(3, 'new-slug')).json()).toMatchObject({ error: { code: 'INVITATION_LOCKED' } });
     expect((await save(3, slug, orderId, {})).statusCode).toBe(400);
-    expect((await save(3, slug, orderId, { ...content, story: 'Updated' })).statusCode).toBe(200);
+    expect((await save(3, slug, orderId, { ...content, story: 'Updated' })).statusCode).toBe(409);
     expect(mockRedis.del).toHaveBeenCalledWith(`inv:${slug}`);
-    expect((await app.inject(url)).json()).toMatchObject({ data: { content: { story: 'Updated' }, version: 4 } });
+    expect((await app.inject(url)).json()).toMatchObject({ data: { content, version: 3 } });
+  });
+
+  it('rejects content changes after publication', async () => {
+    expect((await save()).statusCode).toBe(201);
+    expect((await app.inject({ method: 'POST', url: `${orderPath}/publish`, headers: customerHeaders, payload: { expectedVersion: 1 } })).statusCode).toBe(403);
+    expect((await publish()).statusCode).toBe(200);
+    const response = await save(2, slug, orderId, { ...content, bride: 'Changed' });
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: { code: 'INVITATION_LOCKED' } });
+    expect((await app.inject(`/${slug}`)).json()).toMatchObject({ data: { content } });
   });
 
   it('locks public and customer mutations after expiration even when Redis is stale', async () => {

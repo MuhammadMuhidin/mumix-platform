@@ -167,6 +167,10 @@ export function HomeLanding({
             <p>Masuk ke dashboard dan buka pesanan untuk melihat daftar RSVP dan ucapan. Pengunjung undangan bisa membaca ucapan tamu.</p>
           </details>
           <details data-reveal>
+            <summary>Apakah undangan bisa diedit setelah diterbitkan?</summary>
+            <p>{productTerms.editing} Gunakan Review Undangan untuk memeriksa data sebelum publikasi.</p>
+          </details>
+          <details data-reveal>
             <summary>Siapa yang menerbitkan undangan?</summary>
             <p>Setelah pesanan disiapkan admin, pelanggan melengkapi datanya dan menerbitkan undangan sendiri melalui dashboard.</p>
           </details>

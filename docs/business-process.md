@@ -5,14 +5,14 @@
 | Aktor | Boleh | Tidak boleh |
 | --- | --- | --- |
 | Pengunjung | Melihat koleksi, keranjang lokal, checkout `wa.me`, membaca undangan `LIVE`, mengirim RSVP/ucapan. | Mengakses panel Admin/pelanggan atau undangan `ASSIGNED`/`EXPIRED`. |
-| Pelanggan | Login akun dari Admin; mempunyai banyak pesanan; isi konten/slug, kelola media sesuai status, publish, lihat riwayat RSVP/ucapan, ubah konten saat `LIVE` tanpa mengubah slug. | Membuat pesanan/menetapkan tema sendiri, mengubah slug `LIVE`, mengaktifkan ulang `EXPIRED`. |
+| Pelanggan | Login akun dari Admin; mempunyai banyak pesanan; isi konten/slug dan kelola media saat `ASSIGNED`, review privat, publish, lihat riwayat RSVP/ucapan. | Membuat pesanan/menetapkan tema sendiri, mengubah konten, slug atau media `LIVE`, mengaktifkan ulang `EXPIRED`. |
 | Admin | Buat/aktif/nonaktifkan pelanggan, reset sandi, tetapkan tema/pesanan, mengatur harga dan status tema, memantau, Manual Expire. | Mengedit konten/media pelanggan, mengubah pesanan `LIVE`, menonaktifkan tema dengan Draf/LIVE, atau mem-publish undangan pelanggan. |
 
 ## Alur B2C
 
 1. **Pengunjung:** pilih tema yang aktif dari registry yang tersedia; nama/kategori/deskripsi/harga berasal dari `ThemePresentation`. Keranjang menyimpan ID tema di browser dan membuang ID yang tidak terdaftar. Checkout membuka `https://wa.me/<ADMIN_WA>?text=...`; **tidak membuat transaksi/pesanan di database**.
 2. **Admin:** verifikasi pembayaran secara manual melalui komunikasi WhatsApp, buat akun pelanggan, lalu buat satu atau lebih order dengan `customerId` dan `themeId` valid. Masing-masing order terpisah (`ASSIGNED`), memiliki data, media, dan slug sendiri.
-3. **Pelanggan:** masuk `/dashboard`, isi nama kedua mempelai/orang tua, acara, lokasi, cerita, hadiah, media, serta slug unik; publish setelah data wajib lengkap. Order yang `LIVE` tidak lagi tampil pada daftar pending Admin.
+3. **Pelanggan:** masuk `/dashboard`, isi nama kedua mempelai/orang tua, acara, lokasi, cerita, hadiah, media, serta slug unik; simpan dan review dengan data sebenarnya, lalu konfirmasi publikasi setelah data wajib lengkap dan media siap; setelah LIVE seluruh data terkunci. Order yang `LIVE` tidak lagi tampil pada daftar pending Admin.
 4. **Tamu:** buka `/{slug}?to=...`; nilai `to` dibersihkan, dibatasi 60 karakter, dan memakai teks default dari database. RSVP (`HADIR` dengan 1–10 tamu atau `TIDAK_HADIR` dengan 0) dan ucapan disimpan di `invitation-db`; pelanggan dapat melihat ringkasan dan rinciannya.
 5. **Admin:** masa aktif produk adalah satu bulan sejak undangan diterbitkan (`LIVE`). Admin mengakhiri masa aktif melalui Manual Expire; penjadwalan kedaluwarsa otomatis belum diimplementasikan. Manual Expire mengunci undangan permanen. Backend public mengembalikan `410 Gone`; frontend menampilkan halaman kedaluwarsa. Edit konten, pengiriman tamu, dan media setelah `EXPIRED` ditolak.
 
@@ -22,7 +22,6 @@
 | --- | --- | --- |
 | Baru → `ASSIGNED` | Admin | Akun aktif, `themeId` terdaftar dan aktif pada `order-db.ThemeAvailability` (dicek atomik saat insert; tidak memakai ENV). |
 | `ASSIGNED` → `LIVE` | Pelanggan | Konten memenuhi `themeContent`; slug unik/valid; `publishedAt` dicatat; hilang dari pending Admin. |
-| `LIVE` → `LIVE` (edit konten) | Pelanggan | `expectedVersion` sesuai, slug terkunci; invalidasi cache `inv:{slug}`. |
 | `LIVE` → `EXPIRED` | Admin | Manual Expire; hapus cache; tutup akses publik dan seluruh mutasi. |
 | `EXPIRED` → — | — | Terminal; memerlukan order baru untuk undangan baru. |
 
@@ -31,9 +30,9 @@ Semua mutasi menggunakan pemeriksaan versi dan transaksi untuk mencegah benturan
 ## Batasan konten, media, dan slug
 
 - Sebelum publish, kedua nama mempelai, keempat nama orang tua, dan detail setiap acara wajib lengkap; informasi rekening jika mulai diisi wajib lengkap. Skema aktual: `services/web-frontend/src/themes/contract.ts`.
-- Media per order: maksimal **13 foto** JPG/PNG/WebP @ **5 MiB**, **1 MP4** @ **50 MiB**. Reservasi `PENDING` ikut dihitung secara transaksional, sehingga upload paralel tidak melewati kuota. Media terlampir tidak dapat dihapus langsung; penggantian jenis yang sama pada `ASSIGNED` dan `LIVE` menjaga ID logis serta file lama hingga seluruh varian baru selesai diproses, kemudian menandai file lama `ORPHANED`. Semua mutasi ditolak saat `EXPIRED`. Editor membedakan sampul, kedua potret, hingga sepuluh foto galeri dan satu video; foto lama tidak dihapus saat migrasi. Pratinjau dashboard hanya dapat diakses pemilik pesanan.
+- Media per order: maksimal **13 foto** JPG/PNG/WebP @ **5 MiB**, **1 MP4** @ **50 MiB**. Reservasi `PENDING` ikut dihitung secara transaksional, sehingga upload paralel tidak melewati kuota. Media terlampir tidak dapat dihapus langsung; penggantian jenis yang sama hanya pada `ASSIGNED` menjaga ID logis serta file lama hingga seluruh varian baru selesai diproses, kemudian menandai file lama `ORPHANED`. Mutasi konten dan media ditolak saat `LIVE` maupun `EXPIRED`; RSVP dan ucapan tetap aktif saat LIVE. Editor membedakan sampul, kedua potret, hingga sepuluh foto galeri dan satu video; foto lama tidak dihapus saat migrasi. Review dashboard hanya dapat diakses pemilik pesanan ASSIGNED, memakai renderer yang sama dengan LIVE dan tidak menyimpan respons tamu. Publikasi memeriksa versi dan revisi media di bawah lock media per order.
 - Slug: huruf kecil/angka/tanda hubung tanpa pengulangan, panjang **3–60**, unik di `Invitation.slug`. Daftar reservasi: `admin`, `login`, `register`, `dashboard`, `cart`, `checkout`, `template`, `collections`, `demo`, `api`, `assets`, `static`, `_next`, `health`, `expired`, `404`, `500`, `robots.txt`, `sitemap.xml`.
-- Redis menyimpan satu payload per `inv:{slug}`, terlepas dari `?to=` atau `utm_*`; pembaruan konten LIVE dan expiry menginvalidasinya.
+- Redis menyimpan satu payload per `inv:{slug}`, terlepas dari `?to=` atau `utm_*`; publikasi dan expiry menginvalidasinya.
 
 ## Data vs. tampilan tema
 

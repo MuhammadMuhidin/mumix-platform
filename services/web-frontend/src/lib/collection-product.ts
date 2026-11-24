@@ -57,11 +57,12 @@ export const productFeatureGroups = [
     icon: 'dashboard',
     title: 'Kelola dengan mudah',
     features: [feature.dashboard, feature.responsive],
-    description: 'Kelola isi undangan dan respons tamu melalui dashboard. Undangan nyaman dibuka di ponsel maupun desktop.',
+    description: 'Isi dan review undangan sebelum publikasi, lalu pantau respons tamu melalui dashboard. Undangan nyaman dibuka di ponsel maupun desktop.',
   },
 ] as const;
 
 export const productTerms = {
+  editing: 'Konten, foto, video, dan alamat undangan hanya dapat diubah sebelum publikasi. Setelah diterbitkan, seluruh data undangan terkunci.',
   activePeriod: 'Masa aktif undangan 1 bulan sejak diterbitkan (LIVE).',
   price: 'Harga yang tampil sudah all-in untuk seluruh fitur undangan selama masa aktif, tanpa biaya tambahan.',
   payment: 'Pemesanan dan konfirmasi pembayaran melalui WhatsApp, diverifikasi manual oleh Admin.',
@@ -75,8 +76,9 @@ export const collectionSpecifications = [
   ['Acara', `Maksimal ${limits.events} acara dengan jadwal, alamat dan tautan Google Maps opsional.`],
   ['Masa aktif', productTerms.activePeriod],
   ['Pembayaran', `${productTerms.price} ${productTerms.payment}`],
-  ['Edit undangan', 'Konten dan media dapat diubah saat draf maupun aktif. Alamat undangan terkunci setelah diterbitkan; undangan kedaluwarsa tidak dapat diedit.'],
+  ['Edit undangan', productTerms.editing],
+  ['Review undangan', 'Pratinjau privat dengan data pelanggan sebelum publikasi mandiri.'],
   ['Alamat undangan', 'Satu tautan undangan pribadi per pesanan, dapat dipersonalisasi dengan nama tamu.'],
-  ['Dashboard', 'Akun pelanggan diberikan Admin setelah pembayaran dikonfirmasi. Kelola konten, media dan publikasi sendiri.'],
+  ['Dashboard', 'Akun pelanggan diberikan Admin setelah pembayaran dikonfirmasi. Isi data, review, dan publikasikan sendiri.'],
   ['Respons tamu', 'Pantau ringkasan dan detail RSVP serta ucapan tamu melalui dashboard.'],
 ] as const;

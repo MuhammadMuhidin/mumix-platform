@@ -51,6 +51,8 @@ let app: ReturnType<typeof createApp>;
 let repo: ReturnType<typeof createMediaRepo>;
 let photo: Buffer;
 let orderStatus = 'ASSIGNED';
+let invitationStatus = 'ASSIGNED';
+const publishInvitation = vi.fn(async () => { invitationStatus = 'LIVE'; return { status: 'LIVE' }; });
 const enqueue = vi.fn<(id: string) => Promise<void>>(async () => {});
 
 beforeAll(async () => {
@@ -64,18 +66,21 @@ beforeAll(async () => {
   });
   repo = createMediaRepo(prisma);
   app = createApp(async () => {}, false);
-  const useCases = createMediaUseCases(repo, store, createOrderGuard('http://order-service:4002'), validateUpload);
+  const useCases = createMediaUseCases(repo, store, createOrderGuard('http://order-service:4002', 'http://invitation-service:4003'), validateUpload, publishInvitation);
   registerMediaRoutes(app, useCases, enqueue);
   photo = await sharp({ create: { width: 300, height: 200, channels: 3, background: '#4682b4' } }).png().toBuffer();
 }, 15_000);
 
 beforeEach(async () => {
   orderStatus = 'ASSIGNED';
+  invitationStatus = 'ASSIGNED';
+  publishInvitation.mockClear();
   vi.stubGlobal('fetch', vi.fn(async (url: URL, options: RequestInit) => {
-    expect(url.pathname).toBe('/orders');
     const requestHeaders = new Headers(options.headers);
     expect(requestHeaders.get('x-request-id')).toBe('media-test');
     if (requestHeaders.get('authorization') !== headers.authorization) return new Response(null, { status: 403 });
+    if (url.hostname === 'invitation-service') return Response.json({ success: true, data: { status: invitationStatus } });
+    expect(url.pathname).toBe('/orders');
     return Response.json({
       success: true,
       data: [orderId, secondOrderId].map((id) => ({
@@ -156,10 +161,10 @@ it('rejects oversized files, unauthorized requests, and invalid order states', a
   expect((await reserve({}, `/orders/${foreignOrderId}/media`)).statusCode).toBe(404);
   expect((await reserve({ expectedVersion: 2 })).statusCode).toBe(409);
   orderStatus = 'LIVE';
-  expect((await reserve()).statusCode).toBe(201);
+  expect((await reserve()).statusCode).toBe(409);
   const liveReplacement = await reserve({ replacesId: foreignOrderId });
   expect(liveReplacement.statusCode).toBe(409);
-  expect(liveReplacement.json()).toMatchObject({ error: { code: 'INVALID_REPLACEMENT' } });
+  expect(liveReplacement.json()).toMatchObject({ error: { code: 'MEDIA_LOCKED' } });
   orderStatus = 'EXPIRED';
   expect((await reserve()).statusCode).toBe(410);
 });
@@ -230,7 +235,6 @@ it('shares the quota slot during replacement and collects pending and orphaned f
   expect(await prisma.mediaAsset.findUnique({ where: { id: old.id } })).toMatchObject({ status: 'ATTACHED' });
 
   await createMediaProcessor(repo, store)(old.id);
-  orderStatus = 'LIVE';
   const replacement = await uploadPhoto({ replacesId: old.id });
   expect(await prisma.mediaAsset.findUnique({ where: { id: old.id } })).toMatchObject({ status: 'REPLACING' });
   expect(await repo.resolveSlot(orderId, old.id)).toMatchObject({ id: old.id });
@@ -266,4 +270,21 @@ it('includes size and type in the MinIO PUT signature', async () => {
   } finally {
     s3.close();
   }
+});
+
+it('serializes publication with ready media and rejects stale reviews and later writes even before order sync', async () => {
+  const photo = await uploadPhoto();
+  const publish = (revisions: string[]) => app.inject({
+    method: 'POST', url: `${prefix}/publish`, headers,
+    payload: { expectedVersion: 1, invitationVersion: 1, revisions },
+  });
+  expect((await publish([])).json()).toMatchObject({ error: { code: 'MEDIA_NOT_READY' } });
+  await createMediaProcessor(repo, store)(photo.id);
+  expect((await publish([])).json()).toMatchObject({ error: { code: 'REVIEW_CHANGED' } });
+  expect(publishInvitation).not.toHaveBeenCalled();
+  expect((await publish([mediaKeys(photo).webp])).statusCode).toBe(200);
+  expect(publishInvitation).toHaveBeenCalledOnce();
+  expect((await reserve()).json()).toMatchObject({ error: { code: 'MEDIA_LOCKED' } });
+  expect((await confirm(photo.id)).statusCode).toBe(409);
+  expect((await remove(photo.id)).statusCode).toBe(409);
 });

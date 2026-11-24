@@ -43,10 +43,10 @@ export function createInvitationsRepo(prisma: PrismaClient) {
       return created;
     },
     async save(
-      id: string, version: number, status: 'ASSIGNED' | 'LIVE', slug: string, content: Prisma.InputJsonObject,
+      id: string, version: number, slug: string, content: Prisma.InputJsonObject,
     ) {
       const [saved] = await prisma.invitation.updateManyAndReturn({
-        where: { id, version, status },
+        where: { id, version, status: 'ASSIGNED' },
         data: { slug, content, version: { increment: 1 } },
       });
       return saved;

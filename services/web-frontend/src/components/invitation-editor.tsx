@@ -2,7 +2,6 @@
 
 import { useActionState, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { MediaUpload, type EditorAsset, type PhotoRole } from './media-upload';
-import { ConfirmationDialog, useConfirmation } from './confirmation-dialog';
 import type { FormAction } from './action-form';
 import { blankEvent, type ThemeContent } from '@/themes/contract';
 
@@ -22,17 +21,15 @@ function initialFields(current: ThemeContent | undefined, initialSlug: string) {
   };
 }
 
-export function InvitationEditor({ action, current, initialSlug, version, locked, orderId, orderVersion, assets }: {
+export function InvitationEditor({ action, current, initialSlug, version, orderId, orderVersion, assets }: {
   action: FormAction;
   current?: ThemeContent;
   initialSlug: string;
   version: number;
-  locked: boolean;
   orderId: string;
   orderVersion: number;
   assets: EditorAsset[];
 }) {
-  const { confirmSubmit, dialogProps } = useConfirmation();
   const [state, submit, pending] = useActionState(action, {});
   const [uploading, setUploading] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>(() => initialFields(current, initialSlug));
@@ -116,14 +113,12 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
         event.preventDefault();
         return;
       }
-      const trigger = event.nativeEvent.submitter;
-      if (trigger instanceof HTMLButtonElement && trigger.value === 'publish') confirmSubmit(event);
     }}>
       <fieldset disabled={pending || uploading}>
         <input name="expectedVersion" type="hidden" value={version} />
         <fieldset className="sub-panel">
           <legend>Informasi undangan</legend>
-        <label>Alamat undangan (slug)<input {...input('slug')} readOnly={locked} required minLength={3}
+        <label>Alamat undangan (slug)<input {...input('slug')} required minLength={3}
           maxLength={60} pattern="[a-z0-9]+(?:-[a-z0-9]+)*" /></label>
         <div className="grid">
           <label>Nama mempelai perempuan<input {...input('bride')} maxLength={120} /></label>
@@ -191,13 +186,11 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
         </fieldset>
         <div className="actions mumix-editor-actions">
           <button type="submit" name="intent" value="save">{pending ? 'Memproses…' : 'Simpan'}</button>
-          {!locked && <button type="submit" name="intent" value="publish">Publish</button>}
+          <button type="submit" name="intent" value="review">Review Undangan</button>
         </div>
       </fieldset>
       {state.error && <p className="error-text" role="alert">{state.error}</p>}
       {dirty && <p className="success-text" role="status">Perubahan tersimpan sementara di perangkat ini.</p>}
-      {!locked && <ConfirmationDialog {...dialogProps} label="Publikasikan"
-        message="Publikasikan undangan? Alamatnya akan dikunci." />}
       <dialog ref={leaveDialog} className="mumix-dialog" aria-labelledby="leave-title">
         <h2 id="leave-title">Simpan perubahan dulu?</h2>
         <p>Data undangan yang sedang kamu edit tersimpan sementara di perangkat ini.</p>

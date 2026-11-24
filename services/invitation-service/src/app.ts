@@ -24,7 +24,7 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true, ap
       redact: [
         'password', 'passwordHash', 'cookie', 'authorization', 'sessionToken',
         '*.password', '*.passwordHash', '*.cookie', '*.authorization', '*.sessionToken',
-        'req.headers.cookie', 'req.headers.authorization', "res.headers['set-cookie']",
+        'req.headers.cookie', 'req.headers.authorization', 'req.headers["x-media-publication-token"]', "res.headers['set-cookie']",
       ],
     },
     trustProxy: api?.trustProxy,

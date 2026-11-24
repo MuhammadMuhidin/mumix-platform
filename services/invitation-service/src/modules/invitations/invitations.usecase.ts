@@ -104,7 +104,7 @@ export function createInvitationsUseCases(
   ) {
     const updated = await repo.transition(invitation.id, expectedVersion, orderVersion, status, requestId);
     if (!updated) throw conflict();
-    if (status === 'EXPIRED') await redis.invalidate(invitation.slug);
+    await redis.invalidate(invitation.slug);
     const orderSynced = await orderSync.flush(invitation.id);
     return { data: invitationData(updated), orderSynced };
   }
@@ -130,7 +130,8 @@ export function createInvitationsUseCases(
       const invitation = await repo.findByOrder(access.orderId);
       if (order.status === 'EXPIRED') throw new ApiError(410, 'INVITATION_EXPIRED', 'Invitation has expired');
       if (invitation) checkMutable(invitation, expectedVersion);
-      else if (order.status !== 'ASSIGNED' || expectedVersion !== 0) throw conflict();
+      if (order.status === 'LIVE' || invitation?.status === 'LIVE') throw new ApiError(409, 'INVITATION_LOCKED', 'Published invitations cannot be edited');
+      if (!invitation && (order.status !== 'ASSIGNED' || expectedVersion !== 0)) throw conflict();
       validateSlug(slug);
 
       if (!invitation) {
@@ -142,17 +143,11 @@ export function createInvitationsUseCases(
         throw slugTaken();
       }
 
-      if (invitation.status === 'LIVE') {
-        if (slug !== invitation.slug) throw new ApiError(409, 'SLUG_LOCKED', 'A published slug cannot be changed');
-        requirePublishableContent(content);
-      } else if (order.status !== 'ASSIGNED') {
-        throw conflict();
-      }
+      if (order.status !== 'ASSIGNED' || invitation.status !== 'ASSIGNED') throw conflict();
 
       try {
-        const saved = await repo.save(invitation.id, expectedVersion, invitation.status, slug, content);
+        const saved = await repo.save(invitation.id, expectedVersion, slug, content);
         if (!saved) throw conflict();
-        if (invitation.status === 'LIVE') await redis.invalidate(slug);
         return invitationData(saved);
       } catch (error) {
         if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 'P2002') throw error;

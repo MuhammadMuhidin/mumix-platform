@@ -75,6 +75,11 @@ export function registerInvitationRoutes(
   });
 
   app.post('/orders/:orderId/invitation/publish', async (request, reply) => {
+    const credential = mediaDeliveryToken && createHash('sha256').update(mediaDeliveryToken).digest();
+    const supplied = request.headers['x-media-publication-token'];
+    if (!credential || typeof supplied !== 'string' || !timingSafeEqual(credential, createHash('sha256').update(supplied).digest())) {
+      throw new ApiError(403, 'FORBIDDEN', 'Publication requires the media coordinator');
+    }
     const access = await requireRole(request, 'CUSTOMER');
     const { params, body } = parseRequest(transition, request);
     const { data, orderSynced } = await invitations.publish({ ...access, ...params }, body.expectedVersion);

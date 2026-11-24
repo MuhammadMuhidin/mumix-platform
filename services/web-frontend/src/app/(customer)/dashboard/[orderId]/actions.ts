@@ -24,7 +24,7 @@ function event(data: FormData, prefix: string) {
 export async function saveInvitation(orderId: string, _state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('CUSTOMER');
   const expectedVersion = draftVersion.safeParse(data.get('expectedVersion'));
-  const publish = data.get('intent') === 'publish';
+  const review = data.get('intent') === 'review';
   if (!id.safeParse(orderId).success || !expectedVersion.success) return { error: 'Pesanan atau versi tidak valid.' };
   const path = `/orders/${orderId}/invitation`;
   const editor = `/dashboard/${orderId}`;
@@ -35,16 +35,18 @@ export async function saveInvitation(orderId: string, _state: FormState, data: F
     const current = await loadInvitation(orderId, session);
     const status = current && current.status !== 'ASSIGNED' ? current.status : order.status;
     if (status === 'EXPIRED') return { error: 'Undangan sudah kedaluwarsa.' };
-    if ((current?.version ?? 0) !== expectedVersion.data || (publish && status !== 'ASSIGNED')) {
+    if (status !== 'ASSIGNED') return { error: 'Undangan LIVE tidak dapat diubah.' };
+    if ((current?.version ?? 0) !== expectedVersion.data) {
       return { error: 'Data telah berubah. Muat ulang halaman sebelum mencoba lagi.' };
     }
 
     const theme = getTheme(order.themeId);
     if (!theme) return { error: 'Tema pesanan tidak tersedia.' };
-    const address = slug.safeParse(status === 'LIVE' ? current?.slug : data.get('slug'));
+    const address = slug.safeParse(data.get('slug'));
     if (!address.success) return { error: 'Gunakan alamat unik berisi 3–60 huruf kecil, angka, atau tanda hubung.' };
     const second = event(data, 'second');
     const assets = await loadAssets(order, session);
+    if (review && assets.some(item => item.replacing || !item.variants)) return { error: 'Tunggu sampai seluruh foto dan video selesai diproses.' };
     const media = assets.map(({ id, kind }) => ({ id, kind }));
     const photoRoles = ['coverPhoto', 'groomPhoto', 'bridePhoto'] as const;
     for (const field of photoRoles) {
@@ -68,27 +70,44 @@ export async function saveInvitation(orderId: string, _state: FormState, data: F
       gift: { bank: data.get('bank'), account: data.get('account'), holder: data.get('holder') },
       media,
     };
-    const content = (publish || status === 'LIVE' ? theme.schema : draftContent).safeParse(rawContent);
+    const content = (review ? theme.schema : draftContent).safeParse(rawContent);
     if (!content.success) {
       const issue = content.error.issues.find(({ code }) => code === 'custom');
       return { error: issue?.message ?? 'Periksa kembali detail undangan.' };
     }
 
-    const saved = await call('invitation', path, invitation, {
+    await call('invitation', path, invitation, {
       ...session, method: 'PUT', body: { expectedVersion: expectedVersion.data, slug: address.data, content: content.data },
     });
     revalidatePath(editor);
-    if (publish) {
-      await call('invitation', `${path}/publish`, invitation, {
-        ...session, method: 'POST', body: { expectedVersion: saved.version },
-      });
-      revalidatePath('/admin');
-      revalidatePath('/dashboard');
-    }
-    // The live public read is dynamic. Refresh the browser router cache after publication or edits.
-    revalidatePath(`/${address.data}`);
+    revalidatePath(`${editor}/review`);
   } catch (error) {
     return formError(error);
   }
-  redirect(`${editor}?tersimpan=${publish ? 'live' : '1'}`);
+  redirect(review ? `${editor}/review` : `${editor}?tersimpan=1`);
+}
+
+export async function publishInvitation(orderId: string, reviewedVersion: number, reviewedMedia: string[], _state: FormState, _data: FormData): Promise<FormState> {
+  const session = await requireSession('CUSTOMER');
+  if (!id.safeParse(orderId).success || !version.safeParse(reviewedVersion).success) return { error: 'Pesanan tidak valid.' };
+  const editor = `/dashboard/${orderId}`;
+  try {
+    const order = (await listOrders(session)).find(item => item.id === orderId);
+    const current = order && await loadInvitation(orderId, session);
+    if (!order || !current || order.status !== 'ASSIGNED' || current.status !== 'ASSIGNED' || current.version !== reviewedVersion) {
+      return { error: 'Data telah berubah. Kembali ke editor dan review ulang.' };
+    }
+    await call('media', `/orders/${orderId}/media/publish`, invitation, {
+      ...session, method: 'POST', timeout: 45_000,
+      body: { expectedVersion: order.version, invitationVersion: reviewedVersion, revisions: reviewedMedia },
+    });
+    revalidatePath('/admin');
+    revalidatePath('/dashboard');
+    revalidatePath(editor);
+    revalidatePath(`${editor}/review`);
+    revalidatePath(`/${current.slug}`);
+  } catch (error) {
+    return formError(error);
+  }
+  redirect(`${editor}?tersimpan=live`);
 }
