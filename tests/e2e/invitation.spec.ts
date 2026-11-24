@@ -690,6 +690,8 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer.getByText('Draf', { exact: true })).toBeVisible();
     const editorUrl = customer.url();
     const media = customer.getByRole('group', { name: 'Media Undangan' });
+    await expect(media.getByRole('heading', { name: 'Mempelai Pria', exact: true })).toBeVisible();
+    await expect(media.getByRole('heading', { name: 'Mempelai Wanita', exact: true })).toBeVisible();
     await expect(media.getByRole('progressbar', { name: 'Kuota foto' })).toHaveCount(1);
     await expect(media.getByText('0/10 foto · 0/1 video', { exact: true })).toHaveCount(1);
     await expect(media.getByText(/1 sampul, 2 foto mempelai/)).toHaveCount(1);

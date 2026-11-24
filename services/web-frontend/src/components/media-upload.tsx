@@ -14,10 +14,10 @@ export type EditorAsset = {
   variants: { webp: string; openGraph: string } | { video: string } | null;
 };
 
-const rolesList: { key: PhotoRole; label: string }[] = [
-  { key: 'coverPhoto', label: 'Foto Sampul' },
-  { key: 'groomPhoto', label: 'Foto Mempelai Pria' },
-  { key: 'bridePhoto', label: 'Foto Mempelai Wanita' },
+const rolesList: { key: PhotoRole; title: string; label: string }[] = [
+  { key: 'coverPhoto', title: 'Foto Sampul', label: 'Foto Sampul' },
+  { key: 'groomPhoto', title: 'Mempelai Pria', label: 'Foto Mempelai Pria' },
+  { key: 'bridePhoto', title: 'Mempelai Wanita', label: 'Foto Mempelai Wanita' },
 ];
 
 function previewUrl(orderId: string, item: EditorAsset) {
@@ -123,11 +123,11 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
     </div>
     <p className={styles.hint}>Klik Simpan setelah foto siap. Undangan LIVE tidak perlu dipublikasikan ulang.</p>
     <div className={styles.roles}>
-      {rolesList.map(({ key, label }) => {
+      {rolesList.map(({ key, title, label }) => {
         const selected = photos.find(item => item.id === roles[key]);
         const shared = selected && Object.entries(roles).some(([other, id]) => other !== key && id === selected.id);
         return <section key={key} className={styles.slot}>
-          <h3>{label}</h3>
+          <h3>{title}</h3>
           {selected ? thumbnail(selected, label) : <p className={styles.placeholder}>{roles[key] ? 'Memuat foto…' : 'Belum dipilih'}</p>}
           {fileControl(selected && !shared ? `Ganti ${label}` : `Unggah ${label}`, imageTypes, key,
             shared ? undefined : selected, (!selected || !!shared) && photos.length >= limits.photos)}
