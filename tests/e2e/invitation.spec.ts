@@ -771,6 +771,13 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
       await expect(customer).toHaveURL(/\/review$/, { timeout: 3000 });
     }).toPass({ timeout: 120_000 });
     const reviewUrl = customer.url();
+    for (const width of [390, 1280]) {
+      await customer.setViewportSize({ width, height: 844 });
+      await expect(customer.locator('.invitation-open-content')).toBeHidden();
+      expect(await customer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await customer.locator('.invitation-hero').evaluate(node => node.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(843);
+    }
+    if (desktopViewport) await customer.setViewportSize(desktopViewport);
     await expect(customer.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
     await expect(customer.getByRole('heading', { name: 'Review Undangan' })).toHaveCount(0);
     await expect(customer.getByRole('button', { name: 'Bagikan via WhatsApp' })).toHaveCount(0);
@@ -856,6 +863,14 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await guest.reload();
     await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
     await expect(guest.getByText('Kak Nara', { exact: true })).toBeVisible();
+    const guestViewport = guest.viewportSize();
+    for (const width of [390, 1280]) {
+      await guest.setViewportSize({ width, height: 844 });
+      await expect(guest.locator('.invitation-open-content')).toBeHidden();
+      expect(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      expect(await guest.locator('.invitation-hero').evaluate(node => node.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(843);
+    }
+    if (guestViewport) await guest.setViewportSize(guestViewport);
     await guest.getByRole('button', { name: 'Buka Undangan' }).click();
     await expect(guest.getByRole('link', { name: 'Buka Google Maps', exact: true })).toHaveAttribute('href', mapsUrl);
     await expect(guest.getByRole('link', { name: 'Buka Google Maps', exact: true })).toHaveAttribute('target', '_blank');

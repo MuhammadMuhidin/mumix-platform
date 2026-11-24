@@ -9,7 +9,7 @@
 .theme :global(.experience-welcome)::before { content:'❧'; display:block; font-size:3rem; color:#789c79; }
 .theme :global(.experience-people) img { border-radius: 48% 48% 4% 4%; border:8px solid #fffdf6; box-shadow:0 12px 28px #34513a25; }
 .theme :global(.experience-events) article { border-radius: 50% 50% 7px 7px / 12% 12% 7px 7px; padding-block:3.5rem; }
-.theme :global(.experience-gallery) { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:center; }
+.theme :global(.experience-gallery) {  align-items:center; }
 .theme :global(.experience-gallery) figure:nth-child(2n) { transform:translateY(1.25rem); }
 .theme :global(.experience-gallery) img { border-radius: 47% 47% 5px 5px / 14% 14% 5px 5px; }
 .theme :global(.invitation-open-content:not([hidden])) { animation:botanicalBloom 1s ease-out both; }
@@ -32,4 +32,9 @@
   object-fit: contain;
   background: #17251c;
   border-radius: 1.2rem;
+}
+
+@media (max-width: 48rem) {
+  .theme:global(.invitation) :global(.experience-gallery) figure:nth-child(2n) { transform: none; }
+  .theme :global(.experience-events) article { padding-block: clamp(1.25rem, 5vw, 2.5rem); }
 }

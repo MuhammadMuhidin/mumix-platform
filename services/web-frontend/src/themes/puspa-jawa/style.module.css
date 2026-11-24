@@ -33,3 +33,9 @@
   background: #26190e;
   border-radius: .25rem;
 }
+
+@media (max-width: 48rem) {
+  .theme :global(.experience-couple) article { padding: clamp(.75rem, 3vw, 1.5rem); border-width: 3px; }
+  .theme :global(.experience-couple) img { border-width: 5px; }
+  .theme :global(.experience-gallery) figure { border-width: 3px; padding: .2rem; }
+}

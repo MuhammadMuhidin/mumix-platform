@@ -7,7 +7,7 @@
 .theme :global(.experience-couple) img {border-radius:10rem 10rem 1rem 1rem;border:7px solid white;}
 .theme :global(.experience-ceremony) {background:#fefcf3;border:2px dashed #7dafc7;max-width:60rem;border-radius:1rem;transform:rotate(-.5deg);text-align:center;}
 .theme :global(.experience-events) article {border:0;border-radius:1rem;background:#e4f3fb;text-align:left;box-shadow:0 8px 15px #20517214;}
-.theme :global(.experience-gallery) {grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem;}
+.theme :global(.experience-gallery) {gap:1.5rem;}
 .theme :global(.experience-gallery) figure {padding:.7rem;background:white;box-shadow:0 6px 18px #135a7e24;transform:rotate(2deg);}
 .theme :global(.experience-gallery) figure:nth-child(2n) {transform:rotate(-3deg) translateY(1rem);}
 .theme :global(.experience-gallery) img {border-radius:.15rem;aspect-ratio:4/3;}
@@ -32,4 +32,9 @@
   object-fit: contain;
   background: #132b3b;
   border-radius: .65rem;
+}
+
+@media (max-width: 48rem) {
+  .theme:global(.invitation) :global(.experience-gallery) { gap: clamp(.5rem, 2vw, 1rem); }
+  .theme:global(.invitation) :global(.experience-gallery > figure:not(.experience-gallery-video)) { padding: .35rem; transform: none; }
 }

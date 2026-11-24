@@ -121,7 +121,7 @@
 .invitation .experience-map-link:hover { background-color: var(--surface); opacity: .8; }
 .invitation .experience-map-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .invitation .experience-events h3 { font-size: clamp(1.5rem, 4vw, 2.5rem); }
-.invitation .experience-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.invitation .experience-gallery { display: grid; grid-template-columns: repeat(var(--gallery-desktop-columns, 3), minmax(0, 1fr)); gap: 1rem; }
 .invitation .experience-gallery figure { min-width: 0; margin: 0; }
 .invitation .experience-gallery img, .invitation .experience-gallery video { display: block; width: 100%; height: 100%; max-height: 34rem; object-fit: cover; aspect-ratio: 3/4; }
 .invitation .experience-story { display: grid; gap: 1.5rem; }
@@ -131,9 +131,11 @@
 .invitation .experience-footer strong { font-size: clamp(1.5rem, 5vw, 3rem); }
 .invitation .invitation-open-content:not([hidden]) { animation: experience-reveal .7s ease-out both; }
 @keyframes experience-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 48rem) {
+ .invitation .experience-couple, .invitation .experience-events { grid-template-columns: minmax(0, 1fr); }
+ .invitation .experience-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 2vw, 1rem); }
+}
 @media (max-width: 42rem) {
- .invitation .experience-couple { grid-template-columns: 1fr; }
- .invitation .experience-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
  .invitation .experience-nav { gap: .12rem; padding: .28rem; }
  .invitation .experience-nav a { min-width: 2.5rem; height: 2.5rem; font-size: .74rem; padding: 0 .60rem; }
  .invitation .experience-nav a[aria-current="location"],
@@ -186,18 +188,18 @@
 
 /* The hero is nested inside ThemeMotion, not a direct child of .invitation.
    Keep the closed cover full-height without reserving space for hidden sections. */
-.invitation:not(.nocturne):has(.invitation-open-content[hidden]) {
+.invitation:has(.invitation-open-content[hidden]) {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
   padding-bottom: 0;
 }
-.invitation:not(.nocturne):has(.invitation-open-content[hidden]) > .experience-motion-root {
+.invitation:has(.invitation-open-content[hidden]) > .experience-motion-root {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
 }
-.invitation:not(.nocturne):has(.invitation-open-content[hidden]) .experience-motion-root > .invitation-hero {
+.invitation:has(.invitation-open-content[hidden]) .experience-motion-root > .invitation-hero {
   flex: 1 0 auto;
   min-height: 0;
   margin: 0;
@@ -205,15 +207,15 @@
 }
 /* In DEMO, the navigation occupies its natural height; the cover fills the
    remaining viewport instead of adding another full viewport below the nav. */
-body:has(> .mumix-navigation + .invitation:not(.nocturne) .invitation-open-content[hidden]) {
+body:has(> .mumix-navigation + .invitation .invitation-open-content[hidden]) {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
 }
-.mumix-navigation:has(+ .invitation:not(.nocturne) .invitation-open-content[hidden]) {
+.mumix-navigation:has(+ .invitation .invitation-open-content[hidden]) {
   flex: 0 0 auto;
 }
-.mumix-navigation + .invitation:not(.nocturne):has(.invitation-open-content[hidden]) {
+.mumix-navigation + .invitation:has(.invitation-open-content[hidden]) {
   flex: 1 0 auto;
   min-height: 0;
 }
@@ -274,3 +276,16 @@ body:has(> .mumix-navigation + .invitation:not(.nocturne) .invitation-open-conte
   resize: none;
   overflow: auto;
 }
+
+/* Preserve the Nocturne frame and centered desktop composition without a gap below the closed cover. */
+.invitation.nocturne:has(.invitation-open-content[hidden]) .experience-motion-root > .invitation-hero {
+  width: min(100%, 68rem);
+  margin-inline: auto;
+}
+/* Long customer-entered content must not expand a grid track. */
+.invitation .invitation-section > :not(.theme-atmosphere--section),
+.invitation .experience-couple article, .invitation .experience-events article {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.invitation .experience-gallery > figure.experience-gallery-video { grid-column: 1 / -1; }
