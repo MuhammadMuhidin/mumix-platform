@@ -1,0 +1,29 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [320, 390, 1280]) {
+  test(`storefront uses Lora and DM Sans at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const path of ['/', '/collections', '/cart', '/dashboard/login', '/admin/login']) {
+      await page.goto(path);
+      const heading = page.locator('.mumix-page h1').first();
+      const brand = page.locator('.mumix-store-navigation .mumix-brand');
+      await expect(heading).toBeVisible();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      await expect(heading).toHaveCSS('font-family', /lora/i);
+      await expect(brand).toHaveCSS('font-family', /lora/i);
+      await expect(page.locator('.mumix-page').first()).toHaveCSS('font-family', /dm.sans/i);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      if (width <= 390 && path !== '/') {
+        expect(await heading.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeLessThanOrEqual(40);
+      }
+      if (path === '/collections') {
+        const title = page.locator('.mumix-catalog-grid h2').first();
+        await expect(title).toHaveCSS('font-family', /lora/i);
+        if (width <= 390) expect(await title.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeLessThanOrEqual(22);
+      }
+    }
+    await page.goto('/demo/botanical');
+    await expect(page.locator('.mumix-page, .mumix-store-navigation')).toHaveCount(0);
+  });
+}

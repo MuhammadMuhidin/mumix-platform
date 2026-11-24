@@ -1,7 +1,8 @@
-import { DM_Sans, Fraunces } from 'next/font/google';
+import { DM_Sans, Lora } from 'next/font/google';
 
 // Scope font variables to the storefront. Invitation themes retain their own fonts.
-const display = Fraunces({
+const display = Lora({
+  style: ['normal', 'italic'],
   subsets: ['latin'],
   variable: '--font-mumix-display',
   display: 'swap',
