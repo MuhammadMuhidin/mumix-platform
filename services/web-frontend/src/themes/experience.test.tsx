@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { getTheme, renderTheme, themeCatalog } from './index';
 import { draftContent, themeContent, type ThemeContent } from './contract';
 import { themeLabels } from './presentation';
+import { DEMO_COVER_MEDIA_ID } from './demo-photo-ids';
 import { motionRules as botanicalMotion } from './botanical/motion';
 import { motionRules as nocturneMotion } from './nocturne/motion';
 import { motionRules as velvetMotion } from './velvet-rose/motion';
@@ -290,5 +291,33 @@ describe('independent theme experiences', () => {
 
   it('menolak renderer yang tidak terdaftar', async () => {
     await expect(renderTheme('invalid-theme', { content, labels, slug: 'x', guestName: 'x', children: null })).rejects.toThrow();
+  });
+});
+
+describe('cover photo selection for the five updated themes', () => {
+  it('uses a dedicated DEMO photo and a customer gallery photo for LIVE', async () => {
+    const bridePhoto = '00000000-0000-4000-8000-000000000001';
+    const video = '00000000-0000-4000-8000-000000000002';
+    const galleryPhoto = '00000000-0000-4000-8000-000000000003';
+    const values: ThemeContent = {
+      ...content, bridePhoto,
+      media: [{ id: bridePhoto, kind: 'PHOTO' }, { id: video, kind: 'VIDEO' }, { id: galleryPhoto, kind: 'PHOTO' }],
+    };
+    for (const theme of themeCatalog.filter(theme => theme.id !== 'nocturne')) {
+      const props = { content: values, labels, guestName: 'Tamu', children: null };
+      const demo = renderToStaticMarkup(await renderTheme(theme.id, {
+        ...props, slug: '', demoMedia: { [DEMO_COVER_MEDIA_ID]: '/demo-cover.webp' },
+      }));
+      const live = renderToStaticMarkup(await renderTheme(theme.id, { ...props, slug: 'undangan-live' }));
+      const noPhoto = renderToStaticMarkup(await renderTheme(theme.id, {
+        ...props, slug: 'undangan-live', content: { ...values, media: values.media.slice(0, 2) },
+      }));
+      const hero = (html: string) => html.slice(0, html.indexOf('</header>'));
+      expect(hero(demo)).toContain('/demo-cover.webp');
+      expect(hero(live)).toContain('/api/media/undangan-live/' + galleryPhoto);
+      expect(hero(live)).not.toContain('/api/media/undangan-live/' + bridePhoto);
+      expect(hero(live)).not.toContain('/api/media/undangan-live/' + video);
+      expect(hero(noPhoto)).not.toContain('invitation-hero-demo-photo');
+    }
   });
 });

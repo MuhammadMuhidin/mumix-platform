@@ -1,5 +1,5 @@
 import { InvitationOpening } from '../invitation-opening';
-import { DEMO_COVER_MEDIA_ID } from '../demo-photo-ids';
+import { resolveCoverImage } from '../cover-image';
 import type { InvitationProps } from '../invitation';
 import { sectionPresence } from '../section-presence';
 import { Cover, Welcome, Prayer, Couple, Events, Gallery, Story, Gift, Thanks } from '../experience-parts';
@@ -21,7 +21,7 @@ export function PuspaJawa(props: InvitationProps) {
   const { gallery: hasGallery, story: hasStory, welcome: hasWelcome, prayer: hasPrayer, gift: hasGift } = sectionPresence(content);
   const hasIntro = hasWelcome || hasPrayer;
   return <main className={'invitation puspa-jawa ' + styles.theme}>
-    <ThemeMotion rules={motionRules}><InvitationOpening coverImage={props.demoMedia?.[DEMO_COVER_MEDIA_ID]} initiallyOpen={initiallyOpen} labels={props.labels} ambience={<JawaAtmosphere />} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{ href: '#salam', label: hasWelcome ? props.labels.navWelcome : props.labels.prayerHeading }] : []),
+    <ThemeMotion rules={motionRules}><InvitationOpening coverImage={resolveCoverImage(props)} initiallyOpen={initiallyOpen} labels={props.labels} ambience={<JawaAtmosphere />} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{ href: '#salam', label: hasWelcome ? props.labels.navWelcome : props.labels.prayerHeading }] : []),
         { href: '#mempelai', label: props.labels.navCouple },
         { href: '#acara', label: props.labels.navEvents },
         ...(hasStory ? [{ href: '#kisah', label: props.labels.navStory }] : []),
