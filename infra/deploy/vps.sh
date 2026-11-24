@@ -35,6 +35,8 @@ fi
 
 # Generate only newly introduced credentials; never silently rotate existing credentials.
 python3 infra/deploy/prepare-secrets.py
+source infra/deploy/build-images.sh
+prepare_build_tags
 docker compose config --quiet
 if [[ ${SECURITY_GATE:-0} == 1 ]]; then
   make security
@@ -43,18 +45,14 @@ if ! docker network inspect proxy >/dev/null 2>&1; then
   docker network create proxy
 fi
 
-docker compose build --parallel
-docker compose --profile provision build minio-init
-for service in auth order invitation media; do
-  docker build -f infra/deploy/migrate.Dockerfile -t "wedding-migrate-$service" "services/$service-service"
-done
+build_release_images
 
 docker compose up -d --wait --no-build auth-db order-db invitation-db media-db auth-redis invitation-redis redis minio
 for service in auth order invitation media; do
   database_url=$(bash infra/deploy/database-access.sh migration-url "$service")
   for attempt in 1 2 3; do
     if DATABASE_URL="$database_url" docker run --rm --network "wedding-$service-data" \
-      -e DATABASE_URL "wedding-migrate-$service"; then
+      -e DATABASE_URL "$(migration_image "$service")"; then
       break
     fi
     if [[ $attempt == 3 ]]; then

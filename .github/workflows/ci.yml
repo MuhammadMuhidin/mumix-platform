@@ -72,7 +72,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check shell script syntax
-        run: bash -n infra/deploy/vps.sh
+        run: |
+          bash -n infra/deploy/vps.sh
+          bash -n infra/deploy/build-images.sh
+          bash infra/deploy/build-images.test.sh
       - name: Validate Docker Compose configuration
         run: docker compose --env-file .env.example config --quiet
       - name: Validate security deployment scripts
@@ -150,6 +153,7 @@ jobs:
           set -euo pipefail
           docker compose --parallel 2 build
           docker compose --profile provision build minio-init
+          docker compose config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["media-service"]["image"] == s["media-worker"]["image"] and "build" not in s["media-worker"]'
           docker compose --profile provision run --rm --no-deps --pull never -T --entrypoint mc minio-init --version
           # Preserve tagged application images but reclaim the much larger
           # unreferenced production build cache on the disk-limited runner.

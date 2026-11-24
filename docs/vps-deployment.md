@@ -24,6 +24,10 @@ Deployment menyiapkan database/migration dengan kredensial bootstrap, membatasi 
 
 Sebelum update, jalankan `make security` dan CI; gunakan `SECURITY_GATE=1 make update` untuk mewajibkan source scans sebelum build. `make security-container` memeriksa image stack yang berjalan; `make security-dast` melakukan passive scan pada staging. Verifikasi login admin/pelanggan, logout, upload, publish, RSVP, dan expire setelah update. Bila migrasi schema sudah berjalan, jangan rollback image/commit secara buta: pastikan kompatibilitas schema terlebih dahulu.
 
+### Selective image builds
+
+VPS tags application images using the committed Git tree of each build context. A normal update builds only missing source-revision images; database migration images are keyed by Prisma schema/migrations, package lock, config, and migration Dockerfile. Media API and worker use one image but remain independent containers. Existing images are retained for rollback; clean old images deliberately after successful releases and do not prune persistent volumes. Use `FORCE_BUILD=1 make update` to rerun all image builds (Docker layer cache still applies). CI still builds the whole stack. This phase does not rename services or migrate any database/Redis volume.
+
 ### MinIO Client provisioning image
 
 `minio-init` dibangun lokal dari source resmi `minio/mc` pada release `RELEASE.2025-08-13T08-35-41Z`, dengan verifikasi commit `7394ce0dd2a80935aded936b09fa12cbb3cb8096`. VPS dan CI tidak perlu menarik image `quay.io/minio/mc`. Deployment membangun client sebelum menjalankan provisioning bucket dan akun runtime. Tidak ada perubahan pada volume atau data MinIO. Jika build gagal, periksa akses GitHub dan Go module proxy; jangan mengganti akun runtime dengan root.

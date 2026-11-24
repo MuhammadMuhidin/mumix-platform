@@ -40,6 +40,7 @@ services:
   web-frontend:
     <<: *node-service
     container_name: web-frontend
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-web-frontend:${WEDDING_FRONTEND_IMAGE_TAG:-local}
     build: ./services/web-frontend
     networks: [internal, proxy, media-storage]
     environment:
@@ -55,6 +56,7 @@ services:
   auth-service:
     <<: *node-service
     container_name: auth-service
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-auth-service:${WEDDING_AUTH_IMAGE_TAG:-local}
     networks: [internal, auth-data]
     build: ./services/auth-service
     environment:
@@ -82,6 +84,7 @@ services:
   order-service:
     <<: *node-service
     container_name: order-service
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-order-service:${WEDDING_ORDER_IMAGE_TAG:-local}
     networks: [internal, order-data]
     build: ./services/order-service
     environment:
@@ -106,6 +109,7 @@ services:
   invitation-service:
     <<: *node-service
     container_name: invitation-service
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-invitation-service:${WEDDING_INVITATION_IMAGE_TAG:-local}
     networks: [internal, invitation-data]
     build: ./services/invitation-service
     environment:
@@ -137,6 +141,7 @@ services:
   media-service:
     <<: *node-service
     container_name: media-service
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-media-service:${WEDDING_MEDIA_IMAGE_TAG:-local}
     networks: [internal, media-data, media-storage]
     build: ./services/media-service
     mem_limit: 1024m
@@ -162,8 +167,9 @@ services:
   media-worker:
     <<: *node-service
     container_name: media-worker
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-media-service:${WEDDING_MEDIA_IMAGE_TAG:-local}
+    pull_policy: never
     networks: [media-data, media-storage]
-    build: ./services/media-service
     command: [node, dist/worker/server.js]
     mem_limit: 1536m
     cpus: 2
@@ -239,6 +245,7 @@ services:
   minio:
     build: ./infra/minio
     container_name: minio
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-minio:${WEDDING_MINIO_IMAGE_TAG:-local}
     command: [server, /data, --console-address, ":9001"]
     restart: unless-stopped
     stop_grace_period: 30s
@@ -256,6 +263,7 @@ services:
       start_period: 10s
 
   minio-init:
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init:${WEDDING_MINIO_IMAGE_TAG:-local}
     build:
       context: ./infra/minio
       dockerfile: Dockerfile.mc
