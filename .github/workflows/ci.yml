@@ -79,6 +79,7 @@ jobs:
         run: |
           bash -n infra/deploy/database-access.sh
           sh -n infra/minio/provision.sh
+          sh -n infra/redis/runtime.sh
           bash -n infra/security/scan.sh
           python3 -m py_compile infra/deploy/prepare-secrets.py
 
@@ -190,6 +191,11 @@ jobs:
           docker system df
       - name: Start databases, Redis and MinIO
         run: docker compose up -d --wait --no-build auth-db order-db invitation-db media-db auth-redis invitation-redis redis minio
+      - name: Verify Redis authentication boundaries
+        run: |
+          for service in redis auth-redis invitation-redis; do
+            docker compose exec -T "$service" sh /usr/local/bin/wedding-redis.sh health
+          done
       - name: Apply independent PostgreSQL migrations in parallel
         shell: bash
         run: |

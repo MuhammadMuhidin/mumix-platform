@@ -27,3 +27,7 @@ Sebelum update, jalankan `make security` dan CI; gunakan `SECURITY_GATE=1 make u
 ### MinIO Client provisioning image
 
 `minio-init` dibangun lokal dari source resmi `minio/mc` pada release `RELEASE.2025-08-13T08-35-41Z`, dengan verifikasi commit `7394ce0dd2a80935aded936b09fa12cbb3cb8096`. VPS dan CI tidak perlu menarik image `quay.io/minio/mc`. Deployment membangun client sebelum menjalankan provisioning bucket dan akun runtime. Tidak ada perubahan pada volume atau data MinIO. Jika build gagal, periksa akses GitHub dan Go module proxy; jangan mengganti akun runtime dengan root.
+
+### Redis authentication healthcheck
+
+Redis reads its password from the container environment through `infra/redis/runtime.sh`, not from a Compose-interpolated shell command. A healthy instance must reject an unauthenticated PING and return PONG with its configured password. If media-worker is unhealthy with a queue ReplyError, check `docker compose ps`, `docker compose logs --tail=50 media-worker media-service`, and `docker compose exec -T redis sh /usr/local/bin/wedding-redis.sh health`. Do not print credentials or remove Redis volumes. Queue logs now include a safe error category, e.g. WRONGPASS, NOAUTH or AUTH_NOT_CONFIGURED.

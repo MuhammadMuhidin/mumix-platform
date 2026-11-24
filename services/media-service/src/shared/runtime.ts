@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { PrismaClient } from '@/generated/prisma/client';
 import { createMediaRepo } from '@/modules/media';
 import { createMediaJobs } from '@/shared/jobs';
+import { redisErrorCode } from '@/shared/redis-error';
 import { createObjectStore } from '@/shared/storage';
 
 export function createRuntime(defaultPort: number) {
@@ -28,7 +29,7 @@ export function createRuntime(defaultPort: number) {
     storage,
     repo: createMediaRepo(prisma),
     jobs: (app: FastifyInstance) => createMediaJobs(config.REDIS_URL, (error) => {
-      app.log.error({ errorName: error.name }, 'Media queue error');
+      app.log.error({ errorName: error.name, errorCode: redisErrorCode(error) }, 'Media queue error');
     }),
     async check() {
       await Promise.all([prisma.mediaAsset.count({ where: { id: '00000000-0000-0000-0000-000000000000' } }), storage.checkBucket()]);
