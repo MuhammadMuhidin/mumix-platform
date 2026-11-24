@@ -10,6 +10,19 @@ COPY package.json pnpm-lock.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY prisma.config.ts ./
+COPY prisma/schema.prisma ./prisma/schema.prisma
+# Lifecycle scripts remain disabled. Fetch the pinned Prisma engine during build,
+# while registry/CDN access is available, rather than on the isolated DB network.
+RUN pnpm exec prisma generate \
+    && pnpm exec prisma --version \
+    && engine="$(find node_modules/.pnpm -type f -name 'schema-engine-*' -executable -print -quit)" \
+    && test -n "$engine" \
+    && install -m 0755 "$engine" /usr/local/bin/prisma-schema-engine \
+    && /usr/local/bin/prisma-schema-engine --version
+ENV PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine
 COPY prisma ./prisma
-# Migration deploy reads schema and SQL history, not the application client.
+# Every migration image must pass a schema-engine smoke test without egress.
+RUN --network=none /usr/local/bin/prisma-schema-engine --version \
+    && pnpm exec prisma --version \
+    && pnpm exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
 ENTRYPOINT ["pnpm", "exec", "prisma", "migrate", "deploy"]

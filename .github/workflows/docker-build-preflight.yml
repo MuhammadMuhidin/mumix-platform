@@ -37,6 +37,8 @@ jobs:
         run: docker compose --env-file .env.example --profile provision config --quiet
       - name: Build real image using pinned pnpm
         run: docker build --progress=plain -f "${{ matrix.dockerfile }}" -t "preflight:${{ matrix.service }}" "${{ matrix.context }}"
-      - name: Verify migration CLI runtime
+      - name: Verify migration engine without internet
         if: matrix.service == 'migration'
-        run: docker run --rm --entrypoint pnpm preflight:migration exec prisma --version
+        run: |
+          docker run --rm --network none --entrypoint /usr/local/bin/prisma-schema-engine preflight:migration --version
+          docker run --rm --network none --entrypoint pnpm preflight:migration exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
