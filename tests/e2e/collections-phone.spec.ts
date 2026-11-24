@@ -147,3 +147,39 @@ test('cart buttons stay on one line and toast remains near the viewport top afte
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+
+test('mobile collection ends just above the dock with clickable last-row cart buttons', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/collections');
+    await page.evaluate(() => localStorage.removeItem('temu-janji-cart'));
+    await page.reload();
+    const cards = page.locator('.mumix-theme-card');
+    await expect(cards).toHaveCount(6);
+    const dock = page.getByRole('navigation', { name: 'Navigasi bawah' });
+    await expect(dock).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(() => cards.last().evaluate(node => {
+      const nav = document.querySelector('.mumix-bottom-nav');
+      return nav ? nav.getBoundingClientRect().top - node.getBoundingClientRect().bottom : -1;
+    })).toBeGreaterThanOrEqual(8);
+    const gap = await cards.last().evaluate(node => {
+      const nav = document.querySelector('.mumix-bottom-nav');
+      return nav ? nav.getBoundingClientRect().top - node.getBoundingClientRect().bottom : Infinity;
+    });
+    expect(gap).toBeLessThanOrEqual(32);
+    for (const card of [cards.nth(4), cards.nth(5)]) {
+      const button = card.getByRole('button', { name: 'Masukkan keranjang' });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      expect(await button.evaluate(node => {
+        const nav = document.querySelector('.mumix-bottom-nav');
+        return !!nav && node.getBoundingClientRect().bottom < nav.getBoundingClientRect().top;
+      })).toBe(true);
+      await button.click({ trial: true });
+    }
+    await cards.last().getByRole('button', { name: 'Masukkan keranjang' }).click();
+    await expect(cards.last().getByText('Sudah di keranjang', { exact: false })).toBeVisible();
+  }
+});
