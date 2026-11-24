@@ -40,3 +40,7 @@ Unit test memeriksa 54 aset unik dan pemetaan migrasi. Playwright memeriksa enam
 ## Status
 
 PR #90 telah masuk main dengan 54 aset kandidat, termasuk gambar resolusi rendah. Branch ini menambahkan persyaratan HD pada skrip instalasi/review dan Playwright. Penggantian seluruh aset belum selesai. Jangan buka PR sebelum 54 foto baru lolos resolusi, review visual (hijab, konsistensi pasangan, peran, ketajaman dan pose unik), serta gate relevan. Validasi ukuran piksel tidak mendeteksi upscale atau membuktikan konsistensi wajah; review sumber dan visual tetap wajib.
+
+### Progres branch HD (belum siap merge)
+
+16 aset kandidat beresolusi asli minimal 1600 px telah ditransfer dengan SHA Git yang cocok, termasuk enam sampul dengan mempelai wanita berhijab. 38 aset lain masih memakai berkas lama. Seluruh foto masih memerlukan pemeriksaan konsistensi karakter dan pose per tema. Jangan merge atau buka PR sampai semua 54 aset diganti dan gate verifikasi lulus.
