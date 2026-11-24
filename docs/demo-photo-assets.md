@@ -31,3 +31,32 @@ Seluruh aset dibuat dari materi foto ilustratif hasil generasi AI pada percakapa
 `services/web-frontend/src/themes/demo-photo-assets.test.ts` memeriksa format WebP, duplikasi hash, dan pemetaan aset per tema. `tests/e2e/demo-photo-assets.spec.ts` mengecek gambar sampul, dua profil, dan galeri setelah tombol **Buka Undangan**, serta sampul yang sama dalam Collections.
 
 **Belum mengklaim CI atau inspeksi browser produksi lulus** hingga pengujian dijalankan.
+
+## Standar konsistensi karakter dan proses penggantian
+
+Satu tema harus menggunakan satu pasangan Indonesia yang konsisten pada sampul, profil mempelai, dan galeri. Pose serta komposisi harus berbeda; jangan menyalin atau memotong foto yang sama untuk mengisi peran lain. Setiap tema memiliki pasangan berbeda. Untuk aset pengganti, tetapkan:
+
+| Tema | Penampilan mempelai wanita |
+| --- | --- |
+| Botanical | Berhijab |
+| Nocturne | Berhijab |
+| Velvet Rose | Tanpa hijab |
+| Puspa Jawa | Tanpa hijab |
+| Ivory Studio | Berhijab |
+| Azura | Tanpa hijab |
+
+Buat empat foto dari referensi pasangan yang sama per tema. Periksa wajah, rambut/hijab, dan penampilan pada setiap adegan; jangan memakai hash sebagai bukti bahwa karakter konsisten.
+
+Dari root repository, gunakan alat review lokal (Node.js, tanpa dependensi):
+
+```sh
+node scripts/demo-photo-review.mjs preview
+node scripts/demo-photo-review.mjs preview /path/to/new-webp-assets
+# Hanya setelah seluruh 24 gambar diperiksa secara visual:
+node scripts/demo-photo-review.mjs install /path/to/new-webp-assets --visually-reviewed
+node scripts/demo-photo-review.mjs check
+```
+
+Preview menampilkan enam baris tema dan empat foto per baris dalam HTML lokal. Install memvalidasi seluruh 24 WebP dan hash unik sebelum mengganti file; nama URL dan mapping database tetap. Check mengikat catatan pemeriksaan manual pada hash berkas yang benar-benar terpasang. Catatan hash bukan pemeriksaan wajah otomatis. Jika satu aset berubah, lakukan review ulang sebelum merge.
+
+**Status saat ini:** alat review tersedia, tetapi foto pengganti belum terpasang dan pemeriksaan visual belum selesai. Jangan merge PR penggantian sebelum foto yang benar tersedia, pemeriksaan visual selesai, dan gate yang relevan lulus. Tidak ada perubahan LIVE, migrasi, maupun foto pelanggan.
