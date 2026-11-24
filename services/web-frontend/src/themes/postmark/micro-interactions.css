@@ -47,3 +47,12 @@
 @keyframes PostmarkSpark {0%,100%{opacity:.35}50%{opacity:1}}
 @keyframes PostmarkPostageFloat {0%,100%{transform:rotate(-4deg)}50%{transform:rotate(6deg)}}
 @media (prefers-reduced-motion:reduce) {.invitation.postmark .postmark-postal-art *{animation:none!important;transition:none!important;}}
+
+/* The fixed desktop photo is a sibling of the invitation, not its descendant.
+   Preserve the upper part of the portrait when a wide panel crops it vertically.
+   Scope to Postmark so the shared layout and other themes remain unchanged. */
+@media (width > 48rem) {
+  .invitation-layout:has(> .invitation-column > .invitation.postmark) > .invitation-desktop-photo > img {
+    object-position: center top;
+  }
+}
