@@ -65,6 +65,8 @@ export const productTerms = {
   activePeriod: 'Masa aktif undangan 1 bulan sejak diterbitkan (LIVE).',
   price: 'Harga yang tampil sudah all-in untuk seluruh fitur undangan selama masa aktif, tanpa biaya tambahan.',
   payment: 'Pemesanan dan konfirmasi pembayaran melalui WhatsApp, diverifikasi manual oleh Admin.',
+  priceShort: 'Harga all-in, tanpa biaya tambahan.',
+  paymentShort: 'Pembayaran dikonfirmasi oleh Admin melalui WhatsApp.',
 } as const;
 
 export const collectionSpecifications = [
