@@ -73,7 +73,7 @@ for (const width of [390, 1280]) {
       await page.getByRole('button', { name: 'Buka Undangan' }).click();
       const triggers = page.locator('.gallery-photo-trigger');
       await expect(triggers).toHaveCount(6);
-      for (const trigger of await triggers.all()) {
+      for (const [index, trigger] of (await triggers.all()).entries()) {
         await trigger.scrollIntoViewIfNeeded();
         const photo = trigger.locator('img');
         const figure = trigger.locator('..');
@@ -89,7 +89,17 @@ for (const width of [390, 1280]) {
         }
         expect(await figure.evaluate(node => getComputedStyle(node, '::after').content)).toBe('none');
         const source = await photo.getAttribute('src');
-        await trigger.click();
+        await trigger.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+        const before = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY, hash: location.hash }));
+        expect(before.y).toBeGreaterThan(0);
+        if (index === 0) {
+          // Reproduce touch-browser behavior where a tap does not focus the button.
+          await page.locator('.invitation-open-content').focus();
+          await page.evaluate(y => window.scrollTo({ top: y, behavior: 'instant' }), before.y);
+          await trigger.evaluate(node => (node as HTMLButtonElement).click());
+        } else {
+          await trigger.click();
+        }
         const dialog = page.locator('dialog.gallery-lightbox');
         const image = dialog.locator('.gallery-lightbox-image');
         await expect(dialog).toBeVisible();
@@ -101,8 +111,22 @@ for (const width of [390, 1280]) {
           const img = node as HTMLImageElement;
           return img.complete && Math.max(img.naturalWidth, img.naturalHeight) >= 1536 && Math.min(img.naturalWidth, img.naturalHeight) >= 900;
         })).toBe(true);
-        await dialog.getByRole('button', { name: 'Tutup galeri' }).click();
+        // Changing photos must not replace the original scroll/focus snapshot.
+        await dialog.locator('.gallery-lightbox-arrow').last().click();
+        if (index % 3 === 0) {
+          await dialog.getByRole('button', { name: 'Tutup galeri' }).click();
+        } else if (index % 3 === 1) {
+          await page.keyboard.press('Escape');
+        } else {
+          // Dialog covers the viewport; the corner is outside its padded panel.
+          await dialog.click({ position: { x: 2, y: 2 } });
+        }
         await expect(dialog).not.toBeVisible();
+        await expect(trigger).toBeFocused();
+        await expect.poll(() => page.evaluate(y => Math.abs(window.scrollY - y), before.y)).toBeLessThanOrEqual(2);
+        expect(await page.evaluate(() => window.scrollX)).toBe(before.x);
+        expect(await page.evaluate(() => location.hash)).toBe(before.hash);
+        expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe('hidden');
       }
     });
   }

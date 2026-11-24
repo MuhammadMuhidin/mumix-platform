@@ -4,7 +4,8 @@
   border: 0; border-radius: 0; background: transparent; color: white;
   cursor: zoom-in; line-height: 0;
 }
-html:has(.gallery-lightbox[open]) { overflow: hidden; }
+html:has(.gallery-lightbox) { scrollbar-gutter: stable; }
+html:has(.gallery-lightbox[open]) { overflow: hidden; overscroll-behavior: none; }
 .invitation dialog.gallery-lightbox {
   position: fixed; inset: 0; margin: auto; width: 100%; max-width: none;
   height: 100%; height: 100dvh; max-height: none; padding: clamp(.5rem, 2vw, 2rem); box-sizing: border-box;
