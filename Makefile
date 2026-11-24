@@ -6,8 +6,11 @@ deploy:
 update:
 	@bash infra/deploy/vps.sh update
 
-.PHONY: security security-sast security-sca security-secret security-config security-container security-dast security-sbom security-status
+.PHONY: security security-preflight security-sast security-sca security-secret security-config security-container security-dast security-sbom security-status
 security: security-secret security-sast security-sca security-config
+
+security-preflight:
+	@bash infra/security/scan.sh preflight
 
 security-sast:
 	@bash infra/security/scan.sh sast
