@@ -1,0 +1,30 @@
+name: Security - source checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'services/**'
+      - 'infra/**'
+      - '.github/workflows/**'
+      - 'docker-compose.yml'
+      - 'Makefile'
+      - '.env.example'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [secret, sast, sca, config]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: make security-${{ matrix.scan }}

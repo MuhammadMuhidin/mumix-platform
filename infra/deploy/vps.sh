@@ -13,6 +13,8 @@ if [[ ! -f .env ]]; then
 fi
 
 if [[ $mode == update ]]; then
+  git diff --quiet && git diff --cached --quiet || { echo 'Commit or discard tracked local changes before updating.' >&2; exit 1; }
+  [[ $(git branch --show-current) == main ]] || { echo 'Production update requires branch main.' >&2; exit 1; }
   git pull --ff-only
 elif [[ $mode == deploy ]]; then
   if [[ -z ${ADMIN_EMAIL:-} ]]; then
@@ -34,6 +36,9 @@ fi
 # Generate only newly introduced credentials; never silently rotate existing credentials.
 python3 infra/deploy/prepare-secrets.py
 docker compose config --quiet
+if [[ ${SECURITY_GATE:-0} == 1 ]]; then
+  make security
+fi
 if ! docker network inspect proxy >/dev/null 2>&1; then
   docker network create proxy
 fi
