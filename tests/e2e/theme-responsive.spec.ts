@@ -25,10 +25,31 @@ for (const theme of themes) {
       if (process.env.E2E_RESPONSIVE_SCREENSHOTS === '1') {
         await testInfo.attach('cover', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
       }
+      const photo = page.locator('.invitation-desktop-photo');
+      const panel = page.locator('.invitation-column');
+      const desktop = viewport.width >= 1024;
+      if (desktop) {
+        await expect(photo).toBeVisible();
+        const cover = await hero.locator('img.invitation-hero-demo-photo').getAttribute('src');
+        await expect(photo.locator('img')).toHaveAttribute('src', cover ?? '');
+        await expect.poll(() => photo.locator('img').evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true);
+        const left = await photo.boundingBox();
+        const right = await panel.boundingBox();
+        expect(left).not.toBeNull();
+        expect(right).not.toBeNull();
+        if (left && right) {
+          expect(left.x).toBeCloseTo(0, 0);
+          expect(left.x + left.width).toBeCloseTo(right.x, 0);
+          expect(right.width).toBeCloseTo(430, 0);
+          expect(left.height).toBeCloseTo(right.height, 0);
+        }
+      } else {
+        await expect(photo).toBeHidden();
+      }
       await open.click();
       await expect(page.locator('.invitation-open-content')).toBeVisible();
-      const compact = viewport.width <= 768;
-      const columns = compact ? 2 : theme === 'ivory-studio' ? 6 : theme === 'nocturne' ? 2 : 3;
+      const compact = true;
+      const columns = 2;
       const gallery = page.locator('.experience-gallery');
       await expect(gallery).toBeVisible();
       await expect.poll(() => gallery.evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(columns);
@@ -49,6 +70,18 @@ for (const theme of themes) {
         });
       });
       expect(fits).toBe(true);
+      if (desktop) {
+        await gallery.scrollIntoViewIfNeeded();
+        await expect.poll(() => photo.evaluate(node => Math.abs(node.getBoundingClientRect().top))).toBeLessThanOrEqual(1);
+        const dock = await page.locator('.experience-nav').boundingBox();
+        const column = await panel.boundingBox();
+        expect(dock).not.toBeNull();
+        expect(column).not.toBeNull();
+        if (dock && column) {
+          expect(dock.x).toBeGreaterThanOrEqual(column.x - 1);
+          expect(dock.x + dock.width).toBeLessThanOrEqual(column.x + column.width + 1);
+        }
+      }
       if (process.env.E2E_RESPONSIVE_SCREENSHOTS === '1') {
         await gallery.scrollIntoViewIfNeeded();
         await testInfo.attach('gallery', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });

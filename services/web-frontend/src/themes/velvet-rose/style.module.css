@@ -7,7 +7,7 @@
   width: min(33rem, 100%);
   max-width: 34rem;
   margin: auto;
-  padding: clamp(1.75rem, 6vw, 3.5rem);
+  padding: clamp(1.75rem, 6cqw, 3.5rem);
   border: 1px solid #e2bc83;
   border-radius: 12rem 12rem .35rem .35rem;
   background: linear-gradient(150deg, #49182cf5, #270b1bf7);
@@ -30,7 +30,7 @@
 }
 .theme :global(.experience-nav) { background:#fff4e5f5;border-color:#b78074; }
 .theme :global(.experience-nav) a { font-style:italic; }
-.theme :global(.experience-welcome),.theme :global(.experience-tale),.theme :global(.experience-footer) { background:#fff8ef;max-width:45rem;box-shadow:0 8px 25px #682c3214;padding:clamp(2.5rem,8vw,5rem);transform:rotate(-.4deg); }
+.theme :global(.experience-welcome),.theme :global(.experience-tale),.theme :global(.experience-footer) { background:#fff8ef;max-width:45rem;box-shadow:0 8px 25px #682c3214;padding:clamp(2.5rem,8cqw,5rem);transform:rotate(-.4deg); }
 .theme :global(.experience-welcome) { text-align:center; }
 .theme :global(.experience-tale) { margin-top:3rem; }
 .theme :global(.experience-tale) article { border-left:0;border-bottom:1px dashed #b78074; }
@@ -49,7 +49,7 @@
   grid-column: 1 / -1;
   justify-self: center;
   width: min(100%, 64rem);
-  padding: clamp(.4rem, 1vw, .85rem);
+  padding: clamp(.4rem, 1cqw, .85rem);
   transform: none;
 }
 .theme :global(.experience-gallery > figure.experience-gallery-video video) {
@@ -63,11 +63,11 @@
   border-radius: .4rem;
 }
 
-@media (max-width: 48rem) {
-  .theme:global(.invitation) :global(.experience-gallery) { gap: clamp(.5rem, 2vw, 1rem); }
+@container invitation-panel (max-width: 48rem) {
+  .theme:global(.invitation) :global(.experience-gallery) { gap: clamp(.5rem, 2cqw, 1rem); }
   .theme:global(.invitation) :global(.experience-gallery > figure:not(.experience-gallery-video)) { padding: .35rem; transform: none; }
 }
-@media (max-width: 48rem) {
+@container invitation-panel (max-width: 48rem) {
   .theme :global(.experience-couple) article:nth-child(n) { transform: none; }
   .theme :global(.experience-couple) img { border-width: 8px; border-bottom-width: 20px; }
 }

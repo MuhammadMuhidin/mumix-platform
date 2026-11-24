@@ -57,7 +57,7 @@
 }
 /* Detailed life in every content chapter without adding a single label or extra section. */
 .invitation.azura .invitation-section > h2::after {
-  content:'';display:block;width:clamp(2.7rem,8vw,5.5rem);height:2px;
+  content:'';display:block;width:clamp(2.7rem,8cqw,5.5rem);height:2px;
   margin:.62rem 0 0;background:linear-gradient(90deg,transparent,#7abbd1,transparent);
   transform-origin:left center;animation:azuraBubbleLine 12s ease-in-out infinite alternate;
 }
@@ -154,7 +154,7 @@
   .invitation.azura .invitation-hero-copy > button:hover::after {transform:translateX(110%);}
   .invitation.azura .experience-guestbook button:hover {box-shadow:0 6px 20px #7abbd138;}
 }
-@media (max-width:48rem) {
+@container invitation-panel (max-width:48rem) {
   .invitation.azura .theme-microfield i:nth-child(n+13) {display:none;}
   .invitation.azura .experience-events article::after {animation-duration:16s;}
 }

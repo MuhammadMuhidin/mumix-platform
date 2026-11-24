@@ -5,7 +5,7 @@
  linear-gradient(170deg,#e2f4fb,#f9f6e5 55%,#e3f2ed);
 }
 .invitation.azura .invitation-section {position:relative;}
-.invitation.azura .invitation-section::before {content:'〰';position:absolute;right:2%;top:0;font-size:clamp(3rem,8vw,6rem);color:#3887a64c;pointer-events:none;animation:waveDrift 6s ease-in-out infinite alternate;}
+.invitation.azura .invitation-section::before {content:'〰';position:absolute;right:2%;top:0;font-size:clamp(3rem,8cqw,6rem);color:#3887a64c;pointer-events:none;animation:waveDrift 6s ease-in-out infinite alternate;}
 .invitation.azura .experience-ceremony,.invitation.azura .experience-story article,.invitation.azura .experience-events article {
  background:repeating-linear-gradient(-20deg,#6eafc718 0 2px,transparent 2px 24px),linear-gradient(145deg,#fffdf4,#def1f7);
 }

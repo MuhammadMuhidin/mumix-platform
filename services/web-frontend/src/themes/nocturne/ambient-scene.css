@@ -82,11 +82,11 @@
   animation:nocturneOrbit 14s linear var(--air-delay,0s) infinite;
 }
 @keyframes nocturneJourney {
-  0% {opacity:0;transform:translate3d(-19vw,20px,0) rotate(-12deg) scale(.8);}
+  0% {opacity:0;transform:translate3d(-19cqw,20px,0) rotate(-12deg) scale(.8);}
   18% {opacity:.7;}
   51% {opacity:.47;transform:translate3d(0,-15px,0) rotate(8deg) scale(1.1);}
   84% {opacity:.72;}
-  100% {opacity:0;transform:translate3d(23vw,-25px,0) rotate(14deg) scale(.9);}
+  100% {opacity:0;transform:translate3d(23cqw,-25px,0) rotate(14deg) scale(.9);}
 }
 @keyframes nocturneFlutter {
   0% {transform:rotate(-15deg) scaleX(.87);}
@@ -104,10 +104,10 @@
   76% {opacity:.35;transform:scale(.93);}
 }
 @keyframes nocturneMeteor {
-  0%,18% {opacity:0;transform:translate3d(-19vw,18vh,0) scale(.55);}
+  0%,18% {opacity:0;transform:translate3d(-19cqw,18vh,0) scale(.55);}
   25% {opacity:.8;}
-  48% {opacity:.5;transform:translate3d(18vw,-21vh,0) scale(1.13);}
-  52%,100% {opacity:0;transform:translate3d(24vw,-27vh,0) scale(.85);}
+  48% {opacity:.5;transform:translate3d(18cqw,-21vh,0) scale(1.13);}
+  52%,100% {opacity:0;transform:translate3d(24cqw,-27vh,0) scale(.85);}
 }
 @keyframes nocturneFlowerSway {
   0% {opacity:.4;transform:rotate(-18deg) translateY(3px) scale(.9);}
@@ -130,13 +130,13 @@
   100% {opacity:.17;transform:rotate(360deg) scale(.8);}
 }
 /* The atmosphere never captures clicks, scroll, focus or overlay the floating dock. */
-@media (max-width:48rem) {
+@container invitation-panel (max-width:48rem) {
   .invitation.nocturne .theme-atmosphere-item:nth-child(n+19) {display:none;}
   .invitation.nocturne .theme-atmosphere-item {
     width:calc(1.65rem * var(--air-size,1));height:calc(1.65rem * var(--air-size,1));
   }
 }
-@media (max-width:28rem) {
+@container invitation-panel (max-width:28rem) {
   .invitation.nocturne .theme-atmosphere-item:nth-child(n+14) {display:none;}
 }
 @media (prefers-reduced-motion:reduce) {
@@ -179,7 +179,7 @@
   inset:auto;
   pointer-events:none;
   z-index:0;
-  width:clamp(7rem,28vw,18rem);
+  width:clamp(7rem,28cqw,18rem);
   aspect-ratio:1;
   border-radius:50%;
   opacity:.16;
@@ -207,7 +207,7 @@
 .invitation.nocturne .theme-atmosphere--section[data-chapter="ucapan"] .theme-atmosphere-item {
   animation-duration:calc(var(--air-speed,12s) * .92);
 }
-@media (max-width:48rem) {
+@container invitation-panel (max-width:48rem) {
   .invitation.nocturne .theme-atmosphere--section .theme-atmosphere-item:nth-child(n+10) {display:none;}
   .invitation.nocturne .theme-atmosphere--section .theme-atmosphere-item {
     width:calc(1.26rem * var(--air-size,1));
@@ -216,7 +216,7 @@
   .invitation.nocturne .theme-atmosphere--section::before,
   .invitation.nocturne .theme-atmosphere--section::after {width:7rem;opacity:.08;}
 }
-@media (max-width:28rem) {
+@container invitation-panel (max-width:28rem) {
   .invitation.nocturne .theme-atmosphere--section .theme-atmosphere-item:nth-child(n+7) {display:none;}
 }
 @media (prefers-reduced-motion:reduce) {

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { resolveCoverImage } from './cover-image';
 import { themeCatalog } from './catalog';
 import { themeContent } from './contract';
 import type { InvitationProps } from './invitation';
@@ -25,5 +26,13 @@ export async function renderTheme(id: string, props: InvitationProps) {
   }
   const load = rendererLoaders[id as keyof typeof rendererLoaders];
   const Renderer = await load();
-  return <Renderer {...props} />;
+  const cover = resolveCoverImage(props) ?? `/storefront/${id}.webp`;
+  return <div className="invitation-layout">
+    <div className="invitation-desktop-photo" aria-hidden="true">
+      {/* The same cover source as the invitation; no inline styles under CSP. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={cover} alt="" />
+    </div>
+    <div className="invitation-column"><Renderer {...props} /></div>
+  </div>;
 }

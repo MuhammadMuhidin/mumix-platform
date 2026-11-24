@@ -20,11 +20,11 @@
   background: url('/storefront/ivory-studio.webp') center / cover;
 }
 
-.ivory-studio .invitation-hero-copy { align-self: center; padding: clamp(1.3rem, 5vw, 4rem); }
+.ivory-studio .invitation-hero-copy { align-self: center; padding: clamp(1.3rem, 5cqw, 4rem); }
 
 .ivory-studio .invitation-hero h1 { font-family: system-ui, sans-serif; font-weight: 450; }
 
-@media (max-width: 38rem) {
+@container invitation-panel (max-width: 38rem) {
   .ivory-studio .invitation-hero { grid-template-columns: 1fr; }
   .ivory-studio .invitation-hero::after { min-height: 14rem; }
 }

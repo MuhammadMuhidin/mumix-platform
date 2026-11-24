@@ -1,6 +1,6 @@
 .invitation { background: var(--paper); color: var(--ink); min-height: 100vh; padding-bottom: 2rem; }
 
-.invitation-hero { text-align: center; padding: clamp(3rem, 12vw, 8rem) 1rem; border-bottom: 1px solid var(--line); }
+.invitation-hero { text-align: center; padding: clamp(3rem, 12cqw, 8rem) 1rem; border-bottom: 1px solid var(--line); }
 
 .invitation-hero h1 { margin-bottom: 1.6rem; overflow-wrap: anywhere; }
 
@@ -52,8 +52,8 @@
 .invitation .experience-verse {
   position: relative;
   width: min(100%, 46rem);
-  margin: clamp(1.25rem, 4vw, 2rem) auto;
-  padding: clamp(1.5rem, 5vw, 3rem) clamp(1rem, 4vw, 2.5rem);
+  margin: clamp(1.25rem, 4cqw, 2rem) auto;
+  padding: clamp(1.5rem, 5cqw, 3rem) clamp(1rem, 4cqw, 2.5rem);
   text-align: center;
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   border-radius: 1.2rem;
@@ -69,7 +69,7 @@
 }
 .invitation .experience-verse-original {
   font-family: 'Noto Naskh Arabic', 'Amiri', 'Times New Roman', serif;
-  font-size: clamp(1.35rem, 3.5vw, 2rem);
+  font-size: clamp(1.35rem, 3.5cqw, 2rem);
   font-weight: 400;
   line-height: 2.15;
   white-space: pre-wrap;
@@ -80,7 +80,7 @@
 .invitation .experience-verse-translation {
   max-width: 38rem;
   margin: 1.25rem auto 0;
-  font-size: clamp(.95rem, 2.3vw, 1.1rem);
+  font-size: clamp(.95rem, 2.3cqw, 1.1rem);
   line-height: 1.85;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -101,7 +101,7 @@
 .invitation.puspa-jawa .experience-verse { border-radius: .4rem; border-style: double; border-width: 3px; }
 .invitation.ivory-studio .experience-verse { border-radius: .35rem; }
 .invitation.azura .experience-verse { border-radius: 2rem; }
-@media (max-width: 44rem) {
+@container invitation-panel (max-width: 44rem) {
   .invitation .experience-verse { margin-inline: auto; }
   .invitation .experience-verse-original { line-height: 2.05; }
 }
