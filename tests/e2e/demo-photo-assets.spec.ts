@@ -15,7 +15,7 @@ test('Collections phone thumbnails match each DEMO theme cover', async ({ page }
 });
 
 for (const theme of themes) {
-  test(theme + ': distinct cover, bride, groom and gallery photo', async ({ page }) => {
+  test(theme + ': distinct cover, bride, groom and six gallery photos', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/demo/' + theme);
     const cover = page.locator('.invitation-hero-demo-photo');
@@ -34,17 +34,23 @@ for (const theme of themes) {
       new RegExp('demo-id-2026-' + theme + '-groom\\.webp'));
 
     const gallery = page.locator('.experience-gallery img');
-    await expect(gallery).toHaveCount(1);
+    await expect(gallery).toHaveCount(6);
     await expect(gallery.first()).toHaveAttribute('src',
       new RegExp('demo-id-2026-' + theme + '-gallery\\.webp'));
 
+    for (let index = 1; index < 6; index++) {
+      const role = 'gallery-' + String(index + 1).padStart(2, '0');
+      await expect(gallery.nth(index)).toHaveAttribute('src',
+        new RegExp('demo-id-2026-' + theme + '-' + role + '\\.webp'));
+    }
+
     const urls = ['/storefront/demo-id-2026-' + theme + '-cover.webp'];
-    for (const image of [coupleImages.nth(0), coupleImages.nth(1), gallery.first()]) {
+    for (const image of [coupleImages.nth(0), coupleImages.nth(1), ...await gallery.all()]) {
       await image.scrollIntoViewIfNeeded();
       await expect.poll(async () => image.evaluate(node => (node as HTMLImageElement).naturalWidth))
         .toBeGreaterThan(0);
       urls.push(await image.getAttribute('src') ?? '');
     }
-    expect(new Set(urls).size).toBe(4);
+    expect(new Set(urls).size).toBe(9);
   });
 }

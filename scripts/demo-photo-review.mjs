@@ -10,12 +10,12 @@ const manifest = join(root, 'docs/demo-photo-review.json');
 const themes = {
   botanical: 'Berhijab',
   nocturne: 'Berhijab',
-  'velvet-rose': 'Tanpa hijab',
-  'puspa-jawa': 'Tanpa hijab',
+  'velvet-rose': 'Berhijab',
+  'puspa-jawa': 'Berhijab',
   'ivory-studio': 'Berhijab',
-  azura: 'Tanpa hijab',
+  azura: 'Berhijab',
 };
-const roles = ['cover', 'bride', 'groom', 'gallery'];
+const roles = ['cover', 'bride', 'groom', 'gallery', 'gallery-02', 'gallery-03', 'gallery-04', 'gallery-05', 'gallery-06'];
 const filename = (theme, role) => 'demo-id-2026-' + theme + '-' + role + '.webp';
 
 async function load(directory) {
@@ -54,8 +54,8 @@ async function preview(directory) {
     return '<section><h2>' + theme + ' — ' + hijab + '</h2><div>' + cells + '</div></section>';
   }).join('');
   const html = '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<title>Review karakter DEMO</title><style>body{font:16px system-ui;background:#fff;color:#222;margin:24px}section{border-top:1px solid #ccc}section div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}figure{margin:0}img{width:100%;height:320px;object-fit:contain;background:#eee}figcaption{text-align:center}@media(max-width:720px){section div{grid-template-columns:repeat(2,minmax(0,1fr))}img{height:240px}}</style>' +
-    '<h1>Review 24 foto DEMO</h1><p>Periksa pasangan yang sama, hijab konsisten, pose berbeda, dan tidak ada foto ulang. Format dan hash bukan bukti konsistensi wajah.</p>' + rows + '</html>';
+    '<title>Review karakter DEMO</title><style>body{font:16px system-ui;background:#fff;color:#222;margin:54px}section{border-top:1px solid #ccc}section div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}figure{margin:0}img{width:100%;height:320px;object-fit:contain;background:#eee}figcaption{text-align:center}@media(max-width:720px){section div{grid-template-columns:repeat(2,minmax(0,1fr))}img{height:540px}}</style>' +
+    '<h1>Review 54 foto DEMO</h1><p>Periksa pasangan yang sama, hijab konsisten, pose berbeda, dan tidak ada foto ulang. Format dan hash bukan bukti konsistensi wajah.</p>' + rows + '</html>';
   const output = join(await mkdtemp(join(tmpdir(), 'demo-photo-review-')), 'index.html');
   await writeFile(output, html);
   console.log('Buka di browser: ' + output);
@@ -76,7 +76,7 @@ async function main() {
     for (const photo of photos) await writeFile(join(target, photo.name), photo.bytes);
     await mkdir(dirname(manifest), { recursive: true });
     await writeFile(manifest, JSON.stringify(reviewRecord(photos), null, 2) + '\n');
-    console.log('24 aset DEMO terpasang. Periksa git diff dan jalankan pengujian.');
+    console.log('54 aset DEMO terpasang. Periksa git diff dan jalankan pengujian.');
   } else if (command === 'check') {
     if (input) throw new Error('Penggunaan: check');
     const photos = await load(target);
@@ -84,7 +84,7 @@ async function main() {
     if (JSON.stringify(saved) !== JSON.stringify(reviewRecord(photos))) {
       throw new Error('Aset berubah setelah review; lakukan review ulang.');
     }
-    console.log('24 hash aset cocok dengan catatan review manual.');
+    console.log('54 hash aset cocok dengan catatan review manual.');
   } else {
     throw new Error('Perintah: preview [direktori], install <direktori> --visually-reviewed, check');
   }
