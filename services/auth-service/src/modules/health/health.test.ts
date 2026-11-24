@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '@/app';
 
-function setup(checkReadiness: () => Promise<void>) {
+function setup(checkReadiness: () => Promise<void>, trustProxy = false) {
   return createApp({
     checkReadiness,
+    trustProxy,
     auth: { login: vi.fn(), authenticate: vi.fn(), allowLogin: vi.fn(), logout: vi.fn() },
     users: { create: vi.fn(), deactivate: vi.fn(), resetPassword: vi.fn(), list: vi.fn(), activate: vi.fn() },
   }, false);
@@ -43,6 +44,27 @@ describe('GET /health', () => {
       const response = await app.inject('/health?unexpected=1');
       expect(response.statusCode).toBe(400);
       expect(checkReadiness).not.toHaveBeenCalled();
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('trusted proxy boundary', () => {
+  it.each([
+    { trustProxy: false, expected: '192.0.2.10' },
+    { trustProxy: true, expected: '198.51.100.20' },
+  ])('resolves the client IP with trustProxy=$trustProxy', async ({ trustProxy, expected }) => {
+    const app = setup(async () => {}, trustProxy);
+    app.get('/test-client-ip', async (request) => ({ ip: request.ip }));
+    try {
+      const response = await app.inject({
+        url: '/test-client-ip',
+        remoteAddress: '192.0.2.10',
+        headers: { 'x-forwarded-for': '203.0.113.30, 198.51.100.20' },
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ ip: expected });
     } finally {
       await app.close();
     }
