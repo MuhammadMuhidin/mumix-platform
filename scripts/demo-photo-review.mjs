@@ -18,6 +18,10 @@ const themes = {
 const roles = ['cover', 'bride', 'groom', 'gallery', 'gallery-02', 'gallery-03', 'gallery-04', 'gallery-05', 'gallery-06'];
 const filename = (theme, role) => 'demo-id-2026-' + theme + '-' + role + '.webp';
 
+const minimumLongEdge = 1536;
+const minimumShortEdge = 900;
+const isHD = (width, height) => Math.max(width, height) >= minimumLongEdge && Math.min(width, height) >= minimumShortEdge;
+
 function webpDimensions(bytes) {
   if (bytes.length < 12 || bytes.toString('ascii', 0, 4) !== 'RIFF' ||
       bytes.toString('ascii', 8, 12) !== 'WEBP') throw new Error('Invalid WebP signature');
@@ -57,7 +61,7 @@ async function load(directory, requireHD = false) {
       }
       const { width, height } = webpDimensions(bytes);
       if (!width || !height) throw new Error('Invalid dimensions: ' + name);
-      if (requireHD && Math.max(width, height) < 1600) {
+      if (requireHD && !isHD(width, height)) {
         throw new Error('Foto belum HD: ' + name + ' (' + width + '×' + height + ')');
       }
       const hash = createHash('sha256').update(bytes).digest('hex');
@@ -72,7 +76,8 @@ async function load(directory, requireHD = false) {
 function reviewRecord(photos) {
   return {
     requirements: themes,
-    minimumLongEdge: 1600,
+    minimumLongEdge,
+    minimumShortEdge,
     sha256: Object.fromEntries(photos.map(photo => [photo.name, photo.hash])),
   };
 }
@@ -82,7 +87,7 @@ async function preview(directory) {
   const rows = Object.entries(themes).map(([theme, hijab]) => {
     const cells = photos.filter(photo => photo.theme === theme).map(photo =>
       '<figure><img src="data:image/webp;base64,' + photo.bytes.toString('base64') +
-      '" alt="' + photo.role + '"><figcaption>' + photo.role + ' — ' + photo.width + '×' + photo.height + (Math.max(photo.width, photo.height) < 1600 ? ' (belum HD)' : '') + '</figcaption></figure>').join('');
+      '" alt="' + photo.role + '"><figcaption>' + photo.role + ' — ' + photo.width + '×' + photo.height + (!isHD(photo.width, photo.height) ? ' (belum HD)' : '') + '</figcaption></figure>').join('');
     return '<section><h2>' + theme + ' — ' + hijab + '</h2><div>' + cells + '</div></section>';
   }).join('');
   const html = '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +

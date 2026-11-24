@@ -12,7 +12,7 @@ Enam tema: Botanical, Nocturne, Velvet Rose, Puspa Jawa, Ivory Studio, dan Azura
 | Galeri pertama | `demo-id-2026-{theme}-gallery.webp` |
 | Lima galeri tambahan | `demo-id-2026-{theme}-gallery-02.webp` sampai `gallery-06.webp` |
 
-Total target: 54 WebP, sembilan foto per tema, enam foto galeri yang berbeda dari foto profil maupun sampul. Setiap foto harus berasal dari generasi tunggal beresolusi asli minimal 1600 piksel pada sisi terpanjang, bukan hasil potong thumbnail/kolase atau upscale. Sampul wajib memperlihatkan kedua mempelai dan hijab wanita dengan jelas. Profil bride/groom hanya memuat mempelai yang sesuai.
+Total target: 54 WebP, sembilan foto per tema, enam foto galeri yang berbeda dari foto profil maupun sampul. Setiap foto harus berasal dari generasi tunggal beresolusi asli minimal 1536 piksel pada sisi terpanjang dan 900 piksel pada sisi terpendek (termasuk 1024×1536, 1536×1024, atau rasio lanskap HD sebanding), bukan hasil potong thumbnail/kolase atau upscale. Sampul wajib memperlihatkan kedua mempelai dan hijab wanita dengan jelas. Profil bride/groom hanya memuat mempelai yang sesuai.
 
 ## Implementasi
 
@@ -43,4 +43,4 @@ PR #90 telah masuk main dengan 54 aset kandidat, termasuk gambar resolusi rendah
 
 ### Progres branch HD (belum siap merge)
 
-16 aset kandidat beresolusi asli minimal 1600 px telah ditransfer dengan SHA Git yang cocok, termasuk enam sampul dengan mempelai wanita berhijab. 38 aset lain masih memakai berkas lama. Seluruh foto masih memerlukan pemeriksaan konsistensi karakter dan pose per tema. Jangan merge atau buka PR sampai semua 54 aset diganti dan gate verifikasi lulus.
+46 dari 54 slot kini berisi aset kandidat HD (16 sebelumnya dan 30 tambahan), termasuk keenam sampul dengan mempelai wanita berhijab. Delapan slot masih menggunakan aset lama: profil pria Nocturne, Velvet Rose, Puspa Jawa, Ivory Studio, serta profil wanita, profil pria, galeri 04 dan 06 Azura. Belum ada persetujuan akhir konsistensi wajah dan pose seluruh tema. Jangan buka PR atau merge sebelum delapan slot diganti, pemeriksaan visual menyeluruh selesai, dan gate verifikasi lulus.
