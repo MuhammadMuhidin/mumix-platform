@@ -59,6 +59,7 @@ services:
     build: ./services/auth-service
     environment:
       PORT: "4001"
+      TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
       REDIS_URL: redis://:${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}@auth-redis:6379
       DATABASE_URL: postgresql://auth_runtime:${AUTH_DB_RUNTIME_PASSWORD:?set AUTH_DB_RUNTIME_PASSWORD}@auth-db:5432/${AUTH_DB_NAME:?set AUTH_DB_NAME}
     depends_on:

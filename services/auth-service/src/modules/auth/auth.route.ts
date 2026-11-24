@@ -33,7 +33,10 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
       throw new ApiError(429, 'RATE_LIMITED', 'Too many login attempts');
     }
 
-    const data = await auth.login(body.email, body.password, body.website);
+    const data = await auth.login(body.email, body.password, body.website).catch((error: unknown) => {
+      request.log.warn({ event: 'login_failed' }, 'Login rejected');
+      throw error;
+    });
     request.log.info({ userId: data.user.id }, 'User logged in');
     return reply.header('cache-control', 'no-store').send({ success: true, data });
   });

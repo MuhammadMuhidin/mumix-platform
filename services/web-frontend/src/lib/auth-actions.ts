@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { trustedClientIp } from './trusted-client-ip';
 import { z } from 'zod';
 import { call } from './backend';
 import { email, role, sessionToken, user } from './contracts';
@@ -19,8 +20,11 @@ export async function login(expectedRole: Role, _state: FormState, data: FormDat
   if (!parsed.success || !role.safeParse(expectedRole).success) return { error: 'Masukkan email dan kata sandi yang valid.' };
 
   try {
-    const session = await call('auth', '/auth/login', loginResult, { method: 'POST', body: parsed.data });
-    if (session.user.role !== expectedRole) return { error: 'Email atau kata sandi salah.' };
+    const session = await call('auth', '/auth/login', loginResult, { method: 'POST', body: parsed.data, clientIp: await trustedClientIp() });
+    if (session.user.role !== expectedRole) {
+      await call('auth', '/auth/logout', z.null(), { token: session.sessionToken, method: 'POST' });
+      return { error: 'Email atau kata sandi salah.' };
+    }
     await setSession(session.sessionToken, session.expiresIn);
   } catch (error) {
     return formError(error);

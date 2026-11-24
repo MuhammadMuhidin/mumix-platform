@@ -67,7 +67,8 @@ export function createMediaUseCases(
         throw new ApiError(404, 'MEDIA_NOT_FOUND', 'Media was not found');
       }
       const keys = mediaKeys(asset);
-      const key = asset.processedAt ? (asset.kind === 'PHOTO' ? keys.webp : keys.video) : keys.original;
+      if (!asset.processedAt) throw new ApiError(503, 'MEDIA_PROCESSING', 'Media is still being processed');
+      const key = asset.kind === 'PHOTO' ? keys.webp : keys.video;
       return store.presignDownload(key);
     },
     reserve(access: MediaAccess, upload: Upload) {

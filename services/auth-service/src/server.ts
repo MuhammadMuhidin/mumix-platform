@@ -9,12 +9,14 @@ const config = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4001),
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://redis:6379'),
+  TRUST_INGRESS_REAL_IP: z.enum(['true', 'false']).default('false'),
   SESSION_TTL_SECONDS: z.coerce.number().int().min(1).max(604800).default(86400),
 }).parse(process.env);
 
 const prisma = createPrisma(config.DATABASE_URL);
 const redis = createRedis(config.REDIS_URL);
 const app = createApp({
+  trustProxy: config.TRUST_INGRESS_REAL_IP === 'true',
   async checkReadiness() {
     await Promise.all([prisma.$queryRaw`SELECT 1`, redis.ping()]);
   },
