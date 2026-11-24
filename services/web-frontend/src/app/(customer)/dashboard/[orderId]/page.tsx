@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationEditor } from '@/components/invitation-editor';
+import { ShareInvitation } from '@/components/share-invitation';
 import { InvitationSaveToast } from '@/components/invitation-save-toast';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { ArchivedOrderHistory } from '@/components/archived-order-history';
@@ -96,6 +97,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
               <p>{couple}</p>
               {invitation && <label>Alamat undangan (slug)<input value={invitation.slug} readOnly aria-describedby="published-slug-hint" /></label>}
               {invitation && <p id="published-slug-hint" className="mumix-editor-hint">Alamat terkunci sejak publikasi.</p>}
+              {status === 'LIVE' && invitation && <ShareInvitation slug={invitation.slug} couple={couple} />}
             </section>
           )}
         <section className="workspace-grid" data-reveal>

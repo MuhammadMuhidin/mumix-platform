@@ -689,6 +689,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer).toHaveURL(/\/dashboard\/[a-f0-9-]{36}$/);
     await expect(customer.getByText('Draf', { exact: true })).toBeVisible();
     const editorUrl = customer.url();
+    await expect(customer.getByRole('button', { name: 'Bagikan via WhatsApp' })).toHaveCount(0);
     const media = customer.getByRole('group', { name: 'Media Undangan' });
     await expect(media.getByRole('heading', { name: 'Mempelai Pria', exact: true })).toBeVisible();
     await expect(media.getByRole('heading', { name: 'Mempelai Wanita', exact: true })).toBeVisible();
@@ -745,6 +746,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     const reviewUrl = customer.url();
     await expect(customer.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
     await expect(customer.getByRole('heading', { name: 'Review Undangan' })).toHaveCount(0);
+    await expect(customer.getByRole('button', { name: 'Bagikan via WhatsApp' })).toHaveCount(0);
     const controls = customer.getByRole('complementary', { name: 'Tindakan review' });
     await expect(controls).toHaveCSS('position', 'fixed');
     await expect.poll(async () => (await customer.locator('.invitation-hero').boundingBox())?.y).toBe(0);
@@ -769,6 +771,25 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveValue(slug);
     await expect(customer.getByLabel('Alamat undangan (slug)')).not.toBeEditable();
     await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveAttribute('readonly', '');
+    await customer.getByRole('button', { name: 'Bagikan via WhatsApp' }).click();
+    const share = customer.getByRole('dialog', { name: 'Bagikan via WhatsApp' });
+    await expect(share).toBeVisible();
+    await expect(share.getByRole('button', { name: 'Lanjutkan ke WhatsApp' })).toBeDisabled();
+    await share.getByLabel('Nama tamu').fill('  ');
+    await expect(share.getByRole('button', { name: 'Lanjutkan ke WhatsApp' })).toBeDisabled();
+    await share.getByLabel('Nama tamu').fill('Kak Nara & keluarga');
+    const whatsapp = share.getByRole('link', { name: 'Lanjutkan ke WhatsApp' });
+    const shareUrl = new URL((await whatsapp.getAttribute('href')) ?? '');
+    expect(shareUrl.origin).toBe('https://wa.me');
+    const personalized = new URL(`/${slug}`, customer.url());
+    personalized.searchParams.set('to', 'Kak Nara & keluarga');
+    expect(shareUrl.searchParams.get('text')).toContain(personalized.toString());
+    expect(shareUrl.searchParams.get('text')).toContain('Rika & Dimas');
+    await expect(whatsapp).toHaveAttribute('target', '_blank');
+    await share.getByRole('button', { name: 'Batal' }).click();
+    await expect(share).toBeHidden();
+    await guest.goto(personalized.toString());
+    await expect(guest.getByText('Kak Nara & keluarga', { exact: true })).toBeVisible();
     await expect(customer.getByRole('button', { name: /Review|Publikasikan|Simpan/ })).toHaveCount(0);
 
     await admin.bringToFront();
@@ -856,6 +877,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest.getByRole('button', { name: /Kirim Ucapan|Kirim RSVP/ })).toHaveCount(0);
     expect((await guest.request.get(gallery ?? '')).status()).toBe(410);
     await customer.goto('/dashboard?panel=riwayat');
+    await expect(customer.getByRole('button', { name: 'Bagikan via WhatsApp' })).toHaveCount(0);
     const historyCard = customer.getByRole('listitem').filter({ hasText: 'Botanical' });
     await historyCard.getByRole('link', { name: 'Lihat Riwayat' }).click();
     await expect(customer).toHaveURL(/\/dashboard\/[a-f0-9-]{36}$/);
