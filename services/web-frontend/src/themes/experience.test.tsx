@@ -345,7 +345,9 @@ describe('cover photo selection for all themes', () => {
         ...props, slug: 'undangan-live', content: { ...values, media: values.media.slice(0, 2) },
       }));
       const hero = (html: string) => html.slice(0, html.indexOf('</header>'));
-      expect(hero(demo)).toContain('/demo-cover.webp');
+      expect(hero(demo)).toContain('src="/demo-cover.webp"');
+      expect(hero(explicit)).toContain('src="/api/media/undangan-live/' + bridePhoto + '"');
+      expect(hero(explicit)).not.toContain('background-image:');
       expect(hero(live)).toContain('/api/media/undangan-live/' + galleryPhoto);
       expect(hero(live)).not.toContain('/api/media/undangan-live/' + bridePhoto);
       expect(hero(live)).not.toContain('/api/media/undangan-live/' + video);

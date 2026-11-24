@@ -61,10 +61,11 @@ for (const theme of themes) {
     } else {
       expect(after).not.toContain('/storefront/');
     }
-    await expect(cover).toHaveCSS('background-image', /cover\.webp\?v=hd-hijab-101/);
-    await expect(cover).toHaveCSS('background-image',
+    await expect(cover).toHaveAttribute('src', /cover\.webp\?v=hd-hijab-101/);
+    await expect(cover).toHaveAttribute('src',
       new RegExp('demo-id-2026-' + theme + '-cover\\.webp'));
 
+    await expect.poll(() => cover.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await page.getByRole('button', { name: 'Buka Undangan' }).click();
     await expect(page.locator('.invitation-open-content')).toBeVisible();
 
