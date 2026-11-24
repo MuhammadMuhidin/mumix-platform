@@ -1,4 +1,5 @@
 import sanitizeHtml from 'sanitize-html';
+import { themeContent } from './content.schema';
 import type { Invitation, InvitationStatus, Prisma } from '@/generated/prisma/client';
 import { ApiError } from '@/shared/http';
 import type { createInvitationRedis, PublicInvitation } from '@/shared/redis';
@@ -43,7 +44,7 @@ function checkMutable<T extends { status: InvitationStatus; version: number }>(i
 }
 
 function requirePublishableContent(content: Prisma.JsonValue | Prisma.InputJsonObject) {
-  if (!content || typeof content !== 'object' || Array.isArray(content) || !Object.keys(content).length) {
+  if (!themeContent.safeParse(content).success) {
     throw new ApiError(400, 'INCOMPLETE_INVITATION', 'Invitation content is required for a live invitation');
   }
 }

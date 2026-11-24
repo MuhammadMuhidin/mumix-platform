@@ -52,7 +52,7 @@ export function MediaUpload({ orderId, orderVersion, assets, allowReplacement }:
     <section className="panel">
       <h2>Media</h2>
       <p>{photos}/10 foto · {videos}/1 video</p>
-      <p>JPG, PNG, atau WebP hingga 5 MiB per foto. MP4 hingga 50 MiB.</p>
+      <p>JPG, PNG, atau WebP hingga 5 MiB dan 24 megapiksel per foto. MP4 hingga 50 MiB, 3 menit, dan 4096 piksel per dimensi.</p>
       <form onSubmit={handleUpload} aria-busy={status.pending}>
         <fieldset disabled={status.pending}>
           <label>Berkas foto atau video<input name="file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4" required /></label>

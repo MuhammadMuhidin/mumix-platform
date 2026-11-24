@@ -36,5 +36,9 @@ export async function setSession(token: string, expiresIn: number) {
 }
 
 export async function clearSession() {
-  (await cookies()).delete(cookieName);
+  const jar = await cookies();
+  const token = sessionToken.safeParse(jar.get(cookieName)?.value);
+  // Do not report a successful logout until the backend has revoked the token.
+  if (token.success) await call('auth', '/auth/logout', z.null(), { token: token.data, method: 'POST' });
+  jar.delete(cookieName);
 }

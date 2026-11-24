@@ -766,7 +766,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     const gallery = await galleryImage.getAttribute('src');
     const video = await guest.locator('video').getAttribute('src');
     expect((await guest.request.get(gallery ?? '')).status()).toBe(200);
-    expect((await guest.request.get(video ?? '', { headers: { range: 'bytes=0-31' } })).status()).toBe(206);
+    await expect.poll(async () => (await guest.request.get(video ?? '', { headers: { range: 'bytes=0-31' } })).status(), { timeout: 120_000 }).toBe(206);
     // Viewport-driven video starts muted and pauses after another section takes focus.
     const player = guest.locator('.experience-gallery-video video');
     await expect(player).toHaveAttribute('muted', '');

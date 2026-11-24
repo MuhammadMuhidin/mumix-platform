@@ -12,6 +12,16 @@ x-postgres: &postgres
 
 x-node-service: &node-service
   init: true
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  pids_limit: 256
+  mem_limit: 768m
+  cpus: 1.5
+  logging:
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '3'
   restart: unless-stopped
   stop_grace_period: 30s
   networks: [internal]
@@ -31,7 +41,7 @@ services:
     <<: *node-service
     container_name: web-frontend
     build: ./services/web-frontend
-    networks: [internal, proxy]
+    networks: [internal, proxy, media-storage]
     environment:
       PORT: "3000"
       AUTH_SERVICE_URL: http://auth-service:4001
@@ -45,17 +55,23 @@ services:
   auth-service:
     <<: *node-service
     container_name: auth-service
+    networks: [internal, auth-data]
     build: ./services/auth-service
     environment:
       PORT: "4001"
-      DATABASE_URL: postgresql://${AUTH_DB_USER:?set AUTH_DB_USER}:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD}@auth-db:5432/${AUTH_DB_NAME:?set AUTH_DB_NAME}
+      TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
+      REDIS_URL: redis://:${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}@auth-redis:6379
+      DATABASE_URL: postgresql://auth_runtime:${AUTH_DB_RUNTIME_PASSWORD:?set AUTH_DB_RUNTIME_PASSWORD}@auth-db:5432/${AUTH_DB_NAME:?set AUTH_DB_NAME}
     depends_on:
       auth-db:
+        condition: service_healthy
+      auth-redis:
         condition: service_healthy
 
   auth-db:
     <<: *postgres
     container_name: auth-db
+    networks: [auth-data]
     environment:
       POSTGRES_USER: ${AUTH_DB_USER:?set AUTH_DB_USER}
       POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD}
@@ -66,11 +82,12 @@ services:
   order-service:
     <<: *node-service
     container_name: order-service
+    networks: [internal, order-data]
     build: ./services/order-service
     environment:
       PORT: "4002"
       ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
-      DATABASE_URL: postgresql://${ORDER_DB_USER:?set ORDER_DB_USER}:${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}@order-db:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
+      DATABASE_URL: postgresql://order_runtime:${ORDER_DB_RUNTIME_PASSWORD:?set ORDER_DB_RUNTIME_PASSWORD}@order-db:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
     depends_on:
       order-db:
         condition: service_healthy
@@ -78,6 +95,7 @@ services:
   order-db:
     <<: *postgres
     container_name: order-db
+    networks: [order-data]
     environment:
       POSTGRES_USER: ${ORDER_DB_USER:?set ORDER_DB_USER}
       POSTGRES_PASSWORD: ${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}
@@ -88,23 +106,27 @@ services:
   invitation-service:
     <<: *node-service
     container_name: invitation-service
+    networks: [internal, invitation-data]
     build: ./services/invitation-service
     environment:
       PORT: "4003"
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: redis://:${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}@invitation-redis:6379
       AUTH_SERVICE_URL: http://auth-service:4001
       ORDER_SERVICE_URL: http://order-service:4002
       ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       INVITATION_TRUST_PROXY: ${INVITATION_TRUST_PROXY:-}
-      DATABASE_URL: postgresql://${INVITATION_DB_USER:?set INVITATION_DB_USER}:${INVITATION_DB_PASSWORD:?set INVITATION_DB_PASSWORD}@invitation-db:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
+      DATABASE_URL: postgresql://invitation_runtime:${INVITATION_DB_RUNTIME_PASSWORD:?set INVITATION_DB_RUNTIME_PASSWORD}@invitation-db:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
     depends_on:
       invitation-db:
+        condition: service_healthy
+      invitation-redis:
         condition: service_healthy
 
   invitation-db:
     <<: *postgres
     container_name: invitation-db
+    networks: [invitation-data]
     environment:
       POSTGRES_USER: ${INVITATION_DB_USER:?set INVITATION_DB_USER}
       POSTGRES_PASSWORD: ${INVITATION_DB_PASSWORD:?set INVITATION_DB_PASSWORD}
@@ -115,15 +137,17 @@ services:
   media-service:
     <<: *node-service
     container_name: media-service
+    networks: [internal, media-data, media-storage]
     build: ./services/media-service
+    mem_limit: 1024m
     environment:
       <<: &media-env
-        DATABASE_URL: postgresql://${MEDIA_DB_USER:?set MEDIA_DB_USER}:${MEDIA_DB_PASSWORD:?set MEDIA_DB_PASSWORD}@media-db:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
-        REDIS_URL: redis://redis:6379
+        DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@media-db:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
+        REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis:6379
         MINIO_ENDPOINT: http://minio:9000
         MINIO_BUCKET: wedding-media
-        MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
-        MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+        MINIO_ACCESS_KEY: ${MINIO_APP_USER:?set MINIO_APP_USER}
+        MINIO_SECRET_KEY: ${MINIO_APP_PASSWORD:?set MINIO_APP_PASSWORD}
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       PORT: "4004"
       ORDER_SERVICE_URL: http://order-service:4002
@@ -138,8 +162,11 @@ services:
   media-worker:
     <<: *node-service
     container_name: media-worker
+    networks: [media-data, media-storage]
     build: ./services/media-service
     command: [node, dist/worker/server.js]
+    mem_limit: 1536m
+    cpus: 2
     environment:
       <<: *media-env
       PORT: "4005"
@@ -148,6 +175,7 @@ services:
   media-db:
     <<: *postgres
     container_name: media-db
+    networks: [media-data]
     environment:
       POSTGRES_USER: ${MEDIA_DB_USER:?set MEDIA_DB_USER}
       POSTGRES_PASSWORD: ${MEDIA_DB_PASSWORD:?set MEDIA_DB_PASSWORD}
@@ -158,14 +186,46 @@ services:
   redis:
     image: redis:7-alpine
     container_name: redis
-    command: [redis-server, --appendonly, "yes", --maxmemory-policy, noeviction]
+    environment:
+      REDIS_PASSWORD: ${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}
+    command: [sh, -ec, 'exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$REDIS_PASSWORD"']
     restart: unless-stopped
     stop_grace_period: 30s
-    networks: [internal]
+    networks: [media-data]
     volumes:
       - redis-data:/data
     healthcheck:
-      test: [CMD, redis-cli, -e, ping]
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -e ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  auth-redis:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}
+    command: [sh, -ec, 'exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$REDIS_PASSWORD"']
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks: [auth-data]
+    volumes:
+      - auth-redis-data:/data
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -e ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  invitation-redis:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}
+    command: [sh, -ec, 'exec redis-server --maxmemory 128mb --maxmemory-policy noeviction --requirepass "$REDIS_PASSWORD"']
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks: [invitation-data]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -e ping']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -176,7 +236,7 @@ services:
     command: [server, /data, --console-address, ":9001"]
     restart: unless-stopped
     stop_grace_period: 30s
-    networks: [internal]
+    networks: [media-storage]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
@@ -189,10 +249,38 @@ services:
       retries: 10
       start_period: 10s
 
+  minio-init:
+    image: quay.io/minio/mc:RELEASE.2025-08-13T08-35-41Z
+    profiles: [provision]
+    networks: [media-storage]
+    entrypoint: [/bin/sh, -ec]
+    command: ['mc alias set provision http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; mc mb --ignore-existing provision/wedding-media; mc anonymous set none provision/wedding-media; mc admin policy create provision wedding-media-runtime /policy.json; mc admin user add provision "$MINIO_APP_USER" "$MINIO_APP_PASSWORD" >/dev/null; mc admin policy attach provision wedding-media-runtime --user "$MINIO_APP_USER"']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      MINIO_APP_USER: ${MINIO_APP_USER:?set MINIO_APP_USER}
+      MINIO_APP_PASSWORD: ${MINIO_APP_PASSWORD:?set MINIO_APP_PASSWORD}
+    volumes:
+      - ./infra/minio/runtime-policy.json:/policy.json:ro
+
 networks:
   internal:
     name: wedding-internal
     driver: bridge
+    internal: true
+  auth-data:
+    name: wedding-auth-data
+    internal: true
+  order-data:
+    name: wedding-order-data
+    internal: true
+  invitation-data:
+    name: wedding-invitation-data
+    internal: true
+  media-data:
+    name: wedding-media-data
+    internal: true
+  media-storage:
     internal: true
   proxy:
     external: true
@@ -203,4 +291,5 @@ volumes:
   invitation-db-data:
   media-db-data:
   redis-data:
+  auth-redis-data:
   minio-data:

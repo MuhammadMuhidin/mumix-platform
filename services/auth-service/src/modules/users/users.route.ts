@@ -34,7 +34,9 @@ export function registerUsersRoutes(
 
   app.patch('/users/:id/activate', { onRequest: requireAdmin }, async (request) => {
     const { params, body } = parseRequest(deactivateRequest, request);
-    return { success: true, data: await users.activate(params.id, body.expectedVersion) };
+    const data = await users.activate(params.id, body.expectedVersion);
+    request.log.info({ userId: data.id }, 'Customer activated');
+    return { success: true, data };
   });
 
   app.post('/users', { onRequest: requireAdmin }, async (request, reply) => {
