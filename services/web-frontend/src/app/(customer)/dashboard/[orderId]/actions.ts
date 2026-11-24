@@ -76,15 +76,17 @@ export async function saveInvitation(orderId: string, _state: FormState, data: F
       return { error: issue?.message ?? 'Periksa kembali detail undangan.' };
     }
 
-    await call('invitation', path, invitation, {
+    const saved = await call('invitation', path, invitation, {
       ...session, method: 'PUT', body: { expectedVersion: expectedVersion.data, slug: address.data, content: content.data },
     });
     revalidatePath(editor);
     revalidatePath(`${editor}/review`);
+    // Saving stays on the current route; only review navigates away.
+    if (!review) return { success: 'Undangan tersimpan.', savedVersion: saved.version, previousVersion: expectedVersion.data };
   } catch (error) {
     return formError(error);
   }
-  redirect(review ? `${editor}/review` : `${editor}?tersimpan=1`);
+  redirect(`${editor}/review`);
 }
 
 export async function publishInvitation(orderId: string, reviewedVersion: number, reviewedMedia: string[], _state: FormState, _data: FormData): Promise<FormState> {

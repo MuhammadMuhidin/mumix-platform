@@ -734,8 +734,32 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await event.getByLabel('Alamat lokasi').fill('Jalan Melati 10');
     const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=Bogor';
     await event.getByLabel('Link Google Maps (opsional)').fill(mapsUrl);
-    await customer.getByRole('button', { name: 'Simpan', exact: true }).click();
-    await expect(customer.getByText('Undangan tersimpan.', { exact: true })).toBeVisible();
+    const saveButton = customer.getByRole('button', { name: 'Simpan', exact: true });
+    for (const width of [390, 1280]) {
+      await customer.setViewportSize({ width, height: 844 });
+      // Scroll to the save controls before submitting, not as a side effect of click.
+      await saveButton.scrollIntoViewIfNeeded();
+      const before = await customer.evaluate(() => window.scrollY);
+      expect(before).toBeGreaterThan(100);
+      await saveButton.click();
+      const toast = customer.locator('body > .mumix-save-toast');
+      await expect(toast).toContainText('Undangan tersimpan.');
+      await expect(customer).toHaveURL(editorUrl);
+      await expect(saveButton).toBeEnabled();
+      await expect.poll(async () => Math.abs(await customer.evaluate(() => window.scrollY) - before)).toBeLessThan(50);
+      const toastBox = await toast.boundingBox();
+      expect(toastBox).not.toBeNull();
+      expect(toastBox!.y).toBeGreaterThan(0);
+      expect(toastBox!.y + toastBox!.height).toBeLessThan(844);
+      expect(await toast.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        return !!top && element.contains(top);
+      })).toBe(true);
+      await toast.getByRole('button', { name: 'Tutup notifikasi' }).click();
+      await expect(toast).toHaveCount(0);
+    }
+    if (desktopViewport) await customer.setViewportSize(desktopViewport);
     await guest.goto(`/${slug}`);
     await expect(guest.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible();
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { InvitationSaveToast } from './invitation-save-toast';
 import { MediaUpload, type EditorAsset, type PhotoRole } from './media-upload';
 import type { FormAction } from './action-form';
 import { blankEvent, type ThemeContent } from '@/themes/contract';
@@ -33,7 +34,16 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
   const [state, submit, pending] = useActionState(action, {});
   const [uploading, setUploading] = useState(false);
   const [fields, setFields] = useState<Record<string, string>>(() => initialFields(current, initialSlug));
-  const [initialSnapshot] = useState(() => JSON.stringify(fields));
+  const [initialSnapshot, setInitialSnapshot] = useState(() => JSON.stringify(fields));
+  const [fieldVersion, setFieldVersion] = useState(version);
+  // Revalidation can deliver a new saved version without remounting the editor.
+  // Reconcile during render so the next submission never uses stale fields/version.
+  if (version !== fieldVersion) {
+    const next = initialFields(current, initialSlug);
+    setFieldVersion(version);
+    setFields(next);
+    setInitialSnapshot(JSON.stringify(next));
+  }
   const draftKey = `mumix-invitation-draft:${orderId}:${version}`;
   const leaveDialog = useRef<HTMLDialogElement>(null);
   const leaveUrl = useRef<string | undefined>(undefined);
@@ -64,6 +74,15 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
       // The navigation guard still protects changes when session storage is unavailable.
     }
   }, [dirty, draftKey, fields]);
+
+  useEffect(() => {
+    if (state.savedVersion === undefined || state.previousVersion === undefined) return;
+    try {
+      sessionStorage.removeItem(`mumix-invitation-draft:${orderId}:${state.previousVersion}`);
+    } catch {
+      // Saving still succeeded if browser storage is unavailable.
+    }
+  }, [orderId, state.savedVersion, state.previousVersion]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -190,6 +209,7 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
           <button type="submit" name="intent" value="review">Review</button>
         </div>
       </fieldset>
+      {state.success && state.savedVersion !== undefined && <InvitationSaveToast key={state.savedVersion} message={state.success} />}
       {state.error && <p className="error-text" role="alert">{state.error}</p>}
       {dirty && <p className="success-text" role="status">Perubahan tersimpan sementara di perangkat ini.</p>}
       <dialog ref={leaveDialog} className="mumix-dialog" aria-labelledby="leave-title">

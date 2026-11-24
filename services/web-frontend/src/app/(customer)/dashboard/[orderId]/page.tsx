@@ -48,8 +48,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   const activeThemeName = themes.find(item => item.id === order.themeId)?.name;
   const themeName = activeThemeName ?? (await loadThemePresentation(order.themeId)).theme.name;
   const content = draftContent.safeParse(invitation?.content);
-  const saveMessage = query.tersimpan === '1' ? 'Undangan tersimpan.'
-    : query.tersimpan === 'live' && status === 'LIVE' ? 'Undangan sudah LIVE.' : undefined;
+  const saveMessage = query.tersimpan === 'live' && status === 'LIVE' ? 'Undangan sudah LIVE.' : undefined;
 
   return (
     <DashboardLayout area="customer" current={archived ? '/dashboard?panel=riwayat' : '/dashboard'}>
@@ -85,7 +84,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
           {status === 'ASSIGNED' ? <div className="workspace-grid" data-reveal>
             <section className="panel mumix-order-editor-panel" id="detail-undangan" style={{ gridColumn: '1 / -1' }}>
               <h2>Detail Undangan</h2>
-              {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={invitation?.version ?? 0}
+              {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={orderId}
                 initialSlug={invitation?.slug ?? ''} current={content.data}
                   version={invitation?.version ?? 0} orderId={orderId} orderVersion={order.version}
                   assets={assets} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
