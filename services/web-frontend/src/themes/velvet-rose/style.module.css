@@ -37,7 +37,7 @@
 .theme :global(.experience-couple) article:nth-child(2) { transform:rotate(2deg); }
 .theme :global(.experience-couple) article:first-child { transform:rotate(-2deg); }
 .theme :global(.experience-couple) img {border:12px solid white;border-bottom-width:35px;box-shadow:0 8px 18px #34121b48;border-radius:0;}
-.theme :global(.experience-gallery) {grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5rem; }
+.theme :global(.experience-gallery) {gap:1.5rem; }
 .theme :global(.experience-gallery) figure {background:white;padding:.7rem .7rem 1.5rem;box-shadow:0 5px 15px #51233627;transform:rotate(-3deg);}
 .theme :global(.experience-gallery) figure:nth-child(2n) {transform:translateY(1.5rem) rotate(4deg);}
 .theme :global(.experience-gallery) img {border-radius:0;aspect-ratio:1;}
@@ -61,4 +61,13 @@
   object-fit: contain;
   background: #210b17;
   border-radius: .4rem;
+}
+
+@media (max-width: 48rem) {
+  .theme:global(.invitation) :global(.experience-gallery) { gap: clamp(.5rem, 2vw, 1rem); }
+  .theme:global(.invitation) :global(.experience-gallery > figure:not(.experience-gallery-video)) { padding: .35rem; transform: none; }
+}
+@media (max-width: 48rem) {
+  .theme :global(.experience-couple) article:nth-child(n) { transform: none; }
+  .theme :global(.experience-couple) img { border-width: 8px; border-bottom-width: 20px; }
 }
