@@ -10,6 +10,7 @@ for (const width of [390, 1280]) {
       await page.getByRole('button', { name: 'Buka Undangan' }).click();
       const photos = page.locator('.gallery-photo-trigger');
       await expect(photos.first()).toBeVisible();
+      await expect(photos.locator('svg, .gallery-photo-expand')).toHaveCount(0);
       const firstSrc = await photos.first().locator('img').getAttribute('src');
       await photos.first().click();
       const dialog = page.locator('dialog.gallery-lightbox');
