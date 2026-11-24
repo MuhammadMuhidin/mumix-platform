@@ -722,10 +722,10 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await customer.getByLabel('Nama mempelai laki-laki').fill('Dimas');
     await customer.getByLabel('Nama ayah mempelai perempuan').fill('Bapak Rika');
     await customer.getByLabel('Nama ibu mempelai perempuan').fill('Ibu Rika');
-    await customer.getByLabel('Anak ke-').first().fill('pertama');
+    await customer.getByLabel('Urutan anak').first().fill('pertama');
     await customer.getByLabel('Nama ayah mempelai laki-laki').fill('Bapak Dimas');
     await customer.getByLabel('Nama ibu mempelai laki-laki').fill('Ibu Dimas');
-    await customer.getByLabel('Anak ke-').last().fill('kedua');
+    await customer.getByLabel('Urutan anak').last().fill('kedua');
     const event = customer.getByRole('group', { name: 'Acara utama' });
     await event.getByLabel('Nama acara').fill('Akad');
     await event.getByLabel('Tanggal').fill('2027-04-10');
