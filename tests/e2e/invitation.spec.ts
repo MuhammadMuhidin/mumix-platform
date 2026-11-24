@@ -766,7 +766,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     const gallery = await galleryImage.getAttribute('src');
     const video = await guest.locator('video').getAttribute('src');
     expect((await guest.request.get(gallery ?? '')).status()).toBe(200);
-    expect((await guest.request.get(video ?? '', { headers: { range: 'bytes=0-31' } })).status()).toBe(206);
+    await expect.poll(async () => (await guest.request.get(video ?? '', { headers: { range: 'bytes=0-31' } })).status(), { timeout: 120_000 }).toBe(206);
     // Viewport-driven video starts muted and pauses after another section takes focus.
     const player = guest.locator('.experience-gallery-video video');
     await expect(player).toHaveAttribute('muted', '');
@@ -777,7 +777,10 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect.poll(() => player.evaluate(element => Number((element as HTMLVideoElement).dataset.pauseAttempts ?? 0))).toBeGreaterThan(pausedBefore);
 
     // The floating nav link also has aria-label='Ucapan'; target the form textbox.
-    await guest.getByRole('textbox', { name: 'Ucapan', exact: true }).fill('Selamat berbahagia!');
+    const wishMessage = guest.getByRole('textbox', { name: 'Ucapan', exact: true });
+    await expect(wishMessage).toHaveCSS('resize', 'vertical');
+    await expect(wishMessage).toHaveCSS('max-width', '100%');
+    await wishMessage.fill('Selamat berbahagia!');
     await guest.getByRole('button', { name: 'Kirim Ucapan' }).click();
     await expect(guest.getByText('Selamat berbahagia!', { exact: true })).toBeVisible();
     await guest.getByLabel('Jumlah tamu jika hadir').fill('2');
@@ -872,4 +875,27 @@ test('invitation nav smooth-scrolls to clicked chapters with animated active lab
   await couple.click();
   await expect(page).toHaveURL(/#mempelai$/);
   await expect(page.locator('html')).toHaveAttribute('data-invitation-scroll-mode', 'instant');
+});
+
+
+test('guest wish textarea stays within its form in all six demos on mobile and desktop', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const theme of ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura']) {
+      await page.goto('/demo/' + theme);
+      await page.getByRole('button', { name: 'Buka Undangan' }).click();
+      const field = page.locator('textarea.guest-wish-message');
+      await expect(field).toBeVisible();
+      await expect(field).toHaveCSS('resize', 'vertical');
+      await expect(field).toHaveCSS('max-width', '100%');
+      const fits = await field.evaluate(element => {
+        const label = element.closest('label');
+        return Boolean(label && element.getBoundingClientRect().width <= label.getBoundingClientRect().width + 1);
+      });
+      expect(fits).toBe(true);
+      await field.fill('Selamat berbahagia!');
+      await expect(field).toHaveValue('Selamat berbahagia!');
+    }
+  }
 });

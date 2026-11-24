@@ -27,6 +27,7 @@ Total target: 54 WebP, sembilan foto per tema, enam foto galeri yang berbeda dar
 Dari root repository:
 
 ```sh
+node scripts/demo-photo-review.mjs validate /path/to/new-webp-assets
 node scripts/demo-photo-review.mjs preview /path/to/new-webp-assets
 # Hanya setelah review visual dan kualitas seluruh foto:
 node scripts/demo-photo-review.mjs install /path/to/new-webp-assets --visually-reviewed
@@ -37,10 +38,6 @@ Preview menampilkan seluruh foto per tema. Periksa wajah, hijab, pakaian, pose, 
 
 Unit test memeriksa 54 aset unik dan pemetaan migrasi. Playwright memeriksa enam foto galeri per tema, dua profil, sampul, URL unik, dan kecocokan sampul Collections.
 
-## Status
+## Status penggantian aset HD
 
-PR #90 telah masuk main dengan 54 aset kandidat, termasuk gambar resolusi rendah. Branch ini menambahkan persyaratan HD pada skrip instalasi/review dan Playwright. Penggantian seluruh aset belum selesai. Jangan buka PR sebelum 54 foto baru lolos resolusi, review visual (hijab, konsistensi pasangan, peran, ketajaman dan pose unik), serta gate relevan. Validasi ukuran piksel tidak mendeteksi upscale atau membuktikan konsistensi wajah; review sumber dan visual tetap wajib.
-
-### Progres branch HD (belum siap merge)
-
-46 dari 54 slot kini berisi aset kandidat HD (16 sebelumnya dan 30 tambahan), termasuk keenam sampul dengan mempelai wanita berhijab. Delapan slot masih menggunakan aset lama: profil pria Nocturne, Velvet Rose, Puspa Jawa, Ivory Studio, serta profil wanita, profil pria, galeri 04 dan 06 Azura. Belum ada persetujuan akhir konsistensi wajah dan pose seluruh tema. Jangan buka PR atau merge sebelum delapan slot diganti, pemeriksaan visual menyeluruh selesai, dan gate verifikasi lulus.
+Seluruh 54 berkas demo lama telah diganti dengan 54 foto hasil generasi individual: 6 sampul, 12 profil, dan 36 galeri. Semua perempuan yang terlihat dalam lembar review memakai hijab; tiap berkas asli beresolusi HD dan tidak diambil dari kolase atau thumbnail yang diperbesar. Seluruh WebP berhasil didekode secara lokal, memiliki hash berbeda, dan memenuhi sisi panjang minimal 1536 px serta sisi pendek minimal 900 px. Lembar review menunjukkan variasi pose dan framing, meski beberapa pose, busana, dan wajah hasil AI masih serupa; konsistensi identitas wajah dan perbedaan pasangan antartema tidak dapat dijamin hanya dengan pemeriksaan hash atau ukuran. Catatan persetujuan review manual tidak dibuat otomatis. CI dan pemeriksaan tampilan pada stack deployment harus lulus sebelum merge. Tidak ada perubahan skema, URL media, atau konten LIVE.

@@ -38,6 +38,9 @@ export function createAuthUseCases(repo: AuthRepo, sessions: SessionStore) {
       if (!user) throw unauthorized;
       return user;
     },
+    async logout(sessionToken: string | undefined) {
+      if (sessionToken) await sessions.revoke(sessionToken);
+    },
     allowLogin: sessions.allowLogin,
   };
 }

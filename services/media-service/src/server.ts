@@ -19,4 +19,4 @@ app.addHook('onClose', async () => {
   await Promise.all([jobs.close(), prisma.$disconnect()]);
 });
 
-startServer(app, config.PORT, () => storage.ensureBucket());
+startServer(app, config.PORT, async () => { await storage.checkBucket(); });

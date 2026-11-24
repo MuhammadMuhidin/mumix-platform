@@ -13,6 +13,35 @@ const reservation = z.strictObject({
   }),
 });
 
+const activeUploads = new Set<string>();
+const maxConcurrentUploads = 4;
+
+async function boundedBody(request: Request, size: number) {
+  if (!request.body) throw new BackendError(422, 'UPLOAD_MISMATCH');
+  const reader = request.body.getReader();
+  const signal = AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]);
+  const cancel = () => { void reader.cancel().catch(() => undefined); };
+  signal.addEventListener('abort', cancel, { once: true });
+  if (signal.aborted) cancel();
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (offset + value.byteLength > size) throw new BackendError(422, 'UPLOAD_MISMATCH');
+      bytes.set(value, offset);
+      offset += value.byteLength;
+    }
+    if (signal.aborted || offset !== size) throw new BackendError(422, 'UPLOAD_MISMATCH');
+    return new Blob([bytes]);
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+}
+
 function uploadError(status: number, code: string, message: string) {
   return Response.json({ success: false, error: { code, message } }, { status });
 }
@@ -22,6 +51,7 @@ export async function POST(request: Request, context: RouteContext<'/api/orders/
   if (request.headers.get('sec-fetch-site') !== 'same-origin') {
     return uploadError(403, 'FORBIDDEN', 'Unggahan harus berasal dari halaman editor.');
   }
+  let release: (() => void) | undefined;
   try {
     const session = await readSession();
     if (!session || session.user.role !== 'CUSTOMER') {
@@ -37,14 +67,18 @@ export async function POST(request: Request, context: RouteContext<'/api/orders/
     const limit = (contentType === 'video/mp4' ? 50 : 5) * 1024 * 1024;
     if (sizeBytes > limit) throw new BackendError(413, 'MEDIA_TOO_LARGE');
 
-    const file = await request.blob();
-    if (file.size !== sizeBytes) throw new BackendError(422, 'UPLOAD_MISMATCH');
+    const userId = session.user.id;
+    if (activeUploads.has(userId) || activeUploads.size >= maxConcurrentUploads) throw new BackendError(429, 'RATE_LIMITED');
+    activeUploads.add(userId);
+    release = () => { activeUploads.delete(userId); };
     const base = `/orders/${orderId}/media`;
     const reserved = await call('media', `${base}/uploads`, reservation, {
       ...session, method: 'POST', body: { expectedVersion: version, contentType, sizeBytes, replacesId },
     });
     const assetPath = `${base}/${reserved.asset.id}`;
     try {
+      // Authorize and reserve quota before reading the request body.
+      const file = await boundedBody(request, sizeBytes);
       const response = await fetch(reserved.upload.url, {
         method: 'PUT', body: file, headers: reserved.upload.headers,
         redirect: 'error', signal: AbortSignal.timeout(30_000),
@@ -69,5 +103,7 @@ export async function POST(request: Request, context: RouteContext<'/api/orders/
     return error instanceof BackendError
       ? uploadError(error.status, error.code, message)
       : uploadError(503, 'SERVICE_UNAVAILABLE', message);
+  } finally {
+    release?.();
   }
 }

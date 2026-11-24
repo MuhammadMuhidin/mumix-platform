@@ -7,3 +7,6 @@ coverage/
 services/*/src/generated/prisma/
 .env*
 !.env.example
+
+security-sbom-*.json
+__pycache__/

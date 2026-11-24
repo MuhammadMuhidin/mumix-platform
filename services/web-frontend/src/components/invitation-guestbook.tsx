@@ -33,7 +33,7 @@ export function InvitationGuestbook({ guestName, wishes, wishAction, rsvpAction,
           <h2>{labels.guestWishHeading}</h2>
           <ActionForm action={wishAction} label={labels.guestWishButton}>
             <GuestFields name={guestName} labels={labels} />
-            <label>{labels.guestWishLabel}<textarea name="message" required maxLength={500} /></label>
+            <label className="guest-wish-field">{labels.guestWishLabel}<textarea className="guest-wish-message" name="message" required maxLength={500} /></label>
           </ActionForm>
         </section>
         <section className="panel">

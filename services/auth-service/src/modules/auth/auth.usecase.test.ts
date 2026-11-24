@@ -21,6 +21,7 @@ function setup() {
     create: vi.fn(async () => ({ sessionToken: 'token', expiresIn: 90 })),
     find: vi.fn(async () => ({ userId, version: 2 })),
     allowLogin: vi.fn(async () => true),
+    revoke: vi.fn(async () => undefined),
   };
   return { auth: createAuthUseCases(repo, sessions), repo, sessions, user };
 }
@@ -43,6 +44,14 @@ describe('auth use cases', () => {
     await expect(auth.login(email, password, 'bot')).rejects.toMatchObject({ statusCode: 401 });
     expect(repo.findCredentials).not.toHaveBeenCalled();
     expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('revokes the exact session on logout', async () => {
+    const { auth, sessions } = setup();
+    await auth.logout('token');
+    expect(sessions.revoke).toHaveBeenCalledWith('token');
+    await auth.logout(undefined);
+    expect(sessions.revoke).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a Redis session whose account version is no longer active', async () => {

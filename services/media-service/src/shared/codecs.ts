@@ -11,12 +11,15 @@ const run = promisify(execFile);
 const photoFormats = new Map([
   ['image/jpeg', 'jpeg'], ['image/png', 'png'], ['image/webp', 'webp'],
 ]);
+const maxPhotoPixels = 24_000_000;
+const maxVideoSeconds = 180;
+const maxVideoDimension = 4096;
 const probeSchema = z.object({
   streams: z.array(z.object({
     codec_type: z.string(), width: z.int().positive().optional(), height: z.int().positive().optional(),
     disposition: z.object({ attached_pic: z.number() }).optional(),
   })),
-  format: z.object({ tags: z.object({ major_brand: z.string() }) }),
+  format: z.object({ duration: z.coerce.number().positive().max(maxVideoSeconds), tags: z.object({ major_brand: z.string() }) }),
 });
 const mp4Brand = /^(?:isom|iso[2-9]|mp4[12]|avc[13]|M4V |MSNV|dash|cmf[cs]|hvc1|hev1|av01|F4V )$/;
 const videoInput = ['-protocol_whitelist', 'file', '-f', 'mov', '-enable_drefs', '0'];
@@ -38,17 +41,20 @@ export async function validateUpload(bytes: Buffer, contentType: string) {
       await withVideoFile(bytes, async (input) => {
         const { stdout } = await run('ffprobe', [
           '-v', 'error', ...videoInput, '-show_entries',
-          'format_tags=major_brand:stream=codec_type,width,height:stream_disposition=attached_pic',
+          'format=duration:format_tags=major_brand:stream=codec_type,width,height:stream_disposition=attached_pic',
           '-of', 'json', input,
         ], { timeout: 5000 });
         const video = probeSchema.parse(JSON.parse(stdout));
+        if (video.streams.some((stream) => (stream.width ?? 0) > maxVideoDimension || (stream.height ?? 0) > maxVideoDimension)) {
+          throw new Error('Video dimensions exceed limit');
+        }
         if (!mp4Brand.test(video.format.tags.major_brand) || !video.streams.some((stream) =>
           stream.codec_type === 'video' && stream.width && stream.height && !stream.disposition?.attached_pic)) {
           throw new Error('Invalid MP4 video');
         }
       });
     } else {
-      const image = sharp(bytes, { failOn: 'warning' });
+      const image = sharp(bytes, { failOn: 'warning', limitInputPixels: maxPhotoPixels });
       if ((await image.metadata()).format !== photoFormats.get(contentType)) throw new Error('Invalid photo type');
       await image.stats();
     }
@@ -58,7 +64,7 @@ export async function validateUpload(bytes: Buffer, contentType: string) {
 }
 
 export async function renderPhoto(bytes: Buffer) {
-  const image = sharp(bytes).rotate();
+  const image = sharp(bytes, { limitInputPixels: maxPhotoPixels }).rotate();
   const webp = await image.clone().resize(1920, 1920, { fit: 'inside', withoutEnlargement: true })
     .webp({ quality: 82 }).toBuffer();
 

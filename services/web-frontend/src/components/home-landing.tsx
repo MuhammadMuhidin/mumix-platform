@@ -87,10 +87,7 @@ export function HomeLanding({
           {featuredPreviews.length > 0 && (
             <Link className="mumix-hero-floating-link" href={`/demo/${featuredPreviews[0].id}`}
               aria-label={`Coba demo ${featuredPreviews[0].name}`}>
-              <span className="mumix-hero-floating-thumb">
-                <Image src={featuredPreviews[0].image} width={90} height={90} sizes="90px"
-                  alt="" loading="lazy" />
-              </span>
+              <span className={`mumix-hero-floating-thumb mumix-art--${featuredPreviews[0].id}`} aria-hidden="true" />
               <span className="mumix-hero-floating-copy"><small>Coba tema</small><strong>{featuredPreviews[0].name}</strong></span>
               <span aria-hidden="true">↗</span>
             </Link>
@@ -110,7 +107,7 @@ export function HomeLanding({
           <div className="mumix-feature-gallery" aria-label="Pratinjau tema unggulan">
             {featuredPreviews.map(theme => (
               <Link key={theme.id} href={`/demo/${theme.id}`}
-                className={`mumix-feature-preview mumix-feature-preview--${theme.variant}`}
+                className={`mumix-feature-preview mumix-feature-preview--${theme.variant} mumix-art--${theme.id}`}
                 aria-label={`Lihat demo ${theme.name}, ${rupiah.format(theme.price)}`}>
                 <span className="mumix-feature-preview-content">
                   <strong>{theme.name}</strong>

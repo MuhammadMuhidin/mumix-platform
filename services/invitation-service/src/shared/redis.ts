@@ -72,7 +72,7 @@ export function createInvitationRedis(redis: RedisCommands) {
         );
         return result === 1;
       } catch {
-        return true;
+        return false;
       }
     },
   };

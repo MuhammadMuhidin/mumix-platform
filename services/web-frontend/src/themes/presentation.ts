@@ -27,6 +27,7 @@ export const themeLabels = z.strictObject({
   timezone: z.string().max(1500),
   galleryEyebrow: z.string().max(1500),
   galleryHeading: z.string().max(1500),
+  galleryClose: z.string().min(1).max(1500),
   galleryItem: z.string().max(1500),
   photoAlt: z.string().max(1500),
   videoAlt: z.string().max(1500),

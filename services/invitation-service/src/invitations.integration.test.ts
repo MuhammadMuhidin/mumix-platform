@@ -21,7 +21,12 @@ const anotherOrderId = '00000000-0000-4000-8000-000000000005';
 const orderPath = `/orders/${orderId}/invitation`;
 const expirePath = `/admin/invitations/${orderId}/expire`;
 const slug = 'ani-dan-budi';
-const content = { couple: ['Ani', 'Budi'], events: [{ title: 'Resepsi' }] };
+const content = {
+  bride: 'Ani', groom: 'Budi',
+  family: { brideFather: 'A', brideMother: 'B', groomFather: 'C', groomMother: 'D', brideChildOrder: '', groomChildOrder: '' },
+  events: [{ title: 'Resepsi', date: '2027-01-01', time: '10:00', venue: 'Gedung', address: 'Bogor' }],
+  story: '', gift: { bank: '', account: '', holder: '' }, media: [],
+};
 
 function assignment(id = orderId) {
   return {
@@ -167,7 +172,8 @@ describe('invitation lifecycle', () => {
   });
 
   it('requires content, publishes with the order version, and shares one cache across personalized URLs', async () => {
-    expect((await save(0, slug, orderId, {})).statusCode).toBe(201);
+    expect((await save(0, slug, orderId, { ...content, unexpected: true })).statusCode).toBe(400);
+    expect((await save(0, slug, orderId, { ...content, bride: '' })).statusCode).toBe(201);
     expect((await publish()).statusCode).toBe(400);
     expect((await save(1)).statusCode).toBe(200);
     expect((await publish(1)).statusCode).toBe(409);
@@ -185,9 +191,9 @@ describe('invitation lifecycle', () => {
     expect(mockRedis.set.mock.calls.map(([key]) => key)).toEqual([`inv:${slug}`]);
     expect((await save(3, 'new-slug')).json()).toMatchObject({ error: { code: 'SLUG_LOCKED' } });
     expect((await save(3, slug, orderId, {})).statusCode).toBe(400);
-    expect((await save(3, slug, orderId, { title: 'Updated' })).statusCode).toBe(200);
+    expect((await save(3, slug, orderId, { ...content, story: 'Updated' })).statusCode).toBe(200);
     expect(mockRedis.del).toHaveBeenCalledWith(`inv:${slug}`);
-    expect((await app.inject(url)).json()).toMatchObject({ data: { content: { title: 'Updated' }, version: 4 } });
+    expect((await app.inject(url)).json()).toMatchObject({ data: { content: { story: 'Updated' }, version: 4 } });
   });
 
   it('locks public and customer mutations after expiration even when Redis is stale', async () => {
@@ -265,14 +271,14 @@ describe('guest submissions', () => {
     expect((await app.inject({ url: `${orderPath}/responses`, headers: otherHeaders })).statusCode).toBe(404);
   });
 
-  it('rate limits by endpoint and falls back when Redis is unavailable', async () => {
+  it('fails closed for guest writes but keeps public reads available', async () => {
     await makeLive();
     mockRedis.eval.mockResolvedValueOnce(0);
     expect((await wish()).statusCode).toBe(429);
     expect(mockRedis.eval).toHaveBeenCalledWith(expect.any(String), 1, `limit:inv:wish:${slug}:127.0.0.1`,
       60_000, 5, expect.any(String));
     mockRedis.eval.mockRejectedValueOnce(new Error('Redis offline'));
-    expect((await wish()).statusCode).toBe(201);
+    expect((await wish()).statusCode).toBe(429);
     mockRedis.get.mockRejectedValueOnce(new Error('Redis offline'));
     expect((await app.inject(`/${slug}`)).statusCode).toBe(200);
   });

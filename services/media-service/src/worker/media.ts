@@ -4,6 +4,7 @@ import { Redis } from 'ioredis';
 import { createMediaCleanup, type createMediaRepo, mediaKeys } from '@/modules/media';
 import { renderPhoto, renderVideo } from '@/shared/codecs';
 import { jobPayload, mediaQueue } from '@/shared/jobs';
+import { redisErrorCode } from '@/shared/redis-error';
 import type { ObjectStore } from '@/shared/storage';
 
 type MediaRepo = ReturnType<typeof createMediaRepo>;
@@ -74,7 +75,7 @@ export function createMediaWorker(
   }, { connection: redis, concurrency: 2 });
 
   function logError(error: Error) {
-    logger.error({ errorName: error.name }, 'Media worker error');
+    logger.error({ errorName: error.name, errorCode: redisErrorCode(error) }, 'Media worker error');
   }
   redis.on('error', logError);
   worker.on('error', logError);

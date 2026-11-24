@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ApiError, emptyObject, parseRequest } from '@/shared/http';
 import type { createAuthClient } from '@/shared/service-client';
 import type { createInvitationsUseCases } from './invitations.usecase';
+import { draftContent } from './content.schema';
 
 const version = z.int().min(1).max(2_147_483_647);
 const orderParams = z.strictObject({ orderId: z.uuid() });
@@ -18,7 +19,7 @@ const save = readOrder.extend({
   body: z.strictObject({
     expectedVersion: z.int().min(0).max(2_147_483_647),
     slug: z.string().max(256),
-    content: z.record(z.string(), z.json()),
+    content: draftContent,
   }),
 });
 const transition = readOrder.extend({ body: z.strictObject({ expectedVersion: version }) });

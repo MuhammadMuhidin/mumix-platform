@@ -11,7 +11,7 @@ import './decorations.css';
 import './motion.css';
 import './micro-interactions.css';
 import './ambient-scene.css';
-import './cake-art.css';
+import './rose-art.css';
 import './story.css';
 import { VelvetAtmosphere } from './ambient-scene';
 import { ThemeMotion } from '../theme-motion';

@@ -8,6 +8,9 @@ on:
       - 'infra/**'
       - 'docker-compose.yml'
       - 'tests/e2e/**'
+      - '.github/workflows/**'
+      - '.env.example'
+      - 'Makefile'
   push:
     branches: [main]
     paths:
@@ -15,6 +18,9 @@ on:
       - 'infra/**'
       - 'docker-compose.yml'
       - 'tests/e2e/**'
+      - '.github/workflows/**'
+      - '.env.example'
+      - 'Makefile'
   workflow_dispatch:
 
 permissions:
@@ -69,6 +75,13 @@ jobs:
         run: bash -n infra/deploy/vps.sh
       - name: Validate Docker Compose configuration
         run: docker compose --env-file .env.example config --quiet
+      - name: Validate security deployment scripts
+        run: |
+          bash -n infra/deploy/database-access.sh
+          sh -n infra/minio/provision.sh
+          sh -n infra/redis/runtime.sh
+          bash -n infra/security/scan.sh
+          python3 -m py_compile infra/deploy/prepare-secrets.py
 
   e2e:
     name: Full stack - migrations and Playwright
@@ -136,6 +149,8 @@ jobs:
         run: |
           set -euo pipefail
           docker compose --parallel 2 build
+          docker compose --profile provision build minio-init
+          docker compose --profile provision run --rm --no-deps --pull never -T --entrypoint mc minio-init --version
           # Preserve tagged application images but reclaim the much larger
           # unreferenced production build cache on the disk-limited runner.
           docker builder prune --all --force
@@ -175,20 +190,22 @@ jobs:
           df -h /
           docker system df
       - name: Start databases, Redis and MinIO
-        run: docker compose up -d --wait --no-build auth-db order-db invitation-db media-db redis minio
+        run: docker compose up -d --wait --no-build auth-db order-db invitation-db media-db auth-redis invitation-redis redis minio
+      - name: Verify Redis authentication boundaries
+        run: |
+          for service in redis auth-redis invitation-redis; do
+            docker compose exec -T "$service" sh /usr/local/bin/wedding-redis.sh health
+          done
       - name: Apply independent PostgreSQL migrations in parallel
         shell: bash
         run: |
           set -euo pipefail
           services=(auth order invitation media)
           pids=()
-          compose_json="$(docker compose config --format json)"
           for service in "${services[@]}"; do
-            database_url="$(printf '%s' "$compose_json" | python3 -c \
-              'import json,sys; print(json.load(sys.stdin)["services"][sys.argv[1]]["environment"]["DATABASE_URL"])' \
-              "$service-service")"
+            database_url="$(bash infra/deploy/database-access.sh migration-url "$service")"
             (
-              docker run --rm --network wedding-internal \
+              docker run --rm --network "wedding-$service-data" \
                 -e DATABASE_URL="$database_url" "wedding-ci-migrate-$service" \
                 > "$RUNNER_TEMP/migration-run-$service.log" 2>&1
             ) &
@@ -208,6 +225,12 @@ jobs:
             fi
           done
           if (( failed != 0 )); then exit 1; fi
+      - name: Provision least-privilege runtime credentials
+        run: |
+          for service in auth order invitation media; do
+            bash infra/deploy/database-access.sh provision "$service"
+          done
+          docker compose --profile provision run --rm --no-deps --pull never -T minio-init
       - name: Seed isolated CI admin
         run: |
           docker compose run --rm --no-deps -T \

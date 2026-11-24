@@ -8,6 +8,7 @@ import { createLogger } from '@/shared/logger';
 
 interface AppDependencies {
   checkReadiness: () => Promise<void>;
+  trustProxy?: boolean;
   auth: ReturnType<typeof createAuthUseCases>;
   users: ReturnType<typeof createUsersUseCases>;
 }
@@ -33,9 +34,11 @@ function handleError(error: unknown, request: FastifyRequest, reply: FastifyRepl
   });
 }
 
-export function createApp({ checkReadiness, auth, users }: AppDependencies, logger = true) {
+export function createApp({ checkReadiness, auth, users, trustProxy }: AppDependencies, logger = true) {
   const options: FastifyServerOptions = {
     ...(logger ? { loggerInstance: createLogger() } : { logger: false }),
+    // Trust only the immediate BFF hop, never the entire forwarded chain.
+    trustProxy: trustProxy ? (address: string, hop: number) => address.length > 0 && hop === 0 : false,
     requestIdHeader: 'x-request-id',
     genReqId: () => randomUUID(),
     frameworkErrors(error, request, reply) {

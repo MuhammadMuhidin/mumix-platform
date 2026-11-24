@@ -114,6 +114,10 @@ async function main() {
     await mkdir(dirname(manifest), { recursive: true });
     await writeFile(manifest, JSON.stringify(reviewRecord(photos), null, 2) + '\n');
     console.log('54 aset DEMO terpasang. Periksa git diff dan jalankan pengujian.');
+  } else if (command === 'validate') {
+    if (flag) throw new Error('Penggunaan: validate [direktori]');
+    await load(input ? resolve(input) : target, true);
+    console.log('54 WebP unik memenuhi dimensi HD minimum.');
   } else if (command === 'check') {
     if (input) throw new Error('Penggunaan: check');
     const photos = await load(target, true);
@@ -123,7 +127,7 @@ async function main() {
     }
     console.log('54 hash aset cocok dengan catatan review manual.');
   } else {
-    throw new Error('Perintah: preview [direktori], install <direktori> --visually-reviewed, check');
+    throw new Error('Perintah: preview [direktori], validate [direktori], install <direktori> --visually-reviewed, check');
   }
 }
 main().catch(error => {
