@@ -12,6 +12,7 @@ import './motion.css';
 import './micro-interactions.css';
 import './ambient-scene.css';
 import './story.css';
+import './garden-editorial.css';
 import { BotanicalAtmosphere } from './ambient-scene';
 import { ThemeMotion } from '../theme-motion';
 
