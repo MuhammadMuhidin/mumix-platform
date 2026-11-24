@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Sourced by vps.sh; immutable source-tree tags prevent stale images after failed updates.
+# CI uses the default :local tags and continues to build the full stack.
+prepare_build_tags() {
+  local context key
+  if [[ -n $(git status --porcelain --untracked-files=normal -- services infra/minio infra/deploy/migrate.Dockerfile) ]]; then
+    echo 'Commit or remove untracked/modified build-context files before deploying.' >&2
+    return 1
+  fi
+  for key in FRONTEND AUTH BACKEND MEDIA MINIO; do
+    case "$key" in
+      FRONTEND) context=services/web-frontend ;;
+      AUTH) context=services/auth-service ;;
+      BACKEND)
+        export WEDDING_BACKEND_IMAGE_TAG="$(git rev-parse HEAD:services/backend HEAD:services/order-service HEAD:services/invitation-service | git hash-object --stdin)"
+        continue ;;
+      MEDIA) context=services/media-service ;;
+      MINIO) context=infra/minio ;;
+    esac
+    export "WEDDING_${key}_IMAGE_TAG=$(git rev-parse "HEAD:$context")"
+  done
+}
+
+migration_image() {
+  local service=$1 fingerprint
+  fingerprint=$(git rev-parse HEAD:infra/deploy/migrate.Dockerfile \
+    "HEAD:services/$service-service/package.json" \
+    "HEAD:services/$service-service/pnpm-lock.yaml" \
+    "HEAD:services/$service-service/prisma.config.ts" \
+    "HEAD:services/$service-service/prisma" | git hash-object --stdin)
+  printf 'wedding-migrate-%s:%s\n' "$service" "$fingerprint"
+}
+
+build_release_images() {
+  local service image migration
+  local -a targets=()
+  # Read only service names and image references from Compose; never print its resolved secrets.
+  local images
+  images=$(docker compose --profile provision config --format json | python3 -c '
+import json, sys
+services = json.load(sys.stdin)["services"]
+for name in ("frontend", "core", "backend", "media", "minio", "minio-init"):
+    print(name, services[name]["image"])
+')
+  while read -r service image; do
+    if [[ ${FORCE_BUILD:-0} == 1 ]] || ! docker image inspect "$image" >/dev/null 2>&1; then
+      targets+=("$service")
+    fi
+  done <<< "$images"
+
+  if (( ${#targets[@]} )); then
+    printf 'Building changed or missing images: %s\n' "${targets[*]}"
+    docker compose --profile provision build --parallel "${targets[@]}"
+  else
+    echo 'All runtime and provisioning images already exist for this source revision.'
+  fi
+
+  for service in auth order invitation media; do
+    migration=$(migration_image "$service")
+    if [[ ${FORCE_BUILD:-0} == 1 ]] || ! docker image inspect "$migration" >/dev/null 2>&1; then
+      docker build -f infra/deploy/migrate.Dockerfile -t "$migration" "services/$service-service"
+    fi
+  done
+}

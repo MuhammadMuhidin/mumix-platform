@@ -8,7 +8,7 @@ path = Path(".env")
 source = path.read_text()
 example = dict(line.split("=", 1) for line in Path(".env.example").read_text().splitlines() if re.match(r"^[A-Z_]+=", line))
 keys = [key for key in example if key.endswith("_REDIS_PASSWORD") or key.endswith("_DB_RUNTIME_PASSWORD")]
-keys.append("MINIO_APP_PASSWORD")
+keys.extend(["MINIO_APP_PASSWORD", "POSTGRES_PASSWORD"])
 for key in keys:
     pattern = re.compile(r"^" + key + r"=(.*)$", re.MULTILINE)
     match = pattern.search(source)

@@ -37,133 +37,190 @@ x-node-service: &node-service
     start_period: 10s
 
 services:
-  web-frontend:
+  frontend:
     <<: *node-service
-    container_name: web-frontend
+    container_name: frontend
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-frontend:${WEDDING_FRONTEND_IMAGE_TAG:-local}
     build: ./services/web-frontend
-    networks: [internal, proxy, media-storage]
+    networks:
+      internal: {}
+      proxy:
+        aliases: [web-frontend]
+      media-storage: {}
     environment:
       PORT: "3000"
-      AUTH_SERVICE_URL: http://auth-service:4001
-      ORDER_SERVICE_URL: http://order-service:4002
-      INVITATION_SERVICE_URL: http://invitation-service:4003
-      MEDIA_SERVICE_URL: http://media-service:4004
+      AUTH_SERVICE_URL: http://core:4001
+      ORDER_SERVICE_URL: http://backend:4002
+      INVITATION_SERVICE_URL: http://backend:4003
+      MEDIA_SERVICE_URL: http://media:4004
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       ADMIN_WA: ${ADMIN_WA:-}
       TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
 
-  auth-service:
+  core:
     <<: *node-service
-    container_name: auth-service
-    networks: [internal, auth-data]
+    container_name: core
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-core:${WEDDING_AUTH_IMAGE_TAG:-local}
     build: ./services/auth-service
+    networks:
+      internal:
+        aliases: [auth-service]
+      database: {}
+      app-cache: {}
     environment:
       PORT: "4001"
       TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
-      REDIS_URL: redis://:${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}@auth-redis:6379
-      DATABASE_URL: postgresql://auth_runtime:${AUTH_DB_RUNTIME_PASSWORD:?set AUTH_DB_RUNTIME_PASSWORD}@auth-db:5432/${AUTH_DB_NAME:?set AUTH_DB_NAME}
+      REDIS_URL: redis://auth:${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}@redis-app:6379
+      DATABASE_URL: postgresql://auth_runtime:${AUTH_DB_RUNTIME_PASSWORD:?set AUTH_DB_RUNTIME_PASSWORD}@postgres:5432/${AUTH_DB_NAME:?set AUTH_DB_NAME}
     depends_on:
-      auth-db:
-        condition: service_healthy
-      auth-redis:
-        condition: service_healthy
+      postgres: {condition: service_healthy}
+      redis-app: {condition: service_healthy}
 
-  auth-db:
-    <<: *postgres
-    container_name: auth-db
-    networks: [auth-data]
-    environment:
-      POSTGRES_USER: ${AUTH_DB_USER:?set AUTH_DB_USER}
-      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD}
-      POSTGRES_DB: ${AUTH_DB_NAME:?set AUTH_DB_NAME}
-    volumes:
-      - auth-db-data:/var/lib/postgresql/data
-
-  order-service:
+  backend:
     <<: *node-service
-    container_name: order-service
-    networks: [internal, order-data]
-    build: ./services/order-service
+    container_name: backend
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-backend:${WEDDING_BACKEND_IMAGE_TAG:-local}
+    build:
+      context: ./services
+      dockerfile: backend/Dockerfile
+    mem_limit: 1536m
+    cpus: 3
+    networks:
+      internal:
+        aliases: [order-service, invitation-service]
+      database: {}
+      app-cache: {}
     environment:
-      PORT: "4002"
-      ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
-      DATABASE_URL: postgresql://order_runtime:${ORDER_DB_RUNTIME_PASSWORD:?set ORDER_DB_RUNTIME_PASSWORD}@order-db:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
-    depends_on:
-      order-db:
-        condition: service_healthy
-
-  order-db:
-    <<: *postgres
-    container_name: order-db
-    networks: [order-data]
-    environment:
-      POSTGRES_USER: ${ORDER_DB_USER:?set ORDER_DB_USER}
-      POSTGRES_PASSWORD: ${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}
-      POSTGRES_DB: ${ORDER_DB_NAME:?set ORDER_DB_NAME}
-    volumes:
-      - order-db-data:/var/lib/postgresql/data
-
-  invitation-service:
-    <<: *node-service
-    container_name: invitation-service
-    networks: [internal, invitation-data]
-    build: ./services/invitation-service
-    environment:
-      PORT: "4003"
-      REDIS_URL: redis://:${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}@invitation-redis:6379
-      AUTH_SERVICE_URL: http://auth-service:4001
-      ORDER_SERVICE_URL: http://order-service:4002
+      ORDER_DATABASE_URL: postgresql://order_runtime:${ORDER_DB_RUNTIME_PASSWORD:?set ORDER_DB_RUNTIME_PASSWORD}@postgres:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
+      INVITATION_DATABASE_URL: postgresql://invitation_runtime:${INVITATION_DB_RUNTIME_PASSWORD:?set INVITATION_DB_RUNTIME_PASSWORD}@postgres:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
+      REDIS_URL: redis://invitation:${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}@redis-app:6379
+      AUTH_SERVICE_URL: http://core:4001
+      ORDER_SERVICE_URL: http://127.0.0.1:4002
       ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       INVITATION_TRUST_PROXY: ${INVITATION_TRUST_PROXY:-}
-      DATABASE_URL: postgresql://invitation_runtime:${INVITATION_DB_RUNTIME_PASSWORD:?set INVITATION_DB_RUNTIME_PASSWORD}@invitation-db:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
+    healthcheck:
+      test: [CMD, node, -e, "Promise.all([4002,4003].map(p=>fetch('http://127.0.0.1:'+p+'/health'))).then(rs=>{if(rs.some(r=>!r.ok))process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     depends_on:
-      invitation-db:
-        condition: service_healthy
-      invitation-redis:
-        condition: service_healthy
+      postgres: {condition: service_healthy}
+      redis-app: {condition: service_healthy}
 
-  invitation-db:
-    <<: *postgres
-    container_name: invitation-db
-    networks: [invitation-data]
-    environment:
-      POSTGRES_USER: ${INVITATION_DB_USER:?set INVITATION_DB_USER}
-      POSTGRES_PASSWORD: ${INVITATION_DB_PASSWORD:?set INVITATION_DB_PASSWORD}
-      POSTGRES_DB: ${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
-    volumes:
-      - invitation-db-data:/var/lib/postgresql/data
-
-  media-service:
+  media:
     <<: *node-service
-    container_name: media-service
-    networks: [internal, media-data, media-storage]
+    container_name: media
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-media:${WEDDING_MEDIA_IMAGE_TAG:-local}
     build: ./services/media-service
+    networks:
+      internal:
+        aliases: [media-service]
+      database: {}
+      queue: {}
+      media-storage: {}
     mem_limit: 1024m
     environment:
       <<: &media-env
-        DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@media-db:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
-        REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis:6379
+        DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@postgres:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
+        REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis-queue:6379
         MINIO_ENDPOINT: http://minio:9000
         MINIO_BUCKET: wedding-media
         MINIO_ACCESS_KEY: ${MINIO_APP_USER:?set MINIO_APP_USER}
         MINIO_SECRET_KEY: ${MINIO_APP_PASSWORD:?set MINIO_APP_PASSWORD}
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       PORT: "4004"
-      ORDER_SERVICE_URL: http://order-service:4002
+      ORDER_SERVICE_URL: http://backend:4002
+      INVITATION_SERVICE_URL: http://backend:4003
     depends_on: &media-dependencies
-      media-db:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      minio:
+      postgres: {condition: service_healthy}
+      redis-queue: {condition: service_healthy}
+      minio: {condition: service_healthy}
+
+  worker:
+    <<: *node-service
+    container_name: worker
+    networks: [database, queue, media-storage]
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-media:${WEDDING_MEDIA_IMAGE_TAG:-local}
+    pull_policy: never
+    command: [node, dist/worker/server.js]
+    mem_limit: 1536m
+    cpus: 2
+    environment:
+      <<: *media-env
+      PORT: "4005"
+    depends_on: *media-dependencies
+
+  postgres:
+    <<: *postgres
+    container_name: postgres
+    networks: [database]
+    environment:
+      POSTGRES_USER: wedding_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      AUTH_DB_USER: ${AUTH_DB_USER:?set AUTH_DB_USER}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD}
+      AUTH_DB_NAME: ${AUTH_DB_NAME:?set AUTH_DB_NAME}
+      ORDER_DB_USER: ${ORDER_DB_USER:?set ORDER_DB_USER}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}
+      ORDER_DB_NAME: ${ORDER_DB_NAME:?set ORDER_DB_NAME}
+      INVITATION_DB_USER: ${INVITATION_DB_USER:?set INVITATION_DB_USER}
+      INVITATION_DB_PASSWORD: ${INVITATION_DB_PASSWORD:?set INVITATION_DB_PASSWORD}
+      INVITATION_DB_NAME: ${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
+      MEDIA_DB_USER: ${MEDIA_DB_USER:?set MEDIA_DB_USER}
+      MEDIA_DB_PASSWORD: ${MEDIA_DB_PASSWORD:?set MEDIA_DB_PASSWORD}
+      MEDIA_DB_NAME: ${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  redis-app:
+    image: redis:7-alpine
+    container_name: redis-app
+    environment:
+      AUTH_REDIS_PASSWORD: ${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}
+      INVITATION_REDIS_PASSWORD: ${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}
+    command: [sh, /usr/local/bin/wedding-redis.sh, app]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks: [app-cache]
+    volumes:
+      - auth-redis-data:/data
+      - ./infra/redis/runtime.sh:/usr/local/bin/wedding-redis.sh:ro
+    healthcheck:
+      test: [CMD, sh, /usr/local/bin/wedding-redis.sh, app-health]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis-queue:
+    image: redis:7-alpine
+    container_name: redis-queue
+    environment:
+      REDIS_PASSWORD: ${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}
+    command: [sh, /usr/local/bin/wedding-redis.sh, persistent]
+    restart: unless-stopped
+    stop_grace_period: 30s
+    networks: [queue]
+    volumes:
+      - ./infra/redis/runtime.sh:/usr/local/bin/wedding-redis.sh:ro
+      - redis-data:/data
+    healthcheck:
+      test: [CMD, sh, /usr/local/bin/wedding-redis.sh, health]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  minio:
         condition: service_healthy
 
   media-worker:
     <<: *node-service
     container_name: media-worker
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-media-service:${WEDDING_MEDIA_IMAGE_TAG:-local}
+    pull_policy: never
     networks: [media-data, media-storage]
-    build: ./services/media-service
     command: [node, dist/worker/server.js]
     mem_limit: 1536m
     cpus: 2
@@ -239,6 +296,7 @@ services:
   minio:
     build: ./infra/minio
     container_name: minio
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-minio:${WEDDING_MINIO_IMAGE_TAG:-local}
     command: [server, /data, --console-address, ":9001"]
     restart: unless-stopped
     stop_grace_period: 30s
@@ -256,6 +314,7 @@ services:
       start_period: 10s
 
   minio-init:
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init:${WEDDING_MINIO_IMAGE_TAG:-local}
     build:
       context: ./infra/minio
       dockerfile: Dockerfile.mc
@@ -276,17 +335,12 @@ networks:
     name: wedding-internal
     driver: bridge
     internal: true
-  auth-data:
-    name: wedding-auth-data
+  database:
+    name: wedding-database
     internal: true
-  order-data:
-    name: wedding-order-data
+  app-cache:
     internal: true
-  invitation-data:
-    name: wedding-invitation-data
-    internal: true
-  media-data:
-    name: wedding-media-data
+  queue:
     internal: true
   media-storage:
     internal: true
@@ -294,10 +348,7 @@ networks:
     external: true
 
 volumes:
-  auth-db-data:
-  order-db-data:
-  invitation-db-data:
-  media-db-data:
+  postgres-data:
   redis-data:
   auth-redis-data:
   minio-data:

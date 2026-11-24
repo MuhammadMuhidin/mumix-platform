@@ -35,6 +35,8 @@ fi
 
 # Generate only newly introduced credentials; never silently rotate existing credentials.
 python3 infra/deploy/prepare-secrets.py
+source infra/deploy/build-images.sh
+prepare_build_tags
 docker compose config --quiet
 if [[ ${SECURITY_GATE:-0} == 1 ]]; then
   make security
@@ -43,18 +45,25 @@ if ! docker network inspect proxy >/dev/null 2>&1; then
   docker network create proxy
 fi
 
-docker compose build --parallel
-docker compose --profile provision build minio-init
-for service in auth order invitation media; do
-  docker build -f infra/deploy/migrate.Dockerfile -t "wedding-migrate-$service" "services/$service-service"
+# Fresh-deploy-only topology: never silently replace a legacy database.
+project=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')
+for domain in auth order invitation media; do
+  if [[ -n $(docker volume ls -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.volume=$domain-db-data") ]]; then
+    echo 'Legacy database volume detected; use a clean deployment or a verified manual migration. No data was deleted.' >&2
+    exit 1
+  fi
 done
+build_release_images
 
-docker compose up -d --wait --no-build auth-db order-db invitation-db media-db auth-redis invitation-redis redis minio
+docker compose up -d --wait --no-build postgres redis-app redis-queue minio
+for service in auth order invitation media; do
+  bash infra/deploy/database-access.sh init "$service"
+done
 for service in auth order invitation media; do
   database_url=$(bash infra/deploy/database-access.sh migration-url "$service")
   for attempt in 1 2 3; do
-    if DATABASE_URL="$database_url" docker run --rm --network "wedding-$service-data" \
-      -e DATABASE_URL "wedding-migrate-$service"; then
+    if DATABASE_URL="$database_url" docker run --rm --network wedding-database \
+      -e DATABASE_URL "$(migration_image "$service")"; then
       break
     fi
     if [[ $attempt == 3 ]]; then
@@ -73,7 +82,7 @@ docker compose --profile provision run --rm --no-deps --pull never -T minio-init
 
 if [[ $mode == deploy ]]; then
   docker compose run --rm --no-deps -T -e ADMIN_EMAIL -e ADMIN_PASSWORD \
-    auth-service node dist/create-admin.js
+    core node dist/create-admin.js
   unset ADMIN_PASSWORD
 fi
 

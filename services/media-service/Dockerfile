@@ -3,12 +3,14 @@ WORKDIR /app
 ENV CI=true
 RUN npm install --global pnpm@11.25.0
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile --ignore-scripts
+RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
+    pnpm install --frozen-lockfile --ignore-scripts --store-dir /pnpm/store
 COPY . .
 RUN pnpm build
 
 FROM build AS dependencies
-RUN pnpm prune --prod --ignore-scripts
+RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
+    pnpm prune --prod --ignore-scripts --store-dir /pnpm/store
 
 FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
