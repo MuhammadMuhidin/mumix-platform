@@ -1,23 +1,24 @@
 FROM node:24-bookworm-slim AS base
 WORKDIR /app
 ENV CI=true
+ENV PNPM_CONFIG_STORE_DIR=/pnpm/store
 RUN npm install --global pnpm@11.25.0
 
 FROM base AS orders
 COPY order-service/package.json order-service/pnpm-lock.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
-    pnpm install --frozen-lockfile --ignore-scripts --store-dir /pnpm/store
+    pnpm install --frozen-lockfile --ignore-scripts
 COPY order-service/ ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
-    pnpm build && pnpm prune --prod --ignore-scripts --store-dir /pnpm/store
+    pnpm build && pnpm prune --prod --ignore-scripts
 
 FROM base AS invitations
 COPY invitation-service/package.json invitation-service/pnpm-lock.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
-    pnpm install --frozen-lockfile --ignore-scripts --store-dir /pnpm/store
+    pnpm install --frozen-lockfile --ignore-scripts
 COPY invitation-service/ ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
-    pnpm build && pnpm prune --prod --ignore-scripts --store-dir /pnpm/store
+    pnpm build && pnpm prune --prod --ignore-scripts
 
 FROM node:24-bookworm-slim
 WORKDIR /app
