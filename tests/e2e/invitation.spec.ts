@@ -868,7 +868,27 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
       await guest.setViewportSize({ width, height: 844 });
       await expect(guest.locator('.invitation-open-content')).toBeHidden();
       expect(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      expect(await guest.locator('.invitation-hero').evaluate(node => node.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(843);
+      await expect.poll(() => guest.locator('.invitation-hero').evaluate(node => {
+        const rect = node.getBoundingClientRect();
+        const panel = node.closest('.invitation-column')?.getBoundingClientRect();
+        const main = node.closest('main')?.getBoundingClientRect();
+        return !!panel && !!main && Math.abs(rect.top) <= 1 &&
+          rect.bottom >= window.innerHeight - 1 &&
+          Math.abs(main.bottom - rect.bottom) <= 1 &&
+          Math.abs(rect.left - panel.left) <= 1 && Math.abs(rect.right - panel.right) <= 1;
+      })).toBe(true);
+      const photo = guest.locator('.invitation-desktop-photo');
+      if (width > 768) {
+        await expect(photo).toHaveCSS('position', 'fixed');
+        await expect.poll(() => photo.evaluate(node => {
+          const rect = node.getBoundingClientRect();
+          const panel = document.querySelector('.invitation-column')?.getBoundingClientRect();
+          return !!panel && Math.abs(rect.top) <= 1 && Math.abs(rect.bottom - window.innerHeight) <= 1 &&
+            Math.abs(rect.right - panel.left) <= 1;
+        })).toBe(true);
+      } else {
+        await expect(photo).toBeHidden();
+      }
     }
     if (guestViewport) await guest.setViewportSize(guestViewport);
     await guest.getByRole('button', { name: 'Buka Undangan' }).click();
