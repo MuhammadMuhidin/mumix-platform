@@ -4,7 +4,8 @@ const themes = ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-stu
 const viewports = [
   { width: 320, height: 568 }, { width: 390, height: 844 },
   { width: 430, height: 932 }, { width: 768, height: 1024 },
-  { width: 1280, height: 800 }, { width: 1920, height: 1080 },
+  { width: 769, height: 1024 }, { width: 980, height: 1600 },
+  { width: 1024, height: 768 }, { width: 1280, height: 800 }, { width: 1920, height: 1080 },
 ];
 
 for (const theme of themes) {
@@ -27,7 +28,7 @@ for (const theme of themes) {
       }
       const photo = page.locator('.invitation-desktop-photo');
       const panel = page.locator('.invitation-column');
-      const desktop = viewport.width >= 1024;
+      const desktop = viewport.width > 768;
       if (desktop) {
         await expect(photo).toBeVisible();
         const cover = await hero.locator('img.invitation-hero-demo-photo').getAttribute('src');
@@ -48,15 +49,15 @@ for (const theme of themes) {
       }
       await open.click();
       await expect(page.locator('.invitation-open-content')).toBeVisible();
-      const compact = true;
       const columns = 2;
       const gallery = page.locator('.experience-gallery');
       await expect(gallery).toBeVisible();
-      await expect.poll(() => gallery.evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(columns);
-      await expect.poll(() => page.locator('.experience-couple').evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(compact ? 1 : 2);
-      if (compact) {
-        await expect.poll(() => page.locator('.experience-events').evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
+      if (theme === 'ivory-studio') {
+        await expect(page.locator('#galeri')).toHaveCSS('display', 'block');
       }
+      await expect.poll(() => gallery.evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(columns);
+      await expect.poll(() => page.locator('.experience-couple').evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
+      await expect.poll(() => page.locator('.experience-events').evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
       await expect(gallery.locator('.experience-gallery-video')).toHaveCSS('grid-column-end', '-1');
       await expect(page.locator('.experience-footer > h2')).toHaveCSS('text-align', 'center');
       await expect(page.locator('.experience-nav')).toHaveCSS('position', 'fixed');

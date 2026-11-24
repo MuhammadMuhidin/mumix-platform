@@ -305,7 +305,9 @@ body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidde
 .invitation h1 { font-size: clamp(2.5rem, 6.5cqw, 5rem); }
 .invitation h2 { font-size: clamp(1.55rem, 3cqw, 2rem); }
 
-@media (min-width: 64rem) {
+/* Desktop-site mode on phones commonly exposes a 980px layout viewport.
+   Keep the split immediately above the existing compact/tablet breakpoint. */
+@media (width > 48rem) {
   .invitation-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 430px;
