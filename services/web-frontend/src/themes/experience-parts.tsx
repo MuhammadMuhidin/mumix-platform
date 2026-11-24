@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { InvitationProps } from './invitation';
 import { Countdown } from './invitation-opening';
-import { ViewportVideo } from './viewport-video';
+import { GalleryLightbox } from './gallery-lightbox';
 
 type Props = Pick<InvitationProps, 'content' | 'slug' | 'demoMedia' | 'labels'>;
 const date = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: 'Asia/Jakarta' });
@@ -61,12 +61,14 @@ export function Gallery(props: Props) {
   const galleryMedia = props.demoMedia
     ? props.content.media.filter(({ id, kind }) => kind !== 'PHOTO' || (id !== props.content.bridePhoto && id !== props.content.groomPhoto))
     : props.content.media;
-  return <><h2>{props.labels.galleryHeading}</h2><div className="experience-gallery">
-    {galleryMedia.map(({ id, kind }, index) => kind === 'PHOTO' ?
-      // eslint-disable-next-line @next/next/no-img-element
-      <figure key={id}><img src={mediaUrl(props, id)} alt={`${props.labels.photoAlt} ${index + 1}`} loading="lazy" /></figure>
-      : <figure key={id} className="experience-gallery-video"><ViewportVideo src={mediaUrl(props, id)} label={`${props.labels.videoAlt} ${index + 1}`} /></figure>)}
-  </div></>;
+  return <><h2>{props.labels.galleryHeading}</h2>
+    <GalleryLightbox heading={props.labels.galleryHeading} closeLabel={props.labels.galleryClose}
+      previousLabel={props.labels.guestPrevious} nextLabel={props.labels.guestNext}
+      media={galleryMedia.map(({ id, kind }, index) => ({
+        id, kind, src: mediaUrl(props, id),
+        label: `${kind === 'PHOTO' ? props.labels.photoAlt : props.labels.videoAlt} ${index + 1}`,
+      }))} />
+  </>;
 }
 export function Story({ content, labels }: Props) {
   // One blank-line-separated paragraph is one timeline moment. A first line
