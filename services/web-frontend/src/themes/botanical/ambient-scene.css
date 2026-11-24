@@ -221,3 +221,50 @@
   .invitation.botanical .theme-atmosphere--section::before,
   .invitation.botanical .theme-atmosphere--section::after {animation:none!important;opacity:.05;transform:none!important;}
 }
+
+/* Distinct chapters: airy botanical corners, rare glints, a dusky finale.
+   The animation controller is attached to the cover only, not each particle. */
+.invitation.botanical .theme-atmosphere-item--sprig {
+  color:#738c70;
+  width:clamp(3.5rem,19cqw,7rem);
+  height:clamp(5rem,26cqw,10rem);
+  transform-origin:bottom center;
+  animation:botanicalBranchSway 9s ease-in-out var(--air-delay,0s) infinite alternate;
+}
+.invitation.botanical .theme-atmosphere-item--sprig:nth-child(4n+1) {left:-3%;top:0}
+.invitation.botanical .theme-atmosphere-item--sprig:nth-child(4n+2) {left:auto;right:-3%;top:65%}
+.invitation.botanical .theme-atmosphere-item--glint {
+  color:#b99b62;
+  width:.85rem;height:.85rem;
+  animation:botanicalFirefly 8s ease-in-out var(--air-delay,0s) infinite;
+}
+.invitation.botanical .theme-atmosphere--section[data-chapter="salam"] .theme-atmosphere-item--flower {
+  animation:botanicalBloomPetal 10s ease-in-out var(--air-delay,0s) infinite;
+}
+.invitation.botanical .theme-atmosphere--section[data-chapter="mempelai"] .theme-atmosphere-item--sprig {
+  animation-duration:13s;
+}
+.invitation.botanical .theme-atmosphere--section[data-chapter="kisah"] .theme-atmosphere-item--glint,
+.invitation.botanical .theme-atmosphere--section[data-chapter="penutup"] .theme-atmosphere-item--glint {color:#f5d994}
+@keyframes botanicalBranchSway {
+  from {transform:rotate(-5deg);opacity:.28}
+  to {transform:rotate(6deg);opacity:.64}
+}
+@keyframes botanicalBloomPetal {
+  0%,100% {transform:scale(.65);opacity:.14}
+  45%,65% {transform:scale(1);opacity:.7}
+}
+@keyframes botanicalFirefly {
+  0%,100% {transform:translate3d(-6px,8px,0);opacity:0}
+  28% {opacity:.8}
+  65% {transform:translate3d(13px,-16px,0);opacity:.24}
+}
+.invitation.botanical[data-garden-observed] :is(.invitation-hero,.invitation-section):not([data-garden-active]) :is(.theme-atmosphere,.theme-atmosphere *, .theme-microfield *, .experience-gallery figure, .invitation-countdown dd),
+.invitation.botanical[data-garden-observed] :is(.invitation-hero,.invitation-section):not([data-garden-active]) :is(.theme-atmosphere,.invitation-hero-copy,.experience-events article,.experience-couple article,h2)::after,
+.invitation.botanical[data-garden-observed] :is(.invitation-hero,.invitation-section):not([data-garden-active]) .theme-atmosphere::before,
+.invitation.botanical[data-garden-observed] .invitation-section:not([data-garden-active]) .experience-story-dot,
+.invitation.botanical[data-garden-hidden] *, .invitation.botanical[data-garden-hidden] *::before,.invitation.botanical[data-garden-hidden] *::after {animation-play-state:paused!important}
+@media (prefers-reduced-motion:reduce) {
+  .invitation.botanical .theme-atmosphere-item--sprig,
+  .invitation.botanical .theme-atmosphere-item--glint {animation:none!important;transform:none!important}
+}

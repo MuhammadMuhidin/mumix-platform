@@ -1,13 +1,6 @@
-/* Dekorasi khusus botanical, hanya diimpor oleh renderer-nya. */
+/* The invitation stays a single shared responsive layout. Art belongs to Botanical only. */
 .invitation.botanical {
-  background-image: radial-gradient(ellipse at 15% 7%, #b8d4ab70, transparent 40%),
-    repeating-radial-gradient(circle at 90% 30%, #7eab7820 0 1px, transparent 2px 27px),
-    linear-gradient(145deg,#edf4e7,#faf7e8 48%,#e1eedb);
+  background-image: radial-gradient(ellipse at 10% 7%, #dce8d5 0, transparent 35%), linear-gradient(160deg,#f7f5eb,#f1f4e9 55%,#f7f5eb);
 }
 .invitation.botanical .invitation-section { position:relative; }
-.invitation.botanical .invitation-section::before { content:'❧'; position:absolute;right:1%;top:0;color:#648c6275;font-size:clamp(2rem,9cqw,6rem);pointer-events:none;animation:leafSway 7s ease-in-out infinite alternate;transform-origin:bottom center; }
-.invitation.botanical .experience-events article { background:radial-gradient(circle at top,#fffefa,#e1efd9); }
-.invitation.botanical .invitation-hero::after { content:'✾  ❦  ✾'; position:absolute;bottom:3%;letter-spacing:1.8rem;color:#447d53b0;font-size:2rem;animation:petalFloat 9s ease-in-out infinite alternate;pointer-events:none; }
-@keyframes leafSway { from{transform:rotate(-9deg)}to{transform:rotate(9deg)} }
-@keyframes petalFloat {from{transform:translateY(0)}to{transform:translateY(-18px)}}
-
+.invitation.botanical .experience-events article { background:linear-gradient(155deg,#fffdf7,#edf1e5); }

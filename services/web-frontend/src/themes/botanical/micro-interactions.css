@@ -81,20 +81,18 @@
   position:relative;isolation:isolate;overflow:hidden;
   transition:box-shadow .3s ease,border-color .3s ease;
 }
-.invitation.botanical .experience-gallery figure::after {
-  content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
-  background:linear-gradient(110deg,transparent 40%,#e3d0a055 52%,transparent 65%);
-  background-size:250% 100%;opacity:0;
-  animation:botanicalPetalPhotoGlimmer 15s ease-in-out infinite;
+.invitation.botanical .experience-gallery figure:not(.experience-gallery-video) {
+  border: 1px solid #a5b49a;
+  box-shadow: 0 3px 12px #26483b12;
+  border-radius: .6rem;
+  animation: botanicalPetalPhotoGlimmer 15s ease-in-out infinite;
 }
 @keyframes botanicalPetalPhotoGlimmer {
   0%,70% {background-position:100% 0;opacity:0;}
   81% {opacity:.53;}
   94%,100% {background-position:0 0;opacity:0;}
 }
-.invitation.botanical .experience-gallery img {
-  transition:transform .55s cubic-bezier(.2,.8,.2,1),filter .55s ease;
-}
+
 .invitation.botanical .experience-couple article {position:relative;isolation:isolate;}
 .invitation.botanical .experience-couple article::after {
   content:'';position:absolute;right:6%;bottom:5%;width:.75rem;height:.75rem;
@@ -143,9 +141,7 @@
   .invitation.botanical .experience-gallery figure:hover {
     box-shadow:0 15px 32px #6f986c33;
   }
-  .invitation.botanical .experience-gallery figure:hover img {
-    transform:scale(1.065) rotate(-1.3333333333333333deg);filter:saturate(1.16) brightness(1.04);
-  }
+
   .invitation.botanical .experience-story article:hover {border-color:#6f986c;box-shadow:0 6px 22px #6f986c20;}
   .invitation.botanical .invitation-countdown > div:hover {box-shadow:0 5px 16px #91bb7325;}
   .invitation.botanical .invitation-hero-copy > button:hover {
@@ -163,13 +159,12 @@
   .invitation.botanical .invitation-hero-copy::after,
   .invitation.botanical .invitation-section > h2::after,
   .invitation.botanical .experience-events article::after,
-  .invitation.botanical .experience-gallery figure::after,
+  .invitation.botanical .experience-gallery figure:not(.experience-gallery-video),
   .invitation.botanical .experience-couple article::after,
   .invitation.botanical .invitation-countdown dd {
     animation:none!important;transition:none!important;
   }
   .invitation.botanical .theme-microfield i {opacity:.14;}
-  .invitation.botanical .experience-gallery img,
   .invitation.botanical .experience-guestbook :is(input,textarea,button),
   .invitation.botanical .invitation-hero-copy > button {transition:none!important;}
 }
