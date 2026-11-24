@@ -15,6 +15,11 @@ test('landing and collections describe the same invitation features and limits',
     await expect(landing).toContainText('Maksimal 2 acara');
     await expect(landing).toContainText('1 video MP4');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const faq = page.locator('.mumix-home-faq');
+    await faq.getByText('Berapa lama masa aktif undangan?', { exact: true }).click();
+    await expect(faq.getByText('Masa aktif undangan 1 bulan sejak diterbitkan (LIVE).', { exact: true })).toBeVisible();
+    await faq.getByText('Apakah ada biaya tambahan?', { exact: true }).click();
+    await expect(faq.getByText('Harga yang tampil sudah all-in untuk seluruh fitur undangan selama masa aktif, tanpa biaya tambahan.', { exact: true })).toBeVisible();
     const link = landing.getByRole('link', { name: 'Lihat koleksi dan detail tema' });
     await expect(link).toHaveAttribute('href', '/collections');
     await link.click();
@@ -28,6 +33,8 @@ test('landing and collections describe the same invitation features and limits',
     await expect(modal).toContainText('hingga 7 foto galeri');
     await expect(modal).toContainText('Maksimal 1 video MP4');
     await expect(modal).toContainText('Maksimal 2 acara');
+    await expect(modal).toContainText('Masa aktif undangan 1 bulan sejak diterbitkan (LIVE).');
+    await expect(modal).toContainText('Harga yang tampil sudah all-in untuk seluruh fitur undangan selama masa aktif, tanpa biaya tambahan.');
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Spesifikasi produk' })).toHaveCount(0);

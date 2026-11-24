@@ -14,7 +14,7 @@
 2. **Admin:** verifikasi pembayaran secara manual melalui komunikasi WhatsApp, buat akun pelanggan, lalu buat satu atau lebih order dengan `customerId` dan `themeId` valid. Masing-masing order terpisah (`ASSIGNED`), memiliki data, media, dan slug sendiri.
 3. **Pelanggan:** masuk `/dashboard`, isi nama kedua mempelai/orang tua, acara, lokasi, cerita, hadiah, media, serta slug unik; publish setelah data wajib lengkap. Order yang `LIVE` tidak lagi tampil pada daftar pending Admin.
 4. **Tamu:** buka `/{slug}?to=...`; nilai `to` dibersihkan, dibatasi 60 karakter, dan memakai teks default dari database. RSVP (`HADIR` dengan 1–10 tamu atau `TIDAK_HADIR` dengan 0) dan ucapan disimpan di `invitation-db`; pelanggan dapat melihat ringkasan dan rinciannya.
-5. **Admin:** Manual Expire mengunci undangan permanen. Backend public mengembalikan `410 Gone`; frontend menampilkan halaman kedaluwarsa. Edit konten, pengiriman tamu, dan media setelah `EXPIRED` ditolak.
+5. **Admin:** masa aktif produk adalah satu bulan sejak undangan diterbitkan (`LIVE`). Admin mengakhiri masa aktif melalui Manual Expire; penjadwalan kedaluwarsa otomatis belum diimplementasikan. Manual Expire mengunci undangan permanen. Backend public mengembalikan `410 Gone`; frontend menampilkan halaman kedaluwarsa. Edit konten, pengiriman tamu, dan media setelah `EXPIRED` ditolak.
 
 ## Status dan konkurensi
 
@@ -44,6 +44,6 @@ Semua mutasi menggunakan pemeriksaan versi dan transaksi untuk mencegah benturan
 - Menu `/admin?panel=data-tema` mengatur `price` (harga tampil) dan `originalPrice` (harga coret) melalui invitation-service. Validasi API dan constraint database mewajibkan `originalPrice > price >= 0`. Update menggunakan `expectedVersion`.
 - Status aktif/nonaktif berada di `order-db.ThemeAvailability`. Transaksi penetapan pesanan memegang `FOR SHARE` pada tema, sedangkan penonaktifan memegang `FOR UPDATE` serta memblokir bila terdapat pesanan Draf (`ASSIGNED`) atau LIVE. Operasi ini serial dan aman dari race.
 - Tema nonaktif tidak tampil dalam katalog/keranjang atau demo dan tidak menerima pesanan baru, namun undangan LIVE dan riwayat tetap dapat dibaca. Tema baru wajib didaftarkan ke `ThemePresentation` dan `ThemeAvailability` melalui migrasi serta registry frontend; status awal nonaktif dan hanya diaktifkan setelah demo/renderer tervalidasi.
-- Harga katalog merupakan informasi awal sebelum kesepakatan WhatsApp; mengubahnya tidak menagih ulang pesanan yang sudah ada.
+- Harga tampil di katalog adalah harga all-in untuk seluruh fitur selama masa aktif satu bulan, tanpa biaya tambahan. Pembayaran tetap diverifikasi manual melalui WhatsApp. Perubahan harga tidak menagih ulang pesanan yang sudah ada.
 
 - Setiap acara dapat menyimpan `mapsUrl` opsional berupa tautan HTTPS Google Maps. Undangan DEMO/LIVE merender tombol lokasi per acara hanya jika tautan tersedia; label tombol berasal dari `ThemePresentation.labels.mapsButton`.

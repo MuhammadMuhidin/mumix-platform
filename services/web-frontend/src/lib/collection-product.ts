@@ -61,12 +61,18 @@ export const productFeatureGroups = [
   },
 ] as const;
 
+export const productTerms = {
+  activePeriod: 'Masa aktif undangan 1 bulan sejak diterbitkan (LIVE).',
+  price: 'Harga yang tampil sudah all-in untuk seluruh fitur undangan selama masa aktif, tanpa biaya tambahan.',
+  payment: 'Pemesanan dan konfirmasi pembayaran melalui WhatsApp, diverifikasi manual oleh Admin.',
+} as const;
+
 export const collectionSpecifications = [
   ['Foto', `Maksimal ${limits.photos} foto: 1 sampul, 2 potret mempelai dan hingga ${limits.galleryPhotos} foto galeri. JPG, PNG atau WebP, masing-masing maksimal ${limits.photoMiB} MiB.`],
   ['Video', `Maksimal ${limits.videos} video MP4, ukuran maksimal ${limits.videoMiB} MiB.`],
   ['Acara', `Maksimal ${limits.events} acara dengan jadwal, alamat dan tautan Google Maps opsional.`],
-  ['Masa aktif', 'Undangan tetap aktif hingga Admin mengakhiri masa aktif secara manual. Konfirmasi ketentuan masa aktif dengan Admin saat memesan.'],
-  ['Pembayaran', 'Harga tampil sebagai informasi awal. Pemesanan dan konfirmasi pembayaran melalui WhatsApp, diverifikasi manual oleh Admin.'],
+  ['Masa aktif', productTerms.activePeriod],
+  ['Pembayaran', `${productTerms.price} ${productTerms.payment}`],
   ['Edit undangan', 'Konten dan media dapat diubah saat draf maupun aktif. Alamat undangan terkunci setelah diterbitkan; undangan kedaluwarsa tidak dapat diedit.'],
   ['Alamat undangan', 'Satu tautan undangan pribadi per pesanan, dapat dipersonalisasi dengan nama tamu.'],
   ['Dashboard', 'Akun pelanggan diberikan Admin setelah pembayaran dikonfirmasi. Kelola konten, media dan publikasi sendiri.'],
