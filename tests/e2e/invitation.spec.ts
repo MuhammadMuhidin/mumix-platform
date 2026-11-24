@@ -744,12 +744,14 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     }).toPass({ timeout: 120_000 });
     const reviewUrl = customer.url();
     await expect(customer.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
-    expect((await guest.goto(reviewUrl))?.status()).not.toBe(200);
-    await customer.getByRole('button', { name: 'Publikasikan', exact: true }).click();
+    await guest.goto(reviewUrl);
+    await expect(guest).toHaveURL(/\/dashboard\/login/);
+    await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toHaveCount(0);
+    await customer.getByRole('region', { name: 'Review Undangan' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
     const publish = customer.getByRole('dialog', { name: 'Konfirmasi tindakan' });
     await publish.getByRole('button', { name: 'Batal' }).click();
     await expect(publish).toBeHidden();
-    await customer.getByRole('button', { name: 'Publikasikan', exact: true }).click();
+    await customer.getByRole('region', { name: 'Review Undangan' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
     await publish.getByRole('button', { name: 'Publikasikan' }).click();
     await expect(customer.getByText('Undangan sudah LIVE.', { exact: true })).toBeVisible();
     await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveCount(0);

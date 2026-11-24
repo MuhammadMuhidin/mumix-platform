@@ -131,7 +131,7 @@ export function createInvitationsUseCases(
       if (order.status === 'EXPIRED') throw new ApiError(410, 'INVITATION_EXPIRED', 'Invitation has expired');
       if (invitation) checkMutable(invitation, expectedVersion);
       if (order.status === 'LIVE' || invitation?.status === 'LIVE') throw new ApiError(409, 'INVITATION_LOCKED', 'Published invitations cannot be edited');
-      else if (order.status !== 'ASSIGNED' || expectedVersion !== 0) throw conflict();
+      if (!invitation && (order.status !== 'ASSIGNED' || expectedVersion !== 0)) throw conflict();
       validateSlug(slug);
 
       if (!invitation) {
