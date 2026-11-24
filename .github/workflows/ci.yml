@@ -78,6 +78,7 @@ jobs:
       - name: Validate security deployment scripts
         run: |
           bash -n infra/deploy/database-access.sh
+          sh -n infra/minio/provision.sh
           bash -n infra/security/scan.sh
           python3 -m py_compile infra/deploy/prepare-secrets.py
 
@@ -147,6 +148,8 @@ jobs:
         run: |
           set -euo pipefail
           docker compose --parallel 2 build
+          docker compose --profile provision build minio-init
+          docker compose --profile provision run --rm --no-deps --pull never -T --entrypoint mc minio-init --version
           # Preserve tagged application images but reclaim the much larger
           # unreferenced production build cache on the disk-limited runner.
           docker builder prune --all --force
@@ -221,7 +224,7 @@ jobs:
           for service in auth order invitation media; do
             bash infra/deploy/database-access.sh provision "$service"
           done
-          docker compose --profile provision run --rm --no-deps minio-init
+          docker compose --profile provision run --rm --no-deps --pull never -T minio-init
       - name: Seed isolated CI admin
         run: |
           docker compose run --rm --no-deps -T \

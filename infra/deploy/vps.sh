@@ -44,6 +44,7 @@ if ! docker network inspect proxy >/dev/null 2>&1; then
 fi
 
 docker compose build --parallel
+docker compose --profile provision build minio-init
 for service in auth order invitation media; do
   docker build -f infra/deploy/migrate.Dockerfile -t "wedding-migrate-$service" "services/$service-service"
 done
@@ -68,7 +69,7 @@ done
 for service in auth order invitation media; do
   bash infra/deploy/database-access.sh provision "$service"
 done
-docker compose --profile provision run --rm --no-deps minio-init
+docker compose --profile provision run --rm --no-deps --pull never -T minio-init
 
 if [[ $mode == deploy ]]; then
   docker compose run --rm --no-deps -T -e ADMIN_EMAIL -e ADMIN_PASSWORD \
