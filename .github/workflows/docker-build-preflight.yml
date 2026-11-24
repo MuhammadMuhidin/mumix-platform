@@ -25,9 +25,6 @@ jobs:
           - service: backend
             context: services
             dockerfile: services/backend/Dockerfile
-          - service: media
-            context: services/media-service
-            dockerfile: services/media-service/Dockerfile
           - service: frontend
             context: services/web-frontend
             dockerfile: services/web-frontend/Dockerfile

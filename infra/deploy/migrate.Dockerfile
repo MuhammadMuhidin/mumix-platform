@@ -11,5 +11,5 @@ RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY prisma.config.ts ./
 COPY prisma ./prisma
-RUN pnpm exec prisma generate
+# Migration deploy reads schema and SQL history, not the application client.
 ENTRYPOINT ["pnpm", "exec", "prisma", "migrate", "deploy"]
