@@ -80,7 +80,7 @@ jobs:
       - name: Validate Docker Compose configuration
         run: |
           docker compose --env-file .env.example --profile provision config --quiet
-          docker compose --env-file .env.example --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert set(s)=={"frontend","backend","core","media","worker","postgres","redis-app","redis-queue","minio","minio-init"}, sorted(s); assert s["media"]["image"]==s["worker"]["image"] and "build" not in s["worker"]; assert all("container_name" not in service for service in s.values()), "Use Compose project-scoped container names"'
+          docker compose --env-file .env.example --profile provision config --format json | python3 -c 'import json,sys; cfg=json.load(sys.stdin); s=cfg["services"]; assert set(s)=={"frontend","backend","core","media","worker","postgres","redis-app","redis-queue","minio","minio-init"}, sorted(s); assert s["media"]["image"]==s["worker"]["image"] and "build" not in s["worker"]; assert all(service["container_name"] == cfg["name"]+"-"+name for name,service in s.items()), "Use explicit project-prefixed container names without replica suffix"'
       - name: Validate security deployment scripts
         run: |
           bash -n infra/deploy/database-access.sh
@@ -157,7 +157,7 @@ jobs:
           docker compose --parallel 2 build
           docker compose --profile provision build minio-init
           docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["media"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and set(s)=={"frontend","backend","core","media","worker","postgres","redis-app","redis-queue","minio","minio-init"}'
-          docker compose --profile provision run --rm --no-deps --pull never -T --entrypoint mc minio-init --version
+          docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-minio-init")')" -T --entrypoint mc minio-init --version
           # Preserve tagged application images but reclaim the much larger
           # unreferenced production build cache on the disk-limited runner.
           docker builder prune --all --force
@@ -244,7 +244,7 @@ jobs:
           for service in auth order invitation media; do
             bash infra/deploy/database-access.sh provision "$service"
           done
-          docker compose --profile provision run --rm --no-deps --pull never -T minio-init
+          docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-minio-init")')" -T minio-init
       - name: Verify PostgreSQL cross-domain denial
         run: |
           docker compose exec -T postgres sh -ec '
