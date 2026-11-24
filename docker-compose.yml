@@ -16,7 +16,7 @@ x-node-service: &node-service
   cap_drop: [ALL]
   pids_limit: 256
   mem_limit: 768m
-  cpus: 1.5
+  cpus: ${WEDDING_NODE_CPUS:-1.5}
   logging:
     driver: json-file
     options:
@@ -84,7 +84,7 @@ services:
       context: ./services
       dockerfile: backend/Dockerfile
     mem_limit: 2560m
-    cpus: 4.5
+    cpus: ${WEDDING_BACKEND_CPUS:-3}
     networks:
       internal:
         aliases: [order-service, invitation-service, media-service, media]
@@ -128,7 +128,7 @@ services:
     working_dir: /app/media
     command: [node, dist/worker/server.js]
     mem_limit: 1536m
-    cpus: 2
+    cpus: ${WEDDING_WORKER_CPUS:-2}
     environment:
       DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@postgres:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
       REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis-queue:6379

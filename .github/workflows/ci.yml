@@ -85,6 +85,8 @@ jobs:
         run: |
           bash -n infra/deploy/database-access.sh
           python3 infra/deploy/database-config.test.py
+          python3 infra/deploy/check-cpu-limits.test.py
+          docker compose --env-file .env.example --profile provision config --format json | python3 infra/deploy/check-cpu-limits.py 4
           sh -n infra/minio/provision.sh
           sh -n infra/redis/runtime.sh
           bash -n infra/security/scan.sh

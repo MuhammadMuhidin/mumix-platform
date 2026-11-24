@@ -38,6 +38,9 @@ python3 infra/deploy/prepare-secrets.py
 source infra/deploy/build-images.sh
 prepare_build_tags
 docker compose config --quiet
+# Validate against the Docker daemon (not the client host) before building or changing containers.
+daemon_cpus=$(docker info --format '{{.NCPU}}')
+docker compose --profile provision config --format json | python3 infra/deploy/check-cpu-limits.py "$daemon_cpus"
 if [[ ${SECURITY_GATE:-0} == 1 ]]; then
   make security
 fi
