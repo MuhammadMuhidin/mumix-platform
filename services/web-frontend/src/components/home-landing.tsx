@@ -4,7 +4,7 @@ import { ScrollReveal } from '@/components/scroll-reveal';
 import { StorefrontOrnaments } from '@/components/storefront-ornaments';
 import { storefrontFontClasses } from '@/lib/storefront-fonts';
 import { selectFeaturedThemes } from '@/lib/featured-themes';
-import { productFeatureGroups, productFeatureLabels } from '@/lib/collection-product';
+import { productFeatureGroups, productFeatureLabels, productTerms } from '@/lib/collection-product';
 import type { ThemeListing } from '@/themes/presentation';
 
 type FeatureIcon = (typeof productFeatureGroups)[number]['icon'];
@@ -120,7 +120,7 @@ export function HomeLanding({
               </article>
             ))}
           </div>
-          <Link className="mumix-home-proof-specs" href="/collections#spesifikasi-undangan">Lihat spesifikasi produk lengkap <span aria-hidden="true">↗</span></Link>
+          <Link className="mumix-home-proof-specs" href="/collections">Lihat koleksi dan detail tema <span aria-hidden="true">↗</span></Link>
         </div>
       </section>
 
@@ -146,6 +146,14 @@ export function HomeLanding({
           <h2 id="home-faq-title">Pertanyaan umum</h2>
         </div>
         <div className="mumix-home-faq-list">
+          <details data-reveal>
+            <summary>Berapa lama masa aktif undangan?</summary>
+            <p>{productTerms.activePeriod}</p>
+          </details>
+          <details data-reveal>
+            <summary>Apakah ada biaya tambahan?</summary>
+            <p>{productTerms.price}</p>
+          </details>
           <details data-reveal>
             <summary>Bisakah saya mencoba desain sebelum memesan?</summary>
             <p>Bisa. Buka kartu tema di <Link href="/collections">koleksi</Link> untuk melihat contoh undangannya.</p>

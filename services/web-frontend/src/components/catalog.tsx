@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom';
 import { useCart } from '@/lib/cart-store';
 import type { ThemeListing } from '@/themes/presentation';
 import { StorefrontOrnaments } from '@/components/storefront-ornaments';
-import { ThemeProductDetails, CollectionProductInformation, CollectionProductDialog } from './collection-product-info';
+import { ThemeProductDetails, CollectionProductDialog } from './collection-product-info';
 
 const formatPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 
@@ -193,7 +193,6 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
           })}
         </div>
       </div>
-      <CollectionProductInformation />
       <CollectionProductDialog dialogRef={detailDialog} themeName={detailTheme} onClose={restoreDetailsOrigin} />
       {toast && <div className="mumix-cart-toast" role="status">
         <span>{toast.themeName} ditambahkan ke keranjang</span>

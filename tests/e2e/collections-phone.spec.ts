@@ -51,10 +51,14 @@ test('product details open in a modal without moving the collection cards or pag
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/collections');
     await expect(page.getByRole('heading', { name: 'Semua tema, fitur lengkap' })).toHaveCount(0);
-    await expect(page.locator('.mumix-product-footer, .mumix-product-faq')).toHaveCount(0);
+    await expect(page.locator('.mumix-product-footer, .mumix-product-faq, #spesifikasi-undangan, .mumix-product-info')).toHaveCount(0);
     const cards = page.locator('.mumix-theme-card');
     await expect(cards).toHaveCount(6);
     const trigger = cards.first().getByRole('button', { name: 'Lihat detail yang didapat' });
+    await expect(trigger).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(trigger).toHaveCSS('border-top-width', '0px');
+    await expect(trigger.locator('.mumix-card-info-icon')).toBeVisible();
+    await expect(cards.first().getByRole('button', { name: 'Masukkan keranjang' })).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await trigger.scrollIntoViewIfNeeded();
     const geometry = () => cards.evaluateAll(nodes => nodes.map(node => {
       const card = node as HTMLElement;
@@ -98,8 +102,7 @@ test('product details open in a modal without moving the collection cards or pag
     await expect(modal).toBeHidden();
     await expect(trigger).toBeFocused();
     expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
-    const specs = page.locator('#spesifikasi-undangan');
-    await expect(specs).toContainText('Maksimal 10 foto');
+    await expect(page.getByRole('heading', { name: 'Spesifikasi produk' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await page.locator('.mumix-theme-card').first().getByRole('button', { name: 'Masukkan keranjang' }).click();

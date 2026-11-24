@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useCart } from '@/lib/cart-store';
+import { productTerms } from '@/lib/collection-product';
 import { ThemePreview } from './theme-preview';
 import type { ThemeListing } from '@/themes/presentation';
 
@@ -51,7 +52,8 @@ export function Cart({ contact, themes }: { contact?: string; themes: ThemeListi
             </ul>
             <aside className="mumix-cart-summary" aria-labelledby="cart-summary-title">
               <h2 id="cart-summary-title">Ringkasan pesanan</h2>
-              <p>Harga dan pembayaran dikonfirmasi melalui WhatsApp.</p>
+              <p>{productTerms.price}</p>
+              <p>{productTerms.payment}</p>
               {contact ? <a className="button" href={contact + '?text=' + encodeURIComponent(message)}
                 target="_blank" rel="noopener noreferrer">Checkout via WhatsApp <span aria-hidden="true">→</span></a>
                 : <p role="status">Checkout WhatsApp belum tersedia.</p>}
