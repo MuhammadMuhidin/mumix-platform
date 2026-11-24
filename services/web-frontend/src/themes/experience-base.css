@@ -18,7 +18,7 @@
   gap: .16rem;
   overflow-anchor: none;
   width: max-content;
-  max-width: min(28rem, calc(100vw - 1.5rem));
+  max-width: min(28rem, calc(100cqw - 1.5rem));
   margin: 0;
   padding: .32rem;
   overflow-x: auto;
@@ -104,23 +104,23 @@
 }
 .invitation .experience-nav a[aria-current="location"] .experience-nav-label,
 .invitation .experience-nav a:focus-visible .experience-nav-label {
-  max-width: min(10rem, 38vw);
+  max-width: min(10rem, 38cqw);
   opacity: 1;
   transition-delay: 0s, .08s;
 }
 .invitation .invitation-open-content { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
-.invitation .invitation-section { width: min(var(--experience-width), calc(100% - 2rem)); margin: 0 auto; padding: clamp(3rem, 8vw, 7rem) clamp(.5rem, 3vw, 2rem); scroll-margin-top: 1.5rem; }
-.invitation .invitation-section h2 { font-size: clamp(2rem, 6vw, 4rem); margin: .5rem 0 1.5rem; }
-.invitation .experience-couple { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 4vw, 4rem); }
+.invitation .invitation-section { width: min(var(--experience-width), calc(100% - 2rem)); margin: 0 auto; padding: clamp(3rem, 8cqw, 7rem) clamp(.5rem, 3cqw, 2rem); scroll-margin-top: 1.5rem; }
+.invitation .invitation-section h2 { font-size: clamp(2rem, 6cqw, 4rem); margin: .5rem 0 1.5rem; }
+.invitation .experience-couple { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 4cqw, 4rem); }
 .invitation .experience-couple article { min-width: 0; text-align: center; }
 .invitation .experience-couple img { display: block; width: min(100%, 18rem); aspect-ratio: 3/4; object-fit: cover; margin: 0 auto 1.5rem; }
-.invitation .experience-couple h3 { font-size: clamp(1.8rem, 5vw, 3rem); }
+.invitation .experience-couple h3 { font-size: clamp(1.8rem, 5cqw, 3rem); }
 .invitation .experience-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.5rem; margin: 2rem auto; }
-.invitation .experience-events article { min-width: 0; padding: clamp(1.25rem, 4vw, 2.5rem); border: 1px solid var(--line); background: var(--surface); }
+.invitation .experience-events article { min-width: 0; padding: clamp(1.25rem, 4cqw, 2.5rem); border: 1px solid var(--line); background: var(--surface); }
 .invitation .experience-map-link { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; margin-top: 1rem; padding: .75rem 1rem; min-height: 44px; max-width: 100%; border: 1px solid currentColor; border-radius: 999px; color: inherit; text-decoration: none; transition: background-color .2s, opacity .2s; }
 .invitation .experience-map-link:hover { background-color: var(--surface); opacity: .8; }
 .invitation .experience-map-link:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.invitation .experience-events h3 { font-size: clamp(1.5rem, 4vw, 2.5rem); }
+.invitation .experience-events h3 { font-size: clamp(1.5rem, 4cqw, 2.5rem); }
 .invitation .experience-gallery { display: grid; grid-template-columns: repeat(var(--gallery-desktop-columns, 3), minmax(0, 1fr)); gap: 1rem; }
 .invitation .experience-gallery figure { min-width: 0; margin: 0; }
 .invitation .experience-gallery img, .invitation .experience-gallery video { display: block; width: 100%; height: 100%; max-height: 34rem; object-fit: cover; aspect-ratio: 3/4; }
@@ -128,14 +128,14 @@
 .invitation .experience-story article { padding: 1rem 1.25rem; border-inline-start: 2px solid var(--accent); }
 .invitation .experience-guestbook, .invitation .experience-gift { overflow-wrap: anywhere; }
 .invitation .experience-footer { text-align: center; padding-bottom: 8rem; }
-.invitation .experience-footer strong { font-size: clamp(1.5rem, 5vw, 3rem); }
+.invitation .experience-footer strong { font-size: clamp(1.5rem, 5cqw, 3rem); }
 .invitation .invitation-open-content:not([hidden]) { animation: experience-reveal .7s ease-out both; }
 @keyframes experience-reveal { from { opacity: 0; } to { opacity: 1; } }
-@media (max-width: 48rem) {
+@container invitation-panel (max-width: 48rem) {
  .invitation .experience-couple, .invitation .experience-events { grid-template-columns: minmax(0, 1fr); }
- .invitation .experience-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 2vw, 1rem); }
+ .invitation .experience-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(.5rem, 2cqw, 1rem); }
 }
-@media (max-width: 42rem) {
+@container invitation-panel (max-width: 42rem) {
  .invitation .experience-nav { gap: .12rem; padding: .28rem; }
  .invitation .experience-nav a { min-width: 2.5rem; height: 2.5rem; font-size: .74rem; padding: 0 .60rem; }
  .invitation .experience-nav a[aria-current="location"],
@@ -207,15 +207,23 @@
 }
 /* In DEMO, the navigation occupies its natural height; the cover fills the
    remaining viewport instead of adding another full viewport below the nav. */
-body:has(> .mumix-navigation + .invitation .invitation-open-content[hidden]) {
+body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidden]) {
   display: flex;
   flex-direction: column;
   min-height: 100svh;
 }
-.mumix-navigation:has(+ .invitation .invitation-open-content[hidden]) {
+.mumix-navigation:has(+ .invitation-layout .invitation-open-content[hidden]) {
   flex: 0 0 auto;
 }
-.mumix-navigation + .invitation:has(.invitation-open-content[hidden]) {
+.mumix-navigation + .invitation-layout:has(.invitation-open-content[hidden]) {
+  flex: 1 0 auto;
+  display: grid;
+}
+.mumix-navigation + .invitation-layout:has(.invitation-open-content[hidden]) .invitation-column {
+  display: flex;
+  flex-direction: column;
+}
+.mumix-navigation + .invitation-layout .invitation:has(.invitation-open-content[hidden]) {
   flex: 1 0 auto;
   min-height: 0;
 }
@@ -225,7 +233,7 @@ body:has(> .mumix-navigation + .invitation .invitation-open-content[hidden]) {
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
   text-align: center;
-  padding: clamp(1rem, 4vw, 3rem);
+  padding: clamp(1rem, 4cqw, 3rem);
   border-width: 1px;
   overflow: hidden;
 }
@@ -240,7 +248,7 @@ body:has(> .mumix-navigation + .invitation .invitation-open-content[hidden]) {
   width: min(100%, 45rem);
   max-width: 45rem;
   margin: 0;
-  padding: clamp(1rem, 4vw, 3rem);
+  padding: clamp(1rem, 4cqw, 3rem);
   background: transparent;
   border-width: 1px;
   border-color: #fff7e680;
@@ -289,3 +297,50 @@ body:has(> .mumix-navigation + .invitation .invitation-open-content[hidden]) {
   overflow-wrap: anywhere;
 }
 .invitation .experience-gallery > figure.experience-gallery-video { grid-column: 1 / -1; }
+
+/* Keep one real invitation and one page scroll. The right-hand panel provides
+   the responsive width for every theme, independent of desktop viewport width. */
+.invitation-column { min-width: 0; container: invitation-panel / inline-size; }
+.invitation-desktop-photo { display: none; }
+.invitation h1 { font-size: clamp(2.5rem, 6.5cqw, 5rem); }
+.invitation h2 { font-size: clamp(1.55rem, 3cqw, 2rem); }
+
+@media (min-width: 64rem) {
+  .invitation-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 430px;
+    align-items: stretch;
+    gap: 0;
+    min-height: 100svh;
+  }
+  .mumix-navigation + .invitation-layout:has(.invitation-open-content[hidden]) { min-height: 0; }
+  .invitation-desktop-photo {
+    display: block;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100svh;
+    overflow: hidden;
+    background: #211e1b;
+  }
+  .invitation-desktop-photo > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+  }
+  .invitation-layout:has(.invitation-open-content[hidden]) .invitation-desktop-photo {
+    position: relative;
+    align-self: stretch;
+    height: auto;
+  }
+  .invitation-column > .invitation { min-width: 0; }
+  .invitation-column .invitation .experience-nav {
+    left: auto;
+    right: 215px;
+    transform: translateX(50%);
+  }
+}

@@ -208,7 +208,7 @@ describe('independent theme experiences', () => {
       expect(ambienceSource).toContain('length: 16');
       expect(ambienceCss).toContain('theme-atmosphere--section');
       expect(ambienceCss).toContain('data-chapter');
-      expect(ambienceCss).toContain('@media (max-width:48rem)');
+      expect(ambienceCss).toContain('@container invitation-panel (max-width:48rem)');
       expect(ambienceCss).toContain('@media (prefers-reduced-motion:reduce)');
       expect(ambienceSource).toContain('aria-hidden="true"');
       expect(ambienceCss).toContain('.invitation.' + theme.id + ' .theme-atmosphere');

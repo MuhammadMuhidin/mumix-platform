@@ -3,9 +3,9 @@
 .invitation.velvet-rose .velvet-rose-art {
   position: absolute;
   z-index: 1;
-  right: max(1.5%, calc((100vw - 74rem) / 2));
+  right: max(1.5%, calc((100cqw - 74rem) / 2));
   bottom: 1%;
-  width: clamp(10rem, 22vw, 18rem);
+  width: clamp(10rem, 22cqw, 18rem);
   aspect-ratio: 6 / 5;
   pointer-events: none;
   opacity: .94;
@@ -89,7 +89,7 @@
   top: -1rem;
   right: -1rem;
   bottom: auto;
-  width: clamp(6.5rem, 15vw, 10rem);
+  width: clamp(6.5rem, 15cqw, 10rem);
   opacity: .62;
   filter: drop-shadow(0 5px 8px #3c132a25);
   animation-duration: 10s;
@@ -109,11 +109,11 @@
   bottom: -.5rem;
   right: -.6rem;
 }
-@media (max-width:48rem) {
+@container invitation-panel (max-width:48rem) {
   .invitation.velvet-rose .theme-atmosphere:not(.theme-atmosphere--section) .velvet-rose-art {
     right: -1rem;
     bottom: -1.3rem;
-    width: clamp(8.5rem, 32vw, 11rem);
+    width: clamp(8.5rem, 32cqw, 11rem);
     opacity: .75;
   }
   .invitation.velvet-rose .theme-atmosphere--section .velvet-rose-art {

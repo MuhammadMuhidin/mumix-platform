@@ -13,12 +13,12 @@
   min-height: 34rem;
   background: url('/storefront/puspa-jawa.webp') center 45% / cover;
   text-align: start;
-  padding: clamp(1rem, 5vw, 4rem);
+  padding: clamp(1rem, 5cqw, 4rem);
 }
 
 .puspa-jawa .invitation-hero-copy {
   width: min(34rem, 100%);
   background: #fff4de;
-  padding: clamp(1.3rem, 5vw, 3rem);
+  padding: clamp(1.3rem, 5cqw, 3rem);
   border: 3px double #a37240;
 }
