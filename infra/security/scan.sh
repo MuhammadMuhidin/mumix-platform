@@ -60,7 +60,7 @@ case "$mode" in
   dast)
     # Baseline passive checks only; require explicit target acknowledgment.
     [[ ${SECURITY_DAST_STAGING:-0} == 1 ]] || { echo 'Set SECURITY_DAST_STAGING=1 on an isolated staging stack.' >&2; exit 1; }
-    docker run --rm --network "${ZAP_NETWORK:-proxy}" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t "${ZAP_TARGET:-http://web-frontend:3000}" -I
+    docker run --rm --network "${ZAP_NETWORK:-proxy}" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t "${ZAP_TARGET:-http://frontend:3000}" -I
     ;;
   *) exit 2 ;;
 esac

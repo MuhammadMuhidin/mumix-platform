@@ -75,6 +75,7 @@ jobs:
         run: |
           bash -n infra/deploy/vps.sh
           bash -n infra/deploy/build-images.sh
+          node --check services/backend/start.cjs
           bash infra/deploy/build-images.test.sh
       - name: Validate Docker Compose configuration
         run: docker compose --env-file .env.example config --quiet
@@ -132,7 +133,7 @@ jobs:
           PY
           cat > ci.compose.override.yml <<'YAML'
           services:
-            web-frontend:
+            frontend:
               ports:
                 - '127.0.0.1:3000:3000'
           YAML
@@ -153,7 +154,7 @@ jobs:
           set -euo pipefail
           docker compose --parallel 2 build
           docker compose --profile provision build minio-init
-          docker compose config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["media-service"]["image"] == s["media-worker"]["image"] and "build" not in s["media-worker"]'
+          docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["media"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and set(s)=={"frontend","backend","core","media","worker","postgres","redis-app","redis-queue","minio","minio-init"}'
           docker compose --profile provision run --rm --no-deps --pull never -T --entrypoint mc minio-init --version
           # Preserve tagged application images but reclaim the much larger
           # unreferenced production build cache on the disk-limited runner.
@@ -194,12 +195,17 @@ jobs:
           df -h /
           docker system df
       - name: Start databases, Redis and MinIO
-        run: docker compose up -d --wait --no-build auth-db order-db invitation-db media-db auth-redis invitation-redis redis minio
+        run: |
+          docker compose up -d --wait --no-build postgres redis-app redis-queue minio
+          for service in auth order invitation media; do bash infra/deploy/database-access.sh init "$service"; done
       - name: Verify Redis authentication boundaries
         run: |
-          for service in redis auth-redis invitation-redis; do
-            docker compose exec -T "$service" sh /usr/local/bin/wedding-redis.sh health
-          done
+          docker compose exec -T redis-queue sh /usr/local/bin/wedding-redis.sh health
+          docker compose exec -T redis-app sh /usr/local/bin/wedding-redis.sh app-health
+          docker compose exec -T redis-app sh -ec '
+            if REDISCLI_AUTH="$AUTH_REDIS_PASSWORD" redis-cli --user auth -e GET inv:denied; then exit 1; fi
+            if REDISCLI_AUTH="$INVITATION_REDIS_PASSWORD" redis-cli --user invitation -e GET auth:session:denied; then exit 1; fi
+          '
       - name: Apply independent PostgreSQL migrations in parallel
         shell: bash
         run: |
@@ -209,7 +215,7 @@ jobs:
           for service in "${services[@]}"; do
             database_url="$(bash infra/deploy/database-access.sh migration-url "$service")"
             (
-              docker run --rm --network "wedding-$service-data" \
+              docker run --rm --network wedding-database \
                 -e DATABASE_URL="$database_url" "wedding-ci-migrate-$service" \
                 > "$RUNNER_TEMP/migration-run-$service.log" 2>&1
             ) &
@@ -235,11 +241,17 @@ jobs:
             bash infra/deploy/database-access.sh provision "$service"
           done
           docker compose --profile provision run --rm --no-deps --pull never -T minio-init
+      - name: Verify PostgreSQL cross-domain denial
+        run: |
+          docker compose exec -T postgres sh -ec '
+            if PGPASSWORD="$AUTH_DB_PASSWORD" psql -XAt -h 127.0.0.1 -U "$AUTH_DB_USER" -d "$ORDER_DB_NAME" -c "SELECT 1"; then exit 1; fi
+            PGPASSWORD="$AUTH_DB_PASSWORD" psql -XAt -h 127.0.0.1 -U "$AUTH_DB_USER" -d "$AUTH_DB_NAME" -c "SELECT 1"
+          '
       - name: Seed isolated CI admin
         run: |
           docker compose run --rm --no-deps -T \
             -e ADMIN_EMAIL -e ADMIN_PASSWORD \
-            auth-service node dist/create-admin.js
+            core node dist/create-admin.js
       - name: Start and health-check full stack
         run: |
           docker compose up -d --wait --no-build

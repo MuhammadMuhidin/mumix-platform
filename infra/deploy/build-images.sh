@@ -7,12 +7,13 @@ prepare_build_tags() {
     echo 'Commit or remove untracked/modified build-context files before deploying.' >&2
     return 1
   fi
-  for key in FRONTEND AUTH ORDER INVITATION MEDIA MINIO; do
+  for key in FRONTEND AUTH BACKEND MEDIA MINIO; do
     case "$key" in
       FRONTEND) context=services/web-frontend ;;
       AUTH) context=services/auth-service ;;
-      ORDER) context=services/order-service ;;
-      INVITATION) context=services/invitation-service ;;
+      BACKEND)
+        export WEDDING_BACKEND_IMAGE_TAG="$(git rev-parse HEAD:services/backend HEAD:services/order-service HEAD:services/invitation-service | git hash-object --stdin)"
+        continue ;;
       MEDIA) context=services/media-service ;;
       MINIO) context=infra/minio ;;
     esac
@@ -38,7 +39,7 @@ build_release_images() {
   images=$(docker compose --profile provision config --format json | python3 -c '
 import json, sys
 services = json.load(sys.stdin)["services"]
-for name in ("web-frontend", "auth-service", "order-service", "invitation-service", "media-service", "minio", "minio-init"):
+for name in ("frontend", "core", "backend", "media", "minio", "minio-init"):
     print(name, services[name]["image"])
 ')
   while read -r service image; do

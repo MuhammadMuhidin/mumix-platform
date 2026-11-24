@@ -28,4 +28,4 @@ security-sbom:
 	@bash infra/security/scan.sh sbom
 security-status:
 	@docker compose ps
-	@docker compose logs --no-color --since 15m auth-service order-service invitation-service media-service media-worker | grep -Ei 'login rejected|session revoked|rate limiter|customer.*(created|activated|deactivated|reset)|order assigned|theme availability changed|media worker error|media job failed' || true
+	@docker compose logs --no-color --since 15m core backend media worker | grep -Ei 'login rejected|session revoked|rate limiter|customer.*(created|activated|deactivated|reset)|order assigned|theme availability changed|media worker error|media job failed' || true
