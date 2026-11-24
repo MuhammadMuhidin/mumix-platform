@@ -457,7 +457,9 @@ test('entire theme card opens demo without changing add-to-cart behavior', async
 
   // The full-card demo link intentionally overlays its details. Send a real
   // pointer click at the description rather than locator.click() on the covered text.
-  const descriptionBox = await botanical.getByText('Hijau lembut dan tipografi klasik untuk suasana taman.').boundingBox();
+  const description = botanical.getByText('Hijau lembut dan tipografi klasik untuk suasana taman.');
+  await description.scrollIntoViewIfNeeded();
+  const descriptionBox = await description.boundingBox();
   if (!descriptionBox) throw new Error('Botanical description is not visible');
   await page.mouse.click(descriptionBox.x + descriptionBox.width / 2, descriptionBox.y + descriptionBox.height / 2);
   await expect(page).toHaveURL(/\/demo\/botanical$/);
@@ -469,6 +471,7 @@ test('entire theme card opens demo without changing add-to-cart behavior', async
   await expect(card.getByText('Sudah di keranjang', { exact: false })).toBeVisible();
 
   // The price region also navigates through the stretched semantic link.
+  await card.locator('.mumix-price').scrollIntoViewIfNeeded();
   const priceBox = await card.locator('.mumix-price').boundingBox();
   if (!priceBox) throw new Error('Botanical price is not visible');
   await page.mouse.click(priceBox.x + priceBox.width / 2, priceBox.y + priceBox.height / 2);

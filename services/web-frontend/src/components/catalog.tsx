@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom';
 import { useCart } from '@/lib/cart-store';
 import type { ThemeListing } from '@/themes/presentation';
 import { StorefrontOrnaments } from '@/components/storefront-ornaments';
+import { CollectionBenefits, ThemeProductDetails, CollectionProductInformation } from './collection-product-info';
 
 const formatPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 
@@ -114,6 +115,7 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
         <h1 id="collection-title">Koleksi undangan</h1>
         <p>Temukan gayamu, lihat demo, lalu pilih tema yang paling pas untuk ceritamu.</p>
       </div>
+      <CollectionBenefits />
       <label className="mumix-catalog-search">
         <span className="mumix-sr-only">Cari desain undangan</span>
         <input type="search" placeholder="Cari desain undangan…" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -160,6 +162,8 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
                   <h2><Link href={`/demo/${id}`} className="mumix-card-demo-link" aria-label={`Lihat demo ${name}`}>{name}</Link></h2>
                   <p>{description}</p>
                   <p className="mumix-price"><s>{formatPrice.format(originalPrice)}</s><strong>{formatPrice.format(price)}</strong></p>
+                  <ThemeProductDetails />
+                  <span className="mumix-card-demo-caption" aria-hidden="true">Lihat demo ↗</span>
                   {selected ? <span className="mumix-in-cart" role="status">✓ Sudah di keranjang</span>
                     : <button type="button" onClick={() => { add(id); setToast({ themeName: name }); }}>Masukkan keranjang</button>}
                 </div>
@@ -168,6 +172,7 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
           })}
         </div>
       </div>
+      <CollectionProductInformation />
       {toast && <div className="mumix-cart-toast" role="status">
         <span>{toast.themeName} ditambahkan ke keranjang</span>
         <Link href="/cart">Lihat keranjang</Link>
