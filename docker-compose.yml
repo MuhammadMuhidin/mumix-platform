@@ -60,7 +60,7 @@ services:
     environment:
       PORT: "4001"
       REDIS_URL: redis://:${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}@auth-redis:6379
-      DATABASE_URL: postgresql://${AUTH_DB_USER:?set AUTH_DB_USER}:${AUTH_DB_PASSWORD:?set AUTH_DB_PASSWORD}@auth-db:5432/${AUTH_DB_NAME:?set AUTH_DB_NAME}
+      DATABASE_URL: postgresql://auth_runtime:${AUTH_DB_RUNTIME_PASSWORD:?set AUTH_DB_RUNTIME_PASSWORD}@auth-db:5432/${AUTH_DB_NAME:?set AUTH_DB_NAME}
     depends_on:
       auth-db:
         condition: service_healthy
@@ -86,7 +86,7 @@ services:
     environment:
       PORT: "4002"
       ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
-      DATABASE_URL: postgresql://${ORDER_DB_USER:?set ORDER_DB_USER}:${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}@order-db:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
+      DATABASE_URL: postgresql://order_runtime:${ORDER_DB_RUNTIME_PASSWORD:?set ORDER_DB_RUNTIME_PASSWORD}@order-db:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
     depends_on:
       order-db:
         condition: service_healthy
@@ -115,7 +115,7 @@ services:
       ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       INVITATION_TRUST_PROXY: ${INVITATION_TRUST_PROXY:-}
-      DATABASE_URL: postgresql://${INVITATION_DB_USER:?set INVITATION_DB_USER}:${INVITATION_DB_PASSWORD:?set INVITATION_DB_PASSWORD}@invitation-db:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
+      DATABASE_URL: postgresql://invitation_runtime:${INVITATION_DB_RUNTIME_PASSWORD:?set INVITATION_DB_RUNTIME_PASSWORD}@invitation-db:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
     depends_on:
       invitation-db:
         condition: service_healthy
@@ -141,12 +141,12 @@ services:
     mem_limit: 1024m
     environment:
       <<: &media-env
-        DATABASE_URL: postgresql://${MEDIA_DB_USER:?set MEDIA_DB_USER}:${MEDIA_DB_PASSWORD:?set MEDIA_DB_PASSWORD}@media-db:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
+        DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@media-db:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
         REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis:6379
         MINIO_ENDPOINT: http://minio:9000
         MINIO_BUCKET: wedding-media
-        MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
-        MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+        MINIO_ACCESS_KEY: ${MINIO_APP_USER:?set MINIO_APP_USER}
+        MINIO_SECRET_KEY: ${MINIO_APP_PASSWORD:?set MINIO_APP_PASSWORD}
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       PORT: "4004"
       ORDER_SERVICE_URL: http://order-service:4002
@@ -247,6 +247,20 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
+
+  minio-init:
+    image: quay.io/minio/mc:RELEASE.2025-08-13T08-35-41Z
+    profiles: [provision]
+    networks: [media-storage]
+    entrypoint: [/bin/sh, -ec]
+    command: ['mc alias set provision http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null; mc mb --ignore-existing provision/wedding-media; mc anonymous set none provision/wedding-media; mc admin policy create provision wedding-media-runtime /policy.json; mc admin user add provision "$MINIO_APP_USER" "$MINIO_APP_PASSWORD" >/dev/null; mc admin policy attach provision wedding-media-runtime --user "$MINIO_APP_USER"']
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      MINIO_APP_USER: ${MINIO_APP_USER:?set MINIO_APP_USER}
+      MINIO_APP_PASSWORD: ${MINIO_APP_PASSWORD:?set MINIO_APP_PASSWORD}
+    volumes:
+      - ./infra/minio/runtime-policy.json:/policy.json:ro
 
 networks:
   internal:

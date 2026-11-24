@@ -20,6 +20,6 @@ app.addHook('onClose', async () => {
 });
 
 startServer(app, config.PORT, async () => {
-  await storage.ensureBucket();
+  await storage.checkBucket().then(() => undefined);
   await jobs.schedule();
 });

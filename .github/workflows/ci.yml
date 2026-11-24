@@ -188,11 +188,8 @@ jobs:
           set -euo pipefail
           services=(auth order invitation media)
           pids=()
-          compose_json="$(docker compose config --format json)"
           for service in "${services[@]}"; do
-            database_url="$(printf '%s' "$compose_json" | python3 -c \
-              'import json,sys; print(json.load(sys.stdin)["services"][sys.argv[1]]["environment"]["DATABASE_URL"])' \
-              "$service-service")"
+            database_url="$(bash infra/deploy/database-access.sh migration-url "$service")"
             (
               docker run --rm --network "wedding-$service-data" \
                 -e DATABASE_URL="$database_url" "wedding-ci-migrate-$service" \
@@ -214,6 +211,12 @@ jobs:
             fi
           done
           if (( failed != 0 )); then exit 1; fi
+      - name: Provision least-privilege runtime credentials
+        run: |
+          for service in auth order invitation media; do
+            bash infra/deploy/database-access.sh provision "$service"
+          done
+          docker compose --profile provision run --rm --no-deps minio-init
       - name: Seed isolated CI admin
         run: |
           docker compose run --rm --no-deps -T \
