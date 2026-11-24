@@ -246,6 +246,9 @@ describe('independent theme experiences', () => {
           children: <div>RSVP</div>,
         }));
         expect(markup).toContain('class="experience-gallery-video"');
+        expect(markup).toContain('class="gallery-photo-trigger" aria-haspopup="dialog"');
+        expect(markup).toContain('class="gallery-lightbox" aria-label="' + labels.galleryHeading + '"');
+        expect(markup.match(/class="gallery-photo-trigger"/g)).toHaveLength(1);
         expect((markup.match(/class="experience-gallery-video"/g) ?? [])).toHaveLength(1);
         expect(markup).toContain('controls=""');
         expect(markup).toMatch(/playsinline(?:="")?/i);
