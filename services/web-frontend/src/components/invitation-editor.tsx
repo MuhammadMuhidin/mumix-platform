@@ -157,13 +157,13 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
               <h3>Keluarga mempelai perempuan</h3>
               <label>Nama ayah mempelai perempuan<input {...input('brideFather')} maxLength={120} /></label>
               <label>Nama ibu mempelai perempuan<input {...input('brideMother')} maxLength={120} /></label>
-              <label>Anak ke-<input {...input('brideChildOrder')} maxLength={40} placeholder="contoh: pertama" /></label>
+              <label>Urutan anak<input {...input('brideChildOrder')} maxLength={40} placeholder="contoh: pertama, kedua, ketiga" /></label>
             </div>
             <div>
               <h3>Keluarga mempelai laki-laki</h3>
               <label>Nama ayah mempelai laki-laki<input {...input('groomFather')} maxLength={120} /></label>
               <label>Nama ibu mempelai laki-laki<input {...input('groomMother')} maxLength={120} /></label>
-              <label>Anak ke-<input {...input('groomChildOrder')} maxLength={40} placeholder="contoh: kedua" /></label>
+              <label>Urutan anak<input {...input('groomChildOrder')} maxLength={40} placeholder="contoh: pertama, kedua, ketiga" /></label>
             </div>
           </div>
         </fieldset>

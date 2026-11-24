@@ -69,6 +69,34 @@ describe('independent theme experiences', () => {
     expect(new Set(markup).size).toBe(themeCatalog.length);
   });
 
+  it('memisahkan nama ibu ke baris baru setelah nama bapak pada seluruh tema demo dan LIVE', async () => {
+    const familyLabels = { ...labels, brideLabel: 'Anak', groomLabel: 'Anak', childOf: 'dari', fatherTitle: 'Bapak', motherTitle: 'Ibu' };
+    const values: ThemeContent = {
+      ...content, family: { ...content.family, brideFather: 'Bapak Hendra', brideMother: 'Ibu Ratna', groomFather: 'Pak Ahmad', groomMother: 'Ibu Siti' },
+    };
+    for (const theme of themeCatalog) {
+      for (const demo of [true, false]) {
+        const html = renderToStaticMarkup(await renderTheme(theme.id, {
+          content: values, labels: { ...familyLabels, groomLabel: 'Putra' }, guestName: 'Tamu',
+          slug: demo ? '' : 'undangan-live', initiallyOpen: true, children: null,
+          ...(demo ? { demoMedia: {} } : {}),
+        }));
+        expect(html).toContain('Anak pertama dari Bapak Hendra<br/>&amp; Ibu Ratna</p>');
+        expect(html).toContain('Putra kedua dari Bapak Ahmad<br/>&amp; Ibu Siti</p>');
+      }
+    }
+  });
+
+  it('tidak menampilkan pemisah atau baris kosong bila hanya satu orang tua tersedia', async () => {
+    const values: ThemeContent = { ...content, family: { ...content.family, brideFather: '', groomMother: '' } };
+    const html = renderToStaticMarkup(await renderTheme('botanical', {
+      content: values, labels: { ...labels, brideLabel: 'Anak', groomLabel: 'Putra', childOf: 'dari', fatherTitle: 'Bapak', motherTitle: 'Ibu' },
+      guestName: 'Tamu', slug: 'undangan', initiallyOpen: true, children: null,
+    }));
+    expect(html).toContain('Anak pertama dari Ibu Ratna</p>');
+    expect(html).toContain('Putra kedua dari Bapak Ahmad</p>');
+  });
+
   it('menampilkan sampul tanpa ikon utama pada demo dan LIVE di semua tema', async () => {
     for (const theme of themeCatalog) {
       for (const demo of [true, false]) {
