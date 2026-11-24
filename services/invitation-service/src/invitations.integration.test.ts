@@ -265,14 +265,14 @@ describe('guest submissions', () => {
     expect((await app.inject({ url: `${orderPath}/responses`, headers: otherHeaders })).statusCode).toBe(404);
   });
 
-  it('rate limits by endpoint and falls back when Redis is unavailable', async () => {
+  it('fails closed for guest writes but keeps public reads available', async () => {
     await makeLive();
     mockRedis.eval.mockResolvedValueOnce(0);
     expect((await wish()).statusCode).toBe(429);
     expect(mockRedis.eval).toHaveBeenCalledWith(expect.any(String), 1, `limit:inv:wish:${slug}:127.0.0.1`,
       60_000, 5, expect.any(String));
     mockRedis.eval.mockRejectedValueOnce(new Error('Redis offline'));
-    expect((await wish()).statusCode).toBe(201);
+    expect((await wish()).statusCode).toBe(429);
     mockRedis.get.mockRejectedValueOnce(new Error('Redis offline'));
     expect((await app.inject(`/${slug}`)).statusCode).toBe(200);
   });

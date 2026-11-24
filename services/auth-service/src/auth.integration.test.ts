@@ -103,6 +103,16 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
   });
 
+  it('revokes a logged-out session on the server', async () => {
+    const email = `logout-${randomUUID()}@example.test`;
+    await createCustomer(email);
+    const token = await login(email);
+    const result = await app.inject({ method: 'POST', url: '/auth/logout', headers: bearer(token) });
+    expect(result.statusCode).toBe(200);
+    expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/auth/logout', headers: bearer(token) })).statusCode).toBe(200);
+  });
+
   it('returns the same 401 for unknown email, wrong password and honeypot submissions', async () => {
     for (const payload of [
       { email: `missing${domain}`, password },

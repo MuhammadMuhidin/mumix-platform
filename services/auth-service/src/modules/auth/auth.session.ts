@@ -41,6 +41,9 @@ export function createSessionStore(redis: Redis, ttlSeconds: number, namespace =
       const parsed = sessionSchema.safeParse(JSON.parse(json));
       return parsed.success ? parsed.data : null;
     },
+    async revoke(sessionToken: string) {
+      await redis.del(`${namespace}:session:${digest(sessionToken)}`);
+    },
     async allowLogin(ip: string, email: string) {
       const result = await redis.eval(
         checkLoginAttempts, 2,

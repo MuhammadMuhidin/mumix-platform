@@ -47,9 +47,10 @@ export function registerOrdersRoutes(
   }
 
   app.post('/admin/orders', async (request, reply) => {
-    const { authorization } = await requireRole(request, 'ADMIN');
+    const { authorization, user } = await requireRole(request, 'ADMIN');
     const { body } = parseRequest(assignmentRequest, request);
     const data = await orders.assign(body.customerId, body.themeId, authorization, request.id);
+    request.log.info({ actorId: user.id, customerId: body.customerId, themeId: body.themeId }, 'Order assigned');
     return reply.code(201).send({ success: true, data });
   });
 
@@ -60,9 +61,11 @@ export function registerOrdersRoutes(
   });
 
   app.patch('/admin/themes/:themeId/availability', async (request) => {
-    await requireRole(request, 'ADMIN');
+    const { user } = await requireRole(request, 'ADMIN');
     const { params, body } = parseRequest(themeStatusChange, request);
-    return { success: true, data: await orders.changeTheme(params.themeId, body.expectedVersion, body.active) };
+    const data = await orders.changeTheme(params.themeId, body.expectedVersion, body.active);
+    request.log.info({ actorId: user.id, themeId: params.themeId, active: body.active }, 'Theme availability changed');
+    return { success: true, data };
   });
 
   app.get('/admin/orders/pending', async (request) => {

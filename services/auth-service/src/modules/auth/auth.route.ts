@@ -27,7 +27,7 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
     const { body } = parseRequest(loginRequest, request);
     const allowed = await auth.allowLogin(request.ip, body.email).catch(() => {
       request.log.warn('Login rate limiter unavailable');
-      return true;
+      throw new ApiError(503, 'RATE_LIMITER_UNAVAILABLE', 'Login temporarily unavailable');
     });
     if (!allowed) {
       throw new ApiError(429, 'RATE_LIMITED', 'Too many login attempts');
@@ -36,6 +36,15 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
     const data = await auth.login(body.email, body.password, body.website);
     request.log.info({ userId: data.user.id }, 'User logged in');
     return reply.header('cache-control', 'no-store').send({ success: true, data });
+  });
+
+  app.post('/auth/logout', async (request, reply) => {
+    parseRequest(sessionRequest, request);
+    const token = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? '')?.[1];
+    if (!token) throw new ApiError(401, 'UNAUTHENTICATED', 'A valid session is required');
+    await auth.logout(token);
+    request.log.info('Session revoked');
+    return reply.header('cache-control', 'no-store').send({ success: true, data: null });
   });
 
   app.get('/auth/session', async (request, reply) => {

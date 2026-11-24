@@ -37,14 +37,15 @@ export async function POST(request: Request, context: RouteContext<'/api/orders/
     const limit = (contentType === 'video/mp4' ? 50 : 5) * 1024 * 1024;
     if (sizeBytes > limit) throw new BackendError(413, 'MEDIA_TOO_LARGE');
 
-    const file = await request.blob();
-    if (file.size !== sizeBytes) throw new BackendError(422, 'UPLOAD_MISMATCH');
     const base = `/orders/${orderId}/media`;
     const reserved = await call('media', `${base}/uploads`, reservation, {
       ...session, method: 'POST', body: { expectedVersion: version, contentType, sizeBytes, replacesId },
     });
     const assetPath = `${base}/${reserved.asset.id}`;
     try {
+      // Authorize and reserve quota before reading the request body.
+      const file = await request.blob();
+      if (file.size !== sizeBytes) throw new BackendError(422, 'UPLOAD_MISMATCH');
       const response = await fetch(reserved.upload.url, {
         method: 'PUT', body: file, headers: reserved.upload.headers,
         redirect: 'error', signal: AbortSignal.timeout(30_000),
