@@ -4,19 +4,9 @@ mode=${1:?init, migration-url or provision}
 service=${2:?service}
 case "$service" in auth|order|invitation|media) ;; *) exit 2 ;; esac
 # Only return the requested value; never print the resolved Compose configuration.
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 value() {
-  docker compose config --format json | python3 -c '
-import json,sys
-from urllib.parse import urlsplit,unquote
-s=json.load(sys.stdin)["services"]
-domain, field=sys.argv[1:]
-if field=="runtime":
-    service={"auth":"core","order":"backend","invitation":"backend","media":"media"}[domain]
-    key={"order":"ORDER_DATABASE_URL","invitation":"INVITATION_DATABASE_URL"}.get(domain,"DATABASE_URL")
-    print(unquote(urlsplit(s[service]["environment"][key]).password or ""))
-else:
-    print(s["postgres"]["environment"][domain.upper()+"_DB_"+field])
-' "$service" "$1"
+  docker compose config --format json | python3 "$script_dir/database-config.py" "$service" "$1"
 }
 owner=$(value USER)
 db=$(value NAME)
