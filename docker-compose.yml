@@ -188,14 +188,15 @@ services:
     container_name: redis
     environment:
       REDIS_PASSWORD: ${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}
-    command: [sh, -ec, 'exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$REDIS_PASSWORD"']
+    command: [sh, /usr/local/bin/wedding-redis.sh, persistent]
     restart: unless-stopped
     stop_grace_period: 30s
     networks: [media-data]
     volumes:
+      - ./infra/redis/runtime.sh:/usr/local/bin/wedding-redis.sh:ro
       - redis-data:/data
     healthcheck:
-      test: [CMD-SHELL, 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -e ping']
+      test: [CMD, sh, /usr/local/bin/wedding-redis.sh, health]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -204,14 +205,15 @@ services:
     image: redis:7-alpine
     environment:
       REDIS_PASSWORD: ${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}
-    command: [sh, -ec, 'exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$REDIS_PASSWORD"']
+    command: [sh, /usr/local/bin/wedding-redis.sh, persistent]
     restart: unless-stopped
     stop_grace_period: 30s
     networks: [auth-data]
     volumes:
+      - ./infra/redis/runtime.sh:/usr/local/bin/wedding-redis.sh:ro
       - auth-redis-data:/data
     healthcheck:
-      test: [CMD-SHELL, 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -e ping']
+      test: [CMD, sh, /usr/local/bin/wedding-redis.sh, health]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -220,12 +222,14 @@ services:
     image: redis:7-alpine
     environment:
       REDIS_PASSWORD: ${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}
-    command: [sh, -ec, 'exec redis-server --maxmemory 128mb --maxmemory-policy noeviction --requirepass "$REDIS_PASSWORD"']
+    command: [sh, /usr/local/bin/wedding-redis.sh, cache]
     restart: unless-stopped
     stop_grace_period: 30s
     networks: [invitation-data]
+    volumes:
+      - ./infra/redis/runtime.sh:/usr/local/bin/wedding-redis.sh:ro
     healthcheck:
-      test: [CMD-SHELL, 'REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -e ping']
+      test: [CMD, sh, /usr/local/bin/wedding-redis.sh, health]
       interval: 5s
       timeout: 3s
       retries: 10
