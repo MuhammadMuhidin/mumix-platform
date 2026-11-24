@@ -94,7 +94,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-cart { margin-top: clamp(2rem, 7vw, 5rem); }
 .mumix-cart-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .85rem; }
 .mumix-cart .mumix-cart-count { margin: 0; font-size: .9rem; color: var(--muted); }
-.mumix-cart-summary-jump { display: none; font-size: .8rem; white-space: nowrap; }
 .mumix-cart { max-width: 64rem; }
 .mumix-cart h1 { font-size: clamp(2.1rem, 5vw, 3.75rem); }
 .mumix-cart-grid {
@@ -218,8 +217,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
 @media (max-width: 44rem) {
   .mumix-cart { margin-top: 1.25rem; margin-bottom: 1.5rem; }
   .mumix-cart-grid { grid-template-columns: minmax(0, 1fr); gap: .85rem; margin-bottom: .85rem; }
-  .mumix-cart-summary-jump { display: inline; }
-  #cart-summary-title { scroll-margin-top: 5rem; }
   .mumix-cart-theme-link { grid-template-columns: 3.5rem minmax(0, 1fr); gap: .55rem; }
 }
 .mumix-cart .mumix-cart-summary .button {
@@ -1731,4 +1728,29 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
 }
 @media (prefers-reduced-motion: reduce) {
   .mumix-product-modal-panel { animation: none; }
+}
+
+/* Customer order editor: compact, scoped to the editable panel only. */
+.mumix-dashboard .mumix-order-editor-panel { padding: clamp(.75rem, 2vw, 1.25rem); min-width: 0; }
+.mumix-dashboard .mumix-order-editor-panel > h2 { font-size: 1.35rem; margin-bottom: .85rem; }
+.mumix-invitation-editor fieldset { min-width: 0; }
+.mumix-invitation-editor .sub-panel { padding: .75rem; margin-bottom: .8rem; border-radius: .65rem; }
+.mumix-invitation-editor legend { font-size: .9rem; color: var(--ink); }
+.mumix-invitation-editor .grid { gap: .6rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+.mumix-invitation-editor label { font-size: .84rem; gap: .25rem; margin-bottom: .55rem; min-width: 0; }
+.mumix-invitation-editor :is(input:not([type="file"]):not([type="hidden"]),textarea) {
+  font-size: 1rem; padding: .5rem .6rem; border-radius: .45rem; min-width: 0; max-width: 100%;
+}
+.mumix-invitation-editor textarea { resize: vertical; line-height: 1.45; }
+.mumix-invitation-editor .sub-panel > :last-child { margin-bottom: 0; }
+.mumix-invitation-editor .sub-panel .grid h3 { font-size: .95rem; margin: 0 0 .6rem; }
+.mumix-invitation-editor .mumix-editor-hint { color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.mumix-invitation-editor .mumix-editor-actions { gap: .5rem; justify-content: flex-end; }
+.mumix-invitation-editor .mumix-editor-actions button { min-height: 2.75rem; border-radius: .55rem; }
+.mumix-invitation-editor .mumix-editor-actions button[value="save"]:not(:only-child) { background: transparent; color: var(--accent); }
+@media (max-width: 44rem) {
+  .mumix-dashboard .mumix-order-editor-panel { padding: .65rem; }
+  .mumix-invitation-editor .sub-panel { padding: .55rem; }
+  .mumix-invitation-editor .grid { gap: .35rem; }
+  .mumix-invitation-editor .mumix-editor-actions button { flex: 1; }
 }
