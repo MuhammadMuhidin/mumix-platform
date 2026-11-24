@@ -1,6 +1,6 @@
 // Aturan motion milik tema ini; tidak ada katalog motion lintas tema.
 export const motionRules = [
-  { selector: ".gunungan", name: "gununganNaik" },
+  { selector: ".invitation-hero-copy > button", name: "gununganNaik" },
   { selector: ".invitation-hero h1", name: "ukiranTerbuka" },
   { selector: ".experience-nav a", name: "batikBerjejer" },
   { selector: ".invitation-hero .eyebrow", name: "gapuraTerbuka" },

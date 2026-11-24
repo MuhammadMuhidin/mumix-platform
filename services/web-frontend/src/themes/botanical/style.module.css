@@ -3,7 +3,6 @@
 .theme :global(.invitation-hero) { background: linear-gradient(#e9f2e1c9,#e1ebd9de),url('/storefront/botanical.webp') center/cover; border: 18px solid #e8f1e1; }
 .theme :global(.invitation-hero)::before { content:'✿'; position:absolute; font-size: clamp(9rem,32vw,25rem); color:#63896938; top:-10%; right:-2%; transform:rotate(22deg); pointer-events:none; }
 .theme :global(.invitation-hero-copy) { max-width:37rem; padding:clamp(1.5rem,6vw,4rem); background:#fffff5d9; border:1px solid #8da98e; border-radius: 48% 48% 4% 4% / 20% 20% 3% 3%; }
-.theme :global(.gardenSeal) { font-size:2.4rem; color:var(--accent); }
 .theme :global(.experience-nav) { background:#fffdf5f5;border-color:#8da98e; }
 .theme :global(.experience-welcome),.theme :global(.experience-ceremony),.theme :global(.experience-tale),.theme :global(.experience-footer) { text-align:center; }
 .theme :global(.experience-welcome) { max-width:44rem; }

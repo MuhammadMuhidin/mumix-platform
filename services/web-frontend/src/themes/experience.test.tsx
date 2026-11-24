@@ -68,6 +68,24 @@ describe('independent theme experiences', () => {
     expect(new Set(markup).size).toBe(themeCatalog.length);
   });
 
+  it('menampilkan sampul tanpa ikon utama pada demo dan LIVE di semua tema', async () => {
+    for (const theme of themeCatalog) {
+      for (const demo of [true, false]) {
+        const html = renderToStaticMarkup(await renderTheme(theme.id, {
+          content, labels, guestName: 'Tamu', slug: demo ? '' : 'undangan-live',
+          initiallyOpen: false, children: null,
+        }));
+        const header = html.match(/<header class="invitation-hero">[\s\S]*?<\/header>/)?.[0];
+        expect(header).toBeDefined();
+        expect(header).not.toMatch(/class="(?:gardenSeal|monogram|waxSeal|gunungan)"/);
+        expect(header).toContain(labels.coverEyebrow);
+        expect(header).toContain(labels.openingButton);
+        expect(header).toContain('class="theme-microfield"');
+        expect(header).toContain('class="theme-atmosphere"');
+      }
+    }
+  });
+
   it('menggunakan susunan section yang sama untuk demo dan LIVE ketika nilainya identik', async () => {
     const photoId = '00000000-0000-4000-8000-000000000099';
     const contentVariants: ThemeContent[] = [
