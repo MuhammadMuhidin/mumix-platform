@@ -1,5 +1,5 @@
 import { InvitationOpening } from '../invitation-opening';
-import { DEMO_COVER_MEDIA_ID } from '../demo-photo-ids';
+import { resolveCoverImage } from '../cover-image';
 import type { InvitationProps } from '../invitation';
 import { sectionPresence } from '../section-presence';
 import { Cover, Welcome, Prayer, Couple, Events, Gallery, Story, Gift, Thanks } from '../experience-parts';
@@ -22,7 +22,7 @@ export function VelvetRose(props: InvitationProps) {
   const { gallery: hasGallery, story: hasStory, welcome: hasWelcome, prayer: hasPrayer, gift: hasGift } = sectionPresence(content);
   const hasIntro = hasWelcome || hasPrayer;
   return <main className={'invitation velvet-rose ' + styles.theme}>
-    <ThemeMotion rules={motionRules}><InvitationOpening coverImage={props.demoMedia?.[DEMO_COVER_MEDIA_ID]} initiallyOpen={initiallyOpen} labels={props.labels} ambience={<VelvetAtmosphere />} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{ href: '#salam', label: hasWelcome ? props.labels.navWelcome : props.labels.prayerHeading }] : []),
+    <ThemeMotion rules={motionRules}><InvitationOpening coverImage={resolveCoverImage(props)} initiallyOpen={initiallyOpen} labels={props.labels} ambience={<VelvetAtmosphere />} navigation={<ChapterNav ariaLabel={props.labels.navAria} items={[...(hasIntro ? [{ href: '#salam', label: hasWelcome ? props.labels.navWelcome : props.labels.prayerHeading }] : []),
         ...(hasStory ? [{ href: '#kisah', label: props.labels.navStory }] : []),
         { href: '#mempelai', label: props.labels.navCouple },
         ...(hasGallery ? [{ href: '#galeri', label: props.labels.navGallery }] : []),

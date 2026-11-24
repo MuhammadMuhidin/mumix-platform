@@ -146,7 +146,7 @@
  .invitation [data-gerak] { animation: none !important; opacity: 1 !important; }
 }
 
-/* Demo-only photo layer. LIVE invitations retain their original theme design. */
+/* Photo layer shared by DEMO and LIVE; Nocturne keeps its approved styling. */
 .invitation .invitation-hero-demo-photo {
   position: absolute;
   inset: 0;
@@ -166,27 +166,79 @@
 }
 .invitation .invitation-hero:has(.invitation-hero-demo-photo) .invitation-hero-copy { z-index: 3; }
 
-/* Match Nocturne's clear, edge-to-edge demo cover on the other five themes.
-   Keep each theme's LIVE cover and Nocturne's approved composition untouched. */
-.invitation:not(.nocturne):has(> .invitation-hero .invitation-hero-demo-photo) {
+/* The hero is nested inside ThemeMotion, not a direct child of .invitation.
+   Keep the closed cover full-height without reserving space for hidden sections. */
+.invitation:not(.nocturne):has(.invitation-open-content[hidden]) {
+  display: flex;
+  flex-direction: column;
   min-height: 100svh;
   padding-bottom: 0;
 }
-.invitation:not(.nocturne) > .invitation-hero:has(.invitation-hero-demo-photo) {
-  min-height: 100svh;
-  margin-block: 0;
+.invitation:not(.nocturne):has(.invitation-open-content[hidden]) > .experience-motion-root {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+.invitation:not(.nocturne):has(.invitation-open-content[hidden]) .experience-motion-root > .invitation-hero {
+  flex: 1 0 auto;
+  min-height: 0;
+  margin: 0;
   overflow: hidden;
 }
-.invitation:not(.nocturne) > .invitation-hero .invitation-hero-demo-photo {
+/* In DEMO, the navigation occupies its natural height; the cover fills the
+   remaining viewport instead of adding another full viewport below the nav. */
+body:has(> .mumix-navigation + .invitation:not(.nocturne) .invitation-open-content[hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+.mumix-navigation:has(+ .invitation:not(.nocturne) .invitation-open-content[hidden]) {
+  flex: 0 0 auto;
+}
+.mumix-navigation + .invitation:not(.nocturne):has(.invitation-open-content[hidden]) {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+/* Match the unobstructed, centered Nocturne composition, preserving each
+   theme's typography, ornament shapes and button styling. */
+.invitation:not(.nocturne) .experience-motion-root > .invitation-hero:has(> .invitation-hero-demo-photo) {
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  text-align: center;
+  padding: clamp(1rem, 4vw, 3rem);
+  border-width: 1px;
+  overflow: hidden;
+}
+.invitation:not(.nocturne) .invitation-hero > .invitation-hero-demo-photo {
   opacity: 1;
   background-position: center 32%;
 }
-.invitation:not(.nocturne) > .invitation-hero .invitation-hero-demo-shade {
-  background: linear-gradient(180deg, #090c182b 0%, #090c180d 45%, #090c1840 100%);
+.invitation:not(.nocturne) .invitation-hero > .invitation-hero-demo-shade {
+  background: linear-gradient(180deg, #090c1833 0%, #090c1826 38%, #090c1859 100%);
 }
-/* Decorative pseudo-elements must not form an opaque layer above the couple. */
-.invitation:not(.nocturne) > .invitation-hero:has(.invitation-hero-demo-photo)::after {
-  z-index: 0;
+.invitation:not(.nocturne) .invitation-hero:has(> .invitation-hero-demo-photo) > .invitation-hero-copy {
+  width: min(100%, 45rem);
+  max-width: 45rem;
+  margin: 0;
+  padding: clamp(1rem, 4vw, 3rem);
+  background: transparent;
+  border-width: 1px;
+  border-color: #fff7e680;
+  box-shadow: none;
+  color: #fffaf2;
+  text-align: center;
+  text-shadow: 0 2px 5px #090c18, 0 0 16px #090c18d9;
+  clip-path: none;
+  transform: none;
+}
+.invitation:not(.nocturne) .invitation-hero:has(> .invitation-hero-demo-photo) .invitation-hero-copy :is(h1, h1 span, p) {
+  color: inherit;
+  text-shadow: inherit;
+}
+/* Ivory's fallback artwork is a grid item, not an overlay. Remove it only
+   when a real cover photo is present to avoid an extra row or column. */
+.invitation.ivory-studio .invitation-hero:has(> .invitation-hero-demo-photo)::after {
+  content: none;
 }
 /* The pre-open state must not reserve space for hidden invitation sections. */
 .invitation .invitation-open-content[hidden] { display: none !important; }
