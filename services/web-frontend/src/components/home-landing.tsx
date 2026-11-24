@@ -4,37 +4,17 @@ import { ScrollReveal } from '@/components/scroll-reveal';
 import { StorefrontOrnaments } from '@/components/storefront-ornaments';
 import { storefrontFontClasses } from '@/lib/storefront-fonts';
 import { selectFeaturedThemes } from '@/lib/featured-themes';
+import { productFeatureGroups, productFeatureLabels } from '@/lib/collection-product';
 import type { ThemeListing } from '@/themes/presentation';
 
-const features = [
-  {
-    icon: 'calendar',
-    title: 'Detail acara',
-    description: 'Jadwal dan lokasi acara tersedia dalam satu tautan undangan.',
-  },
-  {
-    icon: 'people',
-    title: 'Konfirmasi kehadiran',
-    description: 'Tamu dapat mengisi RSVP. Responsnya bisa dilihat di dashboard.',
-  },
-  {
-    icon: 'gallery',
-    title: 'Galeri foto & video',
-    description: 'Bagikan momen bersama melalui galeri di undangan.',
-  },
-  {
-    icon: 'message',
-    title: 'Ucapan tamu',
-    description: 'Tamu bisa menuliskan doa dan ucapan langsung dari undangan.',
-  },
-] as const;
-
-type FeatureIcon = (typeof features)[number]['icon'];
+type FeatureIcon = (typeof productFeatureGroups)[number]['icon'];
 const iconPaths: Record<FeatureIcon, string> = {
+  profile: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2',
   calendar: 'M5 5h14v16H5z M8 3v4 M16 3v4 M5 10h14 M8 14h3 M8 17h5',
-  people: 'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M18 8a3 3 0 0 1 0 6 M20 20v-2a4 4 0 0 0-3-3.87',
   gallery: 'M4 4h16v16H4z M8 9h.01 M4 17l5-5 4 4 3-3 4 4',
+  story: 'M3 5h7a2 2 0 0 1 2 2v14a3 3 0 0 0-3-3H3z M21 5h-7a2 2 0 0 0-2 2v14a3 3 0 0 1 3-3h6z',
   message: 'M4 5h16v12H8l-4 4V5z M8 10h8 M8 14h5',
+  dashboard: 'M3 4h18v16H3z M3 9h18 M8 9v11 M12 13h5 M12 16h3',
 };
 
 function FeatureIllustration({ name }: { name: FeatureIcon }) {
@@ -76,7 +56,7 @@ export function HomeLanding({
             {featured && <Link className="mumix-hero-secondary" href={`/demo/${featured.id}`}>Lihat demo undangan <span aria-hidden="true">↗</span></Link>}
           </div>
           <div className="mumix-hero-benefits" aria-label="Fitur undangan">
-            <span>RSVP tamu</span><span>Galeri foto</span><span>Lokasi acara</span>
+            <span>{productFeatureLabels.rsvp}</span><span>{productFeatureLabels.gallery}</span><span>{productFeatureLabels.maps}</span>
           </div>
         </div>
         <div className="mumix-hero-photo">
@@ -126,17 +106,21 @@ export function HomeLanding({
           <div className="mumix-home-proof-heading" data-reveal>
             <span className="mumix-section-eyebrow">Lebih dari undangan</span>
             <h2 id="home-proof-title">Semua detail penting, <em>dalam satu tautan.</em></h2>
-            <p>Undangan yang praktis dibagikan dan mudah digunakan oleh tamu.</p>
+            <p>Semua tema mendukung fitur yang sama. Bagian opsional ditampilkan sesuai data yang kamu isi.</p>
           </div>
           <div className="mumix-home-proof-grid">
-            {features.map(feature => (
+            {productFeatureGroups.map(feature => (
               <article className="mumix-home-proof-card" key={feature.title} data-reveal>
                 <span className="mumix-home-proof-icon"><FeatureIllustration name={feature.icon} /></span>
                 <h3>{feature.title}</h3>
+                <ul className="mumix-home-proof-features">
+                  {feature.features.map(label => <li key={label}>{label}</li>)}
+                </ul>
                 <p>{feature.description}</p>
               </article>
             ))}
           </div>
+          <Link className="mumix-home-proof-specs" href="/collections#spesifikasi-undangan">Lihat spesifikasi produk lengkap <span aria-hidden="true">↗</span></Link>
         </div>
       </section>
 

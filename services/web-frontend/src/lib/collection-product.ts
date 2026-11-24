@@ -1,12 +1,64 @@
 import { invitationLimits as limits } from './invitation-limits';
 
 // Storefront-wide benefits, independent of theme metadata and art direction.
-export const collectionFeatures = [
-  'Profil mempelai', 'Foto sampul', 'Nama tamu personal',
-  'Akad & resepsi', 'Google Maps', 'Hitung mundur',
-  'Galeri foto', 'Video pernikahan', 'Kisah cinta',
-  'Ayat & doa', 'RSVP tamu', 'Ucapan tamu',
-  'Hadiah digital', 'Dashboard pribadi', 'Desain responsif',
+export const productFeatureLabels = {
+  profile: 'Profil mempelai',
+  cover: 'Foto sampul',
+  guest: 'Nama tamu personal',
+  events: 'Akad & resepsi',
+  maps: 'Google Maps',
+  countdown: 'Hitung mundur',
+  gallery: 'Galeri foto',
+  video: 'Video pernikahan',
+  story: 'Kisah cinta',
+  prayer: 'Ayat & doa',
+  rsvp: 'RSVP tamu',
+  wishes: 'Ucapan tamu',
+  gift: 'Hadiah digital',
+  dashboard: 'Dashboard pribadi',
+  responsive: 'Desain responsif',
+} as const;
+
+export const collectionFeatures = Object.values(productFeatureLabels);
+
+const feature = productFeatureLabels;
+export const productFeatureGroups = [
+  {
+    icon: 'profile',
+    title: 'Personalisasi undangan',
+    features: [feature.profile, feature.cover, feature.guest],
+    description: 'Tampilkan profil pasangan dan keluarga, foto sampul pilihan, serta nama tamu pada tautan undangan.',
+  },
+  {
+    icon: 'calendar',
+    title: 'Informasi acara',
+    features: [feature.events, feature.maps, feature.countdown],
+    description: `Maksimal ${limits.events} acara dengan jadwal, alamat, hitung mundur dan tautan lokasi Google Maps opsional.`,
+  },
+  {
+    icon: 'gallery',
+    title: 'Foto & video',
+    features: [feature.gallery, feature.video],
+    description: `Maksimal ${limits.photos} foto termasuk sampul dan kedua potret mempelai (hingga ${limits.galleryPhotos} foto galeri), serta ${limits.videos} video MP4.`,
+  },
+  {
+    icon: 'story',
+    title: 'Cerita & sambutan',
+    features: [feature.story, feature.prayer],
+    description: 'Bagikan perjalanan cinta, sambutan, ayat atau kutipan dan doa sesuai keinginan.',
+  },
+  {
+    icon: 'message',
+    title: 'Interaksi tamu',
+    features: [feature.rsvp, feature.wishes, feature.gift],
+    description: 'Tamu dapat mengonfirmasi kehadiran, mengirim ucapan, dan melihat rekening hadiah jika diisi.',
+  },
+  {
+    icon: 'dashboard',
+    title: 'Kelola dengan mudah',
+    features: [feature.dashboard, feature.responsive],
+    description: 'Kelola isi undangan dan respons tamu melalui dashboard. Undangan nyaman dibuka di ponsel maupun desktop.',
+  },
 ] as const;
 
 export const collectionSpecifications = [

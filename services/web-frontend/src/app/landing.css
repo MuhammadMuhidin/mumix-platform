@@ -310,7 +310,7 @@
 .mumix-home-page .mumix-home-proof-heading > p { max-width: 50ch; color: #d5e4df; font-size: 1.05rem; }
 .mumix-home-page .mumix-home-proof-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(.75rem, 1.5vw, 1.25rem);
 }
 .mumix-home-page .mumix-home-proof-card {
@@ -627,3 +627,17 @@
   .mumix-home-page .mumix-home-proof-card,
   .mumix-home-page .mumix-hero-cta { transition: none !important; }
 }
+
+/* Shared product feature names: grouped on landing, listed in Collections. */
+.mumix-home-page .mumix-home-proof-features {
+  display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; padding: 0; margin: 0 0 .8rem;
+}
+.mumix-home-page .mumix-home-proof-features li {
+  padding: .25rem .45rem; border: 1px solid #ffffff29; border-radius: .35rem;
+  color: #fffdf8; font-size: .78rem; line-height: 1.4; overflow-wrap: anywhere; max-width: 100%;
+}
+.mumix-home-page .mumix-home-proof-specs {
+  display: inline-block; margin-top: 1.4rem; color: #e8c7a0;
+  font-weight: 650; text-decoration: underline; text-underline-offset: .25em;
+}
+.mumix-home-page .mumix-home-proof-specs:focus-visible { outline: 2px solid #e8c7a0; outline-offset: 4px; }
