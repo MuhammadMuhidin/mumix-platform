@@ -45,3 +45,7 @@ Seluruh 54 berkas demo lama telah diganti dengan 54 foto hasil generasi individu
 ## Sampul tunggal dan popup galeri
 
 Aset cover HD yang sudah direview tidak digenerasi ulang. Migrasi baru menambahkan `?v=hd-hijab-101` pada enam URL sampul DEMO, selaras dengan stylesheet Collections dan Landing, untuk menghindari cache URL sebelumnya. Saat cover tersedia, background foto stok lama dinonaktifkan; fallback tanpa cover tetap seperti sebelumnya. Popup galeri DEMO/LIVE memakai area berukuran tetap relatif viewport dan `object-fit: contain`, mempertahankan proporsi asli tanpa crop. Foto portrait dan landscape dapat memiliki ruang kosong berbeda, tetapi panel dan kontrol tidak bergeser. Pengujian browser memeriksa semua foto galeri pada mobile dan desktop.
+
+## Ketajaman galeri
+
+Migrasi `20261124170000_version_demo_gallery_assets` memberi versi URL pada 36 foto galeri bawaan DEMO agar browser meminta aset HD terbaru. Foto dan URL media pelanggan tidak diubah. Grid tetap lazy-loaded dan popup memakai sumber HD yang sama dengan `object-fit: scale-down` agar tidak memperbesar foto kecil melebihi ukuran intrinsik. Efek pada permukaan foto dinonaktifkan; ornamen ambient dan bayangan bingkai tetap tersedia. Regression test mencakup enam tema pada mobile/desktop dengan motion normal dan reduced motion. Resolusi HD tidak membuktikan ketajaman visual; verifikasi browser deployment tetap diperlukan.
