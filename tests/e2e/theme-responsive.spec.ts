@@ -73,7 +73,24 @@ for (const theme of themes) {
       expect(fits).toBe(true);
       if (desktop) {
         await gallery.scrollIntoViewIfNeeded();
-        await expect.poll(() => photo.evaluate(node => Math.abs(node.getBoundingClientRect().top))).toBeLessThanOrEqual(1);
+        await expect(photo).toHaveCSS('position', 'fixed');
+        const fillsViewport = () => photo.evaluate(node => {
+          const bounds = node.getBoundingClientRect();
+          const column = document.querySelector('.invitation-column')?.getBoundingClientRect();
+          return Math.abs(bounds.top) <= 1 &&
+            Math.abs(bounds.bottom - window.innerHeight) <= 1 &&
+            !!column && Math.abs(bounds.right - column.left) <= 1;
+        });
+        await expect.poll(fillsViewport).toBe(true);
+        // The photo must remain pinned at the end as well as mid-scroll.
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await expect.poll(fillsViewport).toBe(true);
+        // Simulate additional visible height when browser chrome collapses.
+        await page.setViewportSize({ width: viewport.width, height: viewport.height + 140 });
+        await expect.poll(fillsViewport).toBe(true);
+        await page.setViewportSize(viewport);
+        await expect.poll(fillsViewport).toBe(true);
+        await gallery.scrollIntoViewIfNeeded();
         const dock = await page.locator('.experience-nav').boundingBox();
         const column = await panel.boundingBox();
         expect(dock).not.toBeNull();
