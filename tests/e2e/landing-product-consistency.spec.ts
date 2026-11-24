@@ -10,8 +10,8 @@ test('landing and collections describe the same invitation features and limits',
     const labels = await landing.locator('.mumix-home-proof-features li').allTextContents();
     expect(labels).toHaveLength(15);
     expect(new Set(labels).size).toBe(15);
-    await expect(landing).toContainText('Maksimal 10 foto');
-    await expect(landing).toContainText('hingga 7 foto galeri');
+    await expect(landing).toContainText('Maksimal 13 foto');
+    await expect(landing).toContainText('hingga 10 foto galeri');
     await expect(landing).toContainText('Maksimal 2 acara');
     await expect(landing).toContainText('1 video MP4');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -29,8 +29,8 @@ test('landing and collections describe the same invitation features and limits',
     const modal = page.getByRole('dialog', { name: 'Detail yang didapat' });
     await expect(modal).toBeVisible();
     expect((await modal.locator('.mumix-product-features li').allTextContents()).sort()).toEqual(labels.sort());
-    await expect(modal).toContainText('Maksimal 10 foto');
-    await expect(modal).toContainText('hingga 7 foto galeri');
+    await expect(modal).toContainText('Maksimal 13 foto');
+    await expect(modal).toContainText('hingga 10 foto galeri');
     await expect(modal).toContainText('Maksimal 1 video MP4');
     await expect(modal).toContainText('Maksimal 2 acara');
     await expect(modal).toContainText('Masa aktif undangan 1 bulan sejak diterbitkan (LIVE).');

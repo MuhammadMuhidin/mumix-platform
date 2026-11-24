@@ -55,6 +55,14 @@ export const draftContent = z.strictObject({
   story: z.string().trim().max(3000),
   gift: z.strictObject({ bank: shortText, account: shortText, holder: shortText }),
   media: z.array(mediaReference).max(limits.photos + limits.videos),
+}).superRefine((value, context) => {
+  const photos = value.media.filter(item => item.kind === 'PHOTO');
+  const videos = value.media.filter(item => item.kind === 'VIDEO');
+  const roles = new Set([value.coverPhoto, value.groomPhoto, value.bridePhoto]);
+  const gallery = photos.filter(item => !roles.has(item.id));
+  if (photos.length > limits.photos || videos.length > limits.videos || gallery.length > limits.galleryPhotos) {
+    context.addIssue({ code: 'custom', path: ['media'], message: 'Kuota media maksimal 13 foto (termasuk 10 galeri) dan 1 video.' });
+  }
 });
 
 export const themeContent = draftContent.superRefine((value, context) => {

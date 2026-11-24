@@ -693,7 +693,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(media.getByRole('heading', { name: 'Mempelai Pria', exact: true })).toBeVisible();
     await expect(media.getByRole('heading', { name: 'Mempelai Wanita', exact: true })).toBeVisible();
     await expect(media.getByRole('progressbar', { name: 'Kuota foto' })).toHaveCount(1);
-    await expect(media.getByText('0/10 foto · 0/1 video', { exact: true })).toHaveCount(1);
+    await expect(media.getByText('0/13 foto · 0/1 video', { exact: true })).toHaveCount(1);
     await expect(media.getByText(/1 sampul, 2 foto mempelai/)).toHaveCount(1);
     const desktopViewport = customer.viewportSize();
     for (const width of [320, 390]) {
@@ -704,7 +704,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     if (desktopViewport) await customer.setViewportSize(desktopViewport);
 
     await customer.getByLabel('Unggah foto galeri', { exact: true }).setInputFiles('fixtures/photo.png');
-    await expect(customer.getByText('1/10 foto · 0/1 video', { exact: true })).toBeVisible();
+    await expect(customer.getByText('1/13 foto · 0/1 video', { exact: true })).toBeVisible();
     await expect(customer.getByRole('button', { name: 'Lihat foto galeri 1' })).toBeVisible({ timeout: 120_000 });
     await customer.getByRole('button', { name: 'Lihat foto galeri 1' }).click();
     await expect(customer.getByRole('dialog', { name: 'Pratinjau foto' })).toBeVisible();
@@ -714,7 +714,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     expect(previewPath).toBeTruthy();
     expect((await guest.request.get(previewPath ?? '')).status()).toBe(401);
     await customer.getByLabel('Unggah video', { exact: true }).setInputFiles('fixtures/clip.mp4');
-    await expect(customer.getByText('1/10 foto · 1/1 video', { exact: true })).toBeVisible();
+    await expect(customer.getByText('1/13 foto · 1/1 video', { exact: true })).toBeVisible();
 
     await customer.getByLabel('Alamat undangan (slug)').fill(slug);
     await customer.getByLabel('Nama mempelai perempuan').fill('Rika');
