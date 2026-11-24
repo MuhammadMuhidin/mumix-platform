@@ -170,6 +170,7 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
         {(['first', 'second'] as const).map((prefix) => (
           <fieldset className="sub-panel" key={prefix}>
             <legend>{prefix === 'first' ? 'Acara utama' : 'Acara kedua (opsional)'}</legend>
+            {prefix === 'second' && <p className="mumix-editor-hint">Jika hanya ada satu acara, kosongkan seluruh kolom acara kedua.</p>}
             <label>Nama acara<input {...input(`${prefix}Title`)} maxLength={120} /></label>
             <div className="grid">
               <label>Tanggal<input type="date" {...input(`${prefix}Date`)} /></label>
@@ -180,6 +181,9 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
             <label>Link Google Maps (opsional)<input type="url" {...input(`${prefix}MapsUrl`)} maxLength={2048}
               placeholder="https://maps.app.goo.gl/..." /></label>
             <p className="mumix-editor-hint">Salin tautan melalui menu Bagikan di Google Maps.</p>
+            {prefix === 'second' && <button type="button" className="quiet" onClick={() => {
+              setFields(previous => ({ ...previous, ...Object.fromEntries(Object.keys(blankEvent).map(key => [`second${key[0].toUpperCase()}${key.slice(1)}`, ''])) }));
+            }}>Kosongkan acara kedua</button>}
           </fieldset>
         ))}
         <fieldset className="sub-panel">

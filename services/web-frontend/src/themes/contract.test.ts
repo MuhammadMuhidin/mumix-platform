@@ -51,6 +51,27 @@ describe('code-locked themes', () => {
     }
   });
 
+  it('omits a blank optional second event but requires completeness if provided', () => {
+    const first = { title: 'Akad', date: '2027-04-10', time: '10:00', venue: 'Pendopo', address: 'Jalan Melati' };
+    const complete = {
+      ...draft,
+      family: { ...draft.family, brideFather: 'A', brideMother: 'B', groomFather: 'C', groomMother: 'D' },
+      events: [first],
+    };
+    const whitespace = { title: '  ', date: ' ', time: ' ', venue: ' ', address: '\t ', mapsUrl: ' ' };
+    for (const second of [blankEvent, whitespace]) {
+      expect(draftContent.parse({ ...complete, events: [first, second] }).events).toEqual([first]);
+      expect(themeContent.parse({ ...complete, events: [first, second] }).events).toEqual([first]);
+    }
+    const partial = { ...blankEvent, title: 'Resepsi' };
+    expect(draftContent.parse({ ...complete, events: [first, partial] }).events).toHaveLength(2);
+    const result = themeContent.safeParse({ ...complete, events: [first, partial] });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues.map(issue => issue.message)).toContain('Lengkapi detail acara 2.');
+    expect(themeContent.parse({ ...complete, events: [first, { ...first, title: 'Resepsi' }] }).events).toHaveLength(2);
+    expect(themeContent.safeParse({ ...complete, events: [blankEvent] }).success).toBe(false);
+  });
+
   it('accepts a partial draft but requires the event details before publication', () => {
     expect(draftContent.safeParse(draft).success).toBe(true);
     expect(themeContent.safeParse(draft).success).toBe(false);

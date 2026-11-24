@@ -734,6 +734,9 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await event.getByLabel('Alamat lokasi').fill('Jalan Melati 10');
     const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=Bogor';
     await event.getByLabel('Link Google Maps (opsional)').fill(mapsUrl);
+    const secondEvent = customer.getByRole('group', { name: 'Acara kedua (opsional)' });
+    await secondEvent.getByLabel('Nama acara').fill('   ');
+    await secondEvent.getByLabel('Alamat lokasi').fill('   ');
     const saveButton = customer.getByRole('button', { name: 'Simpan', exact: true });
     for (const width of [390, 1280]) {
       await customer.setViewportSize({ width, height: 844 });
@@ -780,6 +783,11 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await controls.getByRole('link', { name: 'Kembali Edit' }).click();
     await expect(customer.getByLabel('Alamat undangan (slug)')).toBeEditable();
     await expect(customer.getByLabel('Alamat undangan (slug)')).toHaveValue(slug);
+    await secondEvent.getByLabel('Nama acara').fill('Resepsi tambahan');
+    await customer.getByRole('button', { name: 'Review', exact: true }).click();
+    await expect(customer.getByRole('alert').filter({ hasText: 'Lengkapi detail acara 2.' })).toBeVisible();
+    await secondEvent.getByRole('button', { name: 'Kosongkan acara kedua' }).click();
+    await expect(secondEvent.getByLabel('Nama acara')).toHaveValue('');
     await customer.getByRole('button', { name: 'Review', exact: true }).click();
     await expect(customer).toHaveURL(reviewUrl);
     await guest.goto(reviewUrl);
