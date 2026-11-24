@@ -50,3 +50,52 @@ test('admin landing is a statistics-only summary with links in the sidebar', asy
   await expect(sidebar.getByRole('link', { name: 'Data Pelanggan' })).toBeVisible();
   await expect(sidebar.getByRole('link', { name: 'Data Tema' })).toBeVisible();
 });
+
+test('admin theme list starts collapsed and expands one theme at a time without losing edits', async ({ page }) => {
+  const email = process.env.E2E_ADMIN_EMAIL;
+  const password = process.env.E2E_ADMIN_PASSWORD;
+  test.skip(!email || !password, 'Admin credentials are required');
+  await page.goto('/admin/login');
+  await page.getByLabel('Email', { exact: true }).fill(email ?? '');
+  await page.getByLabel('Kata sandi', { exact: true }).fill(password ?? '');
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/?$/);
+
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/admin?panel=data-tema');
+    const list = page.locator('.mumix-theme-management-list');
+    const rows = list.locator('details');
+    const opened = list.locator('details[open]');
+    expect(await rows.count()).toBeGreaterThan(1);
+    await expect(opened).toHaveCount(0);
+
+    const first = rows.nth(0);
+    const second = rows.nth(1);
+    const firstSummary = first.locator('summary');
+    const secondSummary = second.locator('summary');
+    const price = first.getByLabel('Harga tampil (Rp)');
+    await expect(firstSummary).toBeVisible();
+    await expect(firstSummary.locator('.mumix-status')).toBeVisible();
+    await expect(price).toBeHidden();
+    await firstSummary.click();
+    await expect(price).toBeVisible();
+    await expect(first.getByRole('button', { name: 'Simpan Harga' })).toBeVisible();
+    await expect(first.getByRole('switch')).toBeVisible();
+    await price.fill('12345');
+
+    await secondSummary.click();
+    await expect(opened).toHaveCount(1);
+    await expect(second.getByLabel('Harga coret (Rp)')).toBeVisible();
+    await expect(price).toBeHidden();
+
+    await firstSummary.focus();
+    await firstSummary.press('Enter');
+    await expect(opened).toHaveCount(1);
+    await expect(price).toHaveValue('12345');
+    await firstSummary.press('Enter');
+    await expect(opened).toHaveCount(0);
+    await expect(price).toBeHidden();
+    expect(await list.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  }
+});
