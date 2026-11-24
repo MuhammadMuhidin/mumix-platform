@@ -33,11 +33,32 @@ for (const width of [390, 1280]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     };
     await verify(prices);
-    await expect(summary.getByRole('link', { name: 'Checkout via WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/[1-9]\d+\?text=/);
+    await expect(summary).toContainText('Masa aktif undangan 1 bulan sejak diterbitkan (LIVE).');
+    if (width > 704) await expect(summary).toHaveCSS('position', 'sticky');
+    for (const item of prices) {
+      const row = page.locator('.mumix-cart-items li').filter({ has: page.getByRole('heading', { name: item.name, exact: true }) });
+      await expect(row.getByRole('link', { name: 'Lihat demo ' + item.name })).toHaveAttribute('href', /^\/demo\//);
+      await expect(row.locator('.mumix-cart-thumbnail')).toHaveCSS('background-image', /demo-id-2026-.*-cover\.webp/);
+      await expect(row.locator('s')).toContainText(formatPrice.format(item.original));
+      await expect(row.locator('strong')).toContainText(formatPrice.format(item.current));
+      await expect(row.getByRole('button', { name: 'Hapus ' + item.name })).toBeVisible();
+    }
+    const checkout = summary.getByRole('link', { name: 'Checkout via WhatsApp' });
+    await expect(checkout).toHaveAttribute('href', /^https:\/\/wa\.me\/[1-9]\d+\?text=/);
+    const href = await checkout.getAttribute('href');
+    const message = new URL(href ?? '').searchParams.get('text');
+    for (const item of prices) expect(message).toContain(item.name + ': ' + formatPrice.format(item.current));
+    expect(message).toContain('Total pesanan: ' + formatPrice.format(prices.reduce((sum, item) => sum + item.current, 0)));
     await page.getByRole('button', { name: 'Hapus ' + prices[0].name, exact: true }).click();
     await verify(prices.slice(1));
     await page.getByRole('button', { name: 'Hapus ' + prices[1].name, exact: true }).click();
     await expect(summary).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Keranjang kosong' })).toBeVisible();
+    await page.getByRole('button', { name: 'Urungkan' }).click();
+    await verify(prices.slice(1));
+    await expect(page.locator('.mumix-cart-items li')).toHaveCount(1);
+    await page.reload();
+    await verify(prices.slice(1));
+    await expect(page.getByRole('button', { name: 'Urungkan' })).toHaveCount(0);
   });
 }

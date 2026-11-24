@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
 
-export function CartToast({ message, href, linkLabel, onClose }: {
+export function CartToast({ message, href, linkLabel, action, onClose }: {
   message: string;
   href: string;
   linkLabel: string;
+  action?: { label: string; onClick: () => void };
   onClose: () => void;
 }) {
   // Mounted only after a client-side cart action. The portal escapes catalog
@@ -18,7 +19,10 @@ export function CartToast({ message, href, linkLabel, onClose }: {
       </span>
       <div className="mumix-cart-toast-copy">
         <span role="status">{message}</span>
-        <Link href={href}>{linkLabel} <span aria-hidden="true">↗</span></Link>
+        <div className="mumix-cart-toast-actions">
+          {action && <button type="button" className="mumix-cart-toast-action" onClick={action.onClick}>{action.label}</button>}
+          <Link href={href}>{linkLabel} <span aria-hidden="true">↗</span></Link>
+        </div>
       </div>
       <button type="button" className="mumix-cart-toast-close" aria-label="Tutup notifikasi" onClick={onClose}>
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
