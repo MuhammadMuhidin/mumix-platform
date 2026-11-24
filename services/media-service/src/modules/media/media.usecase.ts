@@ -93,7 +93,7 @@ export function createMediaUseCases(
         }
 
         const used = await repo.quotaUsed(tx, orderId, kind);
-        if (used >= (kind === 'VIDEO' ? 1 : 10)) {
+        if (used >= (kind === 'VIDEO' ? 1 : 13)) {
           throw new ApiError(409, 'MEDIA_QUOTA_EXCEEDED', 'Order media quota has been reached');
         }
 

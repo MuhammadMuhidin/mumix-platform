@@ -134,8 +134,8 @@ async function uploadPhoto(payload: Record<string, unknown> = {}) {
 
 it('enforces the separate photo and video quotas across concurrent requests for an order', async () => {
   await uploadPhoto();
-  const photos = await Promise.all(Array.from({ length: 12 }, () => reserve()));
-  expect(photos.filter(({ statusCode }) => statusCode === 201)).toHaveLength(9);
+  const photos = await Promise.all(Array.from({ length: 15 }, () => reserve()));
+  expect(photos.filter(({ statusCode }) => statusCode === 201)).toHaveLength(12);
   const rejected = photos.filter(({ statusCode }) => statusCode === 409);
   expect(rejected).toHaveLength(3);
   expect(rejected[0]?.json()).toMatchObject({ error: { code: 'MEDIA_QUOTA_EXCEEDED' } });
@@ -210,7 +210,7 @@ it('rejects confirmation if the order expires during object verification', async
 
 it('shares the quota slot during replacement and collects pending and orphaned files on schedule', async () => {
   const old = await uploadPhoto();
-  for (let i = 0; i < 9; i++) await reserveAsset();
+  for (let i = 0; i < 12; i++) await reserveAsset();
   expect((await remove(old.id)).statusCode).toBe(409);
 
   const canceled = await reserveAsset({ replacesId: old.id });

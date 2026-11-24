@@ -28,6 +28,20 @@ describe('code-locked themes', () => {
     expect(draftContent.safeParse({ ...draft, coverPhoto: 'invalid' }).success).toBe(false);
   });
 
+  it('accepts 13 photos and one video, enforcing ten gallery slots and separate quotas', () => {
+    const photos = Array.from({ length: 14 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 100).padStart(12, '0')}`, kind: 'PHOTO' as const,
+    }));
+    const video = { id: '00000000-0000-4000-8000-000000000200', kind: 'VIDEO' as const };
+    const secondVideo = { id: '00000000-0000-4000-8000-000000000201', kind: 'VIDEO' as const };
+    const roles = { coverPhoto: photos[0]?.id, groomPhoto: photos[1]?.id, bridePhoto: photos[2]?.id };
+    expect(draftContent.safeParse({ ...draft, ...roles, media: [...photos.slice(0, 13), video] }).success).toBe(true);
+    expect(draftContent.safeParse({ ...draft, ...roles, media: photos }).success).toBe(false);
+    expect(draftContent.safeParse({ ...draft, ...roles, media: [...photos.slice(0, 12), video, secondVideo] }).success).toBe(false);
+    expect(draftContent.safeParse({ ...draft, media: photos.slice(0, 11) }).success).toBe(false);
+    expect(draftContent.safeParse({ ...draft, media: photos.slice(0, 10) }).success).toBe(true);
+  });
+
   it('accepts only Google Maps HTTPS links, while allowing empty and legacy fields', () => {
     for (const mapsUrl of ['', 'https://maps.app.goo.gl/example', 'https://www.google.com/maps/search/?api=1&query=Bogor', 'https://goo.gl/maps/example']) {
       expect(draftContent.safeParse({ ...draft, events: [{ ...blankEvent, mapsUrl }] }).success).toBe(true);

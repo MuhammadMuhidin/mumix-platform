@@ -71,8 +71,8 @@ test('product details open in a modal without moving the collection cards or pag
     await expect(modal).toBeVisible();
     await expect(modal.locator('.mumix-product-features li')).toHaveCount(15);
     await expect(modal.getByText('Google Maps', { exact: true })).toBeVisible();
-    await expect(modal).toContainText('Maksimal 10 foto');
-    await expect(modal).toContainText('hingga 7 foto galeri');
+    await expect(modal).toContainText('Maksimal 13 foto');
+    await expect(modal).toContainText('hingga 10 foto galeri');
     await expect(modal).toContainText('Maksimal 1 video MP4');
     await expect(modal).toContainText('Maksimal 2 acara');
     expect(await geometry()).toEqual(before);

@@ -171,6 +171,22 @@ describe('invitation lifecycle', () => {
     expect((await save(1, slug, loserOrderId)).json()).toMatchObject({ error: { code: 'SLUG_TAKEN' } });
   });
 
+  it('persists and publishes thirteen photos and one video, rejecting excess gallery or video slots', async () => {
+    const photos = Array.from({ length: 14 }, (_, index) => ({
+      id: `00000000-0000-4000-8000-${String(index + 100).padStart(12, '0')}`, kind: 'PHOTO' as const,
+    }));
+    const video = { id: '00000000-0000-4000-8000-000000000200', kind: 'VIDEO' as const };
+    const secondVideo = { id: '00000000-0000-4000-8000-000000000201', kind: 'VIDEO' as const };
+    const roles = { coverPhoto: photos[0]?.id, groomPhoto: photos[1]?.id, bridePhoto: photos[2]?.id };
+    expect((await save(0, slug, orderId, { ...content, ...roles, media: photos })).statusCode).toBe(400);
+    expect((await save(0, slug, orderId, { ...content, ...roles, media: [...photos.slice(0, 12), video, secondVideo] })).statusCode).toBe(400);
+    expect((await save(0, slug, orderId, { ...content, media: photos.slice(0, 11) })).statusCode).toBe(400);
+    const expanded = { ...content, ...roles, media: [...photos.slice(0, 13), video] };
+    expect((await save(0, slug, orderId, expanded)).statusCode).toBe(201);
+    expect((await publish()).statusCode).toBe(200);
+    expect((await app.inject(`/${slug}`)).json()).toMatchObject({ data: { content: expanded } });
+  });
+
   it('requires content, publishes with the order version, and shares one cache across personalized URLs', async () => {
     expect((await save(0, slug, orderId, { ...content, unexpected: true })).statusCode).toBe(400);
     expect((await save(0, slug, orderId, { ...content, events: [{ ...content.events[0], mapsUrl: 'https://evil.test/maps' }] })).statusCode).toBe(400);
