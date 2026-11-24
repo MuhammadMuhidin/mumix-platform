@@ -62,7 +62,11 @@ services:
     container_name: core
     image: ${COMPOSE_PROJECT_NAME:-wedding}-core:${WEDDING_AUTH_IMAGE_TAG:-local}
     build: ./services/auth-service
-    networks: [internal, database, app-cache]
+    networks:
+      internal:
+        aliases: [auth-service]
+      database: {}
+      app-cache: {}
     environment:
       PORT: "4001"
       TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
@@ -81,7 +85,11 @@ services:
       dockerfile: backend/Dockerfile
     mem_limit: 1536m
     cpus: 3
-    networks: [internal, database, app-cache]
+    networks:
+      internal:
+        aliases: [order-service, invitation-service]
+      database: {}
+      app-cache: {}
     environment:
       ORDER_DATABASE_URL: postgresql://order_runtime:${ORDER_DB_RUNTIME_PASSWORD:?set ORDER_DB_RUNTIME_PASSWORD}@postgres:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
       INVITATION_DATABASE_URL: postgresql://invitation_runtime:${INVITATION_DB_RUNTIME_PASSWORD:?set INVITATION_DB_RUNTIME_PASSWORD}@postgres:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
@@ -106,7 +114,12 @@ services:
     container_name: media
     image: ${COMPOSE_PROJECT_NAME:-wedding}-media:${WEDDING_MEDIA_IMAGE_TAG:-local}
     build: ./services/media-service
-    networks: [internal, database, queue, media-storage]
+    networks:
+      internal:
+        aliases: [media-service]
+      database: {}
+      queue: {}
+      media-storage: {}
     mem_limit: 1024m
     environment:
       <<: &media-env
@@ -119,6 +132,7 @@ services:
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       PORT: "4004"
       ORDER_SERVICE_URL: http://backend:4002
+      INVITATION_SERVICE_URL: http://backend:4003
     depends_on: &media-dependencies
       postgres: {condition: service_healthy}
       redis-queue: {condition: service_healthy}

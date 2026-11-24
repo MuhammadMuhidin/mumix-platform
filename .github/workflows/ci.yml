@@ -203,6 +203,8 @@ jobs:
           docker compose exec -T redis-queue sh /usr/local/bin/wedding-redis.sh health
           docker compose exec -T redis-app sh /usr/local/bin/wedding-redis.sh app-health
           docker compose exec -T redis-app sh -ec '
+            test "$(REDISCLI_AUTH="$AUTH_REDIS_PASSWORD" redis-cli --user auth -e SET auth:ci-probe ok EX 10)" = OK
+            test "$(REDISCLI_AUTH="$INVITATION_REDIS_PASSWORD" redis-cli --user invitation -e SET inv:ci-probe ok EX 10)" = OK
             if REDISCLI_AUTH="$AUTH_REDIS_PASSWORD" redis-cli --user auth -e GET inv:denied; then exit 1; fi
             if REDISCLI_AUTH="$INVITATION_REDIS_PASSWORD" redis-cli --user invitation -e GET auth:session:denied; then exit 1; fi
           '
