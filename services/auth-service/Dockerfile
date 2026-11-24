@@ -3,9 +3,11 @@ WORKDIR /app
 ENV CI=true
 RUN npm install --global pnpm@11.25.0
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile --ignore-scripts
+RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
+    pnpm install --frozen-lockfile --ignore-scripts --store-dir /pnpm/store
 COPY . .
-RUN pnpm build && pnpm prune --prod --ignore-scripts
+RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
+    pnpm build && pnpm prune --prod --ignore-scripts --store-dir /pnpm/store
 
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production

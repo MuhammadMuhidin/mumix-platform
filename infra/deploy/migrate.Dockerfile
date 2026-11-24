@@ -6,7 +6,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 RUN npm install --global pnpm@11.25.0
 COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile --ignore-scripts
+RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
+    pnpm install --frozen-lockfile --ignore-scripts --store-dir /pnpm/store
 COPY prisma.config.ts ./
 COPY prisma ./prisma
 RUN pnpm exec prisma generate

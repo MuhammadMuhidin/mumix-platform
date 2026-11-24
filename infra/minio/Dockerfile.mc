@@ -1,7 +1,8 @@
 FROM golang:1.24-alpine AS build
 WORKDIR /src
 ENV CGO_ENABLED=0
-RUN apk add --no-cache git ca-certificates \
+RUN --mount=type=cache,id=wedding-go-mod,target=/go/pkg/mod --mount=type=cache,id=wedding-go-build,target=/root/.cache/go-build \
+    apk add --no-cache git ca-certificates \
     && git clone --depth 1 --branch RELEASE.2025-08-13T08-35-41Z https://github.com/minio/mc.git . \
     && test "$(git rev-parse HEAD)" = 7394ce0dd2a80935aded936b09fa12cbb3cb8096 \
     && go build -mod=readonly -trimpath \

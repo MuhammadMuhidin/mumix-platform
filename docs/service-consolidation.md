@@ -8,7 +8,7 @@ Perubahan topology ini sengaja mendukung fresh deploy, sesuai keputusan pemilik 
 Isi .env seperti biasa; POSTGRES_PASSWORD baru dihasilkan jika belum ada. Jalankan make deploy. Reverse proxy bisa menggunakan frontend:3000 atau alias web-frontend:3000.
 
 ## Build
-Empat target image aplikasi, enam target runtime/provisioning build termasuk MinIO. Empat image migrasi dikunci berdasarkan schema, migrations, lockfile dan Dockerfile. Order/invitation masih mempunyai dua tahap compile agar kontrak dan schema tidak berubah. Update hanya membangun tag yang belum tersedia; FORCE_BUILD=1 memaksa build dengan layer cache. Cold build tetap mengompilasi MinIO/MC dari source; cache tersebut harus dipertahankan untuk update cepat. Tidak ada klaim benchmark sebelum pengukuran VPS.
+Empat target image aplikasi, enam target runtime/provisioning build termasuk MinIO. Empat image migrasi dikunci berdasarkan schema, migrations, lockfile dan Dockerfile. Order/invitation masih mempunyai dua tahap compile agar kontrak dan schema tidak berubah. Update hanya membangun tag yang belum tersedia; FORCE_BUILD=1 memaksa build dengan layer cache. BuildKit berbagi cache pnpm antar image aplikasi dan migrasi, serta cache Go modules/compiler antar MinIO dan MC. Cold build tetap mengompilasi MinIO/MC dari source; jangan prune cache setiap update. Tidak ada klaim benchmark sebelum pengukuran VPS.
 
 ## Verification
 CI harus lulus: checks semua source packages, konfigurasi Compose 10 service, kesehatan kedua listener backend, shared media image, PostgreSQL migrations, deny cross-domain CONNECT, Redis ACL denial, admin login dan Playwright. Jalankan security gate; lakukan fresh deploy pada staging sebelum production. 
