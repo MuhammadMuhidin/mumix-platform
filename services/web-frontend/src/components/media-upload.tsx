@@ -115,6 +115,10 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
   const imageTypes = 'image/jpeg,image/png,image/webp';
   return <fieldset className="sub-panel">
     <legend>Media Undangan</legend>
+    <p>Setelah foto sampul atau mempelai baru siap dan pratinjau terlihat, klik Simpan agar foto tampil di undangan. Untuk undangan LIVE, perubahan detail tidak memerlukan publish ulang.</p>
+    <p>{photos.length}/10 foto · {video ? 1 : 0}/1 video</p>
+    <progress className={styles.progress} max={10} value={photos.length} aria-label="Kuota foto" />
+    <p>1 sampul, 1 foto pria, 1 foto wanita, hingga 7 foto galeri. JPG, PNG, WebP maksimal 5 MiB; MP4 maksimal 50 MiB.</p>
     <p>{photos.length}/{limits.photos} foto · {video ? 1 : 0}/{limits.videos} video</p>
     <progress className={styles.progress} max={limits.photos} value={photos.length} aria-label="Kuota foto" />
     <p>1 sampul, 1 foto pria, 1 foto wanita, hingga {limits.galleryPhotos} foto galeri. JPG, PNG, WebP maksimal {limits.photoMiB} MiB; MP4 maksimal {limits.videoMiB} MiB.</p>

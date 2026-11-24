@@ -23,7 +23,9 @@ export function InvitationOpening({ cover, coverImage, children, ambience, initi
     <>
       <header className="invitation-hero">
         {coverImage && <>
-          <div className="invitation-hero-demo-photo" style={{ backgroundImage: `url("${coverImage}")` }} aria-hidden="true" />
+          {/* Direct image delivery works under the production CSP without inline styles. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="invitation-hero-demo-photo" src={coverImage} alt="" aria-hidden="true" fetchPriority="high" />
           <div className="invitation-hero-demo-shade" aria-hidden="true" />
         </>}
         {ambience}
