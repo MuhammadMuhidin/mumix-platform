@@ -94,6 +94,12 @@ describe('independent theme experiences', () => {
           children: <div>Respons</div>,
         }));
         expect(sections(demo)).toEqual(sections(live));
+        if (theme.id === 'velvet-rose') {
+          for (const html of [demo, live]) {
+            expect(html.match(/class="velvet-rose-art"/g)).toHaveLength(sections(html).length + 1);
+            expect(html).not.toContain('velvet-cake-art');
+          }
+        }
         const ids = new Set(sections(demo).flatMap(tag => [...tag.matchAll(/id="([^"]+)"/g)].map(match => match[1])));
         const anchors = [...demo.matchAll(/<a\b[^>]*href="#([^"]+)"/g)].map(match => match[1]);
         const liveAnchors = [...live.matchAll(/<a\b[^>]*href="#([^"]+)"/g)].map(match => match[1]);
