@@ -1,5 +1,5 @@
 /* Shared accessibility and functional presentation only. Art direction lives in theme modules. */
-.invitation { --experience-width: 62rem; overflow-x: clip; }
+.invitation { --experience-width: 62rem; overflow-x: clip; padding-bottom: 0; }
 .invitation .invitation-hero { min-height: min(92svh, 62rem); display: grid; place-items: center; position: relative; isolation: isolate; }
 .invitation .invitation-hero-copy { position: relative; z-index: 1; }
 /* Nav is outside the animated content, so position:fixed remains viewport-relative. */
@@ -127,7 +127,7 @@
 .invitation .experience-story { display: grid; gap: 1.5rem; }
 .invitation .experience-story article { padding: 1rem 1.25rem; border-inline-start: 2px solid var(--accent); }
 .invitation .experience-guestbook, .invitation .experience-gift { overflow-wrap: anywhere; }
-.invitation .experience-footer { text-align: center; padding-bottom: 8rem; }
+.invitation .experience-footer { text-align: center; }
 .invitation .experience-footer strong { font-size: clamp(1.5rem, 5cqw, 3rem); }
 .invitation .invitation-open-content:not([hidden]) { animation: experience-reveal .7s ease-out both; }
 @keyframes experience-reveal { from { opacity: 0; } to { opacity: 1; } }
@@ -186,12 +186,26 @@
 }
 .invitation .invitation-hero:has(.invitation-hero-demo-photo) .invitation-hero-copy { z-index: 3; }
 
-/* The hero is nested inside ThemeMotion, not a direct child of .invitation.
-   Keep the closed cover full-height without reserving space for hidden sections. */
+/* The layout owns the viewport height. The closed hero grows to fill it,
+   but remains scrollable when long names or a short landscape viewport
+   require more room. Hidden sections never contribute to its size. */
+.invitation-layout { min-height: 100vh; min-height: 100dvh; display: grid; }
+.invitation-column { display: flex; flex-direction: column; }
+.invitation-column > .invitation {
+  flex: 1 0 auto;
+  min-height: 0;
+  min-width: 0;
+}
+.invitation .experience-motion-root > .invitation-hero {
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+}
 .invitation:has(.invitation-open-content[hidden]) {
   display: flex;
   flex-direction: column;
-  min-height: 100svh;
   padding-bottom: 0;
 }
 .invitation:has(.invitation-open-content[hidden]) > .experience-motion-root {
@@ -202,30 +216,23 @@
 .invitation:has(.invitation-open-content[hidden]) .experience-motion-root > .invitation-hero {
   flex: 1 0 auto;
   min-height: 0;
-  margin: 0;
-  overflow: hidden;
 }
-/* In DEMO, the navigation occupies its natural height; the cover fills the
-   remaining viewport instead of adding another full viewport below the nav. */
-body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidden]) {
-  display: flex;
-  flex-direction: column;
-  min-height: 100svh;
-}
-.mumix-navigation:has(+ .invitation-layout .invitation-open-content[hidden]) {
-  flex: 0 0 auto;
-}
-.mumix-navigation + .invitation-layout:has(.invitation-open-content[hidden]) {
-  flex: 1 0 auto;
-  display: grid;
-}
-.mumix-navigation + .invitation-layout:has(.invitation-open-content[hidden]) .invitation-column {
-  display: flex;
-  flex-direction: column;
-}
-.mumix-navigation + .invitation-layout .invitation:has(.invitation-open-content[hidden]) {
-  flex: 1 0 auto;
-  min-height: 0;
+/* Mobile DEMO retains its accessible in-flow header; the cover fills the
+   remaining dynamic viewport without a second viewport-sized spacer. */
+@media (width <= 48rem) {
+  body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidden]) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+  .mumix-navigation:has(+ .invitation-layout .invitation-open-content[hidden]) {
+    flex: 0 0 auto;
+  }
+  .mumix-navigation + .invitation-layout:has(.invitation-open-content[hidden]) {
+    flex: 1 0 auto;
+    min-height: 0;
+  }
 }
 /* Match the unobstructed, centered Nocturne composition, preserving each
    theme's typography, ornament shapes and button styling. */
@@ -285,11 +292,6 @@ body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidde
   overflow: auto;
 }
 
-/* Preserve the Nocturne frame and centered desktop composition without a gap below the closed cover. */
-.invitation.nocturne:has(.invitation-open-content[hidden]) .experience-motion-root > .invitation-hero {
-  width: min(100%, 68rem);
-  margin-inline: auto;
-}
 /* Long customer-entered content must not expand a grid track. */
 .invitation .invitation-section > :not(.theme-atmosphere--section),
 .invitation .experience-couple article, .invitation .experience-events article {
@@ -315,14 +317,16 @@ body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidde
     gap: 0;
     min-height: 100dvh;
   }
-  body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidden]) {
-    min-height: 100dvh;
-  }
+  /* DEMO chrome overlays the photo, not the invitation or the grid.
+     It must never change the dimensions of either panel. */
   .mumix-navigation:has(+ .invitation-layout) {
-    position: relative;
+    position: absolute;
+    inset: 0 430px auto 0;
     z-index: 2;
+    padding-inline: 1rem;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
   }
-  .mumix-navigation + .invitation-layout:has(.invitation-open-content[hidden]) { min-height: 0; }
   /* Pin the photo to the viewport, not to the scrolling grid's bounds.
      Dynamic viewport height also fills the area revealed by collapsing
      browser chrome in Android desktop-site mode. */
@@ -343,18 +347,7 @@ body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidde
     object-position: center;
     display: block;
   }
-  .invitation-layout:has(.invitation-open-content[hidden]) .invitation-desktop-photo {
-    position: relative;
-    inset: auto;
-    grid-column: 1;
-    grid-row: 1;
-    align-self: stretch;
-    height: auto;
-  }
   .invitation-column { grid-column: 2; grid-row: 1; }
-  .invitation-column > .invitation { min-width: 0; }
-  .invitation-column > .invitation:has(.invitation-open-content[hidden]) { min-height: 100dvh; }
-  .mumix-navigation + .invitation-layout .invitation-column > .invitation:has(.invitation-open-content[hidden]) { min-height: 0; }
   .invitation-column .invitation .experience-nav {
     left: auto;
     right: 215px;

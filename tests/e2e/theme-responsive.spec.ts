@@ -21,7 +21,13 @@ for (const theme of themes) {
       await expect.poll(() => hero.evaluate(node => {
         const rect = node.getBoundingClientRect();
         const main = node.closest('main')?.getBoundingClientRect();
-        return rect.bottom >= window.innerHeight - 1 && !!main && main.bottom - rect.bottom <= 1;
+        const column = node.closest('.invitation-column')?.getBoundingClientRect();
+        return rect.bottom >= window.innerHeight - 1 && !!main && !!column &&
+          Math.abs(main.bottom - rect.bottom) <= 1 &&
+          Math.abs(rect.left - column.left) <= 1 &&
+          Math.abs(rect.right - column.right) <= 1 &&
+          document.documentElement.scrollWidth <= window.innerWidth &&
+          document.documentElement.scrollHeight <= Math.max(window.innerHeight, Math.ceil(rect.bottom)) + 1;
       })).toBe(true);
       if (process.env.E2E_RESPONSIVE_SCREENSHOTS === '1') {
         await testInfo.attach('cover', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
@@ -42,13 +48,37 @@ for (const theme of themes) {
           expect(left.x).toBeCloseTo(0, 0);
           expect(left.x + left.width).toBeCloseTo(right.x, 0);
           expect(right.width).toBeCloseTo(430, 0);
-          expect(left.height).toBeCloseTo(right.height, 0);
+          expect(left.y).toBeCloseTo(0, 0);
+          expect(right.y).toBeCloseTo(0, 0);
+          expect(left.height).toBeCloseTo(viewport.height, 0);
+          await expect(photo).toHaveCSS('position', 'fixed');
+          await expect(page.locator('.mumix-navigation')).toHaveCSS('position', 'absolute');
         }
       } else {
         await expect(photo).toBeHidden();
       }
+      // Dynamic viewport changes must not reveal an empty strip on the closed cover.
+      await page.setViewportSize({ width: viewport.width, height: viewport.height + 140 });
+      await expect.poll(() => hero.evaluate(node => node.getBoundingClientRect().bottom >= window.innerHeight - 1)).toBe(true);
+      await page.setViewportSize(viewport);
       await open.click();
       await expect(page.locator('.invitation-open-content')).toBeVisible();
+      await expect.poll(() => hero.evaluate(node => {
+        const rect = node.getBoundingClientRect();
+        const panel = node.closest('.invitation-column')?.getBoundingClientRect();
+        return !!panel && Math.abs(rect.left - panel.left) <= 1 &&
+          Math.abs(rect.right - panel.right) <= 1 && rect.height >= window.innerHeight - 1;
+      })).toBe(true);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect.poll(() => page.locator('.invitation').evaluate(node => {
+        const footer = node.querySelector('.experience-footer');
+        const content = node.querySelector('.invitation-open-content');
+        if (!footer || !content) return false;
+        // Only the single dock/safe-area reserve may follow the final section.
+        const reserve = parseFloat(getComputedStyle(content).paddingBottom);
+        return Math.abs(node.getBoundingClientRect().bottom - content.getBoundingClientRect().bottom) <= 1 &&
+          content.getBoundingClientRect().bottom - footer.getBoundingClientRect().bottom <= reserve + 4;
+      })).toBe(true);
       const columns = 2;
       const gallery = page.locator('.experience-gallery');
       await expect(gallery).toBeVisible();
