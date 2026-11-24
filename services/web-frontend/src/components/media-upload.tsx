@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { uploadMedia } from '@/lib/upload-media';
+import { invitationLimits as limits } from '@/lib/invitation-limits';
 import styles from './media-upload.module.css';
 
 export type PhotoRole = 'coverPhoto' | 'groomPhoto' | 'bridePhoto';
@@ -66,11 +67,11 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
     const isVideo = file.type === 'video/mp4';
     if ((previous && (previous.kind === 'VIDEO') !== isVideo)
       || (role && isVideo) || !['image/jpeg', 'image/png', 'image/webp', 'video/mp4'].includes(file.type)
-      || !file.size || file.size > (isVideo ? 50 : 5) * 1024 * 1024) {
-      setError('Pilih JPG, PNG, WebP maksimal 5 MiB atau MP4 maksimal 50 MiB sesuai jenis media.');
+      || !file.size || file.size > (isVideo ? limits.videoMiB : limits.photoMiB) * 1024 * 1024) {
+      setError(`Pilih JPG, PNG, WebP maksimal ${limits.photoMiB} MiB atau MP4 maksimal ${limits.videoMiB} MiB sesuai jenis media.`);
       return;
     }
-    if (!previous && !isVideo && (photos.length >= 10 || (!role && gallery.length >= 7))) {
+    if (!previous && !isVideo && (photos.length >= limits.photos || (!role && gallery.length >= limits.galleryPhotos))) {
       setError('Kuota foto penuh. Ganti foto yang tersedia atau pilih foto untuk sampul/mempelai.');
       return;
     }
@@ -118,6 +119,9 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
     <p>{photos.length}/10 foto · {video ? 1 : 0}/1 video</p>
     <progress className={styles.progress} max={10} value={photos.length} aria-label="Kuota foto" />
     <p>1 sampul, 1 foto pria, 1 foto wanita, hingga 7 foto galeri. JPG, PNG, WebP maksimal 5 MiB; MP4 maksimal 50 MiB.</p>
+    <p>{photos.length}/{limits.photos} foto · {video ? 1 : 0}/{limits.videos} video</p>
+    <progress className={styles.progress} max={limits.photos} value={photos.length} aria-label="Kuota foto" />
+    <p>1 sampul, 1 foto pria, 1 foto wanita, hingga {limits.galleryPhotos} foto galeri. JPG, PNG, WebP maksimal {limits.photoMiB} MiB; MP4 maksimal {limits.videoMiB} MiB.</p>
     <div className={styles.roles}>
       {rolesList.map(({ key, label }) => {
         const selected = photos.find(item => item.id === roles[key]);
@@ -126,7 +130,7 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
           <h3>{label}</h3>
           {selected ? thumbnail(selected, label) : <p className={styles.placeholder}>{roles[key] ? 'Memuat foto…' : 'Belum dipilih'}</p>}
           {fileControl(selected && !shared ? `Ganti ${label}` : `Unggah ${label}`, imageTypes, key,
-            shared ? undefined : selected, (!selected || !!shared) && photos.length >= 10)}
+            shared ? undefined : selected, (!selected || !!shared) && photos.length >= limits.photos)}
           <button type="button" className="quiet" disabled={busy || !gallery.some(item => item.variants && !item.replacing)} onClick={() => {
             setPicker(key); pickerDialog.current?.showModal();
           }}>Pilih dari Galeri</button>
@@ -134,8 +138,8 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
         </section>;
       })}
     </div>
-    <h3>Galeri Foto ({gallery.length}/7)</h3>
-    {gallery.length > 7 && <p>Foto lama tetap disimpan. Pilih foto dari galeri untuk mengisi sampul dan mempelai.</p>}
+    <h3>Galeri Foto ({gallery.length}/{limits.galleryPhotos})</h3>
+    {gallery.length > limits.galleryPhotos && <p>Foto lama tetap disimpan. Pilih foto dari galeri untuk mengisi sampul dan mempelai.</p>}
     <div className={styles.gallery}>
       {gallery.map((item, index) => <section key={item.id} className={styles.slot}>
         {thumbnail(item, `foto galeri ${index + 1}`)}
@@ -143,7 +147,7 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
         {item.replacing && <p role="status">Sedang diganti…</p>}
       </section>)}
     </div>
-    {fileControl('Unggah foto galeri', imageTypes, undefined, undefined, photos.length >= 10 || gallery.length >= 7)}
+    {fileControl('Unggah foto galeri', imageTypes, undefined, undefined, photos.length >= limits.photos || gallery.length >= limits.galleryPhotos)}
     <h3>Video Pernikahan</h3>
     {video?.variants ? <video className={styles.video} controls preload="metadata" src={previewUrl(orderId, video)} /> : video && <p>Sedang diproses…</p>}
     {fileControl(video ? 'Ganti video' : 'Unggah video', 'video/mp4', undefined, video)}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { invitationLimits as limits } from '@/lib/invitation-limits';
 
 const shortText = z.string().trim().max(120);
 const googleMapsUrl = z.string().trim().max(2048).refine(value => {
@@ -50,10 +51,10 @@ export const draftContent = z.strictObject({
   groomPhoto: z.uuid().optional(),
   bridePhoto: z.uuid().optional(),
   coverPhoto: z.uuid().optional(),
-  events: z.array(event).min(1).max(2),
+  events: z.array(event).min(1).max(limits.events),
   story: z.string().trim().max(3000),
   gift: z.strictObject({ bank: shortText, account: shortText, holder: shortText }),
-  media: z.array(mediaReference).max(11),
+  media: z.array(mediaReference).max(limits.photos + limits.videos),
 });
 
 export const themeContent = draftContent.superRefine((value, context) => {
