@@ -17,6 +17,35 @@ for (const width of [390, 1280]) {
       await expect(dialog).toBeVisible();
       const image = dialog.locator('.gallery-lightbox-image');
       await expect(image).toHaveAttribute('src', firstSrc ?? '');
+      const panel = dialog.locator('.gallery-lightbox-panel');
+      const stage = dialog.locator('.gallery-lightbox-stage');
+      await expect(image).toHaveCSS('object-fit', 'contain');
+      const initial = await stage.boundingBox();
+      if (!initial) throw new Error('Gallery stage has no bounding box');
+      const panelInitial = await panel.boundingBox();
+      if (!panelInitial) throw new Error('Gallery panel has no bounding box');
+      // Navigate every photo, including mixed portrait and landscape dimensions.
+      for (let index = 0; index < await photos.count(); index++) {
+        await dialog.locator('.gallery-lightbox-thumbnails button').nth(index).click();
+        await expect.poll(() => image.evaluate(node => {
+          const photo = node as HTMLImageElement;
+          return photo.complete && photo.naturalWidth > 0;
+        })).toBe(true);
+        const bounds = await image.boundingBox();
+        const current = await stage.boundingBox();
+        const panelCurrent = await panel.boundingBox();
+        if (!bounds || !current || !panelCurrent) throw new Error('Gallery geometry unavailable');
+        expect(Math.abs(current.width - initial.width)).toBeLessThan(2);
+        expect(Math.abs(current.height - initial.height)).toBeLessThan(2);
+        expect(Math.abs(panelCurrent.height - panelInitial.height)).toBeLessThan(2);
+        expect(Math.abs(bounds.width - current.width)).toBeLessThan(2);
+        expect(Math.abs(bounds.height - current.height)).toBeLessThan(2);
+        expect(current.x).toBeGreaterThanOrEqual(0);
+        expect(current.y).toBeGreaterThanOrEqual(0);
+        expect(current.x + current.width).toBeLessThanOrEqual(width + 1);
+        expect(current.y + current.height).toBeLessThanOrEqual(845);
+      }
+      await dialog.locator('.gallery-lightbox-thumbnails button').first().click();
       if (await photos.count() > 1) {
         const nextSrc = await photos.nth(1).locator('img').getAttribute('src');
         await dialog.locator('.gallery-lightbox-arrow').last().click();
