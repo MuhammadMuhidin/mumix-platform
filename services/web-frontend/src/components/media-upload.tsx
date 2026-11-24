@@ -126,7 +126,7 @@ export function MediaUpload({ orderId, orderVersion, assets, roles, onRole, onBu
           {selected ? thumbnail(selected, label) : <p className={styles.placeholder}>{roles[key] ? 'Memuat foto…' : 'Belum dipilih'}</p>}
           {fileControl(selected && !shared ? `Ganti ${label}` : `Unggah ${label}`, imageTypes, key,
             shared ? undefined : selected, (!selected || !!shared) && photos.length >= 10)}
-          <button type="button" className="quiet" disabled={busy || !gallery.length || (!!selected && gallery.length >= 7)} onClick={() => {
+          <button type="button" className="quiet" disabled={busy || !gallery.some(item => item.variants && !item.replacing)} onClick={() => {
             setPicker(key); pickerDialog.current?.showModal();
           }}>Pilih dari Galeri</button>
           {selected?.replacing && <p role="status">Pengganti sedang diproses.</p>}

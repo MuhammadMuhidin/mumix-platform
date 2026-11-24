@@ -693,6 +693,10 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await customer.getByRole('button', { name: 'Lihat foto galeri 1' }).click();
     await expect(customer.getByRole('dialog', { name: 'Pratinjau foto' })).toBeVisible();
     await customer.getByRole('dialog', { name: 'Pratinjau foto' }).getByRole('button', { name: 'Tutup' }).click();
+    const thumbnail = customer.getByRole('button', { name: 'Lihat foto galeri 1' }).locator('img');
+    const previewPath = await thumbnail.getAttribute('src');
+    expect(previewPath).toBeTruthy();
+    expect((await guest.request.get(previewPath ?? '')).status()).toBe(401);
     await customer.getByLabel('Unggah video', { exact: true }).setInputFiles('fixtures/clip.mp4');
     await expect(customer.getByText('1/10 foto · 1/1 video', { exact: true })).toBeVisible();
 

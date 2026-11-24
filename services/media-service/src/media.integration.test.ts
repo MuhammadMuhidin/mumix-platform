@@ -245,6 +245,10 @@ it('shares the quota slot during replacement and collects pending and orphaned f
   expect(objects.has(mediaKeys(replacement).staging)).toBe(false);
   expect(objects.has(mediaKeys(replacement).original)).toBe(true);
   expect(await repo.resolveSlot(orderId, old.id)).toMatchObject({ id: replacement.id });
+  const next = await uploadPhoto({ replacesId: old.id });
+  expect(await repo.resolveSlot(orderId, old.id)).toMatchObject({ id: replacement.id });
+  await createMediaProcessor(repo, store)(next.id);
+  expect(await repo.resolveSlot(orderId, old.id)).toMatchObject({ id: next.id, slotId: old.id });
 });
 
 it('includes size and type in the MinIO PUT signature', async () => {
