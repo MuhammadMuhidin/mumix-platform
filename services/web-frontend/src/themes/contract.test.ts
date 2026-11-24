@@ -28,6 +28,15 @@ describe('code-locked themes', () => {
     expect(draftContent.safeParse({ ...draft, coverPhoto: 'invalid' }).success).toBe(false);
   });
 
+  it('accepts only Google Maps HTTPS links, while allowing empty and legacy fields', () => {
+    for (const mapsUrl of ['', 'https://maps.app.goo.gl/example', 'https://www.google.com/maps/search/?api=1&query=Bogor', 'https://goo.gl/maps/example']) {
+      expect(draftContent.safeParse({ ...draft, events: [{ ...blankEvent, mapsUrl }] }).success).toBe(true);
+    }
+    for (const mapsUrl of ['javascript:alert(1)', 'http://maps.google.com/', 'https://google.com.evil.test/maps', 'https://www.google.com/url?q=https://evil.test', 'https://evil.test@maps.google.com/']) {
+      expect(draftContent.safeParse({ ...draft, events: [{ ...blankEvent, mapsUrl }] }).success).toBe(false);
+    }
+  });
+
   it('accepts a partial draft but requires the event details before publication', () => {
     expect(draftContent.safeParse(draft).success).toBe(true);
     expect(themeContent.safeParse(draft).success).toBe(false);

@@ -54,6 +54,12 @@ export function Events({ content, labels }: Props) {
       <h3>{event.title}</h3>
       <p>{event.date ? dateLabel(event.date) : ''}{event.time ? ` · ${event.time} ${labels.timezone}` : ''}</p>
       <strong>{event.venue}</strong><p>{event.address}</p>
+      {event.mapsUrl && <a className="experience-map-link" href={event.mapsUrl} target="_blank" rel="noopener noreferrer">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>
+        </svg>
+        {labels.mapsButton}
+      </a>}
     </article>)}</div></>;
 }
 export function Gallery(props: Props) {

@@ -173,6 +173,7 @@ describe('invitation lifecycle', () => {
 
   it('requires content, publishes with the order version, and shares one cache across personalized URLs', async () => {
     expect((await save(0, slug, orderId, { ...content, unexpected: true })).statusCode).toBe(400);
+    expect((await save(0, slug, orderId, { ...content, events: [{ ...content.events[0], mapsUrl: 'https://evil.test/maps' }] })).statusCode).toBe(400);
     expect((await save(0, slug, orderId, { ...content, bride: '' })).statusCode).toBe(201);
     expect((await publish()).statusCode).toBe(400);
     expect((await save(1)).statusCode).toBe(200);

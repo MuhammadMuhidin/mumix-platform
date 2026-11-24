@@ -715,6 +715,8 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await event.getByLabel('Waktu (WIB)').fill('10:00');
     await event.getByLabel('Lokasi', { exact: true }).fill('Pendopo');
     await event.getByLabel('Alamat lokasi').fill('Jalan Melati 10');
+    const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=Bogor';
+    await event.getByLabel('Link Google Maps (opsional)').fill(mapsUrl);
     await customer.getByRole('button', { name: 'Simpan', exact: true }).click();
     await expect(customer.getByText('Undangan tersimpan.', { exact: true })).toBeVisible();
     await guest.goto(`/${slug}`);
@@ -763,6 +765,8 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toBeVisible();
     await expect(guest.getByText('Kak Nara', { exact: true })).toBeVisible();
     await guest.getByRole('button', { name: 'Buka Undangan' }).click();
+    await expect(guest.getByRole('link', { name: 'Buka Google Maps', exact: true })).toHaveAttribute('href', mapsUrl);
+    await expect(guest.getByRole('link', { name: 'Buka Google Maps', exact: true })).toHaveAttribute('target', '_blank');
     // Gallery alt text comes from ThemePresentation.labels in PostgreSQL.
     // Select the actual gallery image instead of assuming a hardcoded label.
     const galleryImage = guest.locator('.experience-gallery img').first();

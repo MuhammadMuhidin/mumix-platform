@@ -1,12 +1,29 @@
 import { z } from 'zod';
 
 const shortText = z.string().trim().max(120);
+const googleMapsUrl = z.string().trim().max(2048).refine(value => {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+    const host = url.hostname;
+    if (host === 'maps.app.goo.gl') return url.pathname.length > 1;
+    if (host === 'goo.gl') return url.pathname.startsWith('/maps/');
+    if (['maps.google.com', 'maps.google.co.id'].includes(host)) return true;
+    return ['google.com', 'www.google.com', 'google.co.id', 'www.google.co.id'].includes(host)
+      && (url.pathname === '/maps' || url.pathname.startsWith('/maps/'));
+  } catch {
+    return false;
+  }
+}, 'Gunakan tautan HTTPS Google Maps yang valid.').optional();
+
 const event = z.strictObject({
   title: shortText,
   date: z.union([z.iso.date(), z.literal('')]),
   time: z.union([z.iso.time({ precision: -1 }), z.literal('')]),
   venue: shortText,
   address: z.string().trim().max(300),
+  mapsUrl: googleMapsUrl,
 });
 
 const mediaReference = z.strictObject({ id: z.uuid(), kind: z.enum(['PHOTO', 'VIDEO']) });
@@ -62,4 +79,4 @@ export const themeContent = draftContent.superRefine((value, context) => {
 
 export type ThemeContent = z.infer<typeof themeContent>;
 
-export const blankEvent: ThemeContent['events'][number] = { title: '', date: '', time: '', venue: '', address: '' };
+export const blankEvent: ThemeContent['events'][number] = { title: '', date: '', time: '', venue: '', address: '', mapsUrl: '' };

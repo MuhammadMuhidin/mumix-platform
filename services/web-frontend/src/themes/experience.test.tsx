@@ -353,3 +353,26 @@ describe('cover photo selection for all themes', () => {
     }
   });
 });
+
+describe('Google Maps links across themes', () => {
+  it('renders an independent location link for each populated event in demo and LIVE', async () => {
+    const mapsUrl = 'https://www.google.com/maps/search/?api=1&query=Bogor';
+    const secondUrl = 'https://maps.app.goo.gl/example';
+    for (const theme of themeCatalog) {
+      for (const demo of [true, false]) {
+        const props = { labels, slug: demo ? '' : 'undangan-live', guestName: 'Tamu', children: null,
+          ...(demo ? { demoMedia: {} } : {}) };
+        const html = renderToStaticMarkup(await renderTheme(theme.id, { ...props, content: {
+          ...content, events: [{ ...content.events[0], mapsUrl }, { ...content.events[0], title: 'Resepsi', mapsUrl: secondUrl }],
+        } }));
+        expect(html.match(/class="experience-map-link"/g)).toHaveLength(2);
+        expect(html).toContain('href="https://www.google.com/maps/search/?api=1&amp;query=Bogor"');
+        expect(html).toContain('href="' + secondUrl + '"');
+        expect(html).toContain('rel="noopener noreferrer"');
+        expect(html).toContain(labels.mapsButton);
+        const legacy = renderToStaticMarkup(await renderTheme(theme.id, { ...props, content }));
+        expect(legacy).not.toContain('class="experience-map-link"');
+      }
+    }
+  });
+});

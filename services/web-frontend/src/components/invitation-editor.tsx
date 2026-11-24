@@ -17,7 +17,7 @@ function initialFields(current: ThemeContent | undefined, initialSlug: string) {
     groomFather: current?.family.groomFather ?? '', groomMother: current?.family.groomMother ?? '', groomChildOrder: current?.family.groomChildOrder ?? '',
     bank: current?.gift.bank ?? '', account: current?.gift.account ?? '', holder: current?.gift.holder ?? '',
     ...Object.fromEntries(['first', 'second'].flatMap((prefix, index) =>
-      Object.entries(current?.events[index] ?? blankEvent)
+      Object.entries({ ...blankEvent, ...current?.events[index] })
         .map(([key, value]) => [`${prefix}${key[0].toUpperCase()}${key.slice(1)}`, value]))),
   };
 }
@@ -159,6 +159,9 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
             </div>
             <label>Lokasi<input {...input(`${prefix}Venue`)} maxLength={120} /></label>
             <label>Alamat lokasi<textarea {...input(`${prefix}Address`)} maxLength={300} /></label>
+            <label>Link Google Maps (opsional)<input type="url" {...input(`${prefix}MapsUrl`)} maxLength={2048}
+              placeholder="https://maps.app.goo.gl/..." /></label>
+            <p>Salin tautan lokasi dari menu Bagikan di Google Maps. Tamu dapat membuka lokasi langsung dari undangan.</p>
           </fieldset>
         ))}
         <label>Ucapan sambutan<textarea {...input('welcome')} maxLength={1500} rows={3} /></label>

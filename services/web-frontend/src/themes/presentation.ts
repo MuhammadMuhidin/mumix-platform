@@ -24,6 +24,7 @@ export const themeLabels = z.strictObject({
   motherTitle: z.string().max(1500),
   eventsEyebrow: z.string().max(1500),
   eventsHeading: z.string().max(1500),
+  mapsButton: z.string().min(1).max(1500),
   timezone: z.string().max(1500),
   galleryEyebrow: z.string().max(1500),
   galleryHeading: z.string().max(1500),

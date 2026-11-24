@@ -17,6 +17,7 @@ function event(data: FormData, prefix: string) {
   return {
     title: data.get(`${prefix}Title`), date: data.get(`${prefix}Date`), time: data.get(`${prefix}Time`),
     venue: data.get(`${prefix}Venue`), address: data.get(`${prefix}Address`),
+    mapsUrl: data.get(`${prefix}MapsUrl`) ?? '',
   };
 }
 
