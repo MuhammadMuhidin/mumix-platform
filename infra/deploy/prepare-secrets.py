@@ -23,7 +23,8 @@ required = keys + ["AUTH_DB_PASSWORD", "ORDER_DB_PASSWORD", "INVITATION_DB_PASSW
 for key in required:
     value = values.get(key, "")
     minimum = 32 if key.endswith("_TOKEN") or key in keys else 16
-    if len(value) < minimum or value == example.get(key) or not re.fullmatch(r"[A-Za-z0-9_.~-]+", value):
+    allowed = r"[A-Za-z0-9_-]+" if key.endswith("_TOKEN") else r"[A-Za-z0-9_.~-]+"
+    if len(value) < minimum or (key.endswith("_TOKEN") and len(value) > 128) or value == example.get(key) or not re.fullmatch(allowed, value):
         raise SystemExit(f"Production configuration requires a strong URL-safe value: {key}")
 if len({values[key] for key in required}) != len(required):
     raise SystemExit("Production passwords and service tokens must be distinct.")

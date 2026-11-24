@@ -77,7 +77,8 @@ jobs:
         run: docker compose --env-file .env.example config --quiet
       - name: Validate security deployment scripts
         run: |
-          bash -n infra/deploy/database-access.sh infra/security/scan.sh
+          bash -n infra/deploy/database-access.sh
+          bash -n infra/security/scan.sh
           python3 -m py_compile infra/deploy/prepare-secrets.py
 
   e2e:

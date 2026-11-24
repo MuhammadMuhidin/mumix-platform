@@ -61,5 +61,6 @@ export function createAdminGuard(auth: Auth) {
   return async (request: FastifyRequest) => {
     const user = await authenticateRequest(auth, request);
     if (user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'Admin access is required');
+    request.log.info({ actorId: user.id, route: request.routeOptions.url, method: request.method }, 'Admin request authorized');
   };
 }

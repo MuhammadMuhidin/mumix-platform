@@ -21,7 +21,7 @@ function setup() {
     create: vi.fn(async () => ({ sessionToken: 'token', expiresIn: 90 })),
     find: vi.fn(async () => ({ userId, version: 2 })),
     allowLogin: vi.fn(async () => true),
-    revoke: vi.fn(async (_token: string) => undefined),
+    revoke: vi.fn(async () => undefined),
   };
   return { auth: createAuthUseCases(repo, sessions), repo, sessions, user };
 }
