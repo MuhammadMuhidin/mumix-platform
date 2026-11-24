@@ -38,14 +38,14 @@ x-node-service: &node-service
 
 services:
   frontend:
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-frontend
     <<: *node-service
-    container_name: frontend
     image: ${COMPOSE_PROJECT_NAME:-wedding}-frontend:${WEDDING_FRONTEND_IMAGE_TAG:-local}
     build: ./services/web-frontend
     networks:
       internal: {}
       proxy:
-        aliases: [web-frontend]
+        aliases: [wedding-frontend, web-frontend]
       media-storage: {}
     environment:
       PORT: "3000"
@@ -58,8 +58,8 @@ services:
       TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
 
   core:
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-core
     <<: *node-service
-    container_name: core
     image: ${COMPOSE_PROJECT_NAME:-wedding}-core:${WEDDING_AUTH_IMAGE_TAG:-local}
     build: ./services/auth-service
     networks:
@@ -77,8 +77,8 @@ services:
       redis-app: {condition: service_healthy}
 
   backend:
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-backend
     <<: *node-service
-    container_name: backend
     image: ${COMPOSE_PROJECT_NAME:-wedding}-backend:${WEDDING_BACKEND_IMAGE_TAG:-local}
     build:
       context: ./services
@@ -110,8 +110,8 @@ services:
       redis-app: {condition: service_healthy}
 
   media:
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-media
     <<: *node-service
-    container_name: media
     image: ${COMPOSE_PROJECT_NAME:-wedding}-media:${WEDDING_MEDIA_IMAGE_TAG:-local}
     build: ./services/media-service
     networks:
@@ -139,8 +139,8 @@ services:
       minio: {condition: service_healthy}
 
   worker:
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-worker
     <<: *node-service
-    container_name: worker
     networks: [database, queue, media-storage]
     image: ${COMPOSE_PROJECT_NAME:-wedding}-media:${WEDDING_MEDIA_IMAGE_TAG:-local}
     pull_policy: never
@@ -153,8 +153,8 @@ services:
     depends_on: *media-dependencies
 
   postgres:
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-postgres
     <<: *postgres
-    container_name: postgres
     networks: [database]
     environment:
       POSTGRES_USER: wedding_admin
@@ -176,8 +176,8 @@ services:
       - postgres-data:/var/lib/postgresql/data
 
   redis-app:
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-app
     image: redis:7-alpine
-    container_name: redis-app
     environment:
       AUTH_REDIS_PASSWORD: ${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}
       INVITATION_REDIS_PASSWORD: ${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}
@@ -195,8 +195,8 @@ services:
       retries: 10
 
   redis-queue:
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-queue
     image: redis:7-alpine
-    container_name: redis-queue
     environment:
       REDIS_PASSWORD: ${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}
     command: [sh, /usr/local/bin/wedding-redis.sh, persistent]
@@ -213,8 +213,8 @@ services:
       retries: 10
 
   minio:
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-minio
     build: ./infra/minio
-    container_name: minio
     image: ${COMPOSE_PROJECT_NAME:-wedding}-minio:${WEDDING_MINIO_IMAGE_TAG:-local}
     command: [server, /data, --console-address, ":9001"]
     restart: unless-stopped
@@ -233,6 +233,7 @@ services:
       start_period: 10s
 
   minio-init:
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init
     image: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init:${WEDDING_MINIO_IMAGE_TAG:-local}
     build:
       context: ./infra/minio

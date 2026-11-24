@@ -78,7 +78,7 @@ done
 for service in auth order invitation media; do
   bash infra/deploy/database-access.sh provision "$service"
 done
-docker compose --profile provision run --rm --no-deps --pull never -T minio-init
+docker compose --profile provision run --rm --no-deps --pull never --name "$project-minio-init" -T minio-init
 
 if [[ $mode == deploy ]]; then
   docker compose run --rm --no-deps -T -e ADMIN_EMAIL -e ADMIN_PASSWORD \
