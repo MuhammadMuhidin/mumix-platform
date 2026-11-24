@@ -86,4 +86,11 @@ if [[ $mode == deploy ]]; then
   unset ADMIN_PASSWORD
 fi
 
+# Remove only the obsolete Media API container of this Compose project.
+# Its data lives in PostgreSQL/MinIO; do not delete any volumes.
+mapfile -t old_media < <(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.service=media')
+if (( ${#old_media[@]} )); then
+  docker stop "${old_media[@]}"
+  docker rm "${old_media[@]}"
+fi
 docker compose up -d --wait --no-build

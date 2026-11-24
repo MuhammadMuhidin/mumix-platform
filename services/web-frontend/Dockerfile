@@ -8,7 +8,8 @@ COPY package.json pnpm-lock.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY . .
-RUN pnpm build
+RUN --mount=type=cache,id=wedding-next-cache,target=/app/.next/cache,sharing=locked \
+    pnpm build
 
 FROM node:24-bookworm-slim
 WORKDIR /app

@@ -52,7 +52,7 @@ services:
       AUTH_SERVICE_URL: http://core:4001
       ORDER_SERVICE_URL: http://backend:4002
       INVITATION_SERVICE_URL: http://backend:4003
-      MEDIA_SERVICE_URL: http://media:4004
+      MEDIA_SERVICE_URL: http://backend:4004
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       ADMIN_WA: ${ADMIN_WA:-}
       TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
@@ -83,13 +83,15 @@ services:
     build:
       context: ./services
       dockerfile: backend/Dockerfile
-    mem_limit: 1536m
-    cpus: 3
+    mem_limit: 2560m
+    cpus: 4.5
     networks:
       internal:
-        aliases: [order-service, invitation-service]
+        aliases: [order-service, invitation-service, media-service, media]
       database: {}
       app-cache: {}
+      queue: {}
+      media-storage: {}
     environment:
       ORDER_DATABASE_URL: postgresql://order_runtime:${ORDER_DB_RUNTIME_PASSWORD:?set ORDER_DB_RUNTIME_PASSWORD}@postgres:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
       INVITATION_DATABASE_URL: postgresql://invitation_runtime:${INVITATION_DB_RUNTIME_PASSWORD:?set INVITATION_DB_RUNTIME_PASSWORD}@postgres:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
@@ -99,8 +101,14 @@ services:
       ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       INVITATION_TRUST_PROXY: ${INVITATION_TRUST_PROXY:-}
+      MEDIA_DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@postgres:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
+      MEDIA_REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis-queue:6379
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_BUCKET: wedding-media
+      MINIO_ACCESS_KEY: ${MINIO_APP_USER:?set MINIO_APP_USER}
+      MINIO_SECRET_KEY: ${MINIO_APP_PASSWORD:?set MINIO_APP_PASSWORD}
     healthcheck:
-      test: [CMD, node, -e, "Promise.all([4002,4003].map(p=>fetch('http://127.0.0.1:'+p+'/health'))).then(rs=>{if(rs.some(r=>!r.ok))process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      test: [CMD, node, -e, "Promise.all([4002,4003,4004].map(p=>fetch('http://127.0.0.1:'+p+'/health'))).then(rs=>{if(rs.some(r=>!r.ok))process.exitCode=1}).catch(()=>{process.exitCode=1})"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -108,33 +116,6 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
       redis-app: {condition: service_healthy}
-
-  media:
-    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-media
-    <<: *node-service
-    image: ${COMPOSE_PROJECT_NAME:-wedding}-media:${WEDDING_MEDIA_IMAGE_TAG:-local}
-    build: ./services/media-service
-    networks:
-      internal:
-        aliases: [media-service]
-      database: {}
-      queue: {}
-      media-storage: {}
-    mem_limit: 1024m
-    environment:
-      <<: &media-env
-        DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@postgres:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
-        REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis-queue:6379
-        MINIO_ENDPOINT: http://minio:9000
-        MINIO_BUCKET: wedding-media
-        MINIO_ACCESS_KEY: ${MINIO_APP_USER:?set MINIO_APP_USER}
-        MINIO_SECRET_KEY: ${MINIO_APP_PASSWORD:?set MINIO_APP_PASSWORD}
-      MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
-      PORT: "4004"
-      ORDER_SERVICE_URL: http://backend:4002
-      INVITATION_SERVICE_URL: http://backend:4003
-    depends_on: &media-dependencies
-      postgres: {condition: service_healthy}
       redis-queue: {condition: service_healthy}
       minio: {condition: service_healthy}
 
@@ -142,15 +123,24 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-worker
     <<: *node-service
     networks: [database, queue, media-storage]
-    image: ${COMPOSE_PROJECT_NAME:-wedding}-media:${WEDDING_MEDIA_IMAGE_TAG:-local}
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-backend:${WEDDING_BACKEND_IMAGE_TAG:-local}
     pull_policy: never
+    working_dir: /app/media
     command: [node, dist/worker/server.js]
     mem_limit: 1536m
     cpus: 2
     environment:
-      <<: *media-env
+      DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@postgres:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
+      REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis-queue:6379
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_BUCKET: wedding-media
+      MINIO_ACCESS_KEY: ${MINIO_APP_USER:?set MINIO_APP_USER}
+      MINIO_SECRET_KEY: ${MINIO_APP_PASSWORD:?set MINIO_APP_PASSWORD}
       PORT: "4005"
-    depends_on: *media-dependencies
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis-queue: {condition: service_healthy}
+      minio: {condition: service_healthy}
 
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-postgres
@@ -234,7 +224,7 @@ services:
 
   minio-init:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init
-    image: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init:${WEDDING_MINIO_IMAGE_TAG:-local}
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init:${WEDDING_MINIO_INIT_IMAGE_TAG:-local}
     build:
       context: ./infra/minio
       dockerfile: Dockerfile.mc

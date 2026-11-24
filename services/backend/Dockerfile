@@ -8,26 +8,47 @@ FROM base AS orders
 COPY order-service/package.json order-service/pnpm-lock.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
+COPY order-service/prisma.config.ts ./
+COPY order-service/prisma/schema.prisma ./prisma/schema.prisma
+RUN pnpm generate
 COPY order-service/ ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
-    pnpm build && pnpm prune --prod --ignore-scripts
+    pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
 
 FROM base AS invitations
 COPY invitation-service/package.json invitation-service/pnpm-lock.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
+COPY invitation-service/prisma.config.ts ./
+COPY invitation-service/prisma/schema.prisma ./prisma/schema.prisma
+RUN pnpm generate
 COPY invitation-service/ ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
-    pnpm build && pnpm prune --prod --ignore-scripts
+    pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
+
+FROM base AS media
+COPY media-service/package.json media-service/pnpm-lock.yaml ./
+RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
+    pnpm install --frozen-lockfile --ignore-scripts
+COPY media-service/prisma.config.ts ./
+COPY media-service/prisma/schema.prisma ./prisma/schema.prisma
+RUN pnpm generate
+COPY media-service/ ./
+RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
+    pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
 
 FROM node:24-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=orders --chown=node:node /app/node_modules ./orders/node_modules
 COPY --from=orders --chown=node:node /app/dist ./orders/dist
 COPY --from=invitations --chown=node:node /app/node_modules ./invitations/node_modules
 COPY --from=invitations --chown=node:node /app/dist ./invitations/dist
+COPY --from=media --chown=node:node /app/node_modules ./media/node_modules
+COPY --from=media --chown=node:node /app/dist ./media/dist
 COPY --chown=node:node backend/start.cjs ./
 USER node
-EXPOSE 4002 4003
+EXPOSE 4002 4003 4004 4005
 CMD ["node", "start.cjs"]

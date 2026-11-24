@@ -3,6 +3,8 @@
 !order-service/**
 !invitation-service/
 !invitation-service/**
+!media-service/
+!media-service/**
 !backend/
 !backend/start.cjs
 **/node_modules

@@ -6,9 +6,12 @@ RUN npm install --global pnpm@11.25.0
 COPY package.json pnpm-lock.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
+COPY prisma.config.ts ./
+COPY prisma/schema.prisma ./prisma/schema.prisma
+RUN pnpm generate
 COPY . .
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
-    pnpm build && pnpm prune --prod --ignore-scripts
+    pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
 
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production
