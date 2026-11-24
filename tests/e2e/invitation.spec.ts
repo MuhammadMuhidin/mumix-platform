@@ -778,7 +778,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
 
     // The floating nav link also has aria-label='Ucapan'; target the form textbox.
     const wishMessage = guest.getByRole('textbox', { name: 'Ucapan', exact: true });
-    await expect(wishMessage).toHaveCSS('resize', 'vertical');
+    await expect(wishMessage).toHaveCSS('resize', 'none');
     await expect(wishMessage).toHaveCSS('max-width', '100%');
     await wishMessage.fill('Selamat berbahagia!');
     await guest.getByRole('button', { name: 'Kirim Ucapan' }).click();
@@ -878,7 +878,7 @@ test('invitation nav smooth-scrolls to clicked chapters with animated active lab
 });
 
 
-test('guest wish textarea stays within its form in all six demos on mobile and desktop', async ({ page }) => {
+test('guest wish textarea cannot be resized in all six demos on mobile and desktop', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
@@ -887,7 +887,7 @@ test('guest wish textarea stays within its form in all six demos on mobile and d
       await page.getByRole('button', { name: 'Buka Undangan' }).click();
       const field = page.locator('textarea.guest-wish-message');
       await expect(field).toBeVisible();
-      await expect(field).toHaveCSS('resize', 'vertical');
+      await expect(field).toHaveCSS('resize', 'none');
       await expect(field).toHaveCSS('max-width', '100%');
       const fits = await field.evaluate(element => {
         const label = element.closest('label');

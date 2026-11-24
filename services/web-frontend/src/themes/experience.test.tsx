@@ -247,6 +247,7 @@ describe('independent theme experiences', () => {
         }));
         expect(markup).toContain('class="experience-gallery-video"');
         expect(markup).toContain('class="gallery-photo-trigger" aria-haspopup="dialog"');
+        expect(markup).not.toContain('gallery-photo-expand');
         expect(markup).toContain('class="gallery-lightbox" aria-label="' + labels.galleryHeading + '"');
         expect(markup.match(/class="gallery-photo-trigger"/g)).toHaveLength(1);
         expect((markup.match(/class="experience-gallery-video"/g) ?? [])).toHaveLength(1);

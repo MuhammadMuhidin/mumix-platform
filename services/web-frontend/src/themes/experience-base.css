@@ -243,7 +243,7 @@ body:has(> .mumix-navigation + .invitation:not(.nocturne) .invitation-open-conte
 /* The pre-open state must not reserve space for hidden invitation sections. */
 .invitation .invitation-open-content[hidden] { display: none !important; }
 
-/* Guest wishes may grow vertically but must never resize the form horizontally. */
+/* Guest wish textarea stays fixed in both dimensions; long text scrolls inside. */
 .invitation .experience-guestbook .guest-wish-field {
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
@@ -253,5 +253,6 @@ body:has(> .mumix-navigation + .invitation:not(.nocturne) .invitation-open-conte
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  resize: vertical;
+  resize: none;
+  overflow: auto;
 }

@@ -36,9 +36,6 @@ export function GalleryLightbox({ media, heading, closeLabel, previousLabel, nex
           <button type="button" className="gallery-photo-trigger" aria-haspopup="dialog" onClick={() => setActiveId(item.id)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={item.src} alt={item.label} loading="lazy" />
-            <span className="gallery-photo-expand" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M14 4h6v6M20 4l-6 6M10 20H4v-6m0 6 6-6" /></svg>
-            </span>
           </button>
         </figure>
         : <figure key={item.id} className="experience-gallery-video"><ViewportVideo src={item.src} label={item.label} /></figure>)}

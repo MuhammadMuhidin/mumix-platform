@@ -4,16 +4,6 @@
   border: 0; border-radius: 0; background: transparent; color: white;
   cursor: zoom-in; line-height: 0;
 }
-.invitation .gallery-photo-expand {
-  position: absolute; right: .55rem; bottom: .55rem; display: grid; place-items: center;
-  width: 2rem; height: 2rem; border: 1px solid #ffffff80; border-radius: 50%;
-  background: #171217aa; color: white; pointer-events: none;
-  transition: transform .2s ease, background .2s ease;
-}
-.invitation .gallery-photo-expand svg { width: 1rem; height: 1rem; }
-@media (hover:hover) and (pointer:fine) {
-  .invitation .gallery-photo-trigger:hover .gallery-photo-expand { transform: scale(1.1); background: #171217e0; }
-}
 html:has(.gallery-lightbox[open]) { overflow: hidden; }
 .invitation dialog.gallery-lightbox {
   position: fixed; inset: 0; margin: auto; width: 100%; max-width: none;
@@ -68,5 +58,5 @@ html:has(.gallery-lightbox[open]) { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .gallery-lightbox-panel, .invitation .gallery-lightbox-image { animation: none; }
-  .invitation .gallery-lightbox button, .invitation .gallery-photo-expand { transition: none; }
+  .invitation .gallery-lightbox button { transition: none; }
 }
