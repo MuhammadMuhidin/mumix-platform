@@ -5,23 +5,18 @@
 }
 .theme:global(.invitation) :global(h1), .theme:global(.invitation) :global(h2), .theme:global(.invitation) :global(h3) {font-family:Georgia, 'Times New Roman', serif; font-weight:400; letter-spacing:-.035em;}
 .theme:global(.invitation) :global(.invitation-hero) {background:linear-gradient(155deg,#f7f0e3,#e8d8be);}
-.theme:global(.invitation):global(.postmark) :global(.experience-motion-root > .invitation-hero > .invitation-hero-copy) {
-  width:min(100%,26rem); padding:clamp(1rem,5cqw,2rem); border:1px solid var(--line); border-radius:3px;
-  background:#fff9eff5; color:var(--ink); text-shadow:none; box-shadow:0 16px 55px #30292236; overflow-wrap:anywhere;
-}
-.theme:global(.invitation):global(.postmark) :global(.invitation-hero > .invitation-hero-copy :is(h1,h1 span,p)) {color:var(--ink);text-shadow:none;}
 .theme:global(.invitation) :global(.invitation-hero h1) {font-size:clamp(2.25rem,10cqw,4rem); line-height:1.03; margin-block:.7rem 1rem;}
 .theme:global(.invitation) :global(.invitation-hero .recipient) {margin-block:.35rem .75rem;}
 .theme:global(.invitation) :global(.invitation-hero button) {background:var(--accent);color:var(--button-text);border:1px solid var(--accent);border-radius:3px;min-height:44px;padding:.8rem 1.35rem;}
-.theme:global(.invitation) :global(.invitation-section) {position:relative;isolation:isolate; width:min(100% - 1.5rem,var(--experience-width)); padding:clamp(2rem,8cqw,3.8rem) clamp(.75rem,4cqw,2rem); border-bottom:1px solid var(--line); text-align:center;}
+.theme:global(.invitation) :global(.invitation-section) {position:relative;isolation:isolate; width:min(calc(100% - 1.5rem),var(--experience-width)); padding:clamp(2rem,8cqw,3.8rem) clamp(.75rem,4cqw,2rem); border-bottom:1px solid var(--line); text-align:center;}
 .theme:global(.invitation) :global(.invitation-section h2) {font-size:clamp(1.9rem,8cqw,3.25rem);color:var(--accent);}
 .theme:global(.invitation) :global(.experience-welcome), .theme:global(.invitation) :global(.experience-gift), .theme:global(.invitation) :global(.experience-guestbook) {background:var(--surface); border:1px solid var(--line); margin-block:1rem; box-shadow:0 5px 16px #3029220d;}
 .theme:global(.invitation) :global(.invitation-message) {line-height:1.85;}
 .theme:global(.invitation) :global(.experience-verse) {border-radius:2px;background:#f4e9d8;}
 .theme:global(.invitation) :global(.experience-couple article) {padding:1rem;background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 12px #30292212;}
 .theme:global(.invitation) :global(.experience-couple img) {border-radius:0;filter:none;transform:none; width:100%;max-width:18rem;}
-.theme:global(.invitation) :global(.experience-events article) {position:relative;text-align:left;background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--accent);box-shadow:0 6px 14px #30292212;padding:1.3rem 1rem;}
-.theme:global(.invitation) :global(.experience-events article::after) {content:'';position:absolute;top:.8rem;right:.8rem;width:1.65rem;height:2.1rem;border:2px dotted var(--line);background:linear-gradient(135deg,#89947d66,#e8d8be);pointer-events:none;}
+.theme:global(.invitation) :global(.experience-events article) {position:relative;text-align:left;background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--accent);border-bottom:5px solid #89947d;box-shadow:0 6px 14px #30292212;padding:1.3rem 1rem;}
+.theme:global(.invitation) :global(.experience-events article::after) {content:'';position:absolute;top:.8rem;right:.8rem;width:1.65rem;height:2.1rem;border:2px dotted var(--line);background:repeating-linear-gradient(135deg,#89947d 0 5px,#f7f0e3 5px 8px);pointer-events:none;}
 .theme:global(.invitation) :global(.experience-events h3) {padding-right:2.5rem;}
 .theme:global(.invitation) :global(.invitation-countdown) {gap:.4rem;}
 .theme:global(.invitation) :global(.invitation-countdown > div) {border-radius:2px;background:var(--accent);color:var(--button-text);min-width:0;flex:1;padding:.5rem .25rem;}

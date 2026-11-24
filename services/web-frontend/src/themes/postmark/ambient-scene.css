@@ -1,12 +1,12 @@
 .invitation.postmark .theme-atmosphere {position:absolute;inset:0;z-index:0;overflow:hidden;contain:paint;pointer-events:none;}
 .invitation.postmark .invitation-section > :not(.theme-atmosphere) {position:relative;z-index:1;}
-.invitation.postmark .theme-atmosphere-item {position:absolute;width:1.9rem;height:1.9rem;color:#7c293c;opacity:.19;animation:PostmarkFloat 12s ease-in-out infinite alternate;}
+.invitation.postmark .theme-atmosphere-item {position:absolute;width:2.5rem;height:2.5rem;color:#7c293c;opacity:.36;animation:PostmarkFloat 6s ease-in-out infinite alternate;}
 .invitation.postmark .theme-atmosphere-item svg {width:100%;height:100%;}
 .invitation.postmark .theme-atmosphere-item--stamp {color:#65715b;animation-name:PostmarkStamp;}
 .invitation.postmark .theme-atmosphere-item--ink {animation-name:PostmarkInk;}
 .invitation.postmark .theme-atmosphere-item--ribbon {animation-name:PostmarkRibbon;}
-.invitation.postmark .theme-atmosphere--section[data-chapter="acara"] .theme-atmosphere-item {animation-duration:9s;}
-.invitation.postmark .theme-atmosphere--section[data-chapter="galeri"] .theme-atmosphere-item {animation-duration:16s;}
+.invitation.postmark .theme-atmosphere--section[data-chapter="acara"] .theme-atmosphere-item {animation-duration:5s;}
+.invitation.postmark .theme-atmosphere--section[data-chapter="galeri"] .theme-atmosphere-item {animation-duration:7s;}
 .invitation.postmark .theme-atmosphere--section::before,.invitation.postmark .theme-atmosphere--section::after {content:'';position:absolute;inset:0;opacity:.08;background:repeating-linear-gradient(120deg,transparent 0 14px,#b79c7c 15px,transparent 16px);animation:PostmarkGrain 18s ease-in-out infinite alternate;}
 .invitation.postmark .theme-atmosphere--section::after {background:radial-gradient(ellipse at 10% 90%,#7c293c,transparent 35%);animation-name:PostmarkWash;}
 .invitation.postmark .theme-atmosphere-item--ribbon svg {animation:PostmarkTwirl 7s ease-in-out infinite alternate;}
@@ -42,12 +42,15 @@
 .invitation.postmark .theme-atmosphere-item:nth-child(30) {left:6%;top:32%;animation-delay:-18.3s;}
 .invitation.postmark .theme-atmosphere-item:nth-child(31) {left:43%;top:55%;animation-delay:-18.91s;}
 .invitation.postmark .theme-atmosphere-item:nth-child(32) {left:80%;top:78%;animation-delay:-19.52s;}
-@keyframes PostmarkFloat {from{transform:translateY(0) rotate(-9deg)}to{transform:translateY(-13px) rotate(7deg)}}
-@keyframes PostmarkStamp {from{transform:translateX(0) rotate(-10deg)}to{transform:translateX(8px) rotate(5deg)}}
-@keyframes PostmarkInk {from{transform:scale(.92)}to{transform:scale(1.04)}}
-@keyframes PostmarkRibbon {from{transform:translateY(0)}to{transform:translateY(12px)}}
+@keyframes PostmarkFloat {from{transform:translateY(0) rotate(-9deg)}to{transform:translate(13px,-38px) rotate(14deg)}}
+@keyframes PostmarkStamp {from{transform:translateX(0) rotate(-10deg)}to{transform:translate(22px,-25px) rotate(16deg)}}
+@keyframes PostmarkInk {from{transform:scale(.78)}to{transform:scale(1.18)}}
+@keyframes PostmarkRibbon {from{transform:translateY(0)}to{transform:translateY(30px) rotate(12deg)}}
 @keyframes PostmarkGrain {from{transform:translateX(-3px)}to{transform:translateX(3px)}}
 @keyframes PostmarkWash {from{transform:scale(.98)}to{transform:scale(1.02)}}
 @keyframes PostmarkTwirl {from{transform:rotate(-7deg)}to{transform:rotate(7deg)}}
 @container invitation-panel (max-width:48rem) {.invitation.postmark .theme-atmosphere-item:nth-child(n+9){display:none;}}
 @media (prefers-reduced-motion:reduce) {.invitation.postmark .theme-atmosphere *,.invitation.postmark .theme-atmosphere::before,.invitation.postmark .theme-atmosphere::after{animation:none!important;}}
+
+.invitation.postmark .invitation-hero > .theme-atmosphere {opacity:.15;}
+@container invitation-panel (max-width:48rem) {.invitation.postmark .theme-atmosphere-item {width:1.85rem;height:1.85rem;}}
