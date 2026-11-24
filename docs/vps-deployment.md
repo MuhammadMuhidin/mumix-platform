@@ -18,5 +18,8 @@ MinIO dan MC dibangun dari source pin resmi pada cold build. Setelah image terse
 
 Upgrade dari 10 service menghapus hanya container Media API lama berlabel project yang sama setelah build dan migrasi berhasil; volume tetap dipertahankan. Backend dan worker memakai image yang sama, tetapi worker berjalan terpisah. Cache Next.js dan Prisma dapat digunakan kembali. Atur MIGRATION_BUILD_PARALLEL=1 jika RAM terbatas (default 2).
 
+## CPU limit
+Default untuk host 4 CPU: frontend/core 1.5, backend 3, worker 2. Batas per container bukan reservasi CPU; total dapat melebihi kapasitas host. Override WEDDING_NODE_CPUS, WEDDING_BACKEND_CPUS, WEDDING_WORKER_CPUS di .env bila diperlukan. Deploy memvalidasi setiap limit terhadap jumlah CPU daemon sebelum build atau recreate. Jangan menghapus limit; sesuaikan berdasarkan pengukuran beban.
+
 ## Nama container
 Nama service Compose tetap singkat (contoh `postgres`), sedangkan nama container eksplisit mengikuti `${COMPOSE_PROJECT_NAME}-<service>` tanpa suffix instance (contoh `wedding-postgres`). Gunakan nama project `wedding` pada VPS ini; jangan mengganti project yang sudah mempunyai volume tanpa merencanakan perpindahan data. Nama tetap tidak mendukung scaling replika untuk service yang sama. Provisioning `minio-init` berjalan sekali dengan nama `wedding-minio-init` dan dihapus otomatis setelah selesai. Gunakan `docker compose logs postgres` dan `docker compose exec postgres ...`. Pada network proxy bersama gunakan `wedding-frontend:3000`. Jangan hapus container `postgres` milik project lain.
