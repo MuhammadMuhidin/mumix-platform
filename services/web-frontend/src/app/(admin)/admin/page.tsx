@@ -163,19 +163,24 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
           <p>Harga tampil dan harga coret di koleksi berasal dari database. Harga coret wajib lebih besar daripada harga tampil.</p>
           <p>Penonaktifan hanya diizinkan jika tema tidak memiliki pesanan Draf maupun LIVE. Undangan yang sudah LIVE tetap berjalan.</p>
           <div className="mumix-theme-management-list">
+            {themePrices.length === 0 && <p>Belum ada tema.</p>}
             {themePrices.map((theme) => {
               const state = themeStateById.get(theme.themeId);
               if (!state) return <p key={theme.themeId} role="alert">Status tema {theme.name} tidak tersedia. Periksa konfigurasi backend.</p>;
-              return <article key={theme.themeId} className="mumix-theme-management-card">
-                <div className="mumix-theme-management-heading">
-                  <div><h3>{theme.name}</h3><p>{theme.code} · {theme.category}</p></div>
+              return <details key={theme.themeId} name="admin-theme-management" className="mumix-theme-management-card">
+                <summary className="mumix-theme-management-heading">
+                  <span className="mumix-theme-management-identity">
+                    <strong>{theme.name}</strong>
+                    <span className="mumix-theme-management-meta">{theme.code} · {theme.category}</span>
+                  </span>
                   <span className={`mumix-status ${state.active ? 'mumix-status--live' : 'mumix-status--expired'}`}>
                     {state.active ? 'Aktif' : 'Nonaktif'}
                   </span>
-                </div>
+                  <span className="mumix-theme-management-chevron" aria-hidden="true" />
+                </summary>
                 <div className="mumix-theme-management-controls">
                   <div>
-                    <h4>Harga katalog</h4>
+                    <h3>Harga katalog</h3>
                     <ActionForm action={saveThemePrice} label="Simpan Harga">
                       <input type="hidden" name="themeId" value={theme.themeId} />
                       <input type="hidden" name="expectedVersion" value={theme.version} />
@@ -190,7 +195,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
                     </ActionForm>
                   </div>
                   <div>
-                    <h4>Ketersediaan tema</h4>
+                    <h3>Ketersediaan tema</h3>
                     <p>Draf: {state.draftCount} · LIVE: {state.liveCount}</p>
                     <AdminThemeToggle
                       themeId={theme.themeId} name={theme.name}
@@ -199,7 +204,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
                       action={setThemeAvailability} />
                   </div>
                 </div>
-              </article>;
+              </details>;
             })}
           </div>
         </section>
