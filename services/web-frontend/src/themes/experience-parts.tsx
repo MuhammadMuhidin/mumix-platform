@@ -43,7 +43,7 @@ export function Couple({ content, slug, demoMedia, labels }: Props) {
     <p className="eyebrow">{person.label}</p><h3>{person.name}</h3>
     {(person.father || person.mother) && <p>{person.label}{person.order ? ' ' + person.order : ''} {labels.childOf}
       {person.father && <> {labels.fatherTitle} {person.father.replace(/^(?:bapak|pak)\s+/i, '')}</>}
-      {person.mother && <> &amp; {labels.motherTitle} {person.mother.replace(/^ibu\s+/i, '')}</>}</p>}
+      {person.mother && <>{person.father ? <><br />&amp; </> : ' '}{labels.motherTitle} {person.mother.replace(/^ibu\s+/i, '')}</>}</p>}
   </article>)}</div>;
 }
 export function Events({ content, labels }: Props) {
