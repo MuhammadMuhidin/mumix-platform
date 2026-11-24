@@ -23,12 +23,27 @@ describe('storefront editorial landing', () => {
     expect(result.map(item => item.id)).toEqual(['botanical', 'ivory-studio']);
     expect(result.map(item => item.price)).toEqual([31000, 45000]);
     expect(result.map(item => item.name)).toEqual(['Tema botanical', 'Tema ivory-studio']);
-    expect(result.every(item => item.image.startsWith('/storefront/'))).toBe(true);
+    expect(result.map(item => item.variant)).toEqual(['botanical', 'ivory']);
   });
 
   it('does not display inactive or absent themes as live demo links', () => {
     expect(selectFeaturedThemes([])).toEqual([]);
     expect(selectFeaturedThemes([theme('unlisted-theme', 10000)])).toEqual([]);
+  });
+
+  it('shares catalog cover artwork with featured cards and the floating demo thumbnail', () => {
+    const page = readFileSync(new URL('../components/home-landing.tsx', import.meta.url), 'utf8');
+    const catalog = readFileSync(new URL('../components/catalog.tsx', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../app/landing.css', import.meta.url), 'utf8');
+    const storefront = readFileSync(new URL('../app/storefront.css', import.meta.url), 'utf8');
+    expect(page).toContain('mumix-art--${theme.id}');
+    expect(page).toContain('mumix-art--${featuredPreviews[0].id}');
+    expect(catalog).toContain('mumix-art--${id}');
+    expect(css).toContain('background-image: var(--art-image)');
+    expect(css).toContain('background: var(--art-image) center / cover');
+    for (const id of ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura']) {
+      expect(storefront).toContain(`.mumix-art--${id} {\n  --art-image: url('/storefront/demo-id-2026-${id}-cover.webp');`);
+    }
   });
 
   it('keeps accessible sections, working collection links and reduced-motion rules', () => {

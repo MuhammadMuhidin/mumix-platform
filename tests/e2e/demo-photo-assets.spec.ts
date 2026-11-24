@@ -14,6 +14,39 @@ test('Collections phone thumbnails match each DEMO theme cover', async ({ page }
   }
 });
 
+test('Landing featured cards and thumbnail use the same cover photos as Collections', async ({ page }) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/collections');
+    const covers = new Map<string, string>();
+    for (const theme of themes) {
+      const art = page.locator('.mumix-art--' + theme);
+      await expect(art).toBeVisible();
+      covers.set(theme, await art.evaluate(element =>
+        getComputedStyle(element).getPropertyValue('--art-image').trim()));
+    }
+
+    await page.goto('/');
+    const cards = page.locator('.mumix-feature-preview');
+    await expect(cards).toHaveCount(3);
+    for (const theme of ['botanical', 'velvet-rose', 'ivory-studio']) {
+      const card = cards.filter({ has: page.locator('.mumix-feature-preview-content') })
+        .and(page.locator('.mumix-art--' + theme));
+      const cover = covers.get(theme);
+      expect(cover).toContain('demo-id-2026-' + theme + '-cover.webp');
+      await expect(card).toHaveAttribute('href', '/demo/' + theme);
+      await expect(card).toHaveCSS('background-image', new RegExp('demo-id-2026-' + theme + '-cover\\.webp'));
+      expect(await card.evaluate(element =>
+        getComputedStyle(element).getPropertyValue('--art-image').trim())).toBe(cover);
+    }
+    const thumb = page.locator('.mumix-hero-floating-thumb');
+    await expect(thumb).toHaveCSS('background-image', /demo-id-2026-botanical-cover\.webp/);
+    expect(await thumb.evaluate(element =>
+      getComputedStyle(element).getPropertyValue('--art-image').trim())).toBe(covers.get('botanical'));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
 for (const theme of themes) {
   test(theme + ': distinct cover, bride, groom and six gallery photos', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });

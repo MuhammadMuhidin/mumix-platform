@@ -531,8 +531,9 @@ body:has(.mumix-page) { background: #fbf7f0; }
   border-radius: 50%;
   pointer-events: none;
 }
+/* Shared demo cover artwork for Collections and landing previews. */
 .mumix-art--botanical {
-  --art-image: url('/storefront/wedding-flowers.webp');
+  --art-image: url('/storefront/demo-id-2026-botanical-cover.webp');
   --art-paper: #e8f0e2;
   --art-ink: #27594c;
   --art-stage-a: #fcf5e9;
@@ -542,11 +543,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   --phone-angle: -7deg;
 }
 .mumix-art--nocturne {
-  --art-image:
-    radial-gradient(circle at 26% 31%, #d9c68d 0 1px, transparent 2px),
-    radial-gradient(circle at 72% 43%, #f1d9a8 0 1px, transparent 2px),
-    radial-gradient(circle at 43% 69%, #f5dca1 0 1px, transparent 2px),
-    linear-gradient(160deg, #14243d, #263b59 60%, #0d1429);
+  --art-image: url('/storefront/demo-id-2026-nocturne-cover.webp');
   --art-paper: #15243d;
   --art-ink: #f3d9a9;
   --art-screen-top: #0c1931a8;
@@ -560,7 +557,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   --phone-offset: .2rem;
 }
 .mumix-art--velvet-rose {
-  --art-image: url('/storefront/velvet-rose.webp');
+  --art-image: url('/storefront/demo-id-2026-velvet-rose-cover.webp');
   --art-paper: #401325;
   --art-ink: #ffe2bc;
   --art-screen-top: #270c20ed;
@@ -574,7 +571,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   --phone-offset: .3rem;
 }
 .mumix-art--puspa-jawa {
-  --art-image: url('/storefront/puspa-jawa.webp');
+  --art-image: url('/storefront/demo-id-2026-puspa-jawa-cover.webp');
   --art-paper: #f3e3c8;
   --art-ink: #59371d;
   --art-screen-top: #f7e8d9ec;
@@ -587,7 +584,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   --phone-offset: -.25rem;
 }
 .mumix-art--ivory-studio {
-  --art-image: url('/storefront/ivory-studio.webp');
+  --art-image: url('/storefront/demo-id-2026-ivory-studio-cover.webp');
   --art-paper: #fff7e6;
   --art-ink: #473830;
   --art-screen-top: #fffaf0f0;
@@ -600,7 +597,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   --phone-offset: .2rem;
 }
 .mumix-art--azura {
-  --art-image: url('/storefront/azura.webp');
+  --art-image: url('/storefront/demo-id-2026-azura-cover.webp');
   --art-paper: #eaf1ff;
   --art-ink: #1d3d64;
   --art-screen-top: #edf5f9ec;
@@ -1035,9 +1032,9 @@ body:has(.mumix-page) { background: #fbf7f0; }
   transition: transform 350ms ease, box-shadow 350ms ease;
 }
 .mumix-feature-preview span { background: #fffdf8d9; padding: .15rem .4rem; border-radius: .2rem; }
-.mumix-feature-preview--botanical { background-image: url('/storefront/wedding-flowers.webp'); transform: rotate(-5deg) translateY(.5rem); }
-.mumix-feature-preview--velvet { background-image: url('/storefront/velvet-rose.webp'); transform: translateY(-1rem); }
-.mumix-feature-preview--ivory { background-image: url('/storefront/ivory-studio.webp'); transform: rotate(5deg) translateY(.5rem); }
+.mumix-feature-preview--botanical { transform: rotate(-5deg) translateY(.5rem); }
+.mumix-feature-preview--velvet { transform: translateY(-1rem); }
+.mumix-feature-preview--ivory { transform: rotate(5deg) translateY(.5rem); }
 .mumix-section-heading { margin-bottom: 1.7rem; }
 .mumix-section-heading h2 { margin-top: .55rem; }
 .mumix-home-steps { padding-block: clamp(1.5rem, 4vw, 3rem); }
@@ -1543,10 +1540,3 @@ body:has(.mumix-page) { background: #fbf7f0; }
   .mumix-account-avatar, .mumix-account-popover .mumix-account-logout { transition: none; }
 }
 
-/* Six Collections phone previews share their cover photos with DEMO. */
-.mumix-art--botanical { --art-image: url('/storefront/demo-id-2026-botanical-cover.webp'); }
-.mumix-art--nocturne { --art-image: url('/storefront/demo-id-2026-nocturne-cover.webp'); }
-.mumix-art--velvet-rose { --art-image: url('/storefront/demo-id-2026-velvet-rose-cover.webp'); }
-.mumix-art--puspa-jawa { --art-image: url('/storefront/demo-id-2026-puspa-jawa-cover.webp'); }
-.mumix-art--ivory-studio { --art-image: url('/storefront/demo-id-2026-ivory-studio-cover.webp'); }
-.mumix-art--azura { --art-image: url('/storefront/demo-id-2026-azura-cover.webp'); }
