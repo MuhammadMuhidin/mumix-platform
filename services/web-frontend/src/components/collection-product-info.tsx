@@ -12,14 +12,12 @@ function ProductSpecifications() {
 }
 
 export function ThemeProductDetails({ onOpen }: { onOpen: (trigger: HTMLButtonElement) => void }) {
-  return <>
-    <div className="mumix-card-included"><Check/><span>Seluruh fitur undangan tersedia</span></div>
-    <button type="button" className="quiet mumix-card-inclusions" aria-haspopup="dialog" aria-controls="collection-product-dialog"
-      onClick={event => onOpen(event.currentTarget)}>
-      <span>Lihat detail yang didapat</span>
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
-    </button>
-  </>;
+  return <button type="button" className="mumix-card-inclusions" aria-haspopup="dialog" aria-controls="collection-product-dialog"
+    onClick={event => onOpen(event.currentTarget)}>
+    <svg className="mumix-card-info-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>
+    <span>Lihat detail yang didapat</span>
+    <svg className="mumix-card-info-arrow" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+  </button>;
 }
 
 export function CollectionProductDialog({ dialogRef, themeName, onClose }: {
@@ -49,12 +47,4 @@ export function CollectionProductDialog({ dialogRef, themeName, onClose }: {
       <div className="mumix-product-modal-actions"><button type="button" onClick={() => dialogRef.current?.close()}>Tutup</button></div>
     </div>
   </dialog>;
-}
-
-export function CollectionProductInformation() {
-  return <section className="mumix-product-info" id="spesifikasi-undangan" aria-labelledby="collection-specs-title">
-    <h2 id="collection-specs-title">Spesifikasi produk</h2>
-    <p>Ketahui kapasitas dan ketentuan sebelum memesan.</p>
-    <ProductSpecifications />
-  </section>;
 }

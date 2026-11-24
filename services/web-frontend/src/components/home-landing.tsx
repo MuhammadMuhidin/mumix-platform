@@ -120,7 +120,7 @@ export function HomeLanding({
               </article>
             ))}
           </div>
-          <Link className="mumix-home-proof-specs" href="/collections#spesifikasi-undangan">Lihat spesifikasi produk lengkap <span aria-hidden="true">↗</span></Link>
+          <Link className="mumix-home-proof-specs" href="/collections">Lihat koleksi dan detail tema <span aria-hidden="true">↗</span></Link>
         </div>
       </section>
 
