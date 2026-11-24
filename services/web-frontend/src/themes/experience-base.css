@@ -313,15 +313,24 @@ body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidde
     grid-template-columns: minmax(0, 1fr) 430px;
     align-items: stretch;
     gap: 0;
-    min-height: 100svh;
+    min-height: 100dvh;
+  }
+  body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidden]) {
+    min-height: 100dvh;
+  }
+  .mumix-navigation:has(+ .invitation-layout) {
+    position: relative;
+    z-index: 2;
   }
   .mumix-navigation + .invitation-layout:has(.invitation-open-content[hidden]) { min-height: 0; }
+  /* Pin the photo to the viewport, not to the scrolling grid's bounds.
+     Dynamic viewport height also fills the area revealed by collapsing
+     browser chrome in Android desktop-site mode. */
   .invitation-desktop-photo {
     display: block;
-    position: sticky;
-    top: 0;
-    align-self: start;
-    height: 100svh;
+    position: fixed;
+    inset: 0 430px 0 0;
+    height: 100dvh;
     overflow: hidden;
     background: #211e1b;
   }
@@ -336,10 +345,16 @@ body:has(> .mumix-navigation + .invitation-layout .invitation-open-content[hidde
   }
   .invitation-layout:has(.invitation-open-content[hidden]) .invitation-desktop-photo {
     position: relative;
+    inset: auto;
+    grid-column: 1;
+    grid-row: 1;
     align-self: stretch;
     height: auto;
   }
+  .invitation-column { grid-column: 2; grid-row: 1; }
   .invitation-column > .invitation { min-width: 0; }
+  .invitation-column > .invitation:has(.invitation-open-content[hidden]) { min-height: 100dvh; }
+  .mumix-navigation + .invitation-layout .invitation-column > .invitation:has(.invitation-open-content[hidden]) { min-height: 0; }
   .invitation-column .invitation .experience-nav {
     left: auto;
     right: 215px;
