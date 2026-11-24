@@ -49,3 +49,7 @@ Aset cover HD yang sudah direview tidak digenerasi ulang. Migrasi baru menambahk
 ## Ketajaman galeri
 
 Migrasi `20261124170000_version_demo_gallery_assets` memberi versi URL pada 36 foto galeri bawaan DEMO agar browser meminta aset HD terbaru. Foto dan URL media pelanggan tidak diubah. Grid tetap lazy-loaded dan popup memakai sumber HD yang sama dengan `object-fit: scale-down` agar tidak memperbesar foto kecil melebihi ukuran intrinsik. Efek pada permukaan foto dinonaktifkan; ornamen ambient dan bayangan bingkai tetap tersedia. Regression test mencakup enam tema pada mobile/desktop dengan motion normal dan reduced motion. Resolusi HD tidak membuktikan ketajaman visual; verifikasi browser deployment tetap diperlukan.
+
+## Ketajaman profil mempelai
+
+Migrasi `20261124180000_version_demo_portrait_assets` memberi versi baru pada 12 URL foto mempelai DEMO. Aset HD tetap sama; foto pelanggan LIVE dan sampul/galeri tidak diubah. Nocturne menghapus grayscale pada foto serta blur/scale pada animasi artikel mempelai, mempertahankan fade-in dan bingkai emas. Playwright memeriksa sumber URL, dimensi asli dan CSS pada kedua foto Nocturne di mobile/desktop dengan motion normal.
