@@ -1,0 +1,20 @@
+@keyframes postmarkLetterTitle {from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.invitation.postmark [data-gerak="postmarkLetterTitle"].terlihat {animation:postmarkLetterTitle 0.45s ease-out both;}
+@keyframes postmarkLetterHeading {from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.invitation.postmark [data-gerak="postmarkLetterHeading"].terlihat {animation:postmarkLetterHeading 0.485s ease-out both;}
+@keyframes postmarkLetterVerse {from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.invitation.postmark [data-gerak="postmarkLetterVerse"].terlihat {animation:postmarkLetterVerse 0.52s ease-out both;}
+@keyframes postmarkLetterNames {from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.invitation.postmark [data-gerak="postmarkLetterNames"].terlihat {animation:postmarkLetterNames 0.555s ease-out both;}
+@keyframes postmarkPostcardTitle {from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.invitation.postmark [data-gerak="postmarkPostcardTitle"].terlihat {animation:postmarkPostcardTitle 0.5900000000000001s ease-out both;}
+@keyframes postmarkPostcardStamp {from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.invitation.postmark [data-gerak="postmarkPostcardStamp"].terlihat {animation:postmarkPostcardStamp 0.625s ease-out both;}
+@keyframes postmarkLetterStory {from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.invitation.postmark [data-gerak="postmarkLetterStory"].terlihat {animation:postmarkLetterStory 0.66s ease-out both;}
+@keyframes postmarkAlbumTitle {from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.invitation.postmark [data-gerak="postmarkAlbumTitle"].terlihat {animation:postmarkAlbumTitle 0.6950000000000001s ease-out both;}
+@keyframes postmarkReplyTitle {from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.invitation.postmark [data-gerak="postmarkReplyTitle"].terlihat {animation:postmarkReplyTitle 0.73s ease-out both;}
+@keyframes postmarkLetterSignature {from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.invitation.postmark [data-gerak="postmarkLetterSignature"].terlihat {animation:postmarkLetterSignature 0.7650000000000001s ease-out both;}

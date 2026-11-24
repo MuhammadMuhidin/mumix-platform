@@ -18,6 +18,7 @@ const rendererLoaders = {
   'puspa-jawa': () => import('./puspa-jawa').then(module => module.PuspaJawa),
   'ivory-studio': () => import('./ivory-studio').then(module => module.IvoryStudio),
   azura: () => import('./azura').then(module => module.Azura),
+  postmark: () => import('./postmark').then(module => module.Postmark),
 } satisfies Record<(typeof themeCatalog)[number]['id'], () => Promise<(props: InvitationProps) => ReactNode>>;
 
 export async function renderTheme(id: string, props: InvitationProps) {
