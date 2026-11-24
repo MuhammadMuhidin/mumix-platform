@@ -31,6 +31,19 @@ else
   exit 2
 fi
 
+# Existing deployments get new, independent Redis passwords without rotating DB credentials.
+chmod 600 .env
+python3 - <<'PY'
+from pathlib import Path
+import secrets
+p = Path('.env')
+source = p.read_text()
+keys = ('AUTH_REDIS_PASSWORD', 'INVITATION_REDIS_PASSWORD', 'MEDIA_REDIS_PASSWORD')
+for key in keys:
+    if not any(line.startswith(key + '=') for line in source.splitlines()):
+        source += '\n' + key + '=' + secrets.token_hex(32) + '\n'
+p.write_text(source)
+PY
 docker compose config --quiet
 if ! docker network inspect proxy >/dev/null 2>&1; then
   docker network create proxy
@@ -41,13 +54,13 @@ for service in auth order invitation media; do
   docker build -f infra/deploy/migrate.Dockerfile -t "wedding-migrate-$service" "services/$service-service"
 done
 
-docker compose up -d --wait --no-build auth-db order-db invitation-db media-db redis minio
+docker compose up -d --wait --no-build auth-db order-db invitation-db media-db auth-redis invitation-redis redis minio
 for service in auth order invitation media; do
   database_url=$(docker compose config --format json | python3 -c \
     'import json, sys; print(json.load(sys.stdin)["services"][sys.argv[1]]["environment"]["DATABASE_URL"])' \
     "$service-service")
   for attempt in 1 2 3; do
-    if DATABASE_URL="$database_url" docker run --rm --network wedding-internal \
+    if DATABASE_URL="$database_url" docker run --rm --network "wedding-$service-data" \
       -e DATABASE_URL "wedding-migrate-$service"; then
       break
     fi

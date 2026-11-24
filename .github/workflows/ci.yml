@@ -8,6 +8,9 @@ on:
       - 'infra/**'
       - 'docker-compose.yml'
       - 'tests/e2e/**'
+      - '.github/workflows/**'
+      - '.env.example'
+      - 'Makefile'
   push:
     branches: [main]
     paths:
@@ -15,6 +18,9 @@ on:
       - 'infra/**'
       - 'docker-compose.yml'
       - 'tests/e2e/**'
+      - '.github/workflows/**'
+      - '.env.example'
+      - 'Makefile'
   workflow_dispatch:
 
 permissions:
@@ -175,7 +181,7 @@ jobs:
           df -h /
           docker system df
       - name: Start databases, Redis and MinIO
-        run: docker compose up -d --wait --no-build auth-db order-db invitation-db media-db redis minio
+        run: docker compose up -d --wait --no-build auth-db order-db invitation-db media-db auth-redis invitation-redis redis minio
       - name: Apply independent PostgreSQL migrations in parallel
         shell: bash
         run: |
@@ -188,7 +194,7 @@ jobs:
               'import json,sys; print(json.load(sys.stdin)["services"][sys.argv[1]]["environment"]["DATABASE_URL"])' \
               "$service-service")"
             (
-              docker run --rm --network wedding-internal \
+              docker run --rm --network "wedding-$service-data" \
                 -e DATABASE_URL="$database_url" "wedding-ci-migrate-$service" \
                 > "$RUNNER_TEMP/migration-run-$service.log" 2>&1
             ) &

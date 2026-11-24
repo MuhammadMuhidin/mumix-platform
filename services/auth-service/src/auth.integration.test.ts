@@ -104,7 +104,7 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
   });
 
   it('revokes a logged-out session on the server', async () => {
-    const email = `logout-${randomUUID()}@example.test`;
+    const email = `logout${domain}`;
     await createCustomer(email);
     const token = await login(email);
     const result = await app.inject({ method: 'POST', url: '/auth/logout', headers: bearer(token) });
