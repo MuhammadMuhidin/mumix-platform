@@ -20,11 +20,3 @@ export const collectionSpecifications = [
   ['Dashboard', 'Akun pelanggan diberikan Admin setelah pembayaran dikonfirmasi. Kelola konten, media dan publikasi sendiri.'],
   ['Respons tamu', 'Pantau ringkasan dan detail RSVP serta ucapan tamu melalui dashboard.'],
 ] as const;
-
-export const collectionFaq = [
-  ['Apakah semua tema memiliki fitur yang sama?', 'Ya. Perbedaannya terletak pada desain, warna, ornamen, tata letak dan animasi. Bagian opsional tampil jika datanya diisi.'],
-  ['Apakah saya bisa mengisi data undangan sendiri?', 'Ya. Setelah pembayaran dikonfirmasi, Admin memberikan akun pelanggan. Isi dan terbitkan undangan melalui dashboard. Konten dapat diperbarui selama undangan masih aktif.'],
-  ['Apakah tamu bisa mengirim ucapan dan konfirmasi kehadiran?', 'Ya. Tamu dapat mengisi RSVP dan ucapan, lalu pelanggan dapat melihat respons melalui dashboard pribadi.'],
-  ['Apakah saya bisa memasukkan lokasi Google Maps?', 'Ya. Masukkan tautan HTTPS Google Maps pada setiap acara untuk menampilkan tombol menuju lokasi.'],
-  ['Bagaimana cara memesan?', 'Pilih tema, masukkan ke keranjang, lalu checkout melalui WhatsApp. Admin mengonfirmasi harga dan pembayaran sebelum membuat akun dan pesanan.'],
-] as const;
