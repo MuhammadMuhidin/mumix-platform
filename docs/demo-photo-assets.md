@@ -12,7 +12,7 @@ Enam tema: Botanical, Nocturne, Velvet Rose, Puspa Jawa, Ivory Studio, dan Azura
 | Galeri pertama | `demo-id-2026-{theme}-gallery.webp` |
 | Lima galeri tambahan | `demo-id-2026-{theme}-gallery-02.webp` sampai `gallery-06.webp` |
 
-Total target: 54 WebP, sembilan foto per tema, enam foto galeri yang berbeda dari foto profil maupun sampul.
+Total target: 54 WebP, sembilan foto per tema, enam foto galeri yang berbeda dari foto profil maupun sampul. Setiap foto harus berasal dari generasi tunggal beresolusi asli minimal 1536 piksel pada sisi terpanjang dan 900 piksel pada sisi terpendek (termasuk 1024×1536, 1536×1024, atau rasio lanskap HD sebanding), bukan hasil potong thumbnail/kolase atau upscale. Sampul wajib memperlihatkan kedua mempelai dan hijab wanita dengan jelas. Profil bride/groom hanya memuat mempelai yang sesuai.
 
 ## Implementasi
 
@@ -27,6 +27,7 @@ Total target: 54 WebP, sembilan foto per tema, enam foto galeri yang berbeda dar
 Dari root repository:
 
 ```sh
+node scripts/demo-photo-review.mjs validate /path/to/new-webp-assets
 node scripts/demo-photo-review.mjs preview /path/to/new-webp-assets
 # Hanya setelah review visual dan kualitas seluruh foto:
 node scripts/demo-photo-review.mjs install /path/to/new-webp-assets --visually-reviewed
@@ -37,6 +38,6 @@ Preview menampilkan seluruh foto per tema. Periksa wajah, hijab, pakaian, pose, 
 
 Unit test memeriksa 54 aset unik dan pemetaan migrasi. Playwright memeriksa enam foto galeri per tema, dua profil, sampul, URL unik, dan kecocokan sampul Collections.
 
-## Status
+## Status penggantian aset HD
 
-Branch draft ini sudah berisi 54 aset WebP kandidat (24 berkas lama diganti, 30 berkas baru ditambahkan), dengan Git blob SHA yang diverifikasi. Seluruh perempuan yang terlihat pada gambar hasil generasi mengenakan hijab. Botanical memakai lembar galeri 3×2 beresolusi sekitar 508×508 px per foto. Sejumlah foto pada lima tema lain dipotong dari overview beresolusi thumbnail; perlu dibuat ulang pada resolusi yang layak produksi. Kesamaan wajah, busana antarsumber, dan kualitas tampilan belum sepenuhnya terverifikasi. Catatan review manual belum dibuat. **Jangan merge** sebelum penggantian foto beresolusi rendah, review visual, dan gate relevan lulus. Foto adalah ilustrasi AI, bukan foto pelanggan sungguhan.
+Seluruh 54 berkas demo lama telah diganti dengan 54 foto hasil generasi individual: 6 sampul, 12 profil, dan 36 galeri. Semua perempuan yang terlihat dalam lembar review memakai hijab; tiap berkas asli beresolusi HD dan tidak diambil dari kolase atau thumbnail yang diperbesar. Seluruh WebP berhasil didekode secara lokal, memiliki hash berbeda, dan memenuhi sisi panjang minimal 1536 px serta sisi pendek minimal 900 px. Lembar review menunjukkan variasi pose dan framing, meski beberapa pose, busana, dan wajah hasil AI masih serupa; konsistensi identitas wajah dan perbedaan pasangan antartema tidak dapat dijamin hanya dengan pemeriksaan hash atau ukuran. Catatan persetujuan review manual tidak dibuat otomatis. CI dan pemeriksaan tampilan pada stack deployment harus lulus sebelum merge. Tidak ada perubahan skema, URL media, atau konten LIVE.

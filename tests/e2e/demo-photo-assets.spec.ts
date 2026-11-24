@@ -77,11 +77,22 @@ for (const theme of themes) {
         new RegExp('demo-id-2026-' + theme + '-' + role + '\\.webp'));
     }
 
-    const urls = ['/storefront/demo-id-2026-' + theme + '-cover.webp'];
+    const coverUrl = '/storefront/demo-id-2026-' + theme + '-cover.webp';
+    const coverDimensions = await page.evaluate(async (url) => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return { long: Math.max(image.naturalWidth, image.naturalHeight), short: Math.min(image.naturalWidth, image.naturalHeight) };
+    }, coverUrl);
+    expect(coverDimensions.long, theme + ' cover long edge').toBeGreaterThanOrEqual(1536);
+    expect(coverDimensions.short, theme + ' cover short edge').toBeGreaterThanOrEqual(900);
+    const urls = [coverUrl];
     for (const image of [coupleImages.nth(0), coupleImages.nth(1), ...await gallery.all()]) {
       await image.scrollIntoViewIfNeeded();
-      await expect.poll(async () => image.evaluate(node => (node as HTMLImageElement).naturalWidth))
-        .toBeGreaterThan(0);
+      await expect.poll(async () => image.evaluate(node => {
+        const photo = node as HTMLImageElement;
+        return Math.max(photo.naturalWidth, photo.naturalHeight) >= 1536 && Math.min(photo.naturalWidth, photo.naturalHeight) >= 900;
+      })).toBe(true);
       urls.push(await image.getAttribute('src') ?? '');
     }
     expect(new Set(urls).size).toBe(9);
