@@ -54,7 +54,7 @@ async function preview(directory) {
     return '<section><h2>' + theme + ' — ' + hijab + '</h2><div>' + cells + '</div></section>';
   }).join('');
   const html = '<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<title>Review karakter DEMO</title><style>body{font:16px system-ui;background:#fff;color:#222;margin:54px}section{border-top:1px solid #ccc}section div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}figure{margin:0}img{width:100%;height:320px;object-fit:contain;background:#eee}figcaption{text-align:center}@media(max-width:720px){section div{grid-template-columns:repeat(2,minmax(0,1fr))}img{height:540px}}</style>' +
+    '<title>Review karakter DEMO</title><style>body{font:16px system-ui;background:#fff;color:#222;margin:24px}section{border-top:1px solid #ccc}section div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}figure{margin:0}img{width:100%;height:320px;object-fit:contain;background:#eee}figcaption{text-align:center}@media(max-width:720px){section div{grid-template-columns:repeat(2,minmax(0,1fr))}img{height:240px}}</style>' +
     '<h1>Review 54 foto DEMO</h1><p>Periksa pasangan yang sama, hijab konsisten, pose berbeda, dan tidak ada foto ulang. Format dan hash bukan bukti konsistensi wajah.</p>' + rows + '</html>';
   const output = join(await mkdtemp(join(tmpdir(), 'demo-photo-review-')), 'index.html');
   await writeFile(output, html);
