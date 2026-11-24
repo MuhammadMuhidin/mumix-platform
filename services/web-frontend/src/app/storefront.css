@@ -1763,3 +1763,9 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
   .mumix-invitation-editor .grid { gap: .35rem; }
   .mumix-invitation-editor .mumix-editor-actions button { flex: 1; }
 }
+
+.mumix-art--postmark {
+  --art-image: url('/storefront/demo-id-2026-ivory-studio-cover.webp');
+  --art-paper: #f7f0e3;
+  --art-ink: #7c293c;
+}
