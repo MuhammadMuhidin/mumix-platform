@@ -1,0 +1,14 @@
+.roles,.gallery{display:grid;gap:1rem;grid-template-columns:repeat(2,minmax(0,1fr));margin-block:1rem}
+.roles>section:first-child{grid-column:1/-1}
+.gallery{grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
+.slot{min-width:0;border:1px solid var(--border,#ddd);border-radius:12px;padding:.75rem;display:grid;align-content:start;gap:.5rem}
+.thumbnail{padding:0!important;display:block;width:100%;min-width:0;overflow:hidden;border-radius:8px;background:#eee}
+.thumbnail img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
+.roles>section:first-child .thumbnail img{aspect-ratio:16/9}
+.placeholder{display:grid;place-items:center;min-height:6rem;border:1px dashed currentColor;border-radius:8px;text-align:center}
+.upload{display:grid;gap:.25rem;min-width:0;overflow-wrap:anywhere}
+.upload input{width:100%;min-width:0;max-width:100%}
+.large{display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:auto}
+.video{max-width:100%;width:100%;border-radius:8px}
+.progress{width:100%;height:.5rem}
+@media(max-width:36rem){.roles{grid-template-columns:1fr}}

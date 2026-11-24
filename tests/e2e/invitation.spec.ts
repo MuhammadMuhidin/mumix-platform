@@ -687,12 +687,13 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer.getByText('Draf', { exact: true })).toBeVisible();
     const editorUrl = customer.url();
 
-    const file = customer.getByLabel('Berkas foto atau video');
-    await file.setInputFiles('fixtures/photo.png');
-    await customer.getByRole('button', { name: 'Unggah Media' }).click();
+    await customer.getByLabel('Unggah foto galeri', { exact: true }).setInputFiles('fixtures/photo.png');
     await expect(customer.getByText('1/10 foto · 0/1 video', { exact: true })).toBeVisible();
-    await file.setInputFiles('fixtures/clip.mp4');
-    await customer.getByRole('button', { name: 'Unggah Media' }).click();
+    await expect(customer.getByRole('button', { name: 'Lihat foto galeri 1' })).toBeVisible({ timeout: 120_000 });
+    await customer.getByRole('button', { name: 'Lihat foto galeri 1' }).click();
+    await expect(customer.getByRole('dialog', { name: 'Pratinjau foto' })).toBeVisible();
+    await customer.getByRole('dialog', { name: 'Pratinjau foto' }).getByRole('button', { name: 'Tutup' }).click();
+    await customer.getByLabel('Unggah video', { exact: true }).setInputFiles('fixtures/clip.mp4');
     await expect(customer.getByText('1/10 foto · 1/1 video', { exact: true })).toBeVisible();
 
     await customer.getByLabel('Alamat undangan (slug)').fill(slug);

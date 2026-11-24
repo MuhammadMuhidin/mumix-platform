@@ -1,8 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { useRouter } from 'next/navigation';
-import { uploadMedia } from '@/lib/upload-media';
+import { MediaUpload, type EditorAsset, type PhotoRole } from './media-upload';
 import { ConfirmationDialog, useConfirmation } from './confirmation-dialog';
 import type { FormAction } from './action-form';
 import { blankEvent, type ThemeContent } from '@/themes/contract';
@@ -13,7 +12,7 @@ function initialFields(current: ThemeContent | undefined, initialSlug: string) {
     welcome: current?.welcome ?? '', prayer: current?.prayer ?? '',
     verseText: current?.verse?.text ?? '', verseTranslation: current?.verse?.translation ?? '',
     verseSource: current?.verse?.source ?? '',
-    groomPhoto: current?.groomPhoto ?? '', bridePhoto: current?.bridePhoto ?? '',
+    groomPhoto: current?.groomPhoto ?? '', bridePhoto: current?.bridePhoto ?? '', coverPhoto: current?.coverPhoto ?? '',
     brideFather: current?.family.brideFather ?? '', brideMother: current?.family.brideMother ?? '', brideChildOrder: current?.family.brideChildOrder ?? '',
     groomFather: current?.family.groomFather ?? '', groomMother: current?.family.groomMother ?? '', groomChildOrder: current?.family.groomChildOrder ?? '',
     bank: current?.gift.bank ?? '', account: current?.gift.account ?? '', holder: current?.gift.holder ?? '',
@@ -23,7 +22,7 @@ function initialFields(current: ThemeContent | undefined, initialSlug: string) {
   };
 }
 
-export function InvitationEditor({ action, current, initialSlug, version, locked, orderId, orderVersion, photos }: {
+export function InvitationEditor({ action, current, initialSlug, version, locked, orderId, orderVersion, assets }: {
   action: FormAction;
   current?: ThemeContent;
   initialSlug: string;
@@ -31,16 +30,11 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
   locked: boolean;
   orderId: string;
   orderVersion: number;
-  photos: { id: string }[];
+  assets: EditorAsset[];
 }) {
   const { confirmSubmit, dialogProps } = useConfirmation();
   const [state, submit, pending] = useActionState(action, {});
-  const router = useRouter();
-  const uploadRunning = useRef(false);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
-  const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([]);
-  const photoIds = [...new Set([...photos.map(({ id }) => id), ...uploadedPhotos])];
   const [fields, setFields] = useState<Record<string, string>>(() => initialFields(current, initialSlug));
   const [initialSnapshot] = useState(() => JSON.stringify(fields));
   const draftKey = `mumix-invitation-draft:${orderId}:${version}`;
@@ -102,28 +96,8 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
     };
   }, [dirty]);
 
-  async function uploadPortrait(event: ChangeEvent<HTMLInputElement>, field: 'groomPhoto' | 'bridePhoto') {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || uploadRunning.current) return;
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
-      setUploadError('Pilih foto JPG, PNG, atau WebP dengan ukuran maksimal 5 MiB.');
-      return;
-    }
-    uploadRunning.current = true;
-    setUploading(true);
-    setUploadError('');
-    try {
-      const id = await uploadMedia(orderId, orderVersion, file);
-      setUploadedPhotos((previous) => [...previous, id]);
-      setFields((previous) => ({ ...previous, [field]: id }));
-      router.refresh();
-    } catch (error) {
-      setUploadError(error instanceof Error ? error.message : 'Unggahan gagal. Coba lagi.');
-    } finally {
-      uploadRunning.current = false;
-      setUploading(false);
-    }
+  function setPhoto(role: PhotoRole, id: string) {
+    setFields(previous => ({ ...previous, [role]: id }));
   }
 
   function input(name: string) {
@@ -138,7 +112,7 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
 
   return (
     <form action={submit} aria-busy={pending || uploading} onSubmit={(event) => {
-      if (uploadRunning.current) {
+      if (uploading) {
         event.preventDefault();
         return;
       }
@@ -153,23 +127,11 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
           <label>Nama mempelai perempuan<input {...input('bride')} maxLength={120} /></label>
           <label>Nama mempelai laki-laki<input {...input('groom')} maxLength={120} /></label>
         </div>
-        <div className="grid">
-          {(['groom', 'bride'] as const).map((person) => (
-            <fieldset className="sub-panel" key={person}>
-              <legend>Foto mempelai {person === 'groom' ? 'pria' : 'wanita'}</legend>
-              <label>Unggah foto
-                <input type="file" accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) => { void uploadPortrait(event, `${person}Photo`); }} />
-              </label>
-              <label>Pilih foto yang tersedia
-                <select {...input(`${person}Photo`)}>
-                  <option value="">Tanpa foto</option>
-                  {photoIds.map((id, index) => <option key={id} value={id}>Foto {index + 1}</option>)}
-                </select>
-              </label>
-            </fieldset>
-          ))}
-        </div>
+        <MediaUpload orderId={orderId} orderVersion={orderVersion} assets={assets}
+          roles={{ coverPhoto: fields.coverPhoto, groomPhoto: fields.groomPhoto, bridePhoto: fields.bridePhoto }}
+          onRole={setPhoto} onBusy={setUploading} />
+        {(['coverPhoto', 'groomPhoto', 'bridePhoto'] as const).map(role =>
+          <input key={role} type="hidden" name={role} value={fields[role] ?? ''} />)}
         <fieldset className="sub-panel">
           <legend>Keluarga mempelai</legend>
           <div className="grid">
@@ -220,8 +182,6 @@ export function InvitationEditor({ action, current, initialSlug, version, locked
           {!locked && <button type="submit" name="intent" value="publish">Publish</button>}
         </div>
       </fieldset>
-      {uploading && <p role="status">Mengunggah foto mempelai…</p>}
-      {uploadError && <p className="error-text" role="alert">{uploadError}</p>}
       {state.error && <p className="error-text" role="alert">{state.error}</p>}
       {dirty && <p className="success-text" role="status">Perubahan tersimpan sementara di perangkat ini.</p>}
       {!locked && <ConfirmationDialog {...dialogProps} label="Publikasikan"
