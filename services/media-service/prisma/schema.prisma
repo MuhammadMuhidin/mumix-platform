@@ -34,6 +34,7 @@ model MediaAsset {
   status           MediaStatus @default(PENDING)
   contentType      String
   sizeBytes        Int
+  slotId           String?     @db.Uuid
   replacesId       String?     @unique @db.Uuid
   replaces         MediaAsset? @relation("MediaReplacement", fields: [replacesId], references: [id], onDelete: Restrict)
   replacement      MediaAsset? @relation("MediaReplacement")
@@ -42,6 +43,7 @@ model MediaAsset {
   stagingDeletedAt DateTime?
   processedAt      DateTime?
 
+  @@index([orderId, slotId])
   @@index([orderId, kind, status])
   @@index([status, createdAt])
   @@index([status, orphanedAt])

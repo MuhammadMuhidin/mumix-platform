@@ -19,6 +19,18 @@ export function createMediaRepo(prisma: PrismaClient) {
     find(tx: Prisma.TransactionClient, orderId: string, id: string) {
       return tx.mediaAsset.findUnique({ where: { id, orderId } });
     },
+    findSlot(tx: Prisma.TransactionClient, orderId: string, id: string) {
+      return tx.mediaAsset.findFirst({
+        where: { orderId, status: { in: ['ATTACHED', 'REPLACING'] }, replacesId: null,
+          OR: [{ id, slotId: null }, { slotId: id }] },
+      });
+    },
+    resolveSlot(orderId: string, id: string) {
+      return prisma.mediaAsset.findFirst({
+        where: { orderId, status: { in: ['ATTACHED', 'REPLACING'] }, replacesId: null,
+          OR: [{ id, slotId: null }, { slotId: id }] },
+      });
+    },
     pendingProcessing(afterId?: string) {
       return prisma.mediaAsset.findMany({
         where: { status: { in: ['ATTACHED', 'REPLACING'] }, processedAt: null, id: afterId && { gt: afterId } },
@@ -32,6 +44,7 @@ export function createMediaRepo(prisma: PrismaClient) {
           id: afterId && { gt: afterId },
           OR: [
             { status: 'PENDING', createdAt: { lt: pendingBefore } },
+            { status: 'ATTACHED', replacesId: { not: null }, processedAt: null, createdAt: { lt: pendingBefore } },
             { status: 'ORPHANED', orphanedAt: { lt: orphanedBefore } },
             { status: { in: ['ATTACHED', 'REPLACING'] }, stagingDeletedAt: null, createdAt: { lt: pendingBefore } },
           ],
@@ -42,7 +55,7 @@ export function createMediaRepo(prisma: PrismaClient) {
     },
     listAttached(orderId: string) {
       return prisma.mediaAsset.findMany({
-        where: { orderId, status: { in: ['ATTACHED', 'REPLACING'] } },
+        where: { orderId, status: { in: ['ATTACHED', 'REPLACING'] }, replacesId: null },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       });
     },

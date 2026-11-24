@@ -56,6 +56,7 @@ const enqueue = vi.fn<(id: string) => Promise<void>>(async () => {});
 beforeAll(async () => {
   db = await PGlite.create();
   await db.exec(await readFile('prisma/migrations/20261121140000_create_media_assets/migration.sql', 'utf8'));
+  await db.exec(await readFile('prisma/migrations/20261124163000_stable_media_slots/migration.sql', 'utf8'));
   socket = new PGLiteSocketServer({ db, port: 0 });
   await socket.start();
   prisma = new PrismaClient({
@@ -158,7 +159,7 @@ it('rejects oversized files, unauthorized requests, and invalid order states', a
   expect((await reserve()).statusCode).toBe(201);
   const liveReplacement = await reserve({ replacesId: foreignOrderId });
   expect(liveReplacement.statusCode).toBe(409);
-  expect(liveReplacement.json()).toMatchObject({ error: { code: 'ORDER_CONFLICT' } });
+  expect(liveReplacement.json()).toMatchObject({ error: { code: 'INVALID_REPLACEMENT' } });
   orderStatus = 'EXPIRED';
   expect((await reserve()).statusCode).toBe(410);
 });
@@ -228,13 +229,22 @@ it('shares the quota slot during replacement and collects pending and orphaned f
   expect(await prisma.mediaAsset.findUnique({ where: { id: stale.id } })).toBeNull();
   expect(await prisma.mediaAsset.findUnique({ where: { id: old.id } })).toMatchObject({ status: 'ATTACHED' });
 
+  await createMediaProcessor(repo, store)(old.id);
+  orderStatus = 'LIVE';
   const replacement = await uploadPhoto({ replacesId: old.id });
+  expect(await prisma.mediaAsset.findUnique({ where: { id: old.id } })).toMatchObject({ status: 'REPLACING' });
+  expect(await repo.resolveSlot(orderId, old.id)).toMatchObject({ id: old.id });
+  expect(await repo.resolveSlot(secondOrderId, old.id)).toBeNull();
+  expect((await repo.listAttached(orderId)).map(item => item.id)).toEqual([old.id]);
+  await createMediaProcessor(repo, store)(replacement.id);
+  expect(await repo.resolveSlot(orderId, old.id)).toMatchObject({ id: replacement.id, slotId: old.id });
   expect(await prisma.mediaAsset.findUnique({ where: { id: old.id } })).toMatchObject({ status: 'ORPHANED' });
   expect(objects.has(mediaKeys(old).original)).toBe(true);
   await runCleanup(new Date(Date.now() + 7 * day + 1000));
   expect(objects.has(mediaKeys(old).original)).toBe(false);
   expect(objects.has(mediaKeys(replacement).staging)).toBe(false);
   expect(objects.has(mediaKeys(replacement).original)).toBe(true);
+  expect(await repo.resolveSlot(orderId, old.id)).toMatchObject({ id: replacement.id });
 });
 
 it('includes size and type in the MinIO PUT signature', async () => {
