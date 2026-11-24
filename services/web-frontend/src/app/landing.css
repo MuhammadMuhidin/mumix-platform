@@ -530,9 +530,9 @@
   .mumix-home-page .mumix-hero h1 {
     max-width: 14ch;
     margin-bottom: 1rem;
-    font-size: clamp(2.55rem, 10.7vw, 4rem);
-    line-height: 1.06;
-    letter-spacing: -.05em;
+    font-size: clamp(2rem, 9vw, 3.4rem);
+    line-height: 1.12;
+    letter-spacing: -.025em;
   }
   .mumix-home-page .mumix-hero-copy > p { max-width: 50ch; font-size: 1rem; }
   .mumix-home-page .mumix-hero-actions {
@@ -574,7 +574,7 @@
     margin-block: 4rem;
   }
   .mumix-home-page .mumix-home-feature h2,
-  .mumix-home-page .mumix-home-proof h2 { font-size: clamp(2.1rem, 8.8vw, 2.9rem); }
+  .mumix-home-page .mumix-home-proof h2 { font-size: clamp(1.65rem, 7vw, 2.5rem); }
   .mumix-home-page .mumix-feature-gallery {
     display: flex;
     gap: .9rem;

@@ -6,6 +6,7 @@ import { ActionForm } from './action-form';
 import { Navigation } from './navigation';
 import { ScrollReveal } from './scroll-reveal';
 import { StorefrontOrnaments } from './storefront-ornaments';
+import { storefrontFontClasses } from '@/lib/storefront-fonts';
 
 export async function Login({ role }: { role: Role }) {
   const session = await readSession();
@@ -26,7 +27,7 @@ export async function Login({ role }: { role: Role }) {
     return (
       <>
         <Navigation />
-        <ScrollReveal className="shell narrow mumix-page mumix-admin-login">
+        <ScrollReveal className={`shell narrow mumix-page mumix-admin-login ${storefrontFontClasses}`}>
           <StorefrontOrnaments scene="admin" />
           <section className="panel mumix-admin-login-panel" data-reveal>
             <span className="mumix-section-eyebrow">Area pengelolaan</span>
@@ -42,7 +43,7 @@ export async function Login({ role }: { role: Role }) {
   return (
     <>
       <Navigation current="login" />
-      <ScrollReveal className="mumix-page mumix-login">
+      <ScrollReveal className={`mumix-page mumix-login ${storefrontFontClasses}`}>
         <div className="mumix-login-photo" aria-hidden="true">
           <Image src="/storefront/wedding-flowers.webp" alt="" width={887} height={887} sizes="(max-width: 44rem) 100vw, 42vw" />
         </div>
