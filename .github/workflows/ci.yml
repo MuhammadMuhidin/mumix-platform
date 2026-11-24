@@ -80,7 +80,7 @@ jobs:
       - name: Validate Docker Compose configuration
         run: |
           docker compose --env-file .env.example --profile provision config --quiet
-          docker compose --env-file .env.example --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert set(s)=={"frontend","backend","core","media","worker","postgres","redis-app","redis-queue","minio","minio-init"}, sorted(s); assert s["media"]["image"]==s["worker"]["image"] and "build" not in s["worker"]'
+          docker compose --env-file .env.example --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert set(s)=={"frontend","backend","core","media","worker","postgres","redis-app","redis-queue","minio","minio-init"}, sorted(s); assert s["media"]["image"]==s["worker"]["image"] and "build" not in s["worker"]; assert all("container_name" not in service for service in s.values()), "Use Compose project-scoped container names"'
       - name: Validate security deployment scripts
         run: |
           bash -n infra/deploy/database-access.sh

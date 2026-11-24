@@ -8,10 +8,13 @@ Baca [service-consolidation.md](service-consolidation.md) dan [SECURITY.md](../S
 1. Clone repo dan jalankan make deploy untuk membuat .env bila belum ada.
 2. Isi kredensial unik URL-safe, token internal, ADMIN_WA; password bootstrap PostgreSQL baru akan dihasilkan otomatis. Jangan gunakan password/token contoh.
 3. Jalankan make deploy kembali dan isi kredensial admin (atau ADMIN_EMAIL dan ADMIN_PASSWORD).
-4. Reverse proxy menuju http://frontend:3000 (alias web-frontend masih tersedia). Hanya frontend pada network proxy.
+4. Reverse proxy menuju http://wedding-frontend:3000 (alias frontend dan web-frontend masih tersedia). Hanya frontend pada network proxy.
 5. Verifikasi login, order, publish, upload, worker, RSVP dan seluruh tema.
 
 ## Update
 make update menjalankan git pull --ff-only, build selektif berdasarkan tree Git, init database logis, migrasi Prisma dan provisioning sebelum mengganti aplikasi. Gunakan FORCE_BUILD=1 make update jika perlu build ulang; cache Docker tetap digunakan. SECURITY_GATE=1 make update menjalankan source security scans. Jangan prune image/cache setiap update. Jangan ubah password root database atau MinIO di .env saja; rotasi perlu direncanakan. Tidak ada rollback otomatis; cek kompatibilitas schema.
 
 MinIO dan MC dibangun dari source pin resmi pada cold build. Setelah image tersedia, update yang tidak mengubah sumber MinIO melewati build tersebut. Redis app memisahkan auth/invitation melalui ACL; Redis queue terpisah. Cek docker compose ps dan docker compose logs --tail=50 core backend media worker jika ada gangguan. Jangan tampilkan secret atau menghapus volume saat troubleshooting.
+
+## Nama container
+Nama service Compose tetap singkat (contoh postgres), tetapi nama container ditentukan Compose berdasarkan project (contoh wedding-postgres-1). Gunakan `docker compose logs postgres` dan `docker compose exec postgres ...`, bukan nama container global. Pada network proxy bersama, gunakan alias unik `wedding-frontend:3000`. Jangan hapus container `postgres` milik project lain jika terjadi benturan pada versi sebelumnya.
