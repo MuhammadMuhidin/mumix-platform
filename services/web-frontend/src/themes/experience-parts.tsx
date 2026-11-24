@@ -1,3 +1,4 @@
+import { galleryMedia } from './gallery-media';
 import type { ReactNode } from 'react';
 import type { InvitationProps } from './invitation';
 import { Countdown } from './invitation-opening';
@@ -56,15 +57,11 @@ export function Events({ content, labels }: Props) {
     </article>)}</div></>;
 }
 export function Gallery(props: Props) {
-  // DEMO only: don't repeat the bride/groom profile images in the gallery.
-  // LIVE preserves the customer's original gallery data and ordering.
-  const galleryMedia = props.demoMedia
-    ? props.content.media.filter(({ id, kind }) => kind !== 'PHOTO' || (id !== props.content.bridePhoto && id !== props.content.groomPhoto))
-    : props.content.media;
+  const items = galleryMedia(props.content);
   return <><h2>{props.labels.galleryHeading}</h2>
     <GalleryLightbox heading={props.labels.galleryHeading} closeLabel={props.labels.galleryClose}
       previousLabel={props.labels.guestPrevious} nextLabel={props.labels.guestNext}
-      media={galleryMedia.map(({ id, kind }, index) => ({
+      media={items.map(({ id, kind }, index) => ({
         id, kind, src: mediaUrl(props, id),
         label: `${kind === 'PHOTO' ? props.labels.photoAlt : props.labels.videoAlt} ${index + 1}`,
       }))} />

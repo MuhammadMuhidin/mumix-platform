@@ -49,7 +49,7 @@ export async function saveInvitation(orderId: string, _state: FormState, data: F
       bride: data.get('bride'), groom: data.get('groom'), story: data.get('story'),
       welcome: data.get('welcome') ?? undefined, prayer: data.get('prayer') ?? undefined,
       verse: { text: data.get('verseText'), translation: data.get('verseTranslation'), source: data.get('verseSource') },
-      groomPhoto: portrait('groomPhoto'), bridePhoto: portrait('bridePhoto'),
+      groomPhoto: portrait('groomPhoto'), bridePhoto: portrait('bridePhoto'), coverPhoto: portrait('coverPhoto'),
       family: {
         brideFather: data.get('brideFather'), brideMother: data.get('brideMother'), brideChildOrder: data.get('brideChildOrder'),
         groomFather: data.get('groomFather'), groomMother: data.get('groomMother'), groomChildOrder: data.get('groomChildOrder'),

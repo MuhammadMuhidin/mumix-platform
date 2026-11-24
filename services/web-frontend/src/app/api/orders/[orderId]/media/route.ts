@@ -94,7 +94,7 @@ export async function POST(request: Request, context: RouteContext<'/api/orders/
       }).catch(() => undefined);
       throw error;
     }
-    return Response.json({ success: true, data: { id: reserved.asset.id, status: 'ATTACHED' } }, { status: 201 });
+    return Response.json({ success: true, data: { id: replacesId ?? reserved.asset.id, status: 'ATTACHED' } }, { status: 201 });
   } catch (error) {
     if (error instanceof z.ZodError) {
       return uploadError(400, 'INVALID_INPUT', 'Pilih berkas JPG, PNG, WebP, atau MP4 yang valid.');

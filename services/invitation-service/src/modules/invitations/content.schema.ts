@@ -32,6 +32,7 @@ export const draftContent = z.strictObject({
   }).optional(),
   groomPhoto: z.uuid().optional(),
   bridePhoto: z.uuid().optional(),
+  coverPhoto: z.uuid().optional(),
   events: z.array(event).min(1).max(2),
   story: z.string().trim().max(3000),
   gift: z.strictObject({ bank: shortText, account: shortText, holder: shortText }),
