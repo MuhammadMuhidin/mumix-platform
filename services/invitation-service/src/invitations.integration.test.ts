@@ -237,6 +237,20 @@ describe('invitation lifecycle', () => {
     expect((await app.inject(`/${slug}`)).json()).toMatchObject({ data: { content } });
   });
 
+  it('exposes publication and expiration timestamps only to admin monitoring', async () => {
+    await makeLive();
+    const url = `/admin/invitations/${orderId}`;
+    expect((await app.inject({ url, headers: customerHeaders })).statusCode).toBe(403);
+    const live = await app.inject({ url, headers: adminHeaders });
+    expect(live.statusCode).toBe(200);
+    const data = live.json().data;
+    expect(data).toMatchObject({ status: 'LIVE', publishedAt: expect.any(String), expiredAt: null });
+    expect((await expire(2)).statusCode).toBe(200);
+    const ended = await app.inject({ url, headers: adminHeaders });
+    expect(ended.statusCode).toBe(200);
+    expect(ended.json().data).toMatchObject({ status: 'EXPIRED', publishedAt: data.publishedAt, expiredAt: expect.any(String) });
+  });
+
   it('locks public and customer mutations after expiration even when Redis is stale', async () => {
     await makeLive();
     await app.inject(`/${slug}`);
