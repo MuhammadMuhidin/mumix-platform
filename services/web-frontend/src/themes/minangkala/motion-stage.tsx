@@ -10,36 +10,53 @@ export function MinangkalaMotion({ children }: { children: ReactNode }) {
     if (!root || !('IntersectionObserver' in window)) return;
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (preference.matches) return;
-    const tracked = new Set<HTMLElement>();
+    const targets = new Set<HTMLElement>();
     const scenes = new Set<HTMLElement>();
     const reveal = (node: HTMLElement) => {
       node.dataset.minangkalaShown = 'true';
       observer.unobserve(node);
     };
     const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) if (entry.isIntersecting) reveal(entry.target as HTMLElement);
+    }, { threshold: 0.01, rootMargin: '0px 0px -2% 0px' });
+    const artObserver = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (entry.isIntersecting) reveal(entry.target as HTMLElement);
+        if (!entry.isIntersecting) continue;
+        (entry.target as HTMLElement).dataset.minangkalaArtShown = 'true';
+        artObserver.unobserve(entry.target);
       }
-    }, { threshold: 0.01, rootMargin: '0px 0px -3% 0px' });
+    }, { threshold: 0.01 });
     const sceneObserver = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        (entry.target as HTMLElement).dataset.minangkalaActive = String(entry.isIntersecting);
-      }
-    }, { rootMargin: '100px 0px' });
+      for (const entry of entries) (entry.target as HTMLElement).dataset.minangkalaActive = String(entry.isIntersecting);
+    }, { rootMargin: '80px 0px' });
+    const art = new Set<HTMLElement>();
     function scan() {
-      for (const node of tracked) {
-        if (!root!.contains(node)) { observer.unobserve(node); tracked.delete(node); }
-      }
-      for (const { selector, name } of motionRules) {
-        root!.querySelectorAll<HTMLElement>(selector).forEach((node, index) => {
-          if (tracked.has(node)) return;
-          tracked.add(node);
-          node.dataset.minangkalaReveal = name;
-          node.dataset.minangkalaDelay = String(index % 5);
-          observer.observe(node);
-        });
-      }
-      root!.querySelectorAll<HTMLElement>('.invitation-hero, .invitation-section').forEach(node => {
+      if (!root) return;
+      for (const node of targets) if (!root.contains(node)) { observer.unobserve(node); targets.delete(node); }
+      for (const node of art) if (!root.contains(node)) { artObserver.unobserve(node); art.delete(node); }
+      const counts = new Map<Element, number>();
+      // DOM order, scoped to each chapter: stagger does not restart for every selector.
+      const rules = motionRules.map(rule => rule.selector).join(',');
+      root.querySelectorAll<HTMLElement>(rules).forEach(node => {
+        const rule = motionRules.find(item => node.matches(item.selector));
+        const scene = node.closest('.invitation-hero, .invitation-section');
+        if (!rule || !scene) return;
+        const count = counts.get(scene) ?? 0;
+        counts.set(scene, count + 1);
+        if (targets.has(node)) return;
+        targets.add(node);
+        node.dataset.minangkalaReveal = rule.name;
+        node.dataset.minangkalaDelay = String(count % 5);
+        observer.observe(node);
+      });
+      root.querySelectorAll<HTMLElement>('.minangkala-object, .theme-atmosphere-item').forEach(node => {
+        if (art.has(node)) return;
+        art.add(node);
+        node.dataset.minangkalaArtReady = 'true';
+        if (!node.dataset.minangkalaArtOrder) node.dataset.minangkalaArtOrder = String(art.size % 5);
+        artObserver.observe(node);
+      });
+      root.querySelectorAll<HTMLElement>('.invitation-hero, .invitation-section').forEach(node => {
         if (scenes.has(node)) return;
         scenes.add(node);
         node.dataset.minangkalaActive = 'false';
@@ -55,15 +72,15 @@ export function MinangkalaMotion({ children }: { children: ReactNode }) {
       if (!(event.target instanceof HTMLElement)) return;
       let node: HTMLElement | null = event.target;
       while (node && node !== root) {
-        if (tracked.has(node)) reveal(node);
+        if (targets.has(node)) reveal(node);
         node = node.parentElement;
       }
     }
     function onPreference() {
-      if (preference.matches) {
-        delete root!.dataset.minangkalaReady;
-        tracked.forEach(reveal);
-      }
+      if (!root || !preference.matches) return;
+      delete root.dataset.minangkalaReady;
+      targets.forEach(reveal);
+      art.forEach(node => { node.dataset.minangkalaArtShown = 'true'; artObserver.unobserve(node); });
     }
     scan();
     root.dataset.minangkalaReady = 'true';
@@ -71,12 +88,13 @@ export function MinangkalaMotion({ children }: { children: ReactNode }) {
     root.addEventListener('focusin', onFocus);
     preference.addEventListener('change', onPreference);
     return () => {
-      observer.disconnect(); sceneObserver.disconnect(); mutation.disconnect();
+      observer.disconnect(); artObserver.disconnect(); sceneObserver.disconnect(); mutation.disconnect();
       if (scheduled) window.cancelAnimationFrame(scheduled);
       root.removeEventListener('focusin', onFocus);
       preference.removeEventListener('change', onPreference);
       delete root.dataset.minangkalaReady;
-      tracked.forEach(node => { delete node.dataset.minangkalaReveal; delete node.dataset.minangkalaShown; delete node.dataset.minangkalaDelay; });
+      targets.forEach(node => { delete node.dataset.minangkalaReveal; delete node.dataset.minangkalaShown; delete node.dataset.minangkalaDelay; });
+      art.forEach(node => { delete node.dataset.minangkalaArtReady; delete node.dataset.minangkalaArtShown; });
       scenes.forEach(node => { delete node.dataset.minangkalaActive; });
     };
   }, []);
