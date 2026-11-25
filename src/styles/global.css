@@ -171,8 +171,8 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 }
 @media (max-width: 560px) {
   .featured { grid-template-columns: 1fr; }
-  .featured-art { min-height: 0; height: clamp(9.5rem, 44vw, 13rem); }
-  .phone { width: auto; height: 100%; max-width: 90%; padding-block: .35rem .8rem; }
+  .featured-art { min-height: 0; height: clamp(9.5rem, 44vw, 13rem); grid-template-rows: minmax(0, 1fr); }
+  .phone { width: auto; height: 100%; min-height: 0; max-width: 90%; padding-block: .35rem .8rem; }
   .photo-caption { bottom: .55rem; left: .8rem; right: .8rem; font-size: .55rem; }
   .feature-copy .button { width: 100%; }
   .upcoming-grid, .about { grid-template-columns: 1fr; }
