@@ -38,6 +38,11 @@ python3 infra/deploy/prepare-secrets.py
 source infra/deploy/build-images.sh
 prepare_build_tags
 docker compose config --quiet
+project=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')
+if [[ $project != wedding ]]; then
+  echo "Expected Compose project wedding; got $project. Check COMPOSE_PROJECT_NAME before deploying; no containers or volumes were changed." >&2
+  exit 1
+fi
 # Validate against the Docker daemon (not the client host) before building or changing containers.
 daemon_cpus=$(docker info --format '{{.NCPU}}')
 docker compose --profile provision config --format json | python3 infra/deploy/check-cpu-limits.py "$daemon_cpus"
@@ -49,7 +54,6 @@ if ! docker network inspect proxy >/dev/null 2>&1; then
 fi
 
 # Fresh-deploy-only topology: never silently replace a legacy database.
-project=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')
 for domain in auth order invitation media; do
   if [[ -n $(docker volume ls -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.volume=$domain-db-data") ]]; then
     echo 'Legacy database volume detected; use a clean deployment or a verified manual migration. No data was deleted.' >&2
