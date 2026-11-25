@@ -27,7 +27,7 @@ for (const width of [390, 1280]) {
     const verify = async (items: typeof prices) => {
       const subtotal = items.reduce((sum, item) => sum + item.original, 0);
       const total = items.reduce((sum, item) => sum + item.current, 0);
-      await expect(summary.getByText(`Subtotal (${items.length} tema)`, { exact: true })).toBeVisible();
+      await expect(summary.getByText(`Subtotal (${items.length} undangan)`, { exact: true })).toBeVisible();
       await expect(summary.locator('.mumix-cart-breakdown > div').first().locator('dd')).toHaveText(formatPrice.format(subtotal));
       await expect(summary.locator('.mumix-cart-savings dd')).toHaveText('−' + formatPrice.format(subtotal - total));
       await expect(summary.locator('.mumix-cart-total dd')).toHaveText(formatPrice.format(total));
@@ -48,8 +48,17 @@ for (const width of [390, 1280]) {
     await expect(checkout).toHaveAttribute('href', /^https:\/\/wa\.me\/[1-9]\d+\?text=/);
     const href = await checkout.getAttribute('href');
     const message = new URL(href ?? '').searchParams.get('text');
-    for (const item of prices) expect(message).toContain(item.name + ': ' + formatPrice.format(item.current));
+    for (const item of prices) expect(message).toContain(item.name + ': 1 undangan × ' + formatPrice.format(item.current));
     expect(message).toContain('Total pesanan: ' + formatPrice.format(prices.reduce((sum, item) => sum + item.current, 0)));
+    const firstRow = page.locator('.mumix-cart-items li').filter({ has: page.getByRole('heading', { name: prices[0].name, exact: true }) });
+    await firstRow.getByRole('button', { name: 'Tambah jumlah ' + prices[0].name }).click();
+    await expect(summary.getByText('Subtotal (3 undangan)', { exact: true })).toBeVisible();
+    await expect(summary.locator('.mumix-cart-total dd')).toHaveText(formatPrice.format(prices[0].current * 2 + prices[1].current));
+    expect(new URL((await checkout.getAttribute('href')) ?? '').searchParams.get('text')).toContain(prices[0].name + ': 2 undangan');
+    await page.reload();
+    await expect(firstRow.getByLabel('Jumlah ' + prices[0].name, { exact: true })).toHaveText('2');
+    await firstRow.getByRole('button', { name: 'Kurangi jumlah ' + prices[0].name }).click();
+    await verify(prices);
     await page.getByRole('button', { name: 'Hapus ' + prices[0].name, exact: true }).click();
     await verify(prices.slice(1));
     await page.getByRole('button', { name: 'Hapus ' + prices[1].name, exact: true }).click();

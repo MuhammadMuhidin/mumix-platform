@@ -49,8 +49,8 @@ export function HomeLanding({
         <StorefrontOrnaments scene="hero" />
         <div className="mumix-hero-copy">
           <span className="mumix-hero-kicker">MUMIX · UNDANGAN DIGITAL</span>
-          <h1>Undangan pernikahan <em>digital</em> untuk kisahmu.</h1>
-          <p>Bagikan jadwal dan lokasi acara dalam satu tautan. Tamu bisa mengonfirmasi kehadiran dan mengirim ucapan langsung dari undangan.</p>
+          <h1>Wujudkan momen istimewa, <em>ciptakan peluang baru.</em></h1>
+          <p>Undangan pernikahan digital untuk hari bahagiamu maupun usaha jasa undanganmu. Pesan satu atau banyak undangan, kelola semuanya dalam satu akun.</p>
           <div className="actions mumix-hero-actions">
             <Link className="button mumix-hero-cta" href="/collections">Pilih desain <span aria-hidden="true">→</span></Link>
             {featured && <Link className="mumix-hero-secondary" href={`/demo/${featured.id}`}>Lihat demo undangan <span aria-hidden="true">↗</span></Link>}
@@ -75,12 +75,33 @@ export function HomeLanding({
         </div>
       </header>
 
+      <section className="shell mumix-home-audience" aria-labelledby="home-audience-title" data-reveal>
+        <div className="mumix-section-heading">
+          <span className="mumix-section-eyebrow">Untuk setiap kebutuhan</span>
+          <h2 id="home-audience-title">Satu platform, berbagai kebutuhan.</h2>
+        </div>
+        <div className="mumix-audience-grid">
+          <article>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0l-1 1-1-1a5.5 5.5 0 0 0-7.8 7.8l8.8 8.8 8.8-8.8a5.5 5.5 0 0 0 0-7.8Z"/></svg>
+            <h3>Rayakan hari bahagiamu</h3>
+            <p>Wujudkan undangan pernikahan impian dengan desain istimewa yang mencerminkan kisah cintamu.</p>
+          </article>
+          <article>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v3h4v-3"/></svg>
+            <h3>Mulai usaha digitalmu</h3>
+            <p>Bantu lebih banyak pasangan mewujudkan undangan impian mereka. Pesan sesuai kebutuhan dan kelola seluruh undangan dalam satu akun.</p>
+          </article>
+        </div>
+        <p className="mumix-audience-note">Tanpa keahlian coding. Tanpa perlu membangun website sendiri.</p>
+        <Link className="mumix-text-link" href="/collections">Temukan desain pilihanmu <span aria-hidden="true">↗</span></Link>
+      </section>
+
       <section className="shell mumix-home-feature" aria-labelledby="home-feature-title" data-reveal>
         <StorefrontOrnaments scene="featured" />
         <div className="mumix-home-feature-copy">
           <span className="mumix-section-eyebrow">Koleksi pilihan</span>
           <h2 id="home-feature-title">Setiap cerita punya <em>suasananya sendiri.</em></h2>
-          <p>Jelajahi desain floral, klasik, adat Nusantara, hingga minimalis. Lihat tampilan demonya sebelum menentukan pilihan.</p>
+          <p>Jelajahi desain floral, klasik, adat Nusantara, hingga minimalis untuk hari istimewamu atau pasangan yang kamu bantu. Coba demonya sebelum menentukan pilihan.</p>
           <Link className="mumix-text-link" href="/collections">Jelajahi semua desain <span aria-hidden="true">↗</span></Link>
         </div>
         {featuredPreviews.length > 0 && (
@@ -131,7 +152,7 @@ export function HomeLanding({
           <h2 id="home-steps-title">Dari pilih desain hingga dibagikan.</h2>
         </div>
         <ol>
-          <li data-reveal><strong>Pilih tema</strong><p>Jelajahi koleksi, bandingkan harga, dan coba demo undangan.</p></li>
+          <li data-reveal><strong>Pilih tema</strong><p>Jelajahi koleksi, coba demo, lalu tentukan desain dan jumlah undangan sesuai kebutuhan.</p></li>
           {canOrder && <li data-reveal><strong>Konfirmasi pesanan</strong><p>Lanjutkan lewat WhatsApp. Admin memverifikasi pembayaran dan menyiapkan akun beserta pesanan.</p></li>}
           <li data-reveal><strong>Lengkapi detail acara</strong><p>Masuk ke dashboard untuk mengisi informasi mempelai, lokasi, jadwal, foto, dan video.</p></li>
           <li data-reveal><strong>Terbitkan dan bagikan</strong><p>Terbitkan undangan dari dashboard, lalu bagikan tautannya kepada tamu.</p></li>
@@ -146,6 +167,18 @@ export function HomeLanding({
           <h2 id="home-faq-title">Pertanyaan umum</h2>
         </div>
         <div className="mumix-home-faq-list">
+          <details data-reveal>
+            <summary>Apakah saya bisa memesan lebih dari satu undangan?</summary>
+            <p>Bisa. Pesan beberapa undangan sekaligus dengan desain yang sama maupun berbeda. Setiap pesanan memiliki data dan tautan tersendiri.</p>
+          </details>
+          <details data-reveal>
+            <summary>Apakah saya bisa membuat undangan untuk orang lain?</summary>
+            <p>Bisa. Mumix dapat digunakan untuk kebutuhan pribadi, keluarga, maupun usaha jasa undangan digital. Kelola seluruh pesanan dalam satu akun.</p>
+          </details>
+          <details data-reveal>
+            <summary>Apakah saya perlu keahlian teknis untuk membuat undangan?</summary>
+            <p>Tidak perlu coding. Pilih desain, lengkapi data, review, dan publikasikan undangan melalui dashboard.</p>
+          </details>
           <details data-reveal>
             <summary>Berapa lama masa aktif undangan?</summary>
             <p>{productTerms.activePeriod}</p>
@@ -180,8 +213,8 @@ export function HomeLanding({
       <section className="shell mumix-home-final-cta" aria-labelledby="home-final-title" data-reveal>
         <StorefrontOrnaments scene="final" />
         <span className="mumix-section-eyebrow">Mulai dari desain pilihanmu</span>
-        <h2 id="home-final-title">Temukan undangan yang <em>sesuai ceritamu.</em></h2>
-        <p>Lihat pilihan tema dan coba demonya sebelum memesan.</p>
+        <h2 id="home-final-title">Mulai dari satu undangan, <em>wujudkan banyak kisah.</em></h2>
+        <p>Pilih desain untuk hari bahagiamu atau untuk pasangan berikutnya. Pesan sesuai kebutuhan.</p>
         <div className="actions">
           <Link className="button" href="/collections">Lihat koleksi <span aria-hidden="true">→</span></Link>
           {featured && <Link className="mumix-final-secondary" href={`/demo/${featured.id}`}>Coba demo <span aria-hidden="true">↗</span></Link>}
@@ -192,7 +225,7 @@ export function HomeLanding({
         <div className="shell mumix-home-footer-inner">
           <div className="mumix-home-footer-brand">
             <strong>Mumix Store</strong>
-            <p>Undangan pernikahan digital untuk hari istimewa.</p>
+            <p>Undangan pernikahan digital untuk momen istimewa dan kebutuhan usaha.</p>
           </div>
           <nav aria-label="Navigasi footer">
             <Link href="/">Beranda</Link>

@@ -8,6 +8,7 @@ import { themeCatalog } from '@/themes/catalog';
 const storageKey = 'temu-janji-cart';
 const changeEvent = 'temu-janji-cart-change';
 const schema = z.array(z.string());
+export const MAX_THEME_QUANTITY = 99;
 
 function subscribe(callback: () => void) {
   addEventListener('storage', callback);
@@ -36,10 +37,19 @@ export function useCart(catalog?: ThemeListing[]) {
   } catch {
     // A malformed browser cache is treated as an empty cart.
   }
-  const validIds = ids.filter(id => themeCatalog.some(theme => theme.id === id));
+  // Legacy storage already contains theme IDs; repeated IDs represent additional units.
+  const quantities = new Map<string, number>();
+  const validIds = ids.filter(id => {
+    if (!themeCatalog.some(theme => theme.id === id)) return false;
+    const quantity = quantities.get(id) ?? 0;
+    if (quantity >= MAX_THEME_QUANTITY) return false;
+    quantities.set(id, quantity + 1);
+    return true;
+  });
   // A supplied catalog is the current active set; discarded themes cannot be checked out.
   const eligibleIds = catalog ? validIds.filter(id => catalog.some(theme => theme.id === id)) : validIds;
-  const selection = (catalog ?? []).filter(({ id }) => eligibleIds.includes(id));
+  const selection = (catalog ?? []).filter(({ id }) => eligibleIds.includes(id))
+    .map(theme => ({ ...theme, quantity: quantities.get(theme.id) ?? 1 }));
   const count = eligibleIds.length;
   const normalized = JSON.stringify(eligibleIds);
 
@@ -54,11 +64,10 @@ export function useCart(catalog?: ThemeListing[]) {
     dispatchEvent(new Event(changeEvent));
   }, [catalog, normalized, stored]);
 
-  function add(id: string) {
-    if (!catalog?.some(theme => theme.id === id)) return;
-    const active = eligibleIds;
-    if (active.includes(id)) return;
-    fallback = JSON.stringify([...active, id]);
+  function setQuantity(id: string, quantity: number) {
+    if (!catalog?.some(theme => theme.id === id) || !Number.isSafeInteger(quantity)) return;
+    const next = Math.max(0, Math.min(MAX_THEME_QUANTITY, quantity));
+    fallback = JSON.stringify([...eligibleIds.filter(item => item !== id), ...Array<string>(next).fill(id)]);
     try {
       localStorage.setItem(storageKey, fallback);
     } catch {
@@ -67,16 +76,13 @@ export function useCart(catalog?: ThemeListing[]) {
     dispatchEvent(new Event(changeEvent));
   }
 
-  function remove(id: string) {
-    const active = eligibleIds;
-    fallback = JSON.stringify(active.filter((item) => item !== id));
-    try {
-      localStorage.setItem(storageKey, fallback);
-    } catch {
-      // Keep the cart available for this browser session if storage is blocked.
-    }
-    dispatchEvent(new Event(changeEvent));
+  function add(id: string) {
+    if (eligibleIds.includes(id)) return;
+    setQuantity(id, 1);
   }
-  return { selection, count, add, remove };
+  function remove(id: string) {
+    setQuantity(id, 0);
+  }
+  return { selection, count, add, remove, setQuantity };
 }
 

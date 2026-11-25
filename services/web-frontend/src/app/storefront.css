@@ -1793,3 +1793,14 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
   --art-image: url('/storefront/demo-id-2026-minangkala-cover.svg?v=1');
 }
 .mumix-theme-cover--minangkala { background: linear-gradient(transparent, #37141dbb), var(--art-image, url('/storefront/demo-id-2026-minangkala-cover.svg?v=1')) center / cover; color: #fff1d0; }
+
+/* Quantity is per independent invitation, not per theme. */
+.mumix-cart-items li { flex-wrap:wrap; }
+.mumix-cart-quantity { display:flex;flex-direction:column;align-items:flex-end;gap:.35rem;flex-shrink:0; }
+.mumix-cart-stepper { display:flex;align-items:center;border:1px solid #d9ddd5;border-radius:.6rem;overflow:hidden; }
+.mumix-cart-stepper button.quiet { min-width:2rem;min-height:2rem;padding:.2rem .45rem;border:0;border-radius:0;background:transparent;color:#075851;box-shadow:none; }
+.mumix-cart-stepper button:disabled { opacity:.4;cursor:not-allowed; }
+.mumix-cart-stepper output { min-width:2ch;text-align:center;font-variant-numeric:tabular-nums;font-size:.9rem; }
+.mumix-cart-line-total { font-weight:650;font-size:.85rem;color:#12333a;white-space:nowrap; }
+.mumix-cart-multi-note { margin:.75rem 0;font-size:.86rem;line-height:1.5;color:#486368; }
+@media(max-width:44rem) { .mumix-cart-items li { display:grid;grid-template-columns:minmax(0,1fr) auto; } .mumix-cart-items li .mumix-cart-theme-link { grid-column:1; } .mumix-cart-items li .mumix-cart-quantity { grid-column:1;grid-row:2;flex-direction:row;align-items:center;justify-content:space-between; } .mumix-cart-items li .mumix-cart-remove { grid-column:2;grid-row:1; } }

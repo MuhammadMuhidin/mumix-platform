@@ -35,6 +35,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
         <h1>{history ? 'Riwayat Pesanan' : 'Pesanan Saya'}</h1>
 
         <p className="identifier">{session.user.email}</p>
+        {!history && <><p>Kelola undangan untuk hari istimewamu maupun pasangan yang kamu bantu, dalam satu akun.</p><Link className="button" href="/collections">+ Pesan Undangan Baru</Link></>}
       </header>
       <dl className="mumix-admin-stats" data-reveal>
         <div><dt>Pesanan berjalan</dt><dd>{active.length}</dd></div>
