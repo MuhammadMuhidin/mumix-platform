@@ -838,6 +838,9 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     const monitor = admin.getByRole('region', { name: 'Pantau undangan' }).getByRole('listitem')
       .filter({ hasText: email }).filter({ hasText: 'Botanical' });
     await expect(monitor.getByText('Tayang', { exact: true })).toBeVisible();
+    await expect(monitor.getByText('Tanggal & jam LIVE', { exact: true })).toBeVisible();
+    await expect(monitor.locator('time').first()).toContainText('WIB');
+    await expect(monitor.locator('.mumix-monitor-period--safe')).toHaveText(/\d+ hari lagi/);
 
     await guest.goto(`/${slug}`);
     await expect(guest.getByText('Tamu Undangan', { exact: true })).toBeVisible();
@@ -937,6 +940,8 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await monitor.getByRole('button', { name: 'Manual Expire' }).click();
     await admin.getByRole('dialog', { name: 'Konfirmasi tindakan' }).getByRole('button', { name: 'Manual Expire' }).click();
     await expect(monitor.getByText('Kedaluwarsa', { exact: true })).toBeVisible();
+    await expect(monitor.locator('.mumix-monitor-period--ended')).toHaveText('Masa berakhir');
+    await expect(monitor.getByText('Dinonaktifkan', { exact: true })).toBeVisible();
     await expect(monitor.getByRole('button', { name: 'Manual Expire' })).toHaveCount(0);
     const expired = await guest.goto(`/${slug}?to=Kak+Nara`);
     expect(expired?.status()).toBe(410);

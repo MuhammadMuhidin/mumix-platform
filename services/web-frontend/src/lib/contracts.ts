@@ -30,6 +30,7 @@ export const monitoring = z.strictObject({
 });
 const jsonContent = z.record(z.string(), z.json());
 export const invitationSummary = z.strictObject({ slug: slugSyntax, status, version });
+export const adminInvitationMonitor = invitationSummary.extend({ publishedAt: date.nullable(), expiredAt: date.nullable() });
 export const invitation = invitationSummary.extend({
   id, orderId: id, themeId: z.string(), content: jsonContent,
   publishedAt: date.nullable(), expiredAt: date.nullable(), createdAt: date, updatedAt: date,

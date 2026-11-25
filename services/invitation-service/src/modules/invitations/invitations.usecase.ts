@@ -116,8 +116,8 @@ export function createInvitationsUseCases(
       return { orderId: record.orderId };
     },
     async monitor(orderId: string) {
-      const { slug, status, version } = await invitationForOrder(orderId);
-      return { slug, status, version };
+      const { slug, status, version, publishedAt, expiredAt } = await invitationForOrder(orderId);
+      return { slug, status, version, publishedAt, expiredAt };
     },
     async read(access: CustomerAccess) {
       await ownedOrder(access);
