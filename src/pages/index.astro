@@ -1,9 +1,9 @@
 ---
 import '../styles/global.css';
 const products = [
-  { name: 'Wedding', type: 'Undangan digital', status: 'Tersedia', href: 'https://wedding.mumix.biz.id/', description: 'Rangkai cerita bahagia dalam undangan pernikahan digital yang elegan. Pilih desain, lengkapi detail, dan bagikan kepada orang terkasih.', features: ['Desain pilihan', 'RSVP & ucapan', 'Galeri & video'], icon: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z' },
-  { name: 'Edu', type: 'Manajemen lembaga pendidikan', status: 'Coming Soon', description: 'Rencanakan operasional bimbingan belajar dan lembaga kursus: data murid, guru, kelas, jadwal dan ruangan dalam satu tempat.', features: ['Murid & guru', 'Jadwal kelas', 'Ruangan'], icon: 'm2 9 10-5 10 5-10 5-10-5zm4 2v6c3 3 9 3 12 0v-6m4-2v8' },
-  { name: 'Cash', type: 'Manajemen kas', status: 'Coming Soon', description: 'Rencanakan pencatatan kas masuk, kas keluar, saldo, dan laporan keuangan yang lebih teratur.', features: ['Kas masuk & keluar', 'Saldo', 'Laporan'], icon: 'M3 6h18v13H3z M3 9h18 M15 13h6 M16 15h.01' },
+  { name: 'Wedding', type: 'Undangan digital', status: 'Tersedia', href: 'https://wedding.mumix.biz.id/', description: 'Buat undangan pernikahan digital yang elegan. Pilih desain, lengkapi detail, dan bagikan kepada orang terkasih.', features: ['Desain pilihan', 'RSVP & ucapan', 'Galeri & video'], icon: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z' },
+  { name: 'Edu', type: 'Manajemen lembaga pendidikan', status: 'Coming Soon', description: 'Kelola data murid, guru, kelas, jadwal, dan ruangan lembaga pendidikan dalam satu tempat.', features: ['Murid & guru', 'Jadwal kelas', 'Ruangan'], icon: 'm2 9 10-5 10 5-10 5-10-5zm4 2v6c3 3 9 3 12 0v-6m4-2v8' },
+  { name: 'Cash', type: 'Manajemen kas', status: 'Coming Soon', description: 'Catat kas masuk, kas keluar, saldo, dan laporan keuangan dengan lebih teratur.', features: ['Kas masuk & keluar', 'Saldo', 'Laporan'], icon: 'M3 6h18v13H3z M3 9h18 M15 13h6 M16 15h.01' },
 ];
 const wedding = products[0];
 ---
@@ -30,8 +30,8 @@ const wedding = products[0];
     <div class="hero-copy">
       <p class="eyebrow"><span class="sparkle" aria-hidden="true">✳</span> SATU RUMAH, BANYAK SOLUSI</p>
       <h1 id="hero-title">Ruang digital untuk <em>hal-hal berarti.</em></h1>
-      <p class="lead">Dari momen bahagia hingga kebutuhan sehari-hari. Temukan aplikasi digital yang dirancang untuk mempermudah kehidupan dan pekerjaan Anda.</p>
-      <div class="actions"><a class="button primary" href="#produk">Jelajahi produk <span aria-hidden="true">↓</span></a><a class="text-link" href={wedding.href}>Kenali Mumix Wedding <span aria-hidden="true">↗</span></a></div>
+      <p class="lead">Temukan aplikasi digital untuk momen bahagia, kegiatan pendidikan, dan pengelolaan kas. Dirancang agar kebutuhan Anda lebih mudah dikelola.</p>
+      <div class="actions"><a class="button primary" href="#produk">Jelajahi produk <span aria-hidden="true">↓</span></a><a class="text-link" href={wedding.href}>Buka Wedding <span aria-hidden="true">↗</span></a></div>
       <div class="availability"><span class="status-dot"></span> Mumix Wedding kini tersedia</div>
     </div>
     <div class="hero-art" aria-hidden="true">
@@ -45,7 +45,7 @@ const wedding = products[0];
     </div>
   </section>
   <section id="produk" class="products shell" aria-labelledby="product-title">
-    <div class="section-heading"><div><p class="eyebrow">KATALOG APLIKASI</p><h2 id="product-title">Temukan yang <em>Anda butuhkan.</em></h2></div><p>Satu brand, beragam produk dengan tujuan yang berbeda. Pilih aplikasi yang sesuai kebutuhan Anda.</p></div>
+    <div class="section-heading"><div><p class="eyebrow">KATALOG APLIKASI</p><h2 id="product-title">Temukan yang <em>Anda butuhkan.</em></h2></div><p>Pilih aplikasi sesuai kebutuhan Anda, dari undangan digital hingga pengelolaan kegiatan sehari-hari.</p></div>
     <article class="featured">
       <div class="featured-art">
         <img class="feature-floral" src="/assets/blossom.svg" alt="" width="320" height="300" />
@@ -74,7 +74,7 @@ const wedding = products[0];
     </div>
   </section>
   <section id="tentang" class="about shell" aria-labelledby="about-title">
-    <div><p class="eyebrow">TENTANG MUMIX</p><h2 id="about-title">Teknologi yang <em>terasa sederhana.</em></h2><p>Kami menghadirkan aplikasi dengan fokus yang jelas. Setiap produk dirancang sesuai kebutuhan pengguna, tanpa harus menyatukan semua pekerjaan dalam satu aplikasi.</p></div>
+    <div><p class="eyebrow">TENTANG MUMIX</p><h2 id="about-title">Teknologi yang <em>terasa sederhana.</em></h2><p>Setiap aplikasi dirancang untuk kebutuhan yang spesifik, dengan pengalaman yang sederhana dan nyaman digunakan.</p></div>
     <div class="about-values"><div><span>01</span><strong>Desain yang nyaman</strong><p>Pengalaman yang mudah dipahami dan digunakan di berbagai perangkat.</p></div><div><span>02</span><strong>Fokus pada kebutuhan</strong><p>Setiap aplikasi dibangun untuk tujuan dan alur kerja yang spesifik.</p></div></div>
   </section>
 </main>
