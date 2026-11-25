@@ -57,7 +57,7 @@ export const productFeatureGroups = [
     icon: 'dashboard',
     title: 'Kelola dengan mudah',
     features: [feature.dashboard, feature.responsive],
-    description: 'Isi dan review undangan sebelum publikasi, lalu pantau respons tamu melalui dashboard. Undangan nyaman dibuka di ponsel maupun desktop.',
+    description: 'Kelola satu atau banyak undangan dalam satu akun. Isi dan review setiap undangan sebelum publikasi, lalu pantau respons tamu melalui dashboard. Undangan nyaman dibuka di ponsel maupun desktop.',
   },
 ] as const;
 
@@ -78,7 +78,7 @@ export const collectionSpecifications = [
   ['Pembayaran', `${productTerms.price} ${productTerms.payment}`],
   ['Edit undangan', productTerms.editing],
   ['Review undangan', 'Pratinjau privat dengan data pelanggan sebelum publikasi mandiri.'],
-  ['Alamat undangan', 'Satu tautan undangan pribadi per pesanan. Bagikan undangan LIVE melalui WhatsApp dengan nama tamu personal.'],
+  ['Alamat undangan', 'Setiap pesanan memiliki satu tautan undangan pribadi dan data yang terpisah. Bagikan undangan LIVE melalui WhatsApp dengan nama tamu personal.'],
   ['Dashboard', 'Akun pelanggan diberikan Admin setelah pembayaran dikonfirmasi. Isi data, review, dan publikasikan sendiri.'],
   ['Respons tamu', 'Pantau ringkasan dan detail RSVP serta ucapan tamu melalui dashboard.'],
 ] as const;

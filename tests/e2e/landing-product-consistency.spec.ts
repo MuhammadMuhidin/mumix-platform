@@ -5,6 +5,8 @@ test('landing and collections describe the same invitation features and limits',
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Rayakan hari bahagiamu' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mulai usaha digitalmu' })).toBeVisible();
     const landing = page.locator('.mumix-home-proof');
     await expect(landing.locator('.mumix-home-proof-card')).toHaveCount(6);
     const labels = await landing.locator('.mumix-home-proof-features li').allTextContents();

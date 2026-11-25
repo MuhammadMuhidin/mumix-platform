@@ -134,9 +134,9 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
     <section className="shell mumix-collection" id="koleksi" aria-labelledby="collection-title">
       <StorefrontOrnaments scene="collections" />
       <div className="mumix-collection-heading">
-        <span className="mumix-section-eyebrow">Desain untuk hari istimewa</span>
+        <span className="mumix-section-eyebrow">Desain untuk setiap kisah</span>
         <h1 id="collection-title">Koleksi undangan</h1>
-        <p>Temukan gayamu, lihat demo, lalu pilih tema yang paling pas untuk ceritamu.</p>
+        <p>Pilih desain untuk hari istimewamu atau kebutuhan pelangganmu. Pesan satu atau banyak undangan, dengan desain yang sama maupun berbeda.</p>
       </div>
       <label className="mumix-catalog-search">
         <span className="mumix-sr-only">Cari desain undangan</span>
@@ -185,7 +185,7 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
                   <p>{description}</p>
                   <p className="mumix-price"><s>{formatPrice.format(originalPrice)}</s><strong>{formatPrice.format(price)}</strong></p>
                   <ThemeProductDetails onOpen={trigger => openDetails(name, trigger)} />
-                  {selected ? <span className="mumix-in-cart" role="status">✓ Sudah di keranjang</span>
+                  {selected ? <span className="mumix-in-cart" role="status">✓ Sudah di keranjang ({selection.find(theme => theme.id === id)?.quantity ?? 1})</span>
                     : <button type="button" className="mumix-add-to-cart" onClick={() => { add(id); setToast({ themeName: name }); }}>Masukkan keranjang</button>}
                 </div>
               </article>
