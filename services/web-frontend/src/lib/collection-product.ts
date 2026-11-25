@@ -17,6 +17,7 @@ export const productFeatureLabels = {
   gift: 'Hadiah digital',
   dashboard: 'Dashboard pribadi',
   responsive: 'Desain responsif',
+  archive: 'Unduh arsip Excel',
 } as const;
 
 export const collectionFeatures = Object.values(productFeatureLabels);
@@ -56,7 +57,7 @@ export const productFeatureGroups = [
   {
     icon: 'dashboard',
     title: 'Kelola dengan mudah',
-    features: [feature.dashboard, feature.responsive],
+    features: [feature.dashboard, feature.responsive, feature.archive],
     description: 'Kelola satu atau banyak undangan dalam satu akun. Isi dan review setiap undangan sebelum publikasi, lalu pantau respons tamu melalui dashboard. Unduh arsip kehadiran dan ucapan dalam format Excel setelah masa aktif berakhir. Undangan nyaman dibuka di ponsel maupun desktop.',
   },
 ] as const;
@@ -80,5 +81,5 @@ export const collectionSpecifications = [
   ['Review undangan', 'Pratinjau privat dengan data pelanggan sebelum publikasi mandiri.'],
   ['Alamat undangan', 'Setiap pesanan memiliki satu tautan undangan pribadi dan data yang terpisah. Bagikan undangan LIVE melalui WhatsApp dengan nama tamu personal.'],
   ['Dashboard', 'Akun pelanggan diberikan Admin setelah pembayaran dikonfirmasi. Isi data, review, dan publikasikan sendiri.'],
-  ['Respons tamu', 'Pantau ringkasan dan detail RSVP serta ucapan tamu melalui dashboard. Unduh arsip Excel setelah undangan kedaluwarsa.'],
+  ['Respons tamu', 'Pantau ringkasan dan detail RSVP serta ucapan tamu melalui dashboard. Unduh seluruh data kehadiran dan ucapan dalam satu file Excel (.xlsx) melalui Riwayat Pesanan setelah undangan kedaluwarsa.'],
 ] as const;

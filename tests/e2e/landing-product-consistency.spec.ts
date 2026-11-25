@@ -10,8 +10,9 @@ test('landing and collections describe the same invitation features and limits',
     const landing = page.locator('.mumix-home-proof');
     await expect(landing.locator('.mumix-home-proof-card')).toHaveCount(6);
     const labels = await landing.locator('.mumix-home-proof-features li').allTextContents();
-    expect(labels).toHaveLength(15);
-    expect(new Set(labels).size).toBe(15);
+    expect(labels).toHaveLength(16);
+    expect(labels).toContain('Unduh arsip Excel');
+    expect(new Set(labels).size).toBe(16);
     await expect(landing).toContainText('Maksimal 13 foto');
     await expect(landing).toContainText('hingga 10 foto galeri');
     await expect(landing).toContainText('Maksimal 2 acara');
@@ -40,6 +41,8 @@ test('landing and collections describe the same invitation features and limits',
     const modal = page.getByRole('dialog', { name: 'Detail yang didapat' });
     await expect(modal).toBeVisible();
     expect((await modal.locator('.mumix-product-features li').allTextContents()).sort()).toEqual(labels.sort());
+    await expect(modal.locator('.mumix-product-features')).toContainText('Unduh arsip Excel');
+    await expect(modal).toContainText('Unduh seluruh data kehadiran dan ucapan dalam satu file Excel (.xlsx) melalui Riwayat Pesanan setelah undangan kedaluwarsa.');
     await expect(modal).toContainText('Maksimal 13 foto');
     await expect(modal).toContainText('hingga 10 foto galeri');
     await expect(modal).toContainText('Maksimal 1 video MP4');
