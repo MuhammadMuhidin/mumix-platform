@@ -22,6 +22,6 @@ jobs:
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/healthz
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/assets/wedding-illustration.svg
           docker compose exec -T frontend nginx -t
-          docker run --rm --network proxy curlimages/curl:latest -fsS -o /dev/null -D - 'http://store-frontend/demo/old?to=Nama%20Tamu' | grep -i '^location: https://wedding.mumix.biz.id/demo/old?to=Nama%20Tamu'
+          docker run --rm --network proxy curlimages/curl:latest -fsS -o /dev/null -D - 'http://mumix-frontend/demo/old?to=Nama%20Tamu' | grep -i '^location: https://wedding.mumix.biz.id/demo/old?to=Nama%20Tamu'
       - if: always()
         run: docker compose down
