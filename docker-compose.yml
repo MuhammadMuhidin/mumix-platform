@@ -1,7 +1,7 @@
 name: mumix
 services:
   frontend:
-    container_name: store-frontend
+    container_name: mumix-frontend
     image: mumix-store-frontend:local
     build: .
     restart: unless-stopped
@@ -14,6 +14,7 @@ services:
     networks:
       proxy:
         aliases:
+          - mumix-frontend
           - store-frontend
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
