@@ -17,3 +17,9 @@ test('portal references local artwork', () => {
     assert.ok(readFileSync(new URL('../dist/assets/' + path, import.meta.url)).length > 0);
   }
 });
+
+test('header and footer show MUMIX PLATFORM without trailing punctuation', () => {
+  const brands = [...html.matchAll(/<a\b[^>]*class="brand"[^>]*>(.*?)<\/a>/gs)];
+  assert.equal(brands.length, 2);
+  for (const brand of brands) assert.equal(brand[1].trim(), 'MUMIX PLATFORM');
+});
