@@ -18,7 +18,13 @@ test('landing and collections describe the same invitation features and limits',
     await expect(landing).toContainText('WhatsApp dengan nama tamu personal');
     await expect(landing).toContainText('1 video MP4');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const archive = landing.locator('.mumix-home-archive');
+    await expect(archive.getByRole('heading', { name: 'Arsip kenangan pernikahan' })).toBeVisible();
+    await expect(archive).toContainText('Excel (.xlsx)');
+    await expect(archive).toContainText('Riwayat Pesanan');
     const faq = page.locator('.mumix-home-faq');
+    await faq.getByText('Apakah ucapan dan data kehadiran tamu bisa diunduh?', { exact: true }).click();
+    await expect(faq.getByText(/Setelah undangan berstatus EXPIRED/)).toBeVisible();
     await faq.getByText('Berapa lama masa aktif undangan?', { exact: true }).click();
     await expect(faq.getByText('Masa aktif undangan 1 bulan sejak diterbitkan (LIVE).', { exact: true })).toBeVisible();
     await faq.getByText('Apakah undangan bisa diedit setelah diterbitkan?', { exact: true }).click();

@@ -141,6 +141,13 @@ export function HomeLanding({
               </article>
             ))}
           </div>
+          <aside className="mumix-home-archive" data-reveal aria-labelledby="home-archive-title">
+            <span className="mumix-home-proof-icon">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg>
+            </span>
+            <h3 id="home-archive-title">Arsip kenangan pernikahan</h3>
+            <p>Meski masa aktif undangan berakhir, seluruh ucapan dan data kehadiran tamu tetap dapat kamu unduh dalam satu file Excel (.xlsx) melalui Riwayat Pesanan.</p>
+          </aside>
           <Link className="mumix-home-proof-specs" href="/collections">Lihat koleksi dan detail tema <span aria-hidden="true">↗</span></Link>
         </div>
       </section>
@@ -198,6 +205,10 @@ export function HomeLanding({
           <details data-reveal>
             <summary>Di mana saya melihat respons tamu?</summary>
             <p>Masuk ke dashboard dan buka pesanan untuk melihat daftar RSVP dan ucapan. Pengunjung undangan bisa membaca ucapan tamu.</p>
+          </details>
+          <details data-reveal>
+            <summary>Apakah ucapan dan data kehadiran tamu bisa diunduh?</summary>
+            <p>Bisa. Setelah undangan berstatus EXPIRED, buka detail undangan di Riwayat Pesanan dan pilih Unduh Excel untuk menyimpan seluruh ringkasan, kehadiran, dan ucapan tamu yang tersedia.</p>
           </details>
           <details data-reveal>
             <summary>Apakah undangan bisa diedit setelah diterbitkan?</summary>
