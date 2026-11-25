@@ -230,7 +230,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
           </div>
           <section className="panel mumix-monitor-panel" id="pantau-undangan" aria-labelledby="monitor-heading">
             <div className="mumix-monitor-heading">
-              <h2 id="monitor-heading">Daftar undangan</h2>
+              <h2 id="monitor-heading">Pantau undangan</h2>
               <p>Masa aktif satu bulan sejak publikasi (WIB). Masa berakhir tidak menonaktifkan undangan secara otomatis.</p>
             </div>
             {monitored.length === 0 ? <p>Belum ada undangan yang diterbitkan.</p> : (
