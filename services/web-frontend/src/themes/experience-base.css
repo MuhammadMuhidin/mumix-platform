@@ -206,7 +206,10 @@
 .invitation .experience-motion-root > .invitation-hero {
   width: 100%;
   min-height: 100vh;
-  min-height: 100dvh;
+  /* Once opened, keep the document offset of the first section independent
+     of browser chrome. The closed-state flex rule below still fills the
+     current dynamic viewport, and long cover content may grow naturally. */
+  min-height: 100lvh;
   margin: 0;
   overflow: hidden;
 }
