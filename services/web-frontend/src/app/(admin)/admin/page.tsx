@@ -3,11 +3,13 @@ import { ActionForm } from '@/components/action-form';
 import { AdminRefresh } from '@/components/admin-refresh';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { call, optional } from '@/lib/backend';
-import { customer, invitationSummary, monitoring, order } from '@/lib/contracts';
+import { adminInvitationMonitor, customer, monitoring, order } from '@/lib/contracts';
 import { requireSession } from '@/lib/session';
 import { loadThemeCatalog } from '@/lib/theme-presentation';
 import { AdminThemeToggle } from '@/components/admin-theme-toggle';
 import './theme-management.css';
+import './invitation-monitoring.css';
+import { formatInvitationDate, invitationPeriod } from '@/lib/invitation-period';
 import { assignTheme, changeAccount, createCustomer, expireInvitation, resetPassword, saveThemePrice, setThemeAvailability } from './actions';
 
 function VersionFields({ id, version }: { id: string; version: number }) {
@@ -42,8 +44,9 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
   // Read invitation state directly so an in-flight order synchronization cannot expose assignment actions.
   const liveCandidates = overview.activeOrders.filter((item) => item.status === 'LIVE');
   const all = new Map([...liveCandidates, ...pending].map((item) => [item.id, item]));
-  const details = await Promise.all([...all.values()].map(async (item) => [
-    item.id, await optional(call('invitation', `/admin/invitations/${item.id}`, invitationSummary, session), 'INVITATION_NOT_FOUND'),
+  const detailCandidates = current === 'undangan' ? [...all.values(), ...(overview.expiredOrders ?? [])] : [...all.values()];
+  const details = await Promise.all(detailCandidates.map(async (item) => [
+    item.id, await optional(call('invitation', `/admin/invitations/${item.id}`, adminInvitationMonitor, session), 'INVITATION_NOT_FOUND'),
   ] as const));
   const invitations = new Map(details);
   for (const item of overview.expiredOrders ?? []) all.set(item.id, item);
@@ -54,6 +57,14 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
   for (const [id, detail] of invitations) if (detail) statuses.set(id, detail.status);
 
   const liveCount = [...statuses.values()].filter((status) => status === 'LIVE').length;
+
+  const now = Date.now();
+  const monitored = [...statuses].filter(([, status]) => status !== 'ASSIGNED').map(([id, status]) => {
+    const detail = invitations.get(id);
+    return { id, status, detail, item: all.get(id), period: invitationPeriod(detail?.publishedAt ?? null, status, now) };
+  }).sort((a, b) => Number(a.status === 'EXPIRED') - Number(b.status === 'EXPIRED') ||
+    (a.period.days ?? Infinity) - (b.period.days ?? Infinity));
+  const endedCount = monitored.filter(({ status, period }) => status === 'LIVE' && period.tone === 'ended').length;
 
   const pendingPanel = (
     <section className="panel" aria-labelledby="pending-heading">
@@ -210,33 +221,54 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
         </section>
       )}
       {current === 'undangan' && (
-        <div className="mumix-admin-sections" data-reveal>
-          {pendingPanel}
-          <section className="panel" id="pantau-undangan" aria-labelledby="monitor-heading">
-            <h2 id="monitor-heading">Pantau undangan</h2>
-            {statuses.size === 0 ? <p>Belum ada pesanan untuk dipantau.</p> : (
-              <ul className="records">
-                {[...statuses].map(([id, status]) => {
-                  const item = all.get(id);
-                  const detail = invitations.get(id);
-                  return (
-                    <li key={id}>
-                      <div>{item && <strong>{themeNames.get(item.themeId) ?? item.themeId} · {emails.get(item.customerId)}</strong>}
-                        <p className="identifier">{id}</p></div>
-                      <InvitationStatus status={status} />
-                      {detail?.status === 'LIVE' && <>
+        <div className="mumix-invitation-monitor" data-reveal>
+          <div className="mumix-monitor-overview" aria-label="Ringkasan pemantauan">
+            <div><span>Menunggu publikasi</span><strong>{visiblePending.length}</strong></div>
+            <div><span>Sedang tayang</span><strong>{liveCount}</strong></div>
+            <div><span>Perlu Manual Expire</span><strong>{endedCount}</strong></div>
+            <div><span>Kedaluwarsa</span><strong>{monitored.filter(({ status }) => status === 'EXPIRED').length}</strong></div>
+          </div>
+          <section className="panel mumix-monitor-panel" id="pantau-undangan" aria-labelledby="monitor-heading">
+            <div className="mumix-monitor-heading">
+              <h2 id="monitor-heading">Daftar undangan</h2>
+              <p>Masa aktif satu bulan sejak publikasi (WIB). Masa berakhir tidak menonaktifkan undangan secara otomatis.</p>
+            </div>
+            {monitored.length === 0 ? <p>Belum ada undangan yang diterbitkan.</p> : (
+              <ul className="mumix-monitor-list">
+                {monitored.map(({ id, status, item, detail, period }) => (
+                  <li key={id} className="mumix-monitor-card">
+                    <div className="mumix-monitor-card-top">
+                      <div className="mumix-monitor-identity">
+                        <strong>{item ? themeNames.get(item.themeId) ?? item.themeId : 'Undangan'}</strong>
+                        {item && <span>{emails.get(item.customerId) ?? item.customerId}</span>}
+                        {detail && <span className="mumix-monitor-slug">/{detail.slug}</span>}
+                      </div>
+                      <div className="mumix-monitor-badges">
+                        <InvitationStatus status={status} />
+                        <span className={`mumix-monitor-period mumix-monitor-period--${period.tone}`}>{period.label}</span>
+                      </div>
+                    </div>
+                    <dl className="mumix-monitor-dates">
+                      <div><dt>Tanggal &amp; jam LIVE</dt><dd>{detail?.publishedAt ? <time dateTime={detail.publishedAt}>{formatInvitationDate(detail.publishedAt)}</time> : 'Belum tersedia'}</dd></div>
+                      <div><dt>Akhir masa aktif</dt><dd>{period.end ? <time dateTime={period.end}>{formatInvitationDate(period.end)}</time> : 'Belum tersedia'}</dd></div>
+                      {detail?.expiredAt && <div><dt>Dinonaktifkan</dt><dd><time dateTime={detail.expiredAt}>{formatInvitationDate(detail.expiredAt)}</time></dd></div>}
+                    </dl>
+                    <div className="mumix-monitor-card-bottom">
+                      <span className="identifier">{id}</span>
+                      {detail?.status === 'LIVE' && <div className="mumix-monitor-actions">
                         <a href={`/${detail.slug}`}>Lihat Undangan</a>
                         <ActionForm action={expireInvitation} label="Manual Expire"
                           confirmation="Kedaluwarsakan undangan ini secara permanen?">
                           <VersionFields id={id} version={detail.version} />
                         </ActionForm>
-                      </>}
-                    </li>
-                  );
-                })}
+                      </div>}
+                    </div>
+                  </li>
+                ))}
               </ul>
             )}
           </section>
+          {pendingPanel}
         </div>
       )}
     </DashboardLayout>
