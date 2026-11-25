@@ -652,3 +652,9 @@
 .mumix-home-audience article p,.mumix-audience-note { color:#486368;line-height:1.7;margin:0; }
 .mumix-home-audience .mumix-audience-note { margin:1.1rem 0 .7rem; }
 @media(max-width:44rem) { .mumix-home-audience .mumix-audience-grid { grid-template-columns:1fr; } }
+
+/* A distinct, compact feature highlight without changing the feature grid. */
+.mumix-home-archive { display:grid;grid-template-columns:auto minmax(0,1fr);gap:.35rem 1rem;align-items:center;margin-top:1.25rem;padding:clamp(1rem,2vw,1.5rem);border:1px solid #e8c7a07d;border-radius:1rem;background:#ffffff0c; }
+.mumix-home-archive .mumix-home-proof-icon { grid-row:span 2;margin:0; }
+.mumix-home-archive h3 { color:#fffdf8;margin:0;font-size:clamp(1.2rem,1.8vw,1.55rem); }
+.mumix-home-archive p { grid-column:2;color:#d5e4df;margin:0;font-size:.94rem;line-height:1.6; }
