@@ -185,7 +185,7 @@ jobs:
             failed=0
             for i in "${!pids[@]}"; do
               service="${services[$i]}"
-              if wait "${pids[$i]}" && bash infra/deploy/database-access.sh verify "$service"; then
+              if wait "${pids[$i]}"; then
                 echo "::notice::Built migration image for $service"
               else
                 echo "::error::Migration image failed for $service"
@@ -216,10 +216,11 @@ jobs:
       - name: Reject missing migration history before provisioning
         shell: bash
         run: |
-          if bash infra/deploy/database-access.sh provision media; then
+          if output=$(bash infra/deploy/database-access.sh provision media 2>&1); then
             echo "::error::Provisioning accepted an unmigrated media database"
             exit 1
           fi
+          grep -F 'public._prisma_migrations is missing' <<< "$output"
       - name: Apply independent PostgreSQL migrations in parallel
         shell: bash
         run: |
@@ -238,7 +239,7 @@ jobs:
           failed=0
           for i in "${!pids[@]}"; do
             service="${services[$i]}"
-            if wait "${pids[$i]}"; then
+            if wait "${pids[$i]}" && bash infra/deploy/database-access.sh verify "$service"; then
               echo "::group::Migration completed: $service"
               cat "$RUNNER_TEMP/migration-run-$service.log"
               echo "::endgroup::"
