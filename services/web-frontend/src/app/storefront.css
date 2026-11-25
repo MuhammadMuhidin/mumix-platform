@@ -1804,3 +1804,8 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
 .mumix-cart-line-total { font-weight:650;font-size:.85rem;color:#12333a;white-space:nowrap; }
 .mumix-cart-multi-note { margin:.75rem 0;font-size:.86rem;line-height:1.5;color:#486368; }
 @media(max-width:44rem) { .mumix-cart-items li { display:grid;grid-template-columns:minmax(0,1fr) auto; } .mumix-cart-items li .mumix-cart-theme-link { grid-column:1; } .mumix-cart-items li .mumix-cart-quantity { grid-column:1;grid-row:2;flex-direction:row;align-items:center;justify-content:space-between; } .mumix-cart-items li .mumix-cart-remove { grid-column:2;grid-row:1; } }
+
+.mumix-history-export { margin-block: 1rem; }
+.mumix-history-export .button { display:inline-flex;align-items:center;gap:.5rem; }
+.mumix-history-export p { overflow-wrap:anywhere; }
+@media(max-width:44rem) { .mumix-history-export .button,.mumix-history-export button { width:100%;justify-content:center; } }

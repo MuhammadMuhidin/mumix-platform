@@ -59,6 +59,18 @@ export function ArchivedOrderHistory({
         </section>
       </div>
 
+      <section className="panel mumix-history-export" aria-labelledby="history-export-title" data-reveal>
+        <h2 id="history-export-title">Simpan arsip pernikahan</h2>
+        <p>Unduh seluruh data kehadiran dan ucapan tamu dalam satu file Excel sebagai kenang-kenangan.</p>
+        {counts.rsvps + counts.wishes > 0 ? (
+          <a className="button" href={'/api/orders/' + orderId + '/responses/export'} download>
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5" /></svg>
+            Unduh Excel
+          </a>
+        ) : <button type="button" disabled>Unduh Excel</button>}
+        {counts.rsvps + counts.wishes === 0 && <p>Belum ada respons tamu untuk diunduh.</p>}
+      </section>
+
       <section id="detail-riwayat" className="panel mumix-history-details" aria-labelledby="riwayat-detail-heading" data-reveal>
         <h2 id="riwayat-detail-heading">Detail Respons Tamu</h2>
         <nav className="mumix-history-tabs" aria-label="Jenis detail riwayat">
