@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-mode=${1:?init, migration-url or provision}
+mode=${1:?init, migration-url, verify or provision}
 service=${2:?service}
 case "$service" in auth|order|invitation|media) ;; *) exit 2 ;; esac
 # Only return the requested value; never print the resolved Compose configuration.
@@ -12,6 +12,36 @@ owner=$(value USER)
 db=$(value NAME)
 password=$(value PASSWORD)
 runtime="${service}_runtime"
+
+# Check the same database and owner used by provisioning, without logging credentials.
+owner_psql() {
+  docker compose exec -T -e DB_OWNER="$owner" -e PGPASSWORD="$password" -e DB_NAME="$db" -e APP_DB_USER="$runtime" postgres sh -ec '
+    exec psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$DB_OWNER" -d "$DB_NAME" -v app_user="$APP_DB_USER" "$@"
+  ' sh "$@"
+}
+
+verify_migrations() {
+  local exists applied file name found=0
+  exists=$(owner_psql -At -c "SELECT to_regclass('public._prisma_migrations') IS NOT NULL") || return 1
+  if [[ $exists != t ]]; then
+    echo "Migration verification failed for $service (database $db): public._prisma_migrations is missing. Runtime grants were not changed." >&2
+    return 1
+  fi
+  applied=$(owner_psql -At -c 'SELECT migration_name FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL') || return 1
+  for file in "$script_dir/../../services/$service-service/prisma/migrations/"*/migration.sql; do
+    [[ -f $file ]] || continue
+    found=1
+    name=$(basename "$(dirname "$file")")
+    if ! grep -Fxq -- "$name" <<< "$applied"; then
+      echo "Migration verification failed for $service (database $db): migration $name is not recorded as applied." >&2
+      return 1
+    fi
+  done
+  if [[ $found != 1 ]]; then
+    echo "Migration verification failed for $service: no migration files in the checkout." >&2
+    return 1
+  fi
+}
 if [[ "$mode" == init ]]; then
   docker compose config --format json | python3 -c '
 import json,re,sys
@@ -42,12 +72,14 @@ elif [[ "$mode" == migration-url ]]; then
 import os
 from urllib.parse import quote
 q=lambda k:quote(os.environ[k],safe="")
-print("postgresql://"+q("DB_OWNER")+":"+q("DB_PASSWORD")+"@postgres:5432/"+q("DB_NAME"))
+print("postgresql://"+q("DB_OWNER")+":"+q("DB_PASSWORD")+"@postgres:5432/"+q("DB_NAME")+"?schema=public")
 '
+elif [[ "$mode" == verify ]]; then
+  verify_migrations
 elif [[ "$mode" == provision ]]; then
-  docker compose exec -T -e DB_OWNER="$owner" -e PGPASSWORD="$password" -e DB_NAME="$db" -e APP_DB_USER="$runtime" postgres sh -ec '
-    exec psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$DB_OWNER" -d "$DB_NAME" -v app_user="$APP_DB_USER"
-  ' <<'SQL'
+  verify_migrations
+  echo "Provisioning runtime access for $service (database $db)."
+  owner_psql --single-transaction -f - <<'SQL'
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO :"app_user";
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app_user";
