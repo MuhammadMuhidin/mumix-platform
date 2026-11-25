@@ -12,6 +12,7 @@ import { motionRules as jawaMotion } from './puspa-jawa/motion';
 import { motionRules as ivoryMotion } from './ivory-studio/motion';
 import { motionRules as azuraMotion } from './azura/motion';
 import { motionRules as postmarkMotion } from './postmark/motion';
+import { motionRules as minangkalaMotion } from './minangkala/motion';
 
 const content: ThemeContent = {
   bride: 'Laras', groom: 'Bima',
@@ -23,7 +24,7 @@ const content: ThemeContent = {
 const labels = themeLabels.parse(Object.fromEntries(
   Object.keys(themeLabels.shape).map(key => [key, 'DATA_DB_' + key]),
 ));
-const effects = [botanicalMotion, nocturneMotion, velvetMotion, jawaMotion, ivoryMotion, azuraMotion, postmarkMotion];
+const effects = [botanicalMotion, nocturneMotion, velvetMotion, jawaMotion, ivoryMotion, azuraMotion, postmarkMotion, minangkalaMotion];
 
 describe('independent theme experiences', () => {
   it('menerima label tambahan khusus tema dari database tanpa menambah field global', () => {

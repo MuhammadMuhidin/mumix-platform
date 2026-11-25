@@ -19,6 +19,7 @@ const rendererLoaders = {
   'ivory-studio': () => import('./ivory-studio').then(module => module.IvoryStudio),
   azura: () => import('./azura').then(module => module.Azura),
   postmark: () => import('./postmark').then(module => module.Postmark),
+  minangkala: () => import('./minangkala').then(module => module.Minangkala),
 } satisfies Record<(typeof themeCatalog)[number]['id'], () => Promise<(props: InvitationProps) => ReactNode>>;
 
 export async function renderTheme(id: string, props: InvitationProps) {
@@ -27,7 +28,7 @@ export async function renderTheme(id: string, props: InvitationProps) {
   }
   const load = rendererLoaders[id as keyof typeof rendererLoaders];
   const Renderer = await load();
-  const cover = resolveCoverImage(props) ?? `/storefront/${id}.webp`;
+  const cover = resolveCoverImage(props) ?? (id === 'minangkala' ? '/storefront/demo-id-2026-minangkala-cover.svg?v=1' : `/storefront/${id}.webp`);
   return <div className="invitation-layout">
     <div className="invitation-desktop-photo" aria-hidden="true">
       {/* The same cover source as the invitation; no inline styles under CSP. */}

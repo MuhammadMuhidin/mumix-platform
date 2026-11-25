@@ -1787,3 +1787,9 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
   --art-paper: #f7f0e3;
   --art-ink: #7c293c;
 }
+
+/* Inactive Minangkala preview uses the same local illustration as DEMO. */
+.mumix-art--minangkala {
+  --art-image: url('/storefront/demo-id-2026-minangkala-cover.svg?v=1');
+}
+.mumix-theme-cover--minangkala { background: linear-gradient(transparent, #37141dbb), var(--art-image, url('/storefront/demo-id-2026-minangkala-cover.svg?v=1')) center / cover; color: #fff1d0; }
