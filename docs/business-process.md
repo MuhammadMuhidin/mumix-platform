@@ -1,0 +1,42 @@
+# Proses bisnis dan batas produk
+
+## BP-01 Role dan kepemilikan
+| Aktor | Wewenang | Larangan |
+|---|---|---|
+| ADMIN MUMIX | Akun, paket, masa aktif, aktivasi/suspensi, reset kredensial, monitoring operasional | Membaca data privat, impersonasi, membuat/mengubah ledger pelanggan |
+| CUSTOMER | Bendahara: identitas kas, anggota, kategori, saldo awal, transaksi, iuran, pembayaran, verifikasi, laporan, transparansi | Akses kas lain, role/admin, mengatur entitlement sendiri |
+| Pengunjung | Baca DTO publik, kirim bukti jika diaktifkan | Login sebagai anggota, baca file privat, posting uang |
+
+Hanya ADMIN dan CUSTOMER adalah role akun. Anggota merupakan record bisnis, bukan akun. Baseline satu CUSTOMER memiliki satu tenant/kas; jangan gunakan slug sebagai primary key. Tidak ada B2B2C atau reseller. Admin aplikasi dan operator infrastruktur adalah trust boundary yang berbeda; akses operator DB wajib dibatasi dan diaudit.
+
+## BP-02 Onboarding dan langganan
+Landing -> pilih paket -> pesan WhatsApp admin (nomor konfigurasi) -> verifikasi pembayaran langganan manual -> ADMIN buat akun dan tenant secara atomik, beri akses onboarding aman -> CUSTOMER login -> atur kas -> publikasikan portal.
+Tidak ada self-registration. Tidak kirim password permanen melalui chat; gunakan kredensial sementara/tautan sekali pakai berumur pendek, paksa ganti password, revoke session ketika reset. Bootstrap ADMIN melalui mekanisme one-time terkontrol, tanpa default password.
+
+Akun: ACTIVE/SUSPENDED; tenant portal: DRAFT/PUBLISHED/ARCHIVED; entitlement: PENDING/ACTIVE/EXPIRED/REVOKED (efektif berdasarkan waktu server). Pisahkan state ini; jangan campur masa aktif dengan slug. Paket/masa aktif ditentukan admin, tanpa harga hardcoded. Catat event aktivasi, perpanjangan, pencabutan dan aktor. Pembayaran langganan MUMIX tidak boleh masuk ledger kas pelanggan.
+- Draft: CUSTOMER aktif boleh konfigurasi dan mencatat transaksi; portal tidak publik.
+- PUBLISHED + entitlement aktif + akun aktif: portal dapat dibuka sesuai setting publik.
+- EXPIRED: default aman yang diusulkan, akses privat pelanggan read-only dan export; portal dan upload publik nonaktif; slug tetap dimiliki. Perpanjangan memulihkan akses bila akun aktif dan portal published. Tidak mengubah histori.
+- SUSPENDED/REVOKED: blok mutasi dan akses publik; akun suspended tidak boleh login, sesi dicabut. Pemulihan melalui admin. Export saat suspended hanya lewat kebijakan yang disetujui, bukan bypass.
+- ARCHIVED: portal off; histori disimpan, slug tidak dialokasikan ulang. Tidak ada delete tenant otomatis karena expiry.
+
+## BP-03 Cashflow
+Saldo = jumlah pemasukan posted - jumlah pengeluaran posted, termasuk saldo awal yang direkam sebagai entri berjenis opening, dan reversal. Nilai uang integer rupiah positif, direction menentukan tanda. Catat tanggal efektif, waktu sistem, kategori, deskripsi, aktor, referensi dan lampiran opsional. Saldo awal maksimal satu entri per kas, default nol, koreksi melalui reversal. Kas boleh defisit dengan peringatan (default usulan, bukan saldo rekening bank).
+Transaksi posted tidak diedit atau dihapus; koreksi = reversal penuh yang tertaut ke original, lalu transaksi pengganti bila perlu. Satu reversal per original; reversal tidak direversal lagi. Semua mutasi atomik dan idempotent; tidak menyimpan saldo yang bisa diedit.
+
+## BP-04 Anggota, iuran dan tagihan
+Anggota: kode unik per tenant, nama, tanggal bergabung, status aktif/nonaktif; field privat seperlunya. Tidak ada house/trash hardcoded. Jenis iuran configurable, sekali bayar atau bulanan pada baseline; nominal IDR dan tanggal berlaku. Tagihan materialized berdasarkan jadwal dan keanggotaan, bukan berdasarkan pembayaran yang sudah terjadi. Snapshot nominal; tarif baru tidak mengubah tagihan lama. Generate idempotent dengan unique member+contribution+period. Anggota nonaktif tidak ditagih untuk periode baru setelah tanggal nonaktif; histori dipertahankan.
+Tagihan unpaid/paid/void (overdue derived dari jatuh tempo); partial payment ditunda untuk baseline. Tagihan yang sudah dibayar harus dikoreksi dengan reversal payment sebelum void. Tagihan masa depan dapat dibuat eksplisit untuk pembayaran beberapa periode, dengan tarif snapshot yang ditampilkan sebelum konfirmasi. Jangan menciptakan periode berdasarkan transaksi saja.
+
+## BP-05 Pembayaran dan bukti
+Pembayaran manual (tunai/transfer) atau hasil review bukti. Satu payment dapat mengalokasikan nominal penuh ke beberapa tagihan dari anggota dan tenant sama; total alokasi = total bayar; satu pemasukan ledger per payment. Tidak ada wallet/deposit saldo bebas. Booking tanpa dana diterima tidak menambah saldo; pembayaran periode depan menambah saldo pada tanggal penerimaan aktual, bukan bulan tagihan. Tunggakan memakai tagihan yang belum lunas dan sudah jatuh tempo, bukan sekadar selisih bulan.
+Bukti publik (opsional, default OFF) melalui token tagihan acak, terbatas tenant/anggota/tagihan, bisa dicabut/expire; jangan menyediakan enumerasi anggota/ID internal. Pengunjung mengirim bukti -> PENDING -> CUSTOMER approve/reject. Approval hanya setelah verifikasi dana nyata, atomik dengan payment, allocations dan ledger; rejection tidak menambah saldo. Retry/concurrent approve tidak boleh posting dua kali; bukti konflik dilaporkan dan tidak otomatis di-approve. Reversal payment atomik membalik ledger dan membuka kembali tagihan, bukti tetap histori; bukti pengganti baru bila diperlukan.
+
+## BP-06 Transparansi, slug, laporan
+Pelanggan memilih slug dan preview sebelum publikasi. Format ASCII lowercase, 3–50, satu hyphen sebagai pemisah, unique global, reserved system names. Slug dikunci setelah publikasi dan tidak pernah diberikan ke kas lain. URL /member/[slug]. Portal opt-in dengan public DTO allowlist, noindex default, status publik dan entitlement diperiksa di setiap endpoint. Nama/status anggota tidak terbuka default; publikasi identitas perlu keputusan eksplisit pemilik kas dan dasar pemrosesan yang sesuai. Bukti transfer asli, kontak, audit internal selalu privat. Laporan privat PDF/CSV (format Excel-compatible) dan laporan publik hanya dari DTO terizinkan. Filter tanggal/periode konsisten, saldo awal/akhir dan reversal jelas.
+
+## BP-07 Di luar baseline
+Approval bertingkat, iuran sampah khusus, timeline, pengaduan, Telegram/WAHA, akun anggota, multi-kas per akun, payment gateway, multi-currency, akuntansi double-entry penuh, cicilan/partial payment, impor data riil Kas Amarta.
+
+## Keputusan terbuka untuk pemilik
+Usulan yang dipakai sementara: satu kas per akun, pemesanan WA/aktivasi manual, expired read-only privat dan portal off, defisit diperbolehkan, full settlement per tagihan, publikasi nama opt-in, PDF + CSV. Konfirmasi sebelum production: paket/harga/durasi, kebijakan retensi/penghapusan/ekspor akun suspended, batas storage, kebijakan publikasi data pribadi, RPO/RTO, domain/DNS dan MFA admin (target production). Jangan mengarang nilai komersial atau melakukan pemrosesan data asli sebelum keputusan terkait disetujui.

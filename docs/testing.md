@@ -1,0 +1,29 @@
+# Testing dan verification
+
+Tidak ada test executable pada foundation docs-only. Implementasi wajib menyediakan perintah reproducible dan CI yang benar-benar menjalankan test. Test fixture sintetis, DB PostgreSQL nyata dan storage/test scanner yang representatif; mock hanya untuk unit atau external adapter yang jelas.
+
+| Gate | Cakupan |
+|---|---|
+| lint/typecheck | strict TS, lint, no ignored security failures |
+| unit | money, periods/timezone, slug, policy, ledger calculation, entitlement |
+| integration | migrations, PostgreSQL constraints/RLS, transactions, idempotency, storage ACL |
+| E2E | admin create/activate/reset/suspend, customer cashflow/member/iuran/pay/reverse/report/publish, public view/proof |
+| concurrency | same/different idempotency key, duplicate settlement, concurrent approve/reverse, slug race, expiry/write race |
+| security | ASVS matrix, auth/CSRF/XSS/IDOR, files, cache, SAST/SCA/secret/image scan |
+| operations | clean install, update from previous migration, health, backup + isolated restore, compatible rollback, smoke |
+
+## Required negative cases
+- Anonymous access admin/customer; CUSTOMER access ADMIN; ADMIN access private ledger/export/file; role unknown fails closed.
+- Tenant A reads/updates/deletes/uploads/exports B object by UUID/slug/body/query, forged tenant, composite FK mismatch; all denied for private data. Public A can read B public DTO only if enabled.
+- RLS direct SQL using real runtime roles, no context, wrong context, pooled reuse, owner/bypass absence; admin/public role grants verified, no unrestricted table read.
+- Expired blocks writes and public, suspended revokes sessions, renewal restores entitlement as specified; no trust browser time; race at expiration.
+- Invalid/reserved/encoded slug, case variants, concurrent collision, published change/reassignment blocked, draft/unpublished/expired inaccessible.
+- Session replay after revoke/reset, invalid CSRF, login abuse, XSS in descriptions, SQL injection filters, CORS, generic errors, no PII in logs or response.
+- Public proof token invalid/expired/wrong tenant, oversized/forged MIME/quarantine/unscanned upload, signed URL unauthorized, no storage public access, proof cannot directly post ledger.
+- Double pay / two concurrent approvals / same key diff body / duplicate reversal, rejected proof no income, injected failure after payment insert rolls back payment+allocation+ledger+audit.
+- Integer precision, negative/decimal/overflow reject, zero-payment period, rate change snapshot, membership dates, multi-period payment receipt date, reversal reopens invoice, balance reconciliation, month boundary Asia/Jakarta.
+- Public DTO default excludes PII/private notes, files/audit/token; privacy toggle and expiry immediately honored; report/public cache no cross tenant.
+- UI responsive/keyboard/empty/error/loading; filtered PDF/CSV consistency; CSV formula injection escaped for text fields.
+
+## CI and evidence
+Use locked dependencies and isolated ephemeral services; never production credentials. Run tests in PR and protect main before production. No skipping failing tests, no blanket suppression. Document commands, versions, exit status, test counts, logs/artifacts sanitized, and failure reasons. Manual visual review screenshots for mobile/desktop and deploy smoke; ASVS review independent of code author where possible. Restore drill compare ledger sums, object availability and sample tenancy. If environment lacks Docker/browser/source access, mark gate NOT RUN, provide exact reproduction, do not claim pass or launch. Review release against acceptance criteria.
