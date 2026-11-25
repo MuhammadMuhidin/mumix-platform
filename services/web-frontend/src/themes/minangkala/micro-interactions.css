@@ -1,0 +1,50 @@
+.invitation.minangkala .experience-motion-root > .invitation-hero {background:radial-gradient(ellipse at 50% 26%,#d1a360,#6c2636 62%,#321821);border:0;}
+.invitation.minangkala .experience-motion-root > .invitation-hero:has(> .invitation-hero-demo-photo) {align-items:end;justify-items:center;border:0;padding:1rem;}
+.invitation.minangkala .invitation-hero > .invitation-hero-demo-photo {opacity:1;object-position:center 27%;transform:none;animation:none;}
+.invitation.minangkala .experience-motion-root > .invitation-hero:has(> .invitation-hero-demo-photo) > .invitation-hero-demo-shade {background:linear-gradient(transparent 0%,transparent 40%,#25121c26 57%,#25121cd9 100%);}
+.invitation.minangkala .experience-motion-root > .invitation-hero:has(> .invitation-hero-demo-photo) > .invitation-hero-copy {align-self:end;background:transparent;border:0;box-shadow:none;padding:.7rem 0 1rem;color:#fff4dc;text-shadow:0 2px 7px #28131b;}
+.invitation.minangkala .invitation-hero-copy {color:#fff4dc;}
+.invitation.minangkala .invitation-hero-copy h1 {display:grid;gap:.15rem;font-weight:400;line-height:1.1;margin:.6rem 0 1rem;font-size:clamp(2.3rem,10cqw,4rem);}
+.invitation.minangkala .invitation-hero-copy h1 .minangkala-name {display:block;color:inherit;font-style:normal;}
+.invitation.minangkala .invitation-hero-copy h1 .minangkala-amp {display:block;font-size:.53em;color:#e7c78b;}
+.invitation.minangkala .invitation-hero-copy button {background:linear-gradient(130deg,#ecd199,#b58a4a);color:#321821;border:1px solid #e9c88b;min-height:44px;border-radius:2rem;padding:.7rem 1.45rem;text-shadow:none;}
+.invitation.minangkala .theme-microfield {position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-1;}
+.invitation.minangkala .theme-microfield i {position:absolute;width:3px;height:3px;border-radius:50%;background:#ffe1a0;animation:MinangkalaDrift 6s ease-in-out infinite alternate;}
+.invitation.minangkala .theme-microfield i:nth-child(1) {left:6%;top:11%;animation-delay:-0s;}
+.invitation.minangkala .theme-microfield i:nth-child(2) {left:29%;top:28%;animation-delay:-0.4s;}
+.invitation.minangkala .theme-microfield i:nth-child(3) {left:52%;top:45%;animation-delay:-0.8s;}
+.invitation.minangkala .theme-microfield i:nth-child(4) {left:75%;top:62%;animation-delay:-1.2000000000000002s;}
+.invitation.minangkala .theme-microfield i:nth-child(5) {left:3%;top:79%;animation-delay:-1.6s;}
+.invitation.minangkala .theme-microfield i:nth-child(6) {left:26%;top:2%;animation-delay:-2s;}
+.invitation.minangkala .theme-microfield i:nth-child(7) {left:49%;top:19%;animation-delay:-2.4000000000000004s;}
+.invitation.minangkala .theme-microfield i:nth-child(8) {left:72%;top:36%;animation-delay:-2.8000000000000003s;}
+.invitation.minangkala .theme-microfield i:nth-child(9) {left:0%;top:53%;animation-delay:-3.2s;}
+.invitation.minangkala .theme-microfield i:nth-child(10) {left:23%;top:70%;animation-delay:-3.6s;}
+.invitation.minangkala .theme-microfield i:nth-child(11) {left:46%;top:87%;animation-delay:-4s;}
+.invitation.minangkala .theme-microfield i:nth-child(12) {left:69%;top:10%;animation-delay:-4.4s;}
+.invitation.minangkala .theme-microfield i:nth-child(13) {left:92%;top:27%;animation-delay:-4.800000000000001s;}
+.invitation.minangkala .theme-microfield i:nth-child(14) {left:20%;top:44%;animation-delay:-5.2s;}
+.invitation.minangkala .theme-microfield i:nth-child(15) {left:43%;top:61%;animation-delay:-5.6000000000000005s;}
+.invitation.minangkala .theme-microfield i:nth-child(16) {left:66%;top:78%;animation-delay:-6s;}
+.invitation.minangkala .theme-microfield i:nth-child(17) {left:89%;top:1%;animation-delay:-6.4s;}
+.invitation.minangkala .theme-microfield i:nth-child(18) {left:17%;top:18%;animation-delay:-6.800000000000001s;}
+.invitation.minangkala .experience-story-dot {animation:MinangkalaStoryPulse 3s ease-in-out infinite alternate;}
+.invitation.minangkala .experience-guestbook :is(input,textarea,select):focus-visible {outline:2px solid #a86e39;outline-offset:3px;}
+.invitation.minangkala :is(button,.experience-map-link):active {animation:MinangkalaPress .3s ease;}
+.invitation.minangkala .experience-events article {transition:box-shadow .35s;}
+@media (hover:hover) and (pointer:fine) {
+ .invitation.minangkala .experience-events article:hover {animation:MinangkalaEventFrame .7s ease;}
+ .invitation.minangkala .experience-gallery figure:hover {animation:MinangkalaGalleryFrame .65s ease;}
+ .invitation.minangkala .experience-couple article:hover {animation:MinangkalaPortraitFrame .65s ease;}
+ .invitation.minangkala .invitation-hero-copy button:hover {animation:MinangkalaGold .5s ease;}
+}
+@keyframes MinangkalaDrift {from{opacity:.2;transform:translateY(6px)}to{opacity:.9;transform:translateY(-8px)}}
+@keyframes MinangkalaStoryPulse {from{box-shadow:0 0 0 0 #a86e3950}to{box-shadow:0 0 0 5px #a86e3908}}
+@keyframes MinangkalaPress {50%{box-shadow:inset 0 0 0 2px #c9a66a}}
+@keyframes MinangkalaEventFrame {50%{box-shadow:0 0 15px #a86e3955}}
+@keyframes MinangkalaGalleryFrame {50%{box-shadow:0 0 0 2px #b58a54}}
+@keyframes MinangkalaPortraitFrame {50%{box-shadow:0 0 0 1px #b58a54}}
+@keyframes MinangkalaGold {50%{box-shadow:0 0 15px #e6c88f88}}
+.invitation.minangkala [data-minangkala-active="false"] .theme-microfield i,.invitation.minangkala [data-minangkala-active="false"] .experience-story-dot {animation-play-state:paused;}
+@media (prefers-reduced-motion:reduce) {.invitation.minangkala *,.invitation.minangkala *::before,.invitation.minangkala *::after {animation:none!important;transition:none!important;}}
+@media (width > 48rem) {.invitation-layout:has(> .invitation-column > .invitation.minangkala) > .invitation-desktop-photo > img {object-position:center top;}}

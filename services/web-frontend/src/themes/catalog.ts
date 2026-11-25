@@ -8,4 +8,5 @@ export const themeCatalog = [
   { id: 'ivory-studio' },
   { id: 'azura' },
   { id: 'postmark' },
+  { id: 'minangkala' },
 ] as const;
