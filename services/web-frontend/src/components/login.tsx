@@ -51,7 +51,7 @@ export async function Login({ role }: { role: Role }) {
           <StorefrontOrnaments scene="customer" />
           <div>
             <span className="mumix-section-eyebrow">Selamat datang kembali</span>
-            <h1>Masuk ke Mumix Store</h1>
+            <h1>Masuk ke Mumix Wedding</h1>
             <p>Lihat dan kelola pesanan undanganmu.</p>
             {form}
             <p className="mumix-login-note">Akun pelanggan disiapkan oleh admin setelah pesanan dikonfirmasi.</p>

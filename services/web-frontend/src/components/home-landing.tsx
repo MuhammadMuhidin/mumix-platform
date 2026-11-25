@@ -48,7 +48,7 @@ export function HomeLanding({
       <header className="mumix-hero">
         <StorefrontOrnaments scene="hero" />
         <div className="mumix-hero-copy">
-          <span className="mumix-hero-kicker">MUMIX · UNDANGAN DIGITAL</span>
+          <span className="mumix-hero-kicker">MUMIX WEDDING · UNDANGAN DIGITAL</span>
           <h1>Wujudkan momen istimewa, <em>ciptakan peluang baru.</em></h1>
           <p>Undangan pernikahan digital untuk hari bahagiamu maupun usaha jasa undanganmu. Pesan satu atau banyak undangan, kelola semuanya dalam satu akun.</p>
           <div className="actions mumix-hero-actions">
@@ -235,7 +235,7 @@ export function HomeLanding({
       <footer className="mumix-home-footer">
         <div className="shell mumix-home-footer-inner">
           <div className="mumix-home-footer-brand">
-            <strong>Mumix Store</strong>
+            <strong>Mumix Wedding</strong>
             <p>Undangan pernikahan digital untuk momen istimewa dan kebutuhan usaha.</p>
           </div>
           <nav aria-label="Navigasi footer">

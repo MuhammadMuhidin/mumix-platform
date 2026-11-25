@@ -156,7 +156,7 @@ test('menu admin mobile berupa hamburger dan drawer tanpa ruang kosong', async (
 test('login views keep their forms accessible with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/dashboard/login');
-  await expect(page.getByRole('heading', { name: 'Masuk ke Mumix Store' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Masuk ke Mumix Wedding' })).toBeVisible();
   await expect(page.locator('.mumix-login-content h1')).toHaveCSS('animation-duration', '0s');
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
   const customerPassword = page.getByLabel('Kata sandi', { exact: true });
@@ -564,7 +564,7 @@ test('initial mobile collection swipe keeps logo and cart header stable', async 
   await page.goto('/collections');
 
   const header = page.locator('.mumix-store-navigation');
-  const brand = header.getByRole('link', { name: 'Mumix Store' });
+  const brand = header.getByRole('link', { name: 'Mumix Wedding' });
   const cart = header.getByRole('link', { name: 'Keranjang', exact: true });
   await expect(header).toHaveCSS('view-transition-name', 'none');
   await expect(brand).toBeVisible();

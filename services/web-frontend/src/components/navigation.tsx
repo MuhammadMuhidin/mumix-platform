@@ -19,7 +19,7 @@ export async function Navigation({ area, current, themes }: {
           <rect x="1.5" y="2" width="29" height="20" rx="2" />
           <path d="m2 3 14 10L30 3M2 21l9-11m19 11-9-11" />
         </svg>
-        Mumix Store
+        Mumix Wedding
       </Link>
       {session ? <AccountMenu email={session.user.email} area={area === 'admin' ? 'admin' : 'customer'} />
         : <StoreNavigation current={current} themes={themes} />}
