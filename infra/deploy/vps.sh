@@ -69,8 +69,10 @@ done
 for service in auth order invitation media; do
   database_url=$(bash infra/deploy/database-access.sh migration-url "$service")
   for attempt in 1 2 3; do
+    echo "Migrasi dan verifikasi $service-service (percobaan $attempt/3)..."
     if DATABASE_URL="$database_url" docker run --rm --network wedding-database \
-      -e DATABASE_URL "$(migration_image "$service")"; then
+      -e DATABASE_URL "$(migration_image "$service")" \
+      && bash infra/deploy/database-access.sh verify "$service"; then
       break
     fi
     if [[ $attempt == 3 ]]; then

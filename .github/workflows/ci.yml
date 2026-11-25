@@ -213,6 +213,14 @@ jobs:
             if REDISCLI_AUTH="$AUTH_REDIS_PASSWORD" redis-cli --user auth -e GET inv:denied; then exit 1; fi
             if REDISCLI_AUTH="$INVITATION_REDIS_PASSWORD" redis-cli --user invitation -e GET auth:session:denied; then exit 1; fi
           '
+      - name: Reject missing migration history before provisioning
+        shell: bash
+        run: |
+          if output=$(bash infra/deploy/database-access.sh provision media 2>&1); then
+            echo "::error::Provisioning accepted an unmigrated media database"
+            exit 1
+          fi
+          grep -F 'public._prisma_migrations is missing' <<< "$output"
       - name: Apply independent PostgreSQL migrations in parallel
         shell: bash
         run: |
@@ -231,7 +239,7 @@ jobs:
           failed=0
           for i in "${!pids[@]}"; do
             service="${services[$i]}"
-            if wait "${pids[$i]}"; then
+            if wait "${pids[$i]}" && bash infra/deploy/database-access.sh verify "$service"; then
               echo "::group::Migration completed: $service"
               cat "$RUNNER_TEMP/migration-run-$service.log"
               echo "::endgroup::"
