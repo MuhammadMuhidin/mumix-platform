@@ -34,7 +34,7 @@
 .invitation.minangkala .experience-events article {transition:box-shadow .35s;}
 @media (hover:hover) and (pointer:fine) {
  .invitation.minangkala .experience-events article:hover {animation:MinangkalaEventFrame .7s ease;}
- .invitation.minangkala .experience-gallery figure:hover {animation:MinangkalaGalleryFrame .65s ease;}
+ .invitation.minangkala .experience-gallery figure:hover {box-shadow:0 0 0 2px #e0b476;}
  .invitation.minangkala .experience-couple article:hover {animation:MinangkalaPortraitFrame .65s ease;}
  .invitation.minangkala .invitation-hero-copy button:hover {animation:MinangkalaGold .5s ease;}
 }
@@ -48,3 +48,28 @@
 .invitation.minangkala [data-minangkala-active="false"] .theme-microfield i,.invitation.minangkala [data-minangkala-active="false"] .experience-story-dot {animation-play-state:paused;}
 @media (prefers-reduced-motion:reduce) {.invitation.minangkala *,.invitation.minangkala *::before,.invitation.minangkala *::after {animation:none!important;transition:none!important;}}
 @media (width > 48rem) {.invitation-layout:has(> .invitation-column > .invitation.minangkala) > .invitation-desktop-photo > img {object-position:center top;}}
+
+/* V2 art direction: separate theatrical scenes with room for saturated artwork. */
+.invitation.minangkala .invitation-section {width:100%;margin:0;border:0;isolation:isolate;position:relative;padding-inline:clamp(1.4rem,7cqw,2rem);padding-block:5rem 6rem;overflow:clip;}
+.invitation.minangkala .invitation-section h2 {font-size:clamp(2.15rem,9.3cqw,3.4rem);line-height:1.12;font-weight:400;}
+.invitation.minangkala .experience-welcome {background:linear-gradient(180deg,#f6e7ce 0%,#f9eedb 65%,#e2ba82 100%);padding-block:5rem 9rem;}
+.invitation.minangkala .experience-people {background:radial-gradient(ellipse at 50% 40%,#803a49,#48232f 78%);--ink:#fff1d6;--accent:#f4d397;--surface:#5b2939;--line:#c79660;color:var(--ink);padding-block:13rem 7rem;}
+.invitation.minangkala .experience-ceremony {background:linear-gradient(180deg,#48232f 0%,#762e42 33%,#542536 100%);--ink:#fff3dc;--accent:#f7d79c;--surface:#6e3040;--line:#e0b374;color:var(--ink);padding-block:13rem 6rem;}
+.invitation.minangkala .experience-ceremony .experience-events article {background:linear-gradient(145deg,#62293d,#813a4c);border:3px double #e2b676;color:#fff3dc;border-radius:6rem 6rem .4rem .4rem;padding:2.3rem 1rem 1.5rem;box-shadow:0 1rem 2rem #24101945;}
+.invitation.minangkala .experience-ceremony .invitation-countdown > div {background:#452132;color:#fbe3b1;border-color:#d2a564;}
+.invitation.minangkala .experience-tale {background:linear-gradient(180deg,#e4bc83 0%,#faeacd 22%,#f7ead4 80%,#e1b577);padding-bottom:10rem;}
+.invitation.minangkala .experience-memories {background:linear-gradient(180deg,#48232f,#682e40 45%,#4a2331);--ink:#fff1da;--accent:#f4d397;--surface:#5f2a3b;color:var(--ink);padding-block:5rem 6rem;}
+.invitation.minangkala .experience-memories .experience-gallery > figure:not(.experience-gallery-video) {border:2px solid #d8ad70;background:#cda267;padding:3px;box-shadow:0 .4rem .8rem #29131b70;}
+.invitation.minangkala .experience-gift {background:linear-gradient(#e5bd83,#f8e9ce 24%,#f8e9ce 78%,#e5bd83);padding-block:6rem 7rem;}
+.invitation.minangkala .experience-guestbook {background:linear-gradient(#e5bd83,#f9efd9 22%,#f9efd9 85%,#e5bd83);}
+.invitation.minangkala .experience-footer {background:radial-gradient(ellipse at 50% 35%,#844052,#4a2535 78%);color:#fff0d6;--accent:#f6d69b;padding-block:5rem 15rem;}
+.invitation.minangkala .experience-footer h2,.invitation.minangkala .experience-footer strong,.invitation.minangkala .experience-people h3,.invitation.minangkala .experience-ceremony h2,.invitation.minangkala .experience-ceremony h3,.invitation.minangkala .experience-memories h2 {color:var(--accent);}
+.invitation.minangkala .experience-people .experience-couple article {border:0;padding:1rem .4rem;text-align:center;color:#fff1d6;}
+.invitation.minangkala .experience-people .experience-couple img {border:5px double #e5bc79;filter:none;transform:none;box-shadow:0 .8rem 2rem #24101960;}
+.invitation.minangkala .experience-people .eyebrow {color:#e9bc7a;}
+.invitation.minangkala .experience-tale .experience-story article {border-inline-start:2px solid #bc8049;}
+.invitation.minangkala .experience-guestbook :is(input,textarea,select) {background:#fff9ed;color:#39221e;}
+.invitation.minangkala .theme-microfield i {width:4px;height:4px;animation-duration:3.5s;}
+/* Do not overwrite entrance animation when hovering a gallery figure. */
+.invitation.minangkala .experience-gallery figure {transition:box-shadow .25s;}
+@media (prefers-reduced-motion:reduce) {.invitation.minangkala .experience-gallery figure:hover {animation:none!important;}}
