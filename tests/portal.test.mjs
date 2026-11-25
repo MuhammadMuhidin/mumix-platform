@@ -18,8 +18,8 @@ test('portal references local artwork', () => {
   }
 });
 
-test('header and footer show MUMIX PLATFORM without trailing punctuation', () => {
+test('header and footer show MUMIX without trailing punctuation', () => {
   const brands = [...html.matchAll(/<a\b[^>]*class="brand"[^>]*>(.*?)<\/a>/gs)];
   assert.equal(brands.length, 2);
-  for (const brand of brands) assert.equal(brand[1].trim(), 'MUMIX PLATFORM');
+  for (const brand of brands) assert.equal(brand[1].trim(), 'MUMIX');
 });
