@@ -9,7 +9,7 @@ import '@/themes/invitation.css';
 import '@/themes/experience-base.css';
 
 export const metadata: Metadata = {
-  title: 'Mumix Store · Undangan Pernikahan',
+  title: 'Mumix Wedding · Undangan Pernikahan',
   description: 'Katalog tema dan undangan pernikahan digital.',
 };
 
