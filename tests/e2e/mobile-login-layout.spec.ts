@@ -25,8 +25,8 @@ for (const route of ['/admin/login', '/dashboard/login']) {
       await page.setViewportSize({ width: viewport.width, height: 360 });
       await page.getByLabel('Kata sandi', { exact: true }).focus();
       await expect(page.getByLabel('Kata sandi', { exact: true })).toBeFocused();
-      await submit.scrollIntoViewIfNeeded();
-      await expect(submit).toBeInViewport();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect(submit).toBeInViewport({ ratio: 1 });
       await expect.poll(() => page.evaluate(() => {
         const button = document.querySelector('main button[type="submit"]');
         const dock = document.querySelector('.mumix-bottom-nav');
