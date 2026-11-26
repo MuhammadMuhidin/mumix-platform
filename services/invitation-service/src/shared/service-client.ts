@@ -60,7 +60,13 @@ export function createOrderClient(baseUrl: string, token: string) {
         requestId, z.array(z.strictObject({
           themeId: z.string(), active: z.boolean(), version: z.int(),
           draftCount: z.int(), liveCount: z.int(),
-        })), new ApiError(503, 'ORDER_UNAVAILABLE', 'Order service is unavailable'));
+        })), new ApiError(503, 'ORDER_UNAVAILABLE', 'Order service is unavailable')).catch((error: unknown) => {
+          // This route uses a service credential, not the browser session.
+          if (error instanceof ApiError && (error.statusCode === 401 || error.statusCode === 403)) {
+            throw new ApiError(503, 'ORDER_SERVICE_AUTH_FAILED', 'Order service authentication failed');
+          }
+          throw error;
+        });
       return response;
     },
     async findOwned(id: string, authorization: string, requestId: string) {

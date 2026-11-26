@@ -29,6 +29,16 @@ export async function requireSession(role: Role) {
   return session;
 }
 
+// Recheck without React's request-local memoization when a downstream request
+// rejected a previously validated session. Never treat service credential errors as logout.
+export async function confirmSession(token: string, role: Role) {
+  const account = await call('auth', '/auth/session', user, { token }).catch((error: unknown) => {
+    if (error instanceof BackendError && error.status === 401) return null;
+    throw error;
+  });
+  if (!account || account.role !== role) redirect(role === 'ADMIN' ? '/admin/login' : '/dashboard/login');
+}
+
 export async function setSession(token: string, expiresIn: number) {
   (await cookies()).set(cookieName, token, {
     httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: expiresIn,

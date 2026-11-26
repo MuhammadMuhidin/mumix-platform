@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-mode=${1:?init, migration-url, verify or provision}
+mode=${1:?init, migration-url, verify, snapshot or provision}
 service=${2:?service}
 case "$service" in auth|order|invitation|media) ;; *) exit 2 ;; esac
 # Only return the requested value; never print the resolved Compose configuration.
@@ -74,6 +74,26 @@ from urllib.parse import quote
 q=lambda k:quote(os.environ[k],safe="")
 print("postgresql://"+q("DB_OWNER")+":"+q("DB_PASSWORD")+"@postgres:5432/"+q("DB_NAME")+"?schema=public")
 '
+elif [[ "$mode" == snapshot ]]; then
+  # A missing/empty migration history must never be initialized by make update.
+  if [[ $(owner_psql -At -c 'SELECT EXISTS (SELECT 1 FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL)') != t ]]; then
+    echo "Existing migration history missing for $service; use verified recovery, not update." >&2
+    exit 1
+  fi
+  case "$service" in
+    auth)
+      owner_psql -At -c "SELECT json_build_object('counts', json_build_object('users', (SELECT count(*) FROM public.\"User\"), 'admins', (SELECT count(*) FROM public.\"User\" WHERE role = 'ADMIN' AND \"deletedAt\" IS NULL)))"
+      ;;
+    order)
+      owner_psql -At -c "SELECT json_build_object('counts', json_build_object('orders', (SELECT count(*) FROM public.\"Order\")), 'themes', COALESCE(json_object_agg(\"themeId\", json_build_object('active', active, 'version', version)), '{}'::json)) FROM public.\"ThemeAvailability\""
+      ;;
+    invitation)
+      owner_psql -At -c "SELECT json_build_object('counts', json_build_object('invitations', (SELECT count(*) FROM public.\"Invitation\"), 'wishes', (SELECT count(*) FROM public.\"GuestWish\"), 'rsvps', (SELECT count(*) FROM public.\"GuestRsvp\")), 'themes', COALESCE(json_object_agg(\"themeId\", json_build_object('price', price, 'originalPrice', \"originalPrice\", 'version', version)), '{}'::json)) FROM public.\"ThemePresentation\""
+      ;;
+    media)
+      owner_psql -At -c "SELECT json_build_object('counts', json_build_object('assets', (SELECT count(*) FROM public.\"MediaAsset\"), 'orders', (SELECT count(*) FROM public.\"MediaOrder\")))"
+      ;;
+  esac
 elif [[ "$mode" == verify ]]; then
   verify_migrations
 elif [[ "$mode" == provision ]]; then
