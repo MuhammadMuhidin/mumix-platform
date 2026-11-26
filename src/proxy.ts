@@ -1,0 +1,45 @@
+import { NextRequest, NextResponse } from "next/server";
+export function proxy(req: NextRequest) {
+  const path = req.nextUrl.pathname;
+  if (
+    (path.startsWith("/member/") || path.startsWith("/api/public/")) &&
+    path.includes("%")
+  )
+    return new NextResponse("Tidak tersedia.", {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const dev = process.env.NODE_ENV === "development";
+  const policy = [
+    "default-src 'self'",
+    "script-src 'self' 'nonce-" +
+      nonce +
+      "' 'strict-dynamic'" +
+      (dev ? " 'unsafe-eval'" : ""),
+    "style-src 'self' " + (dev ? "'unsafe-inline'" : "'nonce-" + nonce + "'"),
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'" + (dev ? " ws: wss:" : ""),
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "form-action 'self'",
+  ].join("; ");
+  const headers = new Headers(req.headers);
+  headers.set("Content-Security-Policy", policy);
+  const res = NextResponse.next({ request: { headers } });
+  res.headers.set("Content-Security-Policy", policy);
+  res.headers.set("X-Content-Type-Options", "nosniff");
+  res.headers.set("Referrer-Policy", "no-referrer");
+  res.headers.set("Cache-Control", "private, no-store");
+  if (
+    req.nextUrl.pathname.startsWith("/member/") ||
+    req.nextUrl.pathname.startsWith("/api/public/")
+  )
+    res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return res;
+}
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};

@@ -1,0 +1,200 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { foundation, uid, label, operator } from "../fixtures";
+import { dashboard, changePortal } from "../../src/modules/tenant/service";
+import {
+  changeSubscription,
+  savePlan,
+} from "../../src/modules/subscription/service";
+import { publicPortal } from "../../src/modules/transparency/service";
+import { changeAccount } from "../../src/modules/customer-admin/service";
+import { login, redeem } from "../../src/modules/auth/service";
+import { opaque } from "../../src/modules/auth/secrets";
+test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemulihan", async () => {
+  const f = await foundation(),
+    a = await f.customer(false),
+    slug = "kas-" + label();
+  const save = { action: "SAVE" as const, name: "Kas uji", slug };
+  assert.equal((await dashboard(a.token)).entitlement, "PENDING");
+  await assert.rejects(changePortal(a.token, save, uid()), { status: 403 });
+  await changeSubscription(
+    f.admin,
+    { customerId: a.id, planId: f.plan, action: "ACTIVATE" },
+    uid(),
+  );
+  const p = await changePortal(a.token, save, uid());
+  await assert.rejects(publicPortal(slug, label()), { status: 404 });
+  await changePortal(a.token, { action: "PUBLISH", profileId: p.id }, uid());
+  assert.deepEqual(await publicPortal(slug, label()), {
+    name: save.name,
+    slug,
+  });
+  await savePlan(
+    f.admin,
+    {
+      id: f.plan,
+      name: "Versi " + label(),
+      days: 9,
+      price: "250",
+      available: true,
+    },
+    uid(),
+  );
+  const op = operator();
+  try {
+    const old = await op.query(
+      "SELECT price,days FROM subscriptions WHERE tenant_id=$1",
+      [a.tenant],
+    );
+    assert.equal(old.rows[0].price, "100");
+    assert.equal(old.rows[0].days, 7);
+    await op.query(
+      "UPDATE subscriptions SET starts_at=now()-interval '8 days',ends_at=now()-interval '1 second' WHERE tenant_id=$1",
+      [a.tenant],
+    );
+    assert.equal((await dashboard(a.token)).entitlement, "EXPIRED");
+    await assert.rejects(
+      changePortal(a.token, { ...save, profileId: p.id }, uid()),
+      { status: 403 },
+    );
+    await assert.rejects(publicPortal(slug, label()), { status: 404 });
+    const expired = (
+      await op.query("SELECT ends_at FROM subscriptions WHERE tenant_id=$1", [
+        a.tenant,
+      ])
+    ).rows[0].ends_at.toISOString();
+    const renewal = await changeSubscription(
+      f.admin,
+      {
+        customerId: a.id,
+        planId: f.plan,
+        action: "RENEW",
+        expectedEnd: expired,
+      },
+      uid(),
+    );
+    await assert.rejects(
+      changeSubscription(
+        f.admin,
+        {
+          action: "RENEW",
+          customerId: a.id,
+          planId: f.plan,
+          expectedEnd: expired,
+        },
+        uid(),
+      ),
+      { status: 409 },
+    );
+    assert.equal(renewal.price, "250");
+    assert.equal((await publicPortal(slug, label())).slug, slug);
+    const period2 = await changeSubscription(
+      f.admin,
+      {
+        customerId: a.id,
+        planId: f.plan,
+        action: "RENEW",
+        expectedEnd: renewal.endsAt,
+      },
+      uid(),
+    );
+    assert.equal(
+      Date.parse(period2.endsAt) - Date.parse(renewal.endsAt),
+      9 * 86400000,
+    );
+    await changeSubscription(
+      f.admin,
+      { customerId: a.id, action: "REVOKE" },
+      uid(),
+    );
+    assert.equal((await dashboard(a.token)).entitlement, "REVOKED");
+    await assert.rejects(publicPortal(slug, label()), { status: 404 });
+    await changeSubscription(
+      f.admin,
+      { customerId: a.id, planId: f.plan, action: "ACTIVATE" },
+      uid(),
+    );
+    await changeAccount(
+      f.admin,
+      { customerId: a.id, action: "SUSPEND" },
+      uid(),
+    );
+    await assert.rejects(dashboard(a.token), { status: 401 });
+    await assert.rejects(login(a.email, a.password, label()), { status: 401 });
+    await assert.rejects(publicPortal(slug, label()), { status: 404 });
+    await changeAccount(
+      f.admin,
+      { customerId: a.id, action: "RESTORE" },
+      uid(),
+    );
+    assert.equal((await publicPortal(slug, label())).name, save.name);
+    await assert.rejects(dashboard(a.token), { status: 401 });
+    const restored = await login(a.email, a.password, label());
+    const reset = await changeAccount(
+      f.admin,
+      { customerId: a.id, action: "RESET" },
+      uid(),
+    );
+    await assert.rejects(dashboard(restored.token), { status: 401 });
+    await assert.rejects(login(a.email, a.password, label()), { status: 401 });
+    await redeem(reset.credential!, opaque(), label(), uid());
+    await assert.rejects(redeem(reset.credential!, opaque(), label(), uid()), {
+      status: 401,
+    });
+    const events = await op.query(
+      "SELECT action FROM subscription_events WHERE tenant_id=$1 ORDER BY created_at",
+      [a.tenant],
+    );
+    assert.deepEqual(
+      events.rows.map((e) => e.action),
+      ["ACTIVATE", "RENEW", "RENEW", "REVOKE", "ACTIVATE"],
+    );
+  } finally {
+    await op.end();
+  }
+});
+test("slug global bersaing, tombstone draft, publikasi terkunci dan arsip", async () => {
+  const f = await foundation(),
+    a = await f.customer(),
+    b = await f.customer(),
+    slug = "kas-" + label();
+  const save = { action: "SAVE" as const, name: "Kas sintetis", slug };
+  await assert.rejects(
+    changePortal(a.token, { ...save, slug: "admin" }, uid()),
+    { status: 400 },
+  );
+  const results = await Promise.allSettled(
+    [a, b].map((c) => changePortal(c.token, save, uid())),
+  );
+  assert.equal(results.filter((s) => s.status === "fulfilled").length, 1);
+  const [winner, loser] = results[0].status === "fulfilled" ? [a, b] : [b, a];
+  const p = (await dashboard(winner.token)).profile!;
+  const fresh = "kas-" + label();
+  await changePortal(
+    winner.token,
+    { ...save, slug: fresh, profileId: p.id },
+    uid(),
+  );
+  await assert.rejects(changePortal(loser.token, save, uid()), {
+    code: "P2002",
+  });
+  await changePortal(
+    winner.token,
+    { action: "PUBLISH", profileId: p.id },
+    uid(),
+  );
+  await assert.rejects(
+    changePortal(winner.token, { ...save, profileId: p.id }, uid()),
+    { status: 409 },
+  );
+  await changePortal(
+    winner.token,
+    { action: "ARCHIVE", profileId: p.id },
+    uid(),
+  );
+  await assert.rejects(publicPortal(fresh, label()), { status: 404 });
+  await assert.rejects(
+    changePortal(loser.token, { ...save, slug: fresh }, uid()),
+    { code: "P2002" },
+  );
+});
