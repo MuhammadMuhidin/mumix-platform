@@ -44,6 +44,12 @@ Environment pengujian menggunakan Node 24.22.3, npm 11.19.1, Next.js 16.4.6, Pri
 
 Temuan selama implementasi: inisialisasi DB pada container memerlukan skrip yang dapat dibaca pengguna postgres. MinIO internal memerlukan bypass proxy untuk hostname layanan. Lock langsung pada tabel tenant dari role control ditolak PostgreSQL. Aplikasi sekarang memakai fungsi lock terbatas dan mempertahankan pembatasan grant. E2E menggunakan server standalone dan fixture bootstrap yang independen dari loader Prisma milik aplikasi.
 
+## Status CI dan smoke
+
+GitHub menandai job `verify` pada PR #3 gagal sebelum runner memulai langkah pertama. Anotasi menyebut pembayaran akun gagal atau spending limit perlu dinaikkan. Pengaturan billing memerlukan tindakan pemilik akun. Setelah runner tersedia, jalankan ulang workflow untuk mendapatkan hasil build image frontend dan pemindaian Trivy. Kedua pemeriksaan tersebut belum dijalankan. [Job dan anotasi GitHub Actions](https://github.com/MuhammadMuhidin/mumix-cash/actions/runs/45827026088/job/139933710915)
+
+Smoke lokal sesudah build menjalankan bundle standalone dengan role runtime. Endpoint `/api/health/live` dan `/api/health/ready` keduanya mengembalikan HTTP 200 dengan status `ok`. Readiness memeriksa ketiga role database dan layanan MinIO.
+
 ## Batas rilis dan item terbuka
 
 - Untuk review ASVS 5.0 Level 2, bukti fase ini mencakup sebagian V3 Web Frontend, V6 Authentication, V7 Session Management dan V8 Authorization. Rate limit IP memakai bucket bersama sampai trusted ingress menimpa header IP. Uji beban, kebijakan retensi audit/rate windows serta keputusan MFA admin perlu dituntaskan sebelum produksi.
