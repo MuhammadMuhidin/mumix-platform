@@ -1,0 +1,21 @@
+COMPOSE = docker compose --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml
+.local/stack.env:
+	node scripts/dev-env.mjs
+services: .local/stack.env
+	$(COMPOSE) up -d --wait cash-postgres minio
+	$(COMPOSE) run --rm storage-init
+migrate: services
+	sh infra/local.sh migrate npm run db:migrate
+dev: migrate
+	sh infra/local.sh runtime npm run dev
+build:
+	npm run build
+test: migrate
+	npm run lint
+	npm run typecheck
+	npm run test:unit
+	sh infra/local.sh test npm run test:integration
+	sh infra/local.sh test npm run test:security
+	npm run build
+	sh infra/local.sh test npm run test:e2e
+.PHONY: services migrate dev build test

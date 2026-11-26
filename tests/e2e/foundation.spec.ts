@@ -1,0 +1,164 @@
+import { test, expect } from "@playwright/test";
+import { syntheticAdmin, label } from "../synthetic";
+import { randomBytes } from "node:crypto";
+test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemulihan", async ({
+  browser,
+  page,
+}) => {
+  const admin = await syntheticAdmin(),
+    email = label() + "@example.invalid",
+    name = "Kas " + label(),
+    slug = "kas-" + label(),
+    plan = "Paket " + label();
+  const pass = randomBytes(25).toString("hex");
+  page.on("dialog", (d) => d.accept());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/login");
+  await page.getByLabel("Email", { exact: true }).fill(admin.email);
+  await page.getByLabel("Kata sandi", { exact: true }).fill(admin.password);
+  await page.getByRole("button", { name: "Masuk", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Administrasi" }),
+  ).toBeVisible();
+  const form = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Paket baru" }) });
+  await form.getByLabel("Nama paket").fill(plan);
+  await form.getByLabel("Durasi (hari)").fill("7");
+  await form.getByLabel("Harga (rupiah)").fill("100");
+  await page.getByRole("button", { name: "Simpan paket" }).click();
+  await expect(page.locator("summary").filter({ hasText: plan })).toBeVisible();
+  await page.getByLabel("Email pelanggan").fill(email);
+  await page.getByRole("button", { name: "Buat pelanggan" }).click();
+  const code = await page
+    .locator("output")
+    .filter({ hasText: "Kode sekali pakai" })
+    .innerText();
+  const section = page
+    .locator("details")
+    .filter({ has: page.locator("summary").filter({ hasText: email }) });
+  await section.locator("summary").click();
+  await section.getByLabel("Paket langganan").selectOption({ label: plan });
+  await section.getByRole("button", { name: "Aktifkan", exact: true }).click();
+  await expect(section.locator("summary")).toContainText("ACTIVE · ACTIVE");
+  const customer = await browser.newContext({
+    baseURL: process.env.APP_ORIGIN,
+    viewport: { width: 390, height: 844 },
+  });
+  const cp = await customer.newPage();
+  cp.on("dialog", (d) => d.accept());
+  await cp.goto("/login");
+  await cp.getByLabel("Kode sekali pakai").fill(code.slice(-64));
+  await cp.getByLabel("Kata sandi baru", { exact: false }).fill(pass);
+  await cp.getByRole("button", { name: "Tetapkan kata sandi" }).click();
+  await expect(cp.getByRole("heading", { name: "Kas saya" })).toBeVisible();
+  await cp.getByLabel("Nama kas untuk publik").fill(name);
+  await cp.getByLabel("Slug portal").fill(slug);
+  await cp.getByRole("button", { name: "Simpan identitas" }).click();
+  await cp.getByRole("button", { name: "Publikasikan portal" }).click();
+  await expect(
+    cp.getByRole("link", { name: "Lihat portal publik" }),
+  ).toBeVisible();
+  expect(
+    await cp.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+  const portal = await browser.newPage({ baseURL: process.env.APP_ORIGIN });
+  await portal.goto("/member/" + slug);
+  await expect(portal.getByRole("heading", { name })).toBeVisible();
+  expect(
+    (await portal.request.get("/api/public/" + slug)).headers()[
+      "cache-control"
+    ],
+  ).toContain("no-store");
+  await section.getByRole("button", { name: "Reset kredensial" }).click();
+  await expect(
+    section.locator("output").filter({ hasText: "Kode sekali pakai" }),
+  ).toBeVisible();
+  expect((await cp.request.get("/api/customer/portal")).status()).toBe(401);
+  await section.getByRole("button", { name: "Tangguhkan akun" }).click();
+  await expect(section.locator("summary")).toContainText("SUSPENDED");
+  expect((await portal.request.get("/api/public/" + slug)).status()).toBe(404);
+  await section.getByRole("button", { name: "Pulihkan akun" }).click();
+  await expect(section.locator("summary")).toContainText("ACTIVE · ACTIVE");
+  await expect
+    .poll(async () =>
+      (await portal.request.get("/api/public/" + slug)).status(),
+    )
+    .toBe(200);
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await customer.close();
+  await portal.close();
+});
+test("permukaan HTTP, CSRF, namespace, cookie dan penolakan lintas role", async ({
+  page,
+  request,
+}) => {
+  for (const path of [
+    "/api/admin/overview",
+    "/api/customer/portal",
+    "/api/customer/export",
+  ])
+    expect((await request.get(path)).status()).toBe(401);
+  for (const path of [
+    "/api/auth/register",
+    "/kas-uji",
+    "/member/kas%2Fkosong",
+    "/api/public/admin",
+  ])
+    expect((await request.get(path)).status()).toBe(404);
+  const admin = await syntheticAdmin(),
+    body = { email: admin.email, password: admin.password };
+  expect((await request.post("/api/auth/login", { data: body })).status()).toBe(
+    403,
+  );
+  const csrf = await (await request.get("/api/auth/csrf")).json();
+  expect(
+    (
+      await request.post("/api/auth/login", {
+        headers: {
+          Origin: "https://example.invalid",
+          "X-CSRF-Token": csrf.token,
+        },
+        data: body,
+      })
+    ).status(),
+  ).toBe(403);
+  const headers = {
+    Origin: process.env.APP_ORIGIN!,
+    "X-CSRF-Token": csrf.token,
+  };
+  const res = await request.post("/api/auth/login", { headers, data: body });
+  expect(res.status()).toBe(200);
+  const cookie = res.headers()["set-cookie"];
+  for (const flag of [
+    "__Host-",
+    "Secure",
+    "HttpOnly",
+    "SameSite=strict",
+    "Path=/",
+  ])
+    expect(cookie.toLowerCase()).toContain(flag.toLowerCase());
+  expect(cookie.toLowerCase()).not.toContain("domain=");
+  expect((await request.get("/api/customer/export")).status()).toBe(403);
+  expect(
+    (
+      await request.post("/api/customer/portal", {
+        headers,
+        data: {
+          action: "SAVE",
+          name: "Uji",
+          slug: "kas-uji",
+          tenantId: "forged",
+        },
+      })
+    ).status(),
+  ).toBe(400);
+  const login = await page.goto("/login");
+  expect(login?.headers()["content-security-policy"]).toContain(
+    "frame-ancestors 'none'",
+  );
+  expect(login?.headers()["content-security-policy"]).not.toContain(
+    "unsafe-eval",
+  );
+});

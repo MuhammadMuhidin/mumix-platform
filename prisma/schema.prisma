@@ -1,0 +1,174 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  CUSTOMER
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum PortalStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Account {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email               String              @unique
+  password_hash       String?
+  role                Role
+  status              AccountStatus       @default(ACTIVE)
+  created_at          DateTime            @default(now()) @db.Timestamptz
+  tenant              Tenant?
+  sessions            Session[]
+  credential          Credential?
+  platform_events     PlatformAudit[]
+  subscription_events SubscriptionEvent[]
+
+  @@map("accounts")
+}
+
+model Session {
+  token_hash String    @id
+  user_id    String    @db.Uuid
+  account    Account   @relation(fields: [user_id], references: [id], onDelete: Restrict)
+  last_seen  DateTime  @default(now()) @db.Timestamptz
+  expires_at DateTime  @db.Timestamptz
+  revoked_at DateTime? @db.Timestamptz
+
+  @@index([user_id])
+  @@map("sessions")
+}
+
+model Credential {
+  user_id    String   @id @db.Uuid
+  account    Account  @relation(fields: [user_id], references: [id], onDelete: Restrict)
+  token_hash String   @unique
+  expires_at DateTime @db.Timestamptz
+
+  @@map("credentials")
+}
+
+model Tenant {
+  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id     String              @unique @db.Uuid
+  owner        Account             @relation(fields: [owner_id], references: [id], onDelete: Restrict)
+  subscription Subscription?
+  events       SubscriptionEvent[]
+  profiles     Profile[]
+  slugs        Slug[]
+
+  @@map("tenants")
+}
+
+model Plan {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String         @unique
+  days          Int
+  price         BigInt
+  available     Boolean        @default(true)
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  tenant_id  String    @id @db.Uuid
+  tenant     Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  plan_id    String    @db.Uuid
+  plan       Plan      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  plan_name  String
+  days       Int
+  price      BigInt
+  starts_at  DateTime  @db.Timestamptz
+  ends_at    DateTime  @db.Timestamptz
+  revoked_at DateTime? @db.Timestamptz
+
+  @@map("subscriptions")
+}
+
+model SubscriptionEvent {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  tenant     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  actor_id   String   @db.Uuid
+  actor      Account  @relation(fields: [actor_id], references: [id], onDelete: Restrict)
+  action     String
+  snapshot   Json
+  request_id String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz
+
+  @@index([tenant_id, created_at])
+  @@map("subscription_events")
+}
+
+model Profile {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String        @unique @db.Uuid
+  tenant    Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  name      String
+  timezone  String        @default("Asia/Jakarta")
+  status    PortalStatus  @default(DRAFT)
+  audits    TenantAudit[]
+
+  @@unique([tenant_id, id])
+  @@map("profiles")
+}
+
+model Slug {
+  slug      String    @id
+  tenant_id String    @db.Uuid
+  tenant    Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  retired   Boolean   @default(false)
+  locked_at DateTime? @db.Timestamptz
+
+  @@index([tenant_id])
+  @@map("slug_registry")
+}
+
+model TenantAudit {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_id   String   @db.Uuid
+  tenant_id  String   @db.Uuid
+  profile_id String   @db.Uuid
+  profile    Profile  @relation(fields: [tenant_id, profile_id], references: [tenant_id, id], onDelete: Restrict)
+  action     String
+  request_id String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz
+
+  @@index([tenant_id, created_at])
+  @@map("tenant_audit_events")
+}
+
+model PlatformAudit {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_id    String   @db.Uuid
+  actor       Account  @relation(fields: [actor_id], references: [id], onDelete: Restrict)
+  action      String
+  resource_id String   @db.Uuid
+  request_id  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+
+  @@index([created_at])
+  @@map("platform_audit_events")
+}
+
+model RateWindow {
+  key   String   @id
+  since DateTime @db.Timestamptz
+  hits  Int
+
+  @@index([since])
+  @@map("rate_windows")
+}

@@ -1,0 +1,166 @@
+:root {
+  font-family: Inter, Arial, sans-serif;
+  color: #162e2b;
+  background: #f3f6f4;
+  font-size: 16px;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+header {
+  background: #103d36;
+  color: white;
+  padding: 1.15rem max(5vw, 1rem);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  color: white;
+}
+.brand span {
+  background: #c6eda6;
+  color: #17382e;
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.45rem;
+}
+main {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3.5rem);
+}
+h1 {
+  font-size: clamp(2rem, 5vw, 3.7rem);
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+  max-width: 20ch;
+  margin: 0.6em 0;
+}
+h2 {
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+  margin: 0 0 1rem;
+}
+p {
+  line-height: 1.55;
+}
+section,
+article {
+  background: white;
+  border: 1px solid #cad7d1;
+  border-radius: 0.75rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  margin: 1rem 0;
+}
+form {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 34rem;
+}
+label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+input,
+select,
+button,
+.button {
+  font: inherit;
+  border-radius: 0.4rem;
+  padding: 0.72rem 0.9rem;
+}
+input,
+select {
+  width: 100%;
+  background: white;
+  border: 1px solid #687f76;
+  color: inherit;
+}
+button,
+.button {
+  width: fit-content;
+  border: 1px solid #1d5847;
+  background: #1d5847;
+  color: white;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+a {
+  color: #235b49;
+}
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #976415;
+  outline-offset: 3px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+details {
+  border-top: 1px solid #cfdbd4;
+  padding: 0.85rem 0;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+details form {
+  margin: 1rem 0;
+}
+code,
+output {
+  overflow-wrap: anywhere;
+}
+output {
+  display: block;
+  background: #e7f3e5;
+  padding: 0.65rem;
+  border-radius: 0.35rem;
+}
+[role="alert"] {
+  color: #8b2626;
+}
+.lead {
+  font-size: 1.2rem;
+  max-width: 53ch;
+}
+.hero {
+  background: #e2eddc;
+  border-color: #c8d9bf;
+  padding: clamp(1.25rem, 5vw, 4rem);
+  margin: 1rem 0 2rem;
+}
+nav {
+  display: flex;
+  gap: 1rem;
+}
+ul {
+  padding-left: 1.4rem;
+}
