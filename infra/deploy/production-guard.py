@@ -55,7 +55,15 @@ def check_identity(config, volumes, containers, mode):
                 raise ValueError("Conflicting network alias: " + name)
 
 
+def check_baseline(before):
+    if before["auth"]["counts"]["admins"] < 1:
+        raise ValueError("No active administrator in existing production database.")
+    if not before["order"]["themes"] or not before["invitation"]["themes"]:
+        raise ValueError("Existing theme tables are empty; verify production database identity.")
+
+
 def check_snapshots(before, after):
+    check_baseline(before)
     for domain, previous in before.items():
         current = after[domain]
         if previous["counts"] != current["counts"]:
@@ -84,6 +92,8 @@ def main():
         ids = docker("ps", "-aq").split()
         containers = json.loads(docker("inspect", *ids)) if ids else []
         check_identity(config, volumes, containers, sys.argv[2])
+    elif sys.argv[1] == "baseline":
+        check_baseline(load(sys.argv[2]))
     elif sys.argv[1] == "compare":
         check_snapshots(load(sys.argv[2]), load(sys.argv[3]))
     else:

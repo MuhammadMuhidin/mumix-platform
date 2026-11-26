@@ -82,7 +82,7 @@ elif [[ "$mode" == snapshot ]]; then
   fi
   case "$service" in
     auth)
-      owner_psql -At -c "SELECT json_build_object('counts', json_build_object('users', (SELECT count(*) FROM public.\"User\")))"
+      owner_psql -At -c "SELECT json_build_object('counts', json_build_object('users', (SELECT count(*) FROM public.\"User\"), 'admins', (SELECT count(*) FROM public.\"User\" WHERE role = 'ADMIN' AND \"deletedAt\" IS NULL)))"
       ;;
     order)
       owner_psql -At -c "SELECT json_build_object('counts', json_build_object('orders', (SELECT count(*) FROM public.\"Order\")), 'themes', COALESCE(json_object_agg(\"themeId\", json_build_object('active', active, 'version', version)), '{}'::json)) FROM public.\"ThemeAvailability\""

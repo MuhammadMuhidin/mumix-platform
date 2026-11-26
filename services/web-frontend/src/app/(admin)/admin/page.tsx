@@ -2,9 +2,9 @@ import { z } from 'zod';
 import { ActionForm } from '@/components/action-form';
 import { AdminRefresh } from '@/components/admin-refresh';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
-import { call, optional } from '@/lib/backend';
+import { BackendError, call, optional } from '@/lib/backend';
 import { adminInvitationMonitor, customer, monitoring, order } from '@/lib/contracts';
-import { requireSession } from '@/lib/session';
+import { confirmSession, requireSession } from '@/lib/session';
 import { loadThemeCatalog } from '@/lib/theme-presentation';
 import { AdminThemeToggle } from '@/components/admin-theme-toggle';
 import './theme-management.css';
@@ -16,8 +16,19 @@ function VersionFields({ id, version }: { id: string; version: number }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="expectedVersion" value={version} /></>;
 }
 
-export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
+export default async function AdminPage(props: PageProps<'/admin'>) {
   const session = await requireSession('ADMIN');
+  try {
+    return await renderAdminPage(props, session);
+  } catch (error) {
+    if (error instanceof BackendError && error.status === 401) {
+      await confirmSession(session.token, 'ADMIN');
+    }
+    throw error;
+  }
+}
+
+async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: Awaited<ReturnType<typeof requireSession>>) {
   const { panel } = await searchParams;
   const current = panel === 'pelanggan' || panel === 'tema' || panel === 'data-tema' || panel === 'undangan' ? panel : undefined;
   const titles = { pelanggan: 'Data Pelanggan', tema: 'Penetapan Tema', 'data-tema': 'Data Tema', undangan: 'Pantau Undangan' };

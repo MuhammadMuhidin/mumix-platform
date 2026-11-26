@@ -12,7 +12,7 @@ class GuardTest(unittest.TestCase):
     def setUp(self):
         self.config = {"name": "wedding", "volumes": {"postgres-data": {"name": "wedding_postgres-data"}}}
         self.before = {
-            "auth": {"counts": {"users": 2}},
+            "auth": {"counts": {"users": 2, "admins": 1}},
             "order": {"counts": {"orders": 1}, "themes": {"a": {"active": True, "version": 2}}},
             "invitation": {"counts": {"invitations": 1}, "themes": {"a": {"price": 20000, "originalPrice": 40000, "version": 3}}},
             "media": {"counts": {"assets": 1}},
@@ -34,6 +34,16 @@ class GuardTest(unittest.TestCase):
                      "NetworkSettings": {"Networks": {"proxy": {"Aliases": ["web-frontend"]}}}}
         with self.assertRaises(ValueError):
             guard.check_identity(self.config, {"wedding_postgres-data"}, [container], "update")
+
+    def test_empty_production_baseline(self):
+        self.before["auth"]["counts"]["admins"] = 0
+        with self.assertRaises(ValueError):
+            guard.check_baseline(self.before)
+
+    def test_empty_catalog_baseline(self):
+        self.before["invitation"]["themes"].clear()
+        with self.assertRaises(ValueError):
+            guard.check_baseline(self.before)
 
     def test_reset_price(self):
         after = copy.deepcopy(self.before)

@@ -78,6 +78,7 @@ if [[ $mode == update ]]; then
   for service in auth order invitation media; do
     bash infra/deploy/database-access.sh snapshot "$service" > "$snapshot_dir/before/$service.json"
   done
+  python3 infra/deploy/production-guard.py baseline "$snapshot_dir/before"
 fi
 
 docker compose up -d --wait --no-build postgres redis-app redis-queue minio
@@ -127,6 +128,7 @@ if (( ${#old_media[@]} )); then
   docker stop "${old_media[@]}"
   docker rm "${old_media[@]}"
 fi
+# Validate the new backend before reopening ingress to the frontend.
+docker compose up -d --wait --no-build core backend
+docker compose exec -T backend node -e 'fetch("http://127.0.0.1:4003/themes/catalog", {signal: AbortSignal.timeout(5000)}).then(async r => {if (!r.ok || !(await r.json()).success) throw Error("Catalog smoke test failed")}).catch(() => {console.error("Catalog smoke test failed; inspect core/backend logs."); process.exitCode=1})'
 docker compose up -d --wait --no-build
-# Health endpoints alone do not exercise service-to-service credentials.
-docker compose exec -T frontend node -e 'fetch(process.env.INVITATION_SERVICE_URL + "/themes/catalog", {signal: AbortSignal.timeout(5000)}).then(async r => {if (!r.ok || !(await r.json()).success) throw Error("Catalog smoke test failed")}).catch(() => {console.error("Catalog smoke test failed; inspect core/backend logs."); process.exitCode=1})'
