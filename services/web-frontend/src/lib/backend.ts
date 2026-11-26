@@ -53,7 +53,12 @@ export async function call<T>(target: keyof typeof service, path: string, schema
   const payload: unknown = response.status === 204 ? { success: true } : await response.json().catch(() => null);
   if (!response.ok) {
     const parsed = errorEnvelope.safeParse(payload);
-    throw new BackendError(response.status, parsed.success ? parsed.data.error.code : 'SERVICE_UNAVAILABLE');
+    const code = parsed.success ? parsed.data.error.code : 'SERVICE_UNAVAILABLE';
+    // No tokens, body, user data or URL parameters in diagnostic logs.
+    if (response.status >= 500 || (response.status === 401 && options?.token)) {
+      console.warn('Backend request rejected', { target, status: response.status, requestId: response.headers.get('x-request-id') });
+    }
+    throw new BackendError(response.status, code);
   }
   const parsed = z.strictObject({
     success: z.literal(true), data: schema, meta: z.record(z.string(), z.unknown()).optional(),

@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 mode=${1:?Pilih deploy atau update}
-exec 9>"$(git rev-parse --git-path wedding-vps.lock)"
+exec 9>>/run/lock/wedding-deploy.lock
 flock -n 9 || { echo 'Deployment lain sedang berjalan.' >&2; exit 1; }
 
 if [[ ! -f .env ]]; then
@@ -43,6 +43,7 @@ if [[ $project != wedding ]]; then
   echo "Expected Compose project wedding; got $project. Check COMPOSE_PROJECT_NAME before deploying; no containers or volumes were changed." >&2
   exit 1
 fi
+docker compose config --format json | python3 infra/deploy/production-guard.py identity "$mode"
 # Validate against the Docker daemon (not the client host) before building or changing containers.
 daemon_cpus=$(docker info --format '{{.NCPU}}')
 docker compose --profile provision config --format json | python3 infra/deploy/check-cpu-limits.py "$daemon_cpus"
@@ -61,6 +62,23 @@ for domain in auth order invitation media; do
   fi
 done
 build_release_images
+
+# Recheck after the build, before touching running services.
+docker compose config --format json | python3 infra/deploy/production-guard.py identity "$mode"
+snapshot_dir=
+if [[ $mode == update ]]; then
+  # Build before downtime; quiesce all writers before taking the baseline.
+  docker compose stop frontend backend core worker
+  mapfile -t legacy_media < <(docker ps -q --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.service=media')
+  if (( ${#legacy_media[@]} )); then docker stop "${legacy_media[@]}"; fi
+  snapshot_dir=$(mktemp -d)
+  mkdir "$snapshot_dir/before" "$snapshot_dir/after"
+  trap 'rc=$?; if [[ $rc == 0 ]]; then rm -r -- "$snapshot_dir"; else echo "Update stopped; applications may be offline. Inspect protected snapshots at $snapshot_dir before retrying." >&2; fi' EXIT
+  docker compose up -d --wait --no-build postgres
+  for service in auth order invitation media; do
+    bash infra/deploy/database-access.sh snapshot "$service" > "$snapshot_dir/before/$service.json"
+  done
+fi
 
 docker compose up -d --wait --no-build postgres redis-app redis-queue minio
 for service in auth order invitation media; do
@@ -84,6 +102,13 @@ for service in auth order invitation media; do
   done
 done
 
+if [[ $mode == update ]]; then
+  for service in auth order invitation media; do
+    bash infra/deploy/database-access.sh snapshot "$service" > "$snapshot_dir/after/$service.json"
+  done
+  python3 infra/deploy/production-guard.py compare "$snapshot_dir/before" "$snapshot_dir/after"
+fi
+
 for service in auth order invitation media; do
   bash infra/deploy/database-access.sh provision "$service"
 done
@@ -103,3 +128,5 @@ if (( ${#old_media[@]} )); then
   docker rm "${old_media[@]}"
 fi
 docker compose up -d --wait --no-build
+# Health endpoints alone do not exercise service-to-service credentials.
+docker compose exec -T frontend node -e 'fetch(process.env.INVITATION_SERVICE_URL + "/themes/catalog", {signal: AbortSignal.timeout(5000)}).then(async r => {if (!r.ok || !(await r.json()).success) throw Error("Catalog smoke test failed")}).catch(() => {console.error("Catalog smoke test failed; inspect core/backend logs."); process.exitCode=1})'

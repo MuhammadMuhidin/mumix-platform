@@ -83,7 +83,7 @@ export default async function AdminPage({ searchParams }: PageProps<'/admin'>) {
 
   return (
     <DashboardLayout area="admin" current={current ? `/admin?panel=${current}` : '/admin'}>
-      <AdminRefresh />
+      {current === 'undangan' && <AdminRefresh />}
       <header className="mumix-dashboard-heading" data-reveal>
         <h1>{current ? titles[current] : 'Dashboard Admin'}</h1>
         {!current && <p>Ringkasan pelanggan dan undangan pernikahan.</p>}
