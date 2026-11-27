@@ -61,14 +61,20 @@ model Credential {
 }
 
 model Tenant {
-  id           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  owner_id     String              @unique @db.Uuid
-  owner        Account             @relation(fields: [owner_id], references: [id], onDelete: Restrict)
-  subscription Subscription?
-  events       SubscriptionEvent[]
-  profiles     Profile[]
-  slugs        Slug[]
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id           String               @unique @db.Uuid
+  owner              Account              @relation(fields: [owner_id], references: [id], onDelete: Restrict)
+  subscription       Subscription?
+  events             SubscriptionEvent[]
+  profiles           Profile[]
+  slugs              Slug[]
+  categories         categories[]
+  contribution_types contribution_types[]
+  finance_requests   finance_requests[]
+  ledger_entries     ledger_entries[]
+  members            members[]
 
+  @@unique([id, owner_id])
   @@map("tenants")
 }
 
@@ -138,14 +144,16 @@ model Slug {
 }
 
 model TenantAudit {
-  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  actor_id   String   @db.Uuid
-  tenant_id  String   @db.Uuid
-  profile_id String   @db.Uuid
-  profile    Profile  @relation(fields: [tenant_id, profile_id], references: [tenant_id, id], onDelete: Restrict)
-  action     String
-  request_id String   @db.Uuid
-  created_at DateTime @default(now()) @db.Timestamptz
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_id    String   @db.Uuid
+  tenant_id   String   @db.Uuid
+  profile_id  String?  @db.Uuid
+  resource_id String?  @db.Uuid
+  changes     Json?
+  profile     Profile? @relation(fields: [tenant_id, profile_id], references: [tenant_id, id], onDelete: Restrict)
+  action      String
+  request_id  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
 
   @@index([tenant_id, created_at])
   @@map("tenant_audit_events")
@@ -171,4 +179,131 @@ model RateWindow {
 
   @@index([since])
   @@map("rate_windows")
+}
+
+model categories {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String           @db.Uuid
+  name           String
+  direction      String
+  archived       Boolean          @default(false)
+  tenants        Tenant           @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ledger_entries ledger_entries[]
+
+  @@unique([tenant_id, direction, name])
+  @@unique([tenant_id, id, direction])
+}
+
+model contribution_rates {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String             @db.Uuid
+  contribution_id    String             @db.Uuid
+  valid_from         DateTime           @db.Date
+  amount             BigInt
+  contribution_types contribution_types @relation(fields: [tenant_id, contribution_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  invoices           invoices[]
+
+  @@unique([tenant_id, contribution_id, id, amount])
+  @@unique([tenant_id, contribution_id, valid_from])
+}
+
+model contribution_types {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String               @db.Uuid
+  name               String
+  recurrence         String
+  first_due          DateTime             @db.Date
+  contribution_rates contribution_rates[]
+  tenants            Tenant               @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, name])
+}
+
+model finance_requests {
+  tenant_id   String @db.Uuid
+  operation   String
+  key         String @db.Uuid
+  fingerprint String
+  result      Json
+  tenants     Tenant @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([tenant_id, operation, key])
+}
+
+model invoices {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String             @db.Uuid
+  member_id          String             @db.Uuid
+  contribution_id    String             @db.Uuid
+  rate_id            String             @db.Uuid
+  period             DateTime           @db.Date
+  due_on             DateTime           @db.Date
+  amount             BigInt
+  contribution_rates contribution_rates @relation(fields: [tenant_id, contribution_id, rate_id, amount], references: [tenant_id, contribution_id, id, amount], onDelete: NoAction, onUpdate: NoAction)
+  members            members            @relation(fields: [tenant_id, member_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, member_id, contribution_id, period])
+  @@index([tenant_id, due_on, id], map: "invoices_by_due")
+}
+
+model ledger_entries {
+  id                   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String          @db.Uuid
+  actor_id             String          @db.Uuid
+  posted_at            DateTime        @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  effective_on         DateTime        @db.Date
+  kind                 String
+  direction            String
+  amount               BigInt
+  note                 String
+  category_id          String?         @db.Uuid
+  reversal_of          String?         @db.Uuid
+  tenants              Tenant          @relation(fields: [tenant_id, actor_id], references: [id, owner_id], onDelete: NoAction, onUpdate: NoAction)
+  categories           categories?     @relation(fields: [tenant_id, category_id, direction], references: [tenant_id, id, direction], onDelete: NoAction, onUpdate: NoAction)
+  ledger_entries       ledger_entries? @relation("ledger_entriesToledger_entries", fields: [tenant_id, reversal_of], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  other_ledger_entries ledger_entries? @relation("ledger_entriesToledger_entries")
+  receipts             receipts?
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, reversal_of])
+  @@index([tenant_id, effective_on, id], map: "ledger_by_date")
+}
+
+model members {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String        @db.Uuid
+  code        String
+  name        String
+  invoices    invoices[]
+  tenants     Tenant        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  memberships memberships[]
+
+  @@unique([tenant_id, code])
+  @@unique([tenant_id, id])
+}
+
+model memberships {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String    @db.Uuid
+  member_id   String    @db.Uuid
+  joined_on   DateTime  @db.Date
+  inactive_on DateTime? @db.Date
+  members     members   @relation(fields: [tenant_id, member_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, member_id, joined_on])
+}
+
+model receipts {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String         @db.Uuid
+  entry_id       String         @db.Uuid
+  digest         String
+  bytes          Int
+  mime           String
+  stored         Boolean        @default(false)
+  ledger_entries ledger_entries @relation(fields: [tenant_id, entry_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, entry_id])
 }

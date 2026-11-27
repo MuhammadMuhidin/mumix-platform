@@ -1,6 +1,6 @@
 # MUMIX CASH
 
-Aplikasi kas bersama untuk bendahara. Phase 1 mencakup akun, langganan manual, identitas kas dan publikasi identitas melalui `/member/[slug]`. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md). Hasil verifikasi dan batas rilis tercantum dalam [laporan Phase 1](docs/phase-1-report.md).
+Aplikasi kas bersama untuk bendahara. Dashboard pelanggan mencakup saldo kas, ledger, anggota, kategori, jenis iuran, riwayat tarif, tagihan, tunggakan dan aktivitas. Portal publik menampilkan identitas melalui `/member/[slug]`. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md). Hasil verifikasi dan batas rilis tercantum dalam [laporan Phase 1](docs/phase-1-report.md) dan [laporan Phase 2](docs/phase-2-report.md).
 
 ## Menjalankan dari checkout baru
 
@@ -12,7 +12,7 @@ make migrate
 make dev
 ```
 
-Buka http://localhost:3000. Pertahankan hostname `localhost` sepanjang sesi. Browser memperlakukan loopback sebagai secure context untuk cookie Secure. Setiap origin di luar loopback memerlukan HTTPS. `make migrate` membuat konfigurasi development acak di `.local/stack.env` (0600), menjalankan PostgreSQL dan MinIO, menyiapkan policy bucket, lalu menerapkan migration versioned. Jangan menghapus atau meregenerasi berkas ini selama volume masih digunakan. Tidak ada akun atau paket bawaan.
+Buka http://localhost:3000. Pertahankan hostname `localhost` sepanjang sesi. Browser memperlakukan loopback sebagai secure context untuk cookie Secure. Setiap origin di luar loopback memerlukan HTTPS. `make migrate` membuat konfigurasi development acak di `.local/stack.env` (0600), menjalankan PostgreSQL, MinIO dan ClamAV, menyiapkan policy bucket, lalu menerapkan migration versioned. Jangan menghapus atau meregenerasi berkas ini selama volume masih digunakan. Tidak ada akun atau paket bawaan.
 
 ### Bootstrap dan pemulihan admin
 
@@ -35,6 +35,14 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 4. Pelanggan menetapkan kata sandi di bagian **Aktivasi atau reset** pada `/login`. Di `/dashboard`, simpan nama dan slug, periksa pratinjau, lalu konfirmasi publikasi.
 5. Uji `/member/[slug]` dari sesi anonim. Arsip, suspensi, pencabutan, atau akhir masa aktif segera menutup portal. Ekspor privat Phase 1 memuat metadata identitas kas dalam JSON.
 
+### Mencatat kas dan menagih iuran
+
+1. Masuk sebagai bendahara dengan langganan aktif. Pada **Transaksi kas**, catat saldo awal jika diperlukan. Pada **Kategori**, buat kategori pemasukan atau pengeluaran lalu buka kategori tersebut untuk mencatat transaksi.
+2. Buka entri di **Transaksi kas** untuk melampirkan satu gambar JPEG/PNG atau melakukan reversal penuh dengan tanggal dan alasan. Simpan transaksi pengganti bila diperlukan. Saldo pada **Ringkasan** mengikuti tanggal efektif di zona waktu kas.
+3. Tambah anggota dengan kode unik dan tanggal bergabung. Saat keanggotaan berakhir, isi tanggal pertama nonaktif. Aktivasi kembali membuka masa keanggotaan baru.
+4. Pada **Jenis iuran**, tentukan jadwal, jatuh tempo pertama dan nominal. **Tambah tarif** menyimpan tarif dengan tanggal berlaku tersendiri. Pilih **Buat tagihan periode** untuk satu bulan atau rentang hingga 12 bulan.
+5. Pada **Tagihan dan tunggakan**, pilih bulan atau status dan buka rekap tahunan. Rekap mencakup seluruh kas untuk tahun pada filter bulan, atau tahun berjalan jika filter kosong. Satu lampiran tetap terkait dengan transaksi yang dipilih. Settlement menjadi pekerjaan Phase 3.
+
 ## Konfigurasi dan batas kepercayaan
 
 | Proses | Konfigurasi |
@@ -42,7 +50,8 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 | Aplikasi | `APP_ORIGIN`, tiga URL koneksi runtime pada [.env.example](.env.example), `RATE_KEY` acak 32 byte hex, endpoint/bucket/kredensial storage terbatas |
 | Operator | `MIGRATION_DATABASE_URL` khusus `cash_migrator` untuk migrasi dan bootstrap/reset |
 | PostgreSQL baru | `infra/init-db.sh` membuat role, menetapkan pemilik schema, mencabut CREATE/TEMP publik dan memisahkan privilege |
-| MinIO | `infra/storage-init.sh` membuat bucket privat dan identitas khusus PutObject pada prefix karantina |
+| MinIO | `infra/storage-init.sh` membuat bucket privat dan identitas aplikasi terbatas pada penulisan karantina dan akses objek bukti privat |
+| Pemindai | `CLAMD_HOST` dan `CLAMD_PORT` menunjuk layanan ClamAV privat. Compose mengisi host `scanner`. Override development memakai loopback 53310. Pemindai harus siap saat mengunggah atau mengunduh bukti. |
 | Opsional | `WHATSAPP_NUMBER` dalam format internasional tanpa tanda tambah. `TRUST_PROXY_IP=yes` hanya di belakang ingress tunggal yang **menimpa** X-Real-IP dan mencegah akses langsung ke app |
 
 Generator development menghasilkan password hex yang aman di URL. Untuk secret eksternal, percent-encode komponen password di connection string. Jalankan proses aplikasi hanya dengan env runtime. Compose memberikan password migrator hanya ke inisialisasi DB. Aplikasi yang dijalankan lewat `make dev` membaca env runtime melalui wrapper. Jangan source seluruh env operator ke shell yang menjalankan Next.

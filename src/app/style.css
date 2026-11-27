@@ -164,3 +164,53 @@ nav {
 ul {
   padding-left: 1.4rem;
 }
+.cash-nav {
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 1rem 0;
+  gap: 0.65rem 1.1rem;
+}
+.cash-nav [aria-current="page"] {
+  font-weight: 750;
+  text-decoration-thickness: 2px;
+}
+.cash-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1.2rem;
+}
+.cash-metrics dd {
+  font-size: 1.35rem;
+  font-weight: 700;
+  margin: 0.35rem 0;
+  overflow-wrap: anywhere;
+}
+.cash-filter {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  max-width: none;
+}
+.cash-filter label {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+article p,
+article h2,
+article small {
+  overflow-wrap: anywhere;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table-wrap th,
+.table-wrap td {
+  text-align: left;
+  padding: 0.6rem;
+  border-bottom: 1px solid #cad7d1;
+}

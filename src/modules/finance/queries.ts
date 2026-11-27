@@ -1,0 +1,135 @@
+import { Prisma } from "@/generated/prisma/client";
+import { financeRead } from "./service";
+import { listInput, type FinanceView } from "./input";
+import type { Tx } from "@/shared/db";
+
+export function localDate(instant: Date, timezone: string) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instant);
+}
+async function calendar(tx: Tx, t: string) {
+  const profile = await tx.profile.findUnique({
+    where: { tenant_id: t },
+    select: { timezone: true },
+  });
+  const timezone = profile?.timezone ?? "Asia/Jakarta";
+  return { timezone, today: localDate(new Date(), timezone) };
+}
+export function cashSummary(token: string | undefined) {
+  return financeRead(token, async (tx, ctx) => {
+    const t = ctx.tenantId,
+      { today, timezone } = await calendar(tx, t);
+    const [row] = await tx.$queryRaw<
+      { balance: string; income: string; expense: string; arrears: string }[]
+    >`
+      SELECT coalesce(sum(CASE WHEN direction='INCOME' THEN amount ELSE -amount END),0)::text AS balance,
+        coalesce(sum(amount) FILTER (WHERE direction='INCOME' AND effective_on>=date_trunc('month',${today}::date)),0)::text AS income,
+        coalesce(sum(amount) FILTER (WHERE direction='EXPENSE' AND effective_on>=date_trunc('month',${today}::date)),0)::text AS expense,
+        (SELECT coalesce(sum(amount),0)::text FROM invoices WHERE tenant_id=${t}::uuid AND due_on<${today}::date) AS arrears
+      FROM ledger_entries WHERE tenant_id=${t}::uuid AND effective_on<=${today}::date`;
+    return { ...row, today, timezone };
+  });
+}
+
+export type ListRow = {
+  id: string;
+  label: string;
+  detail: string;
+  status: string;
+  day: string;
+  amount?: string;
+  code?: string;
+  archived?: boolean;
+  reversed?: boolean;
+  receipt?: string;
+  original?: string;
+  kind?: string;
+  inactive?: string;
+  actor?: string;
+  request?: string;
+};
+function projection(view: FinanceView, t: string, today: string) {
+  const tenant = Prisma.sql`${t}::uuid`,
+    asOf = Prisma.sql`${today}::date`;
+  switch (view) {
+    case "ledger":
+      return Prisma.sql`SELECT e.id,e.note AS label,coalesce(c.name,'') AS detail,e.direction AS status,
+      e.effective_on::text AS day,e.amount::text AS amount,e.kind,e.reversal_of AS original,
+      EXISTS(SELECT FROM ledger_entries r WHERE r.tenant_id=e.tenant_id AND r.reversal_of=e.id) AS reversed,
+      (SELECT id FROM receipts a WHERE a.tenant_id=e.tenant_id AND a.entry_id=e.id AND a.stored) AS receipt
+      FROM ledger_entries e LEFT JOIN categories c ON c.tenant_id=e.tenant_id AND c.id=e.category_id WHERE e.tenant_id=${tenant}`;
+    case "members":
+      return Prisma.sql`SELECT m.id,m.name AS label,m.code AS detail,m.code,
+      CASE WHEN EXISTS(SELECT FROM memberships h WHERE h.tenant_id=m.tenant_id AND h.member_id=m.id AND h.joined_on<=${asOf}
+        AND (h.inactive_on IS NULL OR h.inactive_on>${asOf})) THEN 'ACTIVE' WHEN l.joined_on>${asOf} AND NOT EXISTS
+        (SELECT FROM memberships h WHERE h.tenant_id=m.tenant_id AND h.member_id=m.id AND h.joined_on<=${asOf}) THEN 'UPCOMING' ELSE 'INACTIVE' END AS status,
+      l.joined_on::text AS day,l.inactive_on::text AS inactive FROM members m
+      JOIN LATERAL (SELECT joined_on,inactive_on FROM memberships WHERE tenant_id=m.tenant_id AND member_id=m.id ORDER BY joined_on DESC LIMIT 1) l ON true
+      WHERE m.tenant_id=${tenant}`;
+    case "categories":
+      return Prisma.sql`SELECT id,name AS label, direction AS detail,CASE WHEN archived THEN 'ARCHIVED' ELSE direction END AS status,
+      '' AS day,archived FROM categories WHERE tenant_id=${tenant}`;
+    case "contributions":
+      return Prisma.sql`SELECT c.id,c.name AS label,'' AS detail,c.recurrence AS status,c.first_due::text AS day
+      FROM contribution_types c WHERE c.tenant_id=${tenant}`;
+    case "rates":
+      return Prisma.sql`SELECT r.id,c.name AS label,'' AS detail,c.recurrence AS status,r.valid_from::text AS day,r.amount::text AS amount
+      FROM contribution_rates r JOIN contribution_types c ON c.tenant_id=r.tenant_id AND c.id=r.contribution_id WHERE r.tenant_id=${tenant}`;
+    case "invoices":
+      return Prisma.sql`SELECT i.id,m.name AS label,m.code||' · '||c.name AS detail,
+      CASE WHEN i.due_on<${asOf} THEN 'OVERDUE' ELSE 'UNPAID' END AS status,i.due_on::text AS day,i.amount::text AS amount
+      FROM invoices i JOIN members m ON m.tenant_id=i.tenant_id AND m.id=i.member_id
+      JOIN contribution_types c ON c.tenant_id=i.tenant_id AND c.id=i.contribution_id WHERE i.tenant_id=${tenant}`;
+    case "activity":
+      return Prisma.sql`SELECT id,action AS label,coalesce(resource_id,profile_id)::text AS detail,actor_id AS actor, request_id AS request,
+      '' AS status,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS day
+      FROM tenant_audit_events WHERE tenant_id=${tenant}`;
+  }
+}
+export function listFinance(token: string | undefined, query: unknown) {
+  const params = listInput.parse(query);
+  return financeRead(token, async (tx, ctx) => {
+    const { today, timezone } = await calendar(tx, ctx.tenantId);
+    const base = projection(params.view, ctx.tenantId, today);
+    const order = params.sort === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+    const sortColumn = ["members", "categories", "contributions"].includes(
+      params.view,
+    )
+      ? Prisma.sql`label`
+      : Prisma.sql`day`;
+    const rows = await tx.$queryRaw<ListRow[]>(Prisma.sql`
+      SELECT * FROM (${base}) v WHERE (${params.filter}='' OR status=${params.filter})
+        AND (${params.period}='' OR left(day,7)=${params.period})
+        AND strpos(lower(label||' '||detail),lower(${params.q}))>0
+      ORDER BY ${sortColumn} ${order},id ${order} LIMIT ${params.limit + 1} OFFSET ${(params.page - 1) * params.limit}`);
+    return {
+      rows: rows.slice(0, params.limit),
+      hasNext: rows.length > params.limit,
+      page: params.page,
+      today,
+      timezone,
+      writable: ctx.state === "ACTIVE",
+    };
+  });
+}
+
+export function invoiceYear(token: string | undefined, month?: string) {
+  return financeRead(token, async (tx, ctx) => {
+    const { today } = await calendar(tx, ctx.tenantId);
+    const start = (month || today).slice(0, 4) + "-01-01";
+    return tx.$queryRaw<
+      { period: string; count: number; amount: string; overdue: string }[]
+    >`
+      WITH months AS (SELECT generate_series(${start}::timestamp,
+        ${start}::timestamp + interval '11 months',interval '1 month')::date AS period)
+      SELECT to_char(m.period,'YYYY-MM') AS period,count(i.id)::int AS count,
+        coalesce(sum(i.amount),0)::text AS amount,
+        coalesce(sum(i.amount) FILTER (WHERE i.due_on<${today}::date),0)::text AS overdue
+      FROM months m LEFT JOIN invoices i ON i.tenant_id=${ctx.tenantId}::uuid AND i.period=m.period
+      GROUP BY m.period ORDER BY m.period`;
+  });
+}

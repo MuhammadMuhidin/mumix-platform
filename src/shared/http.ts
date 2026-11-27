@@ -55,37 +55,45 @@ export function mutation<S extends z.ZodType>(
 ) {
   return endpoint(async (ctx) => {
     const { req } = ctx;
-    const csrf = req.cookies.get(CSRF)?.value ?? "";
-    if (
-      req.headers.get("origin") !== config().APP_ORIGIN ||
-      !sameSecret(csrf, req.headers.get("x-csrf-token") ?? "")
-    )
-      throw denied();
+    verifyOrigin(req);
     if (
       req.headers.get("content-type")?.split(";")[0].trim() !==
       "application/json"
     )
       throw new Fault(415, "Kirim JSON.");
-    const reader = req.body?.getReader();
-    if (!reader) throw new Fault(400, "Data tidak valid.");
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.length;
-      if (size > 8192) {
-        await reader.cancel();
-        throw new Fault(413, "Data terlalu besar.");
-      }
-      chunks.push(value);
-    }
+    const bytes = await boundedBody(req, 8192);
     let input: unknown;
     try {
-      input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      input = JSON.parse(bytes.toString("utf8"));
     } catch {
       throw new Fault(400, "Data tidak valid.");
     }
     return fn(ctx, schema.parse(input));
   });
+}
+
+export function verifyOrigin(req: NextRequest) {
+  const csrf = req.cookies.get(CSRF)?.value ?? "";
+  if (
+    req.headers.get("origin") !== config().APP_ORIGIN ||
+    !sameSecret(csrf, req.headers.get("x-csrf-token") ?? "")
+  )
+    throw denied();
+}
+export async function boundedBody(req: NextRequest, maximum: number) {
+  const reader = req.body?.getReader();
+  if (!reader) throw new Fault(400, "Data tidak valid.");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > maximum) {
+      await reader.cancel();
+      throw new Fault(413, "Data terlalu besar.");
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
 }

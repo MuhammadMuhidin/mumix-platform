@@ -1,3 +1,4 @@
+import { CashOverview } from "./overview";
 import { portalDto } from "@/modules/transparency/dto";
 import Link from "next/link";
 import { ActionForm } from "../forms";
@@ -19,6 +20,7 @@ export default async function Dashboard() {
         <h1>Kas saya</h1>
         <ActionForm path="/api/auth/logout" label="Keluar" logout />
       </div>
+      {(write || entitlement === "EXPIRED") && <CashOverview />}
       <section>
         <h2>Langganan</h2>
         <p>{status[entitlement]}</p>

@@ -2,7 +2,7 @@ COMPOSE = docker compose --env-file .local/stack.env -f docker-compose.yml -f do
 .local/stack.env:
 	node scripts/dev-env.mjs
 services: .local/stack.env
-	$(COMPOSE) up -d --wait cash-postgres minio
+	$(COMPOSE) up -d --wait cash-postgres minio scanner
 	$(COMPOSE) run --rm storage-init
 migrate: services
 	sh infra/local.sh migrate npm run db:migrate

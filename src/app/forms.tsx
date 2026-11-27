@@ -1,10 +1,11 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-type Field = {
+export type Field = {
   name: string;
   label: string;
-  type?: "text" | "password" | "email" | "number" | "boolean";
+  type?:
+    "text" | "password" | "email" | "number" | "boolean" | "date" | "month";
   value?: string;
   options?: { value: string; label: string }[];
   autoComplete?: string;
@@ -19,6 +20,7 @@ type Props = {
   confirmText?: string;
   login?: boolean;
   logout?: boolean;
+  idempotent?: boolean;
 };
 export function ActionForm({
   path,
@@ -28,7 +30,9 @@ export function ActionForm({
   confirmText,
   login,
   logout,
+  idempotent,
 }: Props) {
+  const attempt = useRef<{ body: string; key: string } | null>(null);
   const router = useRouter();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -64,7 +68,16 @@ export function ActionForm({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    if (busy || (confirmText && !window.confirm(confirmText))) return;
+    if (busy) return;
+    const confirmation =
+      fixed.action === "REVERSE"
+        ? [
+            confirmText,
+            new FormData(form).get("date"),
+            new FormData(form).get("note"),
+          ].join("\n")
+        : confirmText;
+    if (confirmation && !window.confirm(confirmation)) return;
     setBusy(true);
     setError("");
     setResult("");
@@ -79,6 +92,12 @@ export function ActionForm({
             : f.type === "boolean"
               ? value === "true"
               : value;
+      }
+      if (idempotent) {
+        const body = JSON.stringify(payload);
+        if (attempt.current?.body !== body)
+          attempt.current = { body, key: crypto.randomUUID() };
+        payload.key = attempt.current.key;
       }
       const csrf = await fetch("/api/auth/csrf", { cache: "no-store" }).then(
         (r) => r.json(),
@@ -99,11 +118,17 @@ export function ActionForm({
         );
         return;
       }
+      if (idempotent) {
+        attempt.current = null;
+        form.reset();
+      }
       setResult(
         body.credential
           ? "Kode sekali pakai (30 menit). Serahkan secara privat: " +
               body.credential
-          : "Perubahan tersimpan.",
+          : typeof body.generated === "number"
+            ? body.generated + " tagihan baru dibuat."
+            : "Perubahan tersimpan.",
       );
       router.refresh();
     } catch (err) {
