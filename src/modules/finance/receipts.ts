@@ -1,38 +1,15 @@
-import { createHash } from "node:crypto";
-import sharp from "sharp";
-import {
-  GetObjectCommand,
-  PutObjectCommand,
-  S3ServiceException,
-} from "@aws-sdk/client-s3";
 import { customerTask } from "@/modules/auth/guards";
-import { config } from "@/shared/config";
-import { conflict, Fault, missing } from "@/shared/errors";
-import { storageClient } from "@/shared/storage";
+import { conflict, missing } from "@/shared/errors";
 import { auditContext } from "./transaction";
 import { financeRead } from "./service";
-import { scan } from "./scan";
-
-export const receiptLimit = 5 * 1024 * 1024;
-const hash = (bytes: Buffer) =>
-  createHash("sha256").update(bytes).digest("hex");
-const invalid = () =>
-  new Fault(
-    415,
-    "Pilih gambar JPEG atau PNG yang valid, maksimal 5 MiB dan 12 megapiksel.",
-  );
-function checkEnvelope(bytes: Buffer, mime: string) {
-  if (!bytes.length || bytes.length > receiptLimit) throw invalid();
-  const png =
-    mime === "image/png" &&
-    bytes.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) &&
-    bytes.subarray(-12).equals(Buffer.from("0000000049454e44ae426082", "hex"));
-  const jpeg =
-    mime === "image/jpeg" &&
-    bytes.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex")) &&
-    bytes.subarray(-2).equals(Buffer.from("ffd9", "hex"));
-  if (!png && !jpeg) throw invalid();
-}
+import {
+  checkEnvelope,
+  fileDigest,
+  scanImage,
+  storeImage,
+  downloadImage,
+} from "./images";
+export { receiptLimit } from "./images";
 export async function attachReceipt(
   token: string | undefined,
   entryId: string,
@@ -41,7 +18,7 @@ export async function attachReceipt(
   bytes: Buffer,
 ) {
   checkEnvelope(bytes, mime);
-  const digest = hash(bytes);
+  const digest = fileDigest(bytes);
   // Reserve a durable, tenant-scoped key before any external write. Retrying the
   // same bytes recovers from an interruption between PutObject and finalization.
   const existing = await customerTask(token, true, async (tx, ctx) => {
@@ -62,16 +39,7 @@ export async function attachReceipt(
     return prior;
   });
   if (existing?.stored) return { id: existing.id };
-  await scan(bytes);
-  try {
-    // Force a complete decode with a pixel ceiling before retaining the original.
-    await sharp(bytes, {
-      limitInputPixels: 12000000,
-      failOn: "warning",
-    }).stats();
-  } catch {
-    throw invalid();
-  }
+  await scanImage(bytes);
   const record = await customerTask(token, true, async (tx, ctx) => {
     await auditContext(tx, ctx, requestId);
     const where = {
@@ -93,25 +61,7 @@ export async function attachReceipt(
       })
     );
   });
-  const s3 = storageClient();
-  try {
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: config().STORAGE_BUCKET,
-        Key: record.tenant_id + "/receipts/" + record.id,
-        Body: bytes,
-        ContentType: "application/octet-stream",
-        IfNoneMatch: "*",
-      }),
-    );
-  } catch (e) {
-    if (!(
-      e instanceof S3ServiceException && e.$metadata.httpStatusCode === 412
-    ))
-      throw e;
-  } finally {
-    s3.destroy();
-  }
+  await storeImage(record.tenant_id + "/receipts/" + record.id, bytes);
   return customerTask(token, true, async (tx, ctx) => {
     await auditContext(tx, ctx, requestId);
     await tx.receipts.updateMany({
@@ -131,29 +81,7 @@ export async function readReceipt(token: string | undefined, id: string) {
       return row;
     });
   const r = await authorize();
-  const client = storageClient();
-  try {
-    const obj = await client.send(
-      new GetObjectCommand({
-        Bucket: config().STORAGE_BUCKET,
-        Key: r.tenant_id + "/receipts/" + id,
-      }),
-    );
-    if (!obj.Body || obj.ContentLength !== r.bytes) throw missing();
-    const bytes = Buffer.from(await obj.Body.transformToByteArray());
-    if (hash(bytes) !== r.digest) throw missing();
-    await scan(bytes);
-    // Downloads expose a metadata-free raster. Original evidence stays private.
-    const safe = await sharp(bytes, {
-      limitInputPixels: 12000000,
-      failOn: "warning",
-    })
-      .rotate()
-      .jpeg()
-      .toBuffer();
-    await authorize();
-    return safe;
-  } finally {
-    client.destroy();
-  }
+  const safe = await downloadImage(r.tenant_id + "/receipts/" + id, r);
+  await authorize();
+  return safe;
 }

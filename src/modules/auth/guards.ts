@@ -36,23 +36,30 @@ export function customerTask<T>(
   write: boolean,
   work: (tx: Tx, ctx: TenantContext) => Promise<T>,
 ) {
-  return db("tenant").$transaction(async (tx) => {
-    const a = await authenticate(tx, token);
-    if (a.role !== "CUSTOMER" || !a.tenant_id) throw denied();
-    const tenant = a.tenant_id;
-    if (write) await tx.$executeRaw`SELECT lock_tenant(${tenant}::uuid)`;
-    await tx.$queryRaw`SELECT set_config('cash.tenant',${tenant},true)`;
-    const [row] = await tx.$queryRaw<
-      { state: Entitlement }[]
-    >`SELECT effective_subscription(${tenant}::uuid) AS state`;
-    if (
-      !row ||
-      !["PENDING", "ACTIVE", "EXPIRED", "REVOKED"].includes(row.state)
-    )
-      throw denied();
-    if (write && row.state !== "ACTIVE") throw denied();
-    return work(tx, { tenantId: tenant, userId: a.user_id, state: row.state });
-  });
+  return db("tenant").$transaction(
+    async (tx) => {
+      const a = await authenticate(tx, token);
+      if (a.role !== "CUSTOMER" || !a.tenant_id) throw denied();
+      const tenant = a.tenant_id;
+      if (write) await tx.$executeRaw`SELECT lock_tenant(${tenant}::uuid)`;
+      await tx.$queryRaw`SELECT set_config('cash.tenant',${tenant},true)`;
+      const [row] = await tx.$queryRaw<
+        { state: Entitlement }[]
+      >`SELECT effective_subscription(${tenant}::uuid) AS state`;
+      if (
+        !row ||
+        !["PENDING", "ACTIVE", "EXPIRED", "REVOKED"].includes(row.state)
+      )
+        throw denied();
+      if (write && row.state !== "ACTIVE") throw denied();
+      return work(tx, {
+        tenantId: tenant,
+        userId: a.user_id,
+        state: row.state,
+      });
+    },
+    { isolationLevel: "ReadCommitted" },
+  );
 }
 export async function ownProfile(tx: Tx, ctx: TenantContext, id: string) {
   const profile = await tx.profile.findFirst({

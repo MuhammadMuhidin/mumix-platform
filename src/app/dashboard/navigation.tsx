@@ -7,6 +7,8 @@ export const titles: Record<FinanceView, string> = {
   contributions: "Jenis iuran",
   rates: "Riwayat tarif",
   invoices: "Tagihan dan tunggakan",
+  payments: "Pembayaran",
+  proofs: "Verifikasi bukti",
   activity: "Aktivitas kas",
 };
 export function CashNav({ current }: { current?: FinanceView }) {

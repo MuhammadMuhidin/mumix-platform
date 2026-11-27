@@ -20,6 +20,33 @@ function monthIndex(s: string) {
 }
 export const financeInput = z.discriminatedUnion("action", [
   z.strictObject({
+    action: z.literal("PAY"),
+    key,
+    invoiceIds: z
+      .array(id.transform((s) => s.toLowerCase()))
+      .min(1)
+      .max(50)
+      .refine((ids) => new Set(ids).size === ids.length)
+      .transform((ids) => ids.sort()),
+    date: businessDate,
+    method: z.enum(["CASH", "TRANSFER"]),
+  }),
+  z.strictObject({
+    action: z.literal("APPROVE_PROOF"),
+    key,
+    id,
+    date: businessDate,
+  }),
+  z.strictObject({ action: z.literal("REJECT_PROOF"), key, id, note }),
+  z.strictObject({
+    action: z.literal("REVERSE_PAYMENT"),
+    key,
+    id,
+    date: businessDate,
+    note,
+  }),
+  z.strictObject({ action: z.enum(["ISSUE_TOKEN", "REVOKE_TOKEN"]), key, id }),
+  z.strictObject({
     action: z.literal("MEMBER"),
     key,
     code,
@@ -102,6 +129,8 @@ export const views = [
   "rates",
   "invoices",
   "activity",
+  "payments",
+  "proofs",
 ] as const;
 export type FinanceView = (typeof views)[number];
 export const listInput = z.strictObject({

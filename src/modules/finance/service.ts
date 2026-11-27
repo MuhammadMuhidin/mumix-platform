@@ -5,9 +5,11 @@ import {
   auditContext,
   fingerprint,
   one,
-  replay,
+  reserveRequest,
   type Result,
 } from "./transaction";
+import { settle, reversePayment, rejectProof } from "./payments";
+import { invitationSecret, invoiceInvitation } from "./invitations";
 import { postEntry } from "./ledger";
 import { memberChange } from "./members";
 import { contributionChange } from "./billing";
@@ -29,14 +31,33 @@ export async function changeFinance(
   requestId: string,
 ): Promise<Result> {
   const input = financeInput.parse(command);
-  return customerTask(token, true, async (tx, ctx) => {
+  const result = await customerTask(token, true, async (tx, ctx) => {
     const t = ctx.tenantId,
       hash = fingerprint(input);
-    const prior = await replay(tx, t, input.action, input.key, hash);
+    const prior = await reserveRequest(tx, t, input.action, input.key, hash);
     if (prior) return prior;
     await auditContext(tx, ctx, requestId);
     let result;
     switch (input.action) {
+      case "PAY":
+      case "APPROVE_PROOF":
+        result = await settle(tx, ctx, input);
+        break;
+      case "REVERSE_PAYMENT":
+        result = await reversePayment(tx, ctx, input);
+        break;
+      case "REJECT_PROOF":
+        result = await rejectProof(tx, ctx, input.id, input.note);
+        break;
+      case "ISSUE_TOKEN":
+      case "REVOKE_TOKEN":
+        result = await invoiceInvitation(
+          tx,
+          t,
+          input.id,
+          input.action === "ISSUE_TOKEN",
+        );
+        break;
       case "MEMBER":
       case "EDIT_MEMBER":
       case "LEAVE":
@@ -69,15 +90,19 @@ export async function changeFinance(
         result = await contributionChange(tx, t, input);
         break;
     }
-    await tx.finance_requests.create({
-      data: {
-        tenant_id: t,
-        operation: input.action,
-        key: input.key,
-        fingerprint: hash,
-        result,
+    await tx.finance_requests.update({
+      where: {
+        tenant_id_operation_key: {
+          tenant_id: t,
+          operation: input.action,
+          key: input.key,
+        },
       },
+      data: { result },
     });
     return result;
   });
+  return input.action === "ISSUE_TOKEN"
+    ? { ...result, proofToken: invitationSecret(result.id) }
+    : result;
 }

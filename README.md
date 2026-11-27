@@ -1,6 +1,6 @@
 # MUMIX CASH
 
-Aplikasi kas bersama untuk bendahara. Dashboard pelanggan mencakup saldo kas, ledger, anggota, kategori, jenis iuran, riwayat tarif, tagihan, tunggakan dan aktivitas. Portal publik menampilkan identitas melalui `/member/[slug]`. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md). Hasil verifikasi dan batas rilis tercantum dalam [laporan Phase 1](docs/phase-1-report.md) dan [laporan Phase 2](docs/phase-2-report.md).
+Aplikasi kas bersama untuk bendahara. Dashboard pelanggan mencakup saldo kas, ledger, anggota, kategori, jenis iuran, riwayat tarif, tagihan, tunggakan dan aktivitas. Portal publik menampilkan identitas melalui `/member/[slug]`. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md). Hasil verifikasi dan batas rilis tercantum dalam [laporan Phase 1](docs/phase-1-report.md), [laporan Phase 2](docs/phase-2-report.md), dan [laporan Phase 3](docs/phase-3-report.md).
 
 ## Menjalankan dari checkout baru
 
@@ -41,7 +41,14 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 2. Buka entri di **Transaksi kas** untuk melampirkan satu gambar JPEG/PNG atau melakukan reversal penuh dengan tanggal dan alasan. Simpan transaksi pengganti bila diperlukan. Saldo pada **Ringkasan** mengikuti tanggal efektif di zona waktu kas.
 3. Tambah anggota dengan kode unik dan tanggal bergabung. Saat keanggotaan berakhir, isi tanggal pertama nonaktif. Aktivasi kembali membuka masa keanggotaan baru.
 4. Pada **Jenis iuran**, tentukan jadwal, jatuh tempo pertama dan nominal. **Tambah tarif** menyimpan tarif dengan tanggal berlaku tersendiri. Pilih **Buat tagihan periode** untuk satu bulan atau rentang hingga 12 bulan.
-5. Pada **Tagihan dan tunggakan**, pilih bulan atau status dan buka rekap tahunan. Rekap mencakup seluruh kas untuk tahun pada filter bulan, atau tahun berjalan jika filter kosong. Satu lampiran tetap terkait dengan transaksi yang dipilih. Settlement menjadi pekerjaan Phase 3.
+5. Pada **Tagihan dan tunggakan**, pilih bulan atau status dan buka rekap tahunan. Rekap mencakup seluruh kas untuk tahun pada filter bulan, atau tahun berjalan jika filter kosong.
+
+### Menerima dan memverifikasi pembayaran
+
+1. Di **Tagihan dan tunggakan**, cari nama atau kode anggota. Buka **Catat pembayaran**, pilih satu atau beberapa tagihan anggota tersebut, metode tunai atau transfer, dan tanggal dana diterima. Untuk periode mendatang, buat tagihannya terlebih dahulu. Konfirmasi rincian dan jumlah rupiah yang ditampilkan.
+2. Untuk menerima bukti transfer, publikasikan portal lalu pilih **Terbitkan kode unggah** pada satu tagihan. Kirim alamat dan kode secara privat kepada anggota. Kode berlaku 24 jam untuk satu berkas JPEG/PNG hingga 5 MiB. **Cabut kode unggah** menutup akses. Penerbitan ulang mengganti kode sebelumnya.
+3. Anggota membuka alamat tersebut, memasukkan kode, dan mengirim gambar. Di **Verifikasi bukti**, bendahara mengunduh salinan aman dan memeriksa dana yang masuk. **Setujui bukti** mencatat transfer pada tanggal penerimaan. **Tolak bukti** menyimpan alasan. Bukti yang berbenturan dengan pembayaran manual tetap menunggu keputusan bendahara.
+4. Di **Pembayaran**, **Balikkan pembayaran** mencatat pengeluaran lawan serta membuka seluruh tagihan terkait. Histori alokasi dan keputusan bukti tetap tersedia. **Rekonsiliasi** menampilkan jumlah pembayaran yang berselisih dan menyediakan rincian bagi pemilik kas.
 
 ## Konfigurasi dan batas kepercayaan
 

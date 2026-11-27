@@ -3,10 +3,18 @@ import Link from "next/link";
 import { protectedPage } from "@/shared/page-auth";
 import { formatMoney, listInput, views } from "@/modules/finance/input";
 import { listFinance, invoiceYear } from "@/modules/finance/queries";
+import { reconcilePayments } from "@/modules/finance/reconciliation";
 import { CashNav, titles } from "../navigation";
-import { CreateCommand, RowActions } from "../commands";
+import { CreateCommand, RowActions, PayInvoices } from "../commands";
 
 const labels: Record<string, string> = {
+  PAYMENT: "Pembayaran iuran",
+  PAID: "Lunas",
+  CASH: "Tunai",
+  TRANSFER: "Transfer",
+  PENDING: "Menunggu verifikasi",
+  APPROVED: "Disetujui",
+  REJECTED: "Ditolak",
   OPENING: "Saldo awal",
   DIRECT: "Transaksi langsung",
   REVERSAL: "Reversal",
@@ -22,6 +30,13 @@ const labels: Record<string, string> = {
   UNPAID: "Belum jatuh tempo",
 };
 const eventNames: Record<string, string> = {
+  "payments.INSERT": "Pembayaran dicatat",
+  "invoices.UPDATE": "Status pelunasan diubah",
+  PROOF_SUBMITTED: "Bukti diterima",
+  PROOF_APPROVED: "Bukti disetujui",
+  PROOF_REJECTED: "Bukti ditolak",
+  PROOF_TOKEN_INSERT: "Kode unggah diterbitkan",
+  PROOF_TOKEN_UPDATE: "Kode unggah dicabut",
   "members.INSERT": "Anggota ditambahkan",
   "members.UPDATE": "Identitas anggota diubah",
   "memberships.INSERT": "Masa keanggotaan dimulai",
@@ -44,7 +59,9 @@ const filters = {
   categories: ["INCOME", "EXPENSE", "ARCHIVED"],
   contributions: ["MONTHLY", "ONCE"],
   rates: ["MONTHLY", "ONCE"],
-  invoices: ["OVERDUE", "UNPAID"],
+  invoices: ["OVERDUE", "UNPAID", "PAID"],
+  payments: ["CASH", "TRANSFER"],
+  proofs: ["PENDING", "APPROVED", "REJECTED"],
   activity: [],
 };
 export default async function FinancePage(
@@ -62,6 +79,8 @@ export default async function FinancePage(
   const { rows, writable, today, hasNext } = await protectedPage((token) =>
     listFinance(token, query),
   );
+  const reconciliation =
+    view === "payments" ? await protectedPage(reconcilePayments) : null;
   const months =
     view === "invoices"
       ? await protectedPage((token) => invoiceYear(token, query.period))
@@ -121,6 +140,27 @@ export default async function FinancePage(
           <button>Terapkan</button>
         </form>
       </section>
+      {view === "invoices" && writable && (
+        <PayInvoices rows={rows} today={today} />
+      )}
+      {view === "payments" && (
+        <Link href="/dashboard/invoices">
+          Pilih tagihan untuk mencatat pembayaran
+        </Link>
+      )}
+      {reconciliation && (
+        <details>
+          <summary>Rekonsiliasi · {reconciliation.count} selisih</summary>
+          <p>
+            {reconciliation.count === 0
+              ? "Seluruh pembayaran sesuai dengan alokasi, tagihan, dan ledger."
+              : "Periksa pembayaran yang berselisih."}
+          </p>
+          {reconciliation.count > 0 && (
+            <a href="/api/customer/reconciliation">Lihat rincian selisih</a>
+          )}
+        </details>
+      )}
       {months && (
         <details>
           <summary>
@@ -174,7 +214,7 @@ export default async function FinancePage(
           {view === "activity" && (
             <details>
               <summary>Rincian audit</summary>
-              <p>Aktor · {r.actor}</p>
+              <p>Aktor · {r.actor ?? "Pengunjung"}</p>
               <p>ID permintaan · {r.request}</p>
             </details>
           )}

@@ -192,6 +192,7 @@ ul {
   max-width: none;
 }
 .cash-filter label {
+  grid-template-columns: minmax(0, 1fr);
   flex: 1 1 9rem;
   min-width: 0;
 }
@@ -213,4 +214,16 @@ article small {
   text-align: left;
   padding: 0.6rem;
   border-bottom: 1px solid #cad7d1;
+}
+
+fieldset {
+  min-width: 0;
+}
+fieldset label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+fieldset input[type="checkbox"] {
+  width: auto;
 }
