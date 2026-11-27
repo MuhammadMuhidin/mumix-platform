@@ -142,21 +142,85 @@ export function RowActions({
             <Upload entryId={r.id} />
           </details>
         )}
-        {write && !r.reversed && r.kind !== "REVERSAL" && (
-          <Command
-            action="REVERSE"
-            label="Balikkan transaksi"
-            id={r.id}
-            confirmText={`Balikkan seluruh transaksi ${r.label} tanggal ${r.day} sebesar ${formatMoney(r.amount!)}? Entri lawan akan ditambahkan ke ledger.`}
-            fields={[
-              date("date", "Tanggal reversal", today),
-              { name: "note", label: "Alasan koreksi" },
-            ]}
-          />
+        {write &&
+          !r.reversed &&
+          r.kind !== "REVERSAL" &&
+          r.kind !== "PAYMENT" && (
+            <Command
+              action="REVERSE"
+              label="Balikkan transaksi"
+              id={r.id}
+              confirmText={`Balikkan seluruh transaksi ${r.label} tanggal ${r.day} sebesar ${formatMoney(r.amount!)}? Entri lawan akan ditambahkan ke ledger.`}
+              fields={[
+                date("date", "Tanggal reversal", today),
+                { name: "note", label: "Alasan koreksi" },
+              ]}
+            />
+          )}
+      </>
+    );
+  if (view === "proofs")
+    return (
+      <>
+        <a href={"/api/customer/proofs?id=" + r.id} download>
+          Unduh bukti pembayaran
+        </a>
+        {r.reason && <p>Alasan penolakan · {r.reason}</p>}
+        {write && r.status === "PENDING" && (
+          <>
+            <Command
+              action="APPROVE_PROOF"
+              id={r.id}
+              label="Setujui bukti"
+              confirmText={`Dana ${r.label} · ${r.detail} sebesar ${formatMoney(r.amount!)} sudah diterima? Tagihan akan lunas dan pemasukan dicatat.`}
+              fields={[date("date", "Tanggal dana diterima", today)]}
+            />
+            <Command
+              action="REJECT_PROOF"
+              id={r.id}
+              label="Tolak bukti"
+              confirmText={`Tolak bukti ${r.label} · ${r.detail} sebesar ${formatMoney(r.amount!)}?`}
+              fields={[{ name: "note", label: "Alasan penolakan" }]}
+            />
+          </>
         )}
       </>
     );
   if (!write) return null;
+  if (view === "payments" && !r.reversed)
+    return (
+      <Command
+        action="REVERSE_PAYMENT"
+        id={r.id}
+        label="Balikkan pembayaran"
+        confirmText={`Balikkan ${formatMoney(r.amount!)} milik ${r.label} · ${r.detail}? Semua tagihan pembayaran ini dibuka kembali.`}
+        fields={[
+          date("date", "Tanggal reversal", today),
+          { name: "note", label: "Alasan koreksi" },
+        ]}
+      />
+    );
+  if (view === "invoices" && r.status !== "PAID")
+    return (
+      <>
+        <Command
+          action="ISSUE_TOKEN"
+          id={r.id}
+          label="Terbitkan kode unggah"
+          fields={[]}
+          confirmText="Aktifkan unggah pada portal terpublikasi untuk tagihan ini selama 24 jam? Kode sebelumnya kedaluwarsa."
+        />
+        {r.invitation && (
+          <Command
+            action="REVOKE_TOKEN"
+            id={r.id}
+            label="Cabut kode unggah"
+            fields={[]}
+            confirmText="Tutup akses unggah untuk kode ini?"
+          />
+        )}
+      </>
+    );
   if (view === "members")
     return (
       <>
@@ -253,4 +317,53 @@ export function RowActions({
       </>
     );
   return null;
+}
+
+export function PayInvoices({
+  rows,
+  today,
+}: {
+  rows: ListRow[];
+  today: string;
+}) {
+  const groups = new Map<string, ListRow[]>();
+  for (const row of rows)
+    if (row.status !== "PAID" && row.memberId) {
+      const member = groups.get(row.memberId) ?? [];
+      member.push(row);
+      groups.set(row.memberId, member);
+    }
+  return [...groups.entries()].map(([id, group]) => (
+    <Command
+      key={id}
+      action="PAY"
+      label={"Catat pembayaran · " + group[0].label + " · " + group[0].code}
+      confirmText={
+        "Konfirmasi penerimaan dana dari " +
+        group[0].label +
+        " untuk tagihan berikut."
+      }
+      fields={[
+        {
+          name: "invoiceIds",
+          type: "checkboxes",
+          label: "Tagihan yang dilunasi",
+          options: group.map((i) => ({
+            value: i.id,
+            label: i.detail + " · " + i.day + " · " + formatMoney(i.amount!),
+            amount: i.amount,
+          })),
+        },
+        {
+          name: "method",
+          label: "Metode pembayaran",
+          options: [
+            { value: "CASH", label: "Tunai" },
+            { value: "TRANSFER", label: "Transfer" },
+          ],
+        },
+        date("date", "Tanggal dana diterima", today),
+      ]}
+    />
+  ));
 }

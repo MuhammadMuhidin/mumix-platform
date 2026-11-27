@@ -29,7 +29,7 @@ export function cashSummary(token: string | undefined) {
       SELECT coalesce(sum(CASE WHEN direction='INCOME' THEN amount ELSE -amount END),0)::text AS balance,
         coalesce(sum(amount) FILTER (WHERE direction='INCOME' AND effective_on>=date_trunc('month',${today}::date)),0)::text AS income,
         coalesce(sum(amount) FILTER (WHERE direction='EXPENSE' AND effective_on>=date_trunc('month',${today}::date)),0)::text AS expense,
-        (SELECT coalesce(sum(amount),0)::text FROM invoices WHERE tenant_id=${t}::uuid AND due_on<${today}::date) AS arrears
+        (SELECT coalesce(sum(amount),0)::text FROM invoices WHERE tenant_id=${t}::uuid AND paid_by IS NULL AND due_on<${today}::date) AS arrears
       FROM ledger_entries WHERE tenant_id=${t}::uuid AND effective_on<=${today}::date`;
     return { ...row, today, timezone };
   });
@@ -49,6 +49,9 @@ export type ListRow = {
   original?: string;
   kind?: string;
   inactive?: string;
+  memberId?: string;
+  invitation?: boolean;
+  reason?: string;
   actor?: string;
   request?: string;
 };
@@ -81,9 +84,26 @@ function projection(view: FinanceView, t: string, today: string) {
       FROM contribution_rates r JOIN contribution_types c ON c.tenant_id=r.tenant_id AND c.id=r.contribution_id WHERE r.tenant_id=${tenant}`;
     case "invoices":
       return Prisma.sql`SELECT i.id,m.name AS label,m.code||' · '||c.name AS detail,
-      CASE WHEN i.due_on<${asOf} THEN 'OVERDUE' ELSE 'UNPAID' END AS status,i.due_on::text AS day,i.amount::text AS amount
+      m.code,m.id AS "memberId",EXISTS(SELECT FROM proof_tokens k WHERE k.tenant_id=i.tenant_id AND k.invoice_id=i.id AND k.revoked_at IS NULL AND k.expires_at>clock_timestamp()) AS invitation,
+      CASE WHEN i.paid_by IS NOT NULL THEN 'PAID' WHEN i.due_on<${asOf} THEN 'OVERDUE' ELSE 'UNPAID' END AS status,i.due_on::text AS day,i.amount::text AS amount
       FROM invoices i JOIN members m ON m.tenant_id=i.tenant_id AND m.id=i.member_id
       JOIN contribution_types c ON c.tenant_id=i.tenant_id AND c.id=i.contribution_id WHERE i.tenant_id=${tenant}`;
+    case "payments":
+      return Prisma.sql`SELECT p.id,m.name AS label,m.code||' · '||string_agg(c.name||' '||to_char(i.period,'YYYY-MM'),', ' ORDER BY i.period,i.id) AS detail,
+        p.method AS status,p.received_on::text AS day,p.amount::text AS amount,
+        EXISTS(SELECT FROM ledger_entries r WHERE r.tenant_id=p.tenant_id AND r.payment_id=p.id AND r.kind='REVERSAL') AS reversed
+        FROM payments p JOIN members m ON (m.tenant_id,m.id)=(p.tenant_id,p.member_id)
+        JOIN payment_allocations a ON (a.tenant_id,a.payment_id)=(p.tenant_id,p.id)
+        JOIN invoices i ON (i.tenant_id,i.id)=(a.tenant_id,a.invoice_id)
+        JOIN contribution_types c ON (c.tenant_id,c.id)=(i.tenant_id,i.contribution_id)
+        WHERE p.tenant_id=${tenant} GROUP BY p.id,m.id`;
+    case "proofs":
+      return Prisma.sql`SELECT f.id,m.name AS label,m.code||' · '||c.name||' '||to_char(i.period,'YYYY-MM') AS detail,
+        f.status,(f.created_at AT TIME ZONE 'UTC')::date::text AS day,i.amount::text AS amount,f.reason
+        FROM payment_proofs f JOIN invoices i ON (i.tenant_id,i.id)=(f.tenant_id,f.invoice_id)
+        JOIN members m ON (m.tenant_id,m.id)=(i.tenant_id,i.member_id)
+        JOIN contribution_types c ON (c.tenant_id,c.id)=(i.tenant_id,i.contribution_id)
+        WHERE f.tenant_id=${tenant} AND f.ready`;
     case "activity":
       return Prisma.sql`SELECT id,action AS label,coalesce(resource_id,profile_id)::text AS detail,actor_id AS actor, request_id AS request,
       '' AS status,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS day
@@ -128,7 +148,7 @@ export function invoiceYear(token: string | undefined, month?: string) {
         ${start}::timestamp + interval '11 months',interval '1 month')::date AS period)
       SELECT to_char(m.period,'YYYY-MM') AS period,count(i.id)::int AS count,
         coalesce(sum(i.amount),0)::text AS amount,
-        coalesce(sum(i.amount) FILTER (WHERE i.due_on<${today}::date),0)::text AS overdue
+        coalesce(sum(i.amount) FILTER (WHERE i.paid_by IS NULL AND i.due_on<${today}::date),0)::text AS overdue
       FROM months m LEFT JOIN invoices i ON i.tenant_id=${ctx.tenantId}::uuid AND i.period=m.period
       GROUP BY m.period ORDER BY m.period`;
   });

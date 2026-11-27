@@ -21,6 +21,7 @@ export async function postEntry(
     if (!original) throw missing();
     if (
       original.kind === "REVERSAL" ||
+      original.kind === "PAYMENT" ||
       common.effective_on < original.effective_on
     )
       throw conflict();
