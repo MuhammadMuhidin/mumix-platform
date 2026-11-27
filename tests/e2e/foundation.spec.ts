@@ -1,6 +1,18 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { syntheticAdmin, label } from "../synthetic";
 import { randomBytes } from "node:crypto";
+async function findAdminRecord(page: Page, text: string, nextLabel: string) {
+  // Read the committed list after submission. Repeated suites can fill several pages.
+  await page.reload();
+  const summary = page.locator("summary").filter({ hasText: text });
+  const next = page.getByRole("link", { name: nextLabel, exact: true });
+  while (!(await summary.count()) && (await next.count())) {
+    const href = await next.getAttribute("href");
+    if (!href) break;
+    await page.goto(new URL(href, page.url()).href);
+  }
+  await expect(summary).toBeVisible();
+}
 test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemulihan", async ({
   browser,
   page,
@@ -27,13 +39,15 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await form.getByLabel("Durasi (hari)").fill("7");
   await form.getByLabel("Harga (rupiah)").fill("100");
   await page.getByRole("button", { name: "Simpan paket" }).click();
-  await expect(page.locator("summary").filter({ hasText: plan })).toBeVisible();
+  await expect(form.locator("output")).toHaveText("Perubahan tersimpan.");
+  await findAdminRecord(page, plan, "Paket berikutnya");
   await page.getByLabel("Email pelanggan").fill(email);
   await page.getByRole("button", { name: "Buat pelanggan" }).click();
   const code = await page
     .locator("output")
     .filter({ hasText: "Kode sekali pakai" })
     .innerText();
+  await findAdminRecord(page, email, "Pelanggan berikutnya");
   const section = page
     .locator("details")
     .filter({ has: page.locator("summary").filter({ hasText: email }) });

@@ -1,0 +1,256 @@
+import Link from "next/link";
+import { ActionForm, type Field } from "@/app/forms";
+import { formatMoney, type FinanceView } from "@/modules/finance/input";
+import type { ListRow } from "@/modules/finance/queries";
+import { Upload } from "./upload";
+const code = { name: "code", label: "Kode anggota" },
+  name = { name: "name", label: "Nama" },
+  amount = { name: "amount", label: "Nominal (rupiah)" };
+const note = { name: "note", label: "Keterangan" };
+function date(name: string, label: string, value?: string): Field {
+  return { name, label, type: "date", value };
+}
+function Command({
+  action,
+  label,
+  fields,
+  id,
+  confirmText,
+}: {
+  action: string;
+  label: string;
+  fields: Field[];
+  id?: string;
+  confirmText?: string;
+}) {
+  return (
+    <details>
+      <summary>{label}</summary>
+      <ActionForm
+        path="/api/customer/finance"
+        label={label}
+        fields={fields}
+        fixed={id ? { action, id } : { action }}
+        confirmText={confirmText}
+        idempotent
+      />
+    </details>
+  );
+}
+export function CreateCommand({
+  view,
+  today,
+}: {
+  view: FinanceView;
+  today: string;
+}) {
+  switch (view) {
+    case "members":
+      return (
+        <Command
+          action="MEMBER"
+          label="Tambah anggota"
+          fields={[code, name, date("joinedOn", "Tanggal bergabung", today)]}
+        />
+      );
+    case "categories":
+      return (
+        <Command
+          action="CATEGORY"
+          label="Tambah kategori"
+          fields={[
+            name,
+            {
+              name: "direction",
+              label: "Arus kas",
+              options: [
+                { value: "INCOME", label: "Pemasukan" },
+                { value: "EXPENSE", label: "Pengeluaran" },
+              ],
+            },
+          ]}
+        />
+      );
+    case "contributions":
+      return (
+        <Command
+          action="CONTRIBUTION"
+          label="Tambah jenis iuran"
+          fields={[
+            name,
+            {
+              name: "recurrence",
+              label: "Jadwal",
+              options: [
+                { value: "MONTHLY", label: "Bulanan" },
+                { value: "ONCE", label: "Sekali bayar" },
+              ],
+            },
+            date("firstDue", "Jatuh tempo pertama", today),
+            amount,
+          ]}
+        />
+      );
+    case "ledger":
+      return (
+        <>
+          <Link className="button" href="/dashboard/categories">
+            Catat transaksi per kategori
+          </Link>
+          <Command
+            action="OPENING"
+            label="Catat saldo awal"
+            fields={[amount, date("date", "Tanggal efektif", today), note]}
+          />
+        </>
+      );
+    case "invoices":
+      return (
+        <Link href="/dashboard/contributions">
+          Buat tagihan dari jenis iuran
+        </Link>
+      );
+    default:
+      return null;
+  }
+}
+export function RowActions({
+  view,
+  row: r,
+  today,
+  write,
+}: {
+  view: FinanceView;
+  row: ListRow;
+  today: string;
+  write: boolean;
+}) {
+  if (view === "ledger")
+    return (
+      <>
+        {r.original && <small>Referensi transaksi asal · {r.original}</small>}
+        {r.receipt && (
+          <p>
+            <a href={"/api/customer/receipts?id=" + r.receipt} download>
+              Unduh bukti transaksi
+            </a>
+          </p>
+        )}
+        {write && !r.receipt && (
+          <details>
+            <summary>Tambah lampiran</summary>
+            <Upload entryId={r.id} />
+          </details>
+        )}
+        {write && !r.reversed && r.kind !== "REVERSAL" && (
+          <Command
+            action="REVERSE"
+            label="Balikkan transaksi"
+            id={r.id}
+            confirmText={`Balikkan seluruh transaksi ${r.label} tanggal ${r.day} sebesar ${formatMoney(r.amount!)}? Entri lawan akan ditambahkan ke ledger.`}
+            fields={[
+              date("date", "Tanggal reversal", today),
+              { name: "note", label: "Alasan koreksi" },
+            ]}
+          />
+        )}
+      </>
+    );
+  if (!write) return null;
+  if (view === "members")
+    return (
+      <>
+        <Command
+          action="EDIT_MEMBER"
+          id={r.id}
+          label="Ubah identitas"
+          fields={[
+            { ...code, value: r.code },
+            { ...name, value: r.label },
+          ]}
+        />
+        <Command
+          action={r.inactive ? "REJOIN" : "LEAVE"}
+          id={r.id}
+          label={r.inactive ? "Aktifkan kembali" : "Nonaktifkan anggota"}
+          fields={[
+            date(
+              "date",
+              r.inactive
+                ? "Tanggal bergabung kembali"
+                : "Tanggal pertama nonaktif",
+              today,
+            ),
+          ]}
+        />
+      </>
+    );
+  if (view === "categories")
+    return (
+      <>
+        {!r.archived && (
+          <details>
+            <summary>
+              Catat {r.detail === "INCOME" ? "pemasukan" : "pengeluaran"}
+            </summary>
+            <ActionForm
+              idempotent
+              path="/api/customer/finance"
+              label="Simpan transaksi"
+              fixed={{ action: "DIRECT", categoryId: r.id }}
+              fields={[amount, date("date", "Tanggal efektif", today), note]}
+            />
+          </details>
+        )}
+        <Command
+          action="EDIT_CATEGORY"
+          label="Ubah kategori"
+          id={r.id}
+          fields={[
+            { ...name, value: r.label },
+            {
+              name: "archived",
+              label: "Status",
+              type: "boolean",
+              value: String(r.archived),
+              options: [
+                { value: "false", label: "Aktif" },
+                { value: "true", label: "Diarsipkan" },
+              ],
+            },
+          ]}
+        />
+      </>
+    );
+  if (view === "contributions")
+    return (
+      <>
+        <Command
+          action="RATE"
+          label="Tambah tarif"
+          id={r.id}
+          fields={[date("validFrom", "Berlaku sejak", today), amount]}
+        />
+        <Command
+          action="GENERATE"
+          label="Buat tagihan periode"
+          id={r.id}
+          fields={[
+            {
+              name: "period",
+              label: "Dari bulan",
+              type: "month",
+              value: today.slice(0, 7),
+            },
+            {
+              name: "through",
+              label: "Sampai bulan (maks. 12 bulan)",
+              type: "month",
+              value: today.slice(0, 7),
+            },
+          ]}
+        />
+      </>
+    );
+  return null;
+}

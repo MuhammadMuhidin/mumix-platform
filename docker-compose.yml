@@ -41,11 +41,15 @@ services:
     volumes:
       - ./infra/storage-init.sh:/init/setup.sh:ro
     networks: [private]
+  scanner:
+    image: clamav/clamav:stable@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
+    networks: [private, front]
   cash-frontend:
     build: .
     depends_on:
       cash-postgres: { condition: service_healthy }
       storage-init: { condition: service_completed_successfully }
+      scanner: { condition: service_started }
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
       CONTROL_DATABASE_URL: postgresql://cash_control:${CONTROL_PASSWORD:?}@cash-postgres:5432/cash
@@ -54,6 +58,7 @@ services:
       TRUST_PROXY_IP: ${TRUST_PROXY_IP:-no}
       WHATSAPP_NUMBER: ${WHATSAPP_NUMBER:-}
       RATE_KEY: ${RATE_KEY:?}
+      CLAMD_HOST: scanner
       STORAGE_ENDPOINT: http://minio:9000
       STORAGE_BUCKET: ${STORAGE_BUCKET:?}
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?}

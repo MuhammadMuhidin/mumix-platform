@@ -12,7 +12,7 @@ mc mb --ignore-existing "local/$STORAGE_BUCKET"
 mc anonymous set none "local/$STORAGE_BUCKET"
 case "$STORAGE_BUCKET" in *[!a-z0-9-]*|'') exit 2;; esac
 cat >/tmp/quarantine.json <<EOF
-{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:PutObject"],"Resource":["arn:aws:s3:::$STORAGE_BUCKET/*/quarantine/*"]}]}
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:PutObject"],"Resource":["arn:aws:s3:::$STORAGE_BUCKET/*/quarantine/*"]},{"Effect":"Allow","Action":["s3:GetObject","s3:PutObject"],"Resource":["arn:aws:s3:::$STORAGE_BUCKET/*/receipts/*"]}]}
 EOF
 mc admin policy create local cash-quarantine /tmp/quarantine.json
 mc admin user add local "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" >/dev/null
