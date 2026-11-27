@@ -119,11 +119,13 @@ export function RowActions({
   row: r,
   today,
   write,
+  canIssueProof,
 }: {
   view: FinanceView;
   row: ListRow;
   today: string;
   write: boolean;
+  canIssueProof: boolean;
 }) {
   if (view === "ledger")
     return (
@@ -152,7 +154,7 @@ export function RowActions({
               id={r.id}
               confirmText={`Balikkan seluruh transaksi ${r.label} tanggal ${r.day} sebesar ${formatMoney(r.amount!)}? Entri lawan akan ditambahkan ke ledger.`}
               fields={[
-                date("date", "Tanggal reversal", today),
+                date("date", "Tanggal pembalikan", today),
                 { name: "note", label: "Alasan koreksi" },
               ]}
             />
@@ -195,7 +197,7 @@ export function RowActions({
         label="Balikkan pembayaran"
         confirmText={`Balikkan ${formatMoney(r.amount!)} milik ${r.label} · ${r.detail}? Semua tagihan pembayaran ini dibuka kembali.`}
         fields={[
-          date("date", "Tanggal reversal", today),
+          date("date", "Tanggal pembalikan", today),
           { name: "note", label: "Alasan koreksi" },
         ]}
       />
@@ -203,13 +205,15 @@ export function RowActions({
   if (view === "invoices" && r.status !== "PAID")
     return (
       <>
-        <Command
-          action="ISSUE_TOKEN"
-          id={r.id}
-          label="Terbitkan kode unggah"
-          fields={[]}
-          confirmText="Aktifkan unggah pada portal terpublikasi untuk tagihan ini selama 24 jam? Kode sebelumnya kedaluwarsa."
-        />
+        {canIssueProof && (
+          <Command
+            action="ISSUE_TOKEN"
+            id={r.id}
+            label="Terbitkan kode unggah"
+            fields={[]}
+            confirmText="Aktifkan unggah pada portal terpublikasi untuk tagihan ini selama 24 jam? Kode sebelumnya kedaluwarsa."
+          />
+        )}
         {r.invitation && (
           <Command
             action="REVOKE_TOKEN"

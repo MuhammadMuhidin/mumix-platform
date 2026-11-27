@@ -5,6 +5,7 @@ export function Upload(props: { entryId: string } | { slug: string }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [filename, setFilename] = useState("");
   const visitor = "slug" in props;
   const router = useRouter();
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -38,6 +39,7 @@ export function Upload(props: { entryId: string } | { slug: string }) {
       if (!response.ok) throw Error((await response.json()).error);
       if (visitor) {
         form.reset();
+        setFilename("");
         setSent(true);
       } else router.refresh();
     } catch (e) {
@@ -47,7 +49,7 @@ export function Upload(props: { entryId: string } | { slug: string }) {
     }
   }
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} aria-busy={busy}>
       {visitor && (
         <label>
           Kode unggah dari bendahara
@@ -62,7 +64,20 @@ export function Upload(props: { entryId: string } | { slug: string }) {
       )}
       <label>
         Bukti transaksi (JPEG/PNG, maks. 5 MiB)
-        <input type="file" name="file" accept="image/png,image/jpeg" required />
+        <span className="file-picker">
+          <span aria-hidden="true">
+            <strong>Pilih berkas</strong> {filename || "Belum ada berkas"}
+          </span>
+          <input
+            type="file"
+            name="file"
+            accept="image/png,image/jpeg"
+            required
+            onChange={(event) =>
+              setFilename(event.currentTarget.files?.[0]?.name ?? "")
+            }
+          />
+        </span>
       </label>
       <button disabled={busy}>
         {busy ? "Memeriksa bukti…" : "Lampirkan bukti"}

@@ -14,12 +14,17 @@ export default function RootLayout({
   return (
     <html lang="id">
       <body>
-        <header>
+        <a className="skip-link" href="#main-content">
+          Lewati ke konten
+        </a>
+        <header className="site-header">
           <Link href="/" className="brand">
             <span aria-hidden="true">M</span>MUMIX CASH
           </Link>
         </header>
-        <main>{children}</main>
+        <main id="main-content" tabIndex={-1}>
+          {children}
+        </main>
       </body>
     </html>
   );

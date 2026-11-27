@@ -1,6 +1,6 @@
 # MUMIX CASH
 
-Aplikasi kas bersama untuk bendahara. Dashboard pelanggan mencakup saldo kas, ledger, anggota, kategori, jenis iuran, riwayat tarif, tagihan, tunggakan dan aktivitas. Portal publik menampilkan identitas melalui `/member/[slug]`. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md). Hasil verifikasi dan batas rilis tercantum dalam [laporan Phase 1](docs/phase-1-report.md), [laporan Phase 2](docs/phase-2-report.md), dan [laporan Phase 3](docs/phase-3-report.md).
+Aplikasi kas bersama untuk bendahara. Dashboard pelanggan mencakup saldo kas, ledger, anggota, kategori, jenis iuran, riwayat tarif, tagihan, tunggakan dan aktivitas. Portal `/member/[slug]` menampilkan data kas yang dipilih bendahara. Laporan privat dan publik mendukung pemilihan periode serta unduhan PDF dan CSV. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md). Hasil verifikasi dan batas rilis tercantum dalam [laporan Phase 1](docs/phase-1-report.md), [laporan Phase 2](docs/phase-2-report.md), [laporan Phase 3](docs/phase-3-report.md), dan [laporan Phase 4](docs/phase-4-report.md).
 
 ## Menjalankan dari checkout baru
 
@@ -29,15 +29,15 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 
 ### Alur pertama
 
-1. Masuk di `/login`. Di `/admin`, buat paket dengan durasi dan harga yang ditetapkan operator.
+1. Masuk di `/login`. Di **Paket Langganan** pada `/admin`, buat paket dengan durasi dan harga yang ditetapkan operator.
 2. Buat pelanggan. Aplikasi membuat akun dan satu tenant dalam transaksi yang sama. Kirim kode sekali pakai melalui kanal privat yang telah diverifikasi.
-3. Buka rincian pelanggan, pilih paket dan aktifkan setelah pembayaran langganan diverifikasi.
-4. Pelanggan menetapkan kata sandi di bagian **Aktivasi atau reset** pada `/login`. Di `/dashboard`, simpan nama dan slug, periksa pratinjau, lalu konfirmasi publikasi.
-5. Uji `/member/[slug]` dari sesi anonim. Arsip, suspensi, pencabutan, atau akhir masa aktif segera menutup portal. Ekspor privat Phase 1 memuat metadata identitas kas dalam JSON.
+3. Buka tab **Langganan**, pilih pelanggan dan paket, dan aktifkan setelah pembayaran langganan diverifikasi.
+4. Pelanggan menetapkan kata sandi di bagian **Aktivasi atau reset** pada `/login`. Di **Transparansi**, simpan nama dan slug, periksa pratinjau, lalu konfirmasi publikasi.
+5. Uji `/member/[slug]` dari sesi anonim. Arsip, suspensi, pencabutan, atau akhir masa aktif segera menutup portal.
 
 ### Mencatat kas dan menagih iuran
 
-1. Masuk sebagai bendahara dengan langganan aktif. Pada **Transaksi kas**, catat saldo awal jika diperlukan. Pada **Kategori**, buat kategori pemasukan atau pengeluaran lalu buka kategori tersebut untuk mencatat transaksi.
+1. Masuk sebagai bendahara dengan langganan aktif. Pada **Cashflow → Transaksi kas**, catat saldo awal jika diperlukan. Pada **Kategori**, buat kategori pemasukan atau pengeluaran lalu buka kategori tersebut untuk mencatat transaksi.
 2. Buka entri di **Transaksi kas** untuk melampirkan satu gambar JPEG/PNG atau melakukan reversal penuh dengan tanggal dan alasan. Simpan transaksi pengganti bila diperlukan. Saldo pada **Ringkasan** mengikuti tanggal efektif di zona waktu kas.
 3. Tambah anggota dengan kode unik dan tanggal bergabung. Saat keanggotaan berakhir, isi tanggal pertama nonaktif. Aktivasi kembali membuka masa keanggotaan baru.
 4. Pada **Jenis iuran**, tentukan jadwal, jatuh tempo pertama dan nominal. **Tambah tarif** menyimpan tarif dengan tanggal berlaku tersendiri. Pilih **Buat tagihan periode** untuk satu bulan atau rentang hingga 12 bulan.
@@ -46,9 +46,16 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 ### Menerima dan memverifikasi pembayaran
 
 1. Di **Tagihan dan tunggakan**, cari nama atau kode anggota. Buka **Catat pembayaran**, pilih satu atau beberapa tagihan anggota tersebut, metode tunai atau transfer, dan tanggal dana diterima. Untuk periode mendatang, buat tagihannya terlebih dahulu. Konfirmasi rincian dan jumlah rupiah yang ditampilkan.
-2. Untuk menerima bukti transfer, publikasikan portal lalu pilih **Terbitkan kode unggah** pada satu tagihan. Kirim alamat dan kode secara privat kepada anggota. Kode berlaku 24 jam untuk satu berkas JPEG/PNG hingga 5 MiB. **Cabut kode unggah** menutup akses. Penerbitan ulang mengganti kode sebelumnya.
+2. Untuk menerima bukti transfer, publikasikan portal, izinkan **Pengiriman bukti dengan kode**, lalu pilih **Terbitkan kode unggah** pada satu tagihan. Kirim alamat dan kode secara privat kepada anggota. Kode berlaku 24 jam untuk satu berkas JPEG/PNG hingga 5 MiB. **Cabut kode unggah** menutup akses. Penerbitan ulang mengganti kode sebelumnya.
 3. Anggota membuka alamat tersebut, memasukkan kode, dan mengirim gambar. Di **Verifikasi bukti**, bendahara mengunduh salinan aman dan memeriksa dana yang masuk. **Setujui bukti** mencatat transfer pada tanggal penerimaan. **Tolak bukti** menyimpan alasan. Bukti yang berbenturan dengan pembayaran manual tetap menunggu keputusan bendahara.
 4. Di **Pembayaran**, **Balikkan pembayaran** mencatat pengeluaran lawan serta membuka seluruh tagihan terkait. Histori alokasi dan keputusan bukti tetap tersedia. **Rekonsiliasi** menampilkan jumlah pembayaran yang berselisih dan menyediakan rincian bagi pemilik kas.
+
+### Menerbitkan data kas dan mengunduh laporan
+
+1. Di **Cashflow**, pilih transaksi yang akan tampil dalam riwayat publik. Portal mengambil jenis, tanggal dan nominal untuk transaksi yang dipilih.
+2. Di **Transparansi**, atur data yang diizinkan dan buka **Pratinjau pengunjung** untuk melihat perubahan sebelum menyimpannya. Saat portal pertama kali dipublikasikan, slug dikunci. Gunakan **Salin tautan** untuk membagikan alamatnya.
+3. Di **Laporan**, pilih bulan atau rentang tanggal hingga 366 hari sampai hari ini. Unduhan PDF dan CSV memakai filter yang sama. Bila suatu bagian melampaui 5.000 baris, perkecil rentang.
+4. Jika opsi **Laporan publik** aktif, pengunjung dapat membuka laporan yang mengikuti visibilitas portal. CSV berformat UTF-8 dengan BOM dan pemisah koma. Di Excel, gunakan impor teks/CSV dan pilih pemisah koma jika perlu.
 
 ## Konfigurasi dan batas kepercayaan
 
@@ -90,11 +97,11 @@ npm run build
 sh infra/local.sh test npm run test:e2e
 ```
 
-`npm run start` melayani bundle standalone sesudah build (gunakan `sh infra/local.sh runtime npm run start` untuk konfigurasi lokal). `GET /api/health/live` memeriksa proses. `GET /api/health/ready` mengembalikan 200/503 dari pemeriksaan koneksi database runtime dan MinIO. Pipeline PR menjalankan gate otomatis dan pemindaian image.
+`npm run start` melayani bundle standalone sesudah build (gunakan `sh infra/local.sh runtime npm run start` untuk konfigurasi lokal). `GET /api/health/live` memeriksa proses. `GET /api/health/ready` mengembalikan 200/503 dari pemeriksaan koneksi database runtime dan MinIO. Pipeline PR menjalankan gate otomatis dan pemindaian image. Playwright menulis tangkapan layar ke `test-results/phase-4-*/`.
 
 ## Struktur dan perubahan data
 
-- `src/app` berisi halaman, formulir dan HTTP handler. `src/modules` menangani auth, customer-admin, subscription, tenant, transparency dan audit. `src/shared` menangani validasi environment, akses Prisma, transport HTTP dan storage.
+- `src/app` berisi halaman, formulir dan HTTP handler. `src/modules` menangani auth, customer-admin, subscription, tenant, finance, transparency, report dan audit. `src/shared` menangani validasi environment, akses Prisma, transport HTTP dan storage.
 - Model relasional berada di [prisma/schema.prisma](prisma/schema.prisma). SQL otoritatif untuk RLS, trigger dan GRANT ada di [prisma/migrations](prisma/migrations).
 - Terapkan migrasi melalui `npm run db:migrate` dengan kredensial operator. Verifikasi migrasi tertunda dan backup terenkripsi DB beserta private objects sebelum perubahan environment berisi data. Jika rilis aplikasi gagal, gunakan image sebelumnya hanya jika kompatibel. Pertahankan data serta histori audit dan lakukan perbaikan schema melalui migrasi maju yang direview. Restore terisolasi dan target RPO/RTO merupakan gate produksi.
 

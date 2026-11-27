@@ -1,7 +1,9 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { formatMoney } from "@/modules/finance/input";
 import { useRouter } from "next/navigation";
+import { PortalAvailability } from "./dashboard/availability";
+import { submitJson } from "./submit";
 export type Field = {
   name: string;
   label: string;
@@ -24,7 +26,7 @@ type Props = {
   path: string;
   label: string;
   fields?: Field[];
-  fixed?: Record<string, string>;
+  fixed?: Record<string, string | boolean>;
   confirmText?: string;
   login?: boolean;
   logout?: boolean;
@@ -45,38 +47,39 @@ export function ActionForm({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [result, setResult] = useState(""),
-    [preview, setPreview] = useState("");
-  const [availability, setAvailability] = useState("");
+    [preview, setPreview] = useState(
+      fields.find((f) => f.name === "slug")?.value ?? "",
+    );
+  const [confirmation, setConfirmation] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const answer = useRef<((value: boolean) => void) | null>(null);
+  const dialogTitle = useId();
+  const persistentResult = /kode privat|Kode sekali pakai/.test(result);
   useEffect(() => {
-    if (!preview) return;
-    const ctrl = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const res = await fetch(
-          "/api/customer/availability?slug=" + encodeURIComponent(preview),
-          { signal: ctrl.signal, cache: "no-store" },
-        );
-        const data = await res.json();
-        if (!ctrl.signal.aborted)
-          setAvailability(
-            res.ok && data.available
-              ? "Tersedia saat diperiksa."
-              : "Slug tidak tersedia.",
-          );
-      } catch {
-        if (!ctrl.signal.aborted)
-          setAvailability("Pemeriksaan belum berhasil.");
-      }
-    }, 350);
+    if (!result || persistentResult) return;
+    const timeout = setTimeout(() => setResult(""), 5000);
+    const clear = () => setResult("");
+    window.addEventListener("cash:toast", clear);
     return () => {
-      clearTimeout(timer);
-      ctrl.abort();
+      clearTimeout(timeout);
+      window.removeEventListener("cash:toast", clear);
     };
-  }, [preview]);
+  }, [result, persistentResult]);
+  function confirmAction(message: string) {
+    setConfirmation(message);
+    return new Promise<boolean>((resolve) => {
+      answer.current = resolve;
+      dialog.current?.showModal();
+    });
+  }
+  function completeConfirmation() {
+    answer.current?.(dialog.current?.returnValue === "confirm");
+    answer.current = null;
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    if (busy) return;
+    if (busy || answer.current) return;
     const data = new FormData(form);
     let confirmation = confirmText;
     if (fixed.action === "PAY") {
@@ -98,14 +101,17 @@ export function ActionForm({
       ].join("\n");
     } else if (
       ["REVERSE", "REVERSE_PAYMENT", "APPROVE_PROOF", "REJECT_PROOF"].includes(
-        fixed.action,
+        String(fixed.action),
       )
     ) {
       confirmation = [confirmText, data.get("date"), data.get("note")]
         .filter(Boolean)
         .join("\n");
     }
-    if (confirmation && !window.confirm(confirmation)) return;
+    if (confirmation) {
+      if (dialog.current) dialog.current.returnValue = "";
+      if (!(await confirmAction(confirmation))) return;
+    }
     setBusy(true);
     setError("");
     setResult("");
@@ -130,19 +136,7 @@ export function ActionForm({
           attempt.current = { body, key: crypto.randomUUID() };
         payload.key = attempt.current.key;
       }
-      const csrf = await fetch("/api/auth/csrf", { cache: "no-store" }).then(
-        (r) => r.json(),
-      );
-      const res = await fetch(path, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": csrf.token,
-        },
-        body: JSON.stringify(payload),
-      });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? "Gagal menyimpan perubahan.");
+      const body = await submitJson(path, payload);
       if (login || logout) {
         window.location.assign(
           logout ? "/login" : body.role === "ADMIN" ? "/admin" : "/dashboard",
@@ -153,6 +147,7 @@ export function ActionForm({
         attempt.current = null;
         form.reset();
       }
+      window.dispatchEvent(new Event("cash:toast"));
       setResult(
         body.proofToken
           ? "Kirim alamat " +
@@ -175,60 +170,89 @@ export function ActionForm({
     }
   }
   return (
-    <form onSubmit={submit}>
-      {fields.map((f) =>
-        f.type === "checkboxes" ? (
-          <fieldset key={f.name}>
-            <legend>{f.label}</legend>
-            {f.options?.map((o) => (
-              <label key={o.value}>
-                <input type="checkbox" name={f.name} value={o.value} />{" "}
-                {o.label}
-              </label>
-            ))}
-          </fieldset>
-        ) : (
-          <label key={f.name}>
-            {f.label}
-            {f.options ? (
-              <select name={f.name} required defaultValue={f.value}>
-                {f.options.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                name={f.name}
-                type={f.type ?? "text"}
-                required
-                defaultValue={f.value}
-                readOnly={f.readOnly}
-                minLength={f.minLength}
-                autoComplete={f.autoComplete ?? "off"}
-                onChange={
-                  f.name === "slug"
-                    ? (e) => {
-                        setAvailability("");
-                        setPreview(e.target.value);
-                      }
-                    : undefined
-                }
-              />
-            )}
-          </label>
-        ),
+    <>
+      <form onSubmit={submit} aria-busy={busy}>
+        {fields.map((f) =>
+          f.type === "checkboxes" ? (
+            <fieldset key={f.name}>
+              <legend>{f.label}</legend>
+              {f.options?.map((o) => (
+                <label key={o.value}>
+                  <input type="checkbox" name={f.name} value={o.value} />{" "}
+                  {o.label}
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <label key={f.name}>
+              {f.label}
+              {f.options ? (
+                <select name={f.name} required defaultValue={f.value}>
+                  {f.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  name={f.name}
+                  type={f.type ?? "text"}
+                  required
+                  defaultValue={f.value}
+                  readOnly={f.readOnly}
+                  minLength={f.minLength}
+                  autoComplete={f.autoComplete ?? "off"}
+                  aria-describedby={
+                    f.name === "slug" && !f.readOnly ? "slug-hint" : undefined
+                  }
+                  onChange={
+                    f.name === "slug"
+                      ? (e) => setPreview(e.target.value)
+                      : undefined
+                  }
+                />
+              )}
+            </label>
+          ),
+        )}
+        {fields.some((f) => f.name === "slug" && !f.readOnly) && (
+          <PortalAvailability slug={preview} />
+        )}
+        <button disabled={busy}>{busy ? "Memproses…" : label}</button>
+        {error && <span role="alert">{error}</span>}
+        {result && (
+          <output className={persistentResult ? undefined : "toast"}>
+            {result}
+          </output>
+        )}
+      </form>
+      {(confirmation || confirmText || fixed.action === "PAY") && (
+        <dialog
+          ref={dialog}
+          aria-labelledby={dialogTitle}
+          onClose={completeConfirmation}
+        >
+          <h2 id={dialogTitle}>Konfirmasi {label.toLowerCase()}</h2>
+          <p className="dialog-copy">{confirmation}</p>
+          <div className="actions">
+            <button
+              className="secondary"
+              type="button"
+              autoFocus
+              onClick={() => dialog.current?.close("cancel")}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => dialog.current?.close("confirm")}
+            >
+              Konfirmasi
+            </button>
+          </div>
+        </dialog>
       )}
-      {preview && (
-        <small>
-          Alamat portal <code>/member/{preview}</code>{" "}
-          <span role="status">{availability}</span>
-        </small>
-      )}
-      <button disabled={busy}>{busy ? "Memproses…" : label}</button>
-      {error && <span role="alert">{error}</span>}
-      {result && <output>{result}</output>}
-    </form>
+    </>
   );
 }

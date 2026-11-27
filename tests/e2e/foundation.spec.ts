@@ -6,10 +6,15 @@ async function findAdminRecord(page: Page, text: string, nextLabel: string) {
   await page.reload();
   const summary = page.locator("summary").filter({ hasText: text });
   const next = page.getByRole("link", { name: nextLabel, exact: true });
+  const records = page.getByRole("heading", {
+    name: /^(Daftar paket|Daftar pelanggan|Masa aktif pelanggan)$/,
+  });
+  await expect(records).toBeVisible();
   while (!(await summary.count()) && (await next.count())) {
     const href = await next.getAttribute("href");
     if (!href) break;
     await page.goto(new URL(href, page.url()).href);
+    await expect(records).toBeVisible();
   }
   await expect(summary).toBeVisible();
 }
@@ -23,7 +28,6 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
     slug = "kas-" + label(),
     plan = "Paket " + label();
   const pass = randomBytes(25).toString("hex");
-  page.on("dialog", (d) => d.accept());
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(admin.email);
@@ -32,6 +36,9 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await expect(
     page.getByRole("heading", { name: "Administrasi" }),
   ).toBeVisible();
+  await page
+    .getByRole("link", { name: "Paket Langganan", exact: true })
+    .click();
   const form = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Paket baru" }) });
@@ -40,36 +47,49 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await form.getByLabel("Harga (rupiah)").fill("100");
   await page.getByRole("button", { name: "Simpan paket" }).click();
   await expect(form.locator("output")).toHaveText("Perubahan tersimpan.");
-  await findAdminRecord(page, plan, "Paket berikutnya");
+  await findAdminRecord(page, plan, "Berikutnya");
+  await page.getByRole("link", { name: "Pelanggan", exact: true }).click();
+  await expect(page).toHaveURL(/[?]bagian=pelanggan$/);
   await page.getByLabel("Email pelanggan").fill(email);
   await page.getByRole("button", { name: "Buat pelanggan" }).click();
   const code = await page
     .locator("output")
     .filter({ hasText: "Kode sekali pakai" })
     .innerText();
-  await findAdminRecord(page, email, "Pelanggan berikutnya");
+  await findAdminRecord(page, email, "Berikutnya");
+  await page.getByRole("link", { name: "Langganan", exact: true }).click();
+  await expect(page).toHaveURL(/[?]bagian=langganan$/);
+  await findAdminRecord(page, email, "Berikutnya");
   const section = page
     .locator("details")
     .filter({ has: page.locator("summary").filter({ hasText: email }) });
   await section.locator("summary").click();
   await section.getByLabel("Paket langganan").selectOption({ label: plan });
   await section.getByRole("button", { name: "Aktifkan", exact: true }).click();
-  await expect(section.locator("summary")).toContainText("ACTIVE · ACTIVE");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
+  await expect(section.locator("summary")).toContainText("Aktif");
   const customer = await browser.newContext({
     baseURL: process.env.APP_ORIGIN,
     viewport: { width: 390, height: 844 },
   });
   const cp = await customer.newPage();
-  cp.on("dialog", (d) => d.accept());
   await cp.goto("/login");
   await cp.getByLabel("Kode sekali pakai").fill(code.slice(-64));
   await cp.getByLabel("Kata sandi baru", { exact: false }).fill(pass);
   await cp.getByRole("button", { name: "Tetapkan kata sandi" }).click();
   await expect(cp.getByRole("heading", { name: "Kas saya" })).toBeVisible();
+  await cp.getByRole("link", { name: "Transparansi", exact: true }).click();
   await cp.getByLabel("Nama kas untuk publik").fill(name);
   await cp.getByLabel("Slug portal").fill(slug);
   await cp.getByRole("button", { name: "Simpan identitas" }).click();
   await cp.getByRole("button", { name: "Publikasikan portal" }).click();
+  await cp
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
   await expect(
     cp.getByRole("link", { name: "Lihat portal publik" }),
   ).toBeVisible();
@@ -84,21 +104,38 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
       "cache-control"
     ],
   ).toContain("no-store");
+  await page.getByRole("link", { name: "Pelanggan", exact: true }).click();
+  await expect(page).toHaveURL(/[?]bagian=pelanggan$/);
+  await findAdminRecord(page, email, "Berikutnya");
+  await section.locator("summary").click();
   await section.getByRole("button", { name: "Reset kredensial" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
   await expect(
     section.locator("output").filter({ hasText: "Kode sekali pakai" }),
   ).toBeVisible();
   expect((await cp.request.get("/api/customer/portal")).status()).toBe(401);
   await section.getByRole("button", { name: "Tangguhkan akun" }).click();
-  await expect(section.locator("summary")).toContainText("SUSPENDED");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
+  await expect(section.locator("summary")).toContainText("Ditangguhkan");
   expect((await portal.request.get("/api/public/" + slug)).status()).toBe(404);
   await section.getByRole("button", { name: "Pulihkan akun" }).click();
-  await expect(section.locator("summary")).toContainText("ACTIVE · ACTIVE");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
+  await expect(section.locator("summary")).toContainText("Aktif");
   await expect
     .poll(async () =>
       (await portal.request.get("/api/public/" + slug)).status(),
     )
     .toBe(200);
+  await page.getByRole("link", { name: "Pengaturan", exact: true }).click();
   await page.getByRole("button", { name: "Keluar" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await customer.close();

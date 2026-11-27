@@ -95,3 +95,45 @@ export function adminOverview(
     };
   });
 }
+
+export function platformSummary(token: string | undefined) {
+  return adminTask(token, async (tx) => {
+    const [metrics] = await tx.$queryRaw<
+      {
+        customers: number;
+        suspended: number;
+        active: number;
+        expired: number;
+        plans: number;
+      }[]
+    >`
+      SELECT count(*)::int AS customers,
+        count(*) FILTER (WHERE a.status='SUSPENDED')::int AS suspended,
+        count(*) FILTER (WHERE a.status='ACTIVE' AND s.revoked_at IS NULL AND clock_timestamp()>=s.starts_at
+          AND clock_timestamp()<s.ends_at)::int AS active,
+        count(*) FILTER (WHERE s.revoked_at IS NULL AND clock_timestamp()>=s.ends_at)::int AS expired,
+        (SELECT count(*)::int FROM plans WHERE available) AS plans
+      FROM tenants t JOIN accounts a ON a.id=t.owner_id LEFT JOIN subscriptions s ON s.tenant_id=t.id`;
+    return metrics;
+  });
+}
+
+export function platformActivity(token: string | undefined) {
+  return adminTask(token, (tx) =>
+    tx.platformAudit.findMany({
+      orderBy: [{ created_at: "desc" }, { id: "desc" }],
+      take: 20,
+      select: { id: true, action: true, created_at: true },
+    }),
+  );
+}
+
+export function availablePlans(token: string | undefined) {
+  return adminTask(token, (tx) =>
+    tx.plan.findMany({
+      where: { available: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      select: { id: true, name: true },
+    }),
+  );
+}
