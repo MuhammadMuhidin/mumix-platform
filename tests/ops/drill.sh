@@ -53,7 +53,7 @@ configure "$restored" "$(free_port)"
 dc() { docker compose -p "$CASH_PROJECT" --env-file "$CASH_STATE_ROOT/$CASH_PROJECT/stack.env" -f docker-compose.yml -f docker-compose.prod.yml "$@"; }
 db() { dc exec -T cash-postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d cash "$@"; }
 verify_amount() { [[ $(db -c 'SELECT sum(amount) FROM ledger_entries') == 9007199254740993 ]]; }
-health() { curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "http://127.0.0.1:$port/api/health/$1"; }
+health() { curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "http://127.0.0.1:$port/api/health/$1"; }
 make deploy
 make status
 health live

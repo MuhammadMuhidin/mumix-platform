@@ -12,7 +12,7 @@ import sys
 import tarfile
 import tempfile
 import time
-import uuid
+import object_backup
 
 
 def require(condition, message):
@@ -128,11 +128,6 @@ def databases():
     dc("up", "-d", "--no-build", "--wait", "cash-postgres", "minio")
 
 
-def objects(mode, **kwargs):
-    dc("run", "--rm", "-T", "--no-deps", "-v", str(Path("infra/objects.sh").resolve())+":/objects.sh:ro",
-       "--entrypoint", "/bin/sh", "storage-init", "/objects.sh", mode, **kwargs)
-
-
 def financial():
     # Owner-only aggregate fingerprints prevent tenant amounts from entering operational logs.
     if not sql("SELECT to_regclass('public.ledger_entries')"):
@@ -155,14 +150,11 @@ def sftp(command):
         input="cd "+match[2]+"\n"+command+"\n", text=True)
 
 
-def verify_references(archive_path):
-    with tarfile.open(archive_path) as archive:
-        checks = archive.extractfile("checksums")
-        inventory = set(checks.read().decode().splitlines())
+def verify_references(inventory):
     for table, prefix, flag in (("receipts", "receipts", "stored"), ("payment_proofs", "proofs", "ready")):
         if sql(f"SELECT to_regclass('public.{table}')"):
-            rows = sql(f"SELECT digest || '  objects/' || tenant_id || '/{prefix}/' || id FROM {table} WHERE {flag}")
-            require(set(rows.splitlines()) <= inventory, "Objek yang dirujuk database hilang atau berubah.")
+            rows = sql(f"SELECT digest || '  ' || tenant_id || '/{prefix}/' || id FROM {table} WHERE {flag}")
+            require(set(rows.splitlines()) <= {value+"  "+key for key, value in inventory.items()}, "Objek yang dirujuk database hilang atau berubah.")
 
 
 def workspace():
@@ -187,24 +179,24 @@ def backup(resume=True):
         try:
             with (path/"database.dump").open("wb") as stream:
                 dc("exec", "-T", "cash-postgres", "pg_dump", "-U", "postgres", "-Fc", "cash", stdout=stream)
-            with (path/"objects.tar").open("wb") as stream:
-                objects("dump", stdout=stream)
-            verify_references(path/"objects.tar")
+            inventory = object_backup.dump(dc, env["STORAGE_BUCKET"], path/"objects.tar")
+            verify_references(inventory)
             manifest = dict(schema=history(), ledger=financial(), bucket=env["STORAGE_BUCKET"],
                             database=digest(path/"database.dump"), objects=digest(path/"objects.tar"))
             (path/"manifest.json").write_text(json.dumps(manifest))
         finally:
             if running and resume:
                 dc("start", "cash-frontend")
-        name = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ-")+uuid.uuid4().hex+".gpg"
-        encrypted = path/name
+        encrypted = path/"encrypted.gpg"
         with subprocess.Popen(["tar", "-C", scratch, "-cf", "-", "database.dump", "objects.tar", "manifest.json"],
                               stdout=subprocess.PIPE) as tar:
             run(["gpg", "--batch", "--trust-model", "always", "--recipient", fingerprint,
                  "--output", str(encrypted), "--encrypt"], stdin=tar.stdout)
             require(tar.wait() == 0, "Pengarsipan gagal.")
+        fingerprint = digest(encrypted)
+        name = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ-")+fingerprint+".gpg"
         sftp(f'put "{encrypted}" {name}.part\nget {name}.part "{path}/verify"')
-        require(digest(encrypted) == digest(path/"verify"), "Checksum off-host berbeda.")
+        require(fingerprint == digest(path/"verify"), "Checksum off-host berbeda.")
         sftp("rename "+name+".part "+name)
         print(json.dumps(dict(event="backup_verified", archive=name)), flush=True)
         (directory/"last-backup.json").write_text(json.dumps(dict(archive=name)))
@@ -214,7 +206,7 @@ def backup(resume=True):
 def restore():
     require(project.startswith("mumix-cash-restore-"), "Restore memerlukan project mumix-cash-restore-* baru.")
     name = os.environ.get("ARCHIVE", "")
-    require(re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{32}\.gpg", name), "Pilih ARCHIVE eksplisit.")
+    require(re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{64}\.gpg", name), "Pilih ARCHIVE eksplisit.")
     require(not output(["docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project="+project])
             and not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+project])
             and not any(subprocess.run(["docker", "volume", "inspect", project+"_"+suffix],
@@ -223,6 +215,7 @@ def restore():
     with tempfile.TemporaryDirectory(dir=workspace()) as scratch:
         path = Path(scratch)
         sftp(f'get {name} "{path}/encrypted"')
+        require(name.endswith("-"+digest(path/"encrypted")+".gpg"), "Digest arsip SFTP berbeda dari bukti backup.")
         run(["gpg", "--batch", "--output", str(path/"plain.tar"), "--decrypt", str(path/"encrypted")])
         with tarfile.open(path/"plain.tar") as archive:
             require(archive.getnames() == ["database.dump","objects.tar","manifest.json"], "Isi backup salah.")
@@ -239,9 +232,8 @@ def restore():
         with (path/"database.dump").open("rb") as stream:
             dc("exec", "-T", "cash-postgres", "pg_restore", "--exit-on-error", "--single-transaction",
                "-U", "postgres", "-d", "cash", stdin=stream)
-        with (path/"objects.tar").open("rb") as stream:
-            objects("restore", stdin=stream)
-        verify_references(path/"objects.tar")
+        inventory = object_backup.restore(dc, env["STORAGE_BUCKET"], path/"objects.tar")
+        verify_references(inventory)
         require(history() == manifest["schema"] and financial() == manifest["ledger"], "Rekonsiliasi restore gagal.")
         print(json.dumps(dict(event="restore_verified", project=project, archive=name)))
 
