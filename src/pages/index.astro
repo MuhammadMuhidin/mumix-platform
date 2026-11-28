@@ -19,7 +19,6 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
 <header class="site-header shell">
   <a class="brand" href="/" aria-label="MUMIX, beranda">MUMIX</a>
   <nav aria-label="Navigasi utama"><a href="#produk">Produk</a><a href="#tentang">Tentang</a></nav>
-  <a class="nav-cta" href={wedding.href}>Buka Wedding <span aria-hidden="true">↗</span></a>
 </header>
 <main id="main">
   <section class="hero shell" aria-labelledby="hero-title">
@@ -27,7 +26,7 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
       <p class="eyebrow"><span class="sparkle" aria-hidden="true">✳</span> SATU RUMAH, BANYAK SOLUSI</p>
       <h1 id="hero-title">Ruang digital untuk <em>hal-hal berarti.</em></h1>
       <p class="lead">Temukan aplikasi digital untuk undangan pernikahan dan pengelolaan kas. Dirancang agar kebutuhan Anda lebih mudah dikelola.</p>
-      <div class="actions"><a class="button primary" href="#produk">Jelajahi produk <span aria-hidden="true">↓</span></a><a class="text-link" href={wedding.href}>Buka Wedding <span aria-hidden="true">↗</span></a><a class="text-link" href={cash.href}>Buka Cash <span aria-hidden="true">↗</span></a></div>
+      <div class="actions"><a class="button primary" href="#produk">Jelajahi produk <span aria-hidden="true">↓</span></a></div>
     </div>
   </section>
   <section id="produk" class="products shell" aria-labelledby="product-title">
@@ -47,13 +46,32 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
         <a class="button primary" href={wedding.href}>Buka Mumix Wedding <span aria-hidden="true">↗</span></a>
       </div>
     </article>
-    <article class="cash-card">
-            <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={cash.icon}/></svg></div>
-      <p class="eyebrow">{cash.type}</p>
-      <h3>Mumix <em>Cash</em></h3>
-      <p>{cash.description}</p>
-      <ul class="tags" aria-label="Fitur Cash">{cash.features.map((feature) => <li>{feature}</li>)}</ul>
-      <a class="button primary" href={cash.href}>Buka Mumix Cash <span aria-hidden="true">↗</span></a>
+    <article class="featured cash-card">
+      <div class="featured-art cash-art" aria-hidden="true">
+        <div class="cash-preview">
+          <div class="cash-preview-header"><strong>Mumix Cash</strong><span>Ringkasan</span></div>
+          <div class="cash-preview-metrics">
+            <div><span>Saldo kas</span><strong>Rp4.250.000</strong></div>
+            <div><span>Kas masuk</span><strong>Rp1.500.000</strong></div>
+            <div><span>Kas keluar</span><strong>Rp750.000</strong></div>
+          </div>
+          <div class="cash-preview-chart">
+            <span>Arus kas</span>
+            <div class="cash-preview-bars">
+              {[34, 55, 42, 72, 60, 84, 70, 96].map((height) => <i style={`--bar-height: ${height}%`}></i>)}
+            </div>
+          </div>
+        </div>
+        <div class="photo-caption">MUMIX CASH <span>✧</span></div>
+      </div>
+      <div class="feature-copy">
+        <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={cash.icon}/></svg></div>
+        <p class="eyebrow">{cash.type}</p>
+        <h3>Mumix <em>Cash</em></h3>
+        <p>{cash.description}</p>
+        <ul class="tags" aria-label="Fitur Cash">{cash.features.map((feature) => <li>{feature}</li>)}</ul>
+        <a class="button primary" href={cash.href}>Buka Mumix Cash <span aria-hidden="true">↗</span></a>
+      </div>
     </article>
   </section>
   <section id="tentang" class="about shell" aria-labelledby="about-title">
