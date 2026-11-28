@@ -1,5 +1,7 @@
 # MUMIX CASH
 
+**Status produksi — NO-GO pada audit independen 28 November 2026.** Matriks AC-01–AC-20, hasil pemindaian image, verifikasi finansial, drill pemulihan dan keputusan yang masih terbuka ada dalam [laporan kesiapan produksi](docs/production-readiness-report.md).
+
 Aplikasi kas bersama untuk bendahara. Dashboard pelanggan mencakup saldo kas, ledger, anggota, kategori, jenis iuran, riwayat tarif, tagihan, tunggakan dan aktivitas. Portal `/member/[slug]` menampilkan data kas yang dipilih bendahara. Laporan privat dan publik mendukung pemilihan periode serta unduhan PDF dan CSV. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md). Hasil verifikasi dan batas rilis tercantum dalam [laporan Phase 1](docs/phase-1-report.md), [laporan Phase 2](docs/phase-2-report.md), [laporan Phase 3](docs/phase-3-report.md), dan [laporan Phase 4](docs/phase-4-report.md).
 
 ## Menjalankan dari checkout baru
