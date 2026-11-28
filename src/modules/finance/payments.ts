@@ -3,6 +3,7 @@ import type { Tx } from "@/shared/db";
 import type { TenantContext } from "@/modules/auth/guards";
 import { conflict, Fault, missing } from "@/shared/errors";
 import type { FinanceCommand } from "./input";
+import { voidUnbillableInvoices } from "./billing";
 
 type Settlement = Extract<FinanceCommand, { action: "PAY" | "APPROVE_PROOF" }>;
 
@@ -162,5 +163,6 @@ export async function reversePayment(
     data: { paid_by: null },
   });
   if (reopened.count !== locked.length) throw conflict();
+  await voidUnbillableInvoices(tx, t, locked[0].member_id);
   return entry;
 }

@@ -13,7 +13,7 @@ import { settle, reversePayment, rejectProof } from "./payments";
 import { invitationSecret, invoiceInvitation } from "./invitations";
 import { postEntry } from "./ledger";
 import { memberChange } from "./members";
-import { contributionChange, voidInvoice } from "./billing";
+import { contributionChange, reissueInvoice, voidInvoice } from "./billing";
 import type { Tx } from "@/shared/db";
 import type { TenantContext } from "@/modules/auth/guards";
 
@@ -44,6 +44,9 @@ export async function changeFinance(
     switch (input.action) {
       case "VOID_INVOICE":
         result = await voidInvoice(tx, t, input.id);
+        break;
+      case "REISSUE_INVOICE":
+        result = await reissueInvoice(tx, t, input.id, input.rateId);
         break;
       case "PAY":
       case "APPROVE_PROOF":

@@ -195,7 +195,7 @@ export function RowActions({
         action="REVERSE_PAYMENT"
         id={r.id}
         label="Balikkan pembayaran"
-        confirmText={`Balikkan ${formatMoney(r.amount!)} milik ${r.label} · ${r.detail}? Semua tagihan pembayaran ini dibuka kembali.`}
+      confirmText={`Balikkan ${formatMoney(r.amount!)} milik ${r.label} · ${r.detail}? Tagihan yang masih memenuhi masa keanggotaan akan dibuka kembali.`}
         fields={[
           date("date", "Tanggal pembalikan", today),
           { name: "note", label: "Alasan koreksi" },
@@ -232,6 +232,19 @@ export function RowActions({
         )}
       </>
     );
+  if (view === "invoices" && r.status === "VOID" && r.reissueRate && r.reissueAmount)
+    return (
+      <details>
+        <summary>Terbitkan ulang tagihan</summary>
+        <ActionForm
+          path="/api/customer/finance"
+          label="Terbitkan ulang tagihan"
+          fixed={{ action: "REISSUE_INVOICE", id: r.id, rateId: r.reissueRate }}
+          confirmText={`Terbitkan tagihan pengganti untuk ${r.label} · ${r.detail}, jatuh tempo ${r.day}, sebesar ${formatMoney(r.reissueAmount)}? Tagihan lama tetap tersimpan sebagai riwayat.`}
+          idempotent
+        />
+      </details>
+    );
   if (view === "members")
     return (
       <>
@@ -245,16 +258,19 @@ export function RowActions({
           ]}
         />
         <Command
-          action={r.inactive ? "REJOIN" : "LEAVE"}
+          action={r.canRejoin ? "REJOIN" : "LEAVE"}
           id={r.id}
-          label={r.inactive ? "Aktifkan kembali" : "Nonaktifkan anggota"}
+          label={r.canRejoin
+            ? (r.scheduledMembership ? "Jadwalkan bergabung kembali" : "Aktifkan kembali")
+            : (r.scheduledMembership ? "Jadwalkan nonaktif" : "Nonaktifkan anggota")}
+          confirmText={r.canRejoin ? undefined : "Simpan tanggal nonaktif? Tagihan belum lunas yang jatuh tempo di luar masa keanggotaan akan dibatalkan."}
           fields={[
             date(
               "date",
-              r.inactive
+              r.canRejoin
                 ? "Tanggal bergabung kembali"
                 : "Tanggal pertama nonaktif",
-              today,
+              r.nextMembershipDate,
             ),
           ]}
         />

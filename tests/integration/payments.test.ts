@@ -8,7 +8,7 @@ import {
   invoiceYear,
 } from "../../src/modules/finance/queries";
 import { privateReport } from "../../src/modules/report/service";
-import { changePortal } from "../../src/modules/tenant/service";
+import { changePortal, portalSettings } from "../../src/modules/tenant/service";
 import { publicPortal } from "../../src/modules/transparency/service";
 import { verifyInvitation } from "../../src/modules/finance/proofs";
 import { reconcilePayments } from "../../src/modules/finance/reconciliation";
@@ -73,6 +73,75 @@ test("dua sesi melunasi snapshot, retry, periode depan dan satu reversal penuh",
     [final.payments, final.allocations, final.paid, final.ledger],
     [2, 6, 3, 3],
   );
+  assert.deepEqual(await reconcilePayments(a.token), { count: 0, issues: [] });
+});
+
+test("tagihan pengganti memakai tarif terkonfirmasi dan hanya satu tagihan berlaku per periode", async () => {
+  const { a, send, ids, contribution, second } = await paymentFixture();
+  const id = ids[2];
+  const list = async () => (await listFinance(a.token, { view: "invoices", period: "2099-02" })).rows;
+  await send({ action: "VOID_INVOICE", id });
+  const [cancelled] = await list();
+  assert.equal(cancelled.amount, "500");
+  assert.equal(cancelled.reissueAmount, "500");
+  const corrected = await send({ action: "RATE", id: contribution.id, validFrom: "2099-02-01", amount: "700" });
+  assert.equal((await send({ action: "GENERATE", id: contribution.id, period: "2099-02" })).generated, 0);
+  await assert.rejects(send({ action: "REISSUE_INVOICE", id, rateId: cancelled.reissueRate }), { status: 409 });
+  const [preview] = await list();
+  assert.equal(preview.reissueRate, corrected.id);
+  assert.equal(preview.reissueAmount, "700");
+
+  const keys = [uid(), uid()];
+  const reissue = { action: "REISSUE_INVOICE", id, rateId: corrected.id };
+  const races = await Promise.allSettled([
+    send({ ...reissue, key: keys[0] }),
+    send({ ...reissue, key: keys[1] }, second),
+  ]);
+  const winner = races.findIndex((race) => race.status === "fulfilled");
+  assert.notEqual(winner, -1);
+  assert.equal(races.filter((race) => race.status === "fulfilled").length, 1);
+  const result = races[winner];
+  assert.ok(result.status === "fulfilled");
+  const replacement = result.value;
+  assert.deepEqual(await send({ ...reissue, key: keys[winner] }, winner === 0 ? second : a.token), replacement);
+  const loser = races[1 - winner];
+  assert.ok(loser.status === "rejected");
+  assert.equal(loser.reason.status, 409);
+  assert.notEqual(replacement.id, id);
+
+  const rows = new Map((await list()).map((row) => [row.id, row]));
+  assert.equal(rows.size, 2);
+  assert.deepEqual([rows.get(id)?.status, rows.get(id)?.amount, rows.get(id)?.reissueRate], ["VOID", "500", null]);
+  assert.deepEqual([rows.get(replacement.id)?.status, rows.get(replacement.id)?.amount], ["UNPAID", "700"]);
+  await send({ action: "VOID_INVOICE", id: replacement.id });
+  await assert.rejects(send(reissue), { status: 409 });
+});
+
+test("akhir keanggotaan membatalkan tagihan terbuka dan reversal menyaring tagihan di luar keanggotaan", async () => {
+  const { a, member, contribution, send, ids, pay } = await paymentFixture();
+  const slug = "uji-" + uid();
+  const profile = await changePortal(a.token, { action: "SAVE", name: "Kas uji", slug }, uid());
+  await changePortal(a.token, { action: "PUBLISH", profileId: profile.id }, uid());
+  const invitation = await send({ action: "ISSUE_TOKEN", id: ids[1] });
+  const payment = await send({ ...pay, invoiceIds: [ids[2]] });
+  const list = async () => new Map((await listFinance(a.token, { view: "invoices" })).rows.map((row) => [row.id, row]));
+  await send({ action: "LEAVE", id: member.id, date: "2099-01-10" });
+  const afterLeave = await list();
+  assert.equal(afterLeave.get(ids[0])?.status, "OVERDUE");
+  assert.equal(afterLeave.get(ids[1])?.status, "VOID");
+  assert.equal(afterLeave.get(ids[2])?.status, "PAID");
+  assert.equal(afterLeave.get(ids[1])?.invitation, false);
+  await assert.rejects(verifyInvitation(slug, invitation.proofToken!), { status: 404 });
+  await assert.rejects(send({ ...pay, invoiceIds: [ids[1]] }), { status: 409 });
+  assert.equal((await send({ action: "GENERATE", id: contribution.id, period: "2099-03" })).generated, 0);
+  await send({ action: "REVERSE_PAYMENT", id: payment.id, date: pay.date, note: "Koreksi" });
+  assert.equal((await list()).get(ids[2])?.status, "VOID");
+  await send({ action: "REJOIN", id: member.id, date: "2099-02-01" });
+  const [membership] = (await listFinance(a.token, { view: "members" })).rows;
+  assert.deepEqual([membership.status, membership.day, membership.inactive, membership.nextJoin], ["ACTIVE", "2020-01-01", "2099-01-10", "2099-02-01"]);
+  const afterRejoin = await list();
+  assert.equal(afterRejoin.get(ids[1])?.reissueRate, null);
+  assert.equal(afterRejoin.get(ids[2])?.reissueAmount, "500");
   assert.deepEqual(await reconcilePayments(a.token), { count: 0, issues: [] });
 });
 
@@ -223,6 +292,7 @@ test("pembatalan tagihan mempertahankan snapshot dan memerlukan reversal pembaya
     {
       action: "VISIBILITY",
       profileId: profile.id,
+      expectedVisibility: (await portalSettings(a.token))!.visibilityVersion,
       visibility: {
         show_balance: false,
         show_movements: false,

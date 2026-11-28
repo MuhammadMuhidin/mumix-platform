@@ -3,6 +3,31 @@ import sharp from "sharp";
 import { label, uid } from "../synthetic";
 import { openCustomer, post } from "./customer";
 
+test("bendahara menerbitkan tagihan pengganti dengan tarif yang dikonfirmasi", async ({ page, request }) => {
+  await openCustomer(request, page.request);
+  const send = (data: Record<string, unknown>) =>
+    post(page.request, "/api/customer/finance", { key: uid(), ...data });
+  await send({ action: "MEMBER", name: "Anggota uji", code: "P01", joinedOn: "2020-01-01" });
+  const contribution = await send({
+    action: "CONTRIBUTION", name: "Iuran", recurrence: "MONTHLY", firstDue: "2020-01-10", amount: "500",
+  });
+  await send({ action: "GENERATE", id: contribution.id, period: "2099-02" });
+  const [invoice] = (await (await page.request.get("/api/customer/finance?view=invoices")).json()).rows;
+  await send({ action: "VOID_INVOICE", id: invoice.id });
+  await send({ action: "RATE", id: contribution.id, validFrom: "2099-02-01", amount: "700" });
+
+  await page.goto("/dashboard/invoices");
+  const original = page.locator("article").filter({ hasText: "Dibatalkan" });
+  await original.locator("summary", { hasText: "Terbitkan ulang tagihan" }).click();
+  await original.getByRole("button", { name: "Terbitkan ulang tagihan" }).click();
+  const confirmation = page.getByRole("dialog");
+  await expect(confirmation).toContainText("700");
+  await confirmation.getByRole("button", { name: "Konfirmasi", exact: true }).click();
+  await expect(original).toContainText("500");
+  await expect(page.locator("article").filter({ hasText: "Belum jatuh tempo" })).toContainText("700");
+  await expect(original.locator("summary", { hasText: "Terbitkan ulang tagihan" })).toHaveCount(0);
+});
+
 test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi bukti pengunjung", async ({
   page,
   request,

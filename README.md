@@ -41,21 +41,21 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 
 1. Masuk sebagai bendahara dengan langganan aktif. Pada **Cashflow → Transaksi kas**, catat saldo awal jika diperlukan. Pada **Kategori**, buat kategori pemasukan atau pengeluaran lalu buka kategori tersebut untuk mencatat transaksi.
 2. Buka entri di **Transaksi kas** untuk melampirkan satu gambar JPEG/PNG atau melakukan reversal penuh dengan tanggal dan alasan. Simpan transaksi pengganti bila diperlukan. Saldo pada **Ringkasan** mengikuti tanggal efektif di zona waktu kas.
-3. Tambah anggota dengan kode unik dan tanggal bergabung. Saat keanggotaan berakhir, isi tanggal pertama nonaktif. Aktivasi kembali membuka masa keanggotaan baru.
+3. Tambah anggota dengan kode unik dan tanggal bergabung. Isi tanggal pertama nonaktif untuk mengakhiri keanggotaan. Sistem membatalkan tagihan belum lunas yang jatuh tempo di luar masa keanggotaan. Aktivasi kembali membuka masa keanggotaan baru.
 4. Pada **Jenis iuran**, tentukan jadwal, jatuh tempo pertama dan nominal. **Tambah tarif** menyimpan tarif dengan tanggal berlaku tersendiri. Pilih **Buat tagihan periode** untuk satu bulan atau rentang hingga 12 bulan.
-5. Pada **Tagihan dan tunggakan**, **Batalkan tagihan** mempertahankan snapshot, mengeluarkan nominal dari total iuran dan tunggakan, serta mencabut kode unggah. Untuk tagihan lunas, balikkan pembayaran terlebih dahulu. Pilih bulan atau status dan buka rekap tahunan. Rekap mencakup seluruh kas untuk tahun pada filter bulan, atau tahun berjalan jika filter kosong.
+5. Pada **Tagihan dan tunggakan**, **Batalkan tagihan** mempertahankan snapshot, mengeluarkan nominal dari total iuran dan tunggakan, serta mencabut kode unggah. Untuk tagihan lunas, balikkan pembayaran terlebih dahulu. Gunakan **Terbitkan ulang tagihan** pada tagihan batal yang memenuhi masa keanggotaan, lalu konfirmasi tarif yang berlaku pada tanggal jatuh tempo. Rekap tahunan mencakup seluruh kas untuk tahun pada filter bulan, atau tahun berjalan jika filter kosong.
 
 ### Menerima dan memverifikasi pembayaran
 
 1. Di **Tagihan dan tunggakan**, cari nama atau kode anggota. Buka **Catat pembayaran**, pilih satu atau beberapa tagihan anggota tersebut, metode tunai atau transfer, dan tanggal dana diterima. Untuk periode mendatang, buat tagihannya terlebih dahulu. Konfirmasi rincian dan jumlah rupiah yang ditampilkan.
 2. Untuk menerima bukti transfer, publikasikan portal, izinkan **Pengiriman bukti dengan kode**, lalu pilih **Terbitkan kode unggah** pada satu tagihan. Kirim alamat dan kode secara privat kepada anggota. Kode berlaku 24 jam untuk satu berkas JPEG/PNG hingga 5 MiB. **Cabut kode unggah** menutup akses. Penerbitan ulang mengganti kode sebelumnya.
 3. Anggota membuka alamat tersebut, memasukkan kode, dan mengirim gambar. Di **Verifikasi bukti**, bendahara mengunduh salinan aman dan memeriksa dana yang masuk. **Setujui bukti** mencatat transfer pada tanggal penerimaan. **Tolak bukti** menyimpan alasan. Bukti yang berbenturan dengan pembayaran manual tetap menunggu keputusan bendahara.
-4. Di **Pembayaran**, **Balikkan pembayaran** mencatat pengeluaran lawan serta membuka seluruh tagihan terkait. Histori alokasi dan keputusan bukti tetap tersedia. **Rekonsiliasi** menampilkan jumlah pembayaran yang berselisih dan menyediakan rincian bagi pemilik kas.
+4. Di **Pembayaran**, **Balikkan pembayaran** mencatat pengeluaran lawan dan membuka kembali tagihan yang memenuhi masa keanggotaan saat jatuh tempo. Histori alokasi dan keputusan bukti tetap tersedia. **Rekonsiliasi** menampilkan jumlah pembayaran yang berselisih dan menyediakan rincian bagi pemilik kas.
 
 ### Menerbitkan data kas dan mengunduh laporan
 
 1. Di **Cashflow**, pilih transaksi yang akan tampil dalam riwayat publik. Portal mengambil jenis, tanggal dan nominal untuk transaksi yang dipilih.
-2. Di **Transparansi**, atur data yang diizinkan dan buka **Pratinjau pengunjung** untuk melihat perubahan sebelum menyimpannya. Saat portal pertama kali dipublikasikan, slug dikunci. Gunakan **Salin tautan** untuk membagikan alamatnya.
+2. Di **Transparansi**, atur data yang diizinkan dan buka **Pratinjau pengunjung** untuk melihat perubahan sebelum menyimpannya. Jika pengaturan berubah di tab lain, muat ulang pengaturan dan terapkan kembali pilihan. Saat portal pertama kali dipublikasikan, slug dikunci. Gunakan **Salin tautan** untuk membagikan alamatnya.
 3. Di **Laporan**, pilih bulan atau rentang tanggal hingga 366 hari sampai hari ini. Unduhan PDF dan CSV memakai filter yang sama. Bila suatu bagian melampaui 5.000 baris, perkecil rentang.
 4. Jika opsi **Laporan publik** aktif, pengunjung dapat membuka laporan yang mengikuti visibilitas portal. CSV berformat UTF-8 dengan BOM dan pemisah koma. Di Excel, gunakan impor teks/CSV dan pilih pemisah koma jika perlu.
 

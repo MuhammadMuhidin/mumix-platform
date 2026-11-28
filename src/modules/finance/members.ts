@@ -2,6 +2,7 @@ import { conflict, missing } from "@/shared/errors";
 import type { Tx } from "@/shared/db";
 import type { FinanceCommand } from "./input";
 import { one } from "./transaction";
+import { voidUnbillableInvoices } from "./billing";
 
 export async function memberChange(
   tx: Tx,
@@ -46,6 +47,7 @@ export async function memberChange(
       where: { tenant_id: t, id: last.id },
       data: { inactive_on: date },
     });
+    await voidUnbillableInvoices(tx, t, input.id);
   } else {
     if (!last.inactive_on || date < last.inactive_on) throw conflict();
     await tx.memberships.create({

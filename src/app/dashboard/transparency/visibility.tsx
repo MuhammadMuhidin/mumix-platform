@@ -1,8 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { submitJson } from "@/app/submit";
+import { submitJson, SubmitError } from "@/app/submit";
 import { PortalContent } from "@/app/portal/content";
 import {
   visibilityFields,
@@ -17,47 +16,47 @@ export function VisibilityForm({
 }: {
   profileId: string;
   initial: PublicPortal;
-  settings: { [K in keyof Visibility]: boolean | null };
+  settings: { [K in keyof Visibility]: boolean | null } & {
+    visibilityVersion: string;
+  };
 }) {
   const [preview, setPreview] = useState(initial);
+  const [visibility, setVisibility] = useState<Visibility>(() => Object.fromEntries(
+    visibilityFields.map(([key]) => [key, settings[key] ?? !!initial.proof]),
+  ) as Visibility);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [expectedVisibility, setExpectedVisibility] = useState(settings.visibilityVersion);
+  const [stale, setStale] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const dialogTitle = useId();
-  const router = useRouter();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || stale) return;
     setBusy(true);
     setError("");
     setSaved(false);
-    const form = new FormData(event.currentTarget);
-    const visibility = Object.fromEntries(
-      visibilityFields.map(([key]) => [key, form.has(key)]),
-    ) as Visibility;
     const button = (event.nativeEvent as SubmitEvent).submitter;
     const save = button?.getAttribute("value") === "save";
     try {
-      const result: PublicPortal = await submitJson(
-        "/api/customer/portal/preview",
-        visibility,
-      );
       if (save) {
-        await submitJson("/api/customer/portal", {
+        const result: { visibilityVersion: string } = await submitJson("/api/customer/portal", {
           action: "VISIBILITY",
           profileId,
+          expectedVisibility,
           visibility,
         });
+        setExpectedVisibility(result.visibilityVersion);
         setSaved(true);
-        router.refresh();
       } else {
-        setPreview(result);
+        setPreview(await submitJson("/api/customer/portal/preview", visibility));
         dialog.current?.showModal();
       }
     } catch (problem) {
+      if (problem instanceof SubmitError && problem.status === 409) setStale(true);
       setError(
         problem instanceof Error
           ? problem.message
@@ -75,30 +74,36 @@ export function VisibilityForm({
         Siapa saja yang memiliki tautan dapat melihat data terpilih. Untuk
         riwayat transaksi, pilih setiap entri dari halaman Cashflow.
       </p>
-      <form method="post" action="/api/customer/portal" onSubmit={submit} aria-busy={busy}>
-        <fieldset>
+      <form method="post" action="/api/customer/portal" onSubmit={submit} aria-busy={busy} autoComplete="off">
+        <fieldset disabled={busy || stale}>
           <legend>Data yang ditampilkan</legend>
           {visibilityFields.map(([key, label]) => (
             <label key={key}>
               <input
                 name={key}
                 type="checkbox"
-                defaultChecked={settings[key] ?? !!initial.proof}
+                checked={visibility[key]}
+                onChange={(event) => {
+                  const checked = event.currentTarget.checked;
+                  setVisibility((previous) => ({ ...previous, [key]: checked }));
+                  setSaved(false);
+                }}
               />
               {label}
             </label>
           ))}
         </fieldset>
         <div className="actions">
-          <button ref={previewButton} className="secondary" disabled={busy}>
+          <button ref={previewButton} className="secondary" disabled={busy || stale}>
             Pratinjau pengunjung
           </button>
-          <button value="save" disabled={busy}>
+          <button value="save" disabled={busy || stale}>
             {busy ? "Memproses…" : "Simpan visibilitas"}
           </button>
         </div>
         {saved && <output>Visibilitas tersimpan.</output>}
         {error && <span role="alert">{error}</span>}
+        {stale && <button type="button" onClick={() => window.location.reload()}>Muat ulang pengaturan</button>}
       </form>
       <dialog
         ref={dialog}
