@@ -33,7 +33,9 @@ Bootstrap adalah tindakan sekali setelah rollout sehat. Siapkan `ADMIN_EMAIL` me
 
 ## Migrasi, kegagalan dan rollback
 
-Tujuh migrasi awal memiliki checksum tertinjau di `infra/migrations.sha256`. PR migration baru harus menyertakan pengujian upgrade pada salinan, dampak lock/waktu, kompatibilitas reader dan writer, serta rencana perbaikan maju. Hanya migrasi nondestruktif yang sudah ditinjau boleh masuk daftar otomatis. Perubahan penghapusan atau penulisan ulang data memerlukan prosedur maintenance manual terpisah. Jangan mengubah SQL yang sudah diterapkan. Rilis ini tidak mengubah schema bisnis.
+Semua migrasi yang disetujui memiliki checksum tertinjau di `infra/migrations.sha256`. PR migration baru harus menyertakan pengujian upgrade pada salinan, dampak lock/waktu, kompatibilitas reader dan writer, serta rencana perbaikan maju. Hanya migrasi nondestruktif yang sudah ditinjau boleh masuk daftar otomatis. Perubahan penghapusan atau penulisan ulang data memerlukan prosedur maintenance manual terpisah. Jangan mengubah SQL yang sudah diterapkan. Migrasi pembatalan tagihan menambah kolom nullable, constraint, trigger dan kalkulasi laporan. Ukur waktu validasi constraint pada salinan data sebelum maintenance.
+
+Untuk rilis yang sudah memiliki catatan sehat, preflight memeriksa volume database dan objek sebelum Compose dapat membuatnya. Penggantian image DB/storage atau perubahan schema memerlukan backup dari service lama. Bila container lama dibutuhkan, jalankan dari checkout terakhir dengan volume aslinya dan ulangi update.
 
 Saat histori bukan prefix yang dikenal atau ada migrasi gagal, hentikan rollout. Untuk upgrade berisi data, alat menghentikan frontend, membuat backup terenkripsi terverifikasi melalui SFTP, menerapkan Prisma dengan role migrator dan memeriksa histori. Hentikan juga job penulis eksternal atau sesi DBA sebelum backup. Saat upgrade gagal, jaga maintenance, periksa histori, log dan snapshot. Jalankan ulang hanya setelah penyebab teratasi. Gunakan `prisma migrate resolve` hanya sesudah DBA membuktikan status transaksi dan menyetujui perbaikan. Dilarang reset, down dengan penghapusan volume, atau prune global.
 

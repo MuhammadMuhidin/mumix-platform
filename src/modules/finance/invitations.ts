@@ -17,11 +17,11 @@ export async function invoiceInvitation(
 ) {
   const invoice = await tx.invoices.findFirst({
     where: { tenant_id: tenant, id: invoiceId },
-    select: { paid_by: true },
+    select: { paid_by: true, voided_at: true },
   });
   if (!invoice) throw missing();
   if (issue) {
-    if (invoice.paid_by) throw conflict();
+    if (invoice.paid_by || invoice.voided_at) throw conflict();
     const portal = await tx.profile.findUnique({
       where: { tenant_id: tenant },
       select: { status: true, allow_proofs: true },

@@ -135,4 +135,17 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
     await page.request.get("/api/customer/summary")
   ).json();
   expect(summary.balance).toBe("500");
+  await page.goto("/dashboard/invoices");
+  await page.locator("summary", { hasText: "Batalkan tagihan" }).click();
+  await page.getByRole("button", { name: "Batalkan tagihan" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
+  await expect(
+    page.locator("article").filter({ hasText: "Dibatalkan" }),
+  ).toHaveCount(1);
+  await expect(
+    page.locator("summary", { hasText: "Catat pembayaran" }),
+  ).toHaveCount(0);
 });

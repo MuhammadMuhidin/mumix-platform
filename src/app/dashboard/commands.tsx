@@ -202,9 +202,16 @@ export function RowActions({
         ]}
       />
     );
-  if (view === "invoices" && r.status !== "PAID")
+  if (view === "invoices" && ["UNPAID", "OVERDUE"].includes(r.status))
     return (
       <>
+        <Command
+          action="VOID_INVOICE"
+          id={r.id}
+          label="Batalkan tagihan"
+          fields={[]}
+          confirmText={`Batalkan tagihan ${r.label} · ${r.detail}, jatuh tempo ${r.day}, sebesar ${formatMoney(r.amount!)}? Tagihan akan dikeluarkan dari total iuran dan kode unggahnya dicabut.`}
+        />
         {canIssueProof && (
           <Command
             action="ISSUE_TOKEN"
@@ -332,7 +339,7 @@ export function PayInvoices({
 }) {
   const groups = new Map<string, ListRow[]>();
   for (const row of rows)
-    if (row.status !== "PAID" && row.memberId) {
+    if (["UNPAID", "OVERDUE"].includes(row.status) && row.memberId) {
       const member = groups.get(row.memberId) ?? [];
       member.push(row);
       groups.set(row.memberId, member);

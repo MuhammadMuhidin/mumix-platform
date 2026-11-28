@@ -41,7 +41,7 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 2. Buka entri di **Transaksi kas** untuk melampirkan satu gambar JPEG/PNG atau melakukan reversal penuh dengan tanggal dan alasan. Simpan transaksi pengganti bila diperlukan. Saldo pada **Ringkasan** mengikuti tanggal efektif di zona waktu kas.
 3. Tambah anggota dengan kode unik dan tanggal bergabung. Saat keanggotaan berakhir, isi tanggal pertama nonaktif. Aktivasi kembali membuka masa keanggotaan baru.
 4. Pada **Jenis iuran**, tentukan jadwal, jatuh tempo pertama dan nominal. **Tambah tarif** menyimpan tarif dengan tanggal berlaku tersendiri. Pilih **Buat tagihan periode** untuk satu bulan atau rentang hingga 12 bulan.
-5. Pada **Tagihan dan tunggakan**, pilih bulan atau status dan buka rekap tahunan. Rekap mencakup seluruh kas untuk tahun pada filter bulan, atau tahun berjalan jika filter kosong.
+5. Pada **Tagihan dan tunggakan**, **Batalkan tagihan** mempertahankan snapshot, mengeluarkan nominal dari total iuran dan tunggakan, serta mencabut kode unggah. Untuk tagihan lunas, balikkan pembayaran terlebih dahulu. Pilih bulan atau status dan buka rekap tahunan. Rekap mencakup seluruh kas untuk tahun pada filter bulan, atau tahun berjalan jika filter kosong.
 
 ### Menerima dan memverifikasi pembayaran
 

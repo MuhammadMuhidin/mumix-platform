@@ -12,7 +12,7 @@ import { settle, reversePayment, rejectProof } from "./payments";
 import { invitationSecret, invoiceInvitation } from "./invitations";
 import { postEntry } from "./ledger";
 import { memberChange } from "./members";
-import { contributionChange } from "./billing";
+import { contributionChange, voidInvoice } from "./billing";
 import type { Tx } from "@/shared/db";
 import type { TenantContext } from "@/modules/auth/guards";
 
@@ -39,6 +39,9 @@ export async function changeFinance(
     await auditContext(tx, ctx, requestId);
     let result;
     switch (input.action) {
+      case "VOID_INVOICE":
+        result = await voidInvoice(tx, t, input.id);
+        break;
       case "PAY":
       case "APPROVE_PROOF":
         result = await settle(tx, ctx, input);

@@ -7,6 +7,10 @@ import {
   listFinance,
   invoiceYear,
 } from "../../src/modules/finance/queries";
+import { privateReport } from "../../src/modules/report/service";
+import { changePortal } from "../../src/modules/tenant/service";
+import { publicPortal } from "../../src/modules/transparency/service";
+import { verifyInvitation } from "../../src/modules/finance/proofs";
 import { reconcilePayments } from "../../src/modules/finance/reconciliation";
 import { customerTask } from "../../src/modules/auth/guards";
 import { auditContext } from "../../src/modules/finance/transaction";
@@ -197,4 +201,80 @@ test("key yang bersaing dengan payload berbeda hanya menyimpan hasil pemenang", 
     [state.payments, state.allocations, state.paid, state.ledger],
     [1, 1, 1, 1],
   );
+});
+
+test("pembatalan tagihan mempertahankan snapshot dan memerlukan reversal pembayaran", async () => {
+  const { a, f, contribution, send, ids, pay, second } = await paymentFixture();
+  const id = ids[0];
+  const cancel = { action: "VOID_INVOICE", id, key: uid() };
+  const slug = "uji-" + uid();
+  const profile = await changePortal(
+    a.token,
+    { action: "SAVE", name: "Kas uji", slug },
+    uid(),
+  );
+  await changePortal(
+    a.token,
+    { action: "PUBLISH", profileId: profile.id },
+    uid(),
+  );
+  await changePortal(
+    a.token,
+    {
+      action: "VISIBILITY",
+      profileId: profile.id,
+      visibility: {
+        show_balance: false,
+        show_movements: false,
+        show_transactions: false,
+        show_contributions: true,
+        show_payment_status: true,
+        show_reports: true,
+        allow_proofs: true,
+      },
+    },
+    uid(),
+  );
+  const payment = await send({ ...pay, invoiceIds: [id] });
+  await assert.rejects(send(cancel), { status: 409 });
+  await send({
+    action: "REVERSE_PAYMENT",
+    id: payment.id,
+    date: pay.date,
+    note: "Koreksi",
+  });
+  const invitation = await send({ action: "ISSUE_TOKEN", id });
+  await verifyInvitation(slug, invitation.proofToken!);
+  await assert.rejects(send(cancel, (await f.customer()).token), {
+    status: 404,
+  });
+  const [first, replay] = await Promise.all([
+    send(cancel),
+    send(cancel, second),
+  ]);
+  assert.deepEqual(first, replay);
+  await assert.rejects(verifyInvitation(slug, invitation.proofToken!), {
+    status: 404,
+  });
+  await assert.rejects(send({ ...cancel, key: uid() }), { status: 409 });
+  await assert.rejects(send({ action: "ISSUE_TOKEN", id }), { status: 409 });
+  await assert.rejects(send(pay), { status: 409 });
+  assert.equal(
+    (await send({ action: "GENERATE", id: contribution.id, period: "2020-01" }))
+      .generated,
+    0,
+  );
+  const report = await privateReport(a.token, { month: "2020-01" });
+  assert.equal(report.invoices[0].status, "VOID");
+  assert.equal(report.invoices[0].amount, "300");
+  assert.equal(report.totals.billed, "0");
+  assert.equal((await cashSummary(a.token)).arrears, "0");
+  assert.equal((await invoiceYear(a.token, "2020-01"))[0].count, 0);
+  assert.equal(
+    (await publicPortal(slug, uid(), { month: "2020-01" })).data?.contributions
+      ?.billed,
+    "0",
+  );
+  assert.equal(report.totals.closing, "0");
+  assert.deepEqual(await reconcilePayments(a.token), { count: 0, issues: [] });
 });

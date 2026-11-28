@@ -11,6 +11,7 @@ dev: migrate
 build:
 	bash infra/build.sh
 test: migrate
+	python3 -m unittest discover -s tests/ops
 	npm run lint
 	npm run typecheck
 	npm run test:unit

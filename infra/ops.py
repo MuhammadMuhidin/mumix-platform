@@ -238,6 +238,39 @@ def restore():
         print(json.dumps(dict(event="restore_verified", project=project, archive=name)))
 
 
+def existing_services(current, expected):
+    """Check persistent state before Compose can create or replace it."""
+    if not current:
+        return False
+    for suffix in ("postgres", "objects"):
+        run(["docker", "volume", "inspect", project+"_"+suffix], stdout=subprocess.DEVNULL)
+
+    # A changed storage engine or schema needs a snapshot from the old binaries.
+    # When services were removed, the recorded image references survive in release.json.
+    engine_changed = False
+    containers = []
+    for service in ("cash-postgres", "minio"):
+        wanted = dc("config", "--images", service, text=True, stdout=subprocess.PIPE).stdout.strip()
+        cid = dc("ps", "-aq", service, text=True, stdout=subprocess.PIPE).stdout.strip()
+        prior = (output(["docker", "inspect", "-f", "{{.Config.Image}}", cid]) if cid
+                 else current.get("services", {}).get(service))
+        require(prior, "Jalankan service rilis lama untuk memverifikasi image dan mengambil backup.")
+        engine_changed = engine_changed or prior != wanted
+        containers.append(cid)
+    if engine_changed or current["schema"] != expected:
+        require(all(containers), "Jalankan database dan storage rilis lama sebelum upgrade.")
+        run(["docker", "start", *containers], stdout=subprocess.DEVNULL)
+        installed = history()
+        require(installed and installed == expected[:len(installed)] and
+                current["schema"] == installed[:len(current["schema"])], "Histori sumber berbeda dari rilis sehat.")
+        if not engine_changed and installed == expected:
+            return False  # Retry after migration succeeded and frontend readiness failed.
+
+        backup(resume=False)
+        return True
+    return False
+
+
 def deploy():
     revision = output(["git", "rev-parse", "HEAD"])
     tag(revision)
@@ -245,22 +278,27 @@ def deploy():
     ident = image_id(env["APP_IMAGE"], revision)
     image_id(env["OPERATOR_IMAGE"], revision)
     expected = approved()
+    current = record.get("current")
+    backed_up = existing_services(current, expected)
     databases()
     installed = history()
+    require(not current or installed, "Database rilis sebelumnya kosong. Periksa volume sebelum melanjutkan.")
     require(installed == expected[:len(installed)], "Histori schema berbeda. Hentikan deployment.")
     dc("run", "--rm", "-T", "storage-init")
     if installed != expected:
         embedded = dc("run", "--rm", "-T", "--no-deps", "migrate", "cat", "infra/migrations.sha256",
                       stdout=subprocess.PIPE, text=True).stdout.strip().splitlines()
         require(embedded == expected, "Manifest operator tidak cocok.")
-        if installed:
+        if installed and not backed_up:
             backup(resume=False)
         dc("stop", "-t", "45", "cash-frontend")
         dc("run", "--rm", "-T", "--no-deps", "migrate")
         require(history() == expected, "Histori setelah migrasi berbeda.")
     dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
     start_app()
-    release = dict(revision=revision, image=ident, schema=expected)
+    services = {service: dc("config", "--images", service, text=True, stdout=subprocess.PIPE).stdout.strip()
+                for service in ("cash-postgres", "minio")}
+    release = dict(revision=revision, image=ident, schema=expected, services=services)
     if record.get("current") != release:
         persist(dict(current=release, previous=record.get("current")))
     print(json.dumps(dict(event="release_ready", revision=revision)))
