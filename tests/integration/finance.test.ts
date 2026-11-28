@@ -42,6 +42,8 @@ test("ledger, idempotensi konkuren, reversal, audit atomik dan isolasi objek", a
     note: "Kertas",
   };
   await assert.rejects(send(direct, b.token), { status: 404 });
+  const scope = (await listFinance(a.token, { view: "ledger" })).retryScope;
+  await assert.rejects(changeFinance(b.token, { ...direct, key: uid() }, uid(), scope), { status: 409 });
   const expense = await send(direct);
   assert.equal((await cashSummary(a.token)).balance, "9007199254740968");
   const reverse = { action: "REVERSE", id: expense.id, date, note: "Koreksi" };

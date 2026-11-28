@@ -1,10 +1,12 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { submitWithCsrf, SubmitError } from "@/app/submit";
 export function Upload(props: { entryId: string } | { slug: string }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [reauth, setReauth] = useState(false);
   const [filename, setFilename] = useState("");
   const visitor = "slug" in props;
   const router = useRouter();
@@ -16,13 +18,11 @@ export function Upload(props: { entryId: string } | { slug: string }) {
     if (busy || !(file instanceof File)) return;
     setBusy(true);
     setSent(false);
+    setReauth(false);
     setError("");
     try {
       if (file.size > 5242880) throw Error("Ukuran gambar melebihi 5 MiB.");
-      const csrf = await (
-        await fetch("/api/auth/csrf", { cache: "no-store" })
-      ).json();
-      const response = await fetch(
+      const response = await submitWithCsrf(
         visitor
           ? "/api/public/" + props.slug + "/proofs"
           : "/api/customer/receipts?entryId=" + props.entryId,
@@ -30,13 +30,12 @@ export function Upload(props: { entryId: string } | { slug: string }) {
           method: "POST",
           headers: {
             "Content-Type": file.type,
-            "X-CSRF-Token": csrf.token,
-            ...(visitor ? { "X-Proof-Token": String(data.get("secret")) } : {}),
+            ...(visitor ? { "X-Proof-Token": String(data.get("secret")) } : data.has("replacePending") ? { "X-Replace-Pending": "yes" } : {}),
           },
           body: file,
         },
       );
-      if (!response.ok) throw Error((await response.json()).error);
+      if (!response.ok) throw new SubmitError(response.status, (await response.json()).error);
       if (visitor) {
         form.reset();
         setFilename("");
@@ -44,12 +43,13 @@ export function Upload(props: { entryId: string } | { slug: string }) {
       } else router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unggahan gagal.");
+      if (!visitor && e instanceof SubmitError && e.status === 401) setReauth(true);
     } finally {
       setBusy(false);
     }
   }
   return (
-    <form onSubmit={submit} aria-busy={busy}>
+    <form method="post" encType="multipart/form-data" onSubmit={submit} aria-busy={busy}>
       {visitor && (
         <label>
           Kode unggah dari bendahara
@@ -79,6 +79,7 @@ export function Upload(props: { entryId: string } | { slug: string }) {
           />
         </span>
       </label>
+      {!visitor && <label><input type="checkbox" name="replacePending" /> Ganti percobaan lampiran yang belum selesai (lampiran yang sudah tersimpan tidak dapat diganti).</label>}
       <button disabled={busy}>
         {busy ? "Memeriksa bukti…" : "Lampirkan bukti"}
       </button>
@@ -86,6 +87,7 @@ export function Upload(props: { entryId: string } | { slug: string }) {
         <output>Bukti diterima dan menunggu verifikasi bendahara.</output>
       )}
       {error && <span role="alert">{error}</span>}
+      {reauth && <p><a href="/login" target="_blank" rel="noopener noreferrer">Masuk kembali di tab baru</a>, lalu ulangi unggahan.</p>}
     </form>
   );
 }

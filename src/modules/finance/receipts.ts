@@ -1,4 +1,5 @@
 import { customerTask } from "@/modules/auth/guards";
+import { randomUUID } from "node:crypto";
 import { conflict, missing } from "@/shared/errors";
 import { auditContext } from "./transaction";
 import { financeRead } from "./service";
@@ -16,6 +17,7 @@ export async function attachReceipt(
   requestId: string,
   mime: string,
   bytes: Buffer,
+  replacePending = false,
 ) {
   checkEnvelope(bytes, mime);
   const digest = fileDigest(bytes);
@@ -34,7 +36,7 @@ export async function attachReceipt(
         tenant_id_entry_id: { tenant_id: ctx.tenantId, entry_id: entryId },
       },
     });
-    if (prior && (prior.digest !== digest || prior.mime !== mime))
+    if (prior && (prior.digest !== digest || prior.mime !== mime) && (prior.stored || !replacePending))
       throw conflict();
     return prior;
   });
@@ -46,8 +48,14 @@ export async function attachReceipt(
       tenant_id_entry_id: { tenant_id: ctx.tenantId, entry_id: entryId },
     };
     const prior = await tx.receipts.findUnique({ where });
-    if (prior && (prior.digest !== digest || prior.mime !== mime))
+    if (prior && (prior.digest !== digest || prior.mime !== mime) && (prior.stored || !replacePending))
       throw conflict();
+    if (prior && (prior.digest !== digest || prior.mime !== mime)) {
+      return tx.receipts.update({
+        where: { id: prior.id },
+        data: { id: randomUUID(), digest, mime, bytes: bytes.length },
+      });
+    }
     return (
       prior ??
       tx.receipts.create({
@@ -64,10 +72,11 @@ export async function attachReceipt(
   await storeImage(record.tenant_id + "/receipts/" + record.id, bytes);
   return customerTask(token, true, async (tx, ctx) => {
     await auditContext(tx, ctx, requestId);
-    await tx.receipts.updateMany({
+    const changed = await tx.receipts.updateMany({
       where: { id: record.id, tenant_id: ctx.tenantId, stored: false },
       data: { stored: true },
     });
+    if (changed.count !== 1 && !(await tx.receipts.findFirst({ where: { id: record.id, tenant_id: ctx.tenantId, stored: true } }))) throw conflict();
     return { id: record.id };
   });
 }

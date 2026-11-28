@@ -1,5 +1,6 @@
 import { customerTask } from "@/modules/auth/guards";
-import { denied } from "@/shared/errors";
+import { denied, conflict } from "@/shared/errors";
+import { digest } from "@/modules/auth/secrets";
 import { financeInput } from "./input";
 import {
   auditContext,
@@ -29,9 +30,11 @@ export async function changeFinance(
   token: string | undefined,
   command: unknown,
   requestId: string,
+  retryScope?: string,
 ): Promise<Result> {
   const input = financeInput.parse(command);
   const result = await customerTask(token, true, async (tx, ctx) => {
+    if (retryScope !== undefined && retryScope !== digest("cash-attempt:" + ctx.tenantId)) throw conflict();
     const t = ctx.tenantId,
       hash = fingerprint(input);
     const prior = await reserveRequest(tx, t, input.action, input.key, hash);

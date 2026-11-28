@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { formatMoney } from "@/modules/finance/input";
 import { useRouter } from "next/navigation";
 import { PortalAvailability } from "./dashboard/availability";
-import { submitJson } from "./submit";
+import { submitJson, SubmitError } from "./submit";
+import { useFinanceScope, reserveAttempt, clearAttempt } from "./finance-attempt";
 export type Field = {
   name: string;
   label: string;
@@ -42,7 +43,9 @@ export function ActionForm({
   logout,
   idempotent,
 }: Props) {
-  const attempt = useRef<{ body: string; key: string } | null>(null);
+  const submitting = useRef(false);
+  const financeScope = useFinanceScope();
+  const [reauth, setReauth] = useState(false);
   const router = useRouter();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -79,99 +82,102 @@ export function ActionForm({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    if (busy || answer.current) return;
-    const data = new FormData(form);
-    let confirmation = confirmText;
-    if (fixed.action === "PAY") {
-      const selected = fields
-        .find((f) => f.name === "invoiceIds")!
-        .options!.filter((o) => data.getAll("invoiceIds").includes(o.value));
-      if (!selected.length) {
-        setError("Pilih setidaknya satu tagihan.");
-        return;
-      }
-      confirmation = [
-        confirmText,
-        ...selected.map((o) => o.label),
-        "Jumlah diterima " +
-          formatMoney(
-            selected.reduce((sum, o) => sum + BigInt(o.amount!), 0n).toString(),
-          ),
-        data.get("date"),
-      ].join("\n");
-    } else if (
-      ["REVERSE", "REVERSE_PAYMENT", "APPROVE_PROOF", "REJECT_PROOF"].includes(
-        String(fixed.action),
-      )
-    ) {
-      confirmation = [confirmText, data.get("date"), data.get("note")]
-        .filter(Boolean)
-        .join("\n");
-    }
-    if (confirmation) {
-      if (dialog.current) dialog.current.returnValue = "";
-      if (!(await confirmAction(confirmation))) return;
-    }
-    setBusy(true);
-    setError("");
-    setResult("");
+    if (submitting.current || answer.current) return;
+    submitting.current = true;
     try {
-      const payload: Record<string, string | string[] | boolean | number> = {
-        ...fixed,
-      };
-      for (const f of fields) {
-        const value = String(data.get(f.name) ?? "");
-        payload[f.name] =
-          f.type === "checkboxes"
-            ? data.getAll(f.name).map(String)
-            : f.type === "number"
-              ? Number(value)
-              : f.type === "boolean"
-                ? value === "true"
-                : value;
+      const data = new FormData(form);
+      let confirmation = confirmText;
+      if (fixed.action === "PAY") {
+        const selected = fields
+          .find((f) => f.name === "invoiceIds")!
+          .options!.filter((o) => data.getAll("invoiceIds").includes(o.value));
+        if (!selected.length) {
+          setError("Pilih setidaknya satu tagihan.");
+          return;
+        }
+        confirmation = [
+          confirmText,
+          ...selected.map((o) => o.label),
+          "Jumlah diterima " +
+            formatMoney(
+              selected.reduce((sum, o) => sum + BigInt(o.amount!), 0n).toString(),
+            ),
+          data.get("date"),
+        ].join("\n");
+      } else if (
+        ["REVERSE", "REVERSE_PAYMENT", "APPROVE_PROOF", "REJECT_PROOF"].includes(
+          String(fixed.action),
+        )
+      ) {
+        confirmation = [confirmText, data.get("date"), data.get("note")]
+          .filter(Boolean)
+          .join("\n");
       }
-      if (idempotent) {
-        const body = JSON.stringify(payload);
-        if (attempt.current?.body !== body)
-          attempt.current = { body, key: crypto.randomUUID() };
-        payload.key = attempt.current.key;
+      if (confirmation) {
+        if (dialog.current) dialog.current.returnValue = "";
+        if (!(await confirmAction(confirmation))) return;
       }
-      const body = await submitJson(path, payload);
-      if (login || logout) {
-        window.location.assign(
-          logout ? "/login" : body.role === "ADMIN" ? "/admin" : "/dashboard",
+      setBusy(true);
+      setReauth(false);
+      setError("");
+      setResult("");
+      try {
+        const payload: Record<string, string | string[] | boolean | number> = {
+          ...fixed,
+        };
+        for (const f of fields) {
+          const value = String(data.get(f.name) ?? "");
+          payload[f.name] =
+            f.type === "checkboxes"
+              ? data.getAll(f.name).map(String)
+              : f.type === "number"
+                ? Number(value)
+                : f.type === "boolean"
+                  ? value === "true"
+                  : value;
+        }
+        const attempt = idempotent ? await reserveAttempt(financeScope, path, payload) : null;
+        if (attempt) payload.key = attempt.key;
+        const body = await submitJson(path, payload, attempt && financeScope ? { "X-Cash-Finance-Scope": financeScope } : undefined);
+        if (login || logout) {
+          window.location.assign(
+            logout ? "/login" : body.role === "ADMIN" ? "/admin" : "/dashboard",
+          );
+          return;
+        }
+        if (idempotent) {
+          if (attempt) clearAttempt(attempt);
+          form.reset();
+        }
+        window.dispatchEvent(new Event("cash:toast"));
+        setResult(
+          body.proofToken
+            ? "Kirim alamat " +
+                window.location.origin +
+                body.uploadPath +
+                " dan kode privat ini kepada anggota (24 jam): " +
+                body.proofToken
+            : body.credential
+              ? "Kode sekali pakai (30 menit). Serahkan secara privat: " +
+                body.credential
+              : typeof body.generated === "number"
+                ? body.generated + " tagihan baru dibuat."
+                : "Perubahan tersimpan.",
         );
-        return;
+        router.refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Permintaan gagal.");
+        if (err instanceof SubmitError && err.status === 401 && !login && !logout) setReauth(true);
+      } finally {
+        setBusy(false);
       }
-      if (idempotent) {
-        attempt.current = null;
-        form.reset();
-      }
-      window.dispatchEvent(new Event("cash:toast"));
-      setResult(
-        body.proofToken
-          ? "Kirim alamat " +
-              window.location.origin +
-              body.uploadPath +
-              " dan kode privat ini kepada anggota (24 jam): " +
-              body.proofToken
-          : body.credential
-            ? "Kode sekali pakai (30 menit). Serahkan secara privat: " +
-              body.credential
-            : typeof body.generated === "number"
-              ? body.generated + " tagihan baru dibuat."
-              : "Perubahan tersimpan.",
-      );
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Permintaan gagal.");
     } finally {
-      setBusy(false);
+      submitting.current = false;
     }
   }
   return (
     <>
-      <form onSubmit={submit} aria-busy={busy}>
+      <form method="post" action={path} onSubmit={submit} aria-busy={busy}>
         {fields.map((f) =>
           f.type === "checkboxes" ? (
             <fieldset key={f.name}>
@@ -221,6 +227,7 @@ export function ActionForm({
         )}
         <button disabled={busy}>{busy ? "Memproses…" : label}</button>
         {error && <span role="alert">{error}</span>}
+        {reauth && <p><a href="/login" target="_blank" rel="noopener noreferrer">Masuk kembali di tab baru</a>. Setelah berhasil, kembali ke form ini dan kirim ulang tanpa mengubah isian.</p>}
         {result && (
           <output className={persistentResult ? undefined : "toast"}>
             {result}
