@@ -9,7 +9,7 @@ migrate: services
 dev: migrate
 	sh infra/local.sh runtime npm run dev
 build:
-	npm run build
+	bash infra/build.sh
 test: migrate
 	npm run lint
 	npm run typecheck
@@ -19,3 +19,9 @@ test: migrate
 	npm run build
 	sh infra/local.sh test npm run test:e2e
 .PHONY: services migrate dev build test
+
+deploy update status logs backup restore rollback:
+	python3 infra/ops.py $@
+security: build
+	bash infra/security.sh
+.PHONY: deploy update status logs backup restore rollback security

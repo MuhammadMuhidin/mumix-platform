@@ -40,3 +40,18 @@ Approval bertingkat, iuran sampah khusus, timeline, pengaduan, Telegram/WAHA, ak
 
 ## Keputusan terbuka untuk pemilik
 Usulan yang dipakai sementara: satu kas per akun, pemesanan WA/aktivasi manual, expired read-only privat dan portal off, defisit diperbolehkan, full settlement per tagihan, publikasi nama opt-in, PDF + CSV. Konfirmasi sebelum production: paket/harga/durasi, kebijakan retensi/penghapusan/ekspor akun suspended, batas storage, kebijakan publikasi data pribadi, RPO/RTO, domain/DNS dan MFA admin (target production). Jangan mengarang nilai komersial atau melakukan pemrosesan data asli sebelum keputusan terkait disetujui.
+
+### Persetujuan untuk peluncuran Phase 5
+
+| Keputusan | Pemilik keputusan | Bukti yang masih dibutuhkan |
+|---|---|---|
+| Harga, durasi dan isi paket | Pemilik produk | Daftar paket dan persetujuan penawaran |
+| Retensi DB, file, audit, backup serta hak ekspor/hapus saat suspended | Pemilik produk dan penanggung jawab privasi | Privacy notice, dasar pemrosesan, jadwal retensi dan alur permintaan pengguna |
+| Kuota storage dan tindakan saat penuh | Produk dan operasi | Angka per paket, kapasitas VPS terukur dan perilaku upload saat batas tercapai |
+| RPO/RTO dan jadwal backup | Pemilik layanan dan DBA | Toleransi kehilangan data/downtime, penanggung jawab on-call dan hasil drill sesuai skala nyata |
+| DNS/TLS cash.mumix.biz.id | Pengelola DNS dan ingress | A/AAAA, penanggung jawab sertifikat, rencana cutover dan validasi eksternal |
+| MFA admin | Pemilik keamanan | Faktor, enrollment, recovery dan persetujuan kebijakan. Implementasi MFA admin masih terbuka |
+| Penyedia penyimpanan privat | Pemilik keamanan dan operasi | Pilihan build MinIO dengan dukungan serta perbaikan advisory, verifikasi lisensi dan kompatibilitas S3 |
+| Review rilis | Reviewer independen | Pemeriksaan privilege, integritas finansial, restore, rekomendasi ASVS dan persetujuan gate |
+
+Belum ada persetujuan pemilik yang direkam untuk keputusan dalam tabel.

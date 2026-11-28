@@ -70,7 +70,22 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 
 Generator development menghasilkan password hex yang aman di URL. Untuk secret eksternal, percent-encode komponen password di connection string. Jalankan proses aplikasi hanya dengan env runtime. Compose memberikan password migrator hanya ke inisialisasi DB. Aplikasi yang dijalankan lewat `make dev` membaca env runtime melalui wrapper. Jangan source seluruh env operator ke shell yang menjalankan Next.
 
-`docker-compose.yml` memakai project `cash`, named volumes dan network privat. Frontend modular monolith mendengarkan port 3000. File override development mengekspos PostgreSQL (55432) dan MinIO (59000) hanya ke loopback untuk CLI/test lokal. Untuk produksi, siapkan ingress TLS ke frontend dan isolasi database/storage sesuai [arsitektur](docs/architecture.md). Image frontend menjalankan Node sebagai pengguna non-root. Konfigurasi ini tidak memasang reverse proxy atau melakukan deployment. Untuk menghentikan stack lokal dan menyimpan volume, gunakan `docker compose --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop`.
+`docker-compose.yml` memakai project `cash`, named volumes dan network privat. Frontend modular monolith mendengarkan port 3000. File override development mengekspos PostgreSQL (55432) dan MinIO (59000) hanya ke loopback untuk CLI/test lokal. Override produksi menggunakan project tersendiri, named volumes privat dan frontend non-root di belakang Caddy. Untuk menghentikan stack lokal dan menyimpan volume, gunakan `docker compose --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop`.
+
+## Operasi satu VPS
+
+Target domain adalah `cash.mumix.biz.id`. Siapkan secret, batas CPU/memori, backup SFTP/GPG dan vhost sesuai [runbook deployment dan pemulihan](docs/operations.md). Status gate dan temuan terbuka tercantum dalam [verifikasi Phase 5](docs/phase-5-report.md) dan [laporan pemindaian](docs/phase-5-security.md).
+
+| Perintah | Hasil |
+|---|---|
+| `make dev`, `make test` | Lingkungan lokal dan regresi sintetis |
+| `make build` | Dua image bertag SHA untuk runtime dan operator |
+| `make deploy`, `make update` | Menjalankan rilis dari checkout dan image yang cocok, memeriksa schema dan readiness |
+| `make status`, `make logs` | Kesehatan service, ringkasan operasional dan log frontend |
+| `make backup` | Snapshot konsisten terenkripsi yang diverifikasi di SFTP |
+| `CASH_PROJECT=mumix-cash-restore-<id> ARCHIVE=<nama.gpg> make restore` | Pemulihan ke project baru dengan pemeriksaan objek dan ledger |
+| `make rollback` | Pemulihan image jika identitas image dan histori schema cocok |
+| `make security` | Audit lockfile, pemindaian source, rahasia dan image |
 
 ## Verifikasi
 
@@ -97,7 +112,7 @@ npm run build
 sh infra/local.sh test npm run test:e2e
 ```
 
-`npm run start` melayani bundle standalone sesudah build (gunakan `sh infra/local.sh runtime npm run start` untuk konfigurasi lokal). `GET /api/health/live` memeriksa proses. `GET /api/health/ready` mengembalikan 200/503 dari pemeriksaan koneksi database runtime dan MinIO. Pipeline PR menjalankan gate otomatis dan pemindaian image. Playwright menulis tangkapan layar ke `test-results/phase-4-*/`.
+`npm run start` melayani bundle standalone sesudah build (gunakan `sh infra/local.sh runtime npm run start` untuk konfigurasi lokal). `GET /api/health/live` memeriksa proses. `GET /api/health/ready` mengembalikan 200/503 dari pemeriksaan role database runtime, schema reporting, MinIO dan ClamAV. Pipeline PR menjalankan gate otomatis dan pemindaian image. Playwright menulis tangkapan layar ke `test-results/phase-4-*/`.
 
 ## Struktur dan perubahan data
 
