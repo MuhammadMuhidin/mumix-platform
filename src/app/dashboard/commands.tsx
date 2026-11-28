@@ -100,7 +100,7 @@ export function CreateCommand({
           <Command
             action="OPENING"
             label="Catat saldo awal"
-            fields={[amount, date("date", "Tanggal efektif (masa depan belum masuk saldo)", today), note]}
+            fields={[amount, date("date", "Tanggal efektif", today), note]}
           />
         </>
       );
@@ -273,7 +273,7 @@ export function RowActions({
               path="/api/customer/finance"
               label="Simpan transaksi"
               fixed={{ action: "DIRECT", categoryId: r.id }}
-              fields={[amount, date("date", "Tanggal efektif (masa depan belum masuk saldo)", today), note]}
+              fields={[amount, date("date", "Tanggal efektif", today), note]}
             />
           </details>
         )}

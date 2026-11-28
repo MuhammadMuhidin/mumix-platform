@@ -224,3 +224,17 @@ test("permukaan HTTP, CSRF, namespace, cookie dan penolakan lintas role", async 
     "unsafe-eval",
   );
 });
+
+test("CSRF mismatch ditandai hanya untuk origin sah, logout sesi invalid menghapus cookie", async ({ page }) => {
+  const origin = process.env.APP_ORIGIN!;
+  const csrf = await (await page.request.get("/api/auth/csrf")).json();
+  const invalid = await page.request.post("/api/auth/logout", { data: {}, headers: { Origin: origin, "X-CSRF-Token": "a".repeat(64) } });
+  expect(invalid.status()).toBe(403);
+  expect(invalid.headers()["x-cash-csrf"]).toBe("retry");
+  const crossOrigin = await page.request.post("/api/auth/logout", { data: {}, headers: { Origin: "https://example.invalid", "X-CSRF-Token": csrf.token } });
+  expect(crossOrigin.status()).toBe(403);
+  expect(crossOrigin.headers()["x-cash-csrf"]).toBeUndefined();
+  const logout = await page.request.post("/api/auth/logout", { data: {}, headers: { Origin: origin, "X-CSRF-Token": csrf.token } });
+  expect(logout.status()).toBe(200);
+  expect((await page.context().cookies()).some((cookie) => cookie.name === "__Host-cash-session" || cookie.name === "__Host-cash-csrf")).toBe(false);
+});

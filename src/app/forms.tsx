@@ -85,92 +85,92 @@ export function ActionForm({
     if (submitting.current || answer.current) return;
     submitting.current = true;
     try {
-    const data = new FormData(form);
-    let confirmation = confirmText;
-    if (fixed.action === "PAY") {
-      const selected = fields
-        .find((f) => f.name === "invoiceIds")!
-        .options!.filter((o) => data.getAll("invoiceIds").includes(o.value));
-      if (!selected.length) {
-        setError("Pilih setidaknya satu tagihan.");
-        return;
+      const data = new FormData(form);
+      let confirmation = confirmText;
+      if (fixed.action === "PAY") {
+        const selected = fields
+          .find((f) => f.name === "invoiceIds")!
+          .options!.filter((o) => data.getAll("invoiceIds").includes(o.value));
+        if (!selected.length) {
+          setError("Pilih setidaknya satu tagihan.");
+          return;
+        }
+        confirmation = [
+          confirmText,
+          ...selected.map((o) => o.label),
+          "Jumlah diterima " +
+            formatMoney(
+              selected.reduce((sum, o) => sum + BigInt(o.amount!), 0n).toString(),
+            ),
+          data.get("date"),
+        ].join("\n");
+      } else if (
+        ["REVERSE", "REVERSE_PAYMENT", "APPROVE_PROOF", "REJECT_PROOF"].includes(
+          String(fixed.action),
+        )
+      ) {
+        confirmation = [confirmText, data.get("date"), data.get("note")]
+          .filter(Boolean)
+          .join("\n");
       }
-      confirmation = [
-        confirmText,
-        ...selected.map((o) => o.label),
-        "Jumlah diterima " +
-          formatMoney(
-            selected.reduce((sum, o) => sum + BigInt(o.amount!), 0n).toString(),
-          ),
-        data.get("date"),
-      ].join("\n");
-    } else if (
-      ["REVERSE", "REVERSE_PAYMENT", "APPROVE_PROOF", "REJECT_PROOF"].includes(
-        String(fixed.action),
-      )
-    ) {
-      confirmation = [confirmText, data.get("date"), data.get("note")]
-        .filter(Boolean)
-        .join("\n");
-    }
-    if (confirmation) {
-      if (dialog.current) dialog.current.returnValue = "";
-      if (!(await confirmAction(confirmation))) return;
-    }
-    setBusy(true);
-    setReauth(false);
-    setError("");
-    setResult("");
-    try {
-      const payload: Record<string, string | string[] | boolean | number> = {
-        ...fixed,
-      };
-      for (const f of fields) {
-        const value = String(data.get(f.name) ?? "");
-        payload[f.name] =
-          f.type === "checkboxes"
-            ? data.getAll(f.name).map(String)
-            : f.type === "number"
-              ? Number(value)
-              : f.type === "boolean"
-                ? value === "true"
-                : value;
+      if (confirmation) {
+        if (dialog.current) dialog.current.returnValue = "";
+        if (!(await confirmAction(confirmation))) return;
       }
-      const attempt = idempotent ? await reserveAttempt(financeScope, path, payload) : null;
-      if (attempt) payload.key = attempt.key;
-      const body = await submitJson(path, payload, attempt && financeScope ? { "X-Cash-Finance-Scope": financeScope } : undefined);
-      if (login || logout) {
-        window.location.assign(
-          logout ? "/login" : body.role === "ADMIN" ? "/admin" : "/dashboard",
+      setBusy(true);
+      setReauth(false);
+      setError("");
+      setResult("");
+      try {
+        const payload: Record<string, string | string[] | boolean | number> = {
+          ...fixed,
+        };
+        for (const f of fields) {
+          const value = String(data.get(f.name) ?? "");
+          payload[f.name] =
+            f.type === "checkboxes"
+              ? data.getAll(f.name).map(String)
+              : f.type === "number"
+                ? Number(value)
+                : f.type === "boolean"
+                  ? value === "true"
+                  : value;
+        }
+        const attempt = idempotent ? await reserveAttempt(financeScope, path, payload) : null;
+        if (attempt) payload.key = attempt.key;
+        const body = await submitJson(path, payload, attempt && financeScope ? { "X-Cash-Finance-Scope": financeScope } : undefined);
+        if (login || logout) {
+          window.location.assign(
+            logout ? "/login" : body.role === "ADMIN" ? "/admin" : "/dashboard",
+          );
+          return;
+        }
+        if (idempotent) {
+          if (attempt) clearAttempt(attempt);
+          form.reset();
+        }
+        window.dispatchEvent(new Event("cash:toast"));
+        setResult(
+          body.proofToken
+            ? "Kirim alamat " +
+                window.location.origin +
+                body.uploadPath +
+                " dan kode privat ini kepada anggota (24 jam): " +
+                body.proofToken
+            : body.credential
+              ? "Kode sekali pakai (30 menit). Serahkan secara privat: " +
+                body.credential
+              : typeof body.generated === "number"
+                ? body.generated + " tagihan baru dibuat."
+                : "Perubahan tersimpan.",
         );
-        return;
+        router.refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Permintaan gagal.");
+        if (err instanceof SubmitError && err.status === 401 && !login && !logout) setReauth(true);
+      } finally {
+        setBusy(false);
       }
-      if (idempotent) {
-        if (attempt) clearAttempt(attempt);
-        form.reset();
-      }
-      window.dispatchEvent(new Event("cash:toast"));
-      setResult(
-        body.proofToken
-          ? "Kirim alamat " +
-              window.location.origin +
-              body.uploadPath +
-              " dan kode privat ini kepada anggota (24 jam): " +
-              body.proofToken
-          : body.credential
-            ? "Kode sekali pakai (30 menit). Serahkan secara privat: " +
-              body.credential
-            : typeof body.generated === "number"
-              ? body.generated + " tagihan baru dibuat."
-              : "Perubahan tersimpan.",
-      );
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Permintaan gagal.");
-      if (err instanceof SubmitError && err.status === 401 && !login && !logout) setReauth(true);
-    } finally {
-      setBusy(false);
-    }
     } finally {
       submitting.current = false;
     }

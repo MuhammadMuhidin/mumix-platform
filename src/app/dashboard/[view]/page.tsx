@@ -1,4 +1,8 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { SESSION } from "@/modules/auth/secrets";
+import { readSearch, searchCookie } from "@/shared/private-search";
+import { FinanceFilter } from "../filter";
 import Link from "next/link";
 import { protectedPage } from "@/shared/page-auth";
 import { formatMoney, listInput, views } from "@/modules/finance/input";
@@ -76,10 +80,13 @@ export default async function FinancePage(
 ) {
   const { view: slug } = await props.params;
   if (!views.some((v) => v === slug)) notFound();
-  const validated = listInput.safeParse({
-    ...(await props.searchParams),
-    view: slug,
-  });
+  const params = await props.searchParams;
+  const viewKey = views.find((v) => v === slug)!;
+  // Old URLs are not propagated or used for private search.
+  if (params.q !== undefined) redirect("/dashboard/" + viewKey);
+  const jar = await cookies();
+  const q = readSearch(jar.get(searchCookie(viewKey))?.value, jar.get(SESSION)?.value, viewKey);
+  const validated = listInput.safeParse({ ...params, view: viewKey, q });
   if (!validated.success) notFound();
   const query = validated.data,
     { view } = query;
@@ -110,7 +117,6 @@ export default async function FinancePage(
       "?" +
       new URLSearchParams({
         page: String(page),
-        q: query.q,
         sort: query.sort,
         filter: query.filter,
         period: query.period,
@@ -124,7 +130,7 @@ export default async function FinancePage(
       <div className="page-heading">
         <h1>{titles[view]}</h1>
         {view === "ledger" && (
-          <p>Catat uang masuk dan keluar, lalu periksa riwayat kas.</p>
+          <p>Catat uang masuk dan keluar, lalu periksa riwayat kas. Entri bertanggal masa depan belum masuk saldo hingga tanggal efektif.</p>
         )}
       </div>
       {!writable && (
@@ -134,39 +140,9 @@ export default async function FinancePage(
       )}
       {writable && <CreateCommand view={view} today={today} />}
       <section>
-        <form className="cash-filter" method="get" aria-label="Filter hasil">
-          <label>
-            Cari
-            <input name="q" defaultValue={query.q} maxLength={100} />
-          </label>
-          {filters[view].length > 0 && (
-            <label>
-              Status atau jenis
-              <select name="filter" defaultValue={query.filter}>
-                <option value="">Semua</option>
-                {filters[view].map((s) => (
-                  <option value={s} key={s}>
-                    {labels[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {["rates", "ledger", "invoices", "activity"].includes(view) && (
-            <label>
-              Bulan
-              <input type="month" name="period" defaultValue={query.period} />
-            </label>
-          )}
-          <label>
-            Urutan
-            <select name="sort" defaultValue={query.sort}>
-              <option value="asc">Menaik</option>
-              <option value="desc">Menurun</option>
-            </select>
-          </label>
-          <button>Terapkan</button>
-        </form>
+        <FinanceFilter view={view} q={query.q} filter={query.filter} sort={query.sort} period={query.period} limit={query.limit}
+          options={filters[view].map((s) => ({ value: s, label: labels[s] }))}
+          showPeriod={["rates", "ledger", "invoices", "activity"].includes(view)} />
       </section>
       {view === "invoices" && writable && (
         <PayInvoices rows={rows} today={today} />

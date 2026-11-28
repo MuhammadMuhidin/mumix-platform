@@ -30,3 +30,5 @@ Ledger append-only, positive exact amounts, reversal link unique, database trans
 
 ## SEC-09 Privacy dan release
 Minimasi data, privacy notice, kebijakan retensi/ekspor/penghapusan yang disetujui pemilik, mekanisme permintaan subjek data; jangan menetapkan kepatuhan hukum tanpa review. Backup/restore drill, security test dan review independen sebelum production. Jangan deploy data nyata jika gap kritis atau keputusan privacy/retention belum diselesaikan.
+
+Pencarian privat dashboard memakai POST dengan CSRF dan cookie terenkripsi, terikat sesi dan view (30 menit), tanpa kata kunci pada URL atau log aplikasi. Filter biasa/pagination tetap di URL. Cookie tidak dapat digunakan setelah session berubah. Jangan log Cookie pada ingress. SessionStorage percobaan finansial hanya menyimpan hash payload terkanonisasi dan UUID per kas; bukan payload, token atau kata sandi. Retry lintas reload hanya dijamin pada tab yang sama dan payload sama; jangan membuka ulang transaksi ambigu sebagai transaksi baru sebelum memeriksa ledger.
