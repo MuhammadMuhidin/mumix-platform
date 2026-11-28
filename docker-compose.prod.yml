@@ -4,7 +4,7 @@ x-service: &persistent
     driver: local
     options: {max-size: "10m", max-file: "3"}
 services:
-  cash-postgres:
+  postgres:
     <<: *persistent
     cpus: ${DB_CPUS:?}
     mem_limit: ${DB_MEMORY:?}
@@ -22,7 +22,7 @@ services:
     cpus: ${SCANNER_CPUS:?}
     mem_limit: ${SCANNER_MEMORY:?}
     volumes: [signatures:/var/lib/clamav]
-  cash-frontend:
+  frontend:
     <<: *persistent
     build: !reset null
     image: ${APP_IMAGE:?}
@@ -43,13 +43,14 @@ services:
     cpus: ${STORAGE_CPUS:?}
     mem_limit: ${STORAGE_MEMORY:?}
   migrate:
+    container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate
     cpus: ${APP_CPUS:?}
     mem_limit: ${APP_MEMORY:?}
     profiles: [operator]
     image: ${OPERATOR_IMAGE:?}
     pull_policy: never
     environment:
-      MIGRATION_DATABASE_URL: postgresql://cash_migrator:${MIGRATOR_PASSWORD:?}@cash-postgres:5432/cash
+      MIGRATION_DATABASE_URL: postgresql://cash_migrator:${MIGRATOR_PASSWORD:?}@postgres:5432/cash
     networks: [private]
 volumes:
   signatures: {}

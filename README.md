@@ -72,7 +72,7 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 
 Generator development menghasilkan password hex yang aman di URL. Untuk secret eksternal, percent-encode komponen password di connection string. Jalankan proses aplikasi hanya dengan env runtime. Compose memberikan password migrator hanya ke inisialisasi DB. Aplikasi yang dijalankan lewat `make dev` membaca env runtime melalui wrapper. Jangan source seluruh env operator ke shell yang menjalankan Next.
 
-`docker-compose.yml` memakai project `cash`, named volumes dan network privat. Frontend modular monolith mendengarkan port 3000. File override development mengekspos PostgreSQL (55432) dan MinIO (59000) hanya ke loopback untuk CLI/test lokal. Override produksi menggunakan project tersendiri, named volumes privat dan frontend non-root di belakang Caddy. Untuk menghentikan stack lokal dan menyimpan volume, gunakan `docker compose --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop`.
+`docker-compose.yml` memakai project `cash`, named volumes dan network privat. Frontend modular monolith mendengarkan port 3000. File override development mengekspos PostgreSQL (55432) dan MinIO (59000) hanya ke loopback untuk CLI/test lokal. Override development memakai project `cash-dev`; produksi memakai `cash`, named volumes privat dan frontend non-root di belakang Caddy. Drill dan restore memakai project unik. Nama container mengikuti `<project>-<service>`. Peralihan dari project produksi lama merupakan instalasi kosong; lihat [runbook](docs/operations.md). Untuk menghentikan stack lokal dan menyimpan volume, gunakan `COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop`.
 
 ## Operasi satu VPS
 
@@ -85,7 +85,7 @@ Target domain adalah `cash.mumix.biz.id`. Siapkan secret, batas CPU/memori, back
 | `make deploy`, `make update` | Menjalankan rilis dari checkout dan image yang cocok, memeriksa schema dan readiness |
 | `make status`, `make logs` | Kesehatan service, ringkasan operasional dan log frontend |
 | `make backup` | Snapshot konsisten terenkripsi yang diverifikasi di SFTP |
-| `CASH_PROJECT=mumix-cash-restore-<id> ARCHIVE=<nama.gpg> make restore` | Pemulihan ke project baru dengan pemeriksaan objek dan ledger |
+| `CASH_PROJECT=cash-restore-<id> ARCHIVE=<nama.gpg> make restore` | Pemulihan ke project baru dengan pemeriksaan objek dan ledger |
 | `make rollback` | Pemulihan image jika identitas image dan histori schema cocok |
 | `make security` | Audit lockfile, pemindaian source, rahasia dan image |
 

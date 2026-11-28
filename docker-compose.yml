@@ -1,11 +1,12 @@
 name: cash
 x-minio: &minio coollabsio/minio:RELEASE.2025-10-15T17-29-55Z@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
 services:
-  cash-postgres:
+  postgres:
+    container_name: ${COMPOSE_PROJECT_NAME:-cash}-postgres
     image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
     # The official entrypoint switches to postgres before reading init scripts.
     # Copy the public bootstrap script to avoid depending on the host checkout's umask.
-    entrypoint: ["/bin/sh", "-ec", 'install -m 0555 /usr/local/share/cash-init-db.sh /docker-entrypoint-initdb.d/01-roles.sh && exec docker-entrypoint.sh "$$@"', "cash-postgres"]
+    entrypoint: ["/bin/sh", "-ec", 'install -m 0555 /usr/local/share/cash-init-db.sh /docker-entrypoint-initdb.d/01-roles.sh && exec docker-entrypoint.sh "$$@"', "postgres"]
     # Keep database errors observable without logging SQL text or row contents.
     command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_min_error_statement=panic", "-c", "log_parameter_max_length_on_error=0"]
     environment:
@@ -25,6 +26,7 @@ services:
       timeout: 3s
       retries: 30
   minio:
+    container_name: ${COMPOSE_PROJECT_NAME:-cash}-minio
     image: *minio
     command: ["server", "/data"]
     environment:
@@ -34,6 +36,7 @@ services:
     volumes: [objects:/data]
     networks: [private]
   storage-init:
+    container_name: ${COMPOSE_PROJECT_NAME:-cash}-storage-init
     image: *minio
     depends_on: [minio]
     entrypoint: ["/bin/sh", "/init/setup.sh"]
@@ -47,19 +50,21 @@ services:
       - ./infra/storage-init.sh:/init/setup.sh:ro
     networks: [private]
   scanner:
+    container_name: ${COMPOSE_PROJECT_NAME:-cash}-scanner
     image: clamav/clamav:stable@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
     networks: [private, front]
-  cash-frontend:
+  frontend:
+    container_name: ${COMPOSE_PROJECT_NAME:-cash}-frontend
     build: .
     depends_on:
-      cash-postgres: { condition: service_healthy }
+      postgres: { condition: service_healthy }
       storage-init: { condition: service_completed_successfully }
       scanner: { condition: service_started }
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
-      CONTROL_DATABASE_URL: postgresql://cash_control:${CONTROL_PASSWORD:?}@cash-postgres:5432/cash
-      TENANT_DATABASE_URL: postgresql://cash_tenant:${TENANT_PASSWORD:?}@cash-postgres:5432/cash
-      PUBLIC_DATABASE_URL: postgresql://cash_public:${PUBLIC_PASSWORD:?}@cash-postgres:5432/cash
+      CONTROL_DATABASE_URL: postgresql://cash_control:${CONTROL_PASSWORD:?}@postgres:5432/cash
+      TENANT_DATABASE_URL: postgresql://cash_tenant:${TENANT_PASSWORD:?}@postgres:5432/cash
+      PUBLIC_DATABASE_URL: postgresql://cash_public:${PUBLIC_PASSWORD:?}@postgres:5432/cash
       TRUST_PROXY_IP: ${TRUST_PROXY_IP:-no}
       WHATSAPP_NUMBER: ${WHATSAPP_NUMBER:-}
       RATE_KEY: ${RATE_KEY:?}

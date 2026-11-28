@@ -5,8 +5,8 @@ import re
 import secrets
 import sys
 
-project = sys.argv[1] if len(sys.argv) == 2 else "mumix-cash-prod"
-if not re.fullmatch(r"mumix-cash-(?:prod|(?:drill|restore)-[a-z0-9-]+)", project):
+project = sys.argv[1] if len(sys.argv) == 2 else "cash"
+if not re.fullmatch(r"cash(?:-(?:drill|restore)-[a-z0-9-]+)?", project):
     sys.exit("Nama project tidak valid.")
 os.umask(0o077)
 directory = Path(os.environ.get("CASH_STATE_ROOT", "/var/lib/mumix-cash")) / project
@@ -16,7 +16,7 @@ settings = {key: secrets.token_hex(32) for key in
              "PUBLIC_PASSWORD","MINIO_ROOT_PASSWORD","STORAGE_SECRET_KEY","RATE_KEY")}
 settings.update(MINIO_ROOT_USER="root-"+secrets.token_hex(8), STORAGE_ACCESS_KEY="cash-"+secrets.token_hex(8),
                 STORAGE_BUCKET="cash-private", APP_PORT="3130",
-                APP_ORIGIN="https://cash.mumix.biz.id" if project.endswith("-prod") else "http://localhost:3130",
+                APP_ORIGIN="https://cash.mumix.biz.id" if project == "cash" else "http://localhost:3130",
                 WHATSAPP_NUMBER="", BACKUP_REMOTE="", BACKUP_RECIPIENT="", BACKUP_SSH_CONFIG="", STAGING_DIR="")
 for service in ("APP", "DB", "SCANNER", "STORAGE"):
     for measure in ("CPUS", "MEMORY"):
