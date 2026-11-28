@@ -33,26 +33,32 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
     <div class="section-heading"><div><p class="eyebrow">KATALOG APLIKASI</p><h2 id="product-title">Temukan yang <em>Anda butuhkan.</em></h2></div><p>Pilih aplikasi sesuai kebutuhan Anda, dari undangan digital hingga pengelolaan kegiatan sehari-hari.</p></div>
     <article class="featured">
       <div class="featured-art">
-        <input class="preview-pause" type="checkbox" id="pause-wedding-preview" aria-label="Jeda animasi Wedding" />
         <img class="feature-floral" src="/assets/blossom.svg" alt="" width="320" height="300" />
         <div class="wedding-preview">
           <img class="phone" src="/assets/wedding-illustration.svg" alt="" width="480" height="520" loading="lazy" />
-          <svg class="preview-svg" viewBox="0 0 152 118" role="img" aria-label="Undangan dibuka, lalu tamu mengirim RSVP dan mengonfirmasi kehadiran">
-            <path class="preview-connector" d="M20 27v64" />
+          <svg class="preview-svg" viewBox="0 0 164 154" role="img" aria-label="Pemilik membagikan undangan melalui WhatsApp. Tamu membuka undangan, melihat detail acara dan memilih Hadir. Dashboard mencatat satu tamu akan hadir.">
+            <path class="preview-connector" d="M21 28v99" />
             <g class="preview-step">
-              <rect class="preview-panel" x="6" y="8" width="140" height="42" rx="10" />
-              <path class="preview-mark" d="M15 23h13v10H15z M15 23l6.5 5 6.5-5" />
-              <text x="38" y="33">Buka undangan</text>
+              <rect class="preview-panel" x="4" y="5" width="156" height="42" rx="9" />
+              <path class="preview-mark" d="m16 34 2-5a7 7 0 1 1 4 3z" />
+              <text x="37" y="23">Bagikan undangan</text>
+              <text class="preview-detail" x="37" y="37">Lewat WhatsApp</text>
+            </g>
+            <g class="preview-step preview-middle">
+              <rect class="preview-panel" x="4" y="56" width="156" height="42" rx="9" />
+              <path class="preview-mark" d="M15 73h13v10H15z M15 73l6.5 5 6.5-5" />
+              <text x="37" y="74">Buka undangan</text>
+              <text class="preview-detail" x="37" y="88">Lihat acara · Pilih Hadir</text>
             </g>
             <g class="preview-step preview-result">
-              <rect class="preview-panel" x="6" y="68" width="140" height="42" rx="10" />
-              <path class="preview-mark" d="m16 89 4 4 8-9" />
-              <text x="38" y="87">RSVP diterima</text>
-              <text class="preview-detail" x="38" y="101">Tamu konfirmasi hadir</text>
+              <rect class="preview-panel preview-confirmed" x="4" y="107" width="156" height="42" rx="9" />
+              <path class="preview-mark" d="m16 127 4 4 8-9" />
+              <text x="37" y="125">1 tamu akan hadir</text>
+              <text class="preview-detail" x="37" y="139">RSVP di dashboard</text>
             </g>
           </svg>
         </div>
-        <div class="photo-caption">MUMIX WEDDING <label class="preview-control" for="pause-wedding-preview"><span>Jeda</span><span>Lanjutkan</span></label></div>
+        <div class="photo-caption">MUMIX WEDDING <span aria-hidden="true">✧</span></div>
       </div>
       <div class="feature-copy">
                 <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={wedding.icon}/></svg></div>
@@ -65,27 +71,27 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
     </article>
     <article class="featured cash-card">
       <div class="featured-art cash-art">
-        <input class="preview-pause" type="checkbox" id="pause-cash-preview" aria-label="Jeda animasi Cash" />
-        <svg class="preview-svg cash-preview" viewBox="0 0 300 154" role="img" aria-label="Iuran masuk Rp250.000 dan pengeluaran Rp100.000 dicatat. Saldo bertambah dari Rp4.000.000 menjadi Rp4.150.000.">
+        <svg class="preview-svg cash-preview" viewBox="0 0 300 154" role="img" aria-label="Bendahara membuka tagihan iuran Rp250.000 yang belum lunas, mencatat pembayaran, lalu melihat status Lunas dan saldo naik dari Rp4.000.000 ke Rp4.250.000.">
           <rect class="preview-panel" x="5" y="5" width="290" height="144" rx="14" />
-          <text x="20" y="28">Arus kas</text>
-          <text class="preview-detail" x="280" y="28" text-anchor="end">Contoh transaksi</text>
+          <text x="20" y="28">Tagihan iuran</text>
+          <text class="preview-detail" x="280" y="28" text-anchor="end">Contoh pembayaran</text>
           <g class="preview-step">
             <rect class="cash-row" x="18" y="38" width="264" height="27" rx="6" />
-            <text x="29" y="56">Iuran masuk</text>
-            <text x="271" y="56" text-anchor="end">+ Rp250.000</text>
+            <text class="cash-before" x="29" y="56">Belum lunas</text>
+            <text class="cash-after" x="29" y="56">Lunas</text>
+            <text x="271" y="56" text-anchor="end">Rp250.000</text>
           </g>
-          <g class="preview-step cash-expense">
-            <rect class="cash-row cash-row-expense" x="18" y="71" width="264" height="27" rx="6" />
-            <text x="29" y="89">Pengeluaran</text>
-            <text x="271" y="89" text-anchor="end">− Rp100.000</text>
+          <g class="preview-step preview-middle">
+            <rect class="cash-row cash-payment" x="18" y="71" width="264" height="27" rx="6" />
+            <text x="29" y="89">Catat pembayaran</text>
+            <text x="271" y="89" text-anchor="end">+ Rp250.000</text>
           </g>
           <rect class="cash-balance" x="18" y="104" width="264" height="32" rx="7" />
           <text class="cash-balance-text" x="29" y="124">Saldo kas</text>
-          <text class="cash-balance-text cash-balance-before" x="271" y="124" text-anchor="end">Rp4.000.000</text>
-          <text class="cash-balance-text cash-balance-after" x="271" y="124" text-anchor="end">Rp4.150.000</text>
+          <text class="cash-balance-text cash-before" x="271" y="124" text-anchor="end">Rp4.000.000</text>
+          <text class="cash-balance-text cash-after" x="271" y="124" text-anchor="end">Rp4.250.000</text>
         </svg>
-        <div class="photo-caption">MUMIX CASH <label class="preview-control" for="pause-cash-preview"><span>Jeda</span><span>Lanjutkan</span></label></div>
+        <div class="photo-caption">MUMIX CASH <span aria-hidden="true">✧</span></div>
       </div>
       <div class="feature-copy">
         <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={cash.icon}/></svg></div>
