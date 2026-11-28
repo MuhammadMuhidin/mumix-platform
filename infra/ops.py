@@ -186,7 +186,7 @@ def backup(resume=True):
             (path/"manifest.json").write_text(json.dumps(manifest))
         finally:
             if running and resume:
-                dc("start", "cash-frontend")
+                run(["docker", "start", running], stdout=subprocess.DEVNULL)
         encrypted = path/"encrypted.gpg"
         with subprocess.Popen(["tar", "-C", scratch, "-cf", "-", "database.dump", "objects.tar", "manifest.json"],
                               stdout=subprocess.PIPE) as tar:

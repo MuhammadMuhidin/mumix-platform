@@ -10,3 +10,5 @@ playwright-report/
 *.pem
 
 .local/
+
+__pycache__/
