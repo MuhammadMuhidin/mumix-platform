@@ -4,8 +4,8 @@ set -euo pipefail
 umask 077
 scratch=$(mktemp -d)
 export CASH_STATE_ROOT="$scratch/state" GNUPGHOME="$scratch/gnupg"
-export CASH_PROJECT="mumix-cash-drill-$(date +%s)-$$"
-restored="mumix-cash-restore-${CASH_PROJECT#mumix-cash-drill-}"
+export CASH_PROJECT="cash-drill-$(date +%s)-$$"
+restored="cash-restore-${CASH_PROJECT#cash-drill-}"
 base=$(git rev-parse HEAD)
 export APP_IMAGE="mumix-cash-runtime:$base" OPERATOR_IMAGE="mumix-cash-operator:$base"
 mkdir -m700 "$GNUPGHOME" "$scratch/staging" "$scratch/offhost"
@@ -50,8 +50,8 @@ PY
 port=$(free_port)
 configure "$CASH_PROJECT" "$port"
 configure "$restored" "$(free_port)"
-dc() { docker compose -p "$CASH_PROJECT" --env-file "$CASH_STATE_ROOT/$CASH_PROJECT/stack.env" -f docker-compose.yml -f docker-compose.prod.yml "$@"; }
-db() { dc exec -T cash-postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d cash "$@"; }
+dc() { COMPOSE_PROJECT_NAME="$CASH_PROJECT" docker compose -p "$CASH_PROJECT" --env-file "$CASH_STATE_ROOT/$CASH_PROJECT/stack.env" -f docker-compose.yml -f docker-compose.prod.yml "$@"; }
+db() { dc exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d cash "$@"; }
 verify_amount() { [[ $(db -c 'SELECT sum(amount) FROM ledger_entries') == 9007199254740993 ]]; }
 health() { curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "http://127.0.0.1:$port/api/health/$1"; }
 # Simulate a private operator checkout on the first initialization.
@@ -62,13 +62,16 @@ health() { curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "http://127.0
   make deploy
 )
 make status
+for service in postgres minio scanner frontend; do
+  [[ $(docker inspect -f '{{.Name}}' "$(dc ps -q "$service")") == "/$CASH_PROJECT-$service" ]]
+done
 health live
 health ready
-app=$(dc ps -q cash-frontend)
+app=$(dc ps -q frontend)
 make update
 make update
-[[ $(dc ps -q cash-frontend) == "$app" ]]
-for service in minio cash-postgres; do
+[[ $(dc ps -q frontend) == "$app" ]]
+for service in minio postgres; do
   [[ $(docker inspect -f '{{len .HostConfig.PortBindings}}' "$(dc ps -q "$service")") == 0 ]]
 done
 [[ $(db -c 'SHOW log_error_verbosity') == terse ]]
@@ -89,7 +92,7 @@ dc stop minio
 [[ $(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/health/ready") == 503 ]]
 health live
 dc start minio
-dc restart cash-postgres cash-frontend
+dc restart postgres frontend
 health ready
 verify_amount
 # A concurrent operator must fail without changing any service.
@@ -128,7 +131,7 @@ git clone --quiet --local . "$scratch/release"
   fixture_release
   make update
   make rollback
-  [[ $(docker inspect -f '{{.Image}}' "$(dc ps -q cash-frontend)") == "$(docker image inspect -f '{{.Id}}' "$APP_IMAGE")" ]]
+  [[ $(docker inspect -f '{{.Image}}' "$(dc ps -q frontend)") == "$(docker image inspect -f '{{.Id}}' "$APP_IMAGE")" ]]
   mkdir -p prisma/migrations/209901010001_drill
   echo 'CREATE TABLE ops_drill (id integer PRIMARY KEY);' > prisma/migrations/209901010001_drill/migration.sql
   sha256sum prisma/migrations/*/migration.sql > infra/migrations.sha256

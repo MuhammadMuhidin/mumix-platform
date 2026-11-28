@@ -21,16 +21,16 @@ class UpgradeTest(unittest.TestCase):
         self.assertFalse(invoke.call_args.kwargs["check"])
 
     def setUp(self):
-        self.current = dict(schema=["a"], services={"cash-postgres": "db-old", "minio": "store"})
+        self.current = dict(schema=["a"], services={"postgres": "db-old", "minio": "store"})
         self.wanted = self.current["services"].copy()
-        self.ids = {"cash-postgres": "db-cid", "minio": "store-cid"}
+        self.ids = {"postgres": "db-cid", "minio": "store-cid"}
 
     def dc(self, command, option, service, **kwargs):
         values = self.wanted if command == "config" else self.ids
         return subprocess.CompletedProcess([], 0, stdout=values[service])
 
     def preflight(self, expected, installed=None):
-        with patch.object(ops, "project", "mumix-cash-drill-test", create=True), \
+        with patch.object(ops, "project", "cash-drill-test", create=True), \
                 patch.object(ops, "dc", side_effect=self.dc), \
                 patch.object(ops, "output", side_effect=lambda cmd: "db-old" if cmd[-1] == "db-cid" else "store"), \
                 patch.object(ops, "history", return_value=installed or ["a"]):

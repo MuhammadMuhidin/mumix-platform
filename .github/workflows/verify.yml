@@ -33,7 +33,7 @@ jobs:
           path: test-results/phase-4-*/*.png
           if-no-files-found: ignore
       - name: Hentikan stack dev dengan volume tetap tersimpan
-        run: docker compose --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop
+        run: COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop
       - run: make build
       - run: sudo apt-get update && sudo apt-get install -y rclone
       - run: bash tests/ops/drill.sh
