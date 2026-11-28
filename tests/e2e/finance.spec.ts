@@ -7,7 +7,7 @@ test("bendahara mencatat kas, melakukan reversal dan menagih dua bulan tanpa pem
   await openCustomer(request, page.request);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Transaksi kas", exact: true }).click();
+  await page.getByRole("link", { name: "Cashflow", exact: true }).click();
   await page.locator("summary", { hasText: "Catat saldo awal" }).click();
   await page.getByLabel("Nominal (rupiah)").fill("10000");
   await page.getByLabel("Keterangan").fill("Pembukaan kas");
@@ -17,8 +17,11 @@ test("bendahara mencatat kas, melakukan reversal dan menagih dua bulan tanpa pem
   ).toBeVisible();
   await page.locator("summary", { hasText: "Balikkan transaksi" }).click();
   await page.getByLabel("Alasan koreksi").fill("Koreksi pembukaan");
-  page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "Balikkan transaksi" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Koreksi pembukaan" }),
   ).toBeVisible();
@@ -31,7 +34,7 @@ test("bendahara mencatat kas, melakukan reversal dan menagih dua bulan tanpa pem
   await expect(
     page.getByRole("heading", { name: "Anggota sintetis" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Jenis iuran", exact: true }).click();
+  await page.getByRole("link", { name: "Iuran", exact: true }).click();
   await page.locator("summary", { hasText: "Tambah jenis iuran" }).click();
   await page.getByLabel("Nama", { exact: true }).fill("Kas bulanan");
   await page.getByLabel("Jatuh tempo pertama").fill("2024-01-31");

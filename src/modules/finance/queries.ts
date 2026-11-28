@@ -25,12 +25,8 @@ export function cashSummary(token: string | undefined) {
       { today, timezone } = await calendar(tx, t);
     const [row] = await tx.$queryRaw<
       { balance: string; income: string; expense: string; arrears: string }[]
-    >`
-      SELECT coalesce(sum(CASE WHEN direction='INCOME' THEN amount ELSE -amount END),0)::text AS balance,
-        coalesce(sum(amount) FILTER (WHERE direction='INCOME' AND effective_on>=date_trunc('month',${today}::date)),0)::text AS income,
-        coalesce(sum(amount) FILTER (WHERE direction='EXPENSE' AND effective_on>=date_trunc('month',${today}::date)),0)::text AS expense,
-        (SELECT coalesce(sum(amount),0)::text FROM invoices WHERE tenant_id=${t}::uuid AND paid_by IS NULL AND due_on<${today}::date) AS arrears
-      FROM ledger_entries WHERE tenant_id=${t}::uuid AND effective_on<=${today}::date`;
+    >`SELECT closing AS balance,income,expense,arrears
+      FROM cash_report_totals(${t}::uuid,date_trunc('month',${today}::date)::date,${today}::date,${today}::date)`;
     return { ...row, today, timezone };
   });
 }
@@ -46,6 +42,7 @@ export type ListRow = {
   archived?: boolean;
   reversed?: boolean;
   receipt?: string;
+  publicEntry?: boolean;
   original?: string;
   kind?: string;
   inactive?: string;
@@ -63,6 +60,7 @@ function projection(view: FinanceView, t: string, today: string) {
       return Prisma.sql`SELECT e.id,e.note AS label,coalesce(c.name,'') AS detail,e.direction AS status,
       e.effective_on::text AS day,e.amount::text AS amount,e.kind,e.reversal_of AS original,
       EXISTS(SELECT FROM ledger_entries r WHERE r.tenant_id=e.tenant_id AND r.reversal_of=e.id) AS reversed,
+      EXISTS(SELECT FROM public_entries p WHERE p.tenant_id=e.tenant_id AND p.entry_id=e.id AND p.visible) AS "publicEntry",
       (SELECT id FROM receipts a WHERE a.tenant_id=e.tenant_id AND a.entry_id=e.id AND a.stored) AS receipt
       FROM ledger_entries e LEFT JOIN categories c ON c.tenant_id=e.tenant_id AND c.id=e.category_id WHERE e.tenant_id=${tenant}`;
     case "members":

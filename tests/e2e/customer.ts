@@ -44,4 +44,5 @@ export async function openCustomer(
     credential: customer.credential,
     password: uid(),
   });
+  return { customer, plan };
 }

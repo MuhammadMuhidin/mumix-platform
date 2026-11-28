@@ -41,7 +41,6 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
     through: "2099-02",
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  page.on("dialog", (d) => d.accept());
   await page.goto("/dashboard/invoices");
   await page.locator("summary", { hasText: "Catat pembayaran" }).click();
   for (const checkbox of await page.getByRole("checkbox").all())
@@ -56,6 +55,10 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
     path: test.info().outputPath("pembayaran-mobile.png"),
   });
   await page.getByRole("button", { name: /Catat pembayaran/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
   await expect(
     page.locator("article").filter({ hasText: "Lunas" }),
   ).toHaveCount(2);
@@ -69,13 +72,24 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   await page.locator("summary", { hasText: "Balikkan pembayaran" }).click();
   await page.getByLabel("Alasan koreksi").fill("Pengembalian dana");
   await page.getByRole("button", { name: "Balikkan pembayaran" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
   await expect(page.locator("article")).toContainText("Sudah dibalik");
-  await page.getByRole("link", { name: "Tagihan dan tunggakan" }).click();
+  await page.getByRole("link", { name: "Iuran", exact: true }).click();
+  await page
+    .getByRole("link", { name: "Tagihan dan tunggakan", exact: true })
+    .click();
   const invoice = page.locator("article").first();
   await invoice
     .locator("summary", { hasText: "Terbitkan kode unggah" })
     .click();
   await invoice.getByRole("button", { name: "Terbitkan kode unggah" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
   await expect(invoice.locator("output")).toContainText("/bukti");
   const secret = (await invoice.locator("output").innerText()).slice(-64);
   const visitor = await browser.newPage({
@@ -102,7 +116,7 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
     await visitor.close();
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole("link", { name: "Verifikasi bukti" }).click();
+  await page.getByRole("link", { name: "Verifikasi", exact: true }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Verifikasi bukti" }),
   ).toBeVisible();
@@ -112,6 +126,10 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
     path: test.info().outputPath("verifikasi-desktop.png"),
   });
   await page.getByRole("button", { name: "Setujui bukti" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Konfirmasi", exact: true })
+    .click();
   await expect(page.locator("article")).toContainText("Disetujui");
   const summary = await (
     await page.request.get("/api/customer/summary")

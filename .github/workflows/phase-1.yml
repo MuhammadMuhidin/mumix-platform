@@ -24,6 +24,13 @@ jobs:
       - name: Verifikasi bootstrap pada database kosong
         run: TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
       - run: make test
+      - name: Simpan tangkapan layar Phase 4
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mumix-phase-4-visual
+          path: test-results/phase-4-*/*.png
+          if-no-files-found: ignore
       - name: Periksa migrasi ulang
         run: sh infra/local.sh migrate npm run db:migrate
       - name: Periksa rahasia pada sumber terlacak

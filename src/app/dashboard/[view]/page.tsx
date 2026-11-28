@@ -5,6 +5,8 @@ import { formatMoney, listInput, views } from "@/modules/finance/input";
 import { listFinance, invoiceYear } from "@/modules/finance/queries";
 import { reconcilePayments } from "@/modules/finance/reconciliation";
 import { CashNav, titles } from "../navigation";
+import { ActionForm } from "@/app/forms";
+import { dashboard, portalSettings } from "@/modules/tenant/service";
 import { CreateCommand, RowActions, PayInvoices } from "../commands";
 
 const labels: Record<string, string> = {
@@ -17,7 +19,7 @@ const labels: Record<string, string> = {
   REJECTED: "Ditolak",
   OPENING: "Saldo awal",
   DIRECT: "Transaksi langsung",
-  REVERSAL: "Reversal",
+  REVERSAL: "Pembalikan",
   INCOME: "Pemasukan",
   EXPENSE: "Pengeluaran",
   ACTIVE: "Aktif",
@@ -52,6 +54,9 @@ const eventNames: Record<string, string> = {
   PORTAL_SAVE: "Identitas kas disimpan",
   PORTAL_PUBLISH: "Portal dipublikasikan",
   PORTAL_ARCHIVE: "Portal diarsipkan",
+  PORTAL_VISIBILITY: "Visibilitas portal diubah",
+  PORTAL_ENTRY_SHARED: "Transaksi dipilih untuk portal",
+  PORTAL_ENTRY_HIDDEN: "Transaksi disembunyikan dari portal",
 };
 const filters = {
   ledger: ["INCOME", "EXPENSE"],
@@ -79,6 +84,17 @@ export default async function FinancePage(
   const { rows, writable, today, hasNext } = await protectedPage((token) =>
     listFinance(token, query),
   );
+  const publication =
+    view === "ledger" && writable
+      ? (await protectedPage(dashboard)).profile
+      : null;
+  const proofSettings =
+    view === "invoices" && writable
+      ? await protectedPage(portalSettings)
+      : null;
+  const canIssueProof =
+    proofSettings?.status === "PUBLISHED" &&
+    proofSettings.allow_proofs !== false;
   const reconciliation =
     view === "payments" ? await protectedPage(reconcilePayments) : null;
   const months =
@@ -103,10 +119,20 @@ export default async function FinancePage(
   return (
     <>
       <CashNav current={view} />
-      <h1>{titles[view]}</h1>
+      <div className="page-heading">
+        <h1>{titles[view]}</h1>
+        {view === "ledger" && (
+          <p>Catat uang masuk dan keluar, lalu periksa riwayat kas.</p>
+        )}
+      </div>
+      {!writable && (
+        <p className="notice">
+          Langganan berakhir. Data dapat dibaca dan laporan dapat diunduh.
+        </p>
+      )}
       {writable && <CreateCommand view={view} today={today} />}
       <section>
-        <form className="cash-filter" method="get">
+        <form className="cash-filter" method="get" aria-label="Filter hasil">
           <label>
             Cari
             <input name="q" defaultValue={query.q} maxLength={100} />
@@ -142,6 +168,13 @@ export default async function FinancePage(
       </section>
       {view === "invoices" && writable && (
         <PayInvoices rows={rows} today={today} />
+      )}
+      {view === "invoices" && writable && !canIssueProof && (
+        <p className="notice">
+          Untuk menerbitkan kode unggah, aktifkan pengiriman bukti pada portal
+          yang telah terbit.{" "}
+          <Link href="/dashboard/transparency">Buka transparansi</Link>
+        </p>
       )}
       {view === "payments" && (
         <Link href="/dashboard/invoices">
@@ -190,7 +223,9 @@ export default async function FinancePage(
           </div>
         </details>
       )}
-      {rows.length === 0 && <p>Tidak ada data yang sesuai.</p>}
+      {rows.length === 0 && (
+        <p className="empty">Belum ada data yang sesuai dengan filter ini.</p>
+      )}
       {rows.map((r) => (
         <article key={r.id}>
           <div className="row">
@@ -218,7 +253,35 @@ export default async function FinancePage(
               <p>ID permintaan · {r.request}</p>
             </details>
           )}
-          <RowActions view={view} row={r} today={today} write={writable} />
+          <RowActions
+            view={view}
+            row={r}
+            today={today}
+            write={writable}
+            canIssueProof={canIssueProof}
+          />
+          {publication && publication.status !== "ARCHIVED" && (
+            <details>
+              <summary>
+                {r.publicEntry ? "Dipilih untuk portal" : "Tampilkan di portal"}
+              </summary>
+              <p>
+                Riwayat publik menampilkan tanggal, jenis, dan nominal transaksi
+                ini jika opsi riwayat aktif.
+              </p>
+              <ActionForm
+                path="/api/customer/portal"
+                label={
+                  r.publicEntry ? "Sembunyikan transaksi" : "Pilih transaksi"
+                }
+                fixed={{
+                  action: "PUBLIC_ENTRY",
+                  entryId: r.id,
+                  visible: !r.publicEntry,
+                }}
+              />
+            </details>
+          )}
         </article>
       ))}
       <nav className="cash-nav" aria-label="Halaman hasil">

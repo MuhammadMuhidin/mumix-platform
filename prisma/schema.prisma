@@ -127,6 +127,13 @@ model Profile {
   name      String
   timezone  String        @default("Asia/Jakarta")
   status    PortalStatus  @default(DRAFT)
+  show_balance        Boolean @default(false)
+  show_movements      Boolean @default(false)
+  show_transactions   Boolean @default(false)
+  show_contributions  Boolean @default(false)
+  show_payment_status Boolean @default(false)
+  show_reports        Boolean @default(false)
+  allow_proofs        Boolean?
   audits    TenantAudit[]
 
   @@unique([tenant_id, id])

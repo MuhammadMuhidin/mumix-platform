@@ -24,9 +24,10 @@ export async function invoiceInvitation(
     if (invoice.paid_by) throw conflict();
     const portal = await tx.profile.findUnique({
       where: { tenant_id: tenant },
-      select: { status: true },
+      select: { status: true, allow_proofs: true },
     });
-    if (portal?.status !== "PUBLISHED") throw conflict();
+    if (portal?.status !== "PUBLISHED" || portal.allow_proofs === false)
+      throw conflict();
   }
   await tx.$executeRaw`UPDATE proof_tokens SET revoked_at=clock_timestamp()
     WHERE tenant_id=${tenant}::uuid AND invoice_id=${invoiceId}::uuid AND revoked_at IS NULL`;

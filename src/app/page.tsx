@@ -1,56 +1,155 @@
 import Link from "next/link";
 import { publicPlans } from "@/modules/transparency/service";
+import { formatMoney } from "@/modules/finance/input";
 import { config } from "@/shared/config";
+
+const features = [
+  [
+    "Kas harian",
+    "Catat pemasukan dan pengeluaran. Periksa saldo dan riwayat koreksi dari satu tempat.",
+  ],
+  [
+    "Iuran dan pembayaran",
+    "Buat tagihan per periode, lihat tunggakan, dan periksa bukti sebelum mencatat pembayaran.",
+  ],
+  [
+    "Portal anggota",
+    "Bagikan ringkasan kas melalui tautan. Anda memilih data yang terlihat oleh pengunjung.",
+  ],
+  [
+    "Laporan periode",
+    "Pilih bulan atau rentang tanggal, lalu unduh rekap kas dan iuran sebagai PDF atau CSV.",
+  ],
+];
+const faq = [
+  [
+    "Siapa yang dapat menggunakan MUMIX CASH?",
+    "Bendahara yang mengelola satu kas bersama, seperti kas komunitas, perkumpulan, atau organisasi.",
+  ],
+  [
+    "Bagaimana cara mendapatkan akun?",
+    "Pilih paket yang tersedia dan hubungi admin melalui WhatsApp. Setelah pembayaran langganan diperiksa, admin mengirim kode sekali pakai untuk menetapkan kata sandi.",
+  ],
+  [
+    "Apakah anggota perlu membuat akun?",
+    "Anggota dapat membuka portal kas melalui tautan yang dibagikan oleh bendahara. Jika unggahan diaktifkan, anggota memakai kode dari bendahara untuk mengirim bukti.",
+  ],
+  [
+    "Siapa yang bisa melihat laporan dan bukti?",
+    "Laporan privat dan bukti pembayaran hanya dapat diakses oleh bendahara. Data yang dipilih untuk portal dapat dilihat oleh siapa saja yang memiliki tautannya.",
+  ],
+  [
+    "Apa yang terjadi saat langganan berakhir?",
+    "Portal publik ditutup. Bendahara masih dapat membaca kas dan mengunduh laporan selama akun tetap dapat diakses.",
+  ],
+];
+
 export default async function Home() {
   const plans = await publicPlans();
   const wa = config().WHATSAPP_NUMBER;
   return (
-    <>
-      <section className="hero">
-        <h1>Satu portal untuk kas bersama.</h1>
-        <p className="lead">
-          Kelola akses bendahara dan bagikan identitas kas melalui portal
-          transparansi pilihan Anda.
-        </p>
-        <Link className="button" href="/login">
-          Masuk ke akun
+    <div className="landing">
+      <nav className="landing-nav" aria-label="Beranda">
+        <a href="#fitur">Fitur</a>
+        <a href="#paket">Paket</a>
+        <a href="#faq">FAQ</a>
+        <Link className="button secondary" href="/login">
+          Masuk
         </Link>
+      </nav>
+      <section className="hero">
+        <div className="hero-copy">
+          <p className="eyebrow">Untuk bendahara kas bersama</p>
+          <h1>Catat kas dengan rapi. Bagikan dengan jelas.</h1>
+          <p className="lead">
+            Kelola arus kas, iuran, dan pembayaran dalam satu ruang kerja.
+            Bagikan ringkasan yang Anda pilih agar anggota tahu ke mana dana
+            bersama digunakan.
+          </p>
+          <div className="actions">
+            <a className="button" href="#paket">
+              Lihat paket langganan
+            </a>
+            <Link className="button secondary" href="/login">
+              Masuk ke akun
+            </Link>
+          </div>
+        </div>
+        <div className="hero-visual" aria-hidden="true">
+          <div className="hero-sheet">
+            <div className="sheet-top">
+              <i /> <i /> <i />
+            </div>
+            <div className="sheet-line" />
+            <div className="sheet-bars">
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+              <i />
+            </div>
+            <div className="sheet-legend">
+              <i />
+              <i />
+            </div>
+          </div>
+          <div className="hero-mark">
+            M<span>.</span>
+          </div>
+        </div>
       </section>
-      <h2>Paket langganan</h2>
-      {plans.length ? (
-        <div className="grid">
-          {plans.map((p) => (
-            <article key={p.name}>
-              <h2>{p.name}</h2>
-              <p>
-                {new Intl.NumberFormat("id-ID", {
-                  style: "currency",
-                  currency: "IDR",
-                  maximumFractionDigits: 0,
-                }).format(BigInt(p.price))}{" "}
-                · {p.days} hari
-              </p>
-              {wa && (
-                <a
-                  href={`https://wa.me/${wa}?text=${encodeURIComponent("Saya ingin memesan paket " + p.name)}`}
-                >
-                  Pesan melalui WhatsApp
-                </a>
-              )}
+
+      <section className="landing-section" id="fitur">
+        <h2>Dari pencatatan hingga laporan</h2>
+        <div className="feature-grid">
+          {features.map(([title, copy]) => (
+            <article key={title}>
+              <h3>{title}</h3>
+              <p>{copy}</p>
             </article>
           ))}
         </div>
-      ) : (
-        <p>Belum ada paket yang tersedia.</p>
-      )}
-      <section>
-        <h2>Bagaimana cara mendapatkan akun?</h2>
-        <p>
-          Hubungi admin MUMIX untuk memilih paket. Setelah pembayaran
-          diverifikasi, admin memberikan kode sekali pakai untuk membuat kata
-          sandi.
-        </p>
       </section>
-    </>
+
+      <section className="landing-section" id="paket">
+        <h2>Paket langganan</h2>
+        {plans.length ? (
+          <div className="grid">
+            {plans.map((p) => (
+              <article className="plan-card" key={p.name}>
+                <h3>{p.name}</h3>
+                <p>
+                  <strong>{formatMoney(p.price)}</strong> / {p.days} hari
+                </p>
+                {wa && (
+                  <a
+                    className="button"
+                    href={`https://wa.me/${wa}?text=${encodeURIComponent("Halo, saya ingin memesan paket " + p.name + " untuk MUMIX CASH.")}`}
+                  >
+                    Pesan melalui WhatsApp
+                  </a>
+                )}
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p className="empty">Belum ada paket yang tersedia.</p>
+        )}
+        {plans.length > 0 && !wa && (
+          <p className="notice">Pemesanan WhatsApp belum tersedia.</p>
+        )}
+      </section>
+
+      <section className="landing-section faq" id="faq">
+        <h2>Pertanyaan umum</h2>
+        {faq.map(([question, answer]) => (
+          <details key={question}>
+            <summary>{question}</summary>
+            <p>{answer}</p>
+          </details>
+        ))}
+      </section>
+    </div>
   );
 }
