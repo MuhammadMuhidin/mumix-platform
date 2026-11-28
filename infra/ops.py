@@ -147,7 +147,7 @@ def financial():
 
 def sftp(command):
     target = env.get("BACKUP_REMOTE", "")
-    match = re.fullmatch(r"([\w.-]+@[\w.-]+):(/[\w./-]+)", target)
+    match = re.fullmatch(r"([\w.-]+@[\w.-]+):(/[\w./-]*)", target)
     require(match and ".." not in match[2].split("/"), "Isi BACKUP_REMOTE=user@host:/direktori.")
     require(not match[1].startswith("-"), "Host backup tidak valid.")
     ssh_options = ["-F", env["BACKUP_SSH_CONFIG"]] if env.get("BACKUP_SSH_CONFIG") else []
