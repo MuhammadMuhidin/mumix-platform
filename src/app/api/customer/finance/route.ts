@@ -5,6 +5,6 @@ import { listFinance } from "@/modules/finance/queries";
 export const GET = endpoint(({ token, req }) =>
   listFinance(token, Object.fromEntries(req.nextUrl.searchParams)),
 );
-export const POST = mutation(financeInput, ({ token, requestId }, input) =>
-  changeFinance(token, input, requestId),
+export const POST = mutation(financeInput, ({ token, requestId, req }, input) =>
+  changeFinance(token, input, requestId, req.headers.get("X-Cash-Finance-Scope") ?? undefined),
 );

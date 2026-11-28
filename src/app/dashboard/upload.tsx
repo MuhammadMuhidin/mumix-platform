@@ -30,7 +30,7 @@ export function Upload(props: { entryId: string } | { slug: string }) {
           method: "POST",
           headers: {
             "Content-Type": file.type,
-            ...(visitor ? { "X-Proof-Token": String(data.get("secret")) } : {}),
+            ...(visitor ? { "X-Proof-Token": String(data.get("secret")) } : data.has("replacePending") ? { "X-Replace-Pending": "yes" } : {}),
           },
           body: file,
         },
@@ -79,6 +79,7 @@ export function Upload(props: { entryId: string } | { slug: string }) {
           />
         </span>
       </label>
+      {!visitor && <label><input type="checkbox" name="replacePending" /> Ganti percobaan lampiran yang belum selesai (lampiran yang sudah tersimpan tidak dapat diganti).</label>}
       <button disabled={busy}>
         {busy ? "Memeriksa bukti…" : "Lampirkan bukti"}
       </button>

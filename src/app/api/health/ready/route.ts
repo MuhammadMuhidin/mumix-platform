@@ -1,6 +1,26 @@
 import { createConnection } from "node:net";
 import { config } from "@/shared/config";
 import { db } from "@/shared/db";
+import { storageClient } from "@/shared/storage";
+import { GetObjectCommand, PutObjectCommand, S3ServiceException } from "@aws-sdk/client-s3";
+
+async function storageReady() {
+  const client = storageClient();
+  const key = "_health/ready";
+  const body = "cash-storage-ready-v1";
+  const bucket = config().STORAGE_BUCKET;
+  const options = { abortSignal: AbortSignal.timeout(3000) };
+  try {
+    // Conditional write probes permission without overwriting an existing marker.
+    try {
+      await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, IfNoneMatch: "*" }), options);
+    } catch (e) {
+      if (!(e instanceof S3ServiceException && e.$metadata.httpStatusCode === 412)) throw e;
+    }
+    const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }), options);
+    if (object.ContentLength !== body.length || await object.Body?.transformToString() !== body) throw Error("storage");
+  } finally { client.destroy(); }
+}
 function scannerReady(host: string, port: number) {
   return new Promise<void>((resolve, reject) => {
     const socket = createConnection({ host, port });
@@ -37,7 +57,7 @@ export async function GET() {
     const [ready] = await Promise.all([fetch(
       new URL("/minio/health/ready", c.STORAGE_ENDPOINT),
       { cache: "no-store", signal: AbortSignal.timeout(3000) },
-    ), scannerReady(c.CLAMD_HOST, c.CLAMD_PORT)]);
+    ), scannerReady(c.CLAMD_HOST, c.CLAMD_PORT), storageReady()]);
     if (!ready.ok) throw Error();
     return Response.json(
       { status: "ok" },

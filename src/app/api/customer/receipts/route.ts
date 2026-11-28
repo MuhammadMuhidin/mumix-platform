@@ -28,6 +28,7 @@ export const POST = endpoint(async ({ token, req, requestId }) => {
     requestId,
     req.headers.get("content-type") ?? "",
     await boundedBody(req, receiptLimit),
+    req.headers.get("X-Replace-Pending") === "yes",
   );
 });
 export const GET = endpoint(async ({ token, req }) => {

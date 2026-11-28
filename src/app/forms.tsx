@@ -138,7 +138,7 @@ export function ActionForm({
       }
       const attempt = idempotent ? await reserveAttempt(financeScope, path, payload) : null;
       if (attempt) payload.key = attempt.key;
-      const body = await submitJson(path, payload);
+      const body = await submitJson(path, payload, attempt && financeScope ? { "X-Cash-Finance-Scope": financeScope } : undefined);
       if (login || logout) {
         window.location.assign(
           logout ? "/login" : body.role === "ADMIN" ? "/admin" : "/dashboard",

@@ -19,9 +19,9 @@ export async function submitWithCsrf(path: string, init: RequestInit) {
   throw new SubmitError(403, "Verifikasi keamanan gagal. Coba kembali.");
 }
 
-export async function submitJson(path: string, payload: unknown) {
+export async function submitJson(path: string, payload: unknown, extraHeaders?: Record<string, string>) {
   const response = await submitWithCsrf(path, {
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...extraHeaders },
     body: JSON.stringify(payload),
   });
   const data = await response.json();
