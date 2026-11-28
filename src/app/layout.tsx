@@ -18,7 +18,7 @@ export default function RootLayout({
           Lewati ke konten
         </a>
         <header className="site-header">
-          <Link href="/" className="brand">
+          <Link href="/" className="brand" prefetch={false}>
             <span aria-hidden="true">M</span>MUMIX CASH
           </Link>
         </header>

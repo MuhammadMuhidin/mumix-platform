@@ -31,3 +31,4 @@ Use locked dependencies and isolated ephemeral services; never production creden
 - Regresi hardening: kehilangan respons setelah commit DIRECT lalu reload/retry, scope tab lama lintas akun, CSRF mismatch, logout sesi invalid, rentang laporan dipotong ke hari ini, penggantian reservasi lampiran belum final, storage readiness dengan kredensial runtime, pencarian privat tanpa q di URL. Uji tanggal efektif masa depan tetap terjadwal sesuai cutoff; bukan perubahan aturan posting.
 
 - Form mutasi memiliki fallback POST agar input privat tidak masuk query URL bila JavaScript belum aktif; endpoint tetap wajib JSON/CSRF. Drill menguji permission storage dicabut saat MinIO hidup (503), lalu dikembalikan (200).
+- Navigasi sesi aktif: beranda menampilkan Dashboard sesuai role, `/login` redirect server-side; refresh/tab baru, logout, reset/revoke, cookie palsu, idle 30 menit dan expiry absolut 12 jam tidak membuka akses yang tidak sah.

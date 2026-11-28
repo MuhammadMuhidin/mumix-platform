@@ -2,6 +2,7 @@ import Link from "next/link";
 import { publicPlans } from "@/modules/transparency/service";
 import { formatMoney } from "@/modules/finance/input";
 import { config } from "@/shared/config";
+import { sessionDashboard } from "@/shared/page-auth";
 
 const features = [
   [
@@ -45,7 +46,8 @@ const faq = [
 ];
 
 export default async function Home() {
-  const plans = await publicPlans();
+  const [plans, dashboard] = await Promise.all([publicPlans(), sessionDashboard()]);
+  const accountHref = dashboard ?? "/login";
   const wa = config().WHATSAPP_NUMBER;
   return (
     <div className="landing">
@@ -53,8 +55,8 @@ export default async function Home() {
         <a href="#fitur">Fitur</a>
         <a href="#paket">Paket</a>
         <a href="#faq">FAQ</a>
-        <Link className="button secondary" href="/login">
-          Masuk
+        <Link className="button secondary" href={accountHref} prefetch={false}>
+          {dashboard ? "Dashboard" : "Masuk"}
         </Link>
       </nav>
       <section className="hero">
@@ -70,8 +72,8 @@ export default async function Home() {
             <a className="button" href="#paket">
               Lihat paket langganan
             </a>
-            <Link className="button secondary" href="/login">
-              Masuk ke akun
+            <Link className="button secondary" href={accountHref} prefetch={false}>
+              {dashboard ? "Dashboard" : "Masuk ke akun"}
             </Link>
           </div>
         </div>

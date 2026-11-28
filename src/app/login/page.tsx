@@ -1,5 +1,10 @@
 import { ActionForm } from "../forms";
-export default function Login() {
+import { redirect } from "next/navigation";
+import { sessionDashboard } from "@/shared/page-auth";
+
+export default async function Login() {
+  const dashboard = await sessionDashboard();
+  if (dashboard) redirect(dashboard);
   return (
     <>
       <h1>Masuk ke akun</h1>

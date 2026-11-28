@@ -78,7 +78,7 @@ def dc(*args, **kwargs):
 
 
 def sql(statement):
-    return dc("exec", "-T", "cash-postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
+    return dc("exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
               "-U", "postgres", "-d", "cash", "-c", statement, text=True,
               stdout=subprocess.PIPE).stdout.strip()
 
@@ -123,11 +123,11 @@ def image_id(image, revision):
 
 
 def start_app():
-    dc("up", "-d", "--no-build", "--no-deps", "--wait", "--wait-timeout", "180", "cash-frontend")
+    dc("up", "-d", "--no-build", "--no-deps", "--wait", "--wait-timeout", "180", "frontend")
 
 
 def databases():
-    dc("up", "-d", "--no-build", "--wait", "cash-postgres", "minio")
+    dc("up", "-d", "--no-build", "--wait", "postgres", "minio")
 
 
 def financial():
@@ -174,13 +174,13 @@ def backup(resume=True):
     sftp("pwd")
     with tempfile.TemporaryDirectory(dir=workspace()) as scratch:
         path = Path(scratch)
-        running = dc("ps", "--status", "running", "-q", "cash-frontend", text=True,
+        running = dc("ps", "--status", "running", "-q", "frontend", text=True,
                      stdout=subprocess.PIPE).stdout.strip()
         if running:
-            dc("stop", "-t", "45", "cash-frontend")
+            dc("stop", "-t", "45", "frontend")
         try:
             with (path/"database.dump").open("wb") as stream:
-                dc("exec", "-T", "cash-postgres", "pg_dump", "-U", "postgres", "-Fc", "cash", stdout=stream)
+                dc("exec", "-T", "postgres", "pg_dump", "-U", "postgres", "-Fc", "cash", stdout=stream)
             inventory = object_backup.dump(dc, env["STORAGE_BUCKET"], path/"objects.tar")
             verify_references(inventory)
             manifest = dict(schema=history(), ledger=financial(), bucket=env["STORAGE_BUCKET"],
@@ -206,7 +206,7 @@ def backup(resume=True):
 
 
 def restore():
-    require(project.startswith("mumix-cash-restore-"), "Restore memerlukan project mumix-cash-restore-* baru.")
+    require(project.startswith("cash-restore-"), "Restore memerlukan project cash-restore-* baru.")
     name = os.environ.get("ARCHIVE", "")
     require(re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{64}\.gpg", name), "Pilih ARCHIVE eksplisit.")
     require(not output(["docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project="+project])
@@ -232,7 +232,7 @@ def restore():
         databases()
         dc("run", "--rm", "-T", "storage-init")
         with (path/"database.dump").open("rb") as stream:
-            dc("exec", "-T", "cash-postgres", "pg_restore", "--exit-on-error", "--single-transaction",
+            dc("exec", "-T", "postgres", "pg_restore", "--exit-on-error", "--single-transaction",
                "-U", "postgres", "-d", "cash", stdin=stream)
         inventory = object_backup.restore(dc, env["STORAGE_BUCKET"], path/"objects.tar")
         verify_references(inventory)
@@ -251,7 +251,7 @@ def existing_services(current, expected):
     # When services were removed, the recorded image references survive in release.json.
     engine_changed = False
     containers = []
-    for service in ("cash-postgres", "minio"):
+    for service in ("postgres", "minio"):
         wanted = dc("config", "--images", service, text=True, stdout=subprocess.PIPE).stdout.strip()
         cid = dc("ps", "-aq", service, text=True, stdout=subprocess.PIPE).stdout.strip()
         prior = (output(["docker", "inspect", "-f", "{{.Config.Image}}", cid]) if cid
@@ -273,6 +273,22 @@ def existing_services(current, expected):
     return False
 
 
+def check_project_identity():
+    """Fail closed before a clean production cutover; never remove legacy resources."""
+    if project != "cash":
+        return
+    require(not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=mumix-cash-prod"]),
+            "Container project lama masih ada. Hentikan dan hapus container lama secara manual; volume tidak dihapus.")
+    marker = directory / "deployment-started"
+    if not record.get("current") and not marker.exists():
+        require(not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=cash"])
+                and not any(run(["docker", "volume", "inspect", "cash_"+suffix], check=False,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+                            for suffix in ("postgres", "objects", "signatures")),
+                "Project cash sudah memiliki resource. Periksa data lama sebelum instalasi baru; tidak ada data dihapus.")
+        marker.touch(exist_ok=False)
+
+
 def deploy():
     revision = output(["git", "rev-parse", "HEAD"])
     tag(revision)
@@ -280,6 +296,7 @@ def deploy():
     ident = image_id(env["APP_IMAGE"], revision)
     image_id(env["OPERATOR_IMAGE"], revision)
     expected = approved()
+    check_project_identity()
     current = record.get("current")
     backed_up = existing_services(current, expected)
     databases()
@@ -293,13 +310,13 @@ def deploy():
         require(embedded == expected, "Manifest operator tidak cocok.")
         if installed and not backed_up:
             backup(resume=False)
-        dc("stop", "-t", "45", "cash-frontend")
+        dc("stop", "-t", "45", "frontend")
         dc("run", "--rm", "-T", "--no-deps", "migrate")
         require(history() == expected, "Histori setelah migrasi berbeda.")
     dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
     start_app()
     services = {service: dc("config", "--images", service, text=True, stdout=subprocess.PIPE).stdout.strip()
-                for service in ("cash-postgres", "minio")}
+                for service in ("postgres", "minio")}
     release = dict(revision=revision, image=ident, schema=expected, services=services)
     if record.get("current") != release:
         persist(dict(current=release, previous=record.get("current")))
@@ -308,7 +325,7 @@ def deploy():
 
 def status():
     dc("ps", "--all")
-    logs = dc("logs", "--no-color", "--no-log-prefix", "--since", "5m", "cash-frontend",
+    logs = dc("logs", "--no-color", "--no-log-prefix", "--since", "5m", "frontend",
               text=True, stdout=subprocess.PIPE).stdout
     requests = []
     for line in logs.splitlines():
@@ -326,14 +343,14 @@ def status():
                           login_failures_5m=sum(r.get("event") == "login" and r["status"] >= 400 for r in requests),
                           state_disk_free_bytes=disk.free,
                           verified_backup_age_s=int(time.time()-marker.stat().st_mtime) if marker.exists() else None)))
-    dc("exec","-T","cash-frontend","node","-e",
+    dc("exec","-T","frontend","node","-e",
        "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1))")
 
 
 def rollback():
     last = record.get("current")
     require(last, "Belum ada rilis sehat.")
-    cid = dc("ps", "-aq", "cash-frontend", stdout=subprocess.PIPE, text=True).stdout.strip()
+    cid = dc("ps", "-aq", "frontend", stdout=subprocess.PIPE, text=True).stdout.strip()
     live = output(["docker", "inspect", "-f", "{{.Image}}", cid]) if cid else None
     target = record.get("previous") if live == last["image"] else last
     require(target and history() == target["schema"], "Rollback ditolak. Schema berbeda atau target belum ada.")
@@ -346,16 +363,16 @@ def rollback():
 
 if __name__ == "__main__":
     os.umask(0o077)
-    project = os.environ.get("CASH_PROJECT", "mumix-cash-prod")
-    require(re.fullmatch(r"mumix-cash-(?:prod|(?:drill|restore)-[a-z0-9-]+)", project), "Nama project tidak valid.")
+    project = os.environ.get("CASH_PROJECT", "cash")
+    require(re.fullmatch(r"cash(?:-(?:drill|restore)-[a-z0-9-]+)?", project), "Nama project tidak valid.")
     directory = Path(os.environ.get("CASH_STATE_ROOT", "/var/lib/mumix-cash")).resolve()/project
     settings = config(directory/"stack.env")
-    expected_origin = "https://cash.mumix.biz.id" if project.endswith("-prod") else "http://localhost:"+settings["APP_PORT"]
-    require(settings.get("APP_ORIGIN") == expected_origin or (project.startswith("mumix-cash-restore-")
+    expected_origin = "https://cash.mumix.biz.id" if project == "cash" else "http://localhost:"+settings["APP_PORT"]
+    require(settings.get("APP_ORIGIN") == expected_origin or (project.startswith("cash-restore-")
             and settings.get("APP_ORIGIN") == "https://cash.mumix.biz.id"), "Origin tidak cocok dengan project.")
     # Compose shell precedence must never substitute inherited DB credentials or volume names.
     env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
-    env.update(settings, TRUST_PROXY_IP="yes")
+    env.update(settings, TRUST_PROXY_IP="yes", COMPOSE_PROJECT_NAME=project)
     compose = ["docker","compose","--env-file","/dev/null","-p",project,"-f","docker-compose.yml","-f","docker-compose.prod.yml"]
     record_path = directory/"release.json"
     action = sys.argv[1]
@@ -376,7 +393,7 @@ if __name__ == "__main__":
         elif action == "restore":
             restore()
         elif action == "logs":
-            dc("logs","--tail","100","-f","cash-frontend")
+            dc("logs","--tail","100","-f","frontend")
         elif action == "status":
             status()
         else:
