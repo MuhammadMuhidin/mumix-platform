@@ -27,3 +27,5 @@ Tidak ada test executable pada foundation docs-only. Implementasi wajib menyedia
 
 ## CI and evidence
 Use locked dependencies and isolated ephemeral services; never production credentials. Run tests in PR and protect main before production. No skipping failing tests, no blanket suppression. Document commands, versions, exit status, test counts, logs/artifacts sanitized, and failure reasons. Manual visual review screenshots for mobile/desktop and deploy smoke; ASVS review independent of code author where possible. Restore drill compare ledger sums, object availability and sample tenancy. If environment lacks Docker/browser/source access, mark gate NOT RUN, provide exact reproduction, do not claim pass or launch. Review release against acceptance criteria.
+
+- Navigasi sesi aktif: beranda menampilkan Dashboard sesuai role, `/login` redirect server-side; refresh/tab baru, logout, reset/revoke, cookie palsu, idle 30 menit dan expiry absolut 12 jam tidak membuka akses yang tidak sah.
