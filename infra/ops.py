@@ -20,8 +20,10 @@ def require(condition, message):
         raise SystemExit(message)
 
 
-def run(args, **kwargs):
-    return subprocess.run(args, check=True, **kwargs)
+def run(args, *, check=True, **kwargs):
+    if args[0] == "docker":
+        kwargs["env"] = env  # Raw Docker and Compose must address the same daemon.
+    return subprocess.run(args, check=check, **kwargs)
 
 
 def output(args, **kwargs):
@@ -72,7 +74,7 @@ def config(path):
 
 
 def dc(*args, **kwargs):
-    return run(compose + list(args), env=env, **kwargs)
+    return run(compose + list(args), **kwargs)
 
 
 def sql(statement):
@@ -209,7 +211,7 @@ def restore():
     require(re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{64}\.gpg", name), "Pilih ARCHIVE eksplisit.")
     require(not output(["docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project="+project])
             and not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+project])
-            and not any(subprocess.run(["docker", "volume", "inspect", project+"_"+suffix],
+            and not any(run(["docker", "volume", "inspect", project+"_"+suffix], check=False,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
                         for suffix in ("objects", "postgres", "signatures")), "Project tujuan sudah dipakai.")
     with tempfile.TemporaryDirectory(dir=workspace()) as scratch:

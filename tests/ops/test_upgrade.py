@@ -10,6 +10,16 @@ import ops
 
 
 class UpgradeTest(unittest.TestCase):
+    @patch.object(ops.subprocess, "run")
+    def test_compose_and_docker_share_selected_environment(self, invoke):
+        with patch.object(ops, "env", {"PATH": "/usr/bin"}, create=True), \
+                patch.object(ops, "compose", ["docker", "compose"], create=True):
+            ops.dc("ps")
+            ops.run(["docker", "volume", "inspect", "example"], check=False)
+        self.assertEqual([call.kwargs["env"] for call in invoke.call_args_list],
+                         [{"PATH": "/usr/bin"}, {"PATH": "/usr/bin"}])
+        self.assertFalse(invoke.call_args.kwargs["check"])
+
     def setUp(self):
         self.current = dict(schema=["a"], services={"cash-postgres": "db-old", "minio": "store"})
         self.wanted = self.current["services"].copy()

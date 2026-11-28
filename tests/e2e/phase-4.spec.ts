@@ -252,6 +252,18 @@ for (const size of sizes) {
       await expect(page.getByText("Tautan disalin.")).toBeVisible();
       await capture(page, "customer-transparansi", "Transparansi");
 
+      const html = await visitor.request.get("/member/" + slug);
+      expect(html.status()).toBe(200);
+      expect(html.headers()["cache-control"]).toContain("no-store");
+      expect(html.headers()["x-robots-tag"]).toContain("noindex");
+      expect(html.headers()["referrer-policy"]).toBe("no-referrer");
+      const markup = await html.text();
+      expect(markup).not.toMatch(/Info privat|Anggota Privat Uji|PRIVAT-UJI/);
+      expect(markup).not.toContain(entry.id);
+      expect(markup).not.toContain(customer.id);
+      const privateHtml = await page.request.get("/dashboard/reports");
+      expect(privateHtml.headers()["cache-control"]).toContain("no-store");
+
       const published = await (
         await visitor.request.get("/api/public/" + slug)
       ).json();

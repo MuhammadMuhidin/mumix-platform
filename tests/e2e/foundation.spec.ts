@@ -206,6 +206,17 @@ test("permukaan HTTP, CSRF, namespace, cookie dan penolakan lintas role", async 
     ).status(),
   ).toBe(400);
   const login = await page.goto("/login");
+  const staticPath = await page
+    .locator('script[src^="/_next/static/"]')
+    .first()
+    .getAttribute("src");
+  expect(staticPath).toBeTruthy();
+  for (const path of [staticPath!, "/member/kas%2Fkosong"]) {
+    const response = await request.get(path);
+    expect(response.status()).toBe(path === staticPath ? 200 : 404);
+    expect(response.headers()["x-content-type-options"]).toBe("nosniff");
+    expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+  }
   expect(login?.headers()["content-security-policy"]).toContain(
     "frame-ancestors 'none'",
   );

@@ -64,7 +64,7 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 | Aplikasi | `APP_ORIGIN`, tiga URL koneksi runtime pada [.env.example](.env.example), `RATE_KEY` acak 32 byte hex, endpoint/bucket/kredensial storage terbatas |
 | Operator | `MIGRATION_DATABASE_URL` khusus `cash_migrator` untuk migrasi dan bootstrap/reset |
 | PostgreSQL baru | `infra/init-db.sh` membuat role, menetapkan pemilik schema, mencabut CREATE/TEMP publik dan memisahkan privilege |
-| MinIO | `infra/storage-init.sh` membuat bucket privat dan identitas aplikasi terbatas pada penulisan karantina dan akses objek bukti privat |
+| MinIO | `infra/storage-init.sh` membuat bucket privat dan identitas aplikasi terbatas pada objek receipt dan bukti pembayaran privat |
 | Pemindai | `CLAMD_HOST` dan `CLAMD_PORT` menunjuk layanan ClamAV privat. Compose mengisi host `scanner`. Override development memakai loopback 53310. Pemindai harus siap saat mengunggah atau mengunduh bukti. |
 | Opsional | `WHATSAPP_NUMBER` dalam format internasional tanpa tanda tambah. `TRUST_PROXY_IP=yes` hanya di belakang ingress tunggal yang **menimpa** X-Real-IP dan mencegah akses langsung ke app |
 
@@ -89,7 +89,7 @@ Target domain adalah `cash.mumix.biz.id`. Siapkan secret, batas CPU/memori, back
 
 ## Verifikasi
 
-Gunakan database dan bucket lokal khusus uji. Suite membuat beberapa akun sintetis, paket dan objek karantina. Seluruh data uji menggunakan domain `example.invalid` dan kredensial acak.
+Gunakan database dan bucket lokal khusus uji. Suite membuat beberapa akun sintetis, paket dan objek bukti privat. Seluruh data uji menggunakan domain `example.invalid` dan kredensial acak.
 
 ```sh
 npm ci

@@ -7,7 +7,11 @@ export function proxy(req: NextRequest) {
   )
     return new NextResponse("Tidak tersedia.", {
       status: 404,
-      headers: { "Cache-Control": "no-store" },
+      headers: {
+        "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
     });
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const dev = process.env.NODE_ENV === "development";
@@ -30,8 +34,6 @@ export function proxy(req: NextRequest) {
   headers.set("Content-Security-Policy", policy);
   const res = NextResponse.next({ request: { headers } });
   res.headers.set("Content-Security-Policy", policy);
-  res.headers.set("X-Content-Type-Options", "nosniff");
-  res.headers.set("Referrer-Policy", "no-referrer");
   res.headers.set("Cache-Control", "private, no-store");
   if (
     req.nextUrl.pathname.startsWith("/member/") ||
