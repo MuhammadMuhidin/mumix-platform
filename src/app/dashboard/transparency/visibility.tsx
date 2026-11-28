@@ -75,7 +75,7 @@ export function VisibilityForm({
         Siapa saja yang memiliki tautan dapat melihat data terpilih. Untuk
         riwayat transaksi, pilih setiap entri dari halaman Cashflow.
       </p>
-      <form onSubmit={submit} aria-busy={busy}>
+      <form method="post" action="/api/customer/portal" onSubmit={submit} aria-busy={busy}>
         <fieldset>
           <legend>Data yang ditampilkan</legend>
           {visibilityFields.map(([key, label]) => (

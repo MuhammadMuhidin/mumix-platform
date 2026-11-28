@@ -18,7 +18,8 @@ async function calendar(tx: Tx, t: string) {
     select: { timezone: true },
   });
   const timezone = profile?.timezone ?? "Asia/Jakarta";
-  return { timezone, today: localDate(new Date(), timezone) };
+  const [{ now }] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
+  return { timezone, today: localDate(now, timezone) };
 }
 export function cashSummary(token: string | undefined) {
   return financeRead(token, async (tx, ctx) => {

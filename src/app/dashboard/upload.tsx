@@ -49,7 +49,7 @@ export function Upload(props: { entryId: string } | { slug: string }) {
     }
   }
   return (
-    <form onSubmit={submit} aria-busy={busy}>
+    <form method="post" encType="multipart/form-data" onSubmit={submit} aria-busy={busy}>
       {visitor && (
         <label>
           Kode unggah dari bendahara

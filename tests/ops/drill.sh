@@ -64,6 +64,15 @@ health() { curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "http://127.0
 make status
 health live
 health ready
+# A healthy MinIO server with an invalid app permission must not pass readiness.
+dc run --rm -T --no-deps --entrypoint sh storage-init -ec '
+  export NO_PROXY=minio no_proxy=minio
+  mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null
+  mc admin policy detach local cash-quarantine --user "$STORAGE_ACCESS_KEY" >/dev/null
+'
+[[ $(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/health/ready") == 503 ]]
+dc run --rm -T storage-init
+health ready
 app=$(dc ps -q cash-frontend)
 make update
 make update

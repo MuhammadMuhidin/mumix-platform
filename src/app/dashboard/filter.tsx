@@ -20,7 +20,7 @@ export function FinanceFilter({ view, q, filter, sort, period, limit, options, s
       window.location.assign("/dashboard/" + view + "?" + params);
     } catch (e) { setError(e instanceof Error ? e.message : "Pencarian gagal."); setBusy(false); }
   }
-  return <form className="cash-filter" onSubmit={submit} aria-label="Filter hasil" aria-busy={busy}>
+  return <form method="post" action="/api/customer/search" className="cash-filter" onSubmit={submit} aria-label="Filter hasil" aria-busy={busy}>
     <label>Cari<input name="q" defaultValue={q} maxLength={100} /></label>
     {options.length > 0 && <label>Status atau jenis<select name="filter" defaultValue={filter}><option value="">Semua</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
     {showPeriod && <label>Bulan<input type="month" name="period" defaultValue={period} /></label>}

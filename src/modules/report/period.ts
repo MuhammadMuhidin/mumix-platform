@@ -34,7 +34,7 @@ export function resolvePeriod(query: PeriodQuery, today: string): Period {
   )
     throw new Fault(
       400,
-      "Pilih periode hingga hari ini dengan rentang maksimal 366 hari.",
+      "Pilih periode yang dimulai paling lambat hari ini dengan rentang efektif maksimal 366 hari. Tanggal akhir dipotong ke hari ini.",
     );
   return { from, to };
 }

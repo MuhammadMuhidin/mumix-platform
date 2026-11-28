@@ -177,7 +177,7 @@ export function ActionForm({
   }
   return (
     <>
-      <form onSubmit={submit} aria-busy={busy}>
+      <form method="post" action={path} onSubmit={submit} aria-busy={busy}>
         {fields.map((f) =>
           f.type === "checkboxes" ? (
             <fieldset key={f.name}>

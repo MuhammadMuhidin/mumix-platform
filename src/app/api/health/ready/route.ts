@@ -49,7 +49,8 @@ export async function GET() {
           { safe: boolean }[]
         >`SELECT (rolname=${"cash_" + boundary} AND to_regclass('public.public_entries') IS NOT NULL
           AND EXISTS (SELECT FROM pg_catalog.pg_attribute WHERE attrelid=to_regclass('public.invoices')
-            AND attname='voided_at' AND NOT attisdropped) AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT pg_has_role(current_user,'cash_migrator','MEMBER')) AS safe FROM pg_roles WHERE rolname=current_user`;
+            AND attname='voided_at' AND NOT attisdropped)
+          AND EXISTS (SELECT FROM pg_catalog.pg_trigger WHERE tgrelid=to_regclass('public.receipts') AND tgname='receipt_reservation_guard' AND tgenabled<>'D') AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT pg_has_role(current_user,'cash_migrator','MEMBER')) AS safe FROM pg_roles WHERE rolname=current_user`;
         if (!role?.safe) throw Error();
       }),
     );
