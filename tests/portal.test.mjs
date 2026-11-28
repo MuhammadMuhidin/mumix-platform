@@ -7,7 +7,9 @@ test('portal provides active links to Wedding and Cash', () => {
   assert.match(html, /href="https:\/\/wedding\.mumix\.biz\.id\//);
   assert.doesNotMatch(html, />Buka (Wedding|Cash) /);
   assert.equal((html.match(/href="https:\/\/(wedding|cash)\.mumix\.biz\.id\/"/g) ?? []).length, 2);
-  assert.match(html, /class="cash-preview"/);
+  assert.match(html, /<svg\b[^>]*class="preview-svg cash-preview"/);
+  assert.match(html, /RSVP diterima/);
+  assert.match(html, /Rp4\.150\.000/);
   assert.match(html, /Mumix <em>Cash<\/em>/);
   assert.doesNotMatch(html, /\bEdu\b|Coming Soon|Segera hadir|Tersedia sekarang|Siap digunakan/);
   assert.match(html, /href="https:\/\/cash\.mumix\.biz\.id\/"[^>]*>Buka Mumix Cash /);
