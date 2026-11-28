@@ -75,20 +75,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 .cash-balance { fill: #075851; stroke: none; }
 .preview-svg .cash-balance-text { fill: white; }
 .cash-balance-before { opacity: 0; }
-.preview-pause, .preview-control { display: none; }
-
 @media (prefers-reduced-motion: no-preference) {
-  .preview-pause {
-    display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
-  }
-  .preview-control {
-    display: inline-flex; align-items: center; min-height: 24px; padding: .1rem .5rem;
-    border: 1px solid #698575; border-radius: 999px; background: #fffdf8;
-    cursor: pointer; font-size: .7rem; line-height: 1; letter-spacing: normal;
-  }
-  .preview-pause:focus-visible ~ .photo-caption .preview-control { outline: 2px solid #17423b; outline-offset: 2px; }
-  .preview-control span:last-child, .preview-pause:checked ~ .photo-caption .preview-control span:first-child { display: none; }
-  .preview-pause:checked ~ .photo-caption .preview-control span:last-child { display: inline; }
   .featured-art { --preview-cycle: 4s; }
   .preview-step { animation: preview-first var(--preview-cycle) ease-in-out infinite; }
   .preview-result, .cash-expense { animation-name: preview-second; }
@@ -96,9 +83,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
   .cash-balance-before { animation: preview-balance-before var(--preview-cycle) linear infinite; }
   .cash-balance-after { animation: preview-balance-after var(--preview-cycle) linear infinite; }
   .wedding-preview .phone { animation: preview-float var(--preview-cycle) ease-in-out infinite; }
-  .preview-pause:checked ~ * :is(.preview-step, .preview-connector, .cash-balance-before, .cash-balance-after, .phone) {
-    animation-play-state: paused;
-  }
 }
 @keyframes preview-first {
   0%, 100% { opacity: 0; transform: translateY(7px); }
