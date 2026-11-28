@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { redirect, forbidden } from "next/navigation";
-import { SESSION } from "@/modules/auth/secrets";
+import { SESSION, tokenPattern } from "@/modules/auth/secrets";
+import { authenticate } from "@/modules/auth/guards";
+import { db } from "./db";
 import { Fault } from "./errors";
 export async function protectedPage<T>(
   load: (token: string | undefined) => Promise<T>,
@@ -11,6 +13,21 @@ export async function protectedPage<T>(
   } catch (e) {
     if (e instanceof Fault && e.status === 401) redirect("/login");
     if (e instanceof Fault && e.status === 403) forbidden();
+    throw e;
+  }
+}
+
+/** Resolve only a validated destination; never expose the token or actor to the UI. */
+export async function sessionDashboard(): Promise<"/admin" | "/dashboard" | null> {
+  const token = (await cookies()).get(SESSION)?.value;
+  if (!token || !tokenPattern.test(token)) return null;
+  try {
+    const actor = await db("control").$transaction((tx) => authenticate(tx, token));
+    if (actor.role === "ADMIN" && actor.tenant_id === null) return "/admin";
+    if (actor.role === "CUSTOMER" && actor.tenant_id) return "/dashboard";
+    return null;
+  } catch (e) {
+    if (e instanceof Fault && e.status === 401) return null;
     throw e;
   }
 }
