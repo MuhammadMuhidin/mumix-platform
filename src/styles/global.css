@@ -50,7 +50,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 .primary { background: var(--green); color: #fff; box-shadow: 0 6px 16px #07585120; }
 .primary:hover { background: #03433e; }
 .text-link { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; font-size: .85rem; font-weight: 650; }
-.status-dot { width: .5rem; height: .5rem; border-radius: 50%; display: inline-block; background: #37834f; box-shadow: 0 0 0 3px #37834f19; flex-shrink: 0; }
 
 .products { padding-block: 1rem clamp(2.75rem, 5vw, 4.5rem); }
 .section-heading { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); gap: 1.5rem; align-items: end; margin-bottom: 1.35rem; }
@@ -62,16 +61,13 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 .phone { display: block; width: min(90%, 19rem); height: auto; max-height: 20rem; object-fit: contain; transition: transform .5s ease; }
 .photo-caption { position: absolute; left: 1rem; right: 1rem; bottom: .85rem; display: flex; justify-content: space-between; font-size: .62rem; letter-spacing: .1em; color: #304e43; font-weight: 700; }
 .feature-copy { align-self: center; padding: clamp(1.5rem, 3.2vw, 2.75rem); min-width: 0; }
-.status { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid #b9c8b6; border-radius: 999px; padding: .25rem .65rem; font-size: .7rem; line-height: 1.5; font-weight: 650; white-space: nowrap; }
-.available { color: #245c3b; background: #eaf3e7; }
 .feature-copy h3 { font-size: clamp(2.3rem, 3.6vw, 3.5rem); margin: .35rem 0 .65rem; }
 .feature-copy > p:not(.eyebrow), .cash-card > p:not(.eyebrow) { font-size: .94rem; }
 .tags { padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .35rem; margin: .85rem 0 1.15rem; }
 .tags li { border: 1px solid #d5ded1; border-radius: 999px; padding: .24rem .58rem; font-size: .73rem; color: #405e54; background: #ffffff80; line-height: 1.4; }
 
 .cash-card { margin-top: 1rem; padding: clamp(1.15rem, 2.5vw, 1.9rem); border: 1px solid #e4daca; border-radius: 1.25rem; background: linear-gradient(135deg, #fffdf8, #f0e6d5); }
-.product-card-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .8rem; }
-.product-icon { width: 2.65rem; height: 2.65rem; display: grid; place-items: center; border-radius: .8rem; background: #ebdbc1; color: #79542c; flex-shrink: 0; }
+.product-icon { margin-bottom: .8rem; width: 2.65rem; height: 2.65rem; display: grid; place-items: center; border-radius: .8rem; background: #ebdbc1; color: #79542c; flex-shrink: 0; }
 .feature-copy .product-icon { background: #f2dfcf; color: #79542c; }
 .product-icon svg { width: 1.4rem; height: 1.4rem; }
 
@@ -124,6 +120,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
   .about { gap: 1rem; padding: 1.25rem; border-radius: 1.2rem; margin-bottom: 1.5rem; }
 }
 @media (max-width: 560px) {
+  .product-icon { margin-bottom: .55rem; }
   .featured { grid-template-columns: 1fr; }
   .featured-art { min-height: 0; height: clamp(9.5rem, 44vw, 13rem); grid-template-rows: minmax(0, 1fr); }
   .phone { width: auto; height: 100%; min-height: 0; max-width: 90%; padding-block: .35rem .8rem; }
@@ -131,7 +128,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
   .feature-copy .button, .cash-card .button { width: 100%; }
 
   .cash-card h3 { font-size: 2rem; }
-  .product-card-top { margin-bottom: .55rem; }
   .about-values { gap: .1rem; }
   .site-footer { flex-wrap: wrap; gap: 0 .75rem; }
   .site-footer p { order: 3; width: 100%; }
