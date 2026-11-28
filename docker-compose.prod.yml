@@ -13,7 +13,7 @@ services:
     cpus: ${STORAGE_CPUS:?}
     mem_limit: ${STORAGE_MEMORY:?}
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/ready"]
+      test: ["CMD-SHELL", "NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 mc ready local"]
       interval: 10s
       timeout: 4s
       retries: 12
