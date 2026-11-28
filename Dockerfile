@@ -4,19 +4,19 @@ ENV NEXT_TELEMETRY_DISABLED=1
 FROM base AS dependencies
 COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma/schema.prisma ./prisma/schema.prisma
-RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca \
+RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 
 FROM base AS operator
 COPY infra/operator/package*.json ./
 # Prisma's native migration engine needs OpenSSL 3 on Debian Bookworm.
-RUN --mount=type=secret,id=build_ca \
+RUN --mount=type=secret,id=build_ca,mode=0444 \
     ca=/etc/ssl/certs/ca-certificates.crt; \
     if [ -f /run/secrets/build_ca ]; then ca=/run/secrets/build_ca; sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources; fi; \
     apt-get -o "Acquire::https::CaInfo=$ca" update && \
     apt-get -o "Acquire::https::CaInfo=$ca" install -y --no-install-recommends openssl ca-certificates && \
     rm -rf /var/lib/apt/lists/*
-RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca \
+RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 RUN --mount=type=bind,target=/source \
     cp -R /source/prisma /source/prisma.config.ts /app/ && mkdir -p infra scripts src/modules/auth && \
