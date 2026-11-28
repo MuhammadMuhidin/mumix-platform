@@ -35,6 +35,7 @@ jobs:
       - name: Hentikan stack dev dengan volume tetap tersimpan
         run: docker compose --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop
       - run: make build
+      - run: sudo apt-get update && sudo apt-get install -y rclone
       - run: bash tests/ops/drill.sh
       - run: make security
       - name: Simpan laporan pemindaian

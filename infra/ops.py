@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import uuid
 
 
@@ -154,6 +155,16 @@ def sftp(command):
         input="cd "+match[2]+"\n"+command+"\n", text=True)
 
 
+def verify_references(archive_path):
+    with tarfile.open(archive_path) as archive:
+        checks = archive.extractfile("checksums")
+        inventory = set(checks.read().decode().splitlines())
+    for table, prefix, flag in (("receipts", "receipts", "stored"), ("payment_proofs", "proofs", "ready")):
+        if sql(f"SELECT to_regclass('public.{table}')"):
+            rows = sql(f"SELECT digest || '  objects/' || tenant_id || '/{prefix}/' || id FROM {table} WHERE {flag}")
+            require(set(rows.splitlines()) <= inventory, "Objek yang dirujuk database hilang atau berubah.")
+
+
 def workspace():
     path = Path(env.get("STAGING_DIR", ""))
     require(path.is_absolute() and path.is_dir() and path.stat().st_mode & 0o077 == 0,
@@ -178,6 +189,7 @@ def backup(resume=True):
                 dc("exec", "-T", "cash-postgres", "pg_dump", "-U", "postgres", "-Fc", "cash", stdout=stream)
             with (path/"objects.tar").open("wb") as stream:
                 objects("dump", stdout=stream)
+            verify_references(path/"objects.tar")
             manifest = dict(schema=history(), ledger=financial(), bucket=env["STORAGE_BUCKET"],
                             database=digest(path/"database.dump"), objects=digest(path/"objects.tar"))
             (path/"manifest.json").write_text(json.dumps(manifest))
@@ -229,6 +241,7 @@ def restore():
                "-U", "postgres", "-d", "cash", stdin=stream)
         with (path/"objects.tar").open("rb") as stream:
             objects("restore", stdin=stream)
+        verify_references(path/"objects.tar")
         require(history() == manifest["schema"] and financial() == manifest["ledger"], "Rekonsiliasi restore gagal.")
         print(json.dumps(dict(event="restore_verified", project=project, archive=name)))
 
@@ -236,6 +249,7 @@ def restore():
 def deploy():
     revision = output(["git", "rev-parse", "HEAD"])
     tag(revision)
+    require(subprocess.run(["git","diff","--quiet","HEAD","--","infra","Dockerfile","docker-compose.yml","docker-compose.prod.yml","prisma"]).returncode == 0, "Checkout operasional berubah.")
     ident = image_id(env["APP_IMAGE"], revision)
     image_id(env["OPERATOR_IMAGE"], revision)
     expected = approved()
@@ -260,6 +274,30 @@ def deploy():
     print(json.dumps(dict(event="release_ready", revision=revision)))
 
 
+def status():
+    dc("ps", "--all")
+    logs = dc("logs", "--no-color", "--no-log-prefix", "--since", "5m", "cash-frontend",
+              text=True, stdout=subprocess.PIPE).stdout
+    requests = []
+    for line in logs.splitlines():
+        try:
+            item = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(item, dict) and isinstance(item.get("status"), int):
+            requests.append(item)
+    marker = directory/"last-backup.json"
+    disk = shutil.disk_usage(directory)
+    print(json.dumps(dict(event="status", requests_5m=len(requests),
+                          server_errors_5m=sum(r["status"] >= 500 for r in requests),
+                          denied_5m=sum(r["status"] in (403,429) for r in requests),
+                          login_failures_5m=sum(r.get("event") == "login" and r["status"] >= 400 for r in requests),
+                          state_disk_free_bytes=disk.free,
+                          verified_backup_age_s=int(time.time()-marker.stat().st_mtime) if marker.exists() else None)))
+    dc("exec","-T","cash-frontend","node","-e",
+       "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1))")
+
+
 def rollback():
     last = record.get("current")
     require(last, "Belum ada rilis sehat.")
@@ -281,7 +319,8 @@ if __name__ == "__main__":
     directory = Path(os.environ.get("CASH_STATE_ROOT", "/var/lib/mumix-cash")).resolve()/project
     settings = config(directory/"stack.env")
     expected_origin = "https://cash.mumix.biz.id" if project.endswith("-prod") else "http://localhost:"+settings["APP_PORT"]
-    require(settings.get("APP_ORIGIN") == expected_origin, "Origin tidak cocok dengan project.")
+    require(settings.get("APP_ORIGIN") == expected_origin or (project.startswith("mumix-cash-restore-")
+            and settings.get("APP_ORIGIN") == "https://cash.mumix.biz.id"), "Origin tidak cocok dengan project.")
     # Compose shell precedence must never substitute inherited DB credentials or volume names.
     env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
     env.update(settings, TRUST_PROXY_IP="yes")
@@ -307,7 +346,6 @@ if __name__ == "__main__":
         elif action == "logs":
             dc("logs","--tail","100","-f","cash-frontend")
         elif action == "status":
-            dc("ps","--all")
-            dc("exec","-T","cash-frontend","node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1))")
+            status()
         else:
             sys.exit("Operasi tidak dikenal.")
