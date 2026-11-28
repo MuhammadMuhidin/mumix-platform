@@ -48,7 +48,9 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
               <rect class="preview-panel" x="4" y="56" width="156" height="42" rx="9" />
               <path class="preview-mark" d="M15 73h13v10H15z M15 73l6.5 5 6.5-5" />
               <text x="37" y="74">Buka undangan</text>
-              <text class="preview-detail" x="37" y="88">Lihat acara · Pilih Hadir</text>
+              <text class="preview-detail wedding-guest-open" x="37" y="88">Tamu buka tautan</text>
+              <text class="preview-detail wedding-guest-details" x="37" y="88">Lihat detail acara</text>
+              <text class="preview-detail wedding-guest-rsvp" x="37" y="88">Pilih Hadir</text>
             </g>
             <g class="preview-step preview-result">
               <rect class="preview-panel preview-confirmed" x="4" y="107" width="156" height="42" rx="9" />
@@ -83,13 +85,14 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
           </g>
           <g class="preview-step preview-middle">
             <rect class="cash-row cash-payment" x="18" y="71" width="264" height="27" rx="6" />
-            <text x="29" y="89">Catat pembayaran</text>
-            <text x="271" y="89" text-anchor="end">+ Rp250.000</text>
+            <text class="cash-payment-entry" x="29" y="89">Catat pembayaran</text>
+            <text class="cash-payment-saved" x="29" y="89">Pembayaran tercatat</text>
+            <text class="cash-payment-saved" x="271" y="89" text-anchor="end">+ Rp250.000</text>
           </g>
           <rect class="cash-balance" x="18" y="104" width="264" height="32" rx="7" />
           <text class="cash-balance-text" x="29" y="124">Saldo kas</text>
-          <text class="cash-balance-text cash-before" x="271" y="124" text-anchor="end">Rp4.000.000</text>
-          <text class="cash-balance-text cash-after" x="271" y="124" text-anchor="end">Rp4.250.000</text>
+          <text class="cash-balance-text cash-before cash-balance-before" x="271" y="124" text-anchor="end">Rp4.000.000</text>
+          <text class="cash-balance-text cash-after cash-balance-after" x="271" y="124" text-anchor="end">Rp4.250.000</text>
         </svg>
         <div class="photo-caption">MUMIX CASH <span aria-hidden="true">✧</span></div>
       </div>
