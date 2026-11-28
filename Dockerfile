@@ -21,7 +21,7 @@ RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca \
 RUN --mount=type=bind,target=/source \
     cp -R /source/prisma /source/prisma.config.ts /app/ && mkdir -p infra scripts src/modules/auth && \
     cp /source/infra/migrations.sha256 infra/ && cp /source/scripts/admin.ts scripts/ && \
-    cp /source/src/modules/auth/secrets.ts src/modules/auth/ && sha256sum -c infra/migrations.sha256
+    cp /source/src/modules/auth/secrets.ts src/modules/auth/ && sha256sum -c infra/migrations.sha256 && chmod -R a+rX prisma scripts src infra prisma.config.ts package.json
 USER node
 CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
