@@ -19,7 +19,6 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
 <header class="site-header shell">
   <a class="brand" href="/" aria-label="MUMIX, beranda">MUMIX</a>
   <nav aria-label="Navigasi utama"><a href="#produk">Produk</a><a href="#tentang">Tentang</a></nav>
-  <a class="nav-cta" href={wedding.href}>Buka Wedding <span aria-hidden="true">↗</span></a>
 </header>
 <main id="main">
   <section class="hero shell" aria-labelledby="hero-title">
@@ -27,15 +26,31 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
       <p class="eyebrow"><span class="sparkle" aria-hidden="true">✳</span> SATU RUMAH, BANYAK SOLUSI</p>
       <h1 id="hero-title">Ruang digital untuk <em>hal-hal berarti.</em></h1>
       <p class="lead">Temukan aplikasi digital untuk undangan pernikahan dan pengelolaan kas. Dirancang agar kebutuhan Anda lebih mudah dikelola.</p>
-      <div class="actions"><a class="button primary" href="#produk">Jelajahi produk <span aria-hidden="true">↓</span></a><a class="text-link" href={wedding.href}>Buka Wedding <span aria-hidden="true">↗</span></a><a class="text-link" href={cash.href}>Buka Cash <span aria-hidden="true">↗</span></a></div>
+      <div class="actions"><a class="button primary" href="#produk">Jelajahi produk <span aria-hidden="true">↓</span></a></div>
     </div>
   </section>
   <section id="produk" class="products shell" aria-labelledby="product-title">
     <div class="section-heading"><div><p class="eyebrow">KATALOG APLIKASI</p><h2 id="product-title">Temukan yang <em>Anda butuhkan.</em></h2></div><p>Pilih aplikasi sesuai kebutuhan Anda, dari undangan digital hingga pengelolaan kegiatan sehari-hari.</p></div>
     <article class="featured">
-      <div class="featured-art">
+      <div class="featured-art" data-preview>
         <img class="feature-floral" src="/assets/blossom.svg" alt="" width="320" height="300" />
-        <img class="phone" src="/assets/wedding-illustration.svg" alt="Ilustrasi undangan pernikahan digital pada layar ponsel" width="480" height="520" loading="lazy" />
+        <div class="wedding-preview">
+          <img class="phone" src="/assets/wedding-illustration.svg" alt="" width="480" height="520" loading="lazy" />
+          <svg class="preview-svg" viewBox="0 0 152 118" role="img" aria-label="Undangan dibuka, lalu tamu mengirim RSVP dan mengonfirmasi kehadiran">
+            <path class="preview-connector" d="M20 27v64" />
+            <g class="preview-step">
+              <rect class="preview-panel" x="6" y="8" width="140" height="42" rx="10" />
+              <path class="preview-mark" d="M15 23h13v10H15z M15 23l6.5 5 6.5-5" />
+              <text x="38" y="33">Buka undangan</text>
+            </g>
+            <g class="preview-step preview-result">
+              <rect class="preview-panel" x="6" y="68" width="140" height="42" rx="10" />
+              <path class="preview-mark" d="m16 89 4 4 8-9" />
+              <text x="38" y="87">RSVP diterima</text>
+              <text class="preview-detail" x="38" y="101">Tamu konfirmasi hadir</text>
+            </g>
+          </svg>
+        </div>
         <div class="photo-caption">MUMIX WEDDING <span>✧</span></div>
       </div>
       <div class="feature-copy">
@@ -47,13 +62,37 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
         <a class="button primary" href={wedding.href}>Buka Mumix Wedding <span aria-hidden="true">↗</span></a>
       </div>
     </article>
-    <article class="cash-card">
-            <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={cash.icon}/></svg></div>
-      <p class="eyebrow">{cash.type}</p>
-      <h3>Mumix <em>Cash</em></h3>
-      <p>{cash.description}</p>
-      <ul class="tags" aria-label="Fitur Cash">{cash.features.map((feature) => <li>{feature}</li>)}</ul>
-      <a class="button primary" href={cash.href}>Buka Mumix Cash <span aria-hidden="true">↗</span></a>
+    <article class="featured cash-card">
+      <div class="featured-art cash-art" data-preview>
+        <svg class="preview-svg cash-preview" viewBox="0 0 300 154" role="img" aria-label="Iuran masuk Rp250.000 dan pengeluaran Rp100.000 dicatat. Saldo bertambah dari Rp4.000.000 menjadi Rp4.150.000.">
+          <rect class="preview-panel" x="5" y="5" width="290" height="144" rx="14" />
+          <text x="20" y="28">Arus kas</text>
+          <text class="preview-detail" x="280" y="28" text-anchor="end">Contoh transaksi</text>
+          <g class="preview-step">
+            <rect class="cash-row" x="18" y="38" width="264" height="27" rx="6" />
+            <text x="29" y="56">Iuran masuk</text>
+            <text x="271" y="56" text-anchor="end">+ Rp250.000</text>
+          </g>
+          <g class="preview-step cash-expense">
+            <rect class="cash-row cash-row-expense" x="18" y="71" width="264" height="27" rx="6" />
+            <text x="29" y="89">Pengeluaran</text>
+            <text x="271" y="89" text-anchor="end">− Rp100.000</text>
+          </g>
+          <rect class="cash-balance" x="18" y="104" width="264" height="32" rx="7" />
+          <text class="cash-balance-text" x="29" y="124">Saldo kas</text>
+          <text class="cash-balance-text cash-balance-before" x="271" y="124" text-anchor="end">Rp4.000.000</text>
+          <text class="cash-balance-text cash-balance-after" x="271" y="124" text-anchor="end">Rp4.150.000</text>
+        </svg>
+        <div class="photo-caption">MUMIX CASH <span>✧</span></div>
+      </div>
+      <div class="feature-copy">
+        <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={cash.icon}/></svg></div>
+        <p class="eyebrow">{cash.type}</p>
+        <h3>Mumix <em>Cash</em></h3>
+        <p>{cash.description}</p>
+        <ul class="tags" aria-label="Fitur Cash">{cash.features.map((feature) => <li>{feature}</li>)}</ul>
+        <a class="button primary" href={cash.href}>Buka Mumix Cash <span aria-hidden="true">↗</span></a>
+      </div>
     </article>
   </section>
   <section id="tentang" class="about shell" aria-labelledby="about-title">
@@ -62,5 +101,17 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
   </section>
 </main>
 <footer class="site-footer shell"><a class="brand" href="/" aria-label="MUMIX, beranda">MUMIX</a><p>Solusi digital untuk berbagai kebutuhan.</p><a href="#produk">Lihat produk ↑</a></footer>
+<script>
+  if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('preview-playing');
+        observer.unobserve(entry.target);
+      }
+    }, { threshold: 0.35 });
+    document.querySelectorAll('[data-preview]').forEach((preview) => observer.observe(preview));
+  }
+</script>
 </body>
 </html>
