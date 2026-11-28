@@ -82,10 +82,14 @@ verify_amount
 if flock "$CASH_STATE_ROOT/$CASH_PROJECT/ops.lock" make update; then exit 1; fi
 make backup
 archive=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["archive"])' "$CASH_STATE_ROOT/$CASH_PROJECT/last-backup.json")
+# Exercise recovery with all source services offline, retaining the original volumes.
+dc rm --stop --force
 CASH_PROJECT="$restored" ARCHIVE="$archive" make restore
 CASH_PROJECT="$restored" verify_amount
 if CASH_PROJECT="$restored" ARCHIVE="$archive" make restore; then exit 1; fi
-CASH_PROJECT="$restored" dc stop
+CASH_PROJECT="$restored" dc rm --stop --force
+make update
+verify_amount
 # Two version-labelled releases exercise application-only rollback and an additive upgrade.
 # Keep artificial revisions/migrations outside the PR and the source checkout.
 git clone --quiet --local . "$scratch/release"
@@ -98,7 +102,7 @@ git clone --quiet --local . "$scratch/release"
     rev=$(git rev-parse HEAD)
     for target in runtime operator; do
       { echo "FROM mumix-cash-$target:$base"; echo "LABEL org.opencontainers.image.revision=$rev"
-        if [[ $target == operator ]]; then
+        if [[ $target == operator && -f prisma/migrations/209901010001_drill/migration.sql ]]; then
           echo 'COPY prisma/migrations /app/prisma/migrations'
           echo 'COPY infra/migrations.sha256 /app/infra/migrations.sha256'
         fi

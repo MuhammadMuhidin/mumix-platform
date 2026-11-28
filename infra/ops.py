@@ -253,14 +253,14 @@ def deploy():
     ident = image_id(env["APP_IMAGE"], revision)
     image_id(env["OPERATOR_IMAGE"], revision)
     expected = approved()
-    embedded = dc("run", "--rm", "-T", "--no-deps", "migrate", "cat", "infra/migrations.sha256",
-                  stdout=subprocess.PIPE, text=True).stdout.strip().splitlines()
-    require(embedded == expected, "Manifest operator tidak cocok.")
     databases()
     installed = history()
     require(installed == expected[:len(installed)], "Histori schema berbeda. Hentikan deployment.")
     dc("run", "--rm", "-T", "storage-init")
     if installed != expected:
+        embedded = dc("run", "--rm", "-T", "--no-deps", "migrate", "cat", "infra/migrations.sha256",
+                      stdout=subprocess.PIPE, text=True).stdout.strip().splitlines()
+        require(embedded == expected, "Manifest operator tidak cocok.")
         if installed:
             backup(resume=False)
         dc("stop", "-t", "45", "cash-frontend")
