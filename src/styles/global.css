@@ -68,55 +68,42 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 .preview-svg .preview-detail { font-size: 9px; font-weight: 500; }
 .preview-panel { fill: #fffdf8; stroke: #c5d4c7; }
 .preview-connector { stroke: #698575; stroke-dasharray: 2 4; }
-.preview-mark { stroke: #36735c; }
+.preview-indicator { fill: #36735c; stroke: none; }
 .cash-preview { width: min(100%, 20rem); filter: drop-shadow(0 8px 12px #123b3926); }
-.cash-row { fill: #e5efe6; stroke: none; }
-.cash-payment { fill: #f4eadd; }
-.cash-balance { fill: #075851; stroke: none; }
-.preview-svg .cash-balance-text { fill: white; }
-.cash-before, .wedding-guest-open, .wedding-guest-details, .cash-payment-entry { opacity: 0; }
-.preview-confirmed { fill: #e5efe6; }
+.cash-row { fill: #f2f4ed; stroke: none; }
+.preview-confirmed { fill: #deede2; }
+
 @media (prefers-reduced-motion: no-preference) {
   .featured-art { --preview-cycle: 10s; }
   .preview-step { animation: preview-first var(--preview-cycle) ease-out infinite; }
-  .preview-middle { animation-name: preview-middle; }
-  .preview-result { animation-name: preview-result; }
+  .preview-step:nth-of-type(2) { animation-name: preview-second; }
+  .preview-step:nth-of-type(3) { animation-name: preview-third; }
+  .preview-step:nth-of-type(4) { animation-name: preview-fourth; }
+  .preview-step:nth-of-type(5) { animation-name: preview-fifth; }
   .preview-connector { animation: preview-flow .5s linear infinite; }
-  .wedding-guest-open { animation: preview-open var(--preview-cycle) linear infinite; }
-  .wedding-guest-details { animation: preview-details var(--preview-cycle) linear infinite; }
-  .wedding-guest-rsvp { animation: preview-rsvp var(--preview-cycle) linear infinite; }
-  .cash-payment-entry { animation: preview-open var(--preview-cycle) linear infinite; }
-  .cash-payment-saved { animation: preview-saved var(--preview-cycle) linear infinite; }
-  .cash-before { animation: preview-before var(--preview-cycle) linear infinite; }
-  .cash-after { animation: preview-after var(--preview-cycle) linear infinite; }
-  .cash-balance-before { animation-name: preview-balance-before; }
-  .cash-balance-after { animation-name: preview-balance-after; }
 }
 
 /* Five percentage points of the ten-second loop lasts half a second. */
 @keyframes preview-first {
-  0% { opacity: 0; transform: translateY(5px); }
+  0% { opacity: 0; transform: translateY(4px); }
   5%, 100% { opacity: 1; transform: translateY(0); }
 }
-@keyframes preview-middle {
-  0%, 20% { opacity: 0; transform: translateY(5px); }
+@keyframes preview-second {
+  0%, 20% { opacity: 0; transform: translateY(4px); }
   25%, 100% { opacity: 1; transform: translateY(0); }
 }
-@keyframes preview-result {
-  0%, 80% { opacity: 0; transform: translateY(5px); }
+@keyframes preview-third {
+  0%, 40% { opacity: 0; transform: translateY(4px); }
+  45%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes preview-fourth {
+  0%, 60% { opacity: 0; transform: translateY(4px); }
+  65%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes preview-fifth {
+  0%, 80% { opacity: 0; transform: translateY(4px); }
   85%, 100% { opacity: 1; transform: translateY(0); }
 }
-@keyframes preview-open { 0%, 40% { opacity: 1; } 45%, 100% { opacity: 0; } }
-@keyframes preview-details {
-  0%, 40%, 65%, 100% { opacity: 0; }
-  45%, 60% { opacity: 1; }
-}
-@keyframes preview-rsvp { 0%, 60% { opacity: 0; } 65%, 100% { opacity: 1; } }
-@keyframes preview-saved { 0%, 40% { opacity: 0; } 45%, 100% { opacity: 1; } }
-@keyframes preview-before { 0%, 60% { opacity: 1; } 65%, 100% { opacity: 0; } }
-@keyframes preview-after { 0%, 60% { opacity: 0; } 65%, 100% { opacity: 1; } }
-@keyframes preview-balance-before { 0%, 80% { opacity: 1; } 85%, 100% { opacity: 0; } }
-@keyframes preview-balance-after { 0%, 80% { opacity: 0; } 85%, 100% { opacity: 1; } }
 @keyframes preview-flow { to { stroke-dashoffset: -12; } }
 
 .feature-floral { position: absolute; top: -2rem; left: -3rem; width: 55%; height: auto; opacity: .45; z-index: -1; }
