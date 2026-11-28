@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
-test('portal advertises only active Wedding and no inactive product links', () => {
+test('portal provides active links to Wedding and Cash', () => {
   assert.match(html, /<title>Mumix —/);
   assert.match(html, /href="https:\/\/wedding\.mumix\.biz\.id\//);
-  assert.match(html, /Mumix <em>Edu<\/em>/);
   assert.match(html, /Mumix <em>Cash<\/em>/);
-  assert.equal((html.match(/>Coming Soon</g) || []).length, 2);
-  assert.doesNotMatch(html, /href="https?:\/\/(edu|cash)\.mumix\.biz\.id/);
+  assert.doesNotMatch(html, /\bEdu\b|Coming Soon|Segera hadir/);
+  assert.match(html, /href="https:\/\/cash\.mumix\.biz\.id\/"[^>]*>Buka Cash /);
+  assert.match(html, /href="https:\/\/cash\.mumix\.biz\.id\/"[^>]*>Buka Mumix Cash /);
   assert.doesNotMatch(html, /Mumix Store/);
 });
 test('portal references local artwork', () => {
