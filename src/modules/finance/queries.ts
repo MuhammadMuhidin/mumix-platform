@@ -2,6 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { financeRead } from "./service";
 import { listInput, type FinanceView } from "./input";
 import type { Tx } from "@/shared/db";
+import { digest } from "@/modules/auth/secrets";
 
 export function localDate(instant: Date, timezone: string) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -52,7 +53,7 @@ export type ListRow = {
   actor?: string;
   request?: string;
 };
-function projection(view: FinanceView, t: string, today: string) {
+function projection(view: FinanceView, t: string, today: string, timezone: string) {
   const tenant = Prisma.sql`${t}::uuid`,
     asOf = Prisma.sql`${today}::date`;
   switch (view) {
@@ -97,7 +98,7 @@ function projection(view: FinanceView, t: string, today: string) {
         WHERE p.tenant_id=${tenant} GROUP BY p.id,m.id`;
     case "proofs":
       return Prisma.sql`SELECT f.id,m.name AS label,m.code||' · '||c.name||' '||to_char(i.period,'YYYY-MM') AS detail,
-        f.status,(f.created_at AT TIME ZONE 'UTC')::date::text AS day,i.amount::text AS amount,f.reason
+        f.status,(f.created_at AT TIME ZONE ${timezone})::date::text AS day,i.amount::text AS amount,f.reason
         FROM payment_proofs f JOIN invoices i ON (i.tenant_id,i.id)=(f.tenant_id,f.invoice_id)
         JOIN members m ON (m.tenant_id,m.id)=(i.tenant_id,i.member_id)
         JOIN contribution_types c ON (c.tenant_id,c.id)=(i.tenant_id,i.contribution_id)
@@ -112,7 +113,7 @@ export function listFinance(token: string | undefined, query: unknown) {
   const params = listInput.parse(query);
   return financeRead(token, async (tx, ctx) => {
     const { today, timezone } = await calendar(tx, ctx.tenantId);
-    const base = projection(params.view, ctx.tenantId, today);
+    const base = projection(params.view, ctx.tenantId, today, timezone);
     const order = params.sort === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
     const sortColumn = ["members", "categories", "contributions"].includes(
       params.view,
@@ -131,6 +132,7 @@ export function listFinance(token: string | undefined, query: unknown) {
       today,
       timezone,
       writable: ctx.state === "ACTIVE",
+      retryScope: digest("cash-attempt:" + ctx.tenantId),
     };
   });
 }

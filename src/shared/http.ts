@@ -5,6 +5,9 @@ import { Prisma } from "@/generated/prisma/client";
 import { CSRF, SESSION, sameSecret } from "@/modules/auth/secrets";
 import { config } from "./config";
 import { Fault, conflict, denied, missing } from "./errors";
+class CsrfMismatch extends Fault {
+  constructor() { super(403, "Verifikasi keamanan berubah. Coba kembali."); }
+}
 export type RequestContext = {
   token: string | undefined;
   requestId: string;
@@ -35,6 +38,7 @@ export function endpoint(fn: (ctx: RequestContext) => Promise<unknown>) {
         { error: f.message, requestId },
         { status: f.status },
       );
+      if (e instanceof CsrfMismatch) response.headers.set("X-Cash-CSRF", "retry");
     }
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("X-Request-Id", requestId);
@@ -75,11 +79,8 @@ export function mutation<S extends z.ZodType>(
 
 export function verifyOrigin(req: NextRequest) {
   const csrf = req.cookies.get(CSRF)?.value ?? "";
-  if (
-    req.headers.get("origin") !== config().APP_ORIGIN ||
-    !sameSecret(csrf, req.headers.get("x-csrf-token") ?? "")
-  )
-    throw denied();
+  if (req.headers.get("origin") !== config().APP_ORIGIN) throw denied();
+  if (!sameSecret(csrf, req.headers.get("x-csrf-token") ?? "")) throw new CsrfMismatch();
 }
 export async function boundedBody(req: NextRequest, maximum: number) {
   const reader = req.body?.getReader();

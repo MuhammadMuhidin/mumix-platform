@@ -25,8 +25,8 @@ export function monthEnd(month: string) {
 export function resolvePeriod(query: PeriodQuery, today: string): Period {
   const month = query.month || today.slice(0, 7);
   const from = query.from || month + "-01";
-  const to =
-    query.to || (month === today.slice(0, 7) ? today : monthEnd(month));
+  const requestedEnd = query.to || monthEnd(month);
+  const to = requestedEnd > today ? today : requestedEnd;
   if (
     from > to ||
     to > today ||

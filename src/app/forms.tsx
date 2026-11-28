@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { formatMoney } from "@/modules/finance/input";
 import { useRouter } from "next/navigation";
 import { PortalAvailability } from "./dashboard/availability";
-import { submitJson } from "./submit";
+import { submitJson, SubmitError } from "./submit";
+import { useFinanceScope, reserveAttempt, clearAttempt } from "./finance-attempt";
 export type Field = {
   name: string;
   label: string;
@@ -42,7 +43,9 @@ export function ActionForm({
   logout,
   idempotent,
 }: Props) {
-  const attempt = useRef<{ body: string; key: string } | null>(null);
+  const submitting = useRef(false);
+  const financeScope = useFinanceScope();
+  const [reauth, setReauth] = useState(false);
   const router = useRouter();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -79,7 +82,9 @@ export function ActionForm({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    if (busy || answer.current) return;
+    if (submitting.current || answer.current) return;
+    submitting.current = true;
+    try {
     const data = new FormData(form);
     let confirmation = confirmText;
     if (fixed.action === "PAY") {
@@ -113,6 +118,7 @@ export function ActionForm({
       if (!(await confirmAction(confirmation))) return;
     }
     setBusy(true);
+    setReauth(false);
     setError("");
     setResult("");
     try {
@@ -130,12 +136,8 @@ export function ActionForm({
                 ? value === "true"
                 : value;
       }
-      if (idempotent) {
-        const body = JSON.stringify(payload);
-        if (attempt.current?.body !== body)
-          attempt.current = { body, key: crypto.randomUUID() };
-        payload.key = attempt.current.key;
-      }
+      const attempt = idempotent ? await reserveAttempt(financeScope, path, payload) : null;
+      if (attempt) payload.key = attempt.key;
       const body = await submitJson(path, payload);
       if (login || logout) {
         window.location.assign(
@@ -144,7 +146,7 @@ export function ActionForm({
         return;
       }
       if (idempotent) {
-        attempt.current = null;
+        if (attempt) clearAttempt(attempt);
         form.reset();
       }
       window.dispatchEvent(new Event("cash:toast"));
@@ -165,8 +167,12 @@ export function ActionForm({
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Permintaan gagal.");
+      if (err instanceof SubmitError && err.status === 401 && !login && !logout) setReauth(true);
     } finally {
       setBusy(false);
+    }
+    } finally {
+      submitting.current = false;
     }
   }
   return (
@@ -221,6 +227,7 @@ export function ActionForm({
         )}
         <button disabled={busy}>{busy ? "Memproses…" : label}</button>
         {error && <span role="alert">{error}</span>}
+        {reauth && <p><a href="/login" target="_blank" rel="noopener noreferrer">Masuk kembali di tab baru</a>. Setelah berhasil, kembali ke form ini dan kirim ulang tanpa mengubah isian.</p>}
         {result && (
           <output className={persistentResult ? undefined : "toast"}>
             {result}

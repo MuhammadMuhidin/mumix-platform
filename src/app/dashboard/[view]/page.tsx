@@ -6,6 +6,7 @@ import { listFinance, invoiceYear } from "@/modules/finance/queries";
 import { reconcilePayments } from "@/modules/finance/reconciliation";
 import { CashNav, titles } from "../navigation";
 import { ActionForm } from "@/app/forms";
+import { FinanceAttemptScope } from "@/app/finance-attempt";
 import { dashboard, portalSettings } from "@/modules/tenant/service";
 import { CreateCommand, RowActions, PayInvoices } from "../commands";
 
@@ -82,7 +83,7 @@ export default async function FinancePage(
   if (!validated.success) notFound();
   const query = validated.data,
     { view } = query;
-  const { rows, writable, today, hasNext } = await protectedPage((token) =>
+  const { rows, writable, today, hasNext, retryScope } = await protectedPage((token) =>
     listFinance(token, query),
   );
   const publication =
@@ -118,7 +119,7 @@ export default async function FinancePage(
     );
   }
   return (
-    <>
+    <FinanceAttemptScope scope={retryScope}>
       <CashNav current={view} />
       <div className="page-heading">
         <h1>{titles[view]}</h1>
@@ -241,6 +242,7 @@ export default async function FinancePage(
               r.detail !== r.status && (labels[r.detail] ?? r.detail),
               labels[r.status],
               r.day,
+              view === "ledger" && r.day > today && "Terjadwal · belum masuk saldo",
               r.inactive && "Nonaktif sejak " + r.inactive,
               r.reversed && "Sudah dibalik",
             ]
@@ -290,6 +292,6 @@ export default async function FinancePage(
         <span>Halaman {query.page}</span>
         {hasNext && <Link href={href(query.page + 1)}>Berikutnya</Link>}
       </nav>
-    </>
+    </FinanceAttemptScope>
   );
 }

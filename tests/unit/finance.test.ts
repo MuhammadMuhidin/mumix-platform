@@ -27,3 +27,9 @@ test("IDR eksak, tanggal kalender dan batas hari di zona kas", () => {
   assert.equal(localDate(instant, "Asia/Jakarta"), "2026-02-01");
   assert.equal(localDate(instant, "UTC"), "2026-01-31");
 });
+
+import { resolvePeriod } from "../../src/modules/report/period";
+test("periode laporan dipotong pada tanggal kas, sama dengan laporan publik", () => {
+  assert.deepEqual(resolvePeriod({ from: "2026-11-01", to: "2026-12-31" }, "2026-11-29"), { from: "2026-11-01", to: "2026-11-29" });
+  assert.throws(() => resolvePeriod({ month: "2026-12" }, "2026-11-29"));
+});
