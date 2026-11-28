@@ -258,7 +258,8 @@ model invoices {
 
   @@unique([tenant_id, id, member_id, amount])
   @@unique([tenant_id, id])
-  @@unique([tenant_id, member_id, contribution_id, period])
+  // The partial unique index one_live_invoice is managed by SQL migration.
+  @@index([tenant_id, member_id, contribution_id, period], map: "invoice_period_history")
   @@index([tenant_id, due_on, id], map: "invoices_by_due")
 }
 

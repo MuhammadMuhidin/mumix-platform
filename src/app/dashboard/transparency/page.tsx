@@ -82,6 +82,7 @@ export default async function Transparency() {
       </section>
       {profile && settings && (
         <VisibilityForm
+          key={profile.id + ":" + profile.status}
           profileId={profile.id}
           initial={settings.preview}
           settings={settings.settings}

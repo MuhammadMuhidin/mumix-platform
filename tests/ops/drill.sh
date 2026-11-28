@@ -76,7 +76,6 @@ dc run --rm -T --no-deps --entrypoint sh storage-init -ec '
 [[ $(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/health/ready") == 503 ]]
 dc run --rm -T storage-init
 health ready
-app=$(dc ps -q cash-frontend)
 app=$(dc ps -q frontend)
 make update
 make update

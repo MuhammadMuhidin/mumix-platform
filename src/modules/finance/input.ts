@@ -38,6 +38,7 @@ export const financeInput = z.discriminatedUnion("action", [
     date: businessDate,
   }),
   z.strictObject({ action: z.literal("VOID_INVOICE"), key, id }),
+  z.strictObject({ action: z.literal("REISSUE_INVOICE"), key, id, rateId: id }),
   z.strictObject({ action: z.literal("REJECT_PROOF"), key, id, note }),
   z.strictObject({
     action: z.literal("REVERSE_PAYMENT"),

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { customerTask, ownProfile } from "@/modules/auth/guards";
 import { tenantEvent } from "@/modules/audit/service";
 import { conflict, Fault, missing } from "@/shared/errors";
+import { digest } from "@/modules/auth/secrets";
 export const canonicalSlug = z
   .string()
   .min(3)
@@ -16,6 +17,11 @@ export const visibilityInput = z.strictObject({
   show_reports: z.boolean(),
   allow_proofs: z.boolean(),
 });
+type VisibilityField = keyof z.infer<typeof visibilityInput>;
+const visibilityFields = Object.keys(visibilityInput.shape) as VisibilityField[];
+function visibilityVersion(settings: Record<VisibilityField, boolean | null> & { status: string }) {
+  return digest(JSON.stringify([settings.status, ...visibilityFields.map((field) => settings[field])]));
+}
 export const portalInput = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("SAVE"),
@@ -26,6 +32,7 @@ export const portalInput = z.discriminatedUnion("action", [
   z.strictObject({
     action: z.literal("VISIBILITY"),
     profileId: z.uuid(),
+    expectedVisibility: z.string().regex(/^[a-f0-9]{64}$/),
     visibility: visibilityInput,
   }),
   z.strictObject({
@@ -101,13 +108,20 @@ export function changePortal(
     if (profile?.status === "ARCHIVED") throw conflict();
     if (input.action === "VISIBILITY") {
       if (!profile) throw missing();
+      if (input.expectedVisibility !== visibilityVersion(profile)) {
+        throw new Fault(409, "Visibilitas sudah berubah. Muat ulang pengaturan sebelum menyimpan.");
+      }
       await tx.profile.update({
         where: { tenant_id_id: { tenant_id: ctx.tenantId, id: profile.id } },
         data: input.visibility,
         select: { id: true },
       });
       await tenantEvent(tx, ctx, "PORTAL_VISIBILITY", profile.id, requestId);
-      return { id: profile.id, status: profile.status };
+      return {
+        id: profile.id,
+        status: profile.status,
+        visibilityVersion: visibilityVersion({ ...input.visibility, status: profile.status }),
+      };
     }
     const current = await tx.slug.findFirst({
       where: { tenant_id: ctx.tenantId, retired: false },
@@ -178,6 +192,6 @@ export function portalSettings(token: string | undefined) {
         allow_proofs: true,
       },
     });
-    return profile;
+    return profile && { ...profile, visibilityVersion: visibilityVersion(profile) };
   });
 }

@@ -32,3 +32,5 @@ Use locked dependencies and isolated ephemeral services; never production creden
 
 - Form mutasi memiliki fallback POST agar input privat tidak masuk query URL bila JavaScript belum aktif; endpoint tetap wajib JSON/CSRF. Drill menguji permission storage dicabut saat MinIO hidup (503), lalu dikembalikan (200).
 - Navigasi sesi aktif: beranda menampilkan Dashboard sesuai role, `/login` redirect server-side; refresh/tab baru, logout, reset/revoke, cookie palsu, idle 30 menit dan expiry absolut 12 jam tidak membuka akses yang tidak sah.
+
+- Uji penolakan penyimpanan dari tab visibilitas yang kedaluwarsa dan pastikan data yang disembunyikan tetap privat. Uji tanggal pertama nonaktif, jadwal bergabung kembali, pembatalan undangan, reversal tagihan di luar masa keanggotaan, serta penerbitan ulang dengan tarif terbaru dan dua permintaan bersamaan. Verifikasi migrasi pada data lama untuk memastikan tagihan lunas dan alokasinya tetap tercatat.

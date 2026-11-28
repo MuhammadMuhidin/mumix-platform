@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { foundation, operator, label, uid } from "../fixtures";
-import { changePortal } from "@/modules/tenant/service";
+import { changePortal, portalSettings } from "@/modules/tenant/service";
+import { login } from "@/modules/auth/service";
 import { publicPortal, previewPortal } from "@/modules/transparency/service";
 import { changeFinance } from "@/modules/finance/service";
 import { cashSummary } from "@/modules/finance/queries";
@@ -139,7 +140,7 @@ test("preview dan laporan publik membatasi field, tenant, visibilitas dan masa a
   await assert.rejects(
     changePortal(
       b.token,
-      { action: "VISIBILITY", profileId: profile.id, visibility: all },
+      { action: "VISIBILITY", profileId: profile.id, expectedVisibility: "0".repeat(64), visibility: all },
       uid(),
     ),
     { status: 404 },
@@ -165,7 +166,7 @@ test("preview dan laporan publik membatasi field, tenant, visibilitas dan masa a
   await assert.rejects(publicPortal(slug, label(), {}), { status: 404 });
   await changePortal(
     a.token,
-    { action: "VISIBILITY", profileId: profile.id, visibility: all },
+    { action: "VISIBILITY", profileId: profile.id, expectedVisibility: (await portalSettings(a.token))!.visibilityVersion, visibility: all },
     uid(),
   );
 
@@ -196,24 +197,27 @@ test("preview dan laporan publik membatasi field, tenant, visibilitas dan masa a
   ])
     await assert.rejects(read(), /permission denied/);
 
-  await changePortal(
-    a.token,
-    {
-      action: "VISIBILITY",
-      profileId: profile.id,
-      visibility: {
-        ...all,
-        show_balance: false,
-        show_reports: false,
-        allow_proofs: false,
-      },
-    },
-    uid(),
-  );
+  const second = (await login(a.email, a.password, label())).token;
+  const stale = (await portalSettings(second))!.visibilityVersion;
+  const restricted = { ...all, show_balance: false, show_reports: false, allow_proofs: false };
+  await changePortal(a.token, {
+    action: "VISIBILITY", profileId: profile.id, expectedVisibility: stale, visibility: restricted,
+  }, uid());
   const stripped = await publicPortal(slug, label());
   assert.equal(stripped.data?.balance, undefined);
   assert.equal(stripped.proof, undefined);
   await assert.rejects(publicPortal(slug, label(), {}), { status: 404 });
+  await assert.rejects(changePortal(second, {
+    action: "VISIBILITY", profileId: profile.id, expectedVisibility: stale,
+    visibility: { ...all, show_movements: false },
+  }, uid()), { status: 409 });
+  assert.equal((await publicPortal(slug, label())).data?.balance, undefined);
+  await changePortal(second, {
+    action: "VISIBILITY", profileId: profile.id,
+    expectedVisibility: (await portalSettings(second))!.visibilityVersion,
+    visibility: { ...restricted, show_movements: false },
+  }, uid());
+  assert.equal((await publicPortal(slug, label())).data?.balance, undefined);
 
   const pool = operator();
   try {

@@ -16,7 +16,7 @@ Logical model, bukan migration SQL final. Codex wajib menerjemahkan ke Prisma + 
 | ledger_entries | tenant, direction, amount, effective_date, posted_at, category, public description optional, private note, actor, source link, reversal_of |
 | contribution_types | tenant, recurrence ONCE/MONTHLY, config |
 | contribution_rates | tenant, contribution type, amount, valid-from, nonoverlap |
-| invoices | tenant/member/contribution/period_key unique, amount snapshot, due_date, void event |
+| invoices | satu tagihan non-void per tenant/member/contribution/period, snapshot nominal, tanggal jatuh tempo, riwayat void |
 | payments | tenant/member, amount, received_date, posted_at, method, reference, reversal state derived |
 | payment_allocations | tenant/payment/invoice, amount, unique payment+invoice; only one effective settlement per invoice |
 | payment_proofs | tenant, scoped member/invoice or invoice set, status PENDING/APPROVED/REJECTED, reviewer, payment link |

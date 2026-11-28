@@ -48,7 +48,13 @@ export type ListRow = {
   original?: string;
   kind?: string;
   inactive?: string;
+  nextJoin?: string;
+  canRejoin?: boolean;
+  nextMembershipDate?: string;
+  scheduledMembership?: boolean;
   memberId?: string;
+  reissueRate?: string;
+  reissueAmount?: string;
   invitation?: boolean;
   reason?: string;
   actor?: string;
@@ -67,11 +73,20 @@ function projection(view: FinanceView, t: string, today: string, timezone: strin
       FROM ledger_entries e LEFT JOIN categories c ON c.tenant_id=e.tenant_id AND c.id=e.category_id WHERE e.tenant_id=${tenant}`;
     case "members":
       return Prisma.sql`SELECT m.id,m.name AS label,m.code AS detail,m.code,
-      CASE WHEN EXISTS(SELECT FROM memberships h WHERE h.tenant_id=m.tenant_id AND h.member_id=m.id AND h.joined_on<=${asOf}
-        AND (h.inactive_on IS NULL OR h.inactive_on>${asOf})) THEN 'ACTIVE' WHEN l.joined_on>${asOf} AND NOT EXISTS
-        (SELECT FROM memberships h WHERE h.tenant_id=m.tenant_id AND h.member_id=m.id AND h.joined_on<=${asOf}) THEN 'UPCOMING' ELSE 'INACTIVE' END AS status,
-      l.joined_on::text AS day,l.inactive_on::text AS inactive FROM members m
-      JOIN LATERAL (SELECT joined_on,inactive_on FROM memberships WHERE tenant_id=m.tenant_id AND member_id=m.id ORDER BY joined_on DESC LIMIT 1) l ON true
+      CASE WHEN current.joined_on IS NULL THEN 'UPCOMING'
+        WHEN current.inactive_on IS NULL OR current.inactive_on>${asOf} THEN 'ACTIVE' ELSE 'INACTIVE' END AS status,
+      coalesce(current.joined_on,next.joined_on)::text AS day,
+      (CASE WHEN current.joined_on IS NULL THEN next.inactive_on ELSE current.inactive_on END)::text AS inactive,
+      next.joined_on::text AS "nextJoin", last.inactive_on IS NOT NULL AS "canRejoin",
+      greatest(${asOf},coalesce(last.inactive_on,last.joined_on+1))::text AS "nextMembershipDate",
+      (CASE WHEN last.inactive_on IS NOT NULL THEN last.inactive_on>${asOf} ELSE last.joined_on>${asOf} END) AS "scheduledMembership"
+      FROM members m
+      JOIN LATERAL (SELECT joined_on,inactive_on FROM memberships WHERE (tenant_id,member_id)=(m.tenant_id,m.id)
+        ORDER BY joined_on DESC LIMIT 1) last ON true
+      LEFT JOIN LATERAL (SELECT joined_on,inactive_on FROM memberships WHERE (tenant_id,member_id)=(m.tenant_id,m.id)
+        AND joined_on<=${asOf} ORDER BY joined_on DESC LIMIT 1) current ON true
+      LEFT JOIN LATERAL (SELECT joined_on,inactive_on FROM memberships WHERE (tenant_id,member_id)=(m.tenant_id,m.id)
+        AND joined_on>${asOf} ORDER BY joined_on LIMIT 1) next ON true
       WHERE m.tenant_id=${tenant}`;
     case "categories":
       return Prisma.sql`SELECT id,name AS label, direction AS detail,CASE WHEN archived THEN 'ARCHIVED' ELSE direction END AS status,
@@ -85,9 +100,20 @@ function projection(view: FinanceView, t: string, today: string, timezone: strin
     case "invoices":
       return Prisma.sql`SELECT i.id,m.name AS label,m.code||' · '||c.name AS detail,
       m.code,m.id AS "memberId",EXISTS(SELECT FROM proof_tokens k WHERE k.tenant_id=i.tenant_id AND k.invoice_id=i.id AND k.revoked_at IS NULL AND k.expires_at>clock_timestamp()) AS invitation,
-      CASE WHEN i.voided_at IS NOT NULL THEN 'VOID' WHEN i.paid_by IS NOT NULL THEN 'PAID' WHEN i.due_on<${asOf} THEN 'OVERDUE' ELSE 'UNPAID' END AS status,i.due_on::text AS day,i.amount::text AS amount
+      CASE WHEN i.voided_at IS NOT NULL THEN 'VOID' WHEN i.paid_by IS NOT NULL THEN 'PAID' WHEN i.due_on<${asOf} THEN 'OVERDUE' ELSE 'UNPAID' END AS status,i.due_on::text AS day,i.amount::text AS amount,
+      replacement.id AS "reissueRate",replacement.amount::text AS "reissueAmount"
       FROM invoices i JOIN members m ON m.tenant_id=i.tenant_id AND m.id=i.member_id
-      JOIN contribution_types c ON c.tenant_id=i.tenant_id AND c.id=i.contribution_id WHERE i.tenant_id=${tenant}`;
+      JOIN contribution_types c ON c.tenant_id=i.tenant_id AND c.id=i.contribution_id
+      LEFT JOIN LATERAL (SELECT r.id,r.amount FROM contribution_rates r
+        WHERE (r.tenant_id,r.contribution_id)=(i.tenant_id,i.contribution_id) AND r.valid_from<=i.due_on
+          AND i.voided_at IS NOT NULL
+          AND EXISTS (SELECT FROM memberships h WHERE (h.tenant_id,h.member_id)=(i.tenant_id,i.member_id)
+            AND h.joined_on<=i.due_on AND (h.inactive_on IS NULL OR h.inactive_on>i.due_on))
+          AND NOT EXISTS (SELECT FROM invoices newer
+            WHERE (newer.tenant_id,newer.member_id,newer.contribution_id,newer.period)=(i.tenant_id,i.member_id,i.contribution_id,i.period)
+              AND (newer.voided_at IS NULL OR (newer.voided_at,newer.id)>(i.voided_at,i.id)))
+        ORDER BY r.valid_from DESC LIMIT 1) replacement ON true
+      WHERE i.tenant_id=${tenant}`;
     case "payments":
       return Prisma.sql`SELECT p.id,m.name AS label,m.code||' · '||string_agg(c.name||' '||to_char(i.period,'YYYY-MM'),', ' ORDER BY i.period,i.id) AS detail,
         p.method AS status,p.received_on::text AS day,p.amount::text AS amount,

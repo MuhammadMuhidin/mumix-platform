@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import type { FinanceView } from "@/modules/finance/input";
 import { submitJson } from "@/app/submit";
 
@@ -8,6 +9,7 @@ export function FinanceFilter({ view, q, filter, sort, period, limit, options, s
   options: { value: string; label: string }[]; showPeriod: boolean;
 }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const router = useRouter();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -17,8 +19,13 @@ export function FinanceFilter({ view, q, filter, sort, period, limit, options, s
     try {
       await submitJson("/api/customer/search", { view, q: String(data.get("q") ?? "") });
       const params = new URLSearchParams({ filter: String(data.get("filter") ?? ""), sort: String(data.get("sort") ?? "desc"), period: String(data.get("period") ?? ""), limit: String(limit) });
-      window.location.assign("/dashboard/" + view + "?" + params);
-    } catch (e) { setError(e instanceof Error ? e.message : "Pencarian gagal."); setBusy(false); }
+      router.push("/dashboard/" + view + "?" + params);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Pencarian gagal.");
+    } finally {
+      setBusy(false);
+    }
   }
   return <form method="post" action="/api/customer/search" className="cash-filter" onSubmit={submit} aria-label="Filter hasil" aria-busy={busy}>
     <label>Cari<input name="q" defaultValue={q} maxLength={100} /></label>

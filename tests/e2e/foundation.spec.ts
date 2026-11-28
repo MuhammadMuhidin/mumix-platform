@@ -270,13 +270,24 @@ test("CSRF mismatch ditandai hanya untuk origin sah, logout sesi invalid menghap
   const logout = await page.request.post("/api/auth/logout", { data: {}, headers: { Origin: origin, "X-CSRF-Token": csrf.token } });
   expect(logout.status()).toBe(200);
   expect((await page.context().cookies()).some((cookie) => cookie.name === "__Host-cash-session" || cookie.name === "__Host-cash-csrf")).toBe(false);
+});
+
 test("cookie sesi palsu, kedaluwarsa absolut dan idle tetap ditolak pada halaman publik", async ({ page }) => {
   const admin = await syntheticAdmin();
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Masuk", exact: true })).toBeVisible();
   const context = page.context();
   const origin = process.env.APP_ORIGIN!;
-  await context.addCookies([{ name: SESSION, value: "a".repeat(64), url: origin, httpOnly: true, secure: true, sameSite: "Strict" }]);
+  await context.addCookies([{
+    name: SESSION,
+    value: "a".repeat(64),
+    domain: new URL(origin).hostname,
+    path: "/",
+    httpOnly: true,
+    secure: true,
+    sameSite: "Strict",
+  }]);
+  expect((await context.cookies(origin)).some((cookie) => cookie.name === SESSION && cookie.secure)).toBe(true);
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
   const pool = operator();

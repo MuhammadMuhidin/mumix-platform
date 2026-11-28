@@ -12,7 +12,7 @@ Foundation docs PR is not the implementation. Use this checklist as release gate
 | AC-06 | Generic member lifecycle and configurable iuran, tagihan based on schedule, rate snapshot; unpaid period without payments visible |
 | AC-07 | Manual and multi-period full payments, allocation totals correct, received date distinct from period, atomic ledger+audit |
 | AC-08 | Proof submit token and private scanned storage, pending/approve/reject, concurrency/idempotency; reject no ledger |
-| AC-09 | Payment reversal reopens invoices and offsets ledger once; duplicate/retry/failure no financial corruption |
+| AC-09 | Payment reversal reopens eligible invoices and offsets ledger once; duplicate/retry/failure no financial corruption |
 | AC-10 | Public DTO restrictive default, no PII/private files/audit, preview matches public, expiry/suspension hides portal |
 | AC-11 | Dashboard/report totals consistent, PDF + CSV filtered authorized export, formula injection prevention |
 | AC-12 | Append-only audit, admin metadata audit separated; sensitive logs redacted |

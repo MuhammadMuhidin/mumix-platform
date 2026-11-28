@@ -61,6 +61,7 @@ const eventNames: Record<string, string> = {
   PORTAL_PUBLISH: "Portal dipublikasikan",
   PORTAL_ARCHIVE: "Portal diarsipkan",
   PORTAL_VISIBILITY: "Visibilitas portal diubah",
+  INVOICE_MEMBERSHIP_CORRECTION: "Tagihan di luar masa keanggotaan dibatalkan saat migrasi",
   PORTAL_ENTRY_SHARED: "Transaksi dipilih untuk portal",
   PORTAL_ENTRY_HIDDEN: "Transaksi disembunyikan dari portal",
 };
@@ -219,7 +220,8 @@ export default async function FinancePage(
               labels[r.status],
               r.day,
               view === "ledger" && r.day > today && "Terjadwal · belum masuk saldo",
-              r.inactive && "Nonaktif sejak " + r.inactive,
+              r.inactive && (r.inactive > today ? "Dijadwalkan nonaktif pada " : "Nonaktif sejak ") + r.inactive,
+              r.nextJoin && r.nextJoin !== r.day && "Dijadwalkan bergabung pada " + r.nextJoin,
               r.reversed && "Sudah dibalik",
             ]
               .filter(Boolean)
@@ -228,7 +230,7 @@ export default async function FinancePage(
           {view === "activity" && (
             <details>
               <summary>Rincian audit</summary>
-              <p>Aktor · {r.actor ?? "Pengunjung"}</p>
+              <p>Aktor · {r.actor ?? (r.label === "INVOICE_MEMBERSHIP_CORRECTION" ? "Sistem" : "Pengunjung")}</p>
               <p>ID permintaan · {r.request}</p>
             </details>
           )}

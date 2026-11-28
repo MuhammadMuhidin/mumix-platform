@@ -10,6 +10,47 @@ const sizes = [
   { name: "desktop", width: 1440, height: 900 },
 ];
 
+test("tab lama meminta muat ulang setelah visibilitas diubah", async ({ page, request }) => {
+  await openCustomer(request, page.request);
+  const slug = "kas-vis-" + label();
+  const profile = await post(page.request, "/api/customer/portal", {
+    action: "SAVE", name: "Kas uji visibilitas", slug,
+  });
+  await post(page.request, "/api/customer/portal", { action: "PUBLISH", profileId: profile.id });
+
+  await page.goto("/dashboard/transparency");
+  const balanceBox = page.getByRole("checkbox", { name: "Saldo kas", exact: true });
+  const save = page.getByRole("button", { name: "Simpan visibilitas" });
+  await balanceBox.check();
+  await save.click();
+  await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
+  const publicBalance = async () => (await (await request.get("/api/public/" + slug)).json()).data?.balance;
+  expect(await publicBalance()).toBe("0");
+
+  const stale = await page.context().newPage();
+  try {
+    await stale.goto("/dashboard/transparency");
+    await expect(stale.getByRole("checkbox", { name: "Saldo kas", exact: true })).toBeChecked();
+    await balanceBox.uncheck();
+    await save.click();
+    await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
+    await stale.getByRole("checkbox", { name: "Laporan publik", exact: true }).check();
+    await stale.getByRole("button", { name: "Simpan visibilitas" }).click();
+    await expect(stale.getByRole("alert").filter({ hasText: "Visibilitas sudah berubah" })).toBeVisible();
+    expect(await publicBalance()).toBeUndefined();
+    await stale.getByRole("button", { name: "Muat ulang pengaturan" }).click();
+    const reloadedBalance = stale.getByRole("checkbox", { name: "Saldo kas", exact: true });
+    await expect(reloadedBalance).toBeEnabled();
+    await expect(reloadedBalance).not.toBeChecked();
+    await stale.getByRole("checkbox", { name: "Laporan publik", exact: true }).check();
+    await stale.getByRole("button", { name: "Simpan visibilitas" }).click();
+    await expect(stale.getByText("Visibilitas tersimpan.")).toBeVisible();
+    expect(await publicBalance()).toBeUndefined();
+  } finally {
+    await stale.close();
+  }
+});
+
 async function capture(page: Page, name: string, heading?: string) {
   if (heading)
     await expect(
