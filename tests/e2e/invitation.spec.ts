@@ -52,12 +52,48 @@ test('cart shows consistent success toast after removal, including the last item
 });
 
 
+// Check the actual geometry, not merely presence: global navigation flex rules
+// previously wrapped the identity and placed the email beside the role.
+async function expectCompactAccountMenu(page: Page) {
+  const menu = page.getByRole('group', { name: 'Menu akun' });
+  await expect(menu).toHaveCSS('display', 'block');
+  await expect(menu.locator('.mumix-account-summary')).toHaveCSS('display', 'grid');
+  await expect(menu.locator('.mumix-account-summary-text')).toHaveCSS('display', 'grid');
+  await expect.poll(() => page.evaluate(() => {
+    const bounds = (selector: string) => {
+      const element = document.querySelector(selector);
+      if (!element) throw new Error('Missing account element: ' + selector);
+      return element.getBoundingClientRect();
+    };
+    const trigger = bounds('.mumix-account-avatar');
+    const panel = bounds('.mumix-account-popover');
+    const avatar = bounds('.mumix-account-summary-avatar');
+    const role = bounds('.mumix-account-summary-text strong');
+    const email = bounds('.mumix-account-email');
+    const divider = bounds('.mumix-account-divider');
+    const logout = bounds('.mumix-account-logout');
+    return {
+      anchored: Math.abs(trigger.right - panel.right) <= 2 && panel.top >= trigger.bottom && panel.top - trigger.bottom <= 12,
+      inViewport: panel.left >= 0 && panel.right <= window.innerWidth + 1,
+      compact: panel.width <= 260 && panel.height <= 180,
+      identityRow: avatar.right <= role.left && Math.abs(role.left - email.left) <= 1 && email.top >= role.bottom - 1,
+      divider: divider.height >= 1 && divider.width > 0 && divider.top >= email.bottom && logout.top >= divider.bottom,
+      touchTarget: logout.height >= 44 && trigger.height >= 44,
+      noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+    };
+  })).toEqual({
+    anchored: true, inViewport: true, compact: true, identityRow: true,
+    divider: true, touchTarget: true, noHorizontalOverflow: true,
+  });
+}
+
 test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja', async ({ page }) => {
   const email = process.env.E2E_ADMIN_EMAIL;
   const password = process.env.E2E_ADMIN_PASSWORD;
   if (!email || !password) throw new Error('Kredensial admin E2E wajib disediakan.');
 
-  for (const width of [390, 1280]) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [320, 390, 430, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await login(page, '/admin/login', email, password);
     const avatar = page.getByRole('button', { name: 'Buka menu akun' });
@@ -72,6 +108,7 @@ test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja',
     await expect(menu.getByText('Administrator', { exact: true })).toBeVisible();
     await expect(menu.getByText(email, { exact: true })).toBeVisible();
     await expect(menu.getByRole('button', { name: 'Keluar' })).toBeVisible();
+    await expectCompactAccountMenu(page);
     const rect = await menu.boundingBox();
     expect(rect).not.toBeNull();
     expect(rect?.x ?? -1).toBeGreaterThanOrEqual(0);
@@ -674,15 +711,24 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest).toHaveURL(/\/admin\/login$/);
     await login(customer, '/dashboard/login', email, password);
     await expect(customer.locator('.mumix-dashboard-reveal')).toBeVisible();
+    const accountViewport = customer.viewportSize();
+    await customer.emulateMedia({ reducedMotion: 'reduce' });
     const customerAvatar = customer.getByRole('button', { name: 'Buka menu akun' });
-    await expect(customerAvatar).toBeVisible();
-    await customerAvatar.click();
     const customerMenu = customer.getByRole('group', { name: 'Menu akun' });
-    await expect(customerMenu.getByText('Pelanggan', { exact: true })).toBeVisible();
-    await expect(customerMenu.getByText(email, { exact: true })).toBeVisible();
-    await expect(customerMenu.getByRole('button', { name: 'Keluar' })).toBeVisible();
-    await customer.keyboard.press('Escape');
-    await expect(customerMenu).toHaveCount(0);
+    for (const width of [320, 390, 430, 1280]) {
+      await customer.setViewportSize({ width, height: 844 });
+      await expect(customerAvatar).toBeVisible();
+      await customerAvatar.click();
+      await expect(customerMenu.getByText('Pelanggan', { exact: true })).toBeVisible();
+      await expect(customerMenu.getByText(email, { exact: true })).toBeVisible();
+      await expect(customerMenu.getByRole('button', { name: 'Keluar' })).toBeVisible();
+      await expectCompactAccountMenu(customer);
+      await customer.keyboard.press('Escape');
+      await expect(customerMenu).toHaveCount(0);
+      await expect(customerAvatar).toBeFocused();
+    }
+    if (accountViewport) await customer.setViewportSize(accountViewport);
+    await customer.emulateMedia({ reducedMotion: null });
     await expect(customer.getByRole('link', { name: 'Buka Undangan' })).toHaveCount(2);
     const assigned = customer.getByRole('listitem').filter({ hasText: 'Botanical' });
     await assigned.getByRole('link', { name: 'Buka Undangan' }).click();
