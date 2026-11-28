@@ -1,0 +1,313 @@
+"""Operasi pada satu project Compose. Jalankan dari root checkout rilis."""
+import datetime
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import uuid
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def run(args, **kwargs):
+    return subprocess.run(args, check=True, **kwargs)
+
+
+def output(args, **kwargs):
+    return run(args, stdout=subprocess.PIPE, text=True, **kwargs).stdout.strip()
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def config(path):
+    require(path.is_file() and path.stat().st_mode & 0o077 == 0, "stack.env wajib privat (0600).")
+    settings = {}
+    for line in path.read_text().splitlines():
+        if not line or line.startswith("#"):
+            continue
+        name, sep, value = line.partition("=")
+        require(sep and re.fullmatch("[A-Z][A-Z0-9_]*", name) and name not in settings
+                and re.fullmatch(r"[A-Za-z0-9@:/._+-]*", value), "Format stack.env tidak valid.")
+        settings[name] = value
+    allowed = {
+        "APP_PORT", "APP_ORIGIN", "STORAGE_BUCKET", "MINIO_ROOT_USER", "STORAGE_ACCESS_KEY",
+        "WHATSAPP_NUMBER", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
+        "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD",
+        "MINIO_ROOT_PASSWORD", "STORAGE_SECRET_KEY", "RATE_KEY",
+    } | {s + "_" + suffix for s in ("APP", "DB", "STORAGE", "SCANNER") for suffix in ("MEMORY", "CPUS")}
+    require(settings.keys() <= allowed, "Ada nama konfigurasi yang tidak dikenal.")
+    passwords = [settings.get(k, "") for k in ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD",
+                 "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD", "MINIO_ROOT_PASSWORD",
+                 "STORAGE_SECRET_KEY", "RATE_KEY")]
+    require(all(re.fullmatch("[a-f0-9]{64}", v) for v in passwords)
+            and len(set(passwords)) == len(passwords), "Gunakan secret hex 32 byte unik per role.")
+    require(settings.get("MINIO_ROOT_USER") != settings.get("STORAGE_ACCESS_KEY") and
+            all(re.fullmatch("[A-Za-z0-9-]{8,32}", settings.get(k, "")) for k in
+                ("MINIO_ROOT_USER", "STORAGE_ACCESS_KEY")), "Identitas storage tidak valid.")
+    require(re.fullmatch("[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", settings.get("STORAGE_BUCKET", "")),
+            "Bucket tidak valid.")
+    require(re.fullmatch("[0-9]{1,5}", settings.get("APP_PORT", "")) and
+            1024 <= int(settings["APP_PORT"]) <= 65535, "Port tidak valid.")
+    for service in ("APP", "DB", "STORAGE", "SCANNER"):
+        require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", settings.get(service+"_CPUS", ""))
+                and float(settings[service+"_CPUS"]) > 0 and
+                re.fullmatch("[1-9][0-9]*[mMgG]", settings.get(service+"_MEMORY", "")),
+                "Isi anggaran CPU dan memori untuk " + service)
+    require(re.fullmatch(r"(?:[1-9][0-9]{7,14})?", settings.get("WHATSAPP_NUMBER", "")), "Nomor WA salah.")
+    return settings
+
+
+def dc(*args, **kwargs):
+    return run(compose + list(args), env=env, **kwargs)
+
+
+def sql(statement):
+    return dc("exec", "-T", "cash-postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
+              "-U", "postgres", "-d", "cash", "-c", statement, text=True,
+              stdout=subprocess.PIPE).stdout.strip()
+
+
+def history():
+    if not sql("SELECT to_regclass('public._prisma_migrations')"):
+        require(sql("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == "0",
+                "Schema lama tanpa histori Prisma memerlukan inspeksi.")
+        return []
+    require(sql("SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL") == "0",
+            "Ada migrasi gagal atau belum selesai.")
+    return sql("SELECT checksum||'  prisma/migrations/'||migration_name||'/migration.sql' "
+               "FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL "
+               "ORDER BY migration_name").splitlines()
+
+
+def approved():
+    files = sorted(Path("prisma/migrations").glob("*/migration.sql"))
+    lines = [digest(p) + "  " + str(p) for p in files]
+    require(lines and lines == Path("infra/migrations.sha256").read_text().splitlines(),
+            "SQL belum cocok dengan daftar migrasi yang direview.")
+    return lines
+
+
+def persist(record):
+    tmp = directory / "release.tmp"
+    tmp.write_text(json.dumps(record))
+    os.replace(tmp, directory / "release.json")
+
+
+def tag(revision):
+    require(re.fullmatch("[0-9a-f]{40}", revision), "Revisi rilis wajib SHA penuh.")
+    env.update(APP_IMAGE="mumix-cash-runtime:"+revision, OPERATOR_IMAGE="mumix-cash-operator:"+revision)
+
+
+def image_id(image, revision):
+    result = output(["docker", "image", "inspect", "--format",
+                     '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}', image])
+    ident, label = result.split()
+    require(label == revision, "Label image berbeda dari revisi.")
+    return ident
+
+
+def start_app():
+    dc("up", "-d", "--no-build", "--no-deps", "--wait", "--wait-timeout", "180", "cash-frontend")
+
+
+def databases():
+    dc("up", "-d", "--no-build", "--wait", "cash-postgres", "minio")
+
+
+def objects(mode, **kwargs):
+    dc("run", "--rm", "-T", "--no-deps", "-v", str(Path("infra/objects.sh").resolve())+":/objects.sh:ro",
+       "--entrypoint", "/bin/sh", "storage-init", "/objects.sh", mode, **kwargs)
+
+
+def financial():
+    # Owner-only aggregate fingerprints prevent tenant amounts from entering operational logs.
+    if not sql("SELECT to_regclass('public.ledger_entries')"):
+        return None
+    if sql("SELECT to_regclass('public.payment_integrity')"):
+        require(sql("SELECT count(*) FROM payment_integrity WHERE allocation_mismatch OR invoice_mismatch "
+                    "OR ledger_mismatch OR reversal_mismatch") == "0", "Rekonsiliasi pembayaran gagal.")
+    rows = sql("SELECT tenant_id,count(*),sum(CASE direction WHEN 'INCOME' THEN amount ELSE -amount END) "
+               "FROM ledger_entries GROUP BY tenant_id ORDER BY tenant_id")
+    return hashlib.sha256(rows.encode()).hexdigest()
+
+
+def sftp(command):
+    target = env.get("BACKUP_REMOTE", "")
+    match = re.fullmatch(r"([\w.-]+@[\w.-]+):(/[\w./-]+)", target)
+    require(match and ".." not in match[2].split("/"), "Isi BACKUP_REMOTE=user@host:/direktori.")
+    require(not match[1].startswith("-"), "Host backup tidak valid.")
+    ssh_options = ["-F", env["BACKUP_SSH_CONFIG"]] if env.get("BACKUP_SSH_CONFIG") else []
+    run(["sftp", *ssh_options, "-oBatchMode=yes", "-oStrictHostKeyChecking=yes", "-b", "-", match[1]],
+        input="cd "+match[2]+"\n"+command+"\n", text=True)
+
+
+def workspace():
+    path = Path(env.get("STAGING_DIR", ""))
+    require(path.is_absolute() and path.is_dir() and path.stat().st_mode & 0o077 == 0,
+            "STAGING_DIR harus direktori privat absolut pada media terenkripsi atau tmpfs.")
+    return str(path)
+
+
+def backup(resume=True):
+    fingerprint = env.get("BACKUP_RECIPIENT", "")
+    require(re.fullmatch("[A-Fa-f0-9]{40,64}", fingerprint), "Isi fingerprint GPG penerima.")
+    # Validate dependencies before scheduling downtime.
+    run(["gpg", "--batch", "--list-keys", fingerprint], stdout=subprocess.DEVNULL)
+    sftp("pwd")
+    with tempfile.TemporaryDirectory(dir=workspace()) as scratch:
+        path = Path(scratch)
+        running = dc("ps", "--status", "running", "-q", "cash-frontend", text=True,
+                     stdout=subprocess.PIPE).stdout.strip()
+        if running:
+            dc("stop", "-t", "45", "cash-frontend")
+        try:
+            with (path/"database.dump").open("wb") as stream:
+                dc("exec", "-T", "cash-postgres", "pg_dump", "-U", "postgres", "-Fc", "cash", stdout=stream)
+            with (path/"objects.tar").open("wb") as stream:
+                objects("dump", stdout=stream)
+            manifest = dict(schema=history(), ledger=financial(), bucket=env["STORAGE_BUCKET"],
+                            database=digest(path/"database.dump"), objects=digest(path/"objects.tar"))
+            (path/"manifest.json").write_text(json.dumps(manifest))
+        finally:
+            if running and resume:
+                dc("start", "cash-frontend")
+        name = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ-")+uuid.uuid4().hex+".gpg"
+        encrypted = path/name
+        with subprocess.Popen(["tar", "-C", scratch, "-cf", "-", "database.dump", "objects.tar", "manifest.json"],
+                              stdout=subprocess.PIPE) as tar:
+            run(["gpg", "--batch", "--trust-model", "always", "--recipient", fingerprint,
+                 "--output", str(encrypted), "--encrypt"], stdin=tar.stdout)
+            require(tar.wait() == 0, "Pengarsipan gagal.")
+        sftp(f'put "{encrypted}" {name}.part\nget {name}.part "{path}/verify"')
+        require(digest(encrypted) == digest(path/"verify"), "Checksum off-host berbeda.")
+        sftp("rename "+name+".part "+name)
+        print(json.dumps(dict(event="backup_verified", archive=name)), flush=True)
+        (directory/"last-backup.json").write_text(json.dumps(dict(archive=name)))
+        return name
+
+
+def restore():
+    require(project.startswith("mumix-cash-restore-"), "Restore memerlukan project mumix-cash-restore-* baru.")
+    name = os.environ.get("ARCHIVE", "")
+    require(re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{32}\.gpg", name), "Pilih ARCHIVE eksplisit.")
+    require(not output(["docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project="+project])
+            and not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+project])
+            and not any(subprocess.run(["docker", "volume", "inspect", project+"_"+suffix],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+                        for suffix in ("objects", "postgres", "signatures")), "Project tujuan sudah dipakai.")
+    with tempfile.TemporaryDirectory(dir=workspace()) as scratch:
+        path = Path(scratch)
+        sftp(f'get {name} "{path}/encrypted"')
+        run(["gpg", "--batch", "--output", str(path/"plain.tar"), "--decrypt", str(path/"encrypted")])
+        with tarfile.open(path/"plain.tar") as archive:
+            require(archive.getnames() == ["database.dump","objects.tar","manifest.json"], "Isi backup salah.")
+            for item in archive:
+                require(item.isfile(), "Tipe berkas salah.")
+                with (path/item.name).open("wb") as dest:
+                    shutil.copyfileobj(archive.extractfile(item), dest)
+        manifest = json.loads((path/"manifest.json").read_text())
+        require(digest(path/"database.dump") == manifest["database"] and
+                digest(path/"objects.tar") == manifest["objects"] and env["STORAGE_BUCKET"] == manifest["bucket"],
+                "Backup atau nama bucket tidak cocok.")
+        databases()
+        dc("run", "--rm", "-T", "storage-init")
+        with (path/"database.dump").open("rb") as stream:
+            dc("exec", "-T", "cash-postgres", "pg_restore", "--exit-on-error", "--single-transaction",
+               "-U", "postgres", "-d", "cash", stdin=stream)
+        with (path/"objects.tar").open("rb") as stream:
+            objects("restore", stdin=stream)
+        require(history() == manifest["schema"] and financial() == manifest["ledger"], "Rekonsiliasi restore gagal.")
+        print(json.dumps(dict(event="restore_verified", project=project, archive=name)))
+
+
+def deploy():
+    revision = output(["git", "rev-parse", "HEAD"])
+    tag(revision)
+    ident = image_id(env["APP_IMAGE"], revision)
+    image_id(env["OPERATOR_IMAGE"], revision)
+    expected = approved()
+    embedded = dc("run", "--rm", "-T", "--no-deps", "migrate", "cat", "infra/migrations.sha256",
+                  stdout=subprocess.PIPE, text=True).stdout.strip().splitlines()
+    require(embedded == expected, "Manifest operator tidak cocok.")
+    databases()
+    installed = history()
+    require(installed == expected[:len(installed)], "Histori schema berbeda. Hentikan deployment.")
+    dc("run", "--rm", "-T", "storage-init")
+    if installed != expected:
+        if installed:
+            backup(resume=False)
+        dc("stop", "-t", "45", "cash-frontend")
+        dc("run", "--rm", "-T", "--no-deps", "migrate")
+        require(history() == expected, "Histori setelah migrasi berbeda.")
+    dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
+    start_app()
+    release = dict(revision=revision, image=ident, schema=expected)
+    if record.get("current") != release:
+        persist(dict(current=release, previous=record.get("current")))
+    print(json.dumps(dict(event="release_ready", revision=revision)))
+
+
+def rollback():
+    last = record.get("current")
+    require(last, "Belum ada rilis sehat.")
+    cid = dc("ps", "-aq", "cash-frontend", stdout=subprocess.PIPE, text=True).stdout.strip()
+    live = output(["docker", "inspect", "-f", "{{.Image}}", cid]) if cid else None
+    target = record.get("previous") if live == last["image"] else last
+    require(target and history() == target["schema"], "Rollback ditolak. Schema berbeda atau target belum ada.")
+    tag(target["revision"])
+    require(image_id(env["APP_IMAGE"], target["revision"]) == target["image"], "Identitas image berubah.")
+    start_app()
+    if target != last:
+        persist(dict(current=target, previous=last))
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    project = os.environ.get("CASH_PROJECT", "mumix-cash-prod")
+    require(re.fullmatch(r"mumix-cash-(?:prod|(?:drill|restore)-[a-z0-9-]+)", project), "Nama project tidak valid.")
+    directory = Path(os.environ.get("CASH_STATE_ROOT", "/var/lib/mumix-cash")).resolve()/project
+    settings = config(directory/"stack.env")
+    expected_origin = "https://cash.mumix.biz.id" if project.endswith("-prod") else "http://localhost:"+settings["APP_PORT"]
+    require(settings.get("APP_ORIGIN") == expected_origin, "Origin tidak cocok dengan project.")
+    # Compose shell precedence must never substitute inherited DB credentials or volume names.
+    env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
+    env.update(settings, TRUST_PROXY_IP="yes")
+    compose = ["docker","compose","--env-file","/dev/null","-p",project,"-f","docker-compose.yml","-f","docker-compose.prod.yml"]
+    record_path = directory/"release.json"
+    action = sys.argv[1]
+    with (directory/"ops.lock").open("a") as lock:
+        if action not in ("status","logs"):
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                sys.exit("Operasi lain masih berjalan.")
+        record = json.loads(record_path.read_text()) if record_path.exists() else {}
+        tag(record.get("current", {}).get("revision") or output(["git","rev-parse","HEAD"]))
+        if action in ("deploy","update"):
+            deploy()
+        elif action == "rollback":
+            rollback()
+        elif action == "backup":
+            backup()
+        elif action == "restore":
+            restore()
+        elif action == "logs":
+            dc("logs","--tail","100","-f","cash-frontend")
+        elif action == "status":
+            dc("ps","--all")
+            dc("exec","-T","cash-frontend","node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1))")
+        else:
+            sys.exit("Operasi tidak dikenal.")

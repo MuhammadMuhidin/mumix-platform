@@ -40,6 +40,7 @@ export function endpoint(fn: (ctx: RequestContext) => Promise<unknown>) {
     response.headers.set("X-Request-Id", requestId);
     console.info(
       JSON.stringify({
+        event: req.nextUrl.pathname === "/api/auth/login" ? "login" : "request",
         requestId,
         status: response.status,
         method: req.method,

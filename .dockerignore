@@ -15,3 +15,5 @@
 !src/
 !src/**
 src/generated/
+!infra/operator/
+!infra/operator/package*.json
