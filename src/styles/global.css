@@ -56,7 +56,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 .featured-art { min-height: 19rem; position: relative; display: grid; place-items: center; isolation: isolate; overflow: hidden; background: radial-gradient(ellipse at 40% 20%, #e9d4bd, transparent 65%), linear-gradient(135deg, #c7d7c9, #e9e1d2); }
 .cash-card { margin-top: 1rem; border-color: #e4daca; background: #fffaf0; }
 .cash-art {
-  padding: .9rem .8rem 2rem;
+  grid-template-rows: minmax(min-content, 1fr) auto; gap: .65rem; padding: .9rem .8rem .65rem;
   background: radial-gradient(ellipse at 24% 0%, #edf1e6, transparent 70%), linear-gradient(135deg, #bacfc0, #e7d7ba);
 }
 .wedding-preview {
@@ -71,41 +71,40 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 .preview-mark { stroke: #36735c; }
 .cash-preview { width: min(100%, 20rem); filter: drop-shadow(0 8px 12px #123b3926); }
 .cash-row { fill: #e5efe6; stroke: none; }
-.cash-row-expense { fill: #f4eadd; }
+.cash-payment { fill: #f4eadd; }
 .cash-balance { fill: #075851; stroke: none; }
 .preview-svg .cash-balance-text { fill: white; }
-.cash-balance-before { opacity: 0; }
+.cash-before { opacity: 0; }
+.preview-confirmed { fill: #e5efe6; }
 @media (prefers-reduced-motion: no-preference) {
-  .featured-art { --preview-cycle: 4s; }
-  .preview-step { animation: preview-first var(--preview-cycle) ease-in-out infinite; }
-  .preview-result, .cash-expense { animation-name: preview-second; }
+  .featured-art { --preview-cycle: 10s; }
+  .preview-step { animation: preview-first var(--preview-cycle) ease-out infinite; }
+  .preview-middle { animation-name: preview-middle; }
+  .preview-result { animation-name: preview-result; }
   .preview-connector { animation: preview-flow 1s linear infinite; }
-  .cash-balance-before { animation: preview-balance-before var(--preview-cycle) linear infinite; }
-  .cash-balance-after { animation: preview-balance-after var(--preview-cycle) linear infinite; }
-  .wedding-preview .phone { animation: preview-float var(--preview-cycle) ease-in-out infinite; }
+  .cash-before { animation: cash-before var(--preview-cycle) linear infinite; }
+  .cash-after { animation: cash-after var(--preview-cycle) linear infinite; }
 }
 @keyframes preview-first {
-  0%, 100% { opacity: 0; transform: translateY(7px); }
-  13%, 88% { opacity: 1; transform: translateY(0); }
+  0% { opacity: 0; transform: translateY(5px); }
+  4%, 100% { opacity: 1; transform: translateY(0); }
 }
-@keyframes preview-second {
-  0%, 29%, 100% { opacity: 0; transform: translateY(7px); }
-  42%, 88% { opacity: 1; transform: translateY(0); }
+@keyframes preview-middle {
+  0%, 30% { opacity: 0; transform: translateY(5px); }
+  34%, 100% { opacity: 1; transform: translateY(0); }
 }
-@keyframes preview-balance-before {
-  0%, 47%, 100% { opacity: 1; }
-  52%, 92% { opacity: 0; }
+@keyframes preview-result {
+  0%, 68% { opacity: 0; transform: translateY(5px); }
+  72%, 100% { opacity: 1; transform: translateY(0); }
 }
-@keyframes preview-balance-after {
-  0%, 47%, 100% { opacity: 0; }
-  52%, 92% { opacity: 1; }
-}
+@keyframes cash-before { 0%, 68% { opacity: 1; } 72%, 100% { opacity: 0; } }
+@keyframes cash-after { 0%, 68% { opacity: 0; } 72%, 100% { opacity: 1; } }
 @keyframes preview-flow { to { stroke-dashoffset: -12; } }
-@keyframes preview-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
 
 .feature-floral { position: absolute; top: -2rem; left: -3rem; width: 55%; height: auto; opacity: .45; z-index: -1; }
 .phone { display: block; width: 100%; height: auto; max-height: 15rem; object-fit: contain; }
 .photo-caption { position: absolute; left: 1rem; right: 1rem; bottom: .85rem; display: flex; justify-content: space-between; font-size: .62rem; letter-spacing: .1em; color: #304e43; font-weight: 700; }
+.cash-art .photo-caption { position: static; width: 100%; }
 .feature-copy { align-self: center; padding: clamp(1.5rem, 3.2vw, 2.75rem); min-width: 0; }
 .feature-copy h3 { font-size: clamp(2.3rem, 3.6vw, 3.5rem); margin: .35rem 0 .65rem; }
 .feature-copy > p:not(.eyebrow) { font-size: .94rem; }
@@ -164,7 +163,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
   .product-icon { margin-bottom: .55rem; }
   .featured { grid-template-columns: 1fr; }
   .featured-art { min-height: 0; height: clamp(9.5rem, 44vw, 13rem); grid-template-rows: minmax(0, 1fr); }
-  .cash-art { height: clamp(10.5rem, 44vw, 13rem); }
+  .cash-art { height: auto; grid-template-rows: auto auto; }
   .wedding-preview { width: min(94%, 21rem); }
   .phone { max-height: 8.5rem; }
   .photo-caption { bottom: .55rem; left: .8rem; right: .8rem; font-size: .55rem; }
