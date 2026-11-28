@@ -5,7 +5,7 @@ import { digest, SESSION } from "../../src/modules/auth/secrets";
 
 async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard") {
   await page.getByRole("link", { name: "MUMIX CASH", exact: true }).click();
-  await expect(page).toHaveURL(/\\/$/);
+  await expect(page).toHaveURL(new URL("/", process.env.APP_ORIGIN!).href);
   const links = page.getByRole("link", { name: "Dashboard", exact: true });
   await expect(links).toHaveCount(2);
   for (const link of await links.all()) await expect(link).toHaveAttribute("href", destination);
