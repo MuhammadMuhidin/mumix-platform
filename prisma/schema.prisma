@@ -240,6 +240,7 @@ model finance_requests {
 }
 
 model invoices {
+  voided_at          DateTime?             @db.Timestamptz(6)
   paid_by            String?               @db.Uuid
   active_allocation  payment_allocations?  @relation("activeAllocation", fields: [tenant_id, paid_by, id], references: [tenant_id, payment_id, invoice_id], onDelete: NoAction, onUpdate: NoAction)
   allocations        payment_allocations[] @relation("invoiceHistory")

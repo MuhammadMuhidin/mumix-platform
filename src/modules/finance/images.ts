@@ -4,6 +4,7 @@ import {
   GetObjectCommand,
   PutObjectCommand,
   S3ServiceException,
+  type S3Client,
 } from "@aws-sdk/client-s3";
 import { config } from "@/shared/config";
 import { Fault, missing } from "@/shared/errors";
@@ -42,6 +43,23 @@ export async function scanImage(bytes: Buffer) {
     throw invalid();
   }
 }
+async function verifiedObject(
+  client: S3Client,
+  key: string,
+  expected: { bytes: number; digest: string },
+) {
+  const obj = await client.send(
+    new GetObjectCommand({
+      Bucket: config().STORAGE_BUCKET,
+      Key: key,
+    }),
+  );
+  if (!obj.Body || obj.ContentLength !== expected.bytes) throw missing();
+  const bytes = Buffer.from(await obj.Body.transformToByteArray());
+  if (fileDigest(bytes) !== expected.digest) throw missing();
+  return bytes;
+}
+
 export async function storeImage(key: string, bytes: Buffer) {
   const s3 = storageClient();
   try {
@@ -59,6 +77,11 @@ export async function storeImage(key: string, bytes: Buffer) {
       e instanceof S3ServiceException && e.$metadata.httpStatusCode === 412
     ))
       throw e;
+    // A prior write is replayable only if it contains the reserved evidence.
+    await verifiedObject(s3, key, {
+      bytes: bytes.length,
+      digest: fileDigest(bytes),
+    });
   } finally {
     s3.destroy();
   }
@@ -69,15 +92,7 @@ export async function downloadImage(
 ) {
   const client = storageClient();
   try {
-    const obj = await client.send(
-      new GetObjectCommand({
-        Bucket: config().STORAGE_BUCKET,
-        Key: key,
-      }),
-    );
-    if (!obj.Body || obj.ContentLength !== r.bytes) throw missing();
-    const bytes = Buffer.from(await obj.Body.transformToByteArray());
-    if (fileDigest(bytes) !== r.digest) throw missing();
+    const bytes = await verifiedObject(client, key, r);
     await scan(bytes);
     // Downloads expose a metadata-free raster. Original evidence stays private.
     const safe = await sharp(bytes, {

@@ -54,7 +54,13 @@ dc() { docker compose -p "$CASH_PROJECT" --env-file "$CASH_STATE_ROOT/$CASH_PROJ
 db() { dc exec -T cash-postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d cash "$@"; }
 verify_amount() { [[ $(db -c 'SELECT sum(amount) FROM ledger_entries') == 9007199254740993 ]]; }
 health() { curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "http://127.0.0.1:$port/api/health/$1"; }
-make deploy
+# Simulate a private operator checkout on the first initialization.
+(
+  original_mode=$(stat -c %a infra/init-db.sh)
+  trap 'chmod "$original_mode" infra/init-db.sh' EXIT
+  chmod 0700 infra/init-db.sh
+  make deploy
+)
 make status
 health live
 health ready
@@ -65,6 +71,14 @@ make update
 for service in minio cash-postgres; do
   [[ $(docker inspect -f '{{len .HostConfig.PortBindings}}' "$(dc ps -q "$service")") == 0 ]]
 done
+[[ $(db -c 'SHOW log_error_verbosity') == terse ]]
+[[ $(db -c 'SHOW log_min_error_statement') == panic ]]
+[[ $(db -c 'SHOW log_parameter_max_length_on_error') == 0 ]]
+# Exercise a schema mismatch on the empty disposable cluster, keeping fixture data out of it.
+db -c 'ALTER TABLE invoices RENAME COLUMN voided_at TO drill_voided_at'
+[[ $(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/api/health/ready") == 503 ]]
+db -c 'ALTER TABLE invoices RENAME COLUMN drill_voided_at TO voided_at'
+health ready
 db < tests/ops/seed.sql
 dc run --rm -T --no-deps --entrypoint sh storage-init -ec '
   export NO_PROXY=minio no_proxy=minio

@@ -83,7 +83,7 @@ function projection(view: FinanceView, t: string, today: string) {
     case "invoices":
       return Prisma.sql`SELECT i.id,m.name AS label,m.code||' · '||c.name AS detail,
       m.code,m.id AS "memberId",EXISTS(SELECT FROM proof_tokens k WHERE k.tenant_id=i.tenant_id AND k.invoice_id=i.id AND k.revoked_at IS NULL AND k.expires_at>clock_timestamp()) AS invitation,
-      CASE WHEN i.paid_by IS NOT NULL THEN 'PAID' WHEN i.due_on<${asOf} THEN 'OVERDUE' ELSE 'UNPAID' END AS status,i.due_on::text AS day,i.amount::text AS amount
+      CASE WHEN i.voided_at IS NOT NULL THEN 'VOID' WHEN i.paid_by IS NOT NULL THEN 'PAID' WHEN i.due_on<${asOf} THEN 'OVERDUE' ELSE 'UNPAID' END AS status,i.due_on::text AS day,i.amount::text AS amount
       FROM invoices i JOIN members m ON m.tenant_id=i.tenant_id AND m.id=i.member_id
       JOIN contribution_types c ON c.tenant_id=i.tenant_id AND c.id=i.contribution_id WHERE i.tenant_id=${tenant}`;
     case "payments":
@@ -147,7 +147,7 @@ export function invoiceYear(token: string | undefined, month?: string) {
       SELECT to_char(m.period,'YYYY-MM') AS period,count(i.id)::int AS count,
         coalesce(sum(i.amount),0)::text AS amount,
         coalesce(sum(i.amount) FILTER (WHERE i.paid_by IS NULL AND i.due_on<${today}::date),0)::text AS overdue
-      FROM months m LEFT JOIN invoices i ON i.tenant_id=${ctx.tenantId}::uuid AND i.period=m.period
+      FROM months m LEFT JOIN invoices i ON i.tenant_id=${ctx.tenantId}::uuid AND i.period=m.period AND i.voided_at IS NULL
       GROUP BY m.period ORDER BY m.period`;
   });
 }

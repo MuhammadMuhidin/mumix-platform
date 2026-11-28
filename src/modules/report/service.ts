@@ -66,7 +66,7 @@ async function reportSnapshot(
       ) e) AS ledger,
       (SELECT coalesce(jsonb_agg(to_jsonb(i) - 'id' ORDER BY i.day,i.id),'[]') FROM (
         SELECT i.id,i.due_on::text AS day,to_char(i.period,'YYYY-MM') AS period,m.name AS member,c.name AS contribution,
-          i.amount::text,CASE WHEN i.paid_by IS NOT NULL THEN 'PAID' WHEN i.due_on<${today}::date THEN 'OVERDUE' ELSE 'UNPAID' END AS status
+          i.amount::text,CASE WHEN i.voided_at IS NOT NULL THEN 'VOID' WHEN i.paid_by IS NOT NULL THEN 'PAID' WHEN i.due_on<${today}::date THEN 'OVERDUE' ELSE 'UNPAID' END AS status
         FROM invoices i JOIN members m ON (m.tenant_id,m.id)=(i.tenant_id,i.member_id)
         JOIN contribution_types c ON (c.tenant_id,c.id)=(i.tenant_id,i.contribution_id)
         WHERE i.tenant_id=${t}::uuid AND i.due_on BETWEEN ${period.from}::date AND ${period.to}::date

@@ -2,6 +2,22 @@ import type { Tx } from "@/shared/db";
 import type { FinanceCommand } from "./input";
 import { conflict, missing } from "@/shared/errors";
 
+export async function voidInvoice(tx: Tx, tenant: string, id: string) {
+  const invoice = await tx.invoices.findFirst({
+    where: { tenant_id: tenant, id },
+    select: { paid_by: true, voided_at: true },
+  });
+  if (!invoice) throw missing();
+  if (invoice.paid_by || invoice.voided_at) throw conflict();
+  await tx.$executeRaw`UPDATE invoices SET voided_at=clock_timestamp()
+    WHERE tenant_id=${tenant}::uuid AND id=${id}::uuid`;
+  await tx.proof_tokens.updateMany({
+    where: { tenant_id: tenant, invoice_id: id, revoked_at: null },
+    data: { revoked_at: new Date() },
+  });
+  return { id };
+}
+
 export async function contributionChange(
   tx: Tx,
   t: string,

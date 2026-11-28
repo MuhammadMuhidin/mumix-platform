@@ -12,6 +12,7 @@ import { CreateCommand, RowActions, PayInvoices } from "../commands";
 const labels: Record<string, string> = {
   PAYMENT: "Pembayaran iuran",
   PAID: "Lunas",
+  VOID: "Dibatalkan",
   CASH: "Tunai",
   TRANSFER: "Transfer",
   PENDING: "Menunggu verifikasi",
@@ -33,7 +34,7 @@ const labels: Record<string, string> = {
 };
 const eventNames: Record<string, string> = {
   "payments.INSERT": "Pembayaran dicatat",
-  "invoices.UPDATE": "Status pelunasan diubah",
+  "invoices.UPDATE": "Status tagihan diubah",
   PROOF_SUBMITTED: "Bukti diterima",
   PROOF_APPROVED: "Bukti disetujui",
   PROOF_REJECTED: "Bukti ditolak",
@@ -64,7 +65,7 @@ const filters = {
   categories: ["INCOME", "EXPENSE", "ARCHIVED"],
   contributions: ["MONTHLY", "ONCE"],
   rates: ["MONTHLY", "ONCE"],
-  invoices: ["OVERDUE", "UNPAID", "PAID"],
+  invoices: ["OVERDUE", "UNPAID", "PAID", "VOID"],
   payments: ["CASH", "TRANSFER"],
   proofs: ["PENDING", "APPROVED", "REJECTED"],
   activity: [],

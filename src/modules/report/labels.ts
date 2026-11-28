@@ -7,6 +7,7 @@ export const reportLabels: Record<string, string> = {
   REVERSAL: "Pembalikan",
   OVERDUE: "Menunggak",
   PAID: "Lunas",
+  VOID: "Dibatalkan",
   UNPAID: "Belum jatuh tempo",
   CASH: "Tunai",
   TRANSFER: "Transfer",

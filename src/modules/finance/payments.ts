@@ -8,9 +8,15 @@ type Settlement = Extract<FinanceCommand, { action: "PAY" | "APPROVE_PROOF" }>;
 
 async function lockInvoices(tx: Tx, tenant: string, ids: string[]) {
   const rows = await tx.$queryRaw<
-    { id: string; member_id: string; amount: bigint; paid_by: string | null }[]
+    {
+      id: string;
+      member_id: string;
+      amount: bigint;
+      paid_by: string | null;
+      voided: boolean;
+    }[]
   >(Prisma.sql`
-    SELECT id,member_id,amount,paid_by FROM invoices
+    SELECT id,member_id,amount,paid_by,voided_at IS NOT NULL AS voided FROM invoices
     WHERE tenant_id=${tenant}::uuid AND id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
     ORDER BY id FOR UPDATE`);
   if (rows.length !== ids.length) throw missing();
@@ -42,7 +48,7 @@ export async function settle(tx: Tx, ctx: TenantContext, input: Settlement) {
       : [(await pendingProof(tx, t, input.id)).invoice_id];
   const invoices = await lockInvoices(tx, t, ids);
   const member = invoices[0].member_id;
-  if (invoices.some((i) => i.member_id !== member || i.paid_by))
+  if (invoices.some((i) => i.member_id !== member || i.paid_by || i.voided))
     throw conflict();
   await checkCashDate(tx, t, input.date);
   const amount = invoices.reduce((total, i) => total + i.amount, 0n);

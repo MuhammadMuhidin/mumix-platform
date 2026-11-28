@@ -1,5 +1,7 @@
 # MUMIX CASH
 
+**Status produksi — NO-GO pada audit independen 28 November 2026.** Matriks AC-01–AC-20, hasil pemindaian image, verifikasi finansial, drill pemulihan dan keputusan yang masih terbuka ada dalam [laporan kesiapan produksi](docs/production-readiness-report.md).
+
 Aplikasi kas bersama untuk bendahara. Dashboard pelanggan mencakup saldo kas, ledger, anggota, kategori, jenis iuran, riwayat tarif, tagihan, tunggakan dan aktivitas. Portal `/member/[slug]` menampilkan data kas yang dipilih bendahara. Laporan privat dan publik mendukung pemilihan periode serta unduhan PDF dan CSV. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md). Hasil verifikasi dan batas rilis tercantum dalam [laporan Phase 1](docs/phase-1-report.md), [laporan Phase 2](docs/phase-2-report.md), [laporan Phase 3](docs/phase-3-report.md), dan [laporan Phase 4](docs/phase-4-report.md).
 
 ## Menjalankan dari checkout baru
@@ -41,7 +43,7 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 2. Buka entri di **Transaksi kas** untuk melampirkan satu gambar JPEG/PNG atau melakukan reversal penuh dengan tanggal dan alasan. Simpan transaksi pengganti bila diperlukan. Saldo pada **Ringkasan** mengikuti tanggal efektif di zona waktu kas.
 3. Tambah anggota dengan kode unik dan tanggal bergabung. Saat keanggotaan berakhir, isi tanggal pertama nonaktif. Aktivasi kembali membuka masa keanggotaan baru.
 4. Pada **Jenis iuran**, tentukan jadwal, jatuh tempo pertama dan nominal. **Tambah tarif** menyimpan tarif dengan tanggal berlaku tersendiri. Pilih **Buat tagihan periode** untuk satu bulan atau rentang hingga 12 bulan.
-5. Pada **Tagihan dan tunggakan**, pilih bulan atau status dan buka rekap tahunan. Rekap mencakup seluruh kas untuk tahun pada filter bulan, atau tahun berjalan jika filter kosong.
+5. Pada **Tagihan dan tunggakan**, **Batalkan tagihan** mempertahankan snapshot, mengeluarkan nominal dari total iuran dan tunggakan, serta mencabut kode unggah. Untuk tagihan lunas, balikkan pembayaran terlebih dahulu. Pilih bulan atau status dan buka rekap tahunan. Rekap mencakup seluruh kas untuk tahun pada filter bulan, atau tahun berjalan jika filter kosong.
 
 ### Menerima dan memverifikasi pembayaran
 
@@ -64,7 +66,7 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 | Aplikasi | `APP_ORIGIN`, tiga URL koneksi runtime pada [.env.example](.env.example), `RATE_KEY` acak 32 byte hex, endpoint/bucket/kredensial storage terbatas |
 | Operator | `MIGRATION_DATABASE_URL` khusus `cash_migrator` untuk migrasi dan bootstrap/reset |
 | PostgreSQL baru | `infra/init-db.sh` membuat role, menetapkan pemilik schema, mencabut CREATE/TEMP publik dan memisahkan privilege |
-| MinIO | `infra/storage-init.sh` membuat bucket privat dan identitas aplikasi terbatas pada penulisan karantina dan akses objek bukti privat |
+| MinIO | `infra/storage-init.sh` membuat bucket privat dan identitas aplikasi terbatas pada objek receipt dan bukti pembayaran privat |
 | Pemindai | `CLAMD_HOST` dan `CLAMD_PORT` menunjuk layanan ClamAV privat. Compose mengisi host `scanner`. Override development memakai loopback 53310. Pemindai harus siap saat mengunggah atau mengunduh bukti. |
 | Opsional | `WHATSAPP_NUMBER` dalam format internasional tanpa tanda tambah. `TRUST_PROXY_IP=yes` hanya di belakang ingress tunggal yang **menimpa** X-Real-IP dan mencegah akses langsung ke app |
 
@@ -89,7 +91,7 @@ Target domain adalah `cash.mumix.biz.id`. Siapkan secret, batas CPU/memori, back
 
 ## Verifikasi
 
-Gunakan database dan bucket lokal khusus uji. Suite membuat beberapa akun sintetis, paket dan objek karantina. Seluruh data uji menggunakan domain `example.invalid` dan kredensial acak.
+Gunakan database dan bucket lokal khusus uji. Suite membuat beberapa akun sintetis, paket dan objek bukti privat. Seluruh data uji menggunakan domain `example.invalid` dan kredensial acak.
 
 ```sh
 npm ci
