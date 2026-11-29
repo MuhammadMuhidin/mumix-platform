@@ -2,8 +2,9 @@
 # Sourced by vps.sh; immutable source-tree tags prevent stale images after failed updates.
 # CI uses the default :local tags and continues to build the full stack.
 prepare_build_tags() {
-  local context key prefix
+  local context key prefix value revision=${1:-HEAD}
   prefix=$(git rev-parse --show-prefix) || return 1
+  revision=$(git rev-parse --verify "$revision^{commit}") || return 1
   if [[ -n $(git status --porcelain --untracked-files=normal -- services infra/minio infra/deploy/migrate.Dockerfile) ]]; then
     echo 'Commit or remove untracked/modified build-context files before deploying.' >&2
     return 1
@@ -13,14 +14,17 @@ prepare_build_tags() {
       FRONTEND) context=services/web-frontend ;;
       AUTH) context=services/auth-service ;;
       BACKEND)
-        export WEDDING_BACKEND_IMAGE_TAG="$(git rev-parse "HEAD:${prefix}services/backend" "HEAD:${prefix}services/order-service" "HEAD:${prefix}services/invitation-service" "HEAD:${prefix}services/media-service" | git hash-object --stdin)"
+        value=$(set -o pipefail; git rev-parse "$revision:${prefix}services/backend" "$revision:${prefix}services/order-service" "$revision:${prefix}services/invitation-service" "$revision:${prefix}services/media-service" | git hash-object --stdin) || return 1
+        export WEDDING_BACKEND_IMAGE_TAG="$value"
         continue ;;
       MINIO)
-        export WEDDING_MINIO_IMAGE_TAG="$(git rev-parse "HEAD:${prefix}infra/minio/Dockerfile")"
-        export WEDDING_MINIO_INIT_IMAGE_TAG="$(git rev-parse "HEAD:${prefix}infra/minio/Dockerfile.mc" "HEAD:${prefix}infra/minio/runtime-policy.json" "HEAD:${prefix}infra/minio/provision.sh" | git hash-object --stdin)"
-        continue ;;
+        context=infra/minio/Dockerfile
+        value=$(set -o pipefail; git rev-parse "$revision:${prefix}infra/minio/Dockerfile.mc" "$revision:${prefix}infra/minio/runtime-policy.json" "$revision:${prefix}infra/minio/provision.sh" | git hash-object --stdin) || return 1
+        export WEDDING_MINIO_INIT_IMAGE_TAG="$value"
+        ;;
     esac
-    export "WEDDING_${key}_IMAGE_TAG=$(git rev-parse "HEAD:${prefix}$context")"
+    value=$(git rev-parse --verify "$revision:${prefix}$context") || return 1
+    export "WEDDING_${key}_IMAGE_TAG=$value"
   done
 }
 

@@ -3,6 +3,7 @@
 - [Audit Phase 0](docs/migration/phase-0-audit.md)
 - [Konsolidasi Phase 1](docs/migration/phase-1-consolidation.md)
 - [Dependensi dan base image Phase 2](docs/migration/phase-2-builds.md)
+- [Operasi dan deployment Phase 3](docs/migration/phase-3-operations.md)
 - [Inventaris sumber](docs/migration/source-inventory.md)
 - [Rencana migrasi, verifikasi, dan rollback](docs/migration/migration-and-rollback.md)
 
@@ -15,3 +16,5 @@
 | Cash | [`apps/cash`](apps/cash/README.md) | `npm ci`, `npm run build`, dan `make test` |
 
 Jalankan setiap perintah dari direktori produknya dengan toolchain sumber. Gunakan fixture lokal untuk verifikasi. Peralihan production mengikuti persetujuan dan runbook audit.
+
+Gunakan `make help` untuk operasi per produk dari root monorepo. [Panduan operasi](infra/deploy/README.md) · [Konfigurasi Compose](infra/compose/README.md)

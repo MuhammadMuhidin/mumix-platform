@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/runtime.sh"
+action=$1
+image=mumix-store-frontend:local
+rollback_prefix=mumix-store-frontend:rollback-
+
+if [[ $action == config ]]; then exec docker compose config --quiet; fi
+if [[ $action == status ]]; then exec docker compose ps --all; fi
+exec 9>>/run/lock/mumix-landing-deploy.lock
+flock -n 9 || { echo 'Operasi Landing lain sedang berjalan.' >&2; exit 1; }
+docker compose config --quiet
+
+retain_active() {
+  local active id retained
+  active=$(docker compose ps --all --quiet frontend)
+  if [[ -z $active ]]; then return; fi
+  active=$(existing_containers mumix frontend)
+  id=$(docker inspect --format '{{.Image}}' "$active")
+  [[ $id =~ ^sha256:[a-f0-9]{64}$ ]] || { echo 'ID image Landing tidak valid.' >&2; return 1; }
+  retained="$rollback_prefix${id#sha256:}"
+  docker image tag "$id" "$retained"
+  printf 'Image Landing sebelumnya %s\n' "$retained"
+}
+
+case "$action" in
+  build) docker compose build frontend ;;
+  restart) restart_existing mumix frontend ;;
+  deploy|update)
+    retain_active
+    docker network inspect proxy >/dev/null 2>&1 || docker network create proxy
+    docker compose build frontend
+    docker compose up -d --wait --no-build frontend
+    ;;
+  rollback)
+    target=${ROLLBACK_IMAGE:-}
+    expected="sha256:${target#"$rollback_prefix"}"
+    if [[ $target != "$rollback_prefix"* || ! $expected =~ ^sha256:[a-f0-9]{64}$ ]] ||
+       [[ $(docker image inspect --format '{{.Id}}' "$target") != "$expected" ]]; then
+      echo 'ROLLBACK_IMAGE harus menunjuk tag Landing yang disimpan dengan ID image cocok.' >&2
+      exit 1
+    fi
+    existing_containers mumix frontend >/dev/null
+    retain_active
+    docker image tag "$expected" "$image"
+    docker compose up -d --wait --no-build --pull never frontend
+    ;;
+esac

@@ -2,7 +2,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 
-mode=${1:?Pilih deploy atau update}
+mode=${1:?Pilih deploy, update atau update-pinned}
 exec 9>>/run/lock/wedding-deploy.lock
 flock -n 9 || { echo 'Deployment lain sedang berjalan.' >&2; exit 1; }
 
@@ -12,10 +12,13 @@ if [[ ! -f .env ]]; then
   exit 1
 fi
 
-if [[ $mode == update ]]; then
+if [[ $mode == update || $mode == update-pinned ]]; then
   git diff --quiet && git diff --cached --quiet || { echo 'Commit or discard tracked local changes before updating.' >&2; exit 1; }
-  [[ $(git branch --show-current) == main ]] || { echo 'Production update requires branch main.' >&2; exit 1; }
-  git pull --ff-only
+  if [[ $mode == update ]]; then
+    [[ $(git branch --show-current) == main ]] || { echo 'Production update requires branch main.' >&2; exit 1; }
+    git pull --ff-only
+  fi
+  mode=update
 elif [[ $mode == deploy ]]; then
   if [[ -z ${ADMIN_EMAIL:-} ]]; then
     read -r -p 'Email Admin: ' ADMIN_EMAIL

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+set -euo pipefail
+product=${1:-}
+action=${2:-}
+case "$product" in
+  landing) project=mumix ;;
+  wedding) project=wedding ;;
+  cash) project=cash ;;
+  *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, atau PRODUCT=cash.' >&2; exit 2 ;;
+esac
+case "$action" in config|status|build|deploy|update|restart|rollback) ;; *) exit 2 ;; esac
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$root"
+
+if [[ $action == update ]] && ! git diff --quiet HEAD -- "apps/$product" infra/deploy; then
+  echo 'Update membutuhkan checkout rilis produk yang bersih.' >&2
+  exit 1
+fi
+if [[ $action == update && -n ${DEPLOYED_REVISION:-} ]]; then
+  if [[ ! $DEPLOYED_REVISION =~ ^[a-f0-9]{40}$ ]] ||
+     ! git cat-file -e "$DEPLOYED_REVISION^{commit}" 2>/dev/null ||
+     ! deployed_tree=$(git rev-parse --verify "$DEPLOYED_REVISION:apps/$product" 2>/dev/null); then
+    echo 'DEPLOYED_REVISION harus menunjuk tree produk yang tercatat pada rilis aktif.' >&2
+    exit 2
+  fi
+  current_tree=$(git rev-parse --verify "HEAD:apps/$product")
+  if [[ $deployed_tree == "$current_tree" ]]; then
+    printf '%s\n' "Tree $product sama dengan rilis aktif. Tidak ada operasi Docker."
+    exit 0
+  fi
+fi
+
+cd "$root/apps/$product"
+if [[ $product != cash ]]; then
+  if [[ ${COMPOSE_PROJECT_NAME:-$project} != "$project" ||
+        ${COMPOSE_FILE:-docker-compose.yml} != docker-compose.yml ||
+        -n ${COMPOSE_ENV_FILES:-}${COMPOSE_PROFILES:-}${COMPOSE_DISABLE_ENV_FILE:-} ]]; then
+    echo 'Override Compose tidak cocok dengan konfigurasi kanonis produk.' >&2
+    exit 2
+  fi
+  export COMPOSE_PROJECT_NAME="$project" COMPOSE_FILE=docker-compose.yml COMPOSE_REMOVE_ORPHANS=false
+fi
+
+case "$product:$action" in
+  landing:*) exec bash "$root/infra/deploy/landing.sh" "$action" ;;
+  wedding:deploy) exec bash infra/deploy/vps.sh deploy ;;
+  wedding:update) exec bash infra/deploy/vps.sh update-pinned ;;
+  wedding:*) exec bash "$root/infra/deploy/wedding.sh" "$action" ;;
+  cash:build) exec bash infra/build.sh ;;
+  cash:*) exec python3 infra/ops.py "$action" ;;
+esac

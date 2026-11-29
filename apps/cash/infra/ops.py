@@ -362,6 +362,19 @@ def status():
        "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1))")
 
 
+def restart():
+    last = record.get("current")
+    require(last, "Belum ada rilis sehat.")
+    cid = dc("ps", "-aq", "frontend", text=True, stdout=subprocess.PIPE).stdout.strip()
+    require(cid and "\n" not in cid and output(["docker", "inspect", "-f", "{{.Image}}", cid]) == last["image"],
+            "Container frontend berbeda dari rilis sehat. Gunakan runbook pemulihan.")
+    dc("restart", "--no-deps", "frontend")
+    deadline = time.monotonic() + 180
+    while output(["docker", "inspect", "-f", "{{.State.Health.Status}}", cid]) != "healthy":
+        require(time.monotonic() < deadline, "Frontend Cash belum siap setelah restart.")
+        time.sleep(2)
+
+
 def rollback():
     last = record.get("current")
     require(last, "Belum ada rilis sehat.")
@@ -391,6 +404,10 @@ if __name__ == "__main__":
     compose = compose_command(project, settings)
     record_path = directory/"release.json"
     action = sys.argv[1]
+    if action == "config":
+        tag(output(["git", "rev-parse", "HEAD"]))
+        dc("--profile", "operator", "config", "--quiet")
+        sys.exit(0)
     with (directory/"ops.lock").open("a") as lock:
         if action not in ("status","logs"):
             try:
@@ -403,6 +420,8 @@ if __name__ == "__main__":
             deploy()
         elif action == "rollback":
             rollback()
+        elif action == "restart":
+            restart()
         elif action == "backup":
             backup()
         elif action == "restore":
