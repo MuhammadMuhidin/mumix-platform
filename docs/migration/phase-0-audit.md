@@ -6,7 +6,7 @@ Tanggal baseline 29 November 2026 UTC. Keputusan saat ini **tahan konsolidasi**.
 
 | Produk | Repositori privat | HEAD `main` | File terlacak | Commit yang terjangkau dari ref sumber |
 | --- | --- | --- | ---: | ---: |
-| Landing | [`MuhammadMuhidin/mumix`](https://github.com/MuhammadMuhidin/mumix) | [`f1f8d420fa46bc7018f338bd102253097f54ecce`](https://github.com/MuhammadMuhidin/mumix/commit/f1f8d420fa46bc7018f338bd102253097f54ecce) | 15 | 30 |
+| Landing | [`MuhammadMuhidin/mumix`](https://github.com/MuhammadMuhidin/mumix) | [`f1f8d420fa46bc7018f338bd102253097f54ecce`](https://github.com/MuhammadMuhidin/mumix/commit/f1f8d420fa46bc7018f338bd102253097f54ecce) | 16 | 30 |
 | Wedding | [`MuhammadMuhidin/mumix-wedding`](https://github.com/MuhammadMuhidin/mumix-wedding) | [`9958a5e890db5eb707d55345c11b1796cd5afc53`](https://github.com/MuhammadMuhidin/mumix-wedding/commit/9958a5e890db5eb707d55345c11b1796cd5afc53) | 511 | 463 |
 | Cash | [`MuhammadMuhidin/mumix-cash`](https://github.com/MuhammadMuhidin/mumix-cash) | [`390f8b5644083a755179c7b19cff07d22a7f812f`](https://github.com/MuhammadMuhidin/mumix-cash/commit/390f8b5644083a755179c7b19cff07d22a7f812f) | 187 | 51 |
 
