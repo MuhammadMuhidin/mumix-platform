@@ -1,0 +1,47 @@
+name: Shared Security
+on:
+  workflow_call:
+    inputs:
+      landing:
+        type: boolean
+        required: true
+      wedding:
+        type: boolean
+        required: true
+      cash:
+        type: boolean
+        required: true
+permissions:
+  contents: read
+jobs:
+  landing:
+    if: inputs.landing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/scan-source.sh landing
+  wedding:
+    if: inputs.wedding
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/wedding
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash infra/security/scan.test.sh
+      - run: make -k security
+  cash:
+    if: inputs.cash
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash .github/scripts/scan-source.sh cash

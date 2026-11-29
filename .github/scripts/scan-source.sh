@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+product=${1:?product}
+case "$product" in landing|cash) ;; *) exit 2 ;; esac
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+chmod 755 "$tmp"
+git archive "HEAD:apps/$product" | tar -x -C "$tmp"
+gitleaks=docker.io/zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+semgrep=docker.io/semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1
+trivy=docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+failed=0
+# Cash already runs its existing Gitleaks and dependency audits with runtime tests.
+if [[ $product == landing ]]; then
+  docker run --rm -v "$tmp:/src:ro" "$gitleaks" dir /src --redact --no-banner || failed=1
+  docker run --rm -v "$tmp:/src:ro" "$trivy" fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src || failed=1
+fi
+docker run --rm -v "$tmp:/src:ro" -w /src "$semgrep" semgrep scan --config p/owasp-top-ten --metrics=off --error . || failed=1
+docker run --rm -v "$tmp:/src:ro" "$trivy" config --severity HIGH,CRITICAL --exit-code 1 /src || failed=1
+exit "$failed"

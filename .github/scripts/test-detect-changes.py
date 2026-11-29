@@ -21,14 +21,14 @@ class ClassifyTests(unittest.TestCase):
 
     def test_docker_context_and_migration_paths_preserve_specific_gates(self):
         self.assertEqual(ci.classify(["apps/wedding/services/backend/Dockerfile.dockerignore"]),
-                         {"wedding", "wedding_preflight", "wedding_security"})
+                         {"wedding"})
         self.assertEqual(ci.classify(["apps/wedding/services/order-service/prisma/migrations/123/migration.sql"]),
-                         {"wedding", "wedding_security", "operations"})
+                         {"wedding", "operations"})
         self.assertEqual(ci.classify(["apps/landing/docker-compose.yml"]), {"landing", "operations"})
         self.assertEqual(ci.classify(["apps/landing/Dockerfile"]), {"landing", "operations"})
         self.assertEqual(ci.classify(["apps/cash/Dockerfile"]), {"cash", "operations"})
         self.assertEqual(ci.classify(["apps/wedding/services/backend/Dockerfile"]),
-                         {"wedding", "wedding_preflight", "wedding_security", "operations"})
+                         {"wedding", "operations"})
 
     def test_shared_code_and_docs(self):
         self.assertEqual(ci.classify(["Makefile"]), ci.GATES)
@@ -36,12 +36,10 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(ci.classify(["infra/docker/image-policy.conf"]), ci.GATES)
         self.assertEqual(ci.classify(["docs/migration/new.md", "README.md", "infra/deploy/README.md"]), set())
 
-    def test_manual_selection_and_legacy_preflight(self):
+    def test_manual_selection(self):
         self.assertEqual(ci.select("workflow_dispatch", MAIN, "", "", "cash"), {"cash"})
         self.assertEqual(ci.select("workflow_dispatch", MAIN, "", "", "operations"), {"operations"})
         self.assertEqual(ci.select("workflow_dispatch", MAIN, "", "", "all"), ci.GATES)
-        self.assertEqual(ci.select("push", "refs/heads/fix/pnpm-prune-store-config", "", "", ""),
-                         {"wedding_preflight"})
         with self.assertRaises(KeyError):
             ci.select("workflow_dispatch", MAIN, "", "", "unknown")
 
@@ -77,7 +75,7 @@ class GitTests(unittest.TestCase):
         head = self.commit()
         paths = ci.changed_paths("push", self.baseline, head)
         self.assertEqual(set(paths), {"apps/wedding/keep.txt", filename})
-        self.assertEqual(ci.classify(paths), {"wedding", "wedding_security", "cash"})
+        self.assertEqual(ci.classify(paths), {"wedding", "cash"})
 
     def test_deletion_selects_the_old_product(self):
         Path("apps/cash/keep.txt").unlink()
@@ -93,7 +91,7 @@ class GitTests(unittest.TestCase):
         base = self.commit()
         self.assertEqual(ci.select("pull_request", MAIN, base, head, ""), {"cash"})
         # Snapshot diff keeps both sides for a push that rewrites history.
-        self.assertEqual(ci.select("push", MAIN, base, head, ""), {"cash", "wedding", "wedding_security"})
+        self.assertEqual(ci.select("push", MAIN, base, head, ""), {"cash", "wedding"})
 
     def test_more_than_three_hundred_changes_do_not_truncate_dispatch(self):
         for index in range(320):
