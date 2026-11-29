@@ -71,3 +71,11 @@ test("password menggunakan Argon2id, salt acak dan verifikasi", async () => {
   assert(!(await passwordMatches(a, opaque())));
   assert(!(await passwordMatches(null, p)));
 });
+
+test("deskripsi paket opsional, maksimal 200 karakter dan di-trim", () => {
+  const plan = { name: "Paket", days: 30, price: "25000", available: true };
+  assert.equal(planInput.parse(plan).description, undefined);
+  assert.equal(planInput.parse({ ...plan, description: "  Untuk komunitas  " }).description, "Untuk komunitas");
+  assert.equal(planInput.parse({ ...plan, description: "" }).description, "");
+  assert.equal(planInput.safeParse({ ...plan, description: "a".repeat(201) }).success, false);
+});

@@ -84,6 +84,7 @@ export function adminOverview(
       select: {
         id: true,
         name: true,
+        description: true,
         days: true,
         price: true,
         available: true,

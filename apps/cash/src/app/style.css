@@ -952,3 +952,24 @@ dialog { background: var(--surface); box-shadow: 0 25px 80px #12333a40; }
 @media (max-width: 22rem) {
   .pricing-grid { grid-template-columns: 1fr; }
 }
+
+/* Optional marketing copy in the admin package editor. */
+textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 5rem;
+  padding: .65rem .82rem;
+  border: 1px solid #72877d;
+  border-radius: .7rem;
+  color: inherit;
+  background: white;
+  font: inherit;
+  resize: vertical;
+}
+textarea:focus-visible {
+  outline: 3px solid #865618;
+  outline-offset: 3px;
+  border-color: var(--brand);
+}
+.plan-description { white-space: pre-line; overflow-wrap: anywhere; }

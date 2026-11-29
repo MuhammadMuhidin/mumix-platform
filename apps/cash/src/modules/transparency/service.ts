@@ -77,6 +77,6 @@ export function previewPortal(
 
 export function publicPlans() {
   return db("public").$queryRaw<
-    { name: string; days: number; price: string }[]
-  >`SELECT * FROM published_plans()`;
+    { name: string; days: number; price: string; description: string }[]
+  >`SELECT name,days,price,description FROM published_plan_details()`;
 }

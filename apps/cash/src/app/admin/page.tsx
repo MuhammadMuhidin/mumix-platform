@@ -44,6 +44,7 @@ const planFields = (plan?: {
   name: string;
   days: number;
   price: string;
+  description: string;
   available: boolean;
 }) => [
   { name: "name", label: "Nama paket", value: plan?.name },
@@ -54,6 +55,14 @@ const planFields = (plan?: {
     value: plan?.days.toString(),
   },
   { name: "price", label: "Harga (rupiah)", value: plan?.price },
+  {
+    name: "description",
+    label: "Deskripsi paket (opsional, tampil di landing)",
+    type: "textarea" as const,
+    value: plan?.description,
+    optional: true,
+    maxLength: 200,
+  },
   {
     name: "available",
     label: "Ketersediaan",

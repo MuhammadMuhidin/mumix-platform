@@ -10,6 +10,7 @@ export type Field = {
   label: string;
   type?:
     | "text"
+    | "textarea"
     | "password"
     | "email"
     | "number"
@@ -204,6 +205,16 @@ export function ActionForm({
                     </option>
                   ))}
                 </select>
+              ) : f.type === "textarea" ? (
+                <textarea
+                  name={f.name}
+                  rows={3}
+                  required={!f.optional}
+                  maxLength={f.maxLength}
+                  minLength={f.minLength}
+                  defaultValue={f.value}
+                  readOnly={f.readOnly}
+                />
               ) : (
                 <input
                   name={f.name}

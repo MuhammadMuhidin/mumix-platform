@@ -8,7 +8,7 @@ Logical model, bukan migration SQL final. Codex wajib menerjemahkan ke Prisma + 
 | sessions | token hash unique, user FK, expires/revoked timestamps |
 | tenants | immutable ID, customer owner unique, identity, timezone, portal status |
 | slug_registry | canonical slug unique, tenant FK, locked_at, tombstone; no reuse |
-| plans | configurable product metadata, no invented seed price |
+| plans | configurable product metadata including public description (200 characters), no invented seed price |
 | subscriptions | tenant, plan snapshot, starts/ends, revoked; no overlapping effective active grants |
 | subscription_events | append-only activation/renewal/revocation, actor/time |
 | members | tenant, member_code unique scoped, join/deactivate dates, private attributes |

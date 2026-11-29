@@ -69,9 +69,13 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await form.getByLabel("Nama paket").fill(plan);
   await form.getByLabel("Durasi (hari)").fill("7");
   await form.getByLabel("Harga (rupiah)").fill("100");
+  await form.getByLabel("Deskripsi paket", { exact: false }).fill("Paket untuk kas uji.");
   await page.getByRole("button", { name: "Simpan paket" }).click();
   await expect(form.locator("output")).toHaveText("Perubahan tersimpan.");
   await findAdminRecord(page, plan, "Berikutnya");
+  const planRecord = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: plan }) });
+  await planRecord.locator("summary").click();
+  await expect(planRecord.getByLabel("Deskripsi paket", { exact: false })).toHaveValue("Paket untuk kas uji.");
   await page.getByRole("link", { name: "Pelanggan", exact: true }).click();
   await expect(page).toHaveURL(/[?]bagian=pelanggan$/);
   await page.getByLabel("Email pelanggan").fill(email);

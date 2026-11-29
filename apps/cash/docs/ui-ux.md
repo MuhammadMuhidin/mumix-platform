@@ -3,7 +3,7 @@
 Brand MUMIX CASH, bahasa Indonesia, mobile-first, desktop nyaman. Desain original generik untuk bendahara, tidak membawa identitas Amarta. Jangan memunculkan data nyata sebagai demo, harga fiktif atau klaim fitur belum tersedia. Gunakan konfigurasi admin untuk paket dan WA CTA. Tampilan minimal, fokus ke angka, status, aksi yang jelas, accessible.
 
 ## Halaman
-- Landing: value proposition transparansi, fitur inti, paket aktif dari DB (urut harga total naik), deskripsi durasi dan hemat terhadap paket 30 hari jika tersedia, cara pesan WA, FAQ, login. Tidak ada signup mandiri atau checkout otomatis.
+- Landing: value proposition transparansi, fitur inti, paket aktif dari DB (urut harga total naik), deskripsi publik yang dapat diubah admin (maksimal 200 karakter; jika kosong gunakan teks sesuai durasi), hemat terhadap paket 30 hari jika tersedia, cara pesan WA, FAQ, login. Tidak ada signup mandiri atau checkout otomatis.
 - Login: label jelas, error generic, keyboard friendly, loading dan disabled submit; reset melalui admin sesuai alur aman.
 - Admin: Ringkasan, Pelanggan, Paket (daftar diurutkan berdasarkan harga total sebelum paginasi), Langganan, Monitoring, Pengaturan. Tidak ada transaksi privat pelanggan. Buat akun, aktivasi/perpanjangan, suspend/reset dengan konfirmasi dan audit.
 - Customer: Ringkasan, Cashflow, Anggota, Iuran, Pembayaran (termasuk Verifikasi), Laporan, Aktivitas, Transparansi, Pengaturan. Ringkasan saldo, pemasukan/pengeluaran, tunggakan, status masa aktif. Jangan sediakan field edit saldo.

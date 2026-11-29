@@ -1,4 +1,4 @@
-export type PublicPlan = { name: string; days: number; price: string };
+export type PublicPlan = { name: string; days: number; price: string; description?: string };
 
 function presentation(days: number): { months?: number; description: string } {
   switch (days) {
@@ -25,7 +25,7 @@ export function presentPlans(plans: readonly PublicPlan[]) {
     return difference < 0n ? -1 : difference > 0n ? 1 :
       a.days - b.days || a.name.localeCompare(b.name, "id");
   });
-  const monthly = ordered.find((plan) => plan.days === 30 && BigInt(plan.price) > 0n);
+  const monthly = ordered.find((plan) => plan.days === 30);
   const monthlyPrice = monthly ? BigInt(monthly.price) : 0n;
   return ordered.map((plan) => {
     const { months, description } = presentation(plan.days);
@@ -38,6 +38,6 @@ export function presentPlans(plans: readonly PublicPlan[]) {
       other === plan || other.days <= 0 ||
       price * BigInt(other.days) < BigInt(other.price) * BigInt(plan.days),
     );
-    return { ...plan, description, savings, bestValue };
+    return { ...plan, description: plan.description?.trim() || description, savings, bestValue };
   });
 }

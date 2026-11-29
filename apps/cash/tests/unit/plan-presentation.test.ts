@@ -33,3 +33,13 @@ test("price changes, equal prices and large integer values are handled exactly",
   const large = presentPlans([{name: "B", days: 90, price: "9007199254740993"}, {name: "A", days: 90, price: "9007199254740992"}]);
   assert.equal(large[0].name, "A");
 });
+
+test("admin description overrides the duration fallback and blank uses the fallback", () => {
+  const result = presentPlans([
+    { ...plans[2], description: "Untuk komunitas kecil." },
+    { ...plans[0], description: "  " },
+  ]);
+  assert.equal(result[0].description, "Untuk komunitas kecil.");
+  assert.equal(result[1].description, "Cocok untuk kas rutin jangka panjang.");
+  assert.equal(presentPlans([{...plans[2], price: "0"}, ...plans]).every((p) => !p.savings && !p.bestValue), true);
+});
