@@ -1,0 +1,114 @@
+name: Platform CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, fix/pnpm-prune-store-config]
+  workflow_dispatch:
+    inputs:
+      product:
+        description: Produk atau gate yang diperiksa
+        type: choice
+        required: true
+        default: all
+        options: [all, landing, wedding, cash, operations]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scope:
+    name: Deteksi perubahan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      landing: ${{ steps.detect.outputs.landing }}
+      wedding: ${{ steps.detect.outputs.wedding }}
+      wedding_preflight: ${{ steps.detect.outputs.wedding_preflight }}
+      wedding_security: ${{ steps.detect.outputs.wedding_security }}
+      cash: ${{ steps.detect.outputs.cash }}
+      operations: ${{ steps.detect.outputs.operations }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate change detection
+        run: python3 -B .github/scripts/test-detect-changes.py
+      - name: Select verification gates
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MANUAL_PRODUCT: ${{ inputs.product }}
+        run: python3 .github/scripts/detect-changes.py
+
+  landing:
+    needs: scope
+    if: needs.scope.outputs.landing == 'true'
+    uses: ./.github/workflows/landing-ci.yml
+
+  wedding:
+    needs: scope
+    if: needs.scope.outputs.wedding == 'true'
+    uses: ./.github/workflows/wedding-ci.yml
+
+  wedding_preflight:
+    needs: scope
+    if: needs.scope.outputs.wedding_preflight == 'true'
+    uses: ./.github/workflows/wedding-docker-build-preflight.yml
+
+  wedding_security:
+    needs: scope
+    if: needs.scope.outputs.wedding_security == 'true'
+    uses: ./.github/workflows/wedding-security.yml
+
+  cash:
+    needs: scope
+    if: needs.scope.outputs.cash == 'true'
+    uses: ./.github/workflows/cash-verify.yml
+    with:
+      package_release: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
+
+  operations:
+    needs: scope
+    if: needs.scope.outputs.operations == 'true'
+    uses: ./.github/workflows/operations.yml
+
+  verification:
+    name: Verifikasi platform
+    needs: [scope, landing, wedding, wedding_preflight, wedding_security, cash, operations]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require successful selected gates
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          results = json.loads(os.environ['JOB_RESULTS'])
+          scope = results.pop('scope')
+          if scope['result'] != 'success':
+              sys.exit('Change detection failed.')
+          selected = scope['outputs']
+          if set(selected) != set(results) or any(value not in ('true', 'false') for value in selected.values()):
+              sys.exit('Gate selection is incomplete.')
+          failures = []
+          for name, details in results.items():
+              expected = 'success' if selected[name] == 'true' else 'skipped'
+              if details['result'] != expected:
+                  failures.append(f"{name}: expected {expected}, got {details['result']}")
+          if failures:
+              sys.exit('\n'.join(failures))
+          PY

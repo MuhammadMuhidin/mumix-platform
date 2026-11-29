@@ -1,14 +1,7 @@
 name: Docker build preflight
 on:
-  push:
-    branches: [fix/pnpm-prune-store-config]
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/wedding/services/**/Dockerfile*'
-      - 'apps/wedding/infra/deploy/migrate.Dockerfile'
-      - '.github/workflows/wedding-docker-build-preflight.yml'
-  workflow_dispatch:
+  workflow_call:
+
 permissions:
   contents: read
 defaults:

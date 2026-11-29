@@ -1,19 +1,7 @@
 name: Operasi produk
 
 on:
-  pull_request:
-    paths:
-      - 'Makefile'
-      - 'infra/compose/**'
-      - 'infra/deploy/**'
-      - 'apps/landing/docker-compose.yml'
-      - 'apps/wedding/docker-compose.yml'
-      - 'apps/wedding/infra/deploy/**'
-      - 'apps/wedding/services/**/prisma/migrations/**'
-      - 'apps/cash/infra/configure.py'
-      - 'apps/cash/infra/ops.py'
-      - '.github/workflows/operations.yml'
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
