@@ -1,0 +1,1840 @@
+body:has(.mumix-page) { background: #fbf7f0; }
+
+.mumix-page, .mumix-navigation {
+  --ink: #12333a;
+  --muted: #486368;
+  --paper: #fbf7f0;
+  --surface: #fffdf8;
+  --line: #d5d8ce;
+  --accent: #075851;
+  --button-text: #fffefa;
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+.mumix-page :is(h1, h2, h3) { font-weight: 500; }
+.mumix-page h2 { font-size: clamp(1.75rem, 3.8vw, 2.65rem); }
+.mumix-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  font: 700 1.25rem system-ui, sans-serif;
+  text-decoration: none;
+}
+.mumix-navigation a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .45rem;
+}
+.mumix-page .button:hover, .mumix-page button[type="submit"]:hover { background: #06453f; }
+
+.mumix-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  background: #f8efe1;
+  padding-inline: max(1rem, calc((100% - 68rem) / 2));
+}
+.mumix-hero-copy {
+  align-self: center;
+  padding: clamp(2rem, 6vw, 5rem) 0;
+  position: relative;
+  z-index: 1;
+}
+.mumix-hero h1 { font-size: clamp(2.75rem, 5.6vw, 5rem); }
+.mumix-hero-copy p { max-width: 30ch; margin: 1rem 0 1.5rem; }
+.mumix-hero-photo, .mumix-login-photo { position: relative; }
+.mumix-hero-photo { min-height: clamp(24rem, 42vw, 36rem); }
+.mumix-hero-photo img, .mumix-login-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.mumix-hero-photo img { object-fit: contain; }
+.mumix-collection { padding-bottom: 1rem; scroll-margin-top: 1rem; }
+.mumix-theme-card {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface);
+}
+.mumix-theme-cover {
+  display: grid;
+  place-content: center;
+  gap: .5rem;
+  min-height: 13rem;
+  padding: 1rem;
+  text-align: center;
+  background: radial-gradient(ellipse at 25% 25%, #fffdf4, #dbe9dc);
+  color: #24483e;
+}
+.mumix-theme-cover span { font: italic clamp(1.25rem, 3vw, 2.35rem) Georgia, serif; }
+.mumix-theme-cover small {
+  font-size: .65rem;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+}
+.mumix-theme-cover--nocturne {
+  background: radial-gradient(ellipse at 50% 25%, #2d4664, #14233a);
+  color: #f2d19a;
+}
+.mumix-card-details { padding: 1.15rem; }
+.mumix-card-details p { color: var(--muted); }
+.mumix-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mumix-cart { margin-top: clamp(2rem, 7vw, 5rem); }
+.mumix-cart-toolbar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .85rem; }
+.mumix-cart .mumix-cart-count { margin: 0; font-size: .9rem; color: var(--muted); }
+.mumix-cart { max-width: 64rem; }
+.mumix-cart h1 { font-size: clamp(2.1rem, 5vw, 3.75rem); }
+.mumix-cart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(15rem, 2fr);
+  align-items: start;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.mumix-cart-items { list-style: none; padding: 0; margin: 0; }
+.mumix-cart-items li {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--mumix-radius, 1rem);
+  padding: .65rem;
+  background: var(--surface);
+}
+.mumix-cart-items li + li { margin-top: .55rem; }
+.mumix-cart-theme-link {
+  display: grid;
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: .85rem;
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: .55rem;
+}
+.mumix-cart-thumbnail {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: .55rem;
+  background: var(--art-image, linear-gradient(145deg, #dee5df, #b9cfc6)) center / cover no-repeat;
+}
+.mumix-cart .mumix-cart-item-info h2 {
+  margin: 0 0 .3rem;
+  font-size: clamp(1.05rem, 2vw, 1.4rem);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.mumix-cart-theme-link:hover h2 { text-decoration: underline; text-underline-offset: .18em; }
+.mumix-cart .mumix-cart-item-price {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .6rem;
+  margin: 0; font-size: .83rem; line-height: 1.3; font-variant-numeric: tabular-nums;
+}
+.mumix-cart-item-price s { color: var(--muted); font-size: .75rem; }
+.mumix-cart-item-price strong { color: var(--accent); white-space: nowrap; }
+.mumix-cart .mumix-cart-remove {
+  display: grid; place-items: center; flex: none;
+  width: 2.75rem; height: 2.75rem; padding: 0; border: 0;
+  border-radius: .6rem; background: transparent; color: var(--muted);
+}
+.mumix-cart .mumix-cart-remove:hover { background: #f7e8e6; color: #a22d32; }
+.mumix-cart .mumix-cart-empty {
+  padding: clamp(1.5rem, 5vw, 3rem) 1rem;
+  border: 1px solid var(--line); border-radius: var(--mumix-radius, 1rem);
+  background: var(--surface); text-align: center;
+}
+.mumix-cart-empty-art {
+  display: grid; place-items: center; width: 6rem; height: 6rem;
+  border-radius: 50%; margin: 0 auto .85rem;
+  background: #e3f0e9; color: var(--accent);
+}
+.mumix-cart .mumix-cart-empty h2 { font-size: clamp(1.4rem, 3vw, 1.8rem); }
+.mumix-cart-empty p { color: var(--muted); }
+.mumix-cart-empty .button { margin-top: .5rem; }
+.mumix-cart .mumix-cart-summary {
+  min-width: 0;
+  padding: clamp(1rem, 2.5vw, 1.4rem);
+  border: 1px solid var(--line);
+  border-radius: var(--mumix-radius, 1rem);
+  background: var(--surface);
+  box-shadow: 0 8px 28px #12333a0c;
+}
+.mumix-cart .mumix-cart-summary h2 {
+  margin: 0 0 .85rem;
+  font-size: 1.4rem;
+  line-height: 1.25;
+}
+.mumix-cart-breakdown { display: grid; gap: .5rem; margin: 0; }
+.mumix-cart-breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .65rem;
+  font-size: .875rem;
+  color: var(--muted);
+}
+.mumix-cart-breakdown dt { min-width: 0; }
+.mumix-cart-breakdown dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mumix-cart-breakdown .mumix-cart-savings { color: var(--accent); font-weight: 600; }
+.mumix-cart-breakdown .mumix-cart-total {
+  margin-top: .2rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 650;
+}
+.mumix-cart-total dd { font-size: clamp(1.15rem, 2vw, 1.45rem); }
+.mumix-cart-terms { margin: .65rem 0 .85rem; }
+.mumix-cart .mumix-cart-all-in, .mumix-cart .mumix-cart-active-period {
+  margin: 0;
+  font-size: .78rem;
+  line-height: 1.45;
+}
+.mumix-cart .mumix-cart-all-in { color: var(--accent); }
+.mumix-cart .mumix-cart-active-period { margin-top: .25rem; color: var(--muted); }
+@media (min-width: 44.01rem) and (min-height: 32rem) {
+  .mumix-cart .mumix-cart-summary { position: sticky; top: 1rem; }
+}
+@media (max-width: 44rem) {
+  .mumix-cart { margin-top: 1.25rem; margin-bottom: 1.5rem; }
+  .mumix-cart-grid { grid-template-columns: minmax(0, 1fr); gap: .85rem; margin-bottom: .85rem; }
+  .mumix-cart-theme-link { grid-template-columns: 3.5rem minmax(0, 1fr); gap: .55rem; }
+}
+.mumix-cart .mumix-cart-summary .button {
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: .65rem;
+  text-align: center;
+  font-size: .875rem;
+}
+.mumix-cart .mumix-cart-payment-note {
+  margin: .55rem 0 0;
+  text-align: center;
+  font-size: .75rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.mumix-login {
+  display: grid;
+  grid-template-columns: 42fr 58fr;
+  min-height: calc(100svh - 4.5rem);
+}
+.mumix-login-photo img { object-fit: cover; }
+.mumix-login-content {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(1.5rem, 6vw, 5rem);
+}
+.mumix-login-content > div { width: min(100%, 27rem); }
+.mumix-login h1 { font-size: clamp(2.4rem, 4.6vw, 4.35rem); }
+.mumix-login form { margin-top: 2rem; }
+.mumix-login input { padding: .75rem; }
+.mumix-login button[type="submit"] { width: 100%; margin-top: .9rem; }
+.mumix-login-note { color: var(--muted); font-size: .9rem; margin-top: 1rem; }
+/* Login and dashboard: the same restrained motion language as the storefront. */
+.mumix-login {
+  isolation: isolate;
+  background: linear-gradient(125deg, #f7f0e5 0%, #fbf7f0 66%, #f5f1e8 100%);
+}
+.mumix-login-photo {
+  overflow: hidden;
+  background: #e5e9dc;
+}
+.mumix-login-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(145deg, #07585115, transparent 55%, #12333a21);
+  pointer-events: none;
+}
+.mumix-login-photo img { object-fit: cover; }
+.mumix-login-content > div { max-width: 28rem; }
+.mumix-login-content .mumix-section-eyebrow { margin-bottom: 1rem; }
+.mumix-login-content h1 { line-height: 1.08; letter-spacing: -.045em; }
+.mumix-login-content > div > p:not(.mumix-login-note) {
+  color: var(--muted);
+  line-height: 1.7;
+}
+.mumix-login-content :is(input[type="email"], input[type="password"]) {
+  background: #fffdf8;
+  border-radius: .65rem;
+  padding: .8rem 1rem;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+.mumix-login-content input:focus-visible,
+.mumix-admin-login input:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #07585118;
+}
+.mumix-login-content button[type="submit"],
+.mumix-admin-login button[type="submit"] {
+  border-radius: 999px;
+  min-height: 2.9rem;
+  transition: background-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
+}
+.mumix-login-content button[type="submit"]:hover:not(:disabled),
+.mumix-admin-login button[type="submit"]:hover:not(:disabled) {
+  box-shadow: 0 10px 24px #07585120;
+}
+.mumix-admin-login { margin-block: clamp(2rem, 7vw, 5rem); }
+.mumix-admin-login-panel {
+  padding: clamp(1.5rem, 5vw, 2.6rem);
+  border-radius: 1rem;
+  border: 1px solid #d5d8ce;
+  box-shadow: 0 20px 50px #12333a10;
+}
+.mumix-admin-login h1 { margin-top: .7rem; }
+.mumix-admin-login-panel > p { color: var(--muted); line-height: 1.7; }
+.mumix-admin-login-panel input { border-radius: .65rem; padding: .8rem 1rem; }
+.mumix-dashboard {
+  background: var(--paper);
+}
+.mumix-dashboard .mumix-sidebar {
+  background: #f7f1e8;
+}
+.mumix-dashboard .mumix-sidebar a {
+  transition: color 200ms ease, background-color 200ms ease, transform 200ms ease;
+}
+.mumix-dashboard .mumix-dashboard-heading h1 {
+  letter-spacing: -.04em;
+}
+.mumix-dashboard .mumix-admin-stats {
+  border-radius: .85rem;
+  box-shadow: 0 3px 14px #12333a0a;
+}
+.mumix-dashboard .mumix-order,
+.mumix-dashboard .mumix-summary-links a {
+  border-radius: .85rem;
+  transition: transform 240ms ease, border-color 240ms ease, box-shadow 240ms ease, background-color 240ms ease;
+}
+.mumix-dashboard .mumix-summary-links a { text-decoration: none; }
+.mumix-dashboard .mumix-detail-actions a.button {
+  transition: background-color 200ms ease, border-color 200ms ease, transform 200ms ease;
+}
+.mumix-dashboard .mumix-order-header a.button span,
+.mumix-dashboard .mumix-detail-actions a.button span {
+  display: inline-block;
+  transition: transform 200ms ease;
+}
+.mumix-dashboard .mumix-order-header a.button:hover span,
+.mumix-dashboard .mumix-detail-actions a.button:hover span {
+  transform: translateX(.2rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mumix-login-photo { animation: mumix-login-photo-enter 700ms 100ms ease-out both; }
+  .mumix-login-content .mumix-section-eyebrow,
+  .mumix-admin-login .mumix-section-eyebrow {
+    animation: mumix-hero-enter 480ms 50ms both;
+  }
+  .mumix-login-content h1,
+  .mumix-admin-login h1 { animation: mumix-hero-enter 550ms 120ms both; }
+  .mumix-login-content > div > p,
+  .mumix-admin-login-panel > p { animation: mumix-hero-enter 550ms 190ms both; }
+  .mumix-login-content form,
+  .mumix-admin-login form { animation: mumix-hero-enter 550ms 240ms both; }
+  .mumix-dashboard .mumix-dashboard-heading { animation: mumix-hero-enter 500ms ease-out both; }
+  .mumix-dashboard .mumix-admin-stats { animation: mumix-hero-enter 530ms 70ms ease-out both; }
+}
+@keyframes mumix-login-photo-enter {
+  from { opacity: .55; transform: translateX(-1rem) scale(1.03); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .mumix-dashboard .mumix-order:hover,
+  .mumix-dashboard .mumix-summary-links a:hover {
+    transform: translateY(-.2rem);
+    border-color: #a2beb0;
+    box-shadow: 0 12px 28px #12333a15;
+  }
+  .mumix-dashboard .mumix-sidebar a:hover { transform: translateX(.12rem); }
+}
+@media (max-width: 44rem) {
+  .mumix-login-content { padding: clamp(1.5rem, 6vw, 3rem); }
+  .mumix-admin-login { margin-top: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-login *, .mumix-admin-login *,
+  .mumix-dashboard .mumix-dashboard-reveal *,
+  .mumix-dashboard .mumix-sidebar a {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
+@media (max-width: 44rem) {
+  .mumix-navigation { flex-wrap: wrap; }
+  .mumix-hero, .mumix-cart-grid, .mumix-login { grid-template-columns: 1fr; }
+  .mumix-hero-copy { padding-bottom: 1rem; }
+  .mumix-hero-photo { min-height: clamp(15rem, 75vw, 24rem); }
+  .mumix-login-photo { min-height: 10rem; }
+}
+
+.mumix-dashboard {
+  min-height: calc(100svh - 4.5rem);
+  display: grid;
+  grid-template-columns: minmax(11rem, 15vw) minmax(0, 1fr);
+}
+.mumix-sidebar {
+  border-right: 1px solid var(--line);
+  padding: 1.5rem .85rem;
+  background: #f7f1e8;
+}
+.mumix-sidebar nav { display: grid; gap: .35rem; }
+.mumix-sidebar a {
+  display: block;
+  padding: .6rem .8rem;
+  border-radius: .4rem;
+  text-decoration: none;
+  font-weight: 650;
+}
+.mumix-sidebar a:hover, .mumix-sidebar a:focus-visible { background: #e3f0e9; }
+.mumix-sidebar a[aria-current="page"] { background: var(--accent); color: var(--button-text); }
+.mumix-dashboard-main {
+  width: min(100%, 78rem);
+  margin-inline: auto;
+  padding: clamp(1rem, 3.5vw, 3rem);
+}
+.mumix-dashboard-heading { margin-bottom: 1.5rem; }
+.mumix-dashboard h1 { font-size: clamp(2.5rem, 5vw, 4rem); }
+.mumix-dashboard h2 { font-size: clamp(1.45rem, 2.4vw, 2rem); }
+.mumix-dashboard [id] { scroll-margin-block-start: 1rem; }
+.mumix-dashboard .panel:target {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.mumix-admin-overview, .mumix-order-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.mumix-admin-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  flex: 1 1 18rem;
+  padding: 1rem;
+  margin: 0;
+  border-radius: .6rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.mumix-admin-stats > div { flex: 1; }
+.mumix-admin-stats > div + div { border-left: 1px solid var(--line); padding-left: 1rem; }
+.mumix-admin-stats dt { font-size: .85rem; }
+.mumix-admin-stats dd { margin: .25rem 0 0; font: 1.7rem Georgia, serif; }
+.mumix-admin-sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.mumix-customer-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .9rem; }
+.mumix-customer-table :is(th, td) { padding: .65rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.mumix-customer-table th:first-child { width: 38%; }
+.mumix-customer-table th:nth-child(2) { width: 6.5rem; }
+.mumix-customer-table thead { background: #e5ead9; }
+.mumix-customer-table tbody tr + tr { border-top: 1px solid var(--line); }
+.mumix-customer-table form { margin-block: .65rem; }
+.mumix-status {
+  display: inline-block;
+  padding: .22rem .65rem;
+  border-radius: 999px;
+  background: #ecdfd7;
+  color: #583429;
+  font-size: .82rem;
+  font-weight: 650;
+}
+.mumix-status--assigned { background: #f8e3b8; color: #5b3b19; }
+.mumix-status--live { background: #dce9cc; color: #26432e; }
+.mumix-orders { padding: 0; margin: 0; list-style: none; display: grid; gap: 1rem; }
+.mumix-order {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+  align-items: stretch;
+  gap: clamp(.8rem, 2.5vw, 1.4rem);
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .7rem;
+  background: var(--surface);
+}
+.mumix-order .mumix-theme-cover { min-height: 10rem; border-radius: .45rem; }
+.mumix-order .mumix-theme-cover span { font-size: 1.35rem; }
+.mumix-order-body { align-self: center; }
+.mumix-order-links {
+  border-block-start: 1px solid var(--line);
+  padding-block: .85rem;
+}
+.mumix-order .identifier { margin: 0; }
+
+.mumix-page :is(.button, button, input, select, textarea, .mumix-theme-card, .mumix-order),
+.mumix-navigation a, .mumix-dialog button {
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.mumix-page button.quiet:hover, .mumix-dialog button.quiet:hover { background: #e3f0e9; }
+.mumix-page :is(.button, button):active { transform: translateY(1px); }
+.mumix-page :is(.mumix-theme-card, .mumix-order):focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px #12333a14;
+}
+.mumix-page button[aria-pressed="true"] { background: #dcece3; }
+.mumix-page :is(input, select, textarea):focus { border-color: var(--accent); }
+.mumix-dialog {
+  --ink: #12333a;
+  --accent: #075851;
+  color: var(--ink);
+  background: #fffdf8;
+  width: min(28rem, calc(100% - 2rem));
+  border: 1px solid #d5d8ce;
+  border-radius: .85rem;
+  padding: clamp(1rem, 4vw, 1.75rem);
+  box-shadow: 0 18px 60px #12333a38;
+}
+.mumix-dialog[open] { animation: mumix-dialog-in 180ms ease-out; }
+.mumix-dialog::backdrop { background-color: #102d36a0; }
+.mumix-dialog .actions { justify-content: flex-end; margin-block-start: 1.2rem; }
+@keyframes mumix-dialog-in {
+  from { opacity: 0; transform: translateY(.45rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (max-width: 55rem) {
+  .mumix-dashboard, .mumix-admin-sections { grid-template-columns: 1fr; }
+  /* Keep the content directly below the navigation; don't stretch empty grid rows. */
+  .mumix-dashboard { align-content: start; }
+  .mumix-sidebar { border-right: 0; border-bottom: 1px solid var(--line); padding: .5rem 1rem; }
+  .mumix-sidebar nav { display: flex; flex-wrap: wrap; }
+}
+@media (max-width: 33rem) {
+  .mumix-order { grid-template-columns: 1fr; }
+  .mumix-order .mumix-theme-cover { min-height: 8rem; }
+  .mumix-customer-table :is(th, td) { padding: .4rem .3rem; }
+  .mumix-customer-table th:nth-child(2) { width: 4.85rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-page *, .mumix-navigation *, .mumix-dialog[open], .mumix-dialog * {
+    animation-duration: 0s;
+    transition-duration: 0s;
+  }
+}
+
+.mumix-theme-cover--botanical {
+  background: linear-gradient(100deg, #fffdf4e8, #e3e9d78f), url('/storefront/wedding-flowers.webp') center / cover;
+}
+.mumix-customer-table summary { border-radius: .3rem; padding: .3rem; }
+.mumix-customer-table summary:hover { background: #e3f0e9; }
+
+.mumix-home-steps ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.4rem;
+  padding-inline-start: 1.35rem;
+}
+.mumix-home-steps li::marker { color: var(--accent); font-weight: 700; }
+.mumix-home-steps p { color: var(--muted); margin-top: .35rem; }
+
+.mumix-store-navigation .mumix-mobile-header, .mumix-bottom-nav { display: none; }
+.mumix-catalog-search { margin: 1.4rem 0 .8rem; }
+.mumix-catalog-search input {
+  padding: .8rem 1rem;
+  border-radius: .8rem;
+}
+.mumix-category-list {
+  display: flex;
+  gap: .45rem;
+  overflow-x: auto;
+  padding: .25rem .3rem .65rem;
+  margin-inline: -.3rem;
+}
+.mumix-category-list button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  border-radius: .75rem;
+  border-color: var(--line);
+}
+.mumix-category-list button[aria-pressed="true"] {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.mumix-category-list small { margin-inline-start: .25rem; }
+.mumix-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.25rem), 1fr));
+  gap: clamp(.7rem, 2vw, 1.25rem);
+  margin-top: 1rem;
+}
+.mumix-catalog-grid .mumix-theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+}
+/* Stretch the one semantic demo link over the card, excluding its cart button. */
+.mumix-card-demo-link { color: inherit; text-decoration: none; }
+.mumix-card-demo-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+.mumix-catalog-grid .mumix-card-details button {
+  position: relative;
+  z-index: 4;
+}
+.mumix-catalog-grid .mumix-theme-card:has(.mumix-card-demo-link:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+/* Katalog: sampul tema ditampilkan di layar ponsel, bukan tiga panel dekoratif.
+   Perangkat dibuat dengan CSS supaya nama contoh tetap mengikuti katalog dari database. */
+.mumix-catalog-art {
+  --art-image: linear-gradient(145deg, #dee5df, #b9cfc6);
+  --art-paper: #e8e9dd;
+  --art-ink: #254d48;
+  --art-screen-top: #f9f7eced;
+  --art-screen-bottom: #f3efe066;
+  --art-stage-a: #f7f1e8;
+  --art-stage-b: #d8e3d9;
+  --art-halo: #dfeae0;
+  --art-type-shadow: #ffffff8c;
+  --phone-turn: -8deg;
+  --phone-angle: -5deg;
+  --phone-offset: 0rem;
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 5;
+  padding: .75rem;
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 52% 45%, var(--art-halo) 0 37%, transparent 37.5%),
+    linear-gradient(155deg, var(--art-stage-a), var(--art-stage-b));
+  overflow: hidden;
+}
+.mumix-catalog-art::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 83%;
+  aspect-ratio: 1;
+  left: 9%;
+  top: 15%;
+  border: 1px solid #fffdf89e;
+  border-radius: 50%;
+  pointer-events: none;
+}
+/* Shared demo cover artwork for Collections and landing previews. */
+.mumix-art--botanical {
+  --art-image: url('/storefront/demo-id-2026-botanical-cover.webp?v=hd-hijab-101');
+  --art-paper: #e8f0e2;
+  --art-ink: #27594c;
+  --art-stage-a: #fcf5e9;
+  --art-stage-b: #bcd8c9;
+  --art-halo: #d8e8d9;
+  --phone-turn: -11deg;
+  --phone-angle: -7deg;
+}
+.mumix-art--nocturne {
+  --art-image: url('/storefront/demo-id-2026-nocturne-cover.webp?v=hd-hijab-101');
+  --art-paper: #15243d;
+  --art-ink: #f3d9a9;
+  --art-screen-top: #0c1931a8;
+  --art-screen-bottom: #07142885;
+  --art-stage-a: #dae0e8;
+  --art-stage-b: #8796ad;
+  --art-halo: #afbed0;
+  --art-type-shadow: #071226;
+  --phone-turn: 11deg;
+  --phone-angle: 8deg;
+  --phone-offset: .2rem;
+}
+.mumix-art--velvet-rose {
+  --art-image: url('/storefront/demo-id-2026-velvet-rose-cover.webp?v=hd-hijab-101');
+  --art-paper: #401325;
+  --art-ink: #ffe2bc;
+  --art-screen-top: #270c20ed;
+  --art-screen-bottom: #22061770;
+  --art-stage-a: #f2e5e4;
+  --art-stage-b: #bb8a91;
+  --art-halo: #d8adb1;
+  --art-type-shadow: #240c15;
+  --phone-turn: -7deg;
+  --phone-angle: -4deg;
+  --phone-offset: .3rem;
+}
+.mumix-art--puspa-jawa {
+  --art-image: url('/storefront/demo-id-2026-puspa-jawa-cover.webp?v=hd-hijab-101');
+  --art-paper: #f3e3c8;
+  --art-ink: #59371d;
+  --art-screen-top: #f7e8d9ec;
+  --art-screen-bottom: #e5cba15e;
+  --art-stage-a: #f9eee1;
+  --art-stage-b: #d8bb94;
+  --art-halo: #ead6b9;
+  --phone-turn: 9deg;
+  --phone-angle: 6deg;
+  --phone-offset: -.25rem;
+}
+.mumix-art--ivory-studio {
+  --art-image: url('/storefront/demo-id-2026-ivory-studio-cover.webp?v=hd-hijab-101');
+  --art-paper: #fff7e6;
+  --art-ink: #473830;
+  --art-screen-top: #fffaf0f0;
+  --art-screen-bottom: #faead76a;
+  --art-stage-a: #f9f7f3;
+  --art-stage-b: #ded7cc;
+  --art-halo: #eee9e0;
+  --phone-turn: -13deg;
+  --phone-angle: -9deg;
+  --phone-offset: .2rem;
+}
+.mumix-art--azura {
+  --art-image: url('/storefront/demo-id-2026-azura-cover.webp?v=hd-hijab-101');
+  --art-paper: #eaf1ff;
+  --art-ink: #1d3d64;
+  --art-screen-top: #edf5f9ec;
+  --art-screen-bottom: #d6e9fc66;
+  --art-stage-a: #f2f8fb;
+  --art-stage-b: #a6c9d9;
+  --art-halo: #c8e4ec;
+  --phone-turn: 12deg;
+  --phone-angle: 10deg;
+  --phone-offset: -.15rem;
+}
+.mumix-art-category {
+  position: absolute;
+  z-index: 1;
+  inset: .65rem auto auto .65rem;
+  color: white;
+  background: #102727dc;
+  padding: .25rem .55rem;
+  border-radius: 999px;
+  font-size: .7rem;
+}
+.mumix-phone-mockup {
+  display: block;
+  position: relative;
+  height: 81%;
+  aspect-ratio: 9 / 19;
+  border: clamp(3px, .45vw, 6px) solid #171b20;
+  border-radius: clamp(1rem, 2.1vw, 1.95rem);
+  background: linear-gradient(110deg, #535653, #191c20 35%, #31353a 80%, #888983);
+  outline: 1px solid #96948a;
+  box-shadow: .65rem 1.1rem 1.7rem #1a202c35, 1.25rem 2.1rem 2.8rem #1a202c27;
+  transform: perspective(750px) rotateY(var(--phone-turn)) rotateZ(var(--phone-angle)) translateY(var(--phone-offset));
+  transform-style: preserve-3d;
+  transition: transform 350ms cubic-bezier(.2, .75, .3, 1), box-shadow 350ms ease;
+  pointer-events: none;
+}
+.mumix-phone-mockup::before {
+  content: '';
+  position: absolute;
+  width: 2px;
+  height: 17%;
+  left: -5px;
+  top: 23%;
+  border-radius: 4px 0 0 4px;
+  background: #98978f;
+}
+.mumix-phone-screen {
+  position: absolute;
+  inset: 2px;
+  display: block;
+  overflow: hidden;
+  border-radius: clamp(.75rem, 1.75vw, 1.5rem);
+  background-color: var(--art-paper);
+  background-image:
+    linear-gradient(180deg, var(--art-screen-top) 0%, transparent 48%, var(--art-screen-bottom) 100%),
+    var(--art-image);
+  background-position: center;
+  background-size: cover;
+}
+.mumix-phone-couple {
+  position: absolute;
+  z-index: 1;
+  inset: 16% 6% auto;
+  display: grid;
+  justify-items: center;
+  color: var(--art-ink);
+  font: italic 500 clamp(.62rem, 1.2vw, 1.08rem)/1.12 Georgia, 'Times New Roman', serif;
+  text-align: center;
+  text-wrap: balance;
+  text-shadow: 0 1px 5px var(--art-type-shadow);
+}
+.mumix-phone-couple > span { max-width: 100%; overflow-wrap: anywhere; }
+.mumix-phone-ampersand { font-size: .82em; }
+.mumix-phone-island {
+  position: absolute;
+  z-index: 2;
+  top: 5px;
+  left: 50%;
+  width: 34%;
+  height: clamp(.35rem, .85vw, .65rem);
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #111318;
+  box-shadow: 0 1px 2px #0005;
+}
+.mumix-theme-code {
+  display: inline-block;
+  padding: .15rem .5rem;
+  border-radius: 1rem;
+  background: #e4f0ea;
+  color: var(--accent);
+  font-size: .72rem;
+  letter-spacing: .08em;
+  font-weight: 750;
+}
+.mumix-catalog-grid .mumix-card-details { flex: 1; display: flex; align-items: start; flex-direction: column; }
+.mumix-catalog-grid h2 { margin: .45rem 0; font-size: clamp(1.1rem, 3vw, 1.7rem); }
+.mumix-catalog-grid p { flex: 1; font-size: .88rem; }
+.mumix-catalog-grid button, .mumix-in-cart { width: 100%; min-height: 2.75rem; padding-inline: .35rem; }
+.mumix-price { display: grid; gap: .12rem; margin: .5rem 0 .75rem; }
+.mumix-price s { color: #737a77; }
+.mumix-price strong { color: #c84a42; font-size: 1.1rem; }
+.mumix-in-cart { display: grid; place-items: center; border-radius: .35rem; background: #e3edd8; color: #17453c; font-weight: 700; }
+.mumix-cart-toast {
+  position: fixed; z-index: 100; top: calc(4.5rem + env(safe-area-inset-top));
+  inset-inline: 0; margin-inline: auto; width: max-content; max-width: calc(100% - 1.5rem);
+  box-sizing: border-box; display: flex; align-items: center; gap: .55rem;
+  padding: .45rem .55rem; border: 1px solid #bfd3ba; border-radius: .75rem;
+  background: #fffdf8; color: #12333a; box-shadow: 0 .35rem 1.1rem #12333a26;
+  font: 500 .78rem/1.35 system-ui, sans-serif;
+}
+.mumix-cart-toast-icon { display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: #e3f0e9; color: #075851; }
+.mumix-cart-toast-copy { min-width: 0; display: grid; gap: .12rem; overflow-wrap: anywhere; }
+.mumix-cart-toast-copy > span { font-weight: 650; }
+.mumix-cart-toast-copy a { width: fit-content; color: #075851; font-size: .72rem; text-underline-offset: .2em; }
+.mumix-cart-toast-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .65rem; }
+.mumix-cart-toast .mumix-cart-toast-action {
+  background: transparent; border: 0; padding: .25rem 0; color: #075851;
+  font-size: .78rem; font-weight: 750; text-decoration: underline; text-underline-offset: .2em;
+}
+.mumix-cart-toast .mumix-cart-toast-close { display: grid; place-items: center; flex: none; width: 2.75rem; min-height: 2.75rem; padding: 0; border: 0; border-radius: .45rem; background: transparent; color: #486368; }
+.mumix-cart-toast-close:hover { background: #e3f0e9; }
+.mumix-cart-toast :is(button, a):focus-visible { outline: 2px solid #075851; outline-offset: 2px; }
+.mumix-catalog-grid .mumix-card-details .mumix-add-to-cart, .mumix-catalog-grid .mumix-in-cart { margin-top: auto; white-space: nowrap; }
+@media (max-width: 44rem) {
+  .mumix-catalog-grid .mumix-card-details .mumix-add-to-cart, .mumix-catalog-grid .mumix-in-cart {
+    font-size: clamp(.625rem, 2.85vw, .875rem); padding-inline: .2rem; min-height: 2.75rem;
+  }
+}
+
+
+@media (max-width: 44rem) {
+  :root:has(.mumix-store-navigation) { scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+  body:has(.mumix-store-navigation) { padding-bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+  /* The body already reserves space for the floating dock. Do not stack
+     the generic shell's 4rem bottom margin on top of that reserve. */
+  .mumix-collection-page .mumix-collection {
+    margin-block-end: 0;
+    padding-block-end: .5rem;
+  }
+  .mumix-store-navigation {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    flex-wrap: nowrap;
+    align-items: center;
+    padding-block: .6rem;
+  }
+  .mumix-store-navigation .mumix-nav-desktop { display: none; }
+  .mumix-store-navigation .mumix-mobile-header { display: flex; flex-wrap: nowrap; gap: .15rem; }
+  .mumix-icon-button {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+  }
+  .mumix-nav-icon { position: relative; display: inline-grid; }
+  .mumix-cart-badge {
+    position: absolute;
+    inset: -.35rem -.45rem auto auto;
+    display: grid;
+    place-items: center;
+    min-width: 1.05rem;
+    min-height: 1.05rem;
+    padding: 0 .15rem;
+    border: 1px solid white;
+    border-radius: 1rem;
+    background: #a92c36;
+    color: white;
+    font-size: .65rem;
+    font-weight: 750;
+    line-height: 1;
+  }
+  .mumix-bottom-nav {
+    position: fixed;
+    inset: auto .75rem calc(.6rem + env(safe-area-inset-bottom)) .75rem;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: .25rem;
+    background: #fffdf8f5;
+    backdrop-filter: blur(12px);
+    border: 1px solid #d5d8ce;
+    border-radius: 1.05rem;
+    box-shadow: 0 8px 28px #12333a26;
+  }
+  .mumix-bottom-nav a {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .2rem;
+    padding: .48rem .15rem;
+    border-radius: .7rem;
+    color: #a6b1b1;
+    font-size: .72rem;
+    text-decoration: none;
+  }
+  .mumix-store-navigation .mumix-icon-button[aria-current="page"] {
+    background: #e3f0e9;
+    border-radius: .7rem;
+    text-decoration: none;
+  }
+  .mumix-bottom-nav a[aria-current="page"] {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 750;
+  }
+  .mumix-bottom-nav a[aria-current="page"]::before {
+    content: '';
+    position: absolute;
+    top: -.25rem;
+    width: 2rem;
+    height: .24rem;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .mumix-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mumix-catalog-grid .mumix-card-details { padding: .65rem; }
+}
+.mumix-theme-cover--velvet-rose { background: linear-gradient(#391020bb, #391020c9), url('/storefront/velvet-rose.webp') center / cover; color: #ffe5bd; }
+.mumix-theme-cover--puspa-jawa { background: linear-gradient(#faedc4ba, #faedc4d9), url('/storefront/puspa-jawa.webp') center / cover; color: #533016; }
+.mumix-theme-cover--ivory-studio { background: linear-gradient(#fff7e6ba, #fff7e6d9), url('/storefront/ivory-studio.webp') center / cover; color: #473830; }
+.mumix-theme-cover--azura { background: linear-gradient(#dceafdba, #dceafdd9), url('/storefront/azura.webp') center / cover; color: #1d3d64; }
+
+
+.mumix-summary-links {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  margin-top: 1.25rem;
+}
+.mumix-summary-links a {
+  display: block;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface);
+}
+.mumix-summary-links a:hover { border-color: var(--accent); background: #e3f0e9; }
+.mumix-order-list { margin-top: 1.25rem; }
+
+.mumix-detail-header { display: grid; gap: .85rem; margin-block-end: 1.5rem; }
+.mumix-detail-header .section-heading { margin: 0; }
+.mumix-detail-actions { justify-content: space-between; gap: .6rem; }
+.mumix-detail-back { background: transparent; color: var(--accent); }
+.mumix-detail-actions .button { white-space: normal; }
+.mumix-save-toast {
+  position: fixed;
+  z-index: 1100;
+  inset: calc(4.5rem + env(safe-area-inset-top)) 0 auto;
+  width: fit-content;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  max-width: calc(100% - 1.5rem);
+  box-sizing: border-box;
+  padding: .35rem .5rem;
+  font: 500 .875rem/1.35 system-ui, sans-serif;
+  border: 1px solid #bfd3ba;
+  border-radius: .75rem;
+  background: #f7fbf2;
+  color: #17453c;
+  box-shadow: 0 .5rem 1.5rem #12333a24;
+}
+.mumix-save-toast p { margin: 0; overflow-wrap: anywhere; }
+.mumix-save-toast > button { display: grid; place-items: center; flex: none; min-height: 2.5rem; width: 2.5rem; padding: 0; border: 0; background: transparent; color: inherit; }
+
+.mumix-order-dates {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: .35rem .6rem;
+  margin: 0 0 .75rem;
+  font-size: .875rem;
+}
+.mumix-order-dates dd { margin: 0; }
+
+/* Archived customer orders: responsive read-only response summary. */
+.mumix-history-overview { padding: clamp(1.2rem, 3vw, 2rem); }
+.mumix-history-overview h2 { margin-top: .5rem; }
+.mumix-history-overview > p { color: var(--muted); max-width: 58ch; }
+.mumix-history-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0 0;
+}
+.mumix-history-meta div { border-top: 1px solid var(--line); padding-top: .75rem; min-width: 0; }
+.mumix-history-meta dt { color: var(--muted); font-size: .85rem; }
+.mumix-history-meta dd { margin: .25rem 0 0; overflow-wrap: anywhere; font-weight: 650; }
+.mumix-history-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.mumix-history-metric {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .4rem;
+  padding: clamp(1.2rem, 3vw, 1.7rem);
+}
+.mumix-history-metric h2 { margin: 0; font-size: 1.25rem; }
+.mumix-history-total { font: 400 clamp(2.5rem, 7vw, 4rem) Georgia, serif; line-height: 1.2; margin: .3rem 0 0; }
+.mumix-history-metric-description { color: var(--muted); margin-bottom: 0; font-size: .9rem; }
+.mumix-history-details { padding: clamp(1.2rem, 3vw, 2rem); }
+.mumix-history-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin: 1.2rem 0;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: .85rem;
+}
+.mumix-history-tabs a {
+  padding: .6rem 1rem;
+  border-radius: 999px;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: .9rem;
+  font-weight: 650;
+}
+.mumix-history-tabs a:hover,
+.mumix-history-tabs a:focus-visible { background: #e3f0e9; }
+.mumix-history-tabs a[aria-current="page"] { color: var(--button-text); background: var(--accent); }
+.mumix-history-responses > li { align-items: start; }
+.mumix-history-responses > li strong { min-width: min(12rem, 100%); overflow-wrap: anywhere; }
+.mumix-history-responses > li p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.mumix-history-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: 1.25rem;
+  font-size: .9rem;
+}
+@media (max-width: 38rem) {
+  .mumix-history-meta, .mumix-history-metrics { grid-template-columns: 1fr; }
+}
+
+
+
+/* Premium storefront motion: progressive enhancement for the two public pages. */
+.mumix-home-page, .mumix-collection-page { overflow: clip; }
+.mumix-hero { position: relative; overflow: hidden; isolation: isolate; }
+.mumix-hero::before {
+  content: '';
+  position: absolute;
+  width: min(48rem, 68vw);
+  aspect-ratio: 1;
+  right: -13rem;
+  top: -17rem;
+  border: 1px solid #a9baaa75;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.mumix-hero-copy { padding-right: clamp(1rem, 3vw, 3rem); }
+.mumix-hero-kicker, .mumix-section-eyebrow {
+  display: inline-block;
+  color: var(--accent);
+  font-size: .75rem;
+  font-weight: 750;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+.mumix-hero-kicker { margin-bottom: 1.2rem; }
+.mumix-hero h1 {
+  max-width: 11.5ch;
+  font-size: clamp(2.9rem, 5.6vw, 5.3rem);
+  line-height: 1.03;
+  letter-spacing: -.055em;
+}
+.mumix-hero h1 em, .mumix-home-feature h2 em {
+  color: var(--accent);
+  font-weight: 400;
+}
+.mumix-hero-copy > p { max-width: 40ch; line-height: 1.8; }
+.mumix-hero-actions { gap: 1.25rem; margin-top: 1.7rem; }
+.mumix-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2rem;
+  border-radius: 999px;
+  padding: .9rem 1.4rem;
+  box-shadow: 0 .7rem 1.8rem #07585125;
+}
+.mumix-hero-cta span { transition: transform 240ms ease; }
+.mumix-hero-cta:hover span, .mumix-hero-cta:focus-visible span { transform: translateX(.3rem); }
+.mumix-hero-secondary, .mumix-text-link {
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: .15rem;
+}
+.mumix-hero-secondary span, .mumix-text-link span {
+  display: inline-block;
+  transition: transform 240ms ease;
+}
+.mumix-hero-secondary:hover span, .mumix-text-link:hover span,
+.mumix-hero-secondary:focus-visible span, .mumix-text-link:focus-visible span {
+  transform: translate(.2rem, -.2rem);
+}
+.mumix-hero-footnote { display: block; margin-top: 1.7rem; font-size: .8rem; color: var(--muted); }
+.mumix-hero-photo { isolation: isolate; display: grid; align-items: center; }
+.mumix-hero-photo::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 72%;
+  aspect-ratio: 1;
+  border: 1px solid #8faaa371;
+  border-radius: 50%;
+  inset: 15% auto auto 13%;
+  background: radial-gradient(circle, #ffffff85 0%, #e9e8d428 68%, transparent 70%);
+}
+.mumix-hero-photo img { z-index: 1; }
+.mumix-hero-photo-caption {
+  position: absolute;
+  z-index: 2;
+  right: .5rem;
+  bottom: 1.3rem;
+  padding: .55rem .9rem;
+  border-radius: 999px;
+  background: #fffdf8de;
+  border: 1px solid #dfdfd6;
+  font: italic .85rem Georgia, serif;
+  box-shadow: 0 8px 24px #12333a16;
+}
+.mumix-home-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(1.5rem, 7vw, 6rem);
+  align-items: center;
+  padding-block: clamp(2rem, 5vw, 4rem);
+}
+.mumix-home-feature h2 { max-width: 15ch; margin-top: .9rem; }
+.mumix-home-feature p { max-width: 50ch; color: var(--muted); line-height: 1.8; margin-bottom: 1.4rem; }
+.mumix-feature-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .8rem;
+  align-items: center;
+  min-height: 15rem;
+  perspective: 900px;
+}
+.mumix-feature-preview {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-height: clamp(10rem, 20vw, 15rem);
+  padding: 1rem .35rem;
+  border: .35rem solid #fffdf8;
+  border-radius: .6rem;
+  background: #f7f2e7 center / cover;
+  box-shadow: 0 1rem 2rem #12333a1c;
+  color: #143b33;
+  font: italic clamp(.8rem, 1.9vw, 1.25rem) Georgia, serif;
+  transition: transform 350ms ease, box-shadow 350ms ease;
+}
+.mumix-feature-preview span { background: #fffdf8d9; padding: .15rem .4rem; border-radius: .2rem; }
+.mumix-feature-preview--botanical { transform: rotate(-5deg) translateY(.5rem); }
+.mumix-feature-preview--velvet { transform: translateY(-1rem); }
+.mumix-feature-preview--ivory { transform: rotate(5deg) translateY(.5rem); }
+.mumix-section-heading { margin-bottom: 1.7rem; }
+.mumix-section-heading h2 { margin-top: .55rem; }
+.mumix-home-steps { padding-block: clamp(1.5rem, 4vw, 3rem); }
+.mumix-home-steps ol { padding-left: 0; list-style: none; counter-reset: mumix-step; }
+.mumix-home-steps li {
+  counter-increment: mumix-step;
+  padding: 1.4rem;
+  min-height: 12rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+  transition: border-color 250ms ease, box-shadow 250ms ease, transform 250ms ease;
+}
+.mumix-home-steps li::before {
+  content: '0' counter(mumix-step);
+  display: block;
+  color: var(--accent);
+  margin-bottom: 1.1rem;
+  font: italic 1.8rem Georgia, serif;
+}
+.mumix-home-steps li strong { display: block; margin-bottom: .4rem; }
+.mumix-home-steps li p { line-height: 1.7; }
+.mumix-home-faq .grid { align-items: start; }
+.mumix-home-faq details {
+  border-radius: .85rem;
+  transition: border-color 250ms ease, box-shadow 250ms ease;
+}
+.mumix-home-faq summary { font-weight: 700; }
+.mumix-home-faq details[open] { border-color: #a2beb0; box-shadow: 0 8px 24px #12333a12; }
+.mumix-home-faq details[open] p { animation: mumix-faq-enter 260ms ease-out both; margin-top: .8rem; }
+.mumix-collection-heading { margin-bottom: 1.25rem; }
+.mumix-collection-heading h1 { margin: .5rem 0; }
+.mumix-collection-heading p { max-width: 50ch; color: var(--muted); }
+.mumix-collection .mumix-catalog-search input {
+  background: var(--surface);
+  border-radius: 999px;
+  padding: .9rem 1.3rem;
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+.mumix-collection .mumix-catalog-search input:focus-visible { box-shadow: 0 0 0 4px #07585116; }
+.mumix-category-list button { transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease, transform 220ms ease; }
+.mumix-category-list button:active { transform: scale(.97); }
+.mumix-catalog-grid { align-items: stretch; }
+.mumix-catalog-grid .mumix-theme-card {
+  transition: transform 280ms ease, box-shadow 280ms ease, border-color 280ms ease;
+}
+.mumix-catalog-grid .mumix-theme-card .mumix-card-details button { transition: transform 180ms ease, background-color 180ms ease; }
+.mumix-in-cart { animation: mumix-confirmation-in 220ms ease-out both; }
+.mumix-cart-toast { animation: mumix-toast-in 240ms ease-out both; }
+.mumix-page .will-reveal { opacity: 0; transform: translateY(1.35rem); }
+.mumix-page .will-reveal.is-revealed {
+  opacity: 1;
+  transform: none;
+  transition: opacity 550ms ease-out, transform 550ms cubic-bezier(.22, 1, .36, 1);
+}
+
+@keyframes mumix-hero-enter {
+  from { opacity: 0; transform: translateY(1.15rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mumix-photo-enter {
+  from { opacity: 0; transform: translateX(1.5rem) scale(.97); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes mumix-card-enter {
+  from { opacity: 0; transform: translateY(.8rem) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes mumix-faq-enter {
+  from { opacity: 0; transform: translateY(-.3rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mumix-toast-in {
+  from { opacity: 0; transform: translateY(-.45rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes mumix-confirmation-in {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mumix-hero-kicker { animation: mumix-hero-enter 480ms 40ms both; }
+  .mumix-hero h1 { animation: mumix-hero-enter 600ms 120ms both; }
+  .mumix-hero-copy > p { animation: mumix-hero-enter 580ms 210ms both; }
+  .mumix-hero-actions { animation: mumix-hero-enter 550ms 280ms both; }
+  .mumix-hero-footnote { animation: mumix-hero-enter 500ms 340ms both; }
+  .mumix-hero-photo img { animation: mumix-photo-enter 700ms 180ms both; }
+  .mumix-collection-heading { animation: mumix-hero-enter 500ms ease-out both; }
+  .mumix-catalog-grid .mumix-theme-card { animation: mumix-card-enter 380ms ease-out both; }
+}
+@media (hover: hover) and (pointer: fine) {
+  .mumix-feature-gallery:hover .mumix-feature-preview--botanical { transform: rotate(-3deg) translateY(-.2rem); }
+  .mumix-feature-gallery:hover .mumix-feature-preview--velvet { transform: translateY(-1.5rem); }
+  .mumix-feature-gallery:hover .mumix-feature-preview--ivory { transform: rotate(3deg) translateY(-.2rem); }
+  .mumix-home-steps li:hover { transform: translateY(-.25rem); border-color: #a2beb0; box-shadow: 0 12px 28px #12333a12; }
+  .mumix-catalog-grid .mumix-theme-card:hover { transform: translateY(-.35rem); box-shadow: 0 18px 38px #12333a1b; border-color: #a2beb0; }
+  .mumix-theme-card:hover .mumix-phone-mockup,
+  .mumix-theme-card:focus-within .mumix-phone-mockup {
+    transform: perspective(750px) rotateY(var(--phone-turn)) rotateZ(var(--phone-angle)) translateY(calc(var(--phone-offset) - .4rem)) scale(1.025);
+    box-shadow: .85rem 1.5rem 2rem #1a202c35, 1.4rem 2.3rem 3rem #1a202c28;
+  }
+}
+@media (max-width: 44rem) {
+  /* Keep both primary actions in one aligned row on mobile. */
+  .mumix-hero-actions {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    column-gap: clamp(.4rem, 2vw, .8rem);
+  }
+  .mumix-hero-actions .mumix-hero-cta {
+    gap: .35rem;
+    padding: .75rem clamp(.6rem, 2.6vw, .9rem);
+    font-size: clamp(.72rem, 3.2vw, .88rem);
+    white-space: nowrap;
+  }
+  .mumix-hero-actions .mumix-hero-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: .2rem;
+    font-size: clamp(.7rem, 2.9vw, .85rem);
+    white-space: nowrap;
+  }
+  .mumix-hero-copy { padding: 3rem 0 1rem; }
+  .mumix-hero h1 { max-width: 14ch; font-size: clamp(2.55rem, 11vw, 4.4rem); }
+  .mumix-hero-footnote { margin-top: 1.1rem; }
+  .mumix-hero-photo-caption { right: .6rem; bottom: .3rem; font-size: .72rem; }
+  .mumix-home-feature { grid-template-columns: 1fr; gap: 2.4rem; }
+  .mumix-feature-gallery { min-height: 11rem; }
+  .mumix-feature-preview { min-height: clamp(9rem, 40vw, 14rem); }
+  .mumix-home-steps li { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-home-page *, .mumix-collection-page *, .mumix-page .will-reveal {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  .mumix-cart-toast {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .mumix-in-cart { animation: none !important; transition: none !important; }
+}
+
+/* Local grid-only swipe: no View Transition top layer or sticky-header snapshot. */
+@media (prefers-reduced-motion: no-preference) {
+  .mumix-collection .mumix-catalog-grid .mumix-theme-card { animation: none; }
+}
+/* Preserve stacking above ordinary content without snapshotting navigation. */
+@media (max-width: 44rem) {
+  .mumix-store-navigation { z-index: 40; }
+  .mumix-bottom-nav { z-index: 50; }
+}
+
+/* Login admin dan pelanggan berbagi ukuran, urutan, dan jarak pada mobile. */
+@media (max-width: 44rem) {
+  /* Account for the actual in-flow header and the existing body padding
+     for the floating dock, rather than subtracting a guessed header height.
+     A minimum (not a fixed height) keeps errors, zoom and keyboard usable. */
+  body:has(> :is(.mumix-login, .mumix-admin-login)) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+  body:has(> :is(.mumix-login, .mumix-admin-login)) > .mumix-store-navigation {
+    flex: 0 0 auto;
+  }
+  .mumix-login-photo { display: none; }
+  .mumix-login,
+  .mumix-admin-login {
+    flex: 1 0 auto;
+    min-height: 0;
+    min-width: 0;
+    margin: 0;
+    background: linear-gradient(125deg, #f7f0e5 0%, #fbf7f0 66%, #f5f1e8 100%);
+  }
+  .mumix-admin-login.shell {
+    width: 100%;
+    max-width: none;
+    padding: clamp(.65rem, 3vw, 1.25rem);
+    display: grid;
+    place-items: center;
+  }
+  .mumix-login-content {
+    padding: clamp(.65rem, 3vw, 1.25rem);
+    align-items: center;
+    justify-items: center;
+  }
+  .mumix-login-content > div,
+  .mumix-admin-login-panel {
+    width: min(100%, 28rem);
+    max-width: 28rem;
+    padding: clamp(1rem, 4vw, 1.5rem);
+    margin: 0;
+    background: var(--surface);
+    border: 1px solid #d5d8ce;
+    border-radius: 1rem;
+    box-shadow: 0 20px 50px #12333a10;
+    min-width: 0;
+  }
+  .mumix-login h1,
+  .mumix-admin-login h1 {
+    margin-top: .35rem;
+    font-size: clamp(2rem, 8.2vw, 2.5rem);
+    line-height: 1.12;
+    letter-spacing: -.035em;
+  }
+  .mumix-login-content form,
+  .mumix-admin-login form { margin-top: .85rem; }
+  .mumix-login-content :is(input[type="email"], input[type="password"]),
+  .mumix-admin-login :is(input[type="email"], input[type="password"]) {
+    width: 100%;
+    min-height: 2.95rem;
+    padding: .8rem 1rem;
+    border-radius: .65rem;
+    font-size: 1rem;
+    background: #fffdf8;
+  }
+  .mumix-login-content button[type="submit"],
+  .mumix-admin-login button[type="submit"] {
+    width: 100%;
+    min-height: 2.95rem;
+    margin-top: .45rem;
+  }
+  .mumix-login-content .mumix-section-eyebrow { margin-bottom: .4rem; }
+  .mumix-login-note { margin: .65rem 0 0; line-height: 1.45; }
+  .mumix-admin-login-panel > p,
+  .mumix-login-content > div > p:not(.mumix-login-note) {
+    margin-top: .35rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+}
+
+/* Keep the admin desktop sidebar background and divider full-height. */
+.mumix-dashboard--admin .mumix-admin-sidebar-container {
+  min-width: 0;
+  background: #f7f1e8;
+  border-right: 1px solid var(--line);
+}
+.mumix-dashboard--admin .mumix-admin-desktop-sidebar { border-right: 0; }
+@media (max-width: 55rem) {
+  .mumix-dashboard--admin .mumix-admin-sidebar-container { border-right: 0; }
+}
+
+/* Admin navigation uses the existing sidebar on desktop; only phones get a drawer. */
+.mumix-admin-mobile-toolbar,
+.mumix-admin-mobile-drawer,
+.mumix-admin-sidebar-backdrop { display: none; }
+
+@media (max-width: 44rem) {
+  .mumix-dashboard--admin .mumix-admin-sidebar-container { min-width: 0; }
+
+  .mumix-dashboard--admin .mumix-admin-desktop-sidebar { display: none; }
+  .mumix-dashboard--admin .mumix-admin-mobile-toolbar {
+    display: flex;
+    align-items: center;
+    gap: .85rem;
+    min-height: 4rem;
+    padding: .55rem max(1rem, env(safe-area-inset-left));
+    border-bottom: 1px solid var(--line);
+    background: #f7f1e8;
+  }
+  .mumix-dashboard--admin .mumix-admin-menu-button {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--accent);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mumix-dashboard--admin .mumix-admin-current-panel {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+    font-size: .95rem;
+    font-weight: 650;
+  }
+  .mumix-dashboard--admin .mumix-admin-sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 1090;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    background: #122d3480;
+    cursor: pointer;
+  }
+  .mumix-dashboard--admin .mumix-admin-mobile-drawer:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 1091;
+    width: min(21rem, 86vw);
+    height: 100dvh;
+    padding: max(1.2rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: 0 1.2rem 1.2rem 0;
+    background: var(--surface);
+    box-shadow: 1rem 0 3rem #122d3440;
+    animation: mumix-admin-drawer-enter .24s ease-out both;
+  }
+  .mumix-dashboard--admin .mumix-admin-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .15rem .4rem .8rem;
+    border-bottom: 1px solid var(--line);
+  }
+  .mumix-dashboard--admin .mumix-admin-drawer-header strong {
+    color: var(--ink);
+    font-size: 1.15rem;
+  }
+  .mumix-dashboard--admin .mumix-admin-drawer-close {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: .7rem;
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .mumix-dashboard--admin .mumix-admin-mobile-drawer nav {
+    display: grid;
+    align-content: start;
+    gap: .35rem;
+  }
+  .mumix-dashboard--admin .mumix-admin-mobile-drawer nav a {
+    display: flex;
+    align-items: center;
+    min-height: 3rem;
+    padding: .8rem 1rem;
+    border-radius: .7rem;
+    font-size: .98rem;
+    line-height: 1.35;
+  }
+  .mumix-dashboard--admin .mumix-admin-mobile-drawer nav a[aria-current="page"] {
+    background: var(--accent);
+    color: var(--button-text);
+  }
+  .mumix-dashboard--admin :is(.mumix-admin-menu-button, .mumix-admin-drawer-close, .mumix-admin-mobile-drawer nav a):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  @keyframes mumix-admin-drawer-enter {
+    from { opacity: .7; transform: translateX(-1rem); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+}
+@media (max-width: 44rem) and (prefers-reduced-motion: reduce) {
+  .mumix-dashboard--admin .mumix-admin-mobile-drawer { animation: none; }
+}
+
+/* Shared profile menu for authenticated admin and customer headers. */
+.mumix-dashboard-navigation {
+  position: relative;
+  z-index: 80;
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+}
+.mumix-dashboard-navigation .mumix-brand { min-width: 0; }
+/* Scope nested div layout to the account menu; globals.css also styles .navigation div. */
+.mumix-dashboard-navigation .mumix-account-menu {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  margin-left: auto;
+  line-height: 1.4;
+}
+.mumix-account-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0;
+  border: 1px solid #aac5b8;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #156d62, #0c3d45);
+  color: #fffefa;
+  font: 750 1rem/1 system-ui, sans-serif;
+  box-shadow: 0 2px 6px #12333a18;
+  cursor: pointer;
+  transition: box-shadow 160ms ease, transform 160ms ease;
+}
+.mumix-account-avatar[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px #19776a26, 0 3px 8px #12333a18;
+}
+.mumix-account-avatar:active { transform: scale(.96); }
+@media (hover: hover) and (pointer: fine) {
+  .mumix-account-avatar:hover { box-shadow: 0 4px 10px #12333a28; }
+}
+.mumix-account-avatar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.mumix-dashboard-navigation .mumix-account-popover {
+  position: absolute;
+  display: block;
+  top: calc(100% + .5rem);
+  right: 0;
+  z-index: 81;
+  width: min(16rem, calc(100vw - 2rem));
+  padding: .5rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 8px 24px #12333a1c, 0 2px 6px #12333a0c;
+  transform-origin: top right;
+  animation: mumix-account-enter 160ms ease-out both;
+}
+@keyframes mumix-account-enter {
+  from { opacity: 0; transform: translateY(-3px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.mumix-dashboard-navigation .mumix-account-summary {
+  display: grid;
+  grid-template-columns: 2.125rem minmax(0, 1fr);
+  align-items: center;
+  gap: .625rem;
+  padding: .375rem;
+}
+.mumix-account-summary-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 50%;
+  background: #e3f0e9;
+  color: #075851;
+  font: 750 .95rem/1 system-ui, sans-serif;
+}
+.mumix-dashboard-navigation .mumix-account-summary-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .125rem;
+  min-width: 0;
+  align-items: start;
+}
+.mumix-account-summary-text strong {
+  font-size: .875rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+.mumix-account-email {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: .75rem;
+  line-height: 1.4;
+}
+.mumix-dashboard-navigation .mumix-account-divider {
+  display: block;
+  height: 1px;
+  background: var(--line);
+  margin: .375rem .25rem;
+}
+.mumix-account-popover form { margin: 0; }
+.mumix-account-popover .mumix-account-logout {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .625rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .5rem .625rem;
+  border: 0;
+  border-radius: .625rem;
+  background: transparent;
+  color: #a22d32;
+  font-size: .875rem;
+  font-weight: 650;
+  text-align: left;
+  transition: background-color 160ms ease;
+}
+.mumix-account-logout svg { flex: 0 0 auto; }
+@media (hover: hover) and (pointer: fine) {
+  .mumix-account-popover .mumix-account-logout:hover { background: #f9eceb; }
+}
+.mumix-account-popover .mumix-account-logout:active { background: #f9eceb; }
+.mumix-account-popover .mumix-account-logout:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (max-width: 44rem) {
+  .mumix-dashboard-navigation {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: .6rem;
+  }
+  .mumix-dashboard-navigation .mumix-brand {
+    font-size: clamp(1.08rem, 4.8vw, 1.4rem);
+    white-space: nowrap;
+  }
+  .mumix-dashboard-navigation .mumix-brand svg { flex: 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-account-avatar, .mumix-account-popover .mumix-account-logout { transition: none; }
+  .mumix-account-avatar:active { transform: none; }
+  .mumix-dashboard-navigation .mumix-account-popover { animation: none; }
+}
+
+
+/* Contextual product details: a text action, not a second checkout button. */
+.mumix-page .mumix-catalog-grid .mumix-theme-card .mumix-card-details button.mumix-card-inclusions {
+  display: inline-flex; align-items: center; justify-content: flex-start; gap: .3rem;
+  align-self: flex-start; width: fit-content; max-width: 100%; min-height: 2.75rem;
+  padding: .25rem 0; margin: 0 0 .25rem; border: 0; border-radius: 0;
+  color: var(--accent); background: transparent; box-shadow: none;
+  font-size: .82rem; font-weight: 650; text-align: left;
+  transform: none;
+}
+.mumix-card-inclusions span {
+  min-width: 0; overflow-wrap: anywhere; text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: .2em;
+}
+.mumix-card-inclusions svg { flex: none; }
+.mumix-card-info-arrow { transition: transform 180ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .mumix-page .mumix-catalog-grid .mumix-theme-card .mumix-card-details button.mumix-card-inclusions:hover {
+    background: transparent; color: #06453f;
+  }
+  .mumix-card-inclusions:hover span { text-decoration-color: currentColor; }
+  .mumix-card-inclusions:hover .mumix-card-info-arrow { transform: translateX(.2rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-card-info-arrow { transition: none; }
+  .mumix-card-inclusions:hover .mumix-card-info-arrow { transform: none; }
+}
+.mumix-product-specs { margin: 1rem 0 0; }
+.mumix-product-specs > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: .8rem; padding: .8rem 0; border-top: 1px solid var(--line); }
+.mumix-product-specs dt { font-weight: 700; }
+.mumix-product-specs dd { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+
+html:has(.mumix-product-modal) { scrollbar-gutter: stable; }
+html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: none; }
+.mumix-collection dialog.mumix-product-modal {
+  position: fixed; inset: 0; margin: auto; width: 100%; max-width: none;
+  height: 100%; height: 100dvh; max-height: none; padding: clamp(.5rem, 2vw, 1.5rem);
+  box-sizing: border-box; border: 0; background: transparent; color: var(--ink);
+  overflow: hidden; overscroll-behavior: contain;
+}
+.mumix-collection dialog.mumix-product-modal[open] { display: grid; place-items: center; }
+.mumix-product-modal::backdrop { background: #102d36a0; }
+.mumix-product-modal-panel {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(100%, 39rem); max-height: 100%; min-height: 0; min-width: 0;
+  box-sizing: border-box; overflow: hidden; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 1rem; box-shadow: 0 18px 60px #12333a38;
+  animation: mumix-dialog-in 180ms ease-out;
+}
+.mumix-product-modal-header { display: flex; align-items: start; justify-content: space-between; gap: .75rem; padding: 1rem; border-bottom: 1px solid var(--line); }
+.mumix-product-modal-theme { color: var(--muted); font-size: .83rem; font-weight: 650; overflow-wrap: anywhere; }
+.mumix-product-modal-header h2 { margin: .2rem 0 0; font-size: clamp(1.2rem, 4vw, 1.7rem); }
+.mumix-product-modal .mumix-product-modal-close { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); }
+.mumix-product-modal-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 1rem; }
+.mumix-product-modal-content h3 { margin: 0 0 .75rem; font-size: 1.1rem; font-weight: 650; }
+.mumix-product-features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; margin: 0 0 .65rem; padding: 0; list-style: none; }
+.mumix-product-features li { display: flex; align-items: center; gap: .4rem; min-width: 0; padding: .45rem; border-radius: .5rem; background: var(--paper); font-size: .8rem; overflow-wrap: anywhere; }
+.mumix-product-features svg { width: 1.1rem; height: 1.1rem; flex: none; color: var(--accent); }
+.mumix-product-note { color: var(--muted); font-size: .8rem; margin-bottom: 1.1rem; }
+.mumix-product-modal-actions { padding: .75rem 1rem; border-top: 1px solid var(--line); }
+.mumix-product-modal-actions button { width: 100%; min-height: 2.75rem; }
+.mumix-product-modal button:focus-visible, .mumix-card-inclusions:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 44rem) {
+  .mumix-product-specs > div { grid-template-columns: 1fr; gap: .2rem; }
+}
+@media (max-width: 22rem) {
+  .mumix-product-features { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-product-modal-panel { animation: none; }
+}
+
+/* Customer order editor: compact, scoped to the editable panel only. */
+.mumix-dashboard .mumix-order-editor-panel { padding: clamp(.75rem, 2vw, 1.25rem); min-width: 0; }
+.mumix-dashboard .mumix-order-editor-panel > h2 { font-size: 1.35rem; margin-bottom: .85rem; }
+.mumix-invitation-editor fieldset { min-width: 0; }
+.mumix-invitation-editor .sub-panel { padding: .75rem; margin-bottom: .8rem; border-radius: .65rem; }
+.mumix-invitation-editor legend { font-size: .9rem; color: var(--ink); }
+.mumix-invitation-editor .grid { gap: .6rem; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); }
+.mumix-invitation-editor label { font-size: .84rem; gap: .25rem; margin-bottom: .55rem; min-width: 0; }
+.mumix-invitation-editor :is(input:not([type="file"]):not([type="hidden"]),textarea) {
+  font-size: 1rem; padding: .5rem .6rem; border-radius: .45rem; min-width: 0; max-width: 100%;
+}
+.mumix-invitation-editor textarea { resize: vertical; line-height: 1.45; }
+.mumix-invitation-editor .sub-panel > :last-child { margin-bottom: 0; }
+.mumix-invitation-editor .sub-panel .grid h3 { font-size: .95rem; margin: 0 0 .6rem; }
+.mumix-invitation-editor .mumix-editor-hint { color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.mumix-invitation-editor .mumix-editor-actions { gap: .5rem; justify-content: flex-end; }
+.mumix-invitation-editor .mumix-editor-actions button { min-height: 2.75rem; border-radius: .55rem; }
+.mumix-invitation-editor .mumix-editor-actions button[value="save"]:not(:only-child) { background: transparent; color: var(--accent); }
+@media (max-width: 44rem) {
+  .mumix-dashboard .mumix-order-editor-panel { padding: .65rem; }
+  .mumix-invitation-editor .sub-panel { padding: .55rem; }
+  .mumix-invitation-editor .grid { gap: .35rem; }
+  .mumix-invitation-editor .mumix-editor-actions button { flex: 1; }
+}
+
+.mumix-art--postmark {
+  --art-image: url('/storefront/demo-id-2026-postmark-cover.png');
+  --art-paper: #f7f0e3;
+  --art-ink: #7c293c;
+}
+
+/* Inactive Minangkala preview uses the same local illustration as DEMO. */
+.mumix-art--minangkala {
+  --art-image: url('/storefront/demo-id-2026-minangkala-cover.svg?v=1');
+}
+.mumix-theme-cover--minangkala { background: linear-gradient(transparent, #37141dbb), var(--art-image, url('/storefront/demo-id-2026-minangkala-cover.svg?v=1')) center / cover; color: #fff1d0; }
+
+/* Quantity is per independent invitation, not per theme. */
+.mumix-cart-items li { flex-wrap:wrap; }
+.mumix-cart-quantity { display:flex;flex-direction:column;align-items:flex-end;gap:.35rem;flex-shrink:0; }
+.mumix-cart-stepper { display:flex;align-items:center;border:1px solid #d9ddd5;border-radius:.6rem;overflow:hidden; }
+.mumix-cart-stepper button.quiet { min-width:2rem;min-height:2rem;padding:.2rem .45rem;border:0;border-radius:0;background:transparent;color:#075851;box-shadow:none; }
+.mumix-cart-stepper button:disabled { opacity:.4;cursor:not-allowed; }
+.mumix-cart-stepper output { min-width:2ch;text-align:center;font-variant-numeric:tabular-nums;font-size:.9rem; }
+.mumix-cart-line-total { font-weight:650;font-size:.85rem;color:#12333a;white-space:nowrap; }
+.mumix-cart-multi-note { margin:.75rem 0;font-size:.86rem;line-height:1.5;color:#486368; }
+@media(max-width:44rem) { .mumix-cart-items li { display:grid;grid-template-columns:minmax(0,1fr) auto; } .mumix-cart-items li .mumix-cart-theme-link { grid-column:1; } .mumix-cart-items li .mumix-cart-quantity { grid-column:1;grid-row:2;flex-direction:row;align-items:center;justify-content:space-between; } .mumix-cart-items li .mumix-cart-remove { grid-column:2;grid-row:1; } }
+
+.mumix-history-export { margin-block: 1rem; }
+.mumix-history-export .button { display:inline-flex;align-items:center;gap:.5rem; }
+.mumix-history-export p { overflow-wrap:anywhere; }
+@media(max-width:44rem) { .mumix-history-export .button,.mumix-history-export button { width:100%;justify-content:center; } }

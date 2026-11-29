@@ -1,0 +1,56 @@
+import { z } from 'zod';
+import { createApp } from '@/app';
+import { createAuthRepo, createAuthUseCases, createSessionStore } from '@/modules/auth';
+import { createUsersRepo, createUsersUseCases } from '@/modules/users';
+import { createPrisma } from '@/shared/prisma';
+import { createRedis } from '@/shared/redis';
+
+const config = z.object({
+  PORT: z.coerce.number().int().min(1).max(65535).default(4001),
+  DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://redis:6379'),
+  TRUST_INGRESS_REAL_IP: z.enum(['true', 'false']).default('false'),
+  SESSION_TTL_SECONDS: z.coerce.number().int().min(1).max(604800).default(86400),
+}).parse(process.env);
+
+const prisma = createPrisma(config.DATABASE_URL);
+const redis = createRedis(config.REDIS_URL);
+const app = createApp({
+  trustProxy: config.TRUST_INGRESS_REAL_IP === 'true',
+  async checkReadiness() {
+    await Promise.all([prisma.$queryRaw`SELECT 1`, redis.ping()]);
+  },
+  auth: createAuthUseCases(createAuthRepo(prisma), createSessionStore(redis, config.SESSION_TTL_SECONDS)),
+  users: createUsersUseCases(createUsersRepo(prisma)),
+});
+
+redis.on('error', () => app.log.warn('Redis connection error'));
+
+app.addHook('onClose', async () => {
+  redis.disconnect();
+  await prisma.$disconnect();
+});
+
+let closing = false;
+
+async function stop() {
+  if (closing) return;
+  closing = true;
+
+  try {
+    await app.close();
+  } catch (error) {
+    app.log.error({ err: error }, 'Shutdown failed');
+    process.exitCode = 1;
+  }
+}
+
+process.once('SIGTERM', () => void stop());
+process.once('SIGINT', () => void stop());
+
+void app.listen({ host: '0.0.0.0', port: config.PORT }).catch(async (error: unknown) => {
+  if (closing) return;
+  app.log.error({ err: error }, 'Startup failed');
+  process.exitCode = 1;
+  await stop();
+});
