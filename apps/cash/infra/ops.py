@@ -14,6 +14,7 @@ import tarfile
 import tempfile
 import time
 import object_backup
+from state_paths import state_directory
 
 
 def require(condition, message):
@@ -479,7 +480,7 @@ if __name__ == "__main__":
     os.umask(0o077)
     project = os.environ.get("CASH_PROJECT", "cash")
     require(re.fullmatch(r"cash(?:-(?:drill|restore)-[a-z0-9-]+)?", project), "Nama project tidak valid.")
-    directory = Path(os.environ.get("CASH_STATE_ROOT", "/var/lib/mumix-cash")).resolve()/project
+    directory = state_directory(project)
     config_path = Path(__file__).resolve().parents[1] / ".env" if project == "cash" else directory / "stack.env"
     action = sys.argv[1]
     # Docker queries during bootstrap use the same sanitized daemon environment as rollout.

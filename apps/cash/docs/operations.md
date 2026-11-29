@@ -4,7 +4,7 @@
 
 Gunakan Linux dengan Docker Engine, BuildKit, Compose v2.24.4 atau lebih baru, Python 3.11+, Make, Git, OpenSSH, GnuPG dan Caddy 2.10+. Build dan regresi memakai Node 24 dan npm. Runner dan VPS harus memakai arsitektur image yang sama. Operator Docker dapat membaca credential container dan data tenant. Batasi akses SSH dan Docker ke operator yang ditunjuk, catat perubahan dan pisahkan akun SFTP backup dari pengelola aplikasi. Siapkan filesystem terenkripsi untuk Docker dan staging. Ukur ruang untuk bucket lengkap, dump, ciphertext, salinan verifikasi, restore kedua dan dua rilis image.
 
-1. Pilih SHA yang selesai direview. Checkout SHA tersebut di direktori rilis. Simpan direktori state di luar checkout. Dari root monorepo, jalankan `make config PRODUCT=cash` sebagai operator yang berhak menulis `/var/lib/mumix-cash`. Pada instalasi kosong file dibuat otomatis; isi anggaran sebelum mengulang config. File `apps/cash/.env` berizin 0600, tidak masuk Git atau build context. Generator menolak menimpa file yang sudah ada. Drill/restore tetap memakai `stack.env` privat di direktori state masing-masing. Jangan gunakan checkout produksi untuk pengembangan lokal.
+1. Pilih SHA yang selesai direview. Checkout SHA tersebut di direktori produksi permanen. Dari root monorepo, jalankan `make config PRODUCT=cash` sebagai operator pemilik checkout. State privat dibuat otomatis di `apps/cash/.state/cash` (0700), tanpa sudo. Pada instalasi kosong file dibuat otomatis; isi anggaran sebelum mengulang config. File `apps/cash/.env` berizin 0600, tidak masuk Git atau build context. Generator menolak menimpa file yang sudah ada. Drill/restore tetap memakai `stack.env` privat di direktori state masing-masing. Jangan gunakan checkout produksi untuk pengembangan lokal.
 2. Isi `APP_CPUS/APP_MEMORY`, `DB_CPUS/DB_MEMORY`, `STORAGE_CPUS/STORAGE_MEMORY` dan `SCANNER_CPUS/SCANNER_MEMORY` sesuai kapasitas yang tersedia setelah OS, proxy dan layanan lain. CPU berupa angka positif, memori memakai satuan m atau g. Ukur peak RSS ClamAV saat reload signature dan saat restore. Sisakan headroom untuk job migrasi, backup, kernel dan page cache. Verifikasi limit efektif dengan `docker stats --no-stream` dan `docker inspect` pada tiap container. Uji beban dan persetujuan kapasitas masih diperlukan.
 3. Isi tujuan SFTP `BACKUP_REMOTE=user@host:/direktori`, fingerprint publik GPG penerima di `BACKUP_RECIPIENT` dan direktori privat absolut di `STAGING_DIR`. Buat direktori SFTP terlebih dahulu. `BACKUP_SSH_CONFIG` opsional menunjuk file konfigurasi OpenSSH operator. Pin host key dari kanal tepercaya dan pakai key khusus atau agent. Pastikan direktori remote hanya dapat diakses tim pemulihan. Siapkan salinan immutable atau kontrol hapus independen pada host tujuan. Simpan private key GPG pada operator recovery terpisah, escrow konfigurasi aplikasi terutama `RATE_KEY`. Uji akses dengan identitas operator yang akan menjalankan backup.
 4. Pertahankan `APP_ORIGIN=https://cash.mumix.biz.id`. Frontend mengikat loopback port 3130. Jika port berubah, sesuaikan upstream Caddy. PostgreSQL dan MinIO hanya masuk jaringan internal per project. Volume database, objek dan signature mendapat prefiks project. Lingkungan dev memakai project `cash-dev`. Produksi memakai `cash`, latihan `cash-drill-*`, pemulihan `cash-restore-*`. Pisahkan seluruh secret dan budget dari Wedding/Edu.
@@ -16,7 +16,7 @@ Produksi Cash memakai network eksternal `proxy` secara tetap, seperti Landing da
 
 ## Peralihan nama project (instalasi kosong)
 
-Perubahan ini bukan migrasi data. Project lama `mumix-cash-prod` dan volume lamanya tidak digunakan ulang. Pastikan backup terverifikasi bila ada data yang perlu dipertahankan, lalu hentikan dan hapus hanya container project lama dari checkout dan konfigurasi lamanya. Jangan menjalankan prune global atau menghapus volume Wedding/Edu. Volume lama boleh dipertahankan untuk investigasi. Jika project `cash` pernah dipakai untuk dev, pastikan resource tersebut diarsipkan atau dibersihkan secara terpisah sebelum instalasi baru. Konfigurasi produksi adalah `apps/cash/.env`; state rilis tetap di `/var/lib/mumix-cash/cash/`. Jalankan generator sekali, isi budget dan konfigurasi operator. Jangan menyalin `release.json` lama ke state baru. Preflight menolak container project lama dan resource `cash` yang sudah ada sebelum inisialisasi pertama. Marker `deployment-started` menandai percobaan awal agar retry tidak dianggap sebagai instalasi baru. Jangan menghapus state saat deployment berjalan.
+Perubahan ini bukan migrasi data. Project lama `mumix-cash-prod` dan volume lamanya tidak digunakan ulang. Pastikan backup terverifikasi bila ada data yang perlu dipertahankan, lalu hentikan dan hapus hanya container project lama dari checkout dan konfigurasi lamanya. Jangan menjalankan prune global atau menghapus volume Wedding/Edu. Volume lama boleh dipertahankan untuk investigasi. Jika project `cash` pernah dipakai untuk dev, pastikan resource tersebut diarsipkan atau dibersihkan secara terpisah sebelum instalasi baru. Konfigurasi produksi adalah `apps/cash/.env`; state rilis berada di `apps/cash/.state/cash/`. Jalankan generator sekali, isi budget dan konfigurasi operator. Jangan menyalin `release.json` dari project berbeda. Untuk state project cash yang sama, gunakan prosedur pemindahan berikut. Preflight menolak container project lama dan resource `cash` yang sudah ada sebelum inisialisasi pertama. Marker `deployment-started` menandai percobaan awal agar retry tidak dianggap sebagai instalasi baru. Jangan menghapus state saat deployment berjalan.
 
 ## Pemindahan konfigurasi lama
 
@@ -32,19 +32,34 @@ make config PRODUCT=cash
 
 Jangan menimpa `.env` yang sudah ada. Simpan file lama sebagai salinan privat untuk rollback checkout lama. Jangan menghapus state rilis atau volume. Bila berganti checkout, pindahkan `.env` asli secara aman; generator menolak inisialisasi baru bila state lama ditemukan.
 
+## Pemindahan state operator lama (project yang sama)
+
+Untuk instalasi kosong tanpa state lama, tidak ada tindakan tambahan. Jika versi sebelumnya sudah mencatat deployment, hentikan seluruh operasi deploy/update/backup/restore dan timer pada semua checkout. Simpan salinan privat state asli dan pindahkan direktori project yang sama secara utuh, bukan membuat state baru. Dari root monorepo, dengan kepemilikan direktori di tangan operator:
+
+```bash
+test -d /var/lib/mumix-cash/cash &&
+test ! -e apps/cash/.state/cash &&
+test ! -L apps/cash/.state/cash &&
+install -d -m 700 apps/cash/.state &&
+mv --no-clobber -T /var/lib/mumix-cash/cash apps/cash/.state/cash &&
+chmod 700 apps/cash/.state apps/cash/.state/cash
+```
+
+Jika stack.env lama ikut dipindahkan, gunakan isinya untuk memulihkan apps/cash/.env apabila belum ada; jangan rotasi secret. Periksa `make config PRODUCT=cash`, kemudian `make status PRODUCT=cash` untuk instalasi existing. Default baru menolak state lama yang masih berisi data operasional; direktori lama kosong atau hanya memiliki lock idle tidak menghalangi fresh deployment. `CASH_STATE_ROOT` tetap tersedia untuk recovery atau penggunaan lokasi state khusus secara eksplisit, dengan struktur <root>/<project>. Jangan jalankan checkout lama dan baru dengan state/lock berbeda secara bersamaan.
+
 ## Rilis dan update
 
 Workflow PR menguji aplikasi dan operasi memakai fixture sintetis. Dispatch manual di main yang lulus seluruh gate menghasilkan paket image dan checksum. Operator mengambil artefak dari run untuk SHA yang disetujui, membandingkan SHA Git dan digest artefak GitHub, lalu menjalankan `sha256sum -c release.sha256` dan `zstd -dc release.tar.zst | docker load` dengan `set -o pipefail`. Pada host build, `make build` menghasilkan pasangan `mumix-cash-runtime:<SHA>` dan `mumix-cash-operator:<SHA>`. Simpan paket rilis sebelumnya dan backup key di lokasi terpisah.
 
 Jalankan `make deploy` pada instalasi kosong dan `make update` dari checkout SHA tujuan saat memperbarui. Keduanya membangun image yang belum tersedia (atau gunakan `CASH_BUILD=0` untuk mewajibkan artefak terverifikasi), memakai lock nonblocking per project, memverifikasi label image, checksum SQL, urutan histori Prisma dan hasil readiness. Wrapper hanya memperbarui penunjuk rilis sesudah frontend sehat. Dev memakai `npm ci && make dev`. Untuk regresi, pasang Chromium Playwright dan jalankan `make test` pada stack dev sintetis. `make security` memasang Trivy 0.76.2 terverifikasi untuk Linux x86-64, mengaudit kedua lockfile, menjalankan aturan ESLint untuk sink berbahaya dan Gitleaks, lalu memindai lima image. Exit nonzero memblokir paket.
 
-Project produksi selalu memakai direktori state yang sama di semua checkout dan `.env` asli harus dipertahankan. Untuk alat Compose langsung dan bootstrap admin, gunakan konteks berikut dari direktori `apps/cash`. Sesuaikan project hanya untuk drill. Pastikan shell tidak mengekspor nilai credential dengan nama yang sama dengan file operator.
+Project produksi memakai checkout permanen; `.state/` dan `.env` asli harus dipertahankan. Jangan gunakan git clean -x. Jika mengganti checkout, hentikan operasi dan pindahkan keduanya secara aman sebelum melanjutkan. Untuk alat Compose langsung dan bootstrap admin, gunakan konteks berikut dari direktori `apps/cash`. Sesuaikan project hanya untuk drill. Pastikan shell tidak mengekspor nilai credential dengan nama yang sama dengan file operator.
 
 ```bash
 project=cash
 config=.env
 if [[ "$project" != cash ]]; then
-  config=/var/lib/mumix-cash/$project/stack.env
+  config=${CASH_STATE_ROOT:-.state}/$project/stack.env
 fi
 rev=$(git rev-parse HEAD)
 export APP_IMAGE=mumix-cash-runtime:$rev OPERATOR_IMAGE=mumix-cash-operator:$rev

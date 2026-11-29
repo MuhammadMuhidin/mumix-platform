@@ -4,13 +4,13 @@ from pathlib import Path
 import re
 import secrets
 import sys
+from state_paths import state_directory
 
 project = sys.argv[1] if len(sys.argv) == 2 else "cash"
 if not re.fullmatch(r"cash(?:-(?:drill|restore)-[a-z0-9-]+)?", project):
     sys.exit("Nama project tidak valid.")
 os.umask(0o077)
-directory = Path(os.environ.get("CASH_STATE_ROOT", "/var/lib/mumix-cash")) / project
-directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+directory = state_directory(project)
 path = Path(__file__).resolve().parents[1] / ".env" if project == "cash" else directory / "stack.env"
 legacy = directory / "stack.env"
 if project == "cash" and (legacy.exists() or legacy.is_symlink()):
