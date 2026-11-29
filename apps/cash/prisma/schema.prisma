@@ -1,0 +1,394 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  CUSTOMER
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum PortalStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Account {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email               String              @unique
+  password_hash       String?
+  role                Role
+  status              AccountStatus       @default(ACTIVE)
+  created_at          DateTime            @default(now()) @db.Timestamptz
+  tenant              Tenant?
+  sessions            Session[]
+  credential          Credential?
+  platform_events     PlatformAudit[]
+  subscription_events SubscriptionEvent[]
+
+  @@map("accounts")
+}
+
+model Session {
+  token_hash String    @id
+  user_id    String    @db.Uuid
+  account    Account   @relation(fields: [user_id], references: [id], onDelete: Restrict)
+  last_seen  DateTime  @default(now()) @db.Timestamptz
+  expires_at DateTime  @db.Timestamptz
+  revoked_at DateTime? @db.Timestamptz
+
+  @@index([user_id])
+  @@map("sessions")
+}
+
+model Credential {
+  user_id    String   @id @db.Uuid
+  account    Account  @relation(fields: [user_id], references: [id], onDelete: Restrict)
+  token_hash String   @unique
+  expires_at DateTime @db.Timestamptz
+
+  @@map("credentials")
+}
+
+model Tenant {
+  payment_proofs     payment_proofs[]
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  owner_id           String               @unique @db.Uuid
+  owner              Account              @relation(fields: [owner_id], references: [id], onDelete: Restrict)
+  subscription       Subscription?
+  events             SubscriptionEvent[]
+  profiles           Profile[]
+  slugs              Slug[]
+  categories         categories[]
+  contribution_types contribution_types[]
+  finance_requests   finance_requests[]
+  ledger_entries     ledger_entries[]
+  members            members[]
+
+  @@unique([id, owner_id])
+  @@map("tenants")
+}
+
+model Plan {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name          String         @unique
+  days          Int
+  price         BigInt
+  available     Boolean        @default(true)
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  tenant_id  String    @id @db.Uuid
+  tenant     Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  plan_id    String    @db.Uuid
+  plan       Plan      @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  plan_name  String
+  days       Int
+  price      BigInt
+  starts_at  DateTime  @db.Timestamptz
+  ends_at    DateTime  @db.Timestamptz
+  revoked_at DateTime? @db.Timestamptz
+
+  @@map("subscriptions")
+}
+
+model SubscriptionEvent {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id  String   @db.Uuid
+  tenant     Tenant   @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  actor_id   String   @db.Uuid
+  actor      Account  @relation(fields: [actor_id], references: [id], onDelete: Restrict)
+  action     String
+  snapshot   Json
+  request_id String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz
+
+  @@index([tenant_id, created_at])
+  @@map("subscription_events")
+}
+
+model Profile {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String        @unique @db.Uuid
+  tenant    Tenant        @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  name      String
+  timezone  String        @default("Asia/Jakarta")
+  status    PortalStatus  @default(DRAFT)
+  show_balance        Boolean @default(false)
+  show_movements      Boolean @default(false)
+  show_transactions   Boolean @default(false)
+  show_contributions  Boolean @default(false)
+  show_payment_status Boolean @default(false)
+  show_reports        Boolean @default(false)
+  allow_proofs        Boolean?
+  audits    TenantAudit[]
+
+  @@unique([tenant_id, id])
+  @@map("profiles")
+}
+
+model Slug {
+  slug      String    @id
+  tenant_id String    @db.Uuid
+  tenant    Tenant    @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  retired   Boolean   @default(false)
+  locked_at DateTime? @db.Timestamptz
+
+  @@index([tenant_id])
+  @@map("slug_registry")
+}
+
+model TenantAudit {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_id    String?  @db.Uuid
+  tenant_id   String   @db.Uuid
+  profile_id  String?  @db.Uuid
+  resource_id String?  @db.Uuid
+  changes     Json?
+  profile     Profile? @relation(fields: [tenant_id, profile_id], references: [tenant_id, id], onDelete: Restrict)
+  action      String
+  request_id  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+
+  @@index([tenant_id, created_at])
+  @@map("tenant_audit_events")
+}
+
+model PlatformAudit {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_id    String   @db.Uuid
+  actor       Account  @relation(fields: [actor_id], references: [id], onDelete: Restrict)
+  action      String
+  resource_id String   @db.Uuid
+  request_id  String   @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz
+
+  @@index([created_at])
+  @@map("platform_audit_events")
+}
+
+model RateWindow {
+  key   String   @id
+  since DateTime @db.Timestamptz
+  hits  Int
+
+  @@index([since])
+  @@map("rate_windows")
+}
+
+model categories {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String           @db.Uuid
+  name           String
+  direction      String
+  archived       Boolean          @default(false)
+  tenants        Tenant           @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  ledger_entries ledger_entries[]
+
+  @@unique([tenant_id, direction, name])
+  @@unique([tenant_id, id, direction])
+}
+
+model contribution_rates {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String             @db.Uuid
+  contribution_id    String             @db.Uuid
+  valid_from         DateTime           @db.Date
+  amount             BigInt
+  contribution_types contribution_types @relation(fields: [tenant_id, contribution_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  invoices           invoices[]
+
+  @@unique([tenant_id, contribution_id, id, amount])
+  @@unique([tenant_id, contribution_id, valid_from])
+}
+
+model contribution_types {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String               @db.Uuid
+  name               String
+  recurrence         String
+  first_due          DateTime             @db.Date
+  contribution_rates contribution_rates[]
+  tenants            Tenant               @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, name])
+}
+
+model finance_requests {
+  tenant_id   String @db.Uuid
+  operation   String
+  key         String @db.Uuid
+  fingerprint String
+  result      Json
+  tenants     Tenant @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([tenant_id, operation, key])
+}
+
+model invoices {
+  voided_at          DateTime?             @db.Timestamptz(6)
+  paid_by            String?               @db.Uuid
+  active_allocation  payment_allocations?  @relation("activeAllocation", fields: [tenant_id, paid_by, id], references: [tenant_id, payment_id, invoice_id], onDelete: NoAction, onUpdate: NoAction)
+  allocations        payment_allocations[] @relation("invoiceHistory")
+  proof_tokens       proof_tokens[]
+  id                 String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id          String                @db.Uuid
+  member_id          String                @db.Uuid
+  contribution_id    String                @db.Uuid
+  rate_id            String                @db.Uuid
+  period             DateTime              @db.Date
+  due_on             DateTime              @db.Date
+  amount             BigInt
+  contribution_rates contribution_rates    @relation(fields: [tenant_id, contribution_id, rate_id, amount], references: [tenant_id, contribution_id, id, amount], onDelete: NoAction, onUpdate: NoAction)
+  members            members               @relation(fields: [tenant_id, member_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id, member_id, amount])
+  @@unique([tenant_id, id])
+  // The partial unique index one_live_invoice is managed by SQL migration.
+  @@index([tenant_id, member_id, contribution_id, period], map: "invoice_period_history")
+  @@index([tenant_id, due_on, id], map: "invoices_by_due")
+}
+
+model ledger_entries {
+  payment_id           String?         @db.Uuid
+  payment              payments?       @relation(fields: [tenant_id, payment_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  id                   String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id            String          @db.Uuid
+  actor_id             String          @db.Uuid
+  posted_at            DateTime        @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  effective_on         DateTime        @db.Date
+  kind                 String
+  direction            String
+  amount               BigInt
+  note                 String
+  category_id          String?         @db.Uuid
+  reversal_of          String?         @db.Uuid
+  tenants              Tenant          @relation(fields: [tenant_id, actor_id], references: [id, owner_id], onDelete: NoAction, onUpdate: NoAction)
+  categories           categories?     @relation(fields: [tenant_id, category_id, direction], references: [tenant_id, id, direction], onDelete: NoAction, onUpdate: NoAction)
+  ledger_entries       ledger_entries? @relation("ledger_entriesToledger_entries", fields: [tenant_id, reversal_of], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+  other_ledger_entries ledger_entries? @relation("ledger_entriesToledger_entries")
+  receipts             receipts?
+
+  @@unique([tenant_id, payment_id, kind])
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, reversal_of])
+  @@index([tenant_id, effective_on, id], map: "ledger_by_date")
+}
+
+model members {
+  payments    payments[]
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String        @db.Uuid
+  code        String
+  name        String
+  invoices    invoices[]
+  tenants     Tenant        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  memberships memberships[]
+
+  @@unique([tenant_id, code])
+  @@unique([tenant_id, id])
+}
+
+model memberships {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id   String    @db.Uuid
+  member_id   String    @db.Uuid
+  joined_on   DateTime  @db.Date
+  inactive_on DateTime? @db.Date
+  members     members   @relation(fields: [tenant_id, member_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, member_id, joined_on])
+}
+
+model receipts {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String         @db.Uuid
+  entry_id       String         @db.Uuid
+  digest         String
+  bytes          Int
+  mime           String
+  stored         Boolean        @default(false)
+  ledger_entries ledger_entries @relation(fields: [tenant_id, entry_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, entry_id])
+}
+
+model payment_allocations {
+  tenant_id       String           @db.Uuid
+  payment_id      String           @db.Uuid
+  invoice_id      String           @db.Uuid
+  member_id       String           @db.Uuid
+  amount          BigInt
+  active_invoices invoices[]       @relation("activeAllocation")
+  invoice         invoices         @relation("invoiceHistory", fields: [tenant_id, invoice_id, member_id, amount], references: [tenant_id, id, member_id, amount], onDelete: NoAction, onUpdate: NoAction)
+  payments        payments         @relation(fields: [tenant_id, payment_id, member_id], references: [tenant_id, id, member_id], onDelete: NoAction, onUpdate: NoAction)
+  payment_proofs  payment_proofs[]
+
+  @@id([tenant_id, payment_id, invoice_id])
+}
+
+model payment_proofs {
+  id                  String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String               @db.Uuid
+  invoice_id          String               @db.Uuid
+  token_id            String               @unique @db.Uuid
+  created_at          DateTime             @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  digest              String
+  mime                String
+  bytes               Int
+  ready               Boolean              @default(false)
+  status              String               @default("PENDING")
+  reviewer_id         String?              @db.Uuid
+  reviewed_at         DateTime?            @db.Timestamptz(6)
+  reason              String?
+  payment_id          String?              @db.Uuid
+  payment_allocations payment_allocations? @relation(fields: [tenant_id, payment_id, invoice_id], references: [tenant_id, payment_id, invoice_id], onDelete: NoAction, onUpdate: NoAction)
+  tenants             Tenant?              @relation(fields: [tenant_id, reviewer_id], references: [id, owner_id], onDelete: NoAction, onUpdate: NoAction)
+  proof_tokens        proof_tokens         @relation(fields: [tenant_id, token_id, invoice_id], references: [tenant_id, id, invoice_id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, payment_id])
+}
+
+model payments {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id           String                @db.Uuid
+  member_id           String                @db.Uuid
+  received_on         DateTime              @db.Date
+  posted_at           DateTime              @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  method              String
+  amount              BigInt
+  ledger_entries      ledger_entries[]
+  payment_allocations payment_allocations[]
+  members             members               @relation(fields: [tenant_id, member_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, id, member_id])
+  @@index([tenant_id, received_on, id], map: "payments_by_date")
+}
+
+model proof_tokens {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id      String           @db.Uuid
+  invoice_id     String           @db.Uuid
+  token_hash     String           @unique
+  expires_at     DateTime         @default(dbgenerated("(clock_timestamp() + '24:00:00'::interval)")) @db.Timestamptz(6)
+  revoked_at     DateTime?        @db.Timestamptz(6)
+  payment_proofs payment_proofs[]
+  invoices       invoices         @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([tenant_id, id, invoice_id])
+}

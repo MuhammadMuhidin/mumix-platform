@@ -1,0 +1,17 @@
+{
+  "name": "mumix-cash-operator",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "prisma": "7.10.1",
+    "pg": "8.23.1",
+    "tsx": "4.23.15",
+    "zod": "4.6.7",
+    "argon2": "0.45.2"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.5"
+    }
+  }
+}

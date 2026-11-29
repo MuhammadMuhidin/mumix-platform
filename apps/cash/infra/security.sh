@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+revision=$(git rev-parse HEAD)
+reports=.local/security
+mkdir -p "$reports"
+failed=0
+npm audit --audit-level=high --json >"$reports/dependencies.json" || failed=1
+npm audit --prefix infra/operator --audit-level=high --json >"$reports/operator-dependencies.json" || failed=1
+npm run lint || failed=1
+sh infra/secret-scan.sh || failed=1
+cache=${TRIVY_TOOL_DIR:-.local/tools}
+mkdir -p "$cache"
+if ! [[ -x "$cache/trivy-0.76.2" ]]; then
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  curl -fsSL --retry 3 https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz -o "$tmp/archive"
+  echo "bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf  $tmp/archive" | sha256sum -c -
+  tar -xzf "$tmp/archive" -C "$tmp" trivy
+  install -m 0755 "$tmp/trivy" "$cache/trivy-0.76.2"
+fi
+mapfile -t services < <(sed -nE 's/^(x-minio: \&minio |    image: )([^ ]+@sha256:[a-f0-9]+)$/\2/p' docker-compose.yml)
+images=("mumix-cash-runtime:$revision" "mumix-cash-operator:$revision" "${services[@]}")
+for image in "${images[@]}"; do
+  name=${image%%:*}
+  "$cache/trivy-0.76.2" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+      --format json --output "$reports/${name##*/}.json" "$image" || failed=1
+done
+exit "$failed"
