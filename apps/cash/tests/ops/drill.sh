@@ -39,7 +39,7 @@ path,port,scratch,fingerprint=sys.argv[1:]
 p=Path(path)
 settings=dict(line.split("=",1) for line in p.read_text().splitlines())
 settings.update(APP_PORT=port, APP_ORIGIN="http://localhost:"+port,
-                STAGING_DIR=scratch+"/staging", BACKUP_REMOTE="drill@drill-backup:/",
+                BACKUP_MODE="offsite", STAGING_DIR=scratch+"/staging", BACKUP_REMOTE="drill@drill-backup:/",
                 BACKUP_SSH_CONFIG=scratch+"/ssh_config", BACKUP_RECIPIENT=fingerprint)
 # Budgets for the disposable runner only.
 for name,mem in (("APP","512m"),("DB","256m"),("STORAGE","512m"),("SCANNER","2g")):

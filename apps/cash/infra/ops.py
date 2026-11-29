@@ -52,7 +52,7 @@ def config(path):
         settings[name] = value
     allowed = {
         "APP_PORT", "APP_ORIGIN", "STORAGE_BUCKET", "MINIO_ROOT_USER", "STORAGE_ACCESS_KEY",
-        "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
+        "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_MODE", "BACKUP_LOCAL_DIR", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
         "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD",
         "MINIO_ROOT_PASSWORD", "STORAGE_SECRET_KEY", "RATE_KEY",
     } | {s + "_" + suffix for s in ("APP", "DB", "STORAGE", "SCANNER") for suffix in ("MEMORY", "CPUS")}
@@ -78,6 +78,7 @@ def config(path):
     # Accept old stack.env files without rewriting secrets; production uses the fixed Compose network.
     require(settings.get("PROXY_NETWORK", "") in ("", "proxy"),
             "PROXY_NETWORK lama memakai network khusus. Hubungkan NPM ke proxy dan hapus parameter lama sebelum rollout.")
+    backup_mode(settings)
     return settings
 
 
@@ -185,69 +186,159 @@ def workspace():
     return str(path)
 
 
+def backup_mode(settings):
+    # Preserve configured legacy off-site installations; never silently downgrade.
+    mode = settings.get("BACKUP_MODE") or (
+        "offsite" if any(settings.get(k) for k in ("BACKUP_REMOTE", "BACKUP_RECIPIENT", "BACKUP_SSH_CONFIG"))
+        else "local"
+    )
+    require(mode in ("local", "offsite"), "Gunakan BACKUP_MODE=local atau offsite.")
+    return mode
+
+
+def local_backup_dir(restore_source=False):
+    configured = env.get("BACKUP_LOCAL_DIR")
+    path = Path(configured) if configured else (
+        directory.parent / "cash" / "backups" if restore_source else directory / "backups"
+    )
+    require(path.is_absolute() and not path.is_symlink(), "Folder backup lokal wajib absolut, bukan symlink.")
+    if not restore_source:
+        path.mkdir(mode=0o700, parents=False, exist_ok=True)
+    require(path.is_dir() and path.stat().st_mode & 0o777 == 0o700 and path.stat().st_uid == os.geteuid(),
+            "Folder backup lokal harus milik operator dengan izin 0700.")
+    return path
+
+
+def read_backup_tar(source, path):
+    with tarfile.open(source, "r:") as archive:
+        require(archive.getnames() == ["database.dump", "objects.tar", "manifest.json"], "Isi backup salah.")
+        for item in archive:
+            require(item.isfile(), "Tipe berkas salah.")
+            with (path/item.name).open("xb") as dest:
+                shutil.copyfileobj(archive.extractfile(item), dest)
+    manifest = json.loads((path/"manifest.json").read_text())
+    require(digest(path/"database.dump") == manifest["database"] and
+            digest(path/"objects.tar") == manifest["objects"] and env["STORAGE_BUCKET"] == manifest["bucket"],
+            "Backup atau nama bucket tidak cocok.")
+    return manifest
+
+
+def archive_name(checksum, extension):
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ-")+checksum+extension
+
+
+def publish_local_backup(path, destination):
+    # Build privately on the destination filesystem, then publish only after
+    # reading every payload back and validating the manifest.
+    with tempfile.TemporaryDirectory(dir=destination) as temporary:
+        temp = Path(temporary)
+        archive_path = temp/"backup.tar"
+        with tarfile.open(archive_path, "w") as archive:
+            for name in ("database.dump", "objects.tar", "manifest.json"):
+                archive.add(path/name, arcname=name, recursive=False)
+        with archive_path.open("rb") as stream:
+            os.fsync(stream.fileno())
+        verified = temp/"verified"
+        verified.mkdir(mode=0o700)
+        read_backup_tar(archive_path, verified)
+        checksum = digest(archive_path)
+        name = archive_name(checksum, ".tar")
+        # Atomic no-overwrite publication, with file and directory durability.
+        os.link(archive_path, destination/name)
+        fd = os.open(destination, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        require(digest(destination/name) == checksum, "Checksum backup lokal berbeda.")
+    return name
+
+
 def backup(resume=True):
-    fingerprint = env.get("BACKUP_RECIPIENT", "")
-    require(re.fullmatch("[A-Fa-f0-9]{40,64}", fingerprint), "Isi fingerprint GPG penerima.")
-    # Validate dependencies before scheduling downtime.
-    run(["gpg", "--batch", "--list-keys", fingerprint], stdout=subprocess.DEVNULL)
-    sftp("pwd")
-    with tempfile.TemporaryDirectory(dir=workspace()) as scratch:
+    mode = backup_mode(env)
+    if mode == "local":
+        destination = local_backup_dir()
+        staging = destination
+    else:
+        fingerprint = env.get("BACKUP_RECIPIENT", "")
+        require(re.fullmatch("[A-Fa-f0-9]{40,64}", fingerprint), "Isi fingerprint GPG penerima.")
+        run(["gpg", "--batch", "--list-keys", fingerprint], stdout=subprocess.DEVNULL)
+        sftp("pwd")
+        staging = workspace()
+    with tempfile.TemporaryDirectory(dir=staging) as scratch:
         path = Path(scratch)
         running = dc("ps", "--status", "running", "-q", "frontend", text=True,
                      stdout=subprocess.PIPE).stdout.strip()
         if running:
             dc("stop", "-t", "45", "frontend")
+        completed = False
         try:
             with (path/"database.dump").open("wb") as stream:
                 dc("exec", "-T", "postgres", "pg_dump", "-U", "postgres", "-Fc", "cash", stdout=stream)
+            # Validate the archive catalog with the same PostgreSQL tooling.
+            with (path/"database.dump").open("rb") as stream:
+                dc("exec", "-T", "postgres", "pg_restore", "--list", stdin=stream, stdout=subprocess.DEVNULL)
             inventory = object_backup.dump(dc, env["STORAGE_BUCKET"], path/"objects.tar")
             verify_references(inventory)
             manifest = dict(schema=history(), ledger=financial(), bucket=env["STORAGE_BUCKET"],
                             database=digest(path/"database.dump"), objects=digest(path/"objects.tar"))
             (path/"manifest.json").write_text(json.dumps(manifest))
+            if mode == "local":
+                name = publish_local_backup(path, destination)
+            else:
+                encrypted = path/"encrypted.gpg"
+                with subprocess.Popen(["tar", "-C", scratch, "-cf", "-", "database.dump", "objects.tar", "manifest.json"],
+                                      stdout=subprocess.PIPE) as tar:
+                    run(["gpg", "--batch", "--trust-model", "always", "--recipient", fingerprint,
+                         "--output", str(encrypted), "--encrypt"], stdin=tar.stdout)
+                    require(tar.wait() == 0, "Pengarsipan gagal.")
+                checksum = digest(encrypted)
+                name = archive_name(checksum, ".gpg")
+                sftp(f'put "{encrypted}" {name}.part\nget {name}.part "{path}/verify"')
+                require(checksum == digest(path/"verify"), "Checksum off-host berbeda.")
+                sftp("rename "+name+".part "+name)
+            marker = directory/"last-backup.json"
+            with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as stream:
+                marker_temp = Path(stream.name)
+                json.dump(dict(archive=name, mode=mode), stream)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(marker_temp, marker)
+            completed = True
+            print(json.dumps(dict(event="backup_verified", archive=name, mode=mode)), flush=True)
+            return name
         finally:
-            if running and resume:
+            # No migration has happened here. Resume the old release on failure.
+            if running and (resume or not completed):
                 run(["docker", "start", running], stdout=subprocess.DEVNULL)
-        encrypted = path/"encrypted.gpg"
-        with subprocess.Popen(["tar", "-C", scratch, "-cf", "-", "database.dump", "objects.tar", "manifest.json"],
-                              stdout=subprocess.PIPE) as tar:
-            run(["gpg", "--batch", "--trust-model", "always", "--recipient", fingerprint,
-                 "--output", str(encrypted), "--encrypt"], stdin=tar.stdout)
-            require(tar.wait() == 0, "Pengarsipan gagal.")
-        fingerprint = digest(encrypted)
-        name = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ-")+fingerprint+".gpg"
-        sftp(f'put "{encrypted}" {name}.part\nget {name}.part "{path}/verify"')
-        require(fingerprint == digest(path/"verify"), "Checksum off-host berbeda.")
-        sftp("rename "+name+".part "+name)
-        print(json.dumps(dict(event="backup_verified", archive=name)), flush=True)
-        (directory/"last-backup.json").write_text(json.dumps(dict(archive=name)))
-        return name
 
 
 def restore():
     require(project.startswith("cash-restore-"), "Restore memerlukan project cash-restore-* baru.")
     name = os.environ.get("ARCHIVE", "")
-    require(re.fullmatch(r"[0-9]{8}T[0-9]{6}Z-[a-f0-9]{64}\.gpg", name), "Pilih ARCHIVE eksplisit.")
+    require(re.fullmatch(r"[0-9]{8}T[0-9]{6}(?:[0-9]{6})?Z-[a-f0-9]{64}\.(?:gpg|tar)", name), "Pilih ARCHIVE eksplisit.")
     require(not output(["docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project="+project])
             and not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+project])
             and not any(run(["docker", "volume", "inspect", project+"_"+suffix], check=False,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
                         for suffix in ("objects", "postgres", "signatures")), "Project tujuan sudah dipakai.")
-    with tempfile.TemporaryDirectory(dir=workspace()) as scratch:
+    local = name.endswith(".tar")
+    if local:
+        source = local_backup_dir(restore_source=True)/name
+        require(not source.is_symlink() and source.is_file() and source.stat().st_mode & 0o077 == 0,
+                "Arsip lokal harus berkas reguler privat.")
+        require(name.endswith("-"+digest(source)+".tar"), "Digest arsip lokal berbeda dari bukti backup.")
+    with tempfile.TemporaryDirectory(dir=directory if local else workspace()) as scratch:
         path = Path(scratch)
-        sftp(f'get {name} "{path}/encrypted"')
-        require(name.endswith("-"+digest(path/"encrypted")+".gpg"), "Digest arsip SFTP berbeda dari bukti backup.")
-        run(["gpg", "--batch", "--output", str(path/"plain.tar"), "--decrypt", str(path/"encrypted")])
-        with tarfile.open(path/"plain.tar") as archive:
-            require(archive.getnames() == ["database.dump","objects.tar","manifest.json"], "Isi backup salah.")
-            for item in archive:
-                require(item.isfile(), "Tipe berkas salah.")
-                with (path/item.name).open("wb") as dest:
-                    shutil.copyfileobj(archive.extractfile(item), dest)
-        manifest = json.loads((path/"manifest.json").read_text())
-        require(digest(path/"database.dump") == manifest["database"] and
-                digest(path/"objects.tar") == manifest["objects"] and env["STORAGE_BUCKET"] == manifest["bucket"],
-                "Backup atau nama bucket tidak cocok.")
+        if local:
+            # Copy to private staging, then verify again before consuming it.
+            shutil.copyfile(source, path/"plain.tar")
+            require(name.endswith("-"+digest(path/"plain.tar")+".tar"), "Digest salinan arsip lokal berbeda.")
+        else:
+            sftp(f'get {name} "{path}/encrypted"')
+            require(name.endswith("-"+digest(path/"encrypted")+".gpg"), "Digest arsip SFTP berbeda dari bukti backup.")
+            run(["gpg", "--batch", "--output", str(path/"plain.tar"), "--decrypt", str(path/"encrypted")])
+        manifest = read_backup_tar(path/"plain.tar", path)
         databases()
         dc("run", "--rm", "-T", "storage-init")
         with (path/"database.dump").open("rb") as stream:
@@ -446,7 +537,8 @@ def status():
                           denied_5m=sum(r["status"] in (403,429) for r in requests),
                           login_failures_5m=sum(r.get("event") == "login" and r["status"] >= 400 for r in requests),
                           state_disk_free_bytes=disk.free,
-                          verified_backup_age_s=int(time.time()-marker.stat().st_mtime) if marker.exists() else None)))
+                          verified_backup_age_s=int(time.time()-marker.stat().st_mtime) if marker.exists() else None,
+                          verified_backup_mode=json.loads(marker.read_text()).get("mode", "offsite") if marker.exists() else None)))
     check_readiness()
 
 
