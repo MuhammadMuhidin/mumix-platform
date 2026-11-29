@@ -25,14 +25,14 @@ CREATE POLICY tenant_read ON proof_invoice_items FOR SELECT TO cash_tenant USING
 CREATE POLICY definer_read ON proof_invoice_items FOR SELECT TO cash_migrator USING (true);
 CREATE POLICY definer_insert ON proof_invoice_items FOR INSERT TO cash_migrator WITH CHECK (tenant_id=current_tenant());
 GRANT SELECT ON proof_invoice_items TO cash_tenant;
-CREATE FUNCTION check_proof_allocations() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public AS $
+CREATE FUNCTION check_proof_allocations() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
 BEGIN
  IF NEW.status='APPROVED' AND EXISTS (
   SELECT FROM proof_invoice_items x WHERE x.tenant_id=NEW.tenant_id AND x.proof_id=NEW.id
   AND NOT EXISTS (SELECT FROM payment_allocations a WHERE (a.tenant_id,a.payment_id,a.invoice_id)=(x.tenant_id,NEW.payment_id,x.invoice_id))
  ) THEN RAISE EXCEPTION 'proof allocations incomplete' USING ERRCODE='23514'; END IF;
  RETURN NEW;
-END $;
+END $$;
 CREATE TRIGGER proof_allocation_guard BEFORE UPDATE OF status ON payment_proofs
  FOR EACH ROW EXECUTE FUNCTION check_proof_allocations();
 
