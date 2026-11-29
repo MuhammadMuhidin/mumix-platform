@@ -51,11 +51,11 @@ def classify(paths):
             continue
         elif path.startswith("apps/landing/"):
             selected.add("landing")
-            if path == "apps/landing/docker-compose.yml":
+            if path in {"apps/landing/Dockerfile", "apps/landing/docker-compose.yml"}:
                 selected.add("operations")
         elif path.startswith("apps/cash/"):
             selected.add("cash")
-            if path in {"apps/cash/infra/ops.py", "apps/cash/infra/configure.py"} or path.startswith("apps/cash/docker-compose"):
+            if path in {"apps/cash/Dockerfile", "apps/cash/infra/ops.py", "apps/cash/infra/configure.py"} or path.startswith("apps/cash/docker-compose"):
                 selected.add("operations")
         elif path.startswith("apps/wedding/"):
             if path.startswith("apps/wedding/docs/") or path == "apps/wedding/AGENTS.md":
@@ -65,6 +65,8 @@ def classify(paths):
             if ((path.startswith("apps/wedding/services/") and filename.startswith("Dockerfile"))
                     or path == "apps/wedding/infra/deploy/migrate.Dockerfile"):
                 selected.add("wedding_preflight")
+                if filename == "Dockerfile":
+                    selected.add("operations")
             if (path.startswith("apps/wedding/infra/deploy/") or "/prisma/migrations/" in path
                     or path in {"apps/wedding/docker-compose.yml", "apps/wedding/.env.example"}):
                 selected.add("operations")

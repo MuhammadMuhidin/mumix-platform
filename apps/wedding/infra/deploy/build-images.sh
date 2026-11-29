@@ -41,6 +41,7 @@ migration_image() {
 
 build_release_images() {
   local service image migration
+  local skip_migrations=${1:-0}
   local parallel=${MIGRATION_BUILD_PARALLEL:-2}
   if [[ ! $parallel =~ ^[1-4]$ ]]; then
     echo 'MIGRATION_BUILD_PARALLEL must be 1, 2, 3 or 4.' >&2
@@ -68,6 +69,7 @@ for name in ("frontend", "core", "backend", "minio", "minio-init"):
     echo 'All runtime and provisioning images already exist for this source revision.'
   fi
 
+  if [[ $skip_migrations == 1 ]]; then return; fi
   for service in auth order invitation media; do
     migration=$(migration_image "$service")
     if [[ ${FORCE_BUILD:-0} == 1 ]] || ! docker image inspect "$migration" >/dev/null 2>&1; then

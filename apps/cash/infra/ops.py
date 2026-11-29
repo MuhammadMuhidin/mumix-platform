@@ -1,4 +1,5 @@
 """Operasi pada satu project Compose. Jalankan dari root checkout rilis."""
+from contextlib import nullcontext
 import datetime
 import fcntl
 import hashlib
@@ -251,7 +252,7 @@ def restore():
         print(json.dumps(dict(event="restore_verified", project=project, archive=name)))
 
 
-def existing_services(current, expected):
+def existing_services(current, expected, require_schema_match=False):
     """Check persistent state before Compose can create or replace it."""
     if not current:
         return False
@@ -270,6 +271,9 @@ def existing_services(current, expected):
         require(prior, "Jalankan service rilis lama untuk memverifikasi image dan mengambil backup.")
         engine_changed = engine_changed or prior != wanted
         containers.append(cid)
+    if require_schema_match:
+        require(not engine_changed, "Image PostgreSQL atau MinIO berbeda. Update tanpa migrasi dihentikan.")
+        return False
     if engine_changed or current["schema"] != expected:
         require(all(containers), "Jalankan database dan storage rilis lama sebelum upgrade.")
         run(["docker", "start", *containers], stdout=subprocess.DEVNULL)
@@ -300,7 +304,7 @@ def check_project_identity():
         marker.touch(exist_ok=False)
 
 
-def deploy():
+def deploy(require_schema_match=False):
     revision = output(["git", "rev-parse", "HEAD"])
     tag(revision)
     require(subprocess.run(["git","diff","--quiet","HEAD","--","infra","Dockerfile","docker-compose.yml","docker-compose.prod.yml","docker-compose.proxy.yml","prisma"]).returncode == 0, "Checkout operasional berubah.")
@@ -311,24 +315,32 @@ def deploy():
     ident = image_id(env["APP_IMAGE"], revision)
     image_id(env["OPERATOR_IMAGE"], revision)
     expected = approved()
-    check_project_identity()
     current = record.get("current")
-    backed_up = existing_services(current, expected)
-    databases()
-    installed = history()
-    require(not current or installed, "Database rilis sebelumnya kosong. Periksa volume sebelum melanjutkan.")
-    require(installed == expected[:len(installed)], "Histori schema berbeda. Hentikan deployment.")
-    dc("run", "--rm", "-T", "storage-init")
-    if installed != expected:
-        embedded = dc("run", "--rm", "-T", "--no-deps", "migrate", "cat", "infra/migrations.sha256",
-                      stdout=subprocess.PIPE, text=True).stdout.strip().splitlines()
-        require(embedded == expected, "Manifest operator tidak cocok.")
-        if installed and not backed_up:
-            backup(resume=False)
-        dc("stop", "-t", "45", "frontend")
-        dc("run", "--rm", "-T", "--no-deps", "migrate")
-        require(history() == expected, "Histori setelah migrasi berbeda.")
-    dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
+    if require_schema_match:
+        require(current and current.get("schema") == expected,
+                "Histori rilis Cash existing berbeda atau state rilis sehat tidak tersedia.")
+    check_project_identity()
+    backed_up = existing_services(current, expected, require_schema_match)
+    if require_schema_match:
+        run(["docker", "volume", "inspect", project+"_signatures"], stdout=subprocess.DEVNULL)
+        check_data_services_running()
+        require(history() == expected, "Histori database Cash berbeda. Update tanpa migrasi dihentikan.")
+    else:
+        databases()
+        installed = history()
+        require(not current or installed, "Database rilis sebelumnya kosong. Periksa volume sebelum melanjutkan.")
+        require(installed == expected[:len(installed)], "Histori schema berbeda. Hentikan deployment.")
+        dc("run", "--rm", "-T", "storage-init")
+        if installed != expected:
+            embedded = dc("run", "--rm", "-T", "--no-deps", "migrate", "cat", "infra/migrations.sha256",
+                          stdout=subprocess.PIPE, text=True).stdout.strip().splitlines()
+            require(embedded == expected, "Manifest operator tidak cocok.")
+            if installed and not backed_up:
+                backup(resume=False)
+            dc("stop", "-t", "45", "frontend")
+            dc("run", "--rm", "-T", "--no-deps", "migrate")
+            require(history() == expected, "Histori setelah migrasi berbeda.")
+        dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
     start_app()
     services = {service: dc("config", "--images", service, text=True, stdout=subprocess.PIPE).stdout.strip()
                 for service in ("postgres", "minio")}
@@ -336,6 +348,19 @@ def deploy():
     if record.get("current") != release:
         persist(dict(current=release, previous=record.get("current")))
     print(json.dumps(dict(event="release_ready", revision=revision)))
+
+
+def check_data_services_running():
+    running = dc("ps", "--status", "running", "--services", text=True, stdout=subprocess.PIPE).stdout.split()
+    missing = {"postgres", "minio", "scanner"} - set(running)
+    require(not missing, "Layanan existing Cash belum berjalan: " + ", ".join(sorted(missing)))
+
+
+def check_readiness():
+    result = dc("exec", "-T", "frontend", "node", "-e",
+                "fetch('http://127.0.0.1:3000/api/health/ready', {signal: AbortSignal.timeout(10000)})"
+                ".then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))", check=False)
+    require(result.returncode == 0, "Cash belum siap. Periksa frontend, database, penyimpanan dan ClamAV.")
 
 
 def status():
@@ -358,16 +383,27 @@ def status():
                           login_failures_5m=sum(r.get("event") == "login" and r["status"] >= 400 for r in requests),
                           state_disk_free_bytes=disk.free,
                           verified_backup_age_s=int(time.time()-marker.stat().st_mtime) if marker.exists() else None)))
-    dc("exec","-T","frontend","node","-e",
-       "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1))")
+    check_readiness()
 
 
-def restart():
+def active_frontend():
     last = record.get("current")
     require(last, "Belum ada rilis sehat.")
     cid = dc("ps", "-aq", "frontend", text=True, stdout=subprocess.PIPE).stdout.strip()
     require(cid and "\n" not in cid and output(["docker", "inspect", "-f", "{{.Image}}", cid]) == last["image"],
             "Container frontend berbeda dari rilis sehat. Gunakan runbook pemulihan.")
+    return cid
+
+
+def verify():
+    check_data_services_running()
+    active_frontend()
+    check_readiness()
+    print(project + " frontend siap (database, penyimpanan dan ClamAV).")
+
+
+def restart():
+    cid = active_frontend()
     dc("restart", "--no-deps", "frontend")
     deadline = time.monotonic() + 180
     while output(["docker", "inspect", "-f", "{{.State.Health.Status}}", cid]) != "healthy":
@@ -404,12 +440,16 @@ if __name__ == "__main__":
     compose = compose_command(project, settings)
     record_path = directory/"release.json"
     action = sys.argv[1]
+    schema_match = os.environ.get("REQUIRE_SCHEMA_MATCH", "0") or "0"
+    require(schema_match == "0" or (schema_match == "1" and action == "update"),
+            "REQUIRE_SCHEMA_MATCH=1 hanya untuk update stack existing.")
     if action == "config":
         tag(output(["git", "rev-parse", "HEAD"]))
         dc("--profile", "operator", "config", "--quiet")
         sys.exit(0)
-    with (directory/"ops.lock").open("a") as lock:
-        if action not in ("status","logs"):
+    lock_file = nullcontext() if action == "verify" else (directory/"ops.lock").open("a")
+    with lock_file as lock:
+        if action not in ("status", "logs", "verify"):
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -417,7 +457,7 @@ if __name__ == "__main__":
         record = json.loads(record_path.read_text()) if record_path.exists() else {}
         tag(record.get("current", {}).get("revision") or output(["git","rev-parse","HEAD"]))
         if action in ("deploy","update"):
-            deploy()
+            deploy(require_schema_match=schema_match == "1")
         elif action == "rollback":
             rollback()
         elif action == "restart":
@@ -430,5 +470,7 @@ if __name__ == "__main__":
             dc("logs","--tail","100","-f","frontend")
         elif action == "status":
             status()
+        elif action == "verify":
+            verify()
         else:
             sys.exit("Operasi tidak dikenal.")
