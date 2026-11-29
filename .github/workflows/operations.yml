@@ -22,5 +22,7 @@ jobs:
           done
       - name: Check scope and rollback safeguards against fixtures
         run: python3 infra/deploy/test-operations.py
+      - name: Exercise every root Make target and secret bootstrap
+        run: python3 infra/deploy/test-make-contract.py
       - name: Verify shared Node base images
         run: python3 -B infra/docker/check-node-bases.py
