@@ -83,7 +83,6 @@ export default async function Home() {
           <div className="hero-sheet">
             <div className="sheet-header">
               <span>Ringkasan kas</span>
-              <small>Ilustrasi</small>
             </div>
             <div className="sheet-balance">
               <span>Saldo kas</span>
