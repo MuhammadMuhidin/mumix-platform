@@ -136,5 +136,63 @@ class WeddingSecrets(unittest.TestCase):
         self.assertEqual(self.path.read_bytes(), duplicate)
 
 
+class WeddingDeployPreflight(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.wedding = self.root / 'apps/wedding'
+        scripts = self.wedding / 'infra/deploy'
+        scripts.mkdir(parents=True)
+        for path in ('Makefile', 'infra/deploy/product.sh'):
+            dest = self.root / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / path, dest)
+        shutil.copyfile(ROOT / 'apps/wedding/.env.example', self.wedding / '.env.example')
+        shutil.copyfile(ROOT / 'apps/wedding/infra/deploy/prepare-secrets.py', scripts / 'prepare-secrets.py')
+        # Use a disposable host lock instead of competing with a real operator.
+        script = (ROOT / 'apps/wedding/infra/deploy/vps.sh').read_text()
+        (scripts / 'vps.sh').write_text(script.replace('/run/lock/wedding-deploy.lock', str(self.root / 'wedding.lock')))
+        docker = self.root / 'docker'
+        docker.write_text('#!/bin/sh\n'
+                          'case "$1 $2" in\n'
+                          '  "volume ls") [ "$FIXTURE_STATE" != down ] || exit 1; [ "$FIXTURE_STATE" != volume ] || echo wedding_postgres-data;;\n'
+                          '  "ps -aq") [ "$FIXTURE_STATE" != container ] || echo fixture-container;;\n'
+                          '  *) echo "Unexpected Docker command" >&2; exit 99;;\n'
+                          'esac\n')
+        docker.chmod(0o700)
+        self.env = {'PATH': str(self.root) + ':' + os.environ['PATH'], 'HOME': temp.name,
+                    'ADMIN_EMAIL': 'fixture@example.test', 'ADMIN_PASSWORD': 'short'}
+        self.path = self.wedding / '.env'
+
+    def deploy(self, state):
+        return subprocess.run(['make', 'deploy', 'PRODUCT=wedding'], cwd=self.root,
+                              env=self.env | {'FIXTURE_STATE': state}, capture_output=True, text=True, timeout=15)
+
+    def test_fresh_initializes_env_before_admin_validation(self):
+        result = self.deploy('fresh')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('12', result.stderr)
+        before = self.path.read_bytes()
+        self.assertRegex(before, rb'AUTH_DB_PASSWORD=[a-f0-9]{64}\n')
+        self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
+        self.assertNotEqual(self.deploy('fresh').returncode, 0)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_existing_state_or_daemon_failure_never_creates_env(self):
+        for state in ('volume', 'container', 'down'):
+            with self.subTest(state=state):
+                self.assertNotEqual(self.deploy(state).returncode, 0)
+                self.assertFalse(self.path.exists())
+
+    def test_existing_state_rejects_template_without_rewriting(self):
+        before = (self.wedding / '.env.example').read_bytes()
+        self.path.write_bytes(before)
+        result = self.deploy('volume')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Production configuration requires', result.stderr)
+        self.assertEqual(self.path.read_bytes(), before)
+
+
 if __name__ == '__main__':
     unittest.main()
