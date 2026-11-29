@@ -46,7 +46,7 @@ class MakeContract(unittest.TestCase):
             for action in ACTIONS:
                 with self.subTest(product=product, action=action):
                     script, forwarded, project = f'{product}.sh', action, 'mumix' if product == 'landing' else product
-                    if product == 'wedding' and action in ('deploy', 'update'):
+                    if product == 'wedding' and action in ('config', 'deploy', 'update'):
                         script, forwarded = 'vps.sh', 'update-pinned' if action == 'update' else action
                     if product == 'cash':
                         project, script = '', 'ops.py'
