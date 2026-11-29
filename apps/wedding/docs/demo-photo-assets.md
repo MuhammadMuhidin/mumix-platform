@@ -1,6 +1,6 @@
 # Aset foto undangan DEMO — pasangan Indonesia berhijab
 
-## Target aset
+## Standar aset
 
 Enam tema: Botanical, Nocturne, Velvet Rose, Puspa Jawa, Ivory Studio, dan Azura. **Semua mempelai wanita wajib berhijab pada setiap foto yang menampilkannya.** Satu pasangan Indonesia yang konsisten per tema; pasangan berbeda antartema. Semua adegan harus berbeda, bukan variasi crop foto yang sama.
 
@@ -17,14 +17,12 @@ Total target: 54 WebP, sembilan foto per tema, enam foto galeri yang berbeda dar
 ## Implementasi
 
 - Sumber URL media tetap `ThemePresentation.demoMedia`; daftar foto berasal dari `ThemePresentation.demoContent.media`.
-- Migrasi baru `20261124120000_expand_demo_photo_gallery` menambah lima ID foto galeri pada enam tema, mempertahankan ID/URL yang sudah ada.
-- Sampul Collections tetap memakai nama berkas sampul demo yang sama.
-- Renderer DEMO mengecualikan dua foto profil dari galeri; LIVE mempertahankan urutan media pelanggan. Total referensi media DEMO menjadi delapan (dua profil dan enam galeri), di bawah batas sebelas.
-- Tidak mengubah undangan LIVE, unggahan pelanggan, atau migrasi historis.
+- Sampul Collections memakai aset sampul DEMO yang sama. Profil tidak diduplikasi ke galeri DEMO. Foto pelanggan LIVE tidak diubah oleh tooling aset DEMO.
+- Pertahankan URL berversi saat aset berubah. Galeri dan popup harus memakai sumber HD, menjaga rasio asli serta tidak memperbesar gambar melampaui ukuran intrinsik.
 
 ## Review dan instalasi
 
-Dari root repository:
+Dari `apps/wedding`:
 
 ```sh
 node scripts/demo-photo-review.mjs validate /path/to/new-webp-assets
@@ -38,18 +36,6 @@ Preview menampilkan seluruh foto per tema. Periksa wajah, hijab, pakaian, pose, 
 
 Unit test memeriksa 54 aset unik dan pemetaan migrasi. Playwright memeriksa enam foto galeri per tema, dua profil, sampul, URL unik, dan kecocokan sampul Collections.
 
-## Status penggantian aset HD
 
-Seluruh 54 berkas demo lama telah diganti dengan 54 foto hasil generasi individual: 6 sampul, 12 profil, dan 36 galeri. Semua perempuan yang terlihat dalam lembar review memakai hijab; tiap berkas asli beresolusi HD dan tidak diambil dari kolase atau thumbnail yang diperbesar. Seluruh WebP berhasil didekode secara lokal, memiliki hash berbeda, dan memenuhi sisi panjang minimal 1536 px serta sisi pendek minimal 900 px. Lembar review menunjukkan variasi pose dan framing, meski beberapa pose, busana, dan wajah hasil AI masih serupa; konsistensi identitas wajah dan perbedaan pasangan antartema tidak dapat dijamin hanya dengan pemeriksaan hash atau ukuran. Catatan persetujuan review manual tidak dibuat otomatis. CI dan pemeriksaan tampilan pada stack deployment harus lulus sebelum merge. Tidak ada perubahan skema, URL media, atau konten LIVE.
-
-## Sampul tunggal dan popup galeri
-
-Aset cover HD yang sudah direview tidak digenerasi ulang. Migrasi baru menambahkan `?v=hd-hijab-101` pada enam URL sampul DEMO, selaras dengan stylesheet Collections dan Landing, untuk menghindari cache URL sebelumnya. Saat cover tersedia, background foto stok lama dinonaktifkan; fallback tanpa cover tetap seperti sebelumnya. Popup galeri DEMO/LIVE memakai area berukuran tetap relatif viewport dan `object-fit: contain`, mempertahankan proporsi asli tanpa crop. Foto portrait dan landscape dapat memiliki ruang kosong berbeda, tetapi panel dan kontrol tidak bergeser. Pengujian browser memeriksa semua foto galeri pada mobile dan desktop.
-
-## Ketajaman galeri
-
-Migrasi `20261124170000_version_demo_gallery_assets` memberi versi URL pada 36 foto galeri bawaan DEMO agar browser meminta aset HD terbaru. Foto dan URL media pelanggan tidak diubah. Grid tetap lazy-loaded dan popup memakai sumber HD yang sama dengan `object-fit: scale-down` agar tidak memperbesar foto kecil melebihi ukuran intrinsik. Efek pada permukaan foto dinonaktifkan; ornamen ambient dan bayangan bingkai tetap tersedia. Regression test mencakup enam tema pada mobile/desktop dengan motion normal dan reduced motion. Resolusi HD tidak membuktikan ketajaman visual; verifikasi browser deployment tetap diperlukan.
-
-## Ketajaman profil mempelai
-
-Migrasi `20261124180000_version_demo_portrait_assets` memberi versi baru pada 12 URL foto mempelai DEMO. Aset HD tetap sama; foto pelanggan LIVE dan sampul/galeri tidak diubah. Nocturne menghapus grayscale pada foto serta blur/scale pada animasi artikel mempelai, mempertahankan fade-in dan bingkai emas. Playwright memeriksa sumber URL, dimensi asli dan CSS pada kedua foto Nocturne di mobile/desktop dengan motion normal.
+## Verifikasi
+Periksa kualitas visual dan konsistensi pasangan pada setiap tema yang ditampilkan; hash dan ukuran bukan bukti identitas atau ketajaman. Jangan mengaktifkan tema dengan aset placeholder tanpa review. Uji tampilan mobile/desktop, popup, sampul dan galeri.

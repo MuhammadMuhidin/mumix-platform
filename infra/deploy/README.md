@@ -1,6 +1,6 @@
 # Operasi produk dari root monorepo
 
-Jalankan `make <operasi> PRODUCT=<landing|wedding|cash>` dari root checkout rilis yang direview. CLI menargetkan satu produk per perintah. `config` memvalidasi konfigurasi, `status` menampilkan service, dan `build` membentuk image dari context produk. `deploy` memakai prosedur instalasi tiap produk, termasuk guard dan kebutuhan bootstrap existing.
+Jalankan `make <operasi> PRODUCT=<landing|wedding|cash>` dari root checkout rilis yang direview. CLI menargetkan satu produk per perintah. `config` memvalidasi konfigurasi, `status` menampilkan service, `verify` memeriksa layanan existing (tambahkan `VERIFY_PUBLIC=1` untuk HTTP 200 pada health dan root domain publik), dan `build` membentuk image dari context produk. `deploy` memakai prosedur instalasi tiap produk, termasuk guard dan kebutuhan bootstrap existing.
 
 | Operasi | Landing | Wedding | Cash |
 | --- | --- | --- | --- |

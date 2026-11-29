@@ -5,7 +5,7 @@ Prasyarat: Git, GNU Make, Docker + Compose v2, Python 3, flock (util-linux), rev
 ## Fresh deploy
 Baca [service-consolidation.md](service-consolidation.md) dan [SECURITY.md](../SECURITY.md). Topologi baru tidak memigrasikan empat database lama secara otomatis. Backup data yang dibutuhkan, dan lakukan reset khusus stack ini bila memang menghendaki fresh deploy. Jangan prune volume global pada host yang menjalankan aplikasi lain. Skrip menolak volume database lama berlabel project yang sama.
 
-1. Clone repo dan jalankan make deploy untuk membuat .env bila belum ada.
+1. Clone `mumix-platform`, masuk ke `apps/wedding` dan jalankan make deploy untuk membuat .env bila belum ada.
 2. Isi kredensial unik URL-safe, token internal, ADMIN_WA; password bootstrap PostgreSQL baru akan dihasilkan otomatis. Jangan gunakan password/token contoh.
 3. Jalankan make deploy kembali dan isi kredensial admin (atau ADMIN_EMAIL dan ADMIN_PASSWORD).
 4. Reverse proxy menuju http://wedding-frontend:3000 (alias frontend dan web-frontend masih tersedia). Hanya frontend pada network proxy.
