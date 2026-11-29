@@ -62,7 +62,7 @@ export default async function Home() {
       <section className="hero">
         <div className="hero-copy">
           <p className="eyebrow">Untuk bendahara kas bersama</p>
-          <h1>Catat kas dengan rapi. Bagikan dengan jelas.</h1>
+          <h1>Catat kas dengan rapi. <em>Bagikan dengan jelas.</em></h1>
           <p className="lead">
             Kelola arus kas, iuran, dan pembayaran dalam satu ruang kerja.
             Bagikan ringkasan yang Anda pilih agar anggota tahu ke mana dana
@@ -79,34 +79,34 @@ export default async function Home() {
         </div>
         <div className="hero-visual" aria-hidden="true">
           <div className="hero-sheet">
-            <div className="sheet-top">
-              <i /> <i /> <i />
+            <div className="sheet-header">
+              <span>Ringkasan kas</span>
+              <small>Ilustrasi</small>
             </div>
-            <div className="sheet-line" />
+            <div className="sheet-balance">
+              <span>Saldo kas</span>
+              <strong>Pemasukan &amp; pengeluaran</strong>
+            </div>
             <div className="sheet-bars">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
+              <i /><i /><i /><i /><i /><i />
             </div>
             <div className="sheet-legend">
-              <i />
-              <i />
+              <span>Pemasukan</span><span>Pengeluaran</span>
             </div>
           </div>
           <div className="hero-mark">
-            M<span>.</span>
+            <span>✓</span> Portal anggota
           </div>
         </div>
       </section>
 
       <section className="landing-section" id="fitur">
+        <p className="eyebrow">Fitur inti</p>
         <h2>Dari pencatatan hingga laporan</h2>
         <div className="feature-grid">
-          {features.map(([title, copy]) => (
+          {features.map(([title, copy], index) => (
             <article key={title}>
+              <span className="feature-symbol" aria-hidden="true">{["↗", "✓", "◎", "▤"][index]}</span>
               <h3>{title}</h3>
               <p>{copy}</p>
             </article>
@@ -115,6 +115,7 @@ export default async function Home() {
       </section>
 
       <section className="landing-section" id="paket">
+        <p className="eyebrow">Langganan</p>
         <h2>Paket langganan</h2>
         {plans.length ? (
           <div className="grid">
@@ -144,6 +145,7 @@ export default async function Home() {
       </section>
 
       <section className="landing-section faq" id="faq">
+        <p className="eyebrow">Bantuan</p>
         <h2>Pertanyaan umum</h2>
         {faq.map(([question, answer]) => (
           <details key={question}>

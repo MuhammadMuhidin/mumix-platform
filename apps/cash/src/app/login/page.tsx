@@ -6,8 +6,12 @@ export default async function Login() {
   const dashboard = await sessionDashboard();
   if (dashboard) redirect(dashboard);
   return (
-    <>
-      <h1>Masuk ke akun</h1>
+    <div className="auth-page">
+      <div className="auth-heading">
+        <p className="eyebrow">MUMIX CASH</p>
+        <h1>Masuk ke akun</h1>
+        <p>Kelola kas bersama melalui ruang kerja Anda.</p>
+      </div>
       <div className="grid">
         <section>
           <h2>Masuk</h2>
@@ -55,6 +59,6 @@ export default async function Login() {
           />
         </section>
       </div>
-    </>
+    </div>
   );
 }
