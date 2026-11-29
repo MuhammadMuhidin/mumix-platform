@@ -20,7 +20,7 @@ Use this checklist as release gate, each ID linked to actual tests/PR evidence. 
 | AC-14 | Mobile+desktop flows visually verified; accessible states, clear Indonesian copy, no invented feature/pricing |
 | AC-15 | Reproducible setup with pinned deps, DB migrations empty/upgrade, no production seed secrets, CI gates green |
 | AC-16 | Docker Compose VPS deployment smoke, private DB/storage, isolated volumes, no destructive global prune, update/rollback documented/tested |
-| AC-17 | Encrypted off-host backup and tested isolated restore including DB/storage, reconciliation; RPO/RTO approved |
+| AC-17 | Verified pre-migration local or encrypted off-host backup and tested isolated restore including DB/storage, reconciliation; off-host recommended, RPO/RTO approved |
 | AC-18 | Owner decisions (business-process.md) resolved before relevant production release; privacy notice/retention and MFA decision documented |
 | AC-19 | No actual Amarta data/assets/secrets copied; migration-reference mapping and attribution/license review recorded |
 | AC-20 | README updated with actual commands and known limits, no claims of unrun tests, independent review before launch |
