@@ -35,7 +35,7 @@ help:
 		'Catatan:' \
 		'  - Build terpisah opsional; deploy/update membangun image jika diperlukan.' \
 		'  - Cash: isi anggaran CPU/RAM dan konfigurasi operator, lalu ulangi config.' \
-		'  - Cash: konfigurasi produksi baru memakai PROXY_NETWORK=proxy; pastikan NPM terhubung.' \
+		'  - Cash: network proxy tetap di Compose produksi; pastikan NPM terhubung.' \
 		'  - Cash: jalankan admin setelah deploy sehat; Wedding bootstrap saat deploy.' \
 		'  - Landing tidak memiliki admin atau database.' \
 		'  - VERIFY_PUBLIC=1 memeriksa HTTPS publik; default hanya kesehatan internal.' \

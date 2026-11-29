@@ -1,0 +1,59 @@
+x-logging: &bounded-logging
+  driver: local
+  options: {max-size: "10m", max-file: "3"}
+x-service: &persistent
+  restart: unless-stopped
+  logging: *bounded-logging
+services:
+  postgres:
+    <<: *persistent
+    cpus: ${DB_CPUS:?}
+    mem_limit: ${DB_MEMORY:?}
+  minio:
+    <<: *persistent
+    cpus: ${STORAGE_CPUS:?}
+    mem_limit: ${STORAGE_MEMORY:?}
+    healthcheck:
+      test: ["CMD-SHELL", "NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 mc ready local"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
+  scanner:
+    <<: *persistent
+    cpus: ${SCANNER_CPUS:?}
+    mem_limit: ${SCANNER_MEMORY:?}
+    volumes: [signatures:/var/lib/clamav]
+  frontend:
+    <<: *persistent
+    build: !reset null
+    image: ${APP_IMAGE:?}
+    pull_policy: never
+    ports: !override ["127.0.0.1:${APP_PORT:?}:3000"]
+    read_only: true
+    tmpfs: ["/tmp", "/app/.next/cache:uid=65532,gid=65532,mode=0700"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: ${APP_CPUS:?}
+    mem_limit: ${APP_MEMORY:?}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 6s
+      retries: 9
+  storage-init:
+    logging: *bounded-logging
+    cpus: ${STORAGE_CPUS:?}
+    mem_limit: ${STORAGE_MEMORY:?}
+  migrate:
+    logging: *bounded-logging
+    container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate
+    cpus: ${APP_CPUS:?}
+    mem_limit: ${APP_MEMORY:?}
+    profiles: [operator]
+    image: ${OPERATOR_IMAGE:?}
+    pull_policy: never
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://cash_migrator:${MIGRATOR_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-cash}-postgres:5432/cash
+    networks: [private]
+volumes:
+  signatures: {}

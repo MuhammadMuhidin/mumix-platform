@@ -12,7 +12,7 @@ Gunakan Linux dengan Docker Engine, BuildKit, Compose v2.24.4 atau lebih baru, P
 
 ## Nginx Proxy Manager (opsional)
 
-Jika ingress berupa NPM dalam Docker, gunakan nama network eksternal yang sudah dipakai container NPM (lihat `docker network ls` dan `docker inspect <container-npm>`). Konfigurasi produksi baru otomatis berisi `PROXY_NETWORK=proxy` di `/var/lib/mumix-cash/cash/stack.env`, mengikuti ingress bersama Landing dan Wedding. Sesuaikan nilainya jika nama network sebenarnya berbeda. Konfigurasi existing tidak ditimpa. Jangan buat network baru tanpa memastikan NPM terhubung. Jangan jalankan generator konfigurasi ulang. Nilai kosong atau tidak ada mempertahankan mode loopback/Caddy. Overlay `docker-compose.proxy.yml` hanya dipakai oleh wrapper untuk project produksi cash; drill, restore dan dev tetap terisolasi. Network yang tidak tersedia ditolak sebelum perubahan service. Di NPM gunakan scheme http, host `cash-frontend`, port internal 3000 (bukan APP_PORT), TLS dan Force SSL. Pastikan proxy menimpa X-Real-IP dan batasi anggota network bersama ke service tepercaya; database, MinIO dan scanner tidak bergabung. Frontend memakai hostname container dengan prefiks project (`cash-postgres`, `cash-minio`, `cash-scanner`) agar alias service generik milik stack lain pada network ingress tidak dipilih. Nama project drill dan restore tetap berbeda. Untuk Compose langsung dengan NPM tambahkan `-f docker-compose.proxy.yml` setelah file prod dan gunakan stack.env yang sama. Jika cutover memakai project restore, gunakan jalur ingress loopback yang terdokumentasi, bukan network proxy produksi.
+Produksi Cash memakai network eksternal `proxy` secara tetap, seperti Landing dan Wedding. Pastikan NPM terhubung ke network tersebut. `docker-compose.prod.yml` mendefinisikan ingress frontend; wrapper menggabungkan base, runtime, dan produksi. Drill dan restore menggunakan base dan runtime saja, sedangkan dev memakai konfigurasi dev. `stack.env` baru tidak memerlukan PROXY_NETWORK. Nilai lama kosong atau proxy masih diterima tanpa menimpa file; network khusus lama harus dipindahkan ke proxy secara eksplisit. Di NPM gunakan scheme http, host cash-frontend, port internal 3000, TLS dan Force SSL. Database, MinIO dan scanner tidak bergabung dengan ingress. Port loopback dipertahankan untuk operasi lokal dan pemulihan; project restore tetap menggunakan jalur loopback.
 
 ## Peralihan nama project (instalasi kosong)
 
@@ -32,10 +32,10 @@ config=/var/lib/mumix-cash/$project/stack.env
 rev=$(git rev-parse HEAD)
 export APP_IMAGE=mumix-cash-runtime:$rev OPERATOR_IMAGE=mumix-cash-operator:$rev
 overlay=()
-if grep -q '^PROXY_NETWORK=.' "$config"; then
-  overlay=(-f docker-compose.proxy.yml)
+if [[ "$project" == cash ]]; then
+  overlay=(-f docker-compose.prod.yml)
 fi
-dc() { COMPOSE_PROJECT_NAME="$project" docker compose -p "$project" --env-file "$config" -f docker-compose.yml -f docker-compose.prod.yml "${overlay[@]}" "$@"; }
+dc() { COMPOSE_PROJECT_NAME="$project" docker compose -p "$project" --env-file "$config" -f docker-compose.yml -f docker-compose.runtime.yml "${overlay[@]}" "$@"; }
 read -rs -p 'Password awal admin: ' password
 printf '%s' "$password" | dc run --rm -T --no-deps migrate node_modules/.bin/tsx scripts/admin.ts bootstrap "$ADMIN_EMAIL"
 unset password

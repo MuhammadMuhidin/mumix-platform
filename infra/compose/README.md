@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | Landing | `apps/landing/docker-compose.yml`. Build statis tanpa kredensial runtime. | Project `mumix`. `www.mumix.biz.id` menuju `mumix-frontend:80` pada network `proxy`. Alias `store-frontend` tetap tersedia. | Tanpa volume. |
 | Wedding | `apps/wedding/docker-compose.yml`. `.env` dari `.env.example` untuk instalasi baru. Gunakan `.env` existing saat berpindah checkout. | Project `wedding`. `wedding.mumix.biz.id` menuju `wedding-frontend:3000` pada `proxy`. Network privat, alias, serta profile `provision` tetap dikelola produk. | `wedding_postgres-data`, `wedding_auth-redis-data`, `wedding_redis-data`, `wedding_minio-data`. |
-| Cash | `apps/cash/docker-compose.yml` dan `docker-compose.prod.yml`. `docker-compose.proxy.yml` opsional sesuai konfigurasi operator. | Project `cash`, domain `cash.mumix.biz.id`. Ingress memakai Caddy/loopback atau `cash-frontend:3000` di network NPM existing. | `cash_postgres`, `cash_objects`, `cash_signatures` dan state `/var/lib/mumix-cash/cash`. |
+| Cash | `apps/cash/docker-compose.yml`, `docker-compose.runtime.yml`, dan `docker-compose.prod.yml` (ingress produksi). | Project `cash`, domain `cash.mumix.biz.id`. Ingress `cash-frontend:3000` di network `proxy`; drill/restore memakai runtime terisolasi. | `cash_postgres`, `cash_objects`, `cash_signatures` dan state `/var/lib/mumix-cash/cash`. |
 
 Hanya ingress produk yang memakai network eksternal yang sama. Database, sesi, Redis, object storage dan scanner tetap mengikuti boundary per produk. Simpan `.env` Wedding dan `stack.env` Cash di tempat yang disetujui. Gunakan hak akses privat. **Pertahankan credential, volume, project dan state operator saat cutover.**
 

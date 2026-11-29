@@ -71,17 +71,20 @@ def config(path):
                 re.fullmatch("[1-9][0-9]*[mMgG]", settings.get(service+"_MEMORY", "")),
                 "Isi anggaran CPU dan memori untuk " + service)
     require(re.fullmatch(r"(?:[1-9][0-9]{7,14})?", settings.get("WHATSAPP_NUMBER", "")), "Nomor WA salah.")
-    require(re.fullmatch(r"(?:[A-Za-z0-9][A-Za-z0-9_.-]*)?", settings.get("PROXY_NETWORK", "")),
-            "Nama network proxy tidak valid.")
+    # Accept old stack.env files without rewriting secrets; production uses the fixed Compose network.
+    require(settings.get("PROXY_NETWORK", "") in ("", "proxy"),
+            "PROXY_NETWORK lama memakai network khusus. Hubungkan NPM ke proxy dan hapus parameter lama sebelum rollout.")
     return settings
 
 
 def compose_command(project, settings):
     command = ["docker", "compose", "--env-file", "/dev/null", "-p", project,
-               "-f", "docker-compose.yml", "-f", "docker-compose.prod.yml"]
-    if settings.get("PROXY_NETWORK"):
-        require(project == "cash", "Network proxy hanya untuk project produksi cash.")
-        command.extend(["-f", "docker-compose.proxy.yml"])
+               "-f", "docker-compose.yml", "-f", "docker-compose.runtime.yml"]
+    require(settings.get("PROXY_NETWORK", "") in ("", "proxy"), "Network ingress lama tidak cocok dengan proxy.")
+    if project == "cash":
+        command.extend(["-f", "docker-compose.prod.yml"])
+    else:
+        require(not settings.get("PROXY_NETWORK"), "Network proxy hanya untuk project produksi cash.")
     return command
 
 
@@ -319,9 +322,9 @@ def build_release():
 def deploy(require_schema_match=False):
     revision = output(["git", "rev-parse", "HEAD"])
     tag(revision)
-    require(subprocess.run(["git","diff","--quiet","HEAD","--","infra","Dockerfile","docker-compose.yml","docker-compose.prod.yml","docker-compose.proxy.yml","prisma"]).returncode == 0, "Checkout operasional berubah.")
-    if env.get("PROXY_NETWORK"):
-        require(run(["docker", "network", "inspect", env["PROXY_NETWORK"]], check=False,
+    require(subprocess.run(["git","diff","--quiet","HEAD","--","infra","Dockerfile","docker-compose.yml","docker-compose.runtime.yml","docker-compose.prod.yml","prisma"]).returncode == 0, "Checkout operasional berubah.")
+    if project == "cash":
+        require(run(["docker", "network", "inspect", "proxy"], check=False,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0,
                 "Network proxy belum ada. Gunakan network NPM yang sudah tersedia.")
     dc("--profile", "operator", "config", "--quiet")
@@ -491,6 +494,10 @@ if __name__ == "__main__":
     require(schema_match == "0" or (schema_match == "1" and action == "update"),
             "REQUIRE_SCHEMA_MATCH=1 hanya untuk update stack existing.")
     if action == "config":
+        if project == "cash":
+            require(run(["docker", "network", "inspect", "proxy"], check=False,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0,
+                    "Network proxy belum ada. Gunakan network NPM yang sudah tersedia.")
         tag(output(["git", "rev-parse", "HEAD"]))
         dc("--profile", "operator", "config", "--quiet")
         sys.exit(0)
