@@ -23,10 +23,10 @@ Perubahan ini bukan migrasi data. Project lama `mumix-cash-prod` dan volume lama
 Dari root monorepo, hentikan operasi deployment/backup lain terlebih dahulu. Jika `.env` belum ada dan konfigurasi lama masih tersedia, salin tanpa merotasi secret:
 
 ```bash
-(umask 077; set -o noclobber; cat /var/lib/mumix-cash/cash/stack.env > apps/cash/.env)
-chmod 600 apps/cash/.env
-sed -i '/^PROXY_NETWORK=/d' apps/cash/.env
-chmod 600 apps/cash/.env
+test -r /var/lib/mumix-cash/cash/stack.env &&
+(umask 077; set -o noclobber; cat /var/lib/mumix-cash/cash/stack.env > apps/cash/.env) &&
+sed -i '/^PROXY_NETWORK=/d' apps/cash/.env &&
+chmod 600 apps/cash/.env &&
 make config PRODUCT=cash
 ```
 
