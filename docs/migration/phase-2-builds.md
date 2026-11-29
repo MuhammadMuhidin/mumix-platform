@@ -18,8 +18,10 @@ Phase 1 masuk `main` di `43b65613399b822dd590ec30793db9008e642488`. Ketiga SHA s
 
 Compose, format volume, role, autentikasi, data, migrasi SQL, source aplikasi dan hardening runtime tetap mengikuti baseline. Semua `FROM` yang diubah di Wedding menunjuk image yang sama dengan tag pada saat verifikasi. Backend dan worker Wedding tetap berbagi image aplikasi. Tidak ada penggabungan paket, proyek Compose, kredensial, state, atau data lintas produk.
 
+Tes pemilihan build, scanner registry, konfigurasi database, production guard dan render Compose Wedding lulus. Build Dockerfile migrasi Order yang utuh terhenti karena `ENOSPC`. Probe sementara dengan base dan lockfile yang sama berhasil memasang dependensi, menghasilkan Prisma Client `7.10.1`, dan mengemas schema engine. Docker tidak dapat membuat container offline karena ruang runner, sehingga pemeriksaan `prisma migrate diff` offline belum selesai. Probe ini tidak menjalankan migrasi pada database.
+
 ## Batas penerimaan dan rollback
 
-Verifikasi penuh Wedding dan Cash, termasuk engine migrasi di stack lengkap, native media, integrasi DB/RLS, browser, isolasi serta rollback, masih mengikuti gate [audit](phase-0-audit.md). Temuan HIGH Dockerfile migrasi Wedding berasal dari baseline dan tetap tercatat. Jangan memulai peralihan production sampai pemeriksaan runtime dan persetujuan terpenuhi.
+Verifikasi penuh Wedding dan Cash, termasuk engine migrasi di stack lengkap, native media, integrasi DB/RLS, browser, isolasi serta rollback, masih mengikuti gate [audit](phase-0-audit.md). Temuan HIGH Dockerfile migrasi Wedding berasal dari baseline dan tetap tercatat. Jangan memulai peralihan production sampai pemeriksaan runtime dan persetujuan terpenuhi. Anotasi GitHub Actions pada baseline merge Phase 1 menyebut pembayaran akun atau batas pengeluaran. [Job GitHub Actions](https://github.com/MuhammadMuhidin/mumix-platform/actions/runs/46226647723/job/141233099907)
 
 Untuk rollback build, gunakan checkout Phase 1 atau image rilis terakhir yang sudah diverifikasi. Pastikan scope produk dan histori schema sesuai runbook sebelum menjalankan rollback runtime. Tag tanpa digest bersifat mutable. Untuk mereproduksi versi sebelumnya, pakai digest baseline tercatat, dengan image rilis lama dan dependensi runtime produk masing-masing. [Runbook rollback](migration-and-rollback.md#runbook-rollback)

@@ -10,7 +10,7 @@
 
 | Produk | Direktori | Entry point lokal |
 | --- | --- | --- |
-| Landing | [`apps/landing`](apps/landing/README.md) | `npm run build` dan `npm test` |
+| Landing | [`apps/landing`](apps/landing/README.md) | `npm ci`, `npm run build`, dan `npm test` |
 | Wedding | [`apps/wedding`](apps/wedding/AGENTS.md) | pnpm per service dan `docker compose --env-file .env.example --profile provision config --quiet` |
 | Cash | [`apps/cash`](apps/cash/README.md) | `npm ci`, `npm run build`, dan `make test` |
 
