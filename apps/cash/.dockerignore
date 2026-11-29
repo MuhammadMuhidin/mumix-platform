@@ -17,3 +17,6 @@
 src/generated/
 !infra/operator/
 !infra/operator/package*.json
+
+.state/
+.env

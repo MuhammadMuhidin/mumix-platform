@@ -20,6 +20,7 @@ class ConfigureProxyTest(unittest.TestCase):
         (self.product / "infra").mkdir()
         self.script = self.product / "infra" / "configure.py"
         shutil.copyfile(ROOT / "infra" / "configure.py", self.script)
+        shutil.copyfile(ROOT / "infra" / "state_paths.py", self.product / "infra" / "state_paths.py")
         self.state = self.root / "state"
         self.env = dict(os.environ, CASH_STATE_ROOT=str(self.state))
 

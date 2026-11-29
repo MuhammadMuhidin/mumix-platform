@@ -41,7 +41,7 @@ help:
 		'  - VERIFY_PUBLIC=1 memeriksa HTTPS publik; default hanya kesehatan internal.' \
 		'  - Rollback Landing: ROLLBACK_IMAGE=<tag yang disimpan>.' \
 		'  - Rollback Wedding: ROLLBACK_REVISION=<SHA penuh rilis sebelumnya>.' \
-		'  - Rollback Cash: rilis sehat sebelumnya dari state operator.' \
+		'  - Rollback Cash: rilis sehat sebelumnya di apps/cash/.state/cash.' \
 		'  - CASH_BUILD=0: gunakan image Cash yang sudah tersedia dan diverifikasi.' \
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
