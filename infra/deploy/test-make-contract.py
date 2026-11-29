@@ -18,7 +18,7 @@ class MakeContract(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.env = {'PATH': os.environ['PATH'], 'HOME': temp.name}
-        for path in ('Makefile', 'infra/deploy/product.sh'):
+        for path in ('Makefile', 'infra/deploy/product.sh', 'infra/deploy/admin.sh'):
             dest = self.root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, dest)
@@ -74,6 +74,33 @@ class MakeContract(unittest.TestCase):
         result = self.make('update', 'PRODUCT=cash')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('bersih', result.stderr)
+
+
+    def test_admin_prompt_rejects_short_without_echoing_password(self):
+        result = subprocess.run(
+            ['bash', '-c', 'source infra/deploy/admin.sh; read_admin_credentials 15 256'],
+            cwd=self.root, env=self.env | {'ADMIN_EMAIL': 'fixture@example.test', 'ADMIN_PASSWORD': 'short-fixture'},
+            text=True, capture_output=True, timeout=10)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('short-fixture', result.stdout + result.stderr)
+
+    def test_admin_landing_rejected(self):
+        result = self.make('admin', 'PRODUCT=landing')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('tidak memiliki akun admin', result.stderr)
+
+    def test_cash_admin_dispatch(self):
+        result = self.make('admin', 'PRODUCT=cash', ADMIN_EMAIL='fixture@example.test',
+                           ADMIN_PASSWORD='synthetic-fixture-only')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.strip().endswith('|ops.py|admin'))
+        self.assertNotIn('synthetic-fixture-only', result.stdout + result.stderr)
+
+    def test_logs_dispatch(self):
+        for product in PRODUCTS:
+            result = self.make('logs', f'PRODUCT={product}')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(result.stdout.strip().endswith('|logs'))
 
 
 class WeddingSecrets(unittest.TestCase):
@@ -144,7 +171,7 @@ class WeddingDeployPreflight(unittest.TestCase):
         self.wedding = self.root / 'apps/wedding'
         scripts = self.wedding / 'infra/deploy'
         scripts.mkdir(parents=True)
-        for path in ('Makefile', 'infra/deploy/product.sh'):
+        for path in ('Makefile', 'infra/deploy/product.sh', 'infra/deploy/admin.sh'):
             dest = self.root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, dest)

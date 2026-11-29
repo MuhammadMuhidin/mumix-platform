@@ -8,7 +8,7 @@ case "$product" in
   cash) project=cash ;;
   *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, atau PRODUCT=cash.' >&2; exit 2 ;;
 esac
-case "$action" in config|status|verify|build|deploy|update|restart|rollback) ;; *) exit 2 ;; esac
+case "$action" in config|status|verify|build|deploy|update|restart|rollback|admin|logs|images) ;; *) exit 2 ;; esac
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 
@@ -41,6 +41,25 @@ if [[ $product != cash ]]; then
   export COMPOSE_PROJECT_NAME="$project" COMPOSE_FILE=docker-compose.yml COMPOSE_REMOVE_ORPHANS=false
 fi
 
+if [[ $action == admin && $product == landing ]]; then
+  echo 'Landing tidak memiliki akun admin.' >&2
+  exit 2
+fi
+if [[ $action == images ]]; then
+  case "$product" in
+    landing) filters=(mumix-store-frontend) ;;
+    wedding) filters=(wedding-frontend wedding-core wedding-backend wedding-minio wedding-minio-init 'wedding-migrate-*') ;;
+    cash) filters=(mumix-cash-runtime mumix-cash-operator) ;;
+  esac
+  for image in "${filters[@]}"; do
+    docker image ls --filter "reference=$image" --format '{{.Repository}}:{{.Tag}} {{.ID}}'
+  done
+  exit 0
+fi
+if [[ $action == admin && $product == cash ]]; then
+  source "$root/infra/deploy/admin.sh"
+  read_admin_credentials 15 256
+fi
 if [[ $action == verify ]]; then
   case ${VERIFY_PUBLIC:-0} in 0|1) ;; *) echo 'Gunakan VERIFY_PUBLIC=0 atau VERIFY_PUBLIC=1.' >&2; exit 2 ;; esac
   if [[ $product == cash && ${VERIFY_PUBLIC:-0} == 1 && ${CASH_PROJECT:-cash} != cash ]]; then

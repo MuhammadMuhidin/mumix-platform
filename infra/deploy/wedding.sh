@@ -4,6 +4,7 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/runtime.sh"
 action=$1
 if [[ $action == config ]]; then exec docker compose --profile provision config --quiet; fi
 if [[ $action == status ]]; then exec docker compose ps --all; fi
+if [[ $action == logs ]]; then exec docker compose logs --no-color --tail=100; fi
 if [[ $action == verify ]]; then
   verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend
   exit
@@ -12,6 +13,20 @@ exec 9>>/run/lock/wedding-deploy.lock
 flock -n 9 || { echo 'Operasi Wedding lain sedang berjalan.' >&2; exit 1; }
 source infra/deploy/build-images.sh
 case "$action" in
+  admin)
+    python3 infra/deploy/prepare-secrets.py --validate-only
+    verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend
+    source ../../infra/deploy/admin.sh
+    read_admin_credentials 12 128
+    prepare_build_tags
+    core_id=$(existing_containers wedding core)
+    expected=$(docker inspect --format '{{.Image}}' "$core_id")
+    actual=$(docker image inspect --format '{{.Id}}' "wedding-core:$WEDDING_AUTH_IMAGE_TAG")
+    [[ $actual == "$expected" ]] || { echo 'Checkout tidak cocok dengan core aktif.' >&2; exit 1; }
+    bash infra/deploy/database-access.sh verify-exact auth
+    docker compose run --rm --no-deps --pull never -T -e ADMIN_EMAIL -e ADMIN_PASSWORD core node dist/create-admin.js
+    unset ADMIN_PASSWORD
+    ;;
   build)
     prepare_build_tags
     build_release_images

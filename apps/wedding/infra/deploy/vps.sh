@@ -47,18 +47,8 @@ elif [[ $mode == config || $mode == deploy ]]; then
     echo "Konfigurasi Wedding valid; periksa ADMIN_WA sebelum membuka layanan publik."
     exit 0
   fi
-  if [[ -z ${ADMIN_EMAIL:-} ]]; then
-    read -r -p 'Email Admin: ' ADMIN_EMAIL
-  fi
-  if [[ -z ${ADMIN_PASSWORD:-} ]]; then
-    read -rs -p 'Kata sandi Admin (minimal 12 karakter): ' ADMIN_PASSWORD
-    printf '\n'
-  fi
-  if [[ -z $ADMIN_EMAIL || ${#ADMIN_PASSWORD} -lt 12 || ${#ADMIN_PASSWORD} -gt 128 ]]; then
-    echo 'Email Admin dan kata sandi 12–128 karakter diperlukan.' >&2
-    exit 1
-  fi
-  export ADMIN_EMAIL ADMIN_PASSWORD
+  source ../../infra/deploy/admin.sh
+  read_admin_credentials 12 128
 else
   exit 2
 fi

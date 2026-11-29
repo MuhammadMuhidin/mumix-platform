@@ -13,7 +13,7 @@ Hanya ingress produk yang memakai network eksternal yang sama. Database, sesi, R
 | Produk | Health yang dipakai | Batas dan log yang berlaku |
 | --- | --- | --- |
 | Landing | `/healthz` | 0,5 CPU, 128 MiB, 64 PID, log `json-file` rotasi `10m` × `3`. |
-| Wedding | Health Compose per service, readiness katalog sebelum ingress pada deploy/update/rollback. | CPU sesuai `WEDDING_*_CPUS`, RAM dan PID sesuai service. Rotasi `json-file` pada layanan Node. |
-| Cash | `/api/health/live` dan `/api/health/ready` | CPU/RAM dari state per service dan logging `local` rotasi `10m` × `3` pada overlay production. |
+| Wedding | Health Compose per service, readiness katalog sebelum ingress pada deploy/update/rollback. | CPU sesuai `WEDDING_*_CPUS`, RAM dan PID sesuai service. Rotasi `json-file` 10m × 3 pada seluruh service termasuk provisioning. |
+| Cash | `/api/health/live` dan `/api/health/ready` | CPU/RAM dari state per service dan logging `local` rotasi `10m` × `3` pada seluruh service overlay production termasuk provisioning. |
 
 Validasi fixture Wedding dari direktori produknya dengan `docker compose --env-file .env.example --profile provision config --quiet`. Untuk Cash ikuti [runbook operator](../../apps/cash/docs/operations.md) dan gunakan state sintetis privat. Landing memvalidasi langsung dengan `docker compose config --quiet`. [Prosedur deployment dan rollback](../deploy/README.md)

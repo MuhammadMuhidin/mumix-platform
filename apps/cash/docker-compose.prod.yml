@@ -1,8 +1,9 @@
+x-logging: &bounded-logging
+  driver: local
+  options: {max-size: "10m", max-file: "3"}
 x-service: &persistent
   restart: unless-stopped
-  logging:
-    driver: local
-    options: {max-size: "10m", max-file: "3"}
+  logging: *bounded-logging
 services:
   postgres:
     <<: *persistent
@@ -40,9 +41,11 @@ services:
       timeout: 6s
       retries: 9
   storage-init:
+    logging: *bounded-logging
     cpus: ${STORAGE_CPUS:?}
     mem_limit: ${STORAGE_MEMORY:?}
   migrate:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate
     cpus: ${APP_CPUS:?}
     mem_limit: ${APP_MEMORY:?}

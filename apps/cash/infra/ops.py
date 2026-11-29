@@ -515,8 +515,19 @@ if __name__ == "__main__":
             backup()
         elif action == "restore":
             restore()
+        elif action == "admin":
+            verify()
+            email = os.environ.get("ADMIN_EMAIL", "")
+            password = os.environ.pop("ADMIN_PASSWORD", "")
+            require(email and 15 <= len(password) <= 256, "Email Admin dan kata sandi 15–256 karakter diperlukan.")
+            revision = record["current"]["revision"]
+            tag(revision)
+            image_id(env["OPERATOR_IMAGE"], revision)
+            require(history() == record["current"]["schema"], "Histori schema berbeda dari rilis sehat.")
+            dc("run", "--rm", "-T", "--no-deps", "migrate", "node_modules/.bin/tsx",
+               "scripts/admin.ts", "bootstrap", email, input=password, text=True)
         elif action == "logs":
-            dc("logs","--tail","100","-f","frontend")
+            dc("logs", "--no-color", "--tail=100")
         elif action == "status":
             status()
         elif action == "verify":
