@@ -248,3 +248,40 @@ body { background: radial-gradient(ellipse at 90% 0, #e3ebe2 0, transparent 37re
   .featured { border-radius: 1.15rem; }
   .about { grid-template-columns: 1fr; }
 }
+
+/* Cash product artwork mirrors the Wedding phone + process illustration. */
+.cash-product-preview {
+  display: grid;
+  grid-template-columns: minmax(0, .75fr) minmax(0, 1.55fr);
+  align-items: center;
+  gap: clamp(.25rem, 1vw, .8rem);
+  width: min(100%, 29rem);
+  min-width: 0;
+  padding: .35rem 0;
+}
+.cash-phone {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 15rem;
+  filter: drop-shadow(0 8px 10px #123b3933);
+  transform: rotate(-5deg);
+}
+.cash-product-preview .cash-preview { width: 100%; }
+.cash-phone-label { fill: #123b39; stroke: none; font: 600 8px var(--body); }
+.cash-phone-amount { fill: #123b39; stroke: none; font: 750 10px var(--body); }
+.cash-phone-light { fill: #fffdf8; }
+.cash-phone-bars rect { fill: #075851; stroke: none; }
+.cash-phone-bars rect:nth-child(odd) { fill: #83a990; }
+@media (prefers-reduced-motion: no-preference) {
+  .cash-phone { animation: cash-product-float 7s ease-in-out infinite alternate; }
+  .cash-phone-bars { transform-box: fill-box; transform-origin: bottom; animation: cash-product-bars 5s ease-in-out infinite alternate; }
+  .cash-phone-receipt { animation: cash-product-receipt 5s ease-in-out infinite alternate; }
+}
+@keyframes cash-product-float { to { transform: translateY(-5px) rotate(-2deg); } }
+@keyframes cash-product-bars { from { transform: scaleY(.72); } to { transform: scaleY(1); } }
+@keyframes cash-product-receipt { from { opacity: .75; } to { opacity: 1; } }
+@media (max-width: 560px) {
+  .cash-product-preview { grid-template-columns: minmax(0, .62fr) minmax(0, 1.6fr); gap: .35rem; }
+  .cash-phone { max-height: 9rem; }
+}

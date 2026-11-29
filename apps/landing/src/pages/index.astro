@@ -95,7 +95,33 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
     </article>
     <article class="featured cash-card">
       <div class="featured-art cash-art">
-        <svg class="preview-svg cash-preview" viewBox="0 0 300 160" role="img" aria-label="Catat arus kas, pilih tagihan dan catat pembayarannya, lihat saldo bertambah, buat laporan bulanan, lalu publikasikan laporan di portal anggota.">
+        <div class="cash-product-preview">
+          <svg class="cash-phone" viewBox="0 0 150 208" aria-hidden="true">
+            <rect x="15" y="4" width="120" height="200" rx="20" fill="#123b39" stroke="#123b39"/>
+            <rect x="21" y="11" width="108" height="186" rx="15" fill="#fffdf8" stroke="none"/>
+            <rect x="58" y="16" width="34" height="4" rx="2" fill="#c7d5ca" stroke="none"/>
+            <rect x="29" y="30" width="92" height="45" rx="9" fill="#075851" stroke="none"/>
+            <text x="36" y="44" class="cash-phone-label cash-phone-light">Saldo kas</text>
+            <text x="36" y="59" class="cash-phone-amount cash-phone-light">Rp4.250.000</text>
+            <rect x="29" y="81" width="92" height="56" rx="8" fill="#e6eee3" stroke="none"/>
+            <path d="M36 126h77 M36 112h77 M36 98h77" stroke="#c4d5c7" stroke-width=".8"/>
+            <g class="cash-phone-bars">
+              <rect x="40" y="113" width="9" height="13" rx="2"/>
+              <rect x="55" y="103" width="9" height="23" rx="2"/>
+              <rect x="70" y="109" width="9" height="17" rx="2"/>
+              <rect x="85" y="97" width="9" height="29" rx="2"/>
+              <rect x="100" y="91" width="9" height="35" rx="2"/>
+            </g>
+            <g class="cash-phone-receipt">
+              <rect x="29" y="143" width="92" height="38" rx="8" fill="#f1e8d9" stroke="none"/>
+              <circle cx="40" cy="155" r="6" fill="#075851" stroke="none"/>
+              <path d="m37 155 2 2 4-5" stroke="#fffdf8" stroke-width="1.2"/>
+              <text x="51" y="157" class="cash-phone-label">Kas masuk</text>
+              <text x="36" y="170" class="cash-phone-label">+ Rp250.000</text>
+            </g>
+            <rect x="60" y="188" width="30" height="3" rx="1.5" fill="#c7d5ca" stroke="none"/>
+          </svg>
+        <svg class="preview-svg cash-preview" viewBox="0 0 300 160" role="img" aria-label="Contoh alur dengan nominal ilustratif: catat arus kas, pilih tagihan dan catat pembayarannya, lihat saldo bertambah, buat laporan bulanan, lalu publikasikan laporan di portal anggota.">
           <rect class="preview-panel" x="5" y="5" width="290" height="150" rx="14" />
           <g>
             <g class="preview-step">
@@ -130,7 +156,8 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
             </g>
           </g>
         </svg>
-        <div class="photo-caption">MUMIX CASH · ILUSTRASI <span aria-hidden="true">✧</span></div>
+        </div>
+        <div class="photo-caption">MUMIX CASH <span aria-hidden="true">✧</span></div>
       </div>
       <div class="feature-copy">
         <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={cash.icon}/></svg></div>
