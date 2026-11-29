@@ -1,0 +1,44 @@
+name: Docker build preflight
+on:
+  push:
+    branches: [fix/pnpm-prune-store-config]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'services/**/Dockerfile*'
+      - 'infra/deploy/migrate.Dockerfile'
+      - '.github/workflows/docker-build-preflight.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  docker-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: core
+            context: services/auth-service
+            dockerfile: services/auth-service/Dockerfile
+          - service: backend
+            context: services
+            dockerfile: services/backend/Dockerfile
+          - service: frontend
+            context: services/web-frontend
+            dockerfile: services/web-frontend/Dockerfile
+          - service: migration
+            context: services/order-service
+            dockerfile: infra/deploy/migrate.Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose
+        run: docker compose --env-file .env.example --profile provision config --quiet
+      - name: Build real image using pinned pnpm
+        run: docker build --progress=plain -f "${{ matrix.dockerfile }}" -t "preflight:${{ matrix.service }}" "${{ matrix.context }}"
+      - name: Verify migration engine without internet
+        if: matrix.service == 'migration'
+        run: |
+          docker run --rm --network none --entrypoint /usr/local/bin/prisma-schema-engine preflight:migration --version
+          docker run --rm --network none --entrypoint pnpm preflight:migration exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null

@@ -1,0 +1,117 @@
+import { PrismaPg } from '@prisma/adapter-pg';
+import { z } from 'zod';
+import { createApp } from '@/app';
+import { PrismaClient } from '@/generated/prisma/client';
+import { createInvitationsRepo, createInvitationsUseCases, createOrderSync } from '@/modules/invitations';
+import { createInvitationRedis, createRedisClient } from '@/shared/redis';
+import { ApiError } from '@/shared/http';
+import { createAuthClient, createOrderClient } from '@/shared/service-client';
+
+const config = z.object({
+  PORT: z.coerce.number().int().min(1).max(65535).default(4003),
+  DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://redis:6379'),
+  AUTH_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://auth-service:4001'),
+  ORDER_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://order-service:4002'),
+  ORDER_STATUS_SYNC_TOKEN: z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/),
+  MEDIA_DELIVERY_TOKEN: z.preprocess(
+    (value) => value === '' ? undefined : value,
+    z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
+  ),
+  INVITATION_TRUST_PROXY: z.string().optional(),
+}).parse(process.env);
+
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({
+    connectionString: config.DATABASE_URL,
+    connectionTimeoutMillis: 1000,
+    query_timeout: 1500,
+  }),
+});
+const redis = createRedisClient(config.REDIS_URL);
+const orders = createOrderClient(config.ORDER_SERVICE_URL, config.ORDER_STATUS_SYNC_TOKEN);
+const orderSync = createOrderSync(prisma, orders, (error) => {
+  app.log.warn({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Order status sync will retry');
+});
+const app = createApp(async () => {
+  await prisma.invitation.count({ where: { id: '00000000-0000-0000-0000-000000000000' } });
+}, true, {
+  invitations: createInvitationsUseCases(createInvitationsRepo(prisma), orders, createInvitationRedis(redis), orderSync),
+  auth: createAuthClient(config.AUTH_SERVICE_URL),
+  trustProxy: config.INVITATION_TRUST_PROXY || undefined,
+  mediaDeliveryToken: config.MEDIA_DELIVERY_TOKEN,
+  async listThemeCatalog() {
+    const [rows, availability] = await Promise.all([
+      prisma.themePresentation.findMany({ orderBy: { displayOrder: 'asc' } }),
+      orders.listThemeAvailability('theme-catalog'),
+    ]);
+    const enabled = new Set(availability.filter((theme) => theme.active).map((theme) => theme.themeId));
+    return rows.filter((row) => enabled.has(row.themeId)).map(row => {
+      const demo = z.object({ bride: z.string(), groom: z.string() }).safeParse(row.demoContent);
+      const labels = z.object({ navEvents: z.string(), navGallery: z.string(), coverEyebrow: z.string() }).safeParse(row.labels);
+      if (!demo.success || !labels.success) throw new ApiError(500, 'INVALID_THEME_PRESENTATION', 'Invalid theme database content');
+      return {
+        id: row.themeId, name: row.name, code: row.code, category: row.category,
+        description: row.description, originalPrice: row.originalPrice, price: row.price,
+        previewBride: demo.data.bride, previewGroom: demo.data.groom,
+        previewEventsLabel: labels.data.navEvents, previewGalleryLabel: labels.data.navGallery,
+        previewCaption: labels.data.coverEyebrow,
+      };
+    });
+  },
+  async listAdminThemes() {
+    return prisma.themePresentation.findMany({
+      orderBy: { displayOrder: 'asc' },
+      select: {
+        themeId: true, name: true, code: true, category: true, description: true,
+        price: true, originalPrice: true, version: true,
+      },
+    });
+  },
+  async updateThemePricing(themeId, expectedVersion, price, originalPrice) {
+    const [updated] = await prisma.themePresentation.updateManyAndReturn({
+      where: { themeId, version: expectedVersion },
+      data: { price, originalPrice, version: { increment: 1 } },
+    });
+    if (!updated) throw new ApiError(409, 'THEME_PRICE_CONFLICT', 'Pricing was changed; reload first');
+    return { themeId: updated.themeId, price: updated.price,
+      originalPrice: updated.originalPrice, version: updated.version };
+  },
+  async getThemePresentation(themeId) {
+    const data = await prisma.themePresentation.findUnique({ where: { themeId } });
+    if (!data) throw new ApiError(404, 'THEME_NOT_FOUND', 'Theme presentation was not found');
+    return { theme: { id: data.themeId, name: data.name, code: data.code, category: data.category, description: data.description, originalPrice: data.originalPrice, price: data.price }, labels: data.labels, demoContent: data.demoContent, demoMedia: data.demoMedia, demoWishes: data.demoWishes };
+  },
+});
+redis.on('error', (error: Error) => app.log.warn({ errorName: error.name }, 'Redis unavailable'));
+
+const stopSync = orderSync.start();
+app.addHook('onClose', async () => {
+  await stopSync();
+  redis.disconnect();
+  await prisma.$disconnect();
+});
+
+let closing = false;
+
+async function stop() {
+  if (closing) return;
+  closing = true;
+
+  try {
+    await app.close();
+  } catch (error) {
+    app.log.error({ err: error }, 'Shutdown failed');
+    process.exitCode = 1;
+  }
+}
+
+process.once('SIGTERM', () => void stop());
+process.once('SIGINT', () => void stop());
+
+void app.listen({ host: '0.0.0.0', port: config.PORT }).catch(async (error: unknown) => {
+  if (closing) return;
+  app.log.error({ err: error }, 'Startup failed');
+  process.exitCode = 1;
+  await stop();
+});

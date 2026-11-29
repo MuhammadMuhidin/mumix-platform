@@ -1,0 +1,6 @@
+/* The invitation stays a single shared responsive layout. Art belongs to Botanical only. */
+.invitation.botanical {
+  background-image: radial-gradient(ellipse at 10% 7%, #dce8d5 0, transparent 35%), linear-gradient(160deg,#f7f5eb,#f1f4e9 55%,#f7f5eb);
+}
+.invitation.botanical .invitation-section { position:relative; }
+.invitation.botanical .experience-events article { background:linear-gradient(155deg,#fffdf7,#edf1e5); }

@@ -1,0 +1,479 @@
+import { test, expect, type Page } from "@playwright/test";
+import { readFile, writeFile } from "node:fs/promises";
+import sharp from "sharp";
+import AxeBuilder from "@axe-core/playwright";
+import { label, uid } from "../synthetic";
+import { openCustomer, post } from "./customer";
+
+const sizes = [
+  { name: "mobile", width: 390, height: 844 },
+  { name: "desktop", width: 1440, height: 900 },
+];
+
+test("tab lama meminta muat ulang setelah visibilitas diubah", async ({ page, request }) => {
+  await openCustomer(request, page.request);
+  const slug = "kas-vis-" + label();
+  const profile = await post(page.request, "/api/customer/portal", {
+    action: "SAVE", name: "Kas uji visibilitas", slug,
+  });
+  await post(page.request, "/api/customer/portal", { action: "PUBLISH", profileId: profile.id });
+
+  await page.goto("/dashboard/transparency");
+  const balanceBox = page.getByRole("checkbox", { name: "Saldo kas", exact: true });
+  const save = page.getByRole("button", { name: "Simpan visibilitas" });
+  await balanceBox.check();
+  await save.click();
+  await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
+  const publicBalance = async () => (await (await request.get("/api/public/" + slug)).json()).data?.balance;
+  expect(await publicBalance()).toBe("0");
+
+  const stale = await page.context().newPage();
+  try {
+    await stale.goto("/dashboard/transparency");
+    await expect(stale.getByRole("checkbox", { name: "Saldo kas", exact: true })).toBeChecked();
+    await balanceBox.uncheck();
+    await save.click();
+    await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
+    await stale.getByRole("checkbox", { name: "Laporan publik", exact: true }).check();
+    await stale.getByRole("button", { name: "Simpan visibilitas" }).click();
+    await expect(stale.getByRole("alert").filter({ hasText: "Visibilitas sudah berubah" })).toBeVisible();
+    expect(await publicBalance()).toBeUndefined();
+    await stale.getByRole("button", { name: "Muat ulang pengaturan" }).click();
+    const reloadedBalance = stale.getByRole("checkbox", { name: "Saldo kas", exact: true });
+    await expect(reloadedBalance).toBeEnabled();
+    await expect(reloadedBalance).not.toBeChecked();
+    await stale.getByRole("checkbox", { name: "Laporan publik", exact: true }).check();
+    await stale.getByRole("button", { name: "Simpan visibilitas" }).click();
+    await expect(stale.getByText("Visibilitas tersimpan.")).toBeVisible();
+    expect(await publicBalance()).toBeUndefined();
+  } finally {
+    await stale.close();
+  }
+});
+
+async function capture(page: Page, name: string, heading?: string) {
+  if (heading)
+    await expect(
+      page.getByRole("heading", { level: 1, name: heading, exact: true }),
+    ).toBeVisible();
+  expect(
+    await page.evaluate(() => ({
+      fits: document.documentElement.scrollWidth <= innerWidth,
+      language: document.documentElement.lang,
+    })),
+  ).toEqual({ fits: true, language: "id" });
+  if (
+    [
+      "landing",
+      "login",
+      "customer-ringkasan",
+      "customer-pratinjau",
+      "customer-konfirmasi",
+      "customer-laporan",
+      "portal-anggota",
+      "portal-laporan",
+      "portal-bukti",
+      "admin-ringkasan",
+    ].includes(name)
+  ) {
+    const report = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(
+      report.violations.map(({ id, nodes }) => ({
+        id,
+        targets: nodes.map((node) => node.target),
+      })),
+    ).toEqual([]);
+  }
+  await page.screenshot({
+    path: test.info().outputPath(name + ".png"),
+    fullPage: ![
+      "customer-pratinjau",
+      "customer-konfirmasi",
+      "customer-menyimpan-identitas",
+    ].includes(name),
+    animations: "disabled",
+  });
+}
+
+for (const size of sizes) {
+  test(`Phase 4 · portal, laporan, navigasi dan aksesibilitas · ${size.name}`, async ({
+    page,
+    browser,
+    request,
+  }) => {
+    const viewport = { width: size.width, height: size.height };
+    await page.setViewportSize(viewport);
+    const { customer, plan } = await openCustomer(request, page.request);
+    const { today } = await (
+      await page.request.get("/api/customer/summary")
+    ).json();
+    const send = (data: Record<string, unknown>) =>
+      post(page.request, "/api/customer/finance", { key: uid(), ...data });
+    const slug = "kas-ui-" + label();
+    const name = "Kas Komunitas Uji";
+    const entry = await send({
+      action: "OPENING",
+      date: today,
+      amount: "200000",
+      note: "=Info privat",
+    });
+    await send({
+      action: "MEMBER",
+      name: "Anggota Privat Uji",
+      code: "PRIVAT-UJI",
+      joinedOn: today,
+    });
+    const contribution = await send({
+      action: "CONTRIBUTION",
+      name: "Iuran bulanan",
+      recurrence: "MONTHLY",
+      firstDue: today,
+      amount: "50000",
+    });
+    await send({
+      action: "GENERATE",
+      id: contribution.id,
+      period: today.slice(0, 7),
+    });
+    const [invoice] = (
+      await (
+        await page.request.get("/api/customer/finance?view=invoices")
+      ).json()
+    ).rows;
+    const visitors = await browser.newContext({
+      baseURL: process.env.APP_ORIGIN,
+      viewport,
+    });
+    const visitor = await visitors.newPage();
+    const errors: string[] = [];
+    visitor.on("pageerror", (error) => errors.push(error.message));
+    page.on("pageerror", (error) => errors.push(error.message));
+
+    try {
+      await visitor.goto("/");
+      await visitor.keyboard.press("Tab");
+      await expect(
+        visitor.getByRole("link", { name: "Lewati ke konten" }),
+      ).toBeFocused();
+      await visitor
+        .locator("summary", { hasText: "Bagaimana cara mendapatkan akun?" })
+        .click();
+      await expect(
+        visitor.getByText("Pilih paket yang tersedia", { exact: false }),
+      ).toBeVisible();
+      if (process.env.WHATSAPP_NUMBER) {
+        const order = visitor
+          .getByRole("link", { name: "Pesan melalui WhatsApp" })
+          .first();
+        await expect(order).toHaveAttribute(
+          "href",
+          new RegExp(
+            "^https://wa.me/" + process.env.WHATSAPP_NUMBER + "\\?text=",
+          ),
+        );
+      }
+      await capture(
+        visitor,
+        "landing",
+        "Catat kas dengan rapi. Bagikan dengan jelas.",
+      );
+      await visitor.getByRole("link", { name: "Masuk", exact: true }).click();
+      await capture(visitor, "login", "Masuk ke akun");
+      await visitor
+        .getByLabel("Email", { exact: true })
+        .fill("uji-invalid-" + label() + "@example.invalid");
+      await visitor.getByLabel("Kata sandi", { exact: true }).fill(uid());
+      await visitor.getByRole("button", { name: "Masuk", exact: true }).click();
+      await expect(
+        visitor
+          .getByRole("alert")
+          .filter({ hasText: /masuk|sandi|kredensial/i }),
+      ).toBeVisible();
+
+      await page.goto("/dashboard");
+      await capture(page, "customer-ringkasan", "Kas saya");
+      await page
+        .getByRole("link", { name: "Transparansi", exact: true })
+        .click();
+      await page.getByLabel("Nama kas untuk publik").fill(name);
+      await page.getByLabel("Slug portal").fill(slug);
+      await expect(page.getByText("Tersedia saat diperiksa.")).toBeVisible();
+      let continueSave!: () => void;
+      const pendingSave = new Promise<void>((resolve) => {
+        continueSave = resolve;
+      });
+      await page.route(
+        "**/api/customer/portal",
+        async (route) => {
+          await pendingSave;
+          await route.continue();
+        },
+        { times: 1 },
+      );
+      try {
+        await page.getByRole("button", { name: "Simpan identitas" }).click();
+        await expect(
+          page.getByRole("button", { name: "Memproses…" }),
+        ).toBeDisabled();
+        await capture(page, "customer-menyimpan-identitas");
+      } finally {
+        continueSave();
+      }
+      await expect(
+        page.getByRole("button", { name: "Publikasikan portal" }),
+      ).toBeVisible();
+
+      expect((await visitor.request.get("/api/public/" + slug)).status()).toBe(
+        404,
+      );
+      await page.getByRole("link", { name: "Cashflow", exact: true }).click();
+      await page.locator("summary", { hasText: "Tampilkan di portal" }).click();
+      await page
+        .getByRole("button", { name: "Pilih transaksi", exact: true })
+        .click();
+      await expect(
+        page.getByText("Dipilih untuk portal", { exact: true }),
+      ).toBeVisible();
+      await page.getByLabel("Cari", { exact: true }).fill("Tidak ditemukan");
+      await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+      await expect(
+        page.getByText("Belum ada data yang sesuai dengan filter ini."),
+      ).toBeVisible();
+      await page.goto("/dashboard/ledger");
+      await capture(page, "customer-cashflow", "Cashflow");
+
+      await page
+        .getByRole("link", { name: "Transparansi", exact: true })
+        .click();
+      await expect(page.getByRole("checkbox")).toHaveCount(7);
+      for (const checkbox of await page.getByRole("checkbox").all())
+        await checkbox.check();
+      await page
+        .getByRole("button", { name: "Pratinjau pengunjung", exact: true })
+        .click();
+      const preview = page.getByRole("dialog");
+      await expect(
+        preview.getByText("200.000", { exact: false }).first(),
+      ).toBeVisible();
+      await expect(preview).not.toContainText("Info privat");
+      await capture(page, "customer-pratinjau");
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("button", { name: "Pratinjau pengunjung", exact: true }),
+      ).toBeFocused();
+      await page.getByRole("button", { name: "Simpan visibilitas" }).click();
+      await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
+
+      const publish = page.getByRole("button", { name: "Publikasikan portal" });
+      await publish.click();
+      await expect(
+        page.getByRole("button", { name: "Batal", exact: true }),
+      ).toBeFocused();
+      await capture(page, "customer-konfirmasi");
+      await page.keyboard.press("Escape");
+      await expect(publish).toBeFocused();
+      await publish.click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Konfirmasi", exact: true })
+        .click();
+      await expect(page.getByLabel("Slug portal")).toHaveAttribute(
+        "readonly",
+        "",
+      );
+      await expect(page.getByLabel("Alamat publik")).toHaveValue(
+        process.env.APP_ORIGIN + "/member/" + slug,
+      );
+      await page
+        .context()
+        .grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.getByRole("button", { name: "Salin tautan" }).click();
+      await expect(page.getByText("Tautan disalin.")).toBeVisible();
+      await capture(page, "customer-transparansi", "Transparansi");
+
+      const html = await visitor.request.get("/member/" + slug);
+      expect(html.status()).toBe(200);
+      expect(html.headers()["cache-control"]).toContain("no-store");
+      expect(html.headers()["x-robots-tag"]).toContain("noindex");
+      expect(html.headers()["referrer-policy"]).toBe("no-referrer");
+      const markup = await html.text();
+      expect(markup).not.toMatch(/Info privat|Anggota Privat Uji|PRIVAT-UJI/);
+      expect(markup).not.toContain(entry.id);
+      expect(markup).not.toContain(customer.id);
+      const privateHtml = await page.request.get("/dashboard/reports");
+      expect(privateHtml.headers()["cache-control"]).toContain("no-store");
+
+      const published = await (
+        await visitor.request.get("/api/public/" + slug)
+      ).json();
+      expect(published.data.balance).toBe("200000");
+      expect(published.data.transactions).toEqual([
+        { day: today, amount: "200000", direction: "INCOME", kind: "OPENING" },
+      ]);
+      expect(JSON.stringify(published)).not.toMatch(
+        /Info privat|Anggota Privat|tenant_id|token|audit/,
+      );
+      await visitor.goto("/member/" + slug);
+      await capture(visitor, "portal-anggota", name);
+
+      const invitation = await send({ action: "ISSUE_TOKEN", id: invoice.id });
+      await visitor
+        .getByRole("link", { name: "Kirim bukti pembayaran" })
+        .click();
+      await capture(visitor, "portal-bukti", "Kirim bukti pembayaran");
+      await visitor
+        .getByLabel("Kode unggah", { exact: false })
+        .fill(invitation.proofToken);
+      await visitor
+        .getByLabel("Bukti transaksi", { exact: false })
+        .setInputFiles({
+          name: "bukti-uji.png",
+          mimeType: "image/png",
+          buffer: await sharp({
+            create: { width: 8, height: 8, channels: 3, background: "white" },
+          })
+            .png()
+            .toBuffer(),
+        });
+      await visitor.getByRole("button", { name: "Lampirkan bukti" }).click();
+      await expect(visitor.locator("output")).toContainText(
+        "menunggu verifikasi",
+      );
+
+      await page.getByRole("link", { name: "Verifikasi", exact: true }).click();
+      await expect(
+        page.getByText("Menunggu verifikasi", { exact: false }).last(),
+      ).toBeVisible();
+      await capture(page, "customer-verifikasi", "Verifikasi bukti");
+      await page.getByRole("link", { name: "Laporan", exact: true }).click();
+      const filters = page.getByRole("region", { name: "Filter laporan" });
+      await filters
+        .getByLabel("Bulan", { exact: true })
+        .fill(today.slice(0, 7));
+      await filters.getByRole("button", { name: "Lihat bulan" }).click();
+      await expect(page).toHaveURL(/[?]month=/);
+      await filters.getByLabel("Dari tanggal").fill(today);
+      await filters.getByLabel("Sampai tanggal").fill(today);
+      await filters.getByRole("button", { name: "Terapkan periode" }).click();
+      await expect(page).toHaveURL(/[?]from=/);
+      await capture(page, "customer-laporan", "Laporan");
+
+      for (const [format, prefix] of [
+        ["PDF", "%PDF"],
+        ["CSV", "\uFEFF"],
+      ]) {
+        const link = page.getByRole("link", {
+          name: "Unduh " + format,
+          exact: true,
+        });
+        const linkUrl = await link.getAttribute("href");
+        const response = await page.request.get(linkUrl!);
+        expect(response.status(), "Unduhan " + format).toBe(200);
+        const downloading = page.waitForEvent("download");
+        await link.click();
+        const download = await downloading;
+        const content = await readFile((await download.path())!, "utf8");
+        expect(content.startsWith(prefix)).toBe(true);
+        if (format === "PDF")
+          await download.saveAs(test.info().outputPath("laporan-privat.pdf"));
+        if (format === "CSV") {
+          expect(content).toContain('"\'=Info privat"');
+          expect(content).toContain('"Saldo akhir",200000');
+        }
+      }
+
+      await visitor.goto("/member/" + slug);
+      await visitor.getByRole("link", { name: "Lihat laporan publik" }).click();
+      await capture(visitor, "portal-laporan", "Laporan publik");
+      const publicCsv = await visitor
+        .getByRole("link", { name: "Unduh CSV" })
+        .getAttribute("href");
+      const publicPdf = await visitor
+        .getByRole("link", { name: "Unduh PDF" })
+        .getAttribute("href");
+      expect(await (await visitor.request.get(publicCsv!)).text()).not.toMatch(
+        /Info privat|Anggota Privat/,
+      );
+      const publicPdfBytes = await (
+        await visitor.request.get(publicPdf!)
+      ).body();
+      expect(publicPdfBytes.subarray(0, 4).toString()).toBe("%PDF");
+      await writeFile(
+        test.info().outputPath("laporan-publik.pdf"),
+        publicPdfBytes,
+      );
+      expect(
+        (await request.get("/api/customer/export?format=csv")).status(),
+      ).toBe(403);
+
+      for (const [key, title, screen] of [
+        ["members", "Anggota", "anggota"],
+        ["categories", "Kategori", "kategori"],
+        ["contributions", "Jenis iuran", "iuran"],
+        ["rates", "Riwayat tarif", "tarif"],
+        ["invoices", "Tagihan dan tunggakan", "tagihan"],
+        ["payments", "Pembayaran", "pembayaran"],
+        ["activity", "Aktivitas kas", "aktivitas"],
+        ["settings", "Pengaturan", "pengaturan"],
+      ]) {
+        await page.goto("/dashboard/" + key);
+        await capture(page, "customer-" + screen, title);
+      }
+
+      const admins = await browser.newContext({
+        baseURL: process.env.APP_ORIGIN,
+        viewport,
+        storageState: await request.storageState(),
+      });
+      const adminPage = await admins.newPage();
+      try {
+        await adminPage.goto("/admin");
+        await capture(adminPage, "admin-ringkasan", "Administrasi");
+        for (const [key, title] of [
+          ["pelanggan", "Pelanggan"],
+          ["paket", "Paket Langganan"],
+          ["langganan", "Langganan"],
+          ["monitoring", "Monitoring"],
+          ["pengaturan", "Pengaturan"],
+        ]) {
+          await adminPage
+            .getByRole("link", { name: title, exact: true })
+            .click();
+          await capture(adminPage, "admin-" + key, title);
+        }
+      } finally {
+        await admins.close();
+      }
+
+      await post(page.request, "/api/customer/portal", {
+        action: "PUBLIC_ENTRY",
+        entryId: entry.id,
+        visible: false,
+      });
+      expect(
+        (await (await visitor.request.get("/api/public/" + slug)).json()).data
+          .transactions,
+      ).toEqual([]);
+      await post(request, "/api/admin/accounts", {
+        customerId: customer.id,
+        action: "SUSPEND",
+      });
+      expect((await visitor.request.get(publicCsv!)).status()).toBe(404);
+      await visitor.goto("/member/" + slug);
+      await capture(visitor, "portal-tidak-tersedia", "Halaman tidak tersedia");
+      await post(request, "/api/admin/accounts", {
+        customerId: customer.id,
+        action: "RESTORE",
+      });
+      expect((await visitor.request.get("/api/public/" + slug)).status()).toBe(
+        200,
+      );
+      expect(plan.id).toBeTruthy();
+      expect(errors).toEqual([]);
+    } finally {
+      await visitors.close();
+    }
+  });
+}

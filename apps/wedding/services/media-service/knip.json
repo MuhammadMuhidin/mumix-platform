@@ -1,0 +1,5 @@
+{
+  "entry": ["src/server.ts", "src/worker/server.ts"],
+  "project": ["src/**/*.ts", "prisma/**/*.prisma"],
+  "ignore": ["src/generated/prisma/**"]
+}

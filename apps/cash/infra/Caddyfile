@@ -1,0 +1,10 @@
+cash.mumix.biz.id {
+    encode zstd gzip
+    request_body {
+        max_size 6MB
+    }
+    reverse_proxy 127.0.0.1:3130 {
+        header_up X-Real-IP {remote_host}
+    }
+    header Strict-Transport-Security "max-age=31536000"
+}

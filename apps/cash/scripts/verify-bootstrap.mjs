@@ -1,0 +1,47 @@
+import { spawnSync } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import pg from "pg";
+const url = new URL(process.env.MIGRATION_DATABASE_URL ?? "");
+if (
+  !["127.0.0.1", "localhost"].includes(url.hostname) ||
+  process.env.TEST_FIXTURES !== "synthetic-local"
+)
+  throw Error("Gunakan database uji lokal kosong.");
+const pool = new pg.Pool({ connectionString: url.href });
+try {
+  assert.equal(
+    (await pool.query("SELECT count(*)::int AS n FROM accounts")).rows[0].n,
+    0,
+  );
+  const email = randomUUID() + "@example.invalid";
+  const run = (command, input) =>
+    spawnSync(
+      process.execPath,
+      ["--import", "tsx", "scripts/admin.ts", command, email],
+      { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] },
+    );
+  assert.equal(run("bootstrap", randomBytes(32).toString("hex")).status, 0);
+  assert.equal(run("bootstrap", randomBytes(32).toString("hex")).status, 1);
+  const reset = run("reset", "");
+  assert.equal(reset.status, 0);
+  assert.match(reset.stdout.trim(), /^[a-f0-9]{64}$/);
+  assert.equal(
+    (
+      await pool.query("SELECT password_hash FROM accounts WHERE email=$1", [
+        email,
+      ])
+    ).rows[0].password_hash,
+    null,
+  );
+  assert.equal(
+    (await pool.query("SELECT count(*)::int AS n FROM platform_audit_events"))
+      .rows[0].n,
+    2,
+  );
+  console.log(
+    "Bootstrap sekali, penolakan duplikat, reset operator dan audit lulus.",
+  );
+} finally {
+  await pool.end();
+}

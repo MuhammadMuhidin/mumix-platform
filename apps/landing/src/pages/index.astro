@@ -1,0 +1,134 @@
+---
+import '../styles/global.css';
+const wedding = { type: 'Undangan digital', href: 'https://wedding.mumix.biz.id/', description: 'Buat undangan pernikahan digital yang elegan. Pilih desain, lengkapi detail, dan bagikan kepada orang terkasih.', features: ['Desain pilihan', 'RSVP & ucapan', 'Galeri & video'], icon: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z' };
+const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', description: 'Catat kas masuk, kas keluar, saldo, dan laporan keuangan dengan lebih teratur.', features: ['Kas masuk & keluar', 'Saldo', 'Laporan'], icon: 'M3 6h18v13H3z M3 9h18 M15 13h6 M16 15h.01' };
+---
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Mumix, rumah bagi berbagai aplikasi digital. Jelajahi Mumix Wedding untuk undangan digital dan Mumix Cash untuk pengelolaan kas." />
+  <meta name="theme-color" content="#f9f6ef" />
+  <link rel="canonical" href="https://www.mumix.biz.id/" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <title>Mumix — Solusi digital untuk berbagai kebutuhan</title>
+</head>
+<body>
+<a class="skip" href="#main">Lewati ke konten</a>
+<header class="site-header shell">
+  <a class="brand" href="/" aria-label="MUMIX, beranda">MUMIX</a>
+  <nav aria-label="Navigasi utama"><a href="#produk">Produk</a><a href="#tentang">Tentang</a></nav>
+</header>
+<main id="main">
+  <section class="hero shell" aria-labelledby="hero-title">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="sparkle" aria-hidden="true">✳</span> SATU RUMAH, BANYAK SOLUSI</p>
+      <h1 id="hero-title">Ruang digital untuk <em>hal-hal berarti.</em></h1>
+      <p class="lead">Temukan aplikasi digital untuk undangan pernikahan dan pengelolaan kas. Dirancang agar kebutuhan Anda lebih mudah dikelola.</p>
+      <div class="actions"><a class="button primary" href="#produk">Jelajahi produk <span aria-hidden="true">↓</span></a></div>
+    </div>
+  </section>
+  <section id="produk" class="products shell" aria-labelledby="product-title">
+    <div class="section-heading"><div><p class="eyebrow">KATALOG APLIKASI</p><h2 id="product-title">Temukan yang <em>Anda butuhkan.</em></h2></div><p>Pilih aplikasi sesuai kebutuhan Anda, dari undangan digital hingga pengelolaan kegiatan sehari-hari.</p></div>
+    <article class="featured">
+      <div class="featured-art">
+        <img class="feature-floral" src="/assets/blossom.svg" alt="" width="320" height="300" />
+        <div class="wedding-preview">
+          <img class="phone" src="/assets/wedding-illustration.svg" alt="" width="480" height="520" loading="lazy" />
+          <svg class="preview-svg" viewBox="0 0 164 162" role="img" aria-label="Pilih tema, isi data mempelai dan acara, bagikan undangan lewat WhatsApp, lalu terima konfirmasi Hadir dari tamu.">
+            <path class="preview-connector" d="M18 20v117" />
+            <g class="preview-step">
+              <rect class="preview-panel" x="4" y="4" width="156" height="34" rx="8" />
+              <circle class="preview-indicator" cx="18" cy="21" r="4" />
+              <text x="30" y="18">Pilih tema</text>
+              <text class="preview-detail" x="30" y="31">Desain undangan</text>
+            </g>
+            <g class="preview-step">
+              <rect class="preview-panel" x="4" y="43" width="156" height="34" rx="8" />
+              <circle class="preview-indicator" cx="18" cy="60" r="4" />
+              <text x="30" y="57">Isi data</text>
+              <text class="preview-detail" x="30" y="70">Mempelai dan acara</text>
+            </g>
+            <g class="preview-step">
+              <rect class="preview-panel" x="4" y="82" width="156" height="34" rx="8" />
+              <circle class="preview-indicator" cx="18" cy="99" r="4" />
+              <text x="30" y="96">Bagikan undangan</text>
+              <text class="preview-detail" x="30" y="109">Lewat WhatsApp</text>
+            </g>
+            <g class="preview-step">
+              <rect class="preview-panel preview-confirmed" x="4" y="121" width="156" height="34" rx="8" />
+              <circle class="preview-indicator" cx="18" cy="138" r="4" />
+              <text x="30" y="135">Tamu pilih Hadir</text>
+              <text class="preview-detail" x="30" y="148">RSVP tercatat</text>
+            </g>
+          </svg>
+        </div>
+        <div class="photo-caption">MUMIX WEDDING <span aria-hidden="true">✧</span></div>
+      </div>
+      <div class="feature-copy">
+                <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={wedding.icon}/></svg></div>
+        <p class="eyebrow">{wedding.type}</p>
+        <h3>Mumix <em>Wedding</em></h3>
+        <p>{wedding.description}</p>
+        <ul class="tags" aria-label="Fitur Wedding">{wedding.features.map((feature) => <li>{feature}</li>)}</ul>
+        <a class="button primary" href={wedding.href}>Buka Mumix Wedding <span aria-hidden="true">↗</span></a>
+      </div>
+    </article>
+    <article class="featured cash-card">
+      <div class="featured-art cash-art">
+        <svg class="preview-svg cash-preview" viewBox="0 0 300 160" role="img" aria-label="Catat arus kas, pilih tagihan dan catat pembayarannya, lihat saldo bertambah, buat laporan bulanan, lalu publikasikan laporan di portal anggota.">
+          <rect class="preview-panel" x="5" y="5" width="290" height="150" rx="14" />
+          <g>
+            <g class="preview-step">
+              <rect class="cash-row" x="13" y="12" width="274" height="24" rx="6" />
+              <circle class="preview-indicator" cx="24" cy="24" r="3.5" />
+              <text x="34" y="28">Catat arus kas</text>
+              <text class="preview-detail" x="278" y="28" text-anchor="end">Transaksi kas</text>
+            </g>
+            <g class="preview-step">
+              <rect class="cash-row" x="13" y="40" width="274" height="24" rx="6" />
+              <circle class="preview-indicator" cx="24" cy="52" r="3.5" />
+              <text x="34" y="56">Pilih dan bayar tagihan</text>
+              <text class="preview-detail" x="278" y="56" text-anchor="end">+ Rp250.000</text>
+            </g>
+            <g class="preview-step">
+              <rect class="cash-row" x="13" y="68" width="274" height="24" rx="6" />
+              <circle class="preview-indicator" cx="24" cy="80" r="3.5" />
+              <text x="34" y="84">Saldo bertambah</text>
+              <text class="preview-detail" x="278" y="84" text-anchor="end">Rp4.250.000</text>
+            </g>
+            <g class="preview-step">
+              <rect class="cash-row" x="13" y="96" width="274" height="24" rx="6" />
+              <circle class="preview-indicator" cx="24" cy="108" r="3.5" />
+              <text x="34" y="112">Buat laporan</text>
+              <text class="preview-detail" x="278" y="112" text-anchor="end">Ringkasan kas bulanan</text>
+            </g>
+            <g class="preview-step">
+              <rect class="cash-row preview-confirmed" x="13" y="124" width="274" height="24" rx="6" />
+              <circle class="preview-indicator" cx="24" cy="136" r="3.5" />
+              <text x="34" y="140">Publikasikan laporan</text>
+              <text class="preview-detail" x="278" y="140" text-anchor="end">Tersedia di portal anggota</text>
+            </g>
+          </g>
+        </svg>
+        <div class="photo-caption">MUMIX CASH <span aria-hidden="true">✧</span></div>
+      </div>
+      <div class="feature-copy">
+        <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={cash.icon}/></svg></div>
+        <p class="eyebrow">{cash.type}</p>
+        <h3>Mumix <em>Cash</em></h3>
+        <p>{cash.description}</p>
+        <ul class="tags" aria-label="Fitur Cash">{cash.features.map((feature) => <li>{feature}</li>)}</ul>
+        <a class="button primary" href={cash.href}>Buka Mumix Cash <span aria-hidden="true">↗</span></a>
+      </div>
+    </article>
+  </section>
+  <section id="tentang" class="about shell" aria-labelledby="about-title">
+    <div><p class="eyebrow">TENTANG MUMIX</p><h2 id="about-title">Teknologi yang <em>terasa sederhana.</em></h2><p>Setiap aplikasi dirancang untuk kebutuhan yang spesifik, dengan pengalaman yang sederhana dan nyaman digunakan.</p></div>
+    <div class="about-values"><div><span>01</span><strong>Desain yang nyaman</strong><p>Pengalaman yang mudah dipahami dan digunakan di berbagai perangkat.</p></div><div><span>02</span><strong>Fokus pada kebutuhan</strong><p>Setiap aplikasi dibangun untuk tujuan dan alur kerja yang spesifik.</p></div></div>
+  </section>
+</main>
+<footer class="site-footer shell"><a class="brand" href="/" aria-label="MUMIX, beranda">MUMIX</a><p>Solusi digital untuk berbagai kebutuhan.</p><a href="#produk">Lihat produk ↑</a></footer>
+</body>
+</html>

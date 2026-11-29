@@ -1,0 +1,254 @@
+kontrol_5.0.0,level,bagian_OWASP,status,bukti_atau_batas
+V1.1.1,2,Encoding and Sanitization Architecture,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.1.2,2,Encoding and Sanitization Architecture,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.2.1,1,Injection Prevention,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.2.2,1,Injection Prevention,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.2.3,1,Injection Prevention,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.2.4,1,Injection Prevention,PASS,Inventaris query layanan dan ESLint melarang varian raw unsafe. Pengujian filter dan mutasi memakai Prisma terparameterisasi pada PostgreSQL nyata.
+V1.2.5,1,Injection Prevention,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.2.6,2,Injection Prevention,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V1.2.7,2,Injection Prevention,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V1.2.8,2,Injection Prevention,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V1.2.9,2,Injection Prevention,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.3.1,1,Sanitization,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V1.3.2,1,Sanitization,PASS,Lint pada src lulus dengan no-eval dan no-implied-eval. Sink HTML mentah diperiksa dalam konfigurasi ESLint.
+V1.3.3,2,Sanitization,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.3.4,2,Sanitization,PASS,Daftar tipe menerima JPEG/PNG. Jalur bukti menolak konten di luar envelope gambar dan uji scanner menolak file EICAR.
+V1.3.5,2,Sanitization,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.3.6,2,Sanitization,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.3.7,2,Sanitization,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.3.8,2,Sanitization,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V1.3.9,2,Sanitization,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V1.3.10,2,Sanitization,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.3.11,2,Sanitization,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V1.4.1,2,"Memory, String, and Unmanaged Code",NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.4.2,2,"Memory, String, and Unmanaged Code",PASS,"Suite unit/finance, integration/finance, payments, proofs dan security/payment-races menjalankan batas rupiah, state, rollback atau konkurensi yang relevan."
+V1.4.3,2,"Memory, String, and Unmanaged Code",NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.5.1,1,Safe Deserialization,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V1.5.2,2,Safe Deserialization,NOT RUN,Inspeksi encoding dan sink tersedia. Belum ada verifikasi tersendiri untuk seluruh konteks kontrol ini.
+V2.1.1,1,Validation and Business Logic Documentation,PASS,"BP-01–06, DB-01–04 dan SEC-03–08 mendefinisikan validasi domain, kombinasi data, role dan field publik. Dibandingkan dengan hasil uji DTO, lifecycle dan settlement."
+V2.1.2,2,Validation and Business Logic Documentation,PASS,"BP-01–06, DB-01–04 dan SEC-03–08 mendefinisikan validasi domain, kombinasi data, role dan field publik. Dibandingkan dengan hasil uji DTO, lifecycle dan settlement."
+V2.1.3,2,Validation and Business Logic Documentation,BLOCKED,"Ada limit request, ukuran dan piksel. Kuota agregat dan ambang kapasitas layanan menunggu pengukuran dan persetujuan."
+V2.2.1,1,Input Validation,PASS,"Suite unit/finance, integration/finance, payments, proofs dan security/payment-races menjalankan batas rupiah, state, rollback atau konkurensi yang relevan."
+V2.2.2,1,Input Validation,PASS,"Suite unit/finance, integration/finance, payments, proofs dan security/payment-races menjalankan batas rupiah, state, rollback atau konkurensi yang relevan."
+V2.2.3,2,Input Validation,PASS,"Suite unit/finance, integration/finance, payments, proofs dan security/payment-races menjalankan batas rupiah, state, rollback atau konkurensi yang relevan."
+V2.3.1,1,Business Logic Security,PASS,"Suite unit/finance, integration/finance, payments, proofs dan security/payment-races menjalankan batas rupiah, state, rollback atau konkurensi yang relevan."
+V2.3.2,2,Business Logic Security,BLOCKED,"Ada limit request, ukuran dan piksel. Kuota agregat dan ambang kapasitas layanan menunggu pengukuran dan persetujuan."
+V2.3.3,2,Business Logic Security,PASS,"Suite unit/finance, integration/finance, payments, proofs dan security/payment-races menjalankan batas rupiah, state, rollback atau konkurensi yang relevan."
+V2.3.4,2,Business Logic Security,PASS,"Suite unit/finance, integration/finance, payments, proofs dan security/payment-races menjalankan batas rupiah, state, rollback atau konkurensi yang relevan."
+V2.4.1,2,Anti-automation,NOT RUN,Proses dan invariant ditinjau. Bukti untuk seluruh persyaratan kontrol ini belum lengkap.
+V3.2.1,1,Unintended Content Interpretation,PASS,"Pada alur bukti dan ekspor, browser menerima attachment serta tipe JPEG/PDF/CSV. Playwright benar-benar mengunduh ekspor privat dan publik."
+V3.2.2,1,Unintended Content Interpretation,NOT RUN,"Chromium menguji alur inti. Bukti lengkap untuk seluruh respons, browser atau konteks kontrol ini belum diperoleh."
+V3.3.1,1,Cookie Setup,PASS,Header Set-Cookie aktual dan penolakan mutasi tanpa token/origin yang benar dalam E2E foundation di Chromium.
+V3.3.2,2,Cookie Setup,PASS,Header Set-Cookie aktual dan penolakan mutasi tanpa token/origin yang benar dalam E2E foundation di Chromium.
+V3.3.3,2,Cookie Setup,PASS,Header Set-Cookie aktual dan penolakan mutasi tanpa token/origin yang benar dalam E2E foundation di Chromium.
+V3.3.4,2,Cookie Setup,PASS,Header Set-Cookie aktual dan penolakan mutasi tanpa token/origin yang benar dalam E2E foundation di Chromium.
+V3.4.1,1,Browser Security Mechanism Headers,BLOCKED,"Config Caddy ditinjau. Perilaku ingress, proxy, sertifikat dan koneksi publik pada domain tujuan memerlukan lingkungan yang disetujui."
+V3.4.2,1,Browser Security Mechanism Headers,NOT RUN,"Chromium menguji alur inti. Bukti lengkap untuk seluruh respons, browser atau konteks kontrol ini belum diperoleh."
+V3.4.3,2,Browser Security Mechanism Headers,NOT RUN,"Chromium menguji alur inti. Bukti lengkap untuk seluruh respons, browser atau konteks kontrol ini belum diperoleh."
+V3.4.4,2,Browser Security Mechanism Headers,PASS,E2E foundation memeriksa header aktual pada JS statis dan respons 404. Phase-4 memeriksa HTML portal dan akses privat.
+V3.4.5,2,Browser Security Mechanism Headers,PASS,E2E foundation memeriksa header aktual pada JS statis dan respons 404. Phase-4 memeriksa HTML portal dan akses privat.
+V3.4.6,2,Browser Security Mechanism Headers,NOT RUN,"Chromium menguji alur inti. Bukti lengkap untuk seluruh respons, browser atau konteks kontrol ini belum diperoleh."
+V3.5.1,1,Browser Origin Separation,PASS,Header Set-Cookie aktual dan penolakan mutasi tanpa token/origin yang benar dalam E2E foundation di Chromium.
+V3.5.2,1,Browser Origin Separation,NOT RUN,"Chromium menguji alur inti. Bukti lengkap untuk seluruh respons, browser atau konteks kontrol ini belum diperoleh."
+V3.5.3,1,Browser Origin Separation,NOT RUN,"Chromium menguji alur inti. Bukti lengkap untuk seluruh respons, browser atau konteks kontrol ini belum diperoleh."
+V3.5.4,2,Browser Origin Separation,BLOCKED,"Config Caddy ditinjau. Perilaku ingress, proxy, sertifikat dan koneksi publik pada domain tujuan memerlukan lingkungan yang disetujui."
+V3.5.5,2,Browser Origin Separation,NOT RUN,"Chromium menguji alur inti. Bukti lengkap untuk seluruh respons, browser atau konteks kontrol ini belum diperoleh."
+V3.7.1,2,Other Browser Security Considerations,NOT RUN,"Chromium menguji alur inti. Bukti lengkap untuk seluruh respons, browser atau konteks kontrol ini belum diperoleh."
+V3.7.2,2,Other Browser Security Considerations,NOT RUN,"Chromium menguji alur inti. Bukti lengkap untuk seluruh respons, browser atau konteks kontrol ini belum diperoleh."
+V4.1.1,1,Generic Web Service Security,NOT RUN,24 handler diperiksa. Verifikasi end-to-end persyaratan protokol ini belum dijalankan.
+V4.1.2,2,Generic Web Service Security,BLOCKED,"Config Caddy ditinjau. Perilaku ingress, proxy, sertifikat dan koneksi publik pada domain tujuan memerlukan lingkungan yang disetujui."
+V4.1.3,2,Generic Web Service Security,BLOCKED,"Config Caddy ditinjau. Perilaku ingress, proxy, sertifikat dan koneksi publik pada domain tujuan memerlukan lingkungan yang disetujui."
+V4.2.1,2,HTTP Message Structure Validation,BLOCKED,"Config Caddy ditinjau. Perilaku ingress, proxy, sertifikat dan koneksi publik pada domain tujuan memerlukan lingkungan yang disetujui."
+V4.3.1,2,GraphQL,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V4.3.2,2,GraphQL,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V4.4.1,1,WebSocket,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V4.4.2,2,WebSocket,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V4.4.3,2,WebSocket,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V4.4.4,2,WebSocket,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V5.1.1,2,File Handling Documentation,NOT RUN,Bukti scanner dan objek ada. Verifikasi khusus seluruh syarat pada kontrol ini belum dijalankan.
+V5.2.1,1,File Upload and Content,BLOCKED,"Ada limit request, ukuran dan piksel. Kuota agregat dan ambang kapasitas layanan menunggu pengukuran dan persetujuan."
+V5.2.2,1,File Upload and Content,PASS,"Integrasi finance/proofs/storage menjalankan gambar asli, scanner ClamAV, key UUID privat dan penolakan file tidak sesuai. Nama pengirim tidak menjadi path."
+V5.2.3,2,File Upload and Content,NOT RUN,Tidak ada input arsip dari browser. Pengujian file difokuskan pada dua tipe raster yang diterima.
+V5.3.1,1,File Storage,PASS,File berada di bucket privat. Fetch anonim menolak key valid. Backend mengirim raster JPEG yang telah dipindai sebagai attachment.
+V5.3.2,1,File Storage,PASS,"Integrasi finance/proofs/storage menjalankan gambar asli, scanner ClamAV, key UUID privat dan penolakan file tidak sesuai. Nama pengirim tidak menjadi path."
+V5.4.1,2,File Download,PASS,"Integrasi finance/proofs/storage menjalankan gambar asli, scanner ClamAV, key UUID privat dan penolakan file tidak sesuai. Nama pengirim tidak menjadi path."
+V5.4.2,2,File Download,NOT RUN,Bukti scanner dan objek ada. Verifikasi khusus seluruh syarat pada kontrol ini belum dijalankan.
+V5.4.3,2,File Download,PASS,"Integrasi finance/proofs/storage menjalankan gambar asli, scanner ClamAV, key UUID privat dan penolakan file tidak sesuai. Nama pengirim tidak menjadi path."
+V6.1.1,1,Authentication Documentation,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.1.2,2,Authentication Documentation,FAIL,Jalur bootstrap dan redeem hanya memeriksa panjang. Kebijakan kata terkait konteks dan pemeriksaan daftar sandi umum/bocor belum tersedia.
+V6.1.3,2,Authentication Documentation,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.2.1,1,Password Security,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.2.2,1,Password Security,FAIL,Alur CUSTOMER hanya memiliki reset yang diinisiasi ADMIN. UI tidak menyediakan ganti sandi dengan sandi lama atau pengelolaan sesi sendiri.
+V6.2.3,1,Password Security,FAIL,Alur CUSTOMER hanya memiliki reset yang diinisiasi ADMIN. UI tidak menyediakan ganti sandi dengan sandi lama atau pengelolaan sesi sendiri.
+V6.2.4,1,Password Security,FAIL,Jalur bootstrap dan redeem hanya memeriksa panjang. Kebijakan kata terkait konteks dan pemeriksaan daftar sandi umum/bocor belum tersedia.
+V6.2.5,1,Password Security,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.2.6,1,Password Security,PASS,Form login dan aktivasi/reset diperiksa pada Chromium. Field sandi memakai input password dan terpisah dari field email/kode.
+V6.2.7,1,Password Security,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.2.8,1,Password Security,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.2.9,2,Password Security,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.2.10,2,Password Security,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.2.11,2,Password Security,FAIL,Jalur bootstrap dan redeem hanya memeriksa panjang. Kebijakan kata terkait konteks dan pemeriksaan daftar sandi umum/bocor belum tersedia.
+V6.2.12,2,Password Security,FAIL,Jalur bootstrap dan redeem hanya memeriksa panjang. Kebijakan kata terkait konteks dan pemeriksaan daftar sandi umum/bocor belum tersedia.
+V6.3.1,1,General Authentication Security,PASS,"Bootstrap pada DB kosong, uji unit foundation, security/isolation dan E2E foundation membuktikan alur token/sesi, limit, expiry atau revoke yang relevan."
+V6.3.2,1,General Authentication Security,PASS,"Bootstrap pada DB kosong, uji unit foundation, security/isolation dan E2E foundation membuktikan alur token/sesi, limit, expiry atau revoke yang relevan."
+V6.3.3,2,General Authentication Security,FAIL,"Login satu faktor berhasil pada alur ADMIN maupun CUSTOMER. Pemilik perlu memutuskan kebijakan faktor, enrollment dan recovery."
+V6.3.4,2,General Authentication Security,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.4.1,1,Authentication Factor Lifecycle and Recovery,PASS,"Bootstrap pada DB kosong, uji unit foundation, security/isolation dan E2E foundation membuktikan alur token/sesi, limit, expiry atau revoke yang relevan."
+V6.4.2,1,Authentication Factor Lifecycle and Recovery,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.4.3,2,Authentication Factor Lifecycle and Recovery,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.4.4,2,Authentication Factor Lifecycle and Recovery,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.5.1,2,General Multi-factor authentication requirements,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.5.2,2,General Multi-factor authentication requirements,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.5.3,2,General Multi-factor authentication requirements,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.5.4,2,General Multi-factor authentication requirements,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.5.5,2,General Multi-factor authentication requirements,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.6.1,2,Out-of-Band authentication mechanisms,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.6.2,2,Out-of-Band authentication mechanisms,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.6.3,2,Out-of-Band authentication mechanisms,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.8.1,2,Authentication with an Identity Provider,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.8.2,2,Authentication with an Identity Provider,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.8.3,2,Authentication with an Identity Provider,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V6.8.4,2,Authentication with an Identity Provider,NOT RUN,Login/reset diuji. Persyaratan rinci kontrol ini belum diverifikasi atau menunggu desain faktor autentikasi.
+V7.1.1,2,Session Management Documentation,NOT RUN,Sesi server diuji. Bukti menyeluruh untuk persyaratan rinci ini belum tersedia.
+V7.1.2,2,Session Management Documentation,FAIL,Beberapa sesi didukung dan diuji. Batas sesi simultan serta kebijakan pengelolaan pengguna belum didokumentasikan.
+V7.1.3,2,Session Management Documentation,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V7.2.1,1,Fundamental Session Management Security,PASS,"Bootstrap pada DB kosong, uji unit foundation, security/isolation dan E2E foundation membuktikan alur token/sesi, limit, expiry atau revoke yang relevan."
+V7.2.2,1,Fundamental Session Management Security,PASS,"Bootstrap pada DB kosong, uji unit foundation, security/isolation dan E2E foundation membuktikan alur token/sesi, limit, expiry atau revoke yang relevan."
+V7.2.3,1,Fundamental Session Management Security,PASS,"Bootstrap pada DB kosong, uji unit foundation, security/isolation dan E2E foundation membuktikan alur token/sesi, limit, expiry atau revoke yang relevan."
+V7.2.4,1,Fundamental Session Management Security,NOT RUN,Sesi server diuji. Bukti menyeluruh untuk persyaratan rinci ini belum tersedia.
+V7.3.1,2,Session Timeout,PASS,"Bootstrap pada DB kosong, uji unit foundation, security/isolation dan E2E foundation membuktikan alur token/sesi, limit, expiry atau revoke yang relevan."
+V7.3.2,2,Session Timeout,PASS,"Bootstrap pada DB kosong, uji unit foundation, security/isolation dan E2E foundation membuktikan alur token/sesi, limit, expiry atau revoke yang relevan."
+V7.4.1,1,Session Termination,PASS,"Bootstrap pada DB kosong, uji unit foundation, security/isolation dan E2E foundation membuktikan alur token/sesi, limit, expiry atau revoke yang relevan."
+V7.4.2,1,Session Termination,PASS,"Bootstrap pada DB kosong, uji unit foundation, security/isolation dan E2E foundation membuktikan alur token/sesi, limit, expiry atau revoke yang relevan."
+V7.4.3,2,Session Termination,NOT RUN,Sesi server diuji. Bukti menyeluruh untuk persyaratan rinci ini belum tersedia.
+V7.4.4,2,Session Termination,PASS,Bagian Pengaturan dapat dijangkau lewat navigasi di kedua dashboard. Tombol Keluar terlihat di kedua ukuran viewport.
+V7.4.5,2,Session Termination,NOT RUN,Sesi server diuji. Bukti menyeluruh untuk persyaratan rinci ini belum tersedia.
+V7.5.1,2,Defenses Against Session Abuse,NOT RUN,Sesi server diuji. Bukti menyeluruh untuk persyaratan rinci ini belum tersedia.
+V7.5.2,2,Defenses Against Session Abuse,FAIL,Alur CUSTOMER hanya memiliki reset yang diinisiasi ADMIN. UI tidak menyediakan ganti sandi dengan sandi lama atau pengelolaan sesi sendiri.
+V7.6.1,2,Federated Re-authentication,NOT RUN,Fitur/integrasi prasyarat kontrol ini tidak ditemukan pada baseline yang diaudit.
+V7.6.2,2,Federated Re-authentication,NOT RUN,Sesi server diuji. Bukti menyeluruh untuk persyaratan rinci ini belum tersedia.
+V8.1.1,1,Authorization Documentation,PASS,"BP-01–06, DB-01–04 dan SEC-03–08 mendefinisikan validasi domain, kombinasi data, role dan field publik. Dibandingkan dengan hasil uji DTO, lifecycle dan settlement."
+V8.1.2,2,Authorization Documentation,PASS,"BP-01–06, DB-01–04 dan SEC-03–08 mendefinisikan validasi domain, kombinasi data, role dan field publik. Dibandingkan dengan hasil uji DTO, lifecycle dan settlement."
+V8.2.1,1,General Authorization Design,PASS,"Guard dan privilege diuji dengan role database sebenarnya. Uji RLS, FK majemuk, file, akses ADMIN dan DTO/report lintas kas ada di security dan integration."
+V8.2.2,1,General Authorization Design,PASS,"Guard dan privilege diuji dengan role database sebenarnya. Uji RLS, FK majemuk, file, akses ADMIN dan DTO/report lintas kas ada di security dan integration."
+V8.2.3,2,General Authorization Design,PASS,"Guard dan privilege diuji dengan role database sebenarnya. Uji RLS, FK majemuk, file, akses ADMIN dan DTO/report lintas kas ada di security dan integration."
+V8.3.1,1,Operation Level Authorization,PASS,"Guard dan privilege diuji dengan role database sebenarnya. Uji RLS, FK majemuk, file, akses ADMIN dan DTO/report lintas kas ada di security dan integration."
+V8.4.1,2,Other Authorization Considerations,PASS,"Guard dan privilege diuji dengan role database sebenarnya. Uji RLS, FK majemuk, file, akses ADMIN dan DTO/report lintas kas ada di security dan integration."
+V9.1.1,1,Token source and integrity,NOT RUN,Token sesi opaque disimpan dalam DB. Baseline tidak menerbitkan token self-contained.
+V9.1.2,1,Token source and integrity,NOT RUN,Token sesi opaque disimpan dalam DB. Baseline tidak menerbitkan token self-contained.
+V9.1.3,1,Token source and integrity,NOT RUN,Token sesi opaque disimpan dalam DB. Baseline tidak menerbitkan token self-contained.
+V9.2.1,1,Token content,NOT RUN,Token sesi opaque disimpan dalam DB. Baseline tidak menerbitkan token self-contained.
+V9.2.2,2,Token content,NOT RUN,Token sesi opaque disimpan dalam DB. Baseline tidak menerbitkan token self-contained.
+V9.2.3,2,Token content,NOT RUN,Token sesi opaque disimpan dalam DB. Baseline tidak menerbitkan token self-contained.
+V9.2.4,2,Token content,NOT RUN,Token sesi opaque disimpan dalam DB. Baseline tidak menerbitkan token self-contained.
+V10.1.1,2,Generic OAuth and OIDC Security,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.1.2,2,Generic OAuth and OIDC Security,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.2.1,2,OAuth Client,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.2.2,2,OAuth Client,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.3.1,2,OAuth Resource Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.3.2,2,OAuth Resource Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.3.3,2,OAuth Resource Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.3.4,2,OAuth Resource Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.1,1,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.2,1,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.3,1,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.4,1,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.5,1,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.6,2,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.7,2,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.8,2,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.9,2,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.10,2,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.4.11,2,OAuth Authorization Server,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.5.1,2,OIDC Client,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.5.2,2,OIDC Client,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.5.3,2,OIDC Client,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.5.4,2,OIDC Client,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.5.5,2,OIDC Client,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.6.1,2,OpenID Provider,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.6.2,2,OpenID Provider,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.7.1,2,Consent Management,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.7.2,2,Consent Management,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V10.7.3,2,Consent Management,NOT RUN,Baseline tidak menggunakan OAuth atau OIDC.
+V11.1.1,2,Cryptographic Inventory and Documentation,BLOCKED,"Inventaris, escrow, ACL host, pengiriman log, klasifikasi dan retensi produksi memerlukan bukti pemilik di deployment sasaran."
+V11.1.2,2,Cryptographic Inventory and Documentation,BLOCKED,"Inventaris, escrow, ACL host, pengiriman log, klasifikasi dan retensi produksi memerlukan bukti pemilik di deployment sasaran."
+V11.2.1,2,Secure Cryptography Implementation,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V11.2.2,2,Secure Cryptography Implementation,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V11.2.3,2,Secure Cryptography Implementation,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V11.3.1,1,Encryption Algorithms,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V11.3.2,1,Encryption Algorithms,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V11.3.3,2,Encryption Algorithms,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V11.4.1,1,Hashing and Hash-based Functions,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V11.4.2,2,Hashing and Hash-based Functions,PASS,"Unit foundation memverifikasi Argon2id m=65536 KiB, t=3, p=1, salt berbeda dan pencocokan."
+V11.4.3,2,Hashing and Hash-based Functions,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V11.4.4,2,Hashing and Hash-based Functions,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V11.5.1,2,Random Values,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V11.6.1,2,Public Key Cryptography,NOT RUN,Primitive aplikasi dan backup ditinjau. Inventaris/properti seluruh implementasi belum diverifikasi.
+V12.1.1,1,General TLS Security Guidance,BLOCKED,"Config Caddy ditinjau. Perilaku ingress, proxy, sertifikat dan koneksi publik pada domain tujuan memerlukan lingkungan yang disetujui."
+V12.1.2,2,General TLS Security Guidance,BLOCKED,"Config Caddy ditinjau. Perilaku ingress, proxy, sertifikat dan koneksi publik pada domain tujuan memerlukan lingkungan yang disetujui."
+V12.1.3,2,General TLS Security Guidance,NOT RUN,Belum diuji pada seluruh koneksi dan sertifikat target.
+V12.2.1,1,HTTPS Communication with External Facing Services,BLOCKED,"Config Caddy ditinjau. Perilaku ingress, proxy, sertifikat dan koneksi publik pada domain tujuan memerlukan lingkungan yang disetujui."
+V12.2.2,1,HTTPS Communication with External Facing Services,BLOCKED,"Config Caddy ditinjau. Perilaku ingress, proxy, sertifikat dan koneksi publik pada domain tujuan memerlukan lingkungan yang disetujui."
+V12.3.1,2,General Service to Service Communication Security,FAIL,Koneksi backend yang diperiksa memakai protokol tanpa TLS pada bridge privat Compose. Arsitektur transport produksi memerlukan keputusan dan pengujian sertifikat.
+V12.3.2,2,General Service to Service Communication Security,NOT RUN,Belum diuji pada seluruh koneksi dan sertifikat target.
+V12.3.3,2,General Service to Service Communication Security,FAIL,Koneksi backend yang diperiksa memakai protokol tanpa TLS pada bridge privat Compose. Arsitektur transport produksi memerlukan keputusan dan pengujian sertifikat.
+V12.3.4,2,General Service to Service Communication Security,NOT RUN,Belum diuji pada seluruh koneksi dan sertifikat target.
+V13.1.1,2,Configuration Documentation,PASS,"Inventaris layanan, origin, port, konfigurasi dan kanal backup dibandingkan dengan docker-compose, Caddyfile dan transfer SFTP saat drill."
+V13.2.1,2,Backend Communication Configuration,NOT RUN,Perlu bukti konfigurasi image dan host produksi untuk butir ini.
+V13.2.2,2,Backend Communication Configuration,NOT RUN,Perlu bukti konfigurasi image dan host produksi untuk butir ini.
+V13.2.3,2,Backend Communication Configuration,PASS,Konfigurasi membuat credential acak per rol. Bootstrap DB kosong serta ACL runtime dan storage dijalankan.
+V13.2.4,2,Backend Communication Configuration,NOT RUN,Perlu bukti konfigurasi image dan host produksi untuk butir ini.
+V13.2.5,2,Backend Communication Configuration,NOT RUN,Perlu bukti konfigurasi image dan host produksi untuk butir ini.
+V13.3.1,2,Secret Management,BLOCKED,"Inventaris, escrow, ACL host, pengiriman log, klasifikasi dan retensi produksi memerlukan bukti pemilik di deployment sasaran."
+V13.3.2,2,Secret Management,BLOCKED,"Inventaris, escrow, ACL host, pengiriman log, klasifikasi dan retensi produksi memerlukan bukti pemilik di deployment sasaran."
+V13.4.1,1,Unintended Information Leakage,NOT RUN,Perlu bukti konfigurasi image dan host produksi untuk butir ini.
+V13.4.2,2,Unintended Information Leakage,NOT RUN,Perlu bukti konfigurasi image dan host produksi untuk butir ini.
+V13.4.3,2,Unintended Information Leakage,NOT RUN,Perlu bukti konfigurasi image dan host produksi untuk butir ini.
+V13.4.4,2,Unintended Information Leakage,NOT RUN,Perlu bukti konfigurasi image dan host produksi untuk butir ini.
+V13.4.5,2,Unintended Information Leakage,NOT RUN,Perlu bukti konfigurasi image dan host produksi untuk butir ini.
+V14.1.1,2,Data Protection Documentation,BLOCKED,"Inventaris, escrow, ACL host, pengiriman log, klasifikasi dan retensi produksi memerlukan bukti pemilik di deployment sasaran."
+V14.1.2,2,Data Protection Documentation,BLOCKED,"Inventaris, escrow, ACL host, pengiriman log, klasifikasi dan retensi produksi memerlukan bukti pemilik di deployment sasaran."
+V14.2.1,1,General Data Protection,FAIL,Form pencarian privat memakai GET. Kata kunci yang diketik dapat menjadi nama atau kode anggota dalam URL dan riwayat browser.
+V14.2.2,2,General Data Protection,NOT RUN,"HTML, API dan ekspor diuji pada fixture. Butir ini membutuhkan cakupan data, siklus browser atau perangkat tambahan."
+V14.2.3,2,General Data Protection,NOT RUN,CTA WhatsApp membawa nama paket atas tindakan pengguna. Capture jaringan menyeluruh seluruh deployment untuk data lain belum dijalankan.
+V14.2.4,2,General Data Protection,BLOCKED,"Inventaris, escrow, ACL host, pengiriman log, klasifikasi dan retensi produksi memerlukan bukti pemilik di deployment sasaran."
+V14.3.1,1,Client-side Data Protection,NOT RUN,"HTML, API dan ekspor diuji pada fixture. Butir ini membutuhkan cakupan data, siklus browser atau perangkat tambahan."
+V14.3.2,2,Client-side Data Protection,PASS,"E2E foundation/phase-4 dan integration/reporting membuktikan no-store, allowlist DTO dan penolakan input privilege tambahan pada permukaan yang diuji."
+V14.3.3,2,Client-side Data Protection,NOT RUN,"HTML, API dan ekspor diuji pada fixture. Butir ini membutuhkan cakupan data, siklus browser atau perangkat tambahan."
+V15.1.1,1,Secure Coding and Architecture Documentation,BLOCKED,"Lockfile dan daftar advisory ada. SBOM lengkap pasangan image rilis, SLA remediasi dan build runner rilis belum terverifikasi."
+V15.1.2,2,Secure Coding and Architecture Documentation,BLOCKED,"Lockfile dan daftar advisory ada. SBOM lengkap pasangan image rilis, SLA remediasi dan build runner rilis belum terverifikasi."
+V15.1.3,2,Secure Coding and Architecture Documentation,PASS,"Runbook mengidentifikasi biaya scan ClamAV, backup seluruh bucket, restore dan ekspor. Batas dan kegagalan terukur diamati pada drill dan build."
+V15.2.1,1,Security Architecture and Dependencies,FAIL,Trivy pada digest layanan menemukan HIGH/CRITICAL terbuka. Gate repository memblokir rilis.
+V15.2.2,2,Security Architecture and Dependencies,BLOCKED,"Ada limit request, ukuran dan piksel. Kuota agregat dan ambang kapasitas layanan menunggu pengukuran dan persetujuan."
+V15.2.3,2,Security Architecture and Dependencies,NOT RUN,Tinjauan sumber dan lint tersedia. Verifikasi spesifik seluruh permukaan kontrol ini belum dijalankan.
+V15.3.1,1,Defensive Coding,PASS,"E2E foundation/phase-4 dan integration/reporting membuktikan no-store, allowlist DTO dan penolakan input privilege tambahan pada permukaan yang diuji."
+V15.3.2,2,Defensive Coding,NOT RUN,Tinjauan sumber dan lint tersedia. Verifikasi spesifik seluruh permukaan kontrol ini belum dijalankan.
+V15.3.3,2,Defensive Coding,PASS,"E2E foundation/phase-4 dan integration/reporting membuktikan no-store, allowlist DTO dan penolakan input privilege tambahan pada permukaan yang diuji."
+V15.3.4,2,Defensive Coding,BLOCKED,"Config Caddy ditinjau. Perilaku ingress, proxy, sertifikat dan koneksi publik pada domain tujuan memerlukan lingkungan yang disetujui."
+V15.3.5,2,Defensive Coding,NOT RUN,Tinjauan sumber dan lint tersedia. Verifikasi spesifik seluruh permukaan kontrol ini belum dijalankan.
+V15.3.6,2,Defensive Coding,NOT RUN,Tinjauan sumber dan lint tersedia. Verifikasi spesifik seluruh permukaan kontrol ini belum dijalankan.
+V15.3.7,2,Defensive Coding,NOT RUN,Tinjauan sumber dan lint tersedia. Verifikasi spesifik seluruh permukaan kontrol ini belum dijalankan.
+V16.1.1,2,Security Logging Documentation,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.2.1,2,General Logging,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.2.2,2,General Logging,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.2.3,2,General Logging,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.2.4,2,General Logging,NOT RUN,Wrapper endpoint menulis event JSON. Operator memiliki parser di infra/ops.py status. Agregasi dashboard monitoring pada stack kandidat belum dijalankan.
+V16.2.5,2,General Logging,BLOCKED,"Canary privat tidak muncul pada sampel log PostgreSQL lokal. Ingress, collector, akses operator dan retensi seluruh rantai belum diuji."
+V16.3.1,2,Security Events,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.3.2,2,Security Events,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.3.3,2,Security Events,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.3.4,2,Security Events,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.4.1,2,Log Protection,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.4.2,2,Log Protection,BLOCKED,"Inventaris, escrow, ACL host, pengiriman log, klasifikasi dan retensi produksi memerlukan bukti pemilik di deployment sasaran."
+V16.4.3,2,Log Protection,BLOCKED,"Inventaris, escrow, ACL host, pengiriman log, klasifikasi dan retensi produksi memerlukan bukti pemilik di deployment sasaran."
+V16.5.1,2,Error Handling,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.5.2,2,Error Handling,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V16.5.3,2,Error Handling,NOT RUN,Bukti log dan audit lokal tersedia. Atribut yang dipersyaratkan butir ini belum diuji pada seluruh rantai.
+V17.1.1,2,TURN Server,NOT RUN,Baseline tidak menggunakan WebRTC.
+V17.2.1,2,Media,NOT RUN,Baseline tidak menggunakan WebRTC.
+V17.2.2,2,Media,NOT RUN,Baseline tidak menggunakan WebRTC.
+V17.2.3,2,Media,NOT RUN,Baseline tidak menggunakan WebRTC.
+V17.2.4,2,Media,NOT RUN,Baseline tidak menggunakan WebRTC.
+V17.3.1,2,Signaling,NOT RUN,Baseline tidak menggunakan WebRTC.
+V17.3.2,2,Signaling,NOT RUN,Baseline tidak menggunakan WebRTC.
