@@ -33,3 +33,7 @@ Wedding dan Cash masih membutuhkan full stack Docker, integrasi, browser, securi
 ## Kandidat Phase 2
 
 Manifest registry untuk `node:24-bookworm-slim` pada 29 November 2026 menunjuk index `sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530`, sama dengan pin stage build/operator Cash. Uji kompatibilitas sebelum memakai pin tersebut di Wedding mencakup build container, engine Prisma, modul native, startup dan runtime. [Rencana Phase 2](migration-and-rollback.md#phase-2--dependensi-dan-image)
+
+## Status CI GitHub
+
+Pada pembukaan PR, GitHub belum menampilkan workflow run atau check pada commit PR. Kelulusan workflow dicatat lewat actionlint dan perbandingan terhadap definisi sumber. Hasil runner GitHub masih perlu dikonfirmasi sebelum penerimaan.
