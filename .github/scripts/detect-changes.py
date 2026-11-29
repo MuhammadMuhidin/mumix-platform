@@ -3,21 +3,24 @@ import os
 import re
 import subprocess
 
-GATES = frozenset({"landing", "wedding", "wedding_preflight", "wedding_security", "cash", "operations"})
+GATES = frozenset({"landing", "wedding", "cash", "operations"})
 MANUAL = {
     "all": GATES,
     "landing": {"landing"},
-    "wedding": {"wedding", "wedding_preflight", "wedding_security"},
+    "wedding": {"wedding"},
     "cash": {"cash"},
     "operations": {"operations"},
 }
 WORKFLOWS = {
     ".github/workflows/landing-ci.yml": {"landing"},
-    ".github/workflows/wedding-ci.yml": {"wedding", "wedding_security"},
-    ".github/workflows/wedding-security.yml": {"wedding", "wedding_security"},
-    ".github/workflows/wedding-docker-build-preflight.yml": {"wedding", "wedding_preflight", "wedding_security"},
+    ".github/workflows/wedding-ci.yml": {"wedding"},
+    ".github/workflows/wedding-security.yml": {"wedding"},
+    ".github/workflows/wedding-docker-build-preflight.yml": {"wedding"},
     ".github/workflows/cash-verify.yml": {"cash"},
     ".github/workflows/operations.yml": {"operations"},
+    ".github/workflows/ci.yml": GATES,
+    ".github/workflows/security.yml": GATES,
+    ".github/workflows/release.yml": GATES,
 }
 
 
@@ -60,11 +63,10 @@ def classify(paths):
         elif path.startswith("apps/wedding/"):
             if path.startswith("apps/wedding/docs/") or path == "apps/wedding/AGENTS.md":
                 continue
-            selected.update({"wedding", "wedding_security"})
+            selected.update({"wedding"})
             filename = path.rsplit("/", 1)[-1]
             if ((path.startswith("apps/wedding/services/") and filename.startswith("Dockerfile"))
                     or path == "apps/wedding/infra/deploy/migrate.Dockerfile"):
-                selected.add("wedding_preflight")
                 if filename == "Dockerfile":
                     selected.add("operations")
             if (path.startswith("apps/wedding/infra/deploy/") or "/prisma/migrations/" in path
@@ -79,8 +81,6 @@ def classify(paths):
 def select(event, ref, base, head, product):
     if event == "workflow_dispatch":
         return MANUAL[product]
-    if event == "push" and ref == "refs/heads/fix/pnpm-prune-store-config":
-        return {"wedding_preflight"}
     if event not in {"pull_request", "push"}:
         raise ValueError("Unsupported CI event")
     try:

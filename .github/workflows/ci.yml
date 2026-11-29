@@ -1,19 +1,89 @@
-name: CI - full stack
+name: Platform CI
 
 on:
+  pull_request:
+  push:
+    branches: [main]
   workflow_call:
+    inputs:
+      product:
+        type: string
+        default: all
+      package_release:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-defaults:
-  run:
-    working-directory: apps/wedding
+concurrency:
+  group: platform-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  services:
+  scope:
+    name: Deteksi perubahan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      landing: ${{ steps.detect.outputs.landing }}
+      wedding: ${{ steps.detect.outputs.wedding }}
+      cash: ${{ steps.detect.outputs.cash }}
+      operations: ${{ steps.detect.outputs.operations }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate change detection
+        run: python3 -B .github/scripts/test-detect-changes.py
+      - name: Select verification gates
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          MANUAL_PRODUCT: ${{ inputs.product || 'all' }}
+        run: python3 .github/scripts/detect-changes.py
+
+  landing:
+    needs: scope
+    if: needs.scope.outputs.landing == 'true'
+    defaults:
+      run:
+        working-directory: apps/landing
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate and build
+        run: |
+          docker network create proxy
+          docker compose config --quiet
+          docker compose build frontend
+          docker compose up -d --wait --no-build
+      - name: Smoke test through isolated proxy network
+        run: |
+          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/
+          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/healthz
+          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/assets/wedding-illustration.svg
+          docker compose exec -T frontend nginx -t
+          docker run --rm --network proxy curlimages/curl:latest -fsS -o /dev/null -D - 'http://mumix-frontend/demo/old?to=Nama%20Tamu' | grep -i '^location: https://wedding.mumix.biz.id/demo/old?to=Nama%20Tamu'
+      - name: Scan tested runtime image
+        run: bash ../../.github/scripts/scan-images.sh mumix-store-frontend:local
+      - if: always()
+        run: docker compose down
+
+  wedding_services:
+    needs: scope
+    if: needs.scope.outputs.wedding == 'true'
+    defaults:
+      run:
+        working-directory: apps/wedding
     name: Service - ${{ matrix.service }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -21,6 +91,8 @@ jobs:
         service: [auth-service, order-service, invitation-service, media-service, web-frontend]
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 11.25.0
@@ -45,12 +117,19 @@ jobs:
       - name: Production build
         run: pnpm --dir services/${{ matrix.service }} build
 
-  infrastructure:
+  wedding_infrastructure:
+    needs: scope
+    if: needs.scope.outputs.wedding == 'true'
+    defaults:
+      run:
+        working-directory: apps/wedding
     name: Infrastructure - validate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Check shell script syntax
         run: |
           bash -n infra/deploy/vps.sh
@@ -73,12 +152,16 @@ jobs:
           bash -n infra/security/scan.sh
           python3 -m py_compile infra/deploy/prepare-secrets.py
 
-  e2e:
+  wedding_e2e:
+    if: needs.scope.outputs.wedding == 'true'
+    defaults:
+      run:
+        working-directory: apps/wedding
     name: Full stack - migrations and Playwright
-    needs: [services, infrastructure]
+    needs: [scope, wedding_services, wedding_infrastructure]
     # Playwright 1.57.0 cannot install Chromium dependencies on ubuntu-26.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 90
     env:
       CI: 'true'
       COMPOSE_FILE: docker-compose.yml:ci.compose.override.yml
@@ -86,6 +169,8 @@ jobs:
       E2E_ADMIN_EMAIL: ci-admin@example.test
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 11.25.0
@@ -175,6 +260,10 @@ jobs:
           done
           df -h /
           docker system df
+      - name: Verify migration engine without internet
+        run: |
+          docker run --rm --network none --entrypoint /usr/local/bin/prisma-schema-engine wedding-ci-migrate-order --version
+          docker run --rm --network none --entrypoint pnpm wedding-ci-migrate-order exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
       - name: Start databases, Redis and MinIO
         run: |
           docker compose up -d --wait --no-build postgres redis-app redis-queue minio
@@ -288,6 +377,13 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:3000/collections > /dev/null
       - name: Run browser end-to-end suite
         run: pnpm --dir tests/e2e test
+      - name: Scan exact runtime and migration images
+        run: |
+          set -euo pipefail
+          refs=$(docker compose --profile provision config --images | sort -u)
+          test -n "$refs"
+          mapfile -t images <<< "$refs"
+          bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media
       - name: Upload Playwright diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -306,3 +402,123 @@ jobs:
       - name: Stop isolated CI containers
         if: always()
         run: docker compose down --remove-orphans || true
+
+  cash:
+    needs: [scope, security]
+    if: needs.scope.outputs.cash == 'true'
+    defaults:
+      run:
+        working-directory: apps/cash
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/cash/package-lock.json }
+      - run: npm ci
+      - run: npm exec -- playwright install --with-deps chromium
+      - run: make migrate
+      - name: Verifikasi bootstrap pada database kosong
+        run: TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
+      - run: make test
+      - name: Simpan tangkapan layar browser
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mumix-phase-4-visual
+          path: apps/cash/test-results/phase-4-*/*.png
+          if-no-files-found: ignore
+      - name: Hentikan stack dev dengan volume tetap tersimpan
+        run: COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop
+      - run: make build
+      - run: sudo apt-get update && sudo apt-get install -y rclone
+      - run: bash tests/ops/drill.sh
+      - name: Scan dependencies, source and already built images
+        run: bash infra/security.sh
+      - name: Simpan laporan pemindaian
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: security
+          path: apps/cash/.local/security/*.json
+          include-hidden-files: true
+          if-no-files-found: warn
+      - name: Kemas image dari revisi main yang diuji
+        if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: |
+          set -o pipefail
+          docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" | zstd -T2 > release.tar.zst
+          sha256sum release.tar.zst > release.sha256
+      - name: Serahkan paket ke operator
+        if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mumix-cash-${{ github.sha }}
+          path: |
+            apps/cash/release.tar.zst
+            apps/cash/release.sha256
+
+  operations:
+    needs: scope
+    if: needs.scope.outputs.operations == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate shell entry points
+        run: |
+          for script in infra/deploy/*.sh apps/wedding/infra/deploy/{vps,build-images,database-access}.sh; do
+            bash -n "$script"
+          done
+      - name: Check scope and rollback safeguards against fixtures
+        run: python3 infra/deploy/test-operations.py
+      - name: Exercise every root Make target and secret bootstrap
+        run: python3 infra/deploy/test-make-contract.py
+      - name: Verify shared Node base images
+        run: python3 -B infra/docker/check-node-bases.py
+
+  security:
+    needs: scope
+    if: needs.scope.outputs.landing == 'true' || needs.scope.outputs.wedding == 'true' || needs.scope.outputs.cash == 'true'
+    uses: ./.github/workflows/security.yml
+    with:
+      landing: ${{ needs.scope.outputs.landing == 'true' }}
+      wedding: ${{ needs.scope.outputs.wedding == 'true' }}
+      cash: ${{ needs.scope.outputs.cash == 'true' }}
+
+  verification:
+    name: Verifikasi platform
+    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, operations, security]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require successful selected gates
+        env:
+          JOB_RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+          results = json.loads(os.environ['JOB_RESULTS'])
+          scope = results.pop('scope')
+          if scope['result'] != 'success':
+              sys.exit('Change detection failed.')
+          selected = scope['outputs']
+          if set(selected) != {'landing', 'wedding', 'cash', 'operations'} or any(v not in ('true', 'false') for v in selected.values()):
+              sys.exit('Gate selection is incomplete.')
+          required = {name: selected['wedding'] == 'true' for name in ('wedding_services', 'wedding_infrastructure', 'wedding_e2e')}
+          required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'operations')})
+          required['security'] = any(selected[name] == 'true' for name in ('landing', 'wedding', 'cash'))
+          if set(required) != set(results):
+              sys.exit('Gate results are incomplete.')
+          failures = [f"{name}: expected {'success' if enabled else 'skipped'}, got {results[name]['result']}"
+                      for name, enabled in required.items() if results[name]['result'] != ('success' if enabled else 'skipped')]
+          if failures:
+              sys.exit('\n'.join(failures))
+          PY

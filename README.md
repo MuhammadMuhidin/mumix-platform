@@ -13,7 +13,7 @@ Monorepo untuk portal MUMIX dan produk independen. Kode, konfigurasi, lockfile, 
 - `apps/wedding`: frontend, core, backend dan worker, dengan PostgreSQL, Redis dan MinIO; pnpm per service.
 - `apps/cash`: modular monolith Next.js, PostgreSQL, MinIO dan ClamAV; npm.
 - `infra/`: operasi per produk dan standar image/Compose.
-- `.github/workflows/platform-ci.yml`: gate CI berdasarkan perubahan produk.
+- `.github/workflows/ci.yml`, `security.yml`, `release.yml`: gate CI berbasis perubahan produk, keamanan, dan rilis manual.
 
 Produk memiliki build context, deployment, data, sesi dan credential terpisah. Hanya ingress menggunakan jaringan bersama jika dikonfigurasi.
 
@@ -32,4 +32,4 @@ Target tersedia: `config`, `status`, `verify`, `build`, `deploy`, `update`, `res
 
 Jalankan perintah lokal dari direktori produk masing-masing. Landing: `npm ci`, `npm run build`, `npm test`. Wedding: ikuti AGENTS dan lockfile service; validasi Compose dengan `docker compose --env-file .env.example --profile provision config --quiet`. Cash: `npm ci`, `make test` (memerlukan Docker).
 
-CI memilih gate Landing, Wedding (termasuk security/preflight sesuai perubahan), Cash, dan operasi. Hasil CI/tes berlaku untuk revisi yang diuji saja. Keberadaan kode dan dokumentasi bukan bukti bahwa layanan telah dideploy atau siap produksi. Riwayat perubahan tersedia melalui Git dan PR.
+CI memilih gate Landing, Wedding, Cash dan operasi. Source security berlaku untuk produk terpilih, scan image menggunakan image yang sudah dibangun, dan tes engine Prisma offline dijalankan dalam job E2E Wedding. Rilis Cash hanya dikemas melalui workflow Release pada main setelah tes dan scan Cash; gunakan artefak hanya setelah verifikasi platform lulus. Hasil CI/tes berlaku untuk revisi yang diuji saja. Keberadaan kode dan dokumentasi bukan bukti bahwa layanan telah dideploy atau siap produksi. Riwayat perubahan tersedia melalui Git dan PR.
