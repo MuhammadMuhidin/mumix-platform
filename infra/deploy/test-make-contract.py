@@ -79,10 +79,10 @@ class MakeContract(unittest.TestCase):
     def test_admin_prompt_rejects_short_without_echoing_password(self):
         result = subprocess.run(
             ['bash', '-c', 'source infra/deploy/admin.sh; read_admin_credentials 15 256'],
-            cwd=self.root, env=self.env | {'ADMIN_EMAIL': 'fixture@example.test', 'ADMIN_PASSWORD': 'synthetic-short'},
+            cwd=self.root, env=self.env | {'ADMIN_EMAIL': 'fixture@example.test', 'ADMIN_PASSWORD': 'short-fixture'},
             text=True, capture_output=True, timeout=10)
         self.assertNotEqual(result.returncode, 0)
-        self.assertNotIn('synthetic-short', result.stdout + result.stderr)
+        self.assertNotIn('short-fixture', result.stdout + result.stderr)
 
     def test_admin_landing_rejected(self):
         result = self.make('admin', 'PRODUCT=landing')
