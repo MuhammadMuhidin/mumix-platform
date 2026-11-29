@@ -348,3 +348,22 @@ test("pembatalan tagihan mempertahankan snapshot dan memerlukan reversal pembaya
   assert.equal(report.totals.closing, "0");
   assert.deepEqual(await reconcilePayments(a.token), { count: 0, issues: [] });
 });
+
+test("bulk payment atomik lintas anggota, retry dan penolakan batch yang tidak valid", async () => {
+  const { a, send, ids, contribution, snapshot } = await paymentFixture();
+  await send({ action: "MEMBER", name: "Anggota kedua sintetis", code: uid().slice(0, 12), joinedOn: "2020-01-01" });
+  await send({ action: "GENERATE", id: contribution.id, period: "2020-01" });
+  const rows = (await listFinance(a.token, { view: "invoices", period: "2020-01" })).rows;
+  assert.equal(rows.length, 2);
+  const input = { action: "BULK_PAY", key: uid(), invoiceIds: rows.map((r) => r.id), method: "TRANSFER", date: "2020-01-15" };
+  await assert.rejects(send({ ...input, key: uid(), invoiceIds: [rows[0].id, uid()] }), { status: 404 });
+  assert.equal((await snapshot()).payments, 0);
+  const result = await send(input);
+  assert.equal(result.paymentIds?.length, 2);
+  assert.deepEqual(await send({ ...input, invoiceIds: [...input.invoiceIds].reverse() }), result);
+  assert.equal((await snapshot()).payments, 2);
+  assert.equal((await cashSummary(a.token)).balance, "600");
+  await assert.rejects(send({ ...input, key: uid(), invoiceIds: [ids[1], rows[0].id] }), { status: 409 });
+  assert.equal((await snapshot()).payments, 2);
+  assert.deepEqual(await reconcilePayments(a.token), { count: 0, issues: [] });
+});

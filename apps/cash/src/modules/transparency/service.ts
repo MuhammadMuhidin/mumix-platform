@@ -23,7 +23,9 @@ export async function publicPortal(
   const [row] = await db("public").$queryRaw<PublicRow[]>`
     SELECT * FROM transparency_for_slug(${slug},${from}::date,${to}::date,${query !== undefined})`;
   if (!row) throw missing();
-  return portalDto(row);
+  const [flags] = await db("public").$queryRaw<{ self_service: boolean; member_details: boolean }[]>`
+    SELECT self_service_enabled(${slug}) AS self_service,member_details_enabled(${slug}) AS member_details`;
+  return { ...portalDto(row), ...(flags?.self_service && { selfService: true as const }), ...(flags?.member_details && { memberDetails: true as const }) };
 }
 
 export function previewPortal(
@@ -59,7 +61,7 @@ export function previewPortal(
           WHERE k.tenant_id=${t}::uuid AND k.revoked_at IS NULL AND k.expires_at>${asOf}
             AND i.paid_by IS NULL
         )) AS proof`;
-    return portalDto({
+    const result = portalDto({
       ...row,
       name: p.name,
       slug: slug.slug,
@@ -69,6 +71,7 @@ export function previewPortal(
       to,
       reports: v.show_reports,
     });
+    return { ...result, ...(v.allow_proofs && v.self_service_proofs && { selfService: true as const }), ...(v.show_member_details && { memberDetails: true as const }) };
   });
 }
 

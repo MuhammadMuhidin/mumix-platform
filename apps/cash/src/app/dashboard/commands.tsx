@@ -189,6 +189,7 @@ export function RowActions({
       </>
     );
   if (!write) return null;
+  if (view === "bookings" && r.status === "BOOKED") return <Command action="CANCEL_BOOKING" id={r.id} label="Batalkan booking" fields={[]} confirmText="Batalkan booking? Tagihan tetap berlaku dan saldo tidak berubah." />;
   if (view === "payments" && !r.reversed)
     return (
       <Command
@@ -210,8 +211,10 @@ export function RowActions({
           id={r.id}
           label="Batalkan tagihan"
           fields={[]}
-          confirmText={`Batalkan tagihan ${r.label} · ${r.detail}, jatuh tempo ${r.day}, sebesar ${formatMoney(r.amount!)}? Tagihan akan dikeluarkan dari total iuran dan kode unggahnya dicabut.`}
+          confirmText={`Batalkan tagihan ${r.label} · ${r.detail}, jatuh tempo ${r.day}, sebesar ${formatMoney(r.amount!)}? Tagihan akan dikeluarkan dari total iuran dan akses unggahnya ditutup.`}
         />
+        {r.day > today && !r.bookingId && <Command action="BOOK" id={r.id} label="Booking pembayaran" fields={[]} confirmText="Booking tagihan periode mendatang. Tidak mencatat uang masuk sampai dana diterima." />}
+        {r.bookingId && <Command action="CANCEL_BOOKING" id={r.bookingId} label="Batalkan booking" fields={[]} confirmText="Batalkan booking, tanpa mengubah tagihan atau saldo?" />}
         {canIssueProof && (
           <Command
             action="ISSUE_TOKEN"
@@ -360,7 +363,21 @@ export function PayInvoices({
       member.push(row);
       groups.set(row.memberId, member);
     }
-  return [...groups.entries()].map(([id, group]) => (
+  const eligible = [...groups.values()].flat();
+  return <>
+    {groups.size > 1 && (
+      <Command
+        action="BULK_PAY"
+        label="Catat pembayaran massal"
+        confirmText="Catat dana yang benar-benar diterima untuk seluruh tagihan terpilih. Jika satu tagihan tidak valid, seluruh batch dibatalkan."
+        fields={[
+          { name: "invoiceIds", type: "checkboxes", label: "Tagihan dari anggota pada halaman ini", options: eligible.map((i) => ({ value: i.id, label: i.label + " · " + i.code + " · " + i.detail + " · " + i.day + " · " + formatMoney(i.amount!), amount: i.amount })) },
+          { name: "method", label: "Metode pembayaran", options: [{ value: "CASH", label: "Tunai" }, { value: "TRANSFER", label: "Transfer" }] },
+          date("date", "Tanggal dana diterima", today),
+        ]}
+      />
+    )}
+    {[...groups.entries()].map(([id, group]) => (
     <Command
       key={id}
       action="PAY"
@@ -392,5 +409,6 @@ export function PayInvoices({
         date("date", "Tanggal dana diterima", today),
       ]}
     />
-  ));
+  ))}
+  </>;
 }

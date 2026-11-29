@@ -5,17 +5,20 @@ export const visibilityFields = [
   ["show_contributions", "Total iuran"],
   ["show_payment_status", "Status pembayaran agregat"],
   ["show_reports", "Laporan publik"],
-  ["allow_proofs", "Pengiriman bukti dengan kode"],
+  ["allow_proofs", "Pengiriman bukti pembayaran"],
+  ["self_service_proofs", "Pengiriman mandiri tanpa kode unggah (kode anggota dan tagihan dapat dicari)"],
+  ["show_member_details", "Nama, status tagihan, tunggakan dan kuitansi anggota dapat dilihat publik"],
 ] as const;
 
 export type VisibilityKey = (typeof visibilityFields)[number][0];
-export type Visibility = Record<VisibilityKey, boolean>;
+export type Visibility = Record<Exclude<VisibilityKey, "self_service_proofs" | "show_member_details">, boolean> & Partial<Record<"self_service_proofs" | "show_member_details", boolean>>;
 
 type PublicTransaction = {
   day: string;
   direction: string;
   amount: string;
   kind: string;
+  description?: string;
 };
 type PaymentStatus = {
   paid: string;
@@ -51,6 +54,8 @@ export type PublicPortal = Pick<PublicRow, "name" | "slug"> & {
   period?: { from: string; to: string; timezone: string; asOf: string };
   reports?: true;
   proof?: true;
+  selfService?: true;
+  memberDetails?: true;
   data?: PublicData;
 };
 
@@ -74,11 +79,12 @@ export function portalDto(row: PublicRow): PublicPortal {
       ...(data.expense != null && { expense: data.expense }),
       ...(data.transactions && {
         transactions: data.transactions.map(
-          ({ day, direction, amount, kind }) => ({
+          ({ day, direction, amount, kind, description }) => ({
             day,
             direction,
             amount,
             kind,
+            ...(description && { description }),
           }),
         ),
       }),

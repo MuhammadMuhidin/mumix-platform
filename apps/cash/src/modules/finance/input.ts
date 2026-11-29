@@ -32,11 +32,25 @@ export const financeInput = z.discriminatedUnion("action", [
     method: z.enum(["CASH", "TRANSFER"]),
   }),
   z.strictObject({
+    action: z.literal("BULK_PAY"),
+    key,
+    invoiceIds: z
+      .array(id.transform((s) => s.toLowerCase()))
+      .min(1)
+      .max(50)
+      .refine((ids) => new Set(ids).size === ids.length)
+      .transform((ids) => ids.sort()),
+    date: businessDate,
+    method: z.enum(["CASH", "TRANSFER"]),
+  }),
+  z.strictObject({
     action: z.literal("APPROVE_PROOF"),
     key,
     id,
     date: businessDate,
   }),
+  z.strictObject({ action: z.literal("BOOK"), key, id }),
+  z.strictObject({ action: z.literal("CANCEL_BOOKING"), key, id }),
   z.strictObject({ action: z.literal("VOID_INVOICE"), key, id }),
   z.strictObject({ action: z.literal("REISSUE_INVOICE"), key, id, rateId: id }),
   z.strictObject({ action: z.literal("REJECT_PROOF"), key, id, note }),
@@ -133,6 +147,7 @@ export const views = [
   "activity",
   "payments",
   "proofs",
+  "bookings",
 ] as const;
 export type FinanceView = (typeof views)[number];
 export const listInput = z.strictObject({

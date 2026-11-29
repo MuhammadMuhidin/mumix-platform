@@ -21,6 +21,8 @@ export type Field = {
   options?: { value: string; label: string; amount?: string }[];
   autoComplete?: string;
   minLength?: number;
+  maxLength?: number;
+  optional?: boolean;
   readOnly?: boolean;
 };
 type Props = {
@@ -87,7 +89,7 @@ export function ActionForm({
     try {
       const data = new FormData(form);
       let confirmation = confirmText;
-      if (fixed.action === "PAY") {
+      if ((fixed.action === "PAY" || fixed.action === "BULK_PAY")) {
         const selected = fields
           .find((f) => f.name === "invoiceIds")!
           .options!.filter((o) => data.getAll("invoiceIds").includes(o.value));
@@ -160,6 +162,8 @@ export function ActionForm({
             : body.credential
               ? "Kode sekali pakai (30 menit). Serahkan secara privat: " +
                 body.credential
+              : Array.isArray(body.paymentIds)
+                ? body.paymentIds.length + " pembayaran anggota dicatat."
               : typeof body.generated === "number"
                 ? body.generated + " tagihan baru dibuat."
                 : "Perubahan tersimpan.",
@@ -204,7 +208,8 @@ export function ActionForm({
                 <input
                   name={f.name}
                   type={f.type ?? "text"}
-                  required
+                  required={!f.optional}
+                  maxLength={f.maxLength}
                   defaultValue={f.value}
                   readOnly={f.readOnly}
                   minLength={f.minLength}
@@ -234,7 +239,7 @@ export function ActionForm({
           </output>
         )}
       </form>
-      {(confirmation || confirmText || fixed.action === "PAY") && (
+      {(confirmation || confirmText || (fixed.action === "PAY" || fixed.action === "BULK_PAY")) && (
         <dialog
           ref={dialog}
           aria-labelledby={dialogTitle}

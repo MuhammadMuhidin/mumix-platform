@@ -22,7 +22,7 @@ export function VisibilityForm({
 }) {
   const [preview, setPreview] = useState(initial);
   const [visibility, setVisibility] = useState<Visibility>(() => Object.fromEntries(
-    visibilityFields.map(([key]) => [key, settings[key] ?? !!initial.proof]),
+    visibilityFields.map(([key]) => [key, settings[key] ?? (key === "allow_proofs" && !!initial.proof)]),
   ) as Visibility);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -72,7 +72,7 @@ export function VisibilityForm({
       <h2>Visibilitas publik</h2>
       <p>
         Siapa saja yang memiliki tautan dapat melihat data terpilih. Untuk
-        riwayat transaksi, pilih setiap entri dari halaman Cashflow.
+        riwayat transaksi, pilih setiap entri dari halaman Cashflow. Aktifkan pengiriman mandiri hanya jika anggota boleh mencari tagihan menggunakan kode anggota. Aktifkan detail anggota hanya setelah memperoleh persetujuan publikasi nama, status dan kuitansi.
       </p>
       <form method="post" action="/api/customer/portal" onSubmit={submit} aria-busy={busy} autoComplete="off">
         <fieldset disabled={busy || stale}>
@@ -82,7 +82,7 @@ export function VisibilityForm({
               <input
                 name={key}
                 type="checkbox"
-                checked={visibility[key]}
+                checked={!!visibility[key]}
                 onChange={(event) => {
                   const checked = event.currentTarget.checked;
                   setVisibility((previous) => ({ ...previous, [key]: checked }));

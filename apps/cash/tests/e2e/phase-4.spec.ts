@@ -247,8 +247,8 @@ for (const size of sizes) {
       await page
         .getByRole("link", { name: "Transparansi", exact: true })
         .click();
-      await expect(page.getByRole("checkbox")).toHaveCount(7);
-      for (const checkbox of await page.getByRole("checkbox").all())
+      await expect(page.getByRole("checkbox")).toHaveCount(9);
+      for (const checkbox of await page.locator('input[type="checkbox"]:not([name="self_service_proofs"]):not([name="show_member_details"])').all())
         await checkbox.check();
       await page
         .getByRole("button", { name: "Pratinjau pengunjung", exact: true })
@@ -415,6 +415,7 @@ for (const size of sizes) {
         ["rates", "Riwayat tarif", "tarif"],
         ["invoices", "Tagihan dan tunggakan", "tagihan"],
         ["payments", "Pembayaran", "pembayaran"],
+        ["bookings", "Booking pembayaran", "booking"],
         ["activity", "Aktivitas kas", "aktivitas"],
         ["settings", "Pengaturan", "pengaturan"],
       ]) {

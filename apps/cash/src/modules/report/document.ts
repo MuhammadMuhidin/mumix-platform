@@ -125,11 +125,12 @@ export function publicDocument(
   if (data?.transactions)
     sections.push({
       heading: "Transaksi publik terbaru (maks. 100)",
-      columns: ["Tanggal", "Arah", "Jenis", "Nominal (IDR)"],
+      columns: ["Tanggal", "Arah", "Jenis", "Keterangan publik", "Nominal (IDR)"],
       rows: data.transactions.map((e) => [
         e.day,
         reportLabels[e.direction],
         reportLabels[e.kind],
+        e.description ?? "",
         { rupiah: e.amount },
       ]),
     });
