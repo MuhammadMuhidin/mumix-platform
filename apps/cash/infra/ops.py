@@ -37,14 +37,15 @@ def digest(path):
 
 
 def config(path):
-    require(path.is_file() and path.stat().st_mode & 0o077 == 0, "stack.env wajib privat (0600).")
+    require(not path.is_symlink() and path.is_file() and path.stat().st_mode & 0o777 == 0o600,
+            f"Konfigurasi {path} harus file reguler privat (0600).")
     settings = {}
     for line in path.read_text().splitlines():
         if not line or line.startswith("#"):
             continue
         name, sep, value = line.partition("=")
         require(sep and re.fullmatch("[A-Z][A-Z0-9_]*", name) and name not in settings
-                and re.fullmatch(r"[A-Za-z0-9@:/._+-]*", value), "Format stack.env tidak valid.")
+                and re.fullmatch(r"[A-Za-z0-9@:/._+-]*", value), "Format konfigurasi Cash tidak valid.")
         settings[name] = value
     allowed = {
         "APP_PORT", "APP_ORIGIN", "STORAGE_BUCKET", "MINIO_ROOT_USER", "STORAGE_ACCESS_KEY",
@@ -455,11 +456,14 @@ def initialize_config():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             sys.exit("Operasi lain masih berjalan.")
-        if (directory / "stack.env").exists():
+        if config_path.exists() or config_path.is_symlink():
             return
+        legacy = directory / "stack.env"
+        require(project != "cash" or not (legacy.exists() or legacy.is_symlink()),
+                "Konfigurasi Cash lama ditemukan; salin stack.env asli ke apps/cash/.env (0600). Secret tidak dibuat ulang.")
         require(not any((directory / name).exists() for name in
                         ("deployment-started", "release.json", "last-backup.json")),
-                "State Cash existing ditemukan; pulihkan stack.env asli.")
+                "State Cash existing ditemukan; pulihkan konfigurasi asli.")
         projects = [project] + (["mumix-cash-prod"] if project == "cash" else [])
         volumes = output(["docker", "volume", "ls", "--format", "{{.Name}}"]).splitlines()
         for name in projects:
@@ -476,12 +480,15 @@ if __name__ == "__main__":
     project = os.environ.get("CASH_PROJECT", "cash")
     require(re.fullmatch(r"cash(?:-(?:drill|restore)-[a-z0-9-]+)?", project), "Nama project tidak valid.")
     directory = Path(os.environ.get("CASH_STATE_ROOT", "/var/lib/mumix-cash")).resolve()/project
+    config_path = Path(__file__).resolve().parents[1] / ".env" if project == "cash" else directory / "stack.env"
     action = sys.argv[1]
     # Docker queries during bootstrap use the same sanitized daemon environment as rollout.
     env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
-    if action in ("config", "deploy") and not (directory / "stack.env").exists():
+    if action in ("config", "deploy") and not (config_path.exists() or config_path.is_symlink()):
         initialize_config()
-    settings = config(directory/"stack.env")
+    if project == "cash" and not config_path.exists() and (directory / "stack.env").exists():
+        sys.exit("Salin konfigurasi Cash lama ke apps/cash/.env (0600) sebelum menjalankan operasi.")
+    settings = config(config_path)
     expected_origin = "https://cash.mumix.biz.id" if project == "cash" else "http://localhost:"+settings["APP_PORT"]
     require(settings.get("APP_ORIGIN") == expected_origin or (project.startswith("cash-restore-")
             and settings.get("APP_ORIGIN") == "https://cash.mumix.biz.id"), "Origin tidak cocok dengan project.")
