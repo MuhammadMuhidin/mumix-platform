@@ -10,6 +10,10 @@ Gunakan Linux dengan Docker Engine, BuildKit, Compose v2.24.4 atau lebih baru, P
 4. Pertahankan `APP_ORIGIN=https://cash.mumix.biz.id`. Frontend mengikat loopback port 3130. Jika port berubah, sesuaikan upstream Caddy. PostgreSQL dan MinIO hanya masuk jaringan internal per project. Volume database, objek dan signature mendapat prefiks project. Lingkungan dev memakai project `cash-dev`. Produksi memakai `cash`, latihan `cash-drill-*`, pemulihan `cash-restore-*`. Pisahkan seluruh secret dan budget dari Wedding/Edu.
 5. Siapkan A/AAAA ke ingress yang disetujui. Validasi IPv6 bila menerbitkan AAAA. Izinkan 80/443 ke proxy untuk redirect HTTP dan ACME. Gabungkan [vhost Caddy](../infra/Caddyfile) ke konfigurasi host di bawah pengawasan pengelola ingress. Validasi keseluruhan konfigurasi dengan `caddy validate --config /etc/caddy/Caddyfile`, reload setelah approval DNS/TLS. Periksa SAN sertifikat, masa berlaku, redirect dan header HSTS. Caddy menimpa X-Real-IP dengan alamat peer. Bila ada CDN, tetapkan daftar proxy tepercaya sebelum memilih alamat klien. Batasi user lokal VPS yang bisa mencapai loopback atau Docker.
 
+## Nginx Proxy Manager (opsional)
+
+Jika ingress berupa NPM dalam Docker, gunakan nama network eksternal yang sudah dipakai container NPM (lihat `docker network ls` dan `docker inspect <container-npm>`). Tambahkan `PROXY_NETWORK=proxy` ke `/var/lib/mumix-cash/cash/stack.env` hanya jika nama network sebenarnya `proxy`; sesuaikan nilainya bila berbeda. Jangan buat network baru tanpa memastikan NPM terhubung. Jangan jalankan generator konfigurasi ulang. Nilai kosong atau tidak ada mempertahankan mode loopback/Caddy. Overlay `docker-compose.proxy.yml` hanya dipakai oleh wrapper untuk project produksi cash; drill, restore dan dev tetap terisolasi. Network yang tidak tersedia ditolak sebelum perubahan service. Di NPM gunakan scheme http, host `cash-frontend`, port internal 3000 (bukan APP_PORT), TLS dan Force SSL. Pastikan proxy menimpa X-Real-IP dan batasi anggota network bersama ke service tepercaya; database, MinIO dan scanner tidak bergabung. Untuk Compose langsung dengan NPM tambahkan `-f docker-compose.proxy.yml` setelah file prod dan gunakan stack.env yang sama. Jika cutover memakai project restore, gunakan jalur ingress loopback yang terdokumentasi, bukan network proxy produksi.
+
 ## Peralihan nama project (instalasi kosong)
 
 Perubahan ini bukan migrasi data. Project lama `mumix-cash-prod` dan volume lamanya tidak digunakan ulang. Pastikan backup terverifikasi bila ada data yang perlu dipertahankan, lalu hentikan dan hapus hanya container project lama dari checkout dan konfigurasi lamanya. Jangan menjalankan prune global atau menghapus volume Wedding/Edu. Volume lama boleh dipertahankan untuk investigasi. Jika project `cash` pernah dipakai untuk dev, pastikan resource tersebut diarsipkan atau dibersihkan secara terpisah sebelum instalasi baru. State produksi baru adalah `/var/lib/mumix-cash/cash/stack.env`; jalankan generator sekali, isi kembali budget dan konfigurasi operator. Jangan menyalin `release.json` lama ke state baru. Preflight menolak container project lama dan resource `cash` yang sudah ada sebelum inisialisasi pertama. Marker `deployment-started` menandai percobaan awal agar retry tidak dianggap sebagai instalasi baru. Jangan menghapus state saat deployment berjalan.
@@ -27,7 +31,11 @@ project=cash
 config=/var/lib/mumix-cash/$project/stack.env
 rev=$(git rev-parse HEAD)
 export APP_IMAGE=mumix-cash-runtime:$rev OPERATOR_IMAGE=mumix-cash-operator:$rev
-dc() { COMPOSE_PROJECT_NAME="$project" docker compose -p "$project" --env-file "$config" -f docker-compose.yml -f docker-compose.prod.yml "$@"; }
+overlay=()
+if grep -q '^PROXY_NETWORK=.' "$config"; then
+  overlay=(-f docker-compose.proxy.yml)
+fi
+dc() { COMPOSE_PROJECT_NAME="$project" docker compose -p "$project" --env-file "$config" -f docker-compose.yml -f docker-compose.prod.yml "${overlay[@]}" "$@"; }
 read -rs -p 'Password awal admin: ' password
 printf '%s' "$password" | dc run --rm -T --no-deps migrate node_modules/.bin/tsx scripts/admin.ts bootstrap "$ADMIN_EMAIL"
 unset password
