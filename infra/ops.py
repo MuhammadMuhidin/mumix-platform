@@ -47,7 +47,7 @@ def config(path):
         settings[name] = value
     allowed = {
         "APP_PORT", "APP_ORIGIN", "STORAGE_BUCKET", "MINIO_ROOT_USER", "STORAGE_ACCESS_KEY",
-        "WHATSAPP_NUMBER", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
+        "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
         "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD",
         "MINIO_ROOT_PASSWORD", "STORAGE_SECRET_KEY", "RATE_KEY",
     } | {s + "_" + suffix for s in ("APP", "DB", "STORAGE", "SCANNER") for suffix in ("MEMORY", "CPUS")}
@@ -70,7 +70,18 @@ def config(path):
                 re.fullmatch("[1-9][0-9]*[mMgG]", settings.get(service+"_MEMORY", "")),
                 "Isi anggaran CPU dan memori untuk " + service)
     require(re.fullmatch(r"(?:[1-9][0-9]{7,14})?", settings.get("WHATSAPP_NUMBER", "")), "Nomor WA salah.")
+    require(re.fullmatch(r"(?:[A-Za-z0-9][A-Za-z0-9_.-]*)?", settings.get("PROXY_NETWORK", "")),
+            "Nama network proxy tidak valid.")
     return settings
+
+
+def compose_command(project, settings):
+    command = ["docker", "compose", "--env-file", "/dev/null", "-p", project,
+               "-f", "docker-compose.yml", "-f", "docker-compose.prod.yml"]
+    if settings.get("PROXY_NETWORK"):
+        require(project == "cash", "Network proxy hanya untuk project produksi cash.")
+        command.extend(["-f", "docker-compose.proxy.yml"])
+    return command
 
 
 def dc(*args, **kwargs):
@@ -292,7 +303,11 @@ def check_project_identity():
 def deploy():
     revision = output(["git", "rev-parse", "HEAD"])
     tag(revision)
-    require(subprocess.run(["git","diff","--quiet","HEAD","--","infra","Dockerfile","docker-compose.yml","docker-compose.prod.yml","prisma"]).returncode == 0, "Checkout operasional berubah.")
+    require(subprocess.run(["git","diff","--quiet","HEAD","--","infra","Dockerfile","docker-compose.yml","docker-compose.prod.yml","docker-compose.proxy.yml","prisma"]).returncode == 0, "Checkout operasional berubah.")
+    if env.get("PROXY_NETWORK"):
+        require(run(["docker", "network", "inspect", env["PROXY_NETWORK"]], check=False,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0,
+                "Network proxy belum ada. Gunakan network NPM yang sudah tersedia.")
     ident = image_id(env["APP_IMAGE"], revision)
     image_id(env["OPERATOR_IMAGE"], revision)
     expected = approved()
@@ -373,7 +388,7 @@ if __name__ == "__main__":
     # Compose shell precedence must never substitute inherited DB credentials or volume names.
     env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
     env.update(settings, TRUST_PROXY_IP="yes", COMPOSE_PROJECT_NAME=project)
-    compose = ["docker","compose","--env-file","/dev/null","-p",project,"-f","docker-compose.yml","-f","docker-compose.prod.yml"]
+    compose = compose_command(project, settings)
     record_path = directory/"release.json"
     action = sys.argv[1]
     with (directory/"ops.lock").open("a") as lock:

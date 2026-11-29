@@ -39,7 +39,6 @@ services:
       interval: 10s
       timeout: 6s
       retries: 9
-    networks: [private, front, proxy]
   storage-init:
     cpus: ${STORAGE_CPUS:?}
     mem_limit: ${STORAGE_MEMORY:?}
@@ -51,12 +50,7 @@ services:
     image: ${OPERATOR_IMAGE:?}
     pull_policy: never
     environment:
-      MIGRATION_DATABASE_URL: postgresql://cash_migrator:***@postgres:5432/cash
+      MIGRATION_DATABASE_URL: postgresql://cash_migrator:${MIGRATOR_PASSWORD:?}@postgres:5432/cash
     networks: [private]
-networks:
-  private: { internal: true }
-  front: {}
-  proxy:
-    external: true
 volumes:
   signatures: {}

@@ -10,6 +10,26 @@ import ops
 
 
 class UpgradeTest(unittest.TestCase):
+    def test_proxy_overlay_is_opt_in_and_production_only(self):
+        for project in ("cash", "cash-drill-test", "cash-restore-test"):
+            self.assertNotIn("docker-compose.proxy.yml", ops.compose_command(project, {}))
+            self.assertNotIn("docker-compose.proxy.yml", ops.compose_command(project, {"PROXY_NETWORK": ""}))
+        self.assertEqual(ops.compose_command("cash", {"PROXY_NETWORK": "proxy"})[-2:],
+                         ["-f", "docker-compose.proxy.yml"])
+        for project in ("cash-drill-test", "cash-restore-test"):
+            with self.assertRaises(SystemExit):
+                ops.compose_command(project, {"PROXY_NETWORK": "proxy"})
+
+    def test_compose_database_passwords_remain_required_variables(self):
+        root = Path(__file__).resolve().parents[2]
+        for filename, roles in (
+            ("docker-compose.yml", ("CONTROL", "TENANT", "PUBLIC")),
+            ("docker-compose.prod.yml", ("MIGRATOR",)),
+        ):
+            content = (root / filename).read_text()
+            for role in roles:
+                self.assertIn("postgresql://cash_" + role.lower() + ":${" + role + "_PASSWORD:?}@postgres:5432/cash", content)
+
     @patch.object(ops.subprocess, "run")
     def test_compose_and_docker_share_selected_environment(self, invoke):
         with patch.object(ops, "env", {"PATH": "/usr/bin"}, create=True), \
