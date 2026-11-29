@@ -31,3 +31,9 @@ Ganti `cash` dengan `landing` atau `wedding`. Build terpisah bersifat opsional; 
 5. Untuk Cash, gunakan state operator dan `release.json` existing. Jika histori schema berbeda, ikuti prosedur perbaikan maju atau restore terisolasi dan rekonsiliasi sesuai runbook Cash. Pertahankan ingress masing-masing saat mengembalikan image.
 
 Perubahan production memerlukan persetujuan pemilik. Jangan memakai fresh deploy sebagai pemulihan state yang hilang. Pertahankan volume dan image terdahulu selama periode rollback. [Konfigurasi Compose](../compose/README.md) · [Runbook Wedding](../../apps/wedding/docs/vps-deployment.md) · [Runbook Cash](../../apps/cash/docs/operations.md)
+
+## Perintah operator bersama
+
+- `make admin PRODUCT=wedding` atau `make admin PRODUCT=cash`: bootstrap melalui prompt tersembunyi dan kebijakan password masing-masing produk, menggunakan image rilis aktif dan pemeriksaan schema. Landing tidak memiliki akun admin. Wedding tetap membuat admin pada deploy awal; Cash menggunakan target admin sesudah deploy sehat. Tidak ada reset password otomatis.
+- `make logs PRODUCT=<produk>`: tampilkan 100 baris terakhir per service tanpa follow. Perlakukan output sebagai data operasional privat.
+- `make images PRODUCT=<produk>`: inventaris tag dan ID image lokal milik produk, termasuk tag lama untuk rollback. Nama image existing tidak diubah agar rollback tetap tersedia.
