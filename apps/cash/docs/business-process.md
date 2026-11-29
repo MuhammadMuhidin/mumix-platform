@@ -41,7 +41,7 @@ Approval bertingkat, iuran sampah khusus, timeline, pengaduan, Telegram/WAHA, ak
 ## Keputusan terbuka untuk pemilik
 Usulan yang dipakai sementara: satu kas per akun, pemesanan WA/aktivasi manual, expired read-only privat dan portal off, defisit diperbolehkan, full settlement per tagihan, publikasi nama opt-in, PDF + CSV. Konfirmasi sebelum production: paket/harga/durasi, kebijakan retensi/penghapusan/ekspor akun suspended, batas storage, kebijakan publikasi data pribadi, RPO/RTO, domain/DNS dan MFA admin (target production). Jangan mengarang nilai komersial atau melakukan pemrosesan data asli sebelum keputusan terkait disetujui.
 
-### Persetujuan untuk peluncuran Phase 5
+### Persetujuan untuk rilis produksi
 
 | Keputusan | Pemilik keputusan | Bukti yang masih dibutuhkan |
 |---|---|---|

@@ -1,6 +1,6 @@
 # AGENTS.md — Mumix Cash
 
-Instruksi berlaku untuk seluruh repository. Bahasa UI dan dokumentasi: Indonesia; identifier kode: Inggris. MUST/WAJIB adalah syarat, bukan saran. Jangan mengklaim fitur atau pengujian selesai tanpa bukti.
+Instruksi berlaku untuk `apps/cash`. Bahasa UI dan dokumentasi: Indonesia; identifier kode: Inggris. MUST/WAJIB adalah syarat, bukan saran. Jangan mengklaim fitur atau pengujian selesai tanpa bukti.
 
 ## Misi dan batas
 Mumix Cash adalah SaaS B2C pencatatan kas kolektif untuk bendahara berbagai organisasi/bisnis, bukan bank, dompet digital, payment gateway, POS atau akuntansi penuh. Admin MUMIX mengelola akun dan langganan, CUSTOMER (bendahara) mengelola kasnya. Pengunjung bukan role akun. Tidak ada reseller, registrasi mandiri, atau persetujuan bertingkat. Satu CUSTOMER = satu kas pada baseline. Jangan memodifikasi repository lain atau mengimpor data asli Kas Amarta.
@@ -10,7 +10,7 @@ Mumix Cash adalah SaaS B2C pencatatan kas kolektif untuk bendahara berbagai orga
 - [Arsitektur](docs/architecture.md) — boundary, stack, routing, operasi.
 - [Keamanan](docs/security.md) — threat model, guard, privacy, release gate.
 - [Desain data](docs/database-design.md) — invariant dan constraint.
-- [Referensi migrasi](docs/migration-reference.md) — seleksi kode lama, bukan fork.
+- [Atribusi dan batas penggunaan referensi](docs/migration-reference.md) — provenance dan lisensi.
 - [UI/UX](docs/ui-ux.md) — pengalaman publik/admin/pelanggan.
 - [Testing](docs/testing.md) — bukti pengujian dan CI.
 - [Acceptance criteria](docs/acceptance-criteria.md) — definition of done.
@@ -28,7 +28,7 @@ Dokumen saling melengkapi; keamanan dan invariant finansial tidak boleh dilongga
 - Test failure, skipped test, limit lingkungan dan asumsi harus dilaporkan. Jangan disable gate untuk membuat CI hijau.
 
 ## Cara bekerja
-1. Baca dokumen, cek branch dan keadaan repository. Buat rencana serta matriks acceptance criteria; bila source Kas Amarta tidak tersedia, lanjutkan berdasarkan dokumen tanpa mengklaim telah membaca source.
-2. Implementasi incremental: foundation/security -> ledger -> iuran/pembayaran -> transparansi/laporan -> lifecycle/operasi. Tiap bagian harus memiliki test positif dan negatif.
-3. Jalankan lint, typecheck, unit, integration PostgreSQL nyata (RLS runtime role), E2E, build, security scan, deploy smoke dan restore drill sesuai tahap. Tambahkan instruksi reproduksi. Jangan menganggap docs-only PR sebagai aplikasi siap jalan.
+1. Baca dokumen terkait, kode terkini, tes, dan branch. Tentukan scope serta acceptance criteria yang terdampak.
+2. Implementasikan perubahan yang diminta pada kode dengan tes positif dan negatif; pertahankan invariant domain dan keamanan.
+3. Jalankan lint, typecheck, unit, integration PostgreSQL nyata (RLS runtime role), E2E, build, security scan, deploy smoke dan restore drill sesuai scope perubahan. Tambahkan instruksi reproduksi. Jangan menganggap docs-only PR sebagai aplikasi siap jalan.
 4. Perbarui dokumen bila implementasi berbeda; perubahan keputusan bisnis/security perlu persetujuan pemilik. Buat PR dengan scope, risiko, migration/rollback, bukti test, dan outstanding items. Jangan merge sendiri.

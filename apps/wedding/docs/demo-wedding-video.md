@@ -4,7 +4,7 @@ Satu video lokal untuk Botanical, Nocturne, Velvet Rose, Puspa Jawa, Ivory Studi
 
 Target: 15 detik, 1920×1080, 30 FPS, H.264 MP4, tanpa audio, maksimal 4 MiB. Tanpa wajah, nama, tanggal, logo atau watermark.
 
-## Sumber kandidat
+## Referensi sumber dan atribusi
 
 Empat sumber Pexels, berlisensi penggunaan komersial: https://www.pexels.com/license/ (dicek 24 November 2026). Metadata halaman menyatakan semua sumber berikut 1920×1080 dan berdurasi cukup. Pemeriksaan visual seluruh frame tetap wajib sebelum merge.
 
@@ -15,9 +15,9 @@ Empat sumber Pexels, berlisensi penggunaan komersial: https://www.pexels.com/lic
 | Tangan | Генрих Стурки | https://www.pexels.com/video/close-up-on-hands-of-wedding-couple-10888027/ |
 | Dekorasi | Agung Pandit Wiguna | https://www.pexels.com/video/elegant-table-setting-with-floral-centerpiece-30220214/ |
 
-## Produksi aset (wajib sebelum merge)
+## Memperbarui aset
 
-Jalankan dari root repository dengan curl, FFmpeg dan ffprobe:
+Jalankan dari `apps/wedding` dengan curl, FFmpeg dan ffprobe:
 
 ```sh
 bash scripts/build-demo-wedding-video.sh --download
@@ -27,4 +27,4 @@ Alternatif offline: masukkan empat klip yang sudah diunduh sebagai argumen, urut
 
 Tema baru harus memakai URL bersama melalui migrasi presentasi. Ubah versi URL apabila isi aset berubah.
 
-Status: sumber sudah teridentifikasi, rangkaian filter FFmpeg diuji dengan klip sintetis (bukan aset demo), unduhan/render footage asli dan review visual belum dikonfirmasi.
+Aset lokal `services/web-frontend/public/storefront/demo-wedding.mp4` tersedia pada tree saat ini. Keberadaan file bukan bukti provenance, pemeriksaan frame atau kelulusan gate; verifikasi sebelum mengganti atau mengaktifkan aset.

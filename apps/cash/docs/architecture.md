@@ -5,11 +5,11 @@ Modular monolith, Next.js App Router + TypeScript strict, PostgreSQL + Prisma, p
 
 ## Boundary
 - app: route/page/controller tipis, server-only authorization, DTO.
-- modules: auth, customer-admin, tenant, subscription, member, category, ledger, contribution, billing, payment, payment-proof, transparency, report, audit.
+- modules: `auth`, `customer-admin`, `tenant`, `subscription`, `finance` (member, billing, ledger, payment, proof, receipt, reconciliation), `transparency`, `report`, dan `audit`.
 - shared: validation, money/date, error, db transaction context, storage abstraction, observability. Hindari shared dumping ground.
 - Dependency: UI/controller -> application service -> domain rules/repository ports -> infrastructure. Jangan saling menulis tabel domain lewat controller; payment orchestrates ledger dalam satu transaction context. Domain calculation murni diuji terpisah. Jangan expose Prisma models langsung ke browser.
 
-Target struktur: src/app, src/modules, src/shared, prisma/migrations, tests/{unit,integration,e2e}, infra, docs, .github/workflows, Dockerfile, docker-compose.yml, Makefile, .env.example. Tidak perlu membuat folder kosong sebagai klaim implementasi.
+Struktur produk: `src/app`, `src/modules`, `src/shared`, `prisma/migrations`, `tests/`, `infra/`, `docs/`, `Dockerfile`, `docker-compose.yml` dan `Makefile`. Orkestrasi CI platform berada di `../../.github/workflows/platform-ci.yml`.
 
 ## Routing dan namespace
 | Route | Boundary |
@@ -35,7 +35,7 @@ Tenant data ID immutable. Query, object paths, background work, cache keys dan e
 - Reverse proxy TLS; hanya app/proxy yang diekspos. Postgres, MinIO admin/API pada network privat; signed upload/download melalui aplikasi atau endpoint terbatas yang tervalidasi. Non-root app, read-only FS bila memungkinkan, health check tanpa data/secret.
 - Pisahkan DB migrator dan runtime roles, env/secrets dev/staging/prod, database/storage per environment, persistent named volumes terisolasi dengan project name jelas. Tidak ada host-wide prune/reset. Gunakan resource limits yang cocok VPS, bukan angka hardcoded.
 - CI PR: install frozen lockfile, lint/typecheck, unit/integration/E2E, build, security scan. Least privilege workflows; pin actions, jangan expose secret pada PR fork. Deploy eksplisit setelah review, concurrency lock, image immutable tag/digest, migration terkontrol, health check dan rollback yang mempertimbangkan kompatibilitas schema.
-- Sediakan make dev/test/build/deploy/update/backup/restore atau ekuivalen, idempotent dan terdokumentasi. Bootstrap/admin reset command harus aman. Backup DB dan objek privat terenkripsi, off-host, restore drill pada environment terpisah. RPO/RTO disetujui sebelum launch; jangan klaim backup valid hanya dari exit code.
+- Makefile produk menyediakan dev/test/build/deploy/update/backup/restore; operasi produksi mengikuti runbook. Bootstrap/admin reset command harus aman. Backup DB dan objek privat terenkripsi, off-host, restore drill pada environment terpisah. RPO/RTO disetujui sebelum launch; jangan klaim backup valid hanya dari exit code.
 - Structured logs request ID, latensi, error rate, storage/database health, tanpa PII/secret. Audit domain berbeda dari log operasional. Alert untuk error, disk, failed login, backup failure. Jangan tambah worker/Redis sampai beban atau kebutuhan reliabilitas membuktikan perlu; job sederhana dapat memakai PostgreSQL dengan lock/idempotency.
 
 ## Perubahan arsitektur

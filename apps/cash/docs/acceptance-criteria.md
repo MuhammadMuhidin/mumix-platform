@@ -1,6 +1,6 @@
-# Acceptance criteria — baseline implementation
+# Acceptance criteria — release gate
 
-Foundation docs PR is not the implementation. Use this checklist as release gate, each ID linked to actual tests/PR evidence. All MUST pass or explicitly remain blocked; security/financial critical gaps cannot be waived as production-ready.
+Use this checklist as release gate, each ID linked to actual tests/PR evidence. All MUST pass or explicitly remain blocked; security/financial critical gaps cannot be waived as production-ready.
 
 | ID | Verifiable requirement |
 |---|---|
@@ -25,13 +25,8 @@ Foundation docs PR is not the implementation. Use this checklist as release gate
 | AC-19 | No actual Amarta data/assets/secrets copied; migration-reference mapping and attribution/license review recorded |
 | AC-20 | README updated with actual commands and known limits, no claims of unrun tests, independent review before launch |
 
-## Phased delivery
-1. Foundation + security/migration (AC-01–04, 13, 15 foundations).
-2. Ledger/member/iuran (AC-05–07, 12).
-3. Payment/proof/reversal (AC-07–09).
-4. Transparency/reports/UI (AC-10–11, 14).
-5. Operational/commercial readiness (all applicable AC, 16–20).
-Do not mark partial phase as complete product. PR summary includes IDs, changed files, migration/rollback, verification results, blockers and decisions. No merge/deploy without explicit approval.
+## Verification evidence
+PR summary includes applicable IDs, changed files, migration/rollback, actual verification results, blockers and decisions. No merge/deploy without explicit approval.
 
 ## Definition of done
-Code + migrations + tests + documentation reviewed; no placeholders on critical paths; all acceptance IDs backed by reproducible evidence, no unresolved critical security or integrity defects; owner review and operational recovery proven. Foundation is a durable design contract, not a certification.
+Code + migrations + tests + documentation reviewed; no placeholders on critical paths; all acceptance IDs backed by reproducible evidence, no unresolved critical security or integrity defects; owner review and operational recovery proven. This is a release contract, not a certification or a claim of passing tests.

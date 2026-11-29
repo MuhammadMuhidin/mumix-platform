@@ -1,12 +1,12 @@
 # MUMIX CASH
 
-**Status produksi — NO-GO pada audit independen 28 November 2026.** Matriks AC-01–AC-20, hasil pemindaian image, verifikasi finansial, drill pemulihan dan keputusan yang masih terbuka ada dalam [laporan kesiapan produksi](docs/production-readiness-report.md).
+**Kesiapan produksi:** tidak ada verifikasi baru yang membuktikan seluruh gate pada revisi ini lulus. Audit 28 November 2026 menyatakan NO-GO; lihat [bukti audit pada revisi terdokumentasi](https://github.com/MuhammadMuhidin/mumix-platform/blob/9d1aaa603ebd12165e6b038c41374710428f7012/apps/cash/docs/production-readiness-report.md). Hasil historis tidak otomatis berlaku untuk kode sekarang. Verifikasi ulang AC-01–AC-20, scan image, pemulihan dan persetujuan pemilik sebelum menyatakan siap produksi.
 
-Aplikasi kas bersama untuk bendahara. Dashboard pelanggan mencakup saldo kas, ledger, anggota, kategori, jenis iuran, riwayat tarif, tagihan, tunggakan dan aktivitas. Portal `/member/[slug]` menampilkan data kas yang dipilih bendahara. Laporan privat dan publik mendukung pemilihan periode serta unduhan PDF dan CSV. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md). Hasil verifikasi dan batas rilis tercantum dalam [laporan Phase 1](docs/phase-1-report.md), [laporan Phase 2](docs/phase-2-report.md), [laporan Phase 3](docs/phase-3-report.md), dan [laporan Phase 4](docs/phase-4-report.md).
+Aplikasi kas bersama untuk bendahara. Dashboard pelanggan mencakup saldo kas, ledger, anggota, kategori, jenis iuran, riwayat tarif, tagihan, tunggakan dan aktivitas. Portal `/member/[slug]` menampilkan data kas yang dipilih bendahara. Laporan privat dan publik mendukung pemilihan periode serta unduhan PDF dan CSV. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md).
 
 ## Menjalankan dari checkout baru
 
-Gunakan Linux atau macOS, Node.js 24, npm, Make, Docker dan Docker Compose v2. Jalankan dari root repository.
+Gunakan Linux atau macOS, Node.js 24, npm, Make, Docker dan Docker Compose v2. Jalankan dari `apps/cash` (root produk), bukan root monorepo.
 
 ```sh
 npm ci
@@ -76,7 +76,7 @@ Generator development menghasilkan password hex yang aman di URL. Untuk secret e
 
 ## Operasi satu VPS
 
-Target domain adalah `cash.mumix.biz.id`. Siapkan secret, batas CPU/memori, backup SFTP/GPG dan vhost sesuai [runbook deployment dan pemulihan](docs/operations.md). Status gate dan temuan terbuka tercantum dalam [verifikasi Phase 5](docs/phase-5-report.md) dan [laporan pemindaian](docs/phase-5-security.md).
+Target domain adalah `cash.mumix.biz.id`. Siapkan secret, batas CPU/memori, backup SFTP/GPG dan vhost sesuai [runbook deployment dan pemulihan](docs/operations.md). Periksa hasil gate pada revisi rilis dan [acceptance criteria](docs/acceptance-criteria.md).
 
 | Perintah | Hasil |
 |---|---|
@@ -114,7 +114,7 @@ npm run build
 sh infra/local.sh test npm run test:e2e
 ```
 
-`npm run start` melayani bundle standalone sesudah build (gunakan `sh infra/local.sh runtime npm run start` untuk konfigurasi lokal). `GET /api/health/live` memeriksa proses. `GET /api/health/ready` mengembalikan 200/503 dari pemeriksaan role database runtime, schema reporting, MinIO dan ClamAV. Pipeline PR menjalankan gate otomatis dan pemindaian image. Playwright menulis tangkapan layar ke `test-results/phase-4-*/`.
+`npm run start` melayani bundle standalone sesudah build (gunakan `sh infra/local.sh runtime npm run start` untuk konfigurasi lokal). `GET /api/health/live` memeriksa proses. `GET /api/health/ready` mengembalikan 200/503 dari pemeriksaan role database runtime, schema reporting, MinIO dan ClamAV. Pipeline PR menjalankan gate otomatis dan pemindaian image. Playwright menyimpan artefak pengujian sesuai konfigurasi dan skenario di `tests/e2e`.
 
 ## Struktur dan perubahan data
 
@@ -124,4 +124,4 @@ sh infra/local.sh test npm run test:e2e
 
 ## Spesifikasi
 
-[Proses bisnis](docs/business-process.md) · [Arsitektur](docs/architecture.md) · [Keamanan](docs/security.md) · [Desain data](docs/database-design.md) · [Referensi migrasi](docs/migration-reference.md) · [UI/UX](docs/ui-ux.md) · [Testing](docs/testing.md) · [Acceptance criteria](docs/acceptance-criteria.md)
+[Proses bisnis](docs/business-process.md) · [Arsitektur](docs/architecture.md) · [Keamanan](docs/security.md) · [Desain data](docs/database-design.md) · [Atribusi dan batas penggunaan referensi](docs/migration-reference.md) · [UI/UX](docs/ui-ux.md) · [Testing](docs/testing.md) · [Acceptance criteria](docs/acceptance-criteria.md)

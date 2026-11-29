@@ -1,6 +1,6 @@
 # Testing dan verification
 
-Tidak ada test executable pada foundation docs-only. Implementasi wajib menyediakan perintah reproducible dan CI yang benar-benar menjalankan test. Test fixture sintetis, DB PostgreSQL nyata dan storage/test scanner yang representatif; mock hanya untuk unit atau external adapter yang jelas.
+Dari `apps/cash`, jalankan `npm ci` dan `make test`. Makefile menjalankan migration fixture, tes operator Python, lint, typecheck, unit, integration, security, build dan Playwright E2E. Fixture harus sintetis dengan PostgreSQL nyata, storage dan scanner yang representatif. Mock hanya untuk unit atau external adapter yang jelas. Hasil eksekusi dibuktikan per revisi; daftar gate berikut adalah persyaratan, bukan status kelulusan.
 
 | Gate | Cakupan |
 |---|---|
