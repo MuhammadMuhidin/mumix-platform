@@ -2,7 +2,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 
-mode=${1:?Pilih deploy, update atau update-pinned}
+mode=${1:?Pilih config, deploy, update atau update-pinned}
 require_schema_match=${REQUIRE_SCHEMA_MATCH:-0}
 case "$require_schema_match:$mode" in
   0:*|1:update|1:update-pinned) ;;
@@ -14,7 +14,7 @@ flock -n 9 || { echo 'Deployment lain sedang berjalan.' >&2; exit 1; }
 # Only generate credentials when no Wedding state exists on this Docker daemon.
 # Fail closed if Docker cannot be queried, including when the daemon is unavailable.
 secret_mode=--validate-only
-if [[ $mode == deploy ]]; then
+if [[ $mode == deploy || $mode == config ]]; then
   volumes=$(docker volume ls --format '{{.Name}}')
   containers=$(docker ps -aq --filter label=com.docker.compose.project=wedding)
   legacy_containers=$(docker ps -aq --filter label=com.docker.compose.project=mumix-wedding)
@@ -38,8 +38,15 @@ if [[ $mode == update || $mode == update-pinned ]]; then
     git pull --ff-only
   fi
   mode=update
-elif [[ $mode == deploy ]]; then
+elif [[ $mode == config || $mode == deploy ]]; then
   python3 infra/deploy/prepare-secrets.py "$secret_mode"
+  if [[ $mode == config ]]; then
+    docker compose --profile provision config --quiet
+    daemon_cpus=$(docker info --format '{{.NCPU}}')
+    docker compose --profile provision config --format json | python3 infra/deploy/check-cpu-limits.py "$daemon_cpus"
+    echo "Konfigurasi Wedding valid; periksa ADMIN_WA sebelum membuka layanan publik."
+    exit 0
+  fi
   if [[ -z ${ADMIN_EMAIL:-} ]]; then
     read -r -p 'Email Admin: ' ADMIN_EMAIL
   fi
@@ -185,3 +192,6 @@ if [[ $require_schema_match == 1 ]]; then
 else
   docker compose up -d --wait --no-build
 fi
+
+source ../../infra/deploy/runtime.sh
+verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend

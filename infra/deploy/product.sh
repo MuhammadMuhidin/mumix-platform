@@ -77,7 +77,7 @@ fi
 
 case "$product:$action" in
   landing:*) exec bash "$root/infra/deploy/landing.sh" "$action" ;;
-  wedding:deploy) exec bash infra/deploy/vps.sh deploy ;;
+  wedding:config|wedding:deploy) exec bash infra/deploy/vps.sh "$action" ;;
   wedding:update) exec bash infra/deploy/vps.sh update-pinned ;;
   wedding:*) exec bash "$root/infra/deploy/wedding.sh" "$action" ;;
   cash:build) exec bash infra/build.sh ;;

@@ -26,7 +26,7 @@ make status PRODUCT=wedding
 make verify PRODUCT=cash
 ```
 
-Target tersedia: `config`, `status`, `verify`, `build`, `deploy`, `update`, `restart`, `rollback`. Gunakan satu produk eksplisit. `deploy` dan `update` membutuhkan persetujuan serta konfigurasi operator; lihat [runbook platform](infra/deploy/README.md), [Compose](infra/compose/README.md), dan [standar image](infra/docker/README.md).
+Target tersedia: `config`, `status`, `verify`, `build`, `deploy`, `update`, `restart`, `rollback`. Gunakan satu produk eksplisit. `config` menginisialisasi konfigurasi privat pada instalasi kosong; `deploy` dan `update` melakukan build bila diperlukan dan verifikasi internal, serta membutuhkan persetujuan dan konfigurasi operator; lihat [runbook platform](infra/deploy/README.md), [Compose](infra/compose/README.md), dan [standar image](infra/docker/README.md).
 
 ## Pengembangan dan verifikasi
 

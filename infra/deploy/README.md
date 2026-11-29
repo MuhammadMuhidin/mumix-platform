@@ -1,15 +1,26 @@
 # Operasi produk dari root monorepo
 
-Jalankan `make <operasi> PRODUCT=<landing|wedding|cash>` dari root checkout rilis yang direview. CLI menargetkan satu produk per perintah. `config` memvalidasi konfigurasi, `status` menampilkan service, `verify` memeriksa layanan existing (tambahkan `VERIFY_PUBLIC=1` untuk HTTP 200 pada health dan root domain publik), dan `build` membentuk image dari context produk. `deploy` memakai prosedur instalasi tiap produk, termasuk guard dan kebutuhan bootstrap existing.
+Jalankan `make <operasi> PRODUCT=<landing|wedding|cash>` dari root checkout rilis yang direview. CLI menargetkan satu produk per perintah. `config` menginisialisasi konfigurasi privat bila instalasi kosong dan memvalidasi konfigurasi, `status` menampilkan service, `verify` memeriksa layanan existing (tambahkan `VERIFY_PUBLIC=1` untuk HTTP 200 pada health dan root domain publik), dan `build` membentuk image dari context produk. `deploy` dan `update` menjalankan validasi, build bila diperlukan, rollout, dan verifikasi internal; `restart` dan `rollback` memverifikasi layanan setelah operasi. Untuk pemeriksaan HTTPS publik, jalankan `make verify PRODUCT=<produk> VERIFY_PUBLIC=1` secara terpisah.
 
 | Operasi | Landing | Wedding | Cash |
 | --- | --- | --- | --- |
 | `build` | Compose `build frontend`. | Build image runtime, provisioning dan migrasi melalui skrip build Wedding. | `infra/build.sh` membentuk pasangan image sesuai SHA checkout. |
-| `update` | Build dan rollout frontend dari checkout saat ini. | Deploy ulang dari checkout saat ini dengan lock, migrasi, guard snapshot, dan health yang sama dengan update existing. | Pakai image yang sudah dibangun dan operasi `infra/ops.py` dengan state existing. |
+| `update` | Build dan rollout frontend dari checkout saat ini. | Deploy ulang dari checkout saat ini dengan lock, migrasi, guard snapshot, dan health yang sama dengan update existing. | Build pasangan image jika belum tersedia lalu operasi `infra/ops.py` dengan state existing. |
 | `restart` | Hanya container frontend existing, dengan cek health. | Hanya core, backend, worker, dan frontend existing setelah guard volume/proyek. | Hanya frontend existing yang cocok dengan image rilis sehat, memakai lock operator dan cek readiness. |
 | `rollback` | Berikan `ROLLBACK_IMAGE` berupa tag yang dicetak saat deploy/update. Tag memuat ID image yang harus cocok dengan image lokal. | Berikan `ROLLBACK_REVISION` berupa SHA penuh monorepo dengan image Wedding yang masih tersimpan dan riwayat migrasi identik. | Gunakan pasangan rilis sehat terdahulu yang dipilih guard operator. Histori migrasi dan image ID diperiksa. |
 
 `update` dari root memakai checkout yang sudah dipilih operator. Untuk menghindari restart pada perubahan produk lain, berikan `DEPLOYED_REVISION=<SHA rilis aktif>` yang tercatat. Jika tree produk identik, perintah keluar sebelum operasi Docker. Jalankan operasi dari checkout terpisah bila beberapa operator perlu bekerja bersamaan. Landing dan Wedding mengunci operasi root per produk. Cash memakai `ops.lock` dan state yang sama seperti sebelumnya. Gunakan satu entry point operasi per project selama perubahan berlangsung.
+
+## Instalasi dan pemeliharaan
+
+```sh
+make config PRODUCT=cash
+make deploy PRODUCT=cash
+make status PRODUCT=cash
+make verify PRODUCT=cash VERIFY_PUBLIC=1
+```
+
+Ganti `cash` dengan `landing` atau `wedding`. Build terpisah bersifat opsional; Landing memakai cache Compose, Wedding tag tree, Cash pasangan image sesuai SHA. Untuk Cash dengan artefak image terverifikasi, gunakan `CASH_BUILD=0` agar rollout tidak build di VPS. Cash tetap membutuhkan anggaran CPU/memori dan konfigurasi operator di `/var/lib/mumix-cash/cash/stack.env`; config pertama membuat file privat dan berhenti sampai nilai wajib diisi. Wedding membuat secret hanya pada instalasi kosong; periksa ADMIN_WA. Config tidak menjalankan container. Bootstrap admin Cash tetap mengikuti runbook. Update dari root memakai revisi yang sudah dipilih operator.
 
 ## Sebelum rollout dan rollback
 

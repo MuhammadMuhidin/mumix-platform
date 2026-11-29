@@ -30,7 +30,7 @@ if Path(sys.argv[0]).name == "curl":
 elif args[0] == "info":
     print("8")
 elif args[:2] == ["volume", "ls"] and "--format" in args:
-    print("wedding_postgres-data")
+    print("\n".join(config.get("volumes", ["wedding_postgres-data"])))
 elif args[:2] == ["ps", "-aq"]:
     pass
 elif args[0] == "compose":
@@ -82,6 +82,10 @@ elif args[0] == "inspect":
         print("/" + args[-1] + " running " + state)
     elif "Health" in args[-2]:
         print("healthy")
+elif args[0] == "build":
+    sys.exit(config.get("build_exit", 0))
+elif args[:2] == ["image", "inspect"] and "--format" not in args:
+    sys.exit(1 if config.get("missing_image") else 0)
 elif args[:2] == ["image", "inspect"] and "--format" in args:
     image = config["target_image"]
     print(image + " " + args[-1].split(":")[-1] if "org.opencontainers.image.revision" in args[-2] else image)
@@ -315,6 +319,67 @@ class OperationsTests(unittest.TestCase):
         self.assertTrue(all("--no-deps" in args for args in starts))
         self.assertFalse(any(args[0] in ("run", "build") for _, args in self.calls()))
         self.assertEqual(env_file.read_bytes(), original_env)
+
+
+    def test_wedding_config_initializes_secrets_without_rollout(self):
+        root = self.release_checkout("wedding")
+        self.config["volumes"] = []
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("config", "wedding", root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        env = root / "apps/wedding/.env"
+        original = env.read_bytes()
+        self.assertRegex(original, rb"AUTH_DB_PASSWORD=[a-f0-9]{64}")
+        self.assertEqual(env.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.run_make("config", "wedding", root).returncode, 0)
+        self.assertEqual(env.read_bytes(), original)
+        self.assertFalse(any(set(("up", "run", "stop", "start", "build")) & set(args)
+                             for _, args in self.calls()))
+
+    def test_cash_config_initializes_once_and_requires_operator_budget(self):
+        options = {"CASH_STATE_ROOT": str(self.fixture)}
+        result = self.run_make("config", "cash", **options)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("anggaran CPU", result.stderr)
+        config = self.fixture / "cash/stack.env"
+        original = config.read_bytes()
+        self.assertEqual(config.stat().st_mode & 0o777, 0o600)
+        self.assertNotEqual(self.run_make("config", "cash", **options).returncode, 0)
+        self.assertEqual(config.read_bytes(), original)
+        settings = original.decode()
+        for service in ("APP", "DB", "STORAGE", "SCANNER"):
+            settings = settings.replace(f"{service}_CPUS=\n", f"{service}_CPUS=1\n")
+            settings = settings.replace(f"{service}_MEMORY=\n", f"{service}_MEMORY=256m\n")
+        config.write_text(settings)
+        self.assertEqual(self.run_make("config", "cash", **options).returncode, 0)
+        self.assertFalse(any(set(("up", "run", "stop", "start", "build")) & set(args)
+                             for _, args in self.calls()))
+
+    def test_cash_config_refuses_missing_credentials_with_existing_volume(self):
+        self.config["volumes"] = ["cash_postgres"]
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("config", "cash", CASH_STATE_ROOT=str(self.fixture))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Resource Cash existing", result.stderr)
+        self.assertFalse((self.fixture / "cash/stack.env").exists())
+
+    def test_cash_update_stops_on_build_failure_before_rollout(self):
+        root = self.release_checkout("cash")
+        manifest = (ROOT / "apps/cash/infra/migrations.sha256").read_text().splitlines()
+        self.cash_state({"revision": "a" * 40, "image": BEFORE, "schema": manifest})
+        self.config.update(missing_image=True, build_exit=7)
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("update", "cash", root, CASH_STATE_ROOT=str(self.fixture))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(any(args[0] == "build" for _, args in self.calls()))
+        self.assertFalse(any(set(("up", "run", "stop", "start")) & set(args) for _, args in self.calls()))
+
+    def test_landing_restart_checks_final_health(self):
+        self.config["unhealthy"] = "mumix-frontend"
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("restart", "landing")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Layanan belum sehat", result.stderr)
 
 
 if __name__ == "__main__":
