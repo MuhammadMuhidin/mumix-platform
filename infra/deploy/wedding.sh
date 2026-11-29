@@ -23,6 +23,7 @@ case "$action" in
     expected=$(docker inspect --format '{{.Image}}' "$core_id")
     actual=$(docker image inspect --format '{{.Id}}' "wedding-core:$WEDDING_AUTH_IMAGE_TAG")
     [[ $actual == "$expected" ]] || { echo 'Checkout tidak cocok dengan core aktif.' >&2; exit 1; }
+    bash infra/deploy/database-access.sh verify-exact auth
     docker compose run --rm --no-deps --pull never -T -e ADMIN_EMAIL -e ADMIN_PASSWORD core node dist/create-admin.js
     unset ADMIN_PASSWORD
     ;;
