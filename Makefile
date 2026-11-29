@@ -3,7 +3,46 @@ export PRODUCT
 
 .PHONY: help config status verify build deploy update restart rollback admin logs images
 help:
-	@printf '%s\n' 'make <config|status|verify|build|deploy|update|restart|rollback> PRODUCT=<landing|wedding|cash>'
+	@printf '%s\n' \
+		'MUMIX Platform - Panduan operasi' \
+		'' \
+		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash>' \
+		'' \
+		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
+		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
+		'  build     Build image produk. Tidak menjalankan container.' \
+		'  deploy    Instalasi awal: validasi, build, rollout, dan verifikasi internal.' \
+		'  update    Perbarui instalasi existing dari revisi checkout saat ini.' \
+		'  status    Lihat status container produk.' \
+		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
+		'  restart   Restart layanan aplikasi dan periksa kesehatan.' \
+		'  rollback  Kembali ke rilis sebelumnya jika image dan schema kompatibel.' \
+		'  admin     Bootstrap admin Wedding/Cash; bukan reset password.' \
+		'  logs      Lihat 100 baris log terakhir per service.' \
+		'  images    Lihat daftar tag dan ID image lokal produk.' \
+		'' \
+		'Instalasi awal (contoh Wedding):' \
+		'  make config PRODUCT=wedding' \
+		'  make deploy PRODUCT=wedding' \
+		'  make status PRODUCT=wedding' \
+		'  make verify PRODUCT=wedding VERIFY_PUBLIC=1' \
+		'' \
+		'Pemeliharaan (contoh Cash):' \
+		'  git pull --ff-only' \
+		'  make update PRODUCT=cash' \
+		'  make verify PRODUCT=cash VERIFY_PUBLIC=1' \
+		'' \
+		'Catatan:' \
+		'  - Build terpisah opsional; deploy/update membangun image jika diperlukan.' \
+		'  - Cash: isi anggaran CPU/RAM dan konfigurasi operator, lalu ulangi config.' \
+		'  - Cash: jalankan admin setelah deploy sehat; Wedding bootstrap saat deploy.' \
+		'  - Landing tidak memiliki admin atau database.' \
+		'  - VERIFY_PUBLIC=1 memeriksa HTTPS publik; default hanya kesehatan internal.' \
+		'  - Rollback Landing: ROLLBACK_IMAGE=<tag yang disimpan>.' \
+		'  - Rollback Wedding: ROLLBACK_REVISION=<SHA penuh rilis sebelumnya>.' \
+		'  - Rollback Cash: rilis sehat sebelumnya dari state operator.' \
+		'  - CASH_BUILD=0: gunakan image Cash yang sudah tersedia dan diverifikasi.' \
+		'  - Jangan hapus volume atau mengganti secret existing.'
 
 config status verify build deploy update restart rollback admin logs images:
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
