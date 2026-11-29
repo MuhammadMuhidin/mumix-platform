@@ -119,6 +119,25 @@ if CASH_PROJECT="$restored" ARCHIVE="$archive" make restore; then exit 1; fi
 CASH_PROJECT="$restored" dc rm --stop --force
 make update
 verify_amount
+# Exercise local backup and isolated restore without using GPG/SFTP.
+local_restored="$restored-local"
+configure "$local_restored" "$(free_port)"
+python3 - "$CASH_STATE_ROOT/$CASH_PROJECT/stack.env" "$CASH_STATE_ROOT/$local_restored/stack.env" "$CASH_STATE_ROOT/$CASH_PROJECT/backups" <<'PY'
+from pathlib import Path
+import sys
+for name in sys.argv[1:3]:
+    p = Path(name)
+    settings = dict(line.split("=", 1) for line in p.read_text().splitlines())
+    settings.update(BACKUP_MODE="local", BACKUP_RECIPIENT="", BACKUP_REMOTE="",
+                    BACKUP_SSH_CONFIG="", STAGING_DIR="", BACKUP_LOCAL_DIR=sys.argv[3])
+    p.write_text("".join(k+"="+v+"\n" for k,v in settings.items()))
+PY
+make backup
+local_archive=$(python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["mode"]=="local"; print(r["archive"])' "$CASH_STATE_ROOT/$CASH_PROJECT/last-backup.json")
+[[ "$local_archive" == *.tar ]]
+CASH_PROJECT="$local_restored" ARCHIVE="$local_archive" make restore
+CASH_PROJECT="$local_restored" verify_amount
+CASH_PROJECT="$local_restored" dc rm --stop --force
 # Two version-labelled releases exercise application-only rollback and an additive upgrade.
 # Keep artificial revisions/migrations outside the PR and the source checkout.
 checkout=$(git rev-parse --show-toplevel)
