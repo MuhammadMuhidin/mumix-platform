@@ -49,3 +49,5 @@ case "$action" in
     docker compose up -d --wait --no-build --pull never frontend
     ;;
 esac
+
+case "$action" in deploy|update|restart|rollback) verify_existing mumix frontend ;; esac
