@@ -136,7 +136,9 @@ export default async function Home() {
                     <span>{p.days} hari</span>
                     {p.savings > 0 && <span className="plan-saving">Hemat {p.savings}%</span>}
                   </p>
-                  <p className="plan-description">{p.description}</p>
+                  {p.description && (
+                    <p className="plan-description">{p.description}</p>
+                  )}
                   {wa && (
                     <a
                       className={p.bestValue ? "button" : "button secondary"}
