@@ -137,11 +137,6 @@ for (const size of sizes) {
       id: contribution.id,
       period: today.slice(0, 7),
     });
-    const [invoice] = (
-      await (
-        await page.request.get("/api/customer/finance?view=invoices")
-      ).json()
-    ).rows;
     const visitors = await browser.newContext({
       baseURL: process.env.APP_ORIGIN,
       viewport,
@@ -247,8 +242,8 @@ for (const size of sizes) {
       await page
         .getByRole("link", { name: "Transparansi", exact: true })
         .click();
-      await expect(page.getByRole("checkbox")).toHaveCount(9);
-      for (const checkbox of await page.locator('input[type="checkbox"]:not([name="self_service_proofs"]):not([name="show_member_details"])').all())
+      await expect(page.getByRole("checkbox")).toHaveCount(8);
+      for (const checkbox of await page.locator('input[type="checkbox"]:not([name="show_member_details"])').all())
         await checkbox.check();
       await page
         .getByRole("button", { name: "Pratinjau pengunjung", exact: true })
@@ -318,16 +313,16 @@ for (const size of sizes) {
       await visitor.goto("/member/" + slug);
       await capture(visitor, "portal-anggota", name);
 
-      const invitation = await send({ action: "ISSUE_TOKEN", id: invoice.id });
       await visitor
         .getByRole("link", { name: "Kirim bukti pembayaran" })
         .click();
       await capture(visitor, "portal-bukti", "Kirim bukti pembayaran");
       await visitor
-        .getByLabel("Kode unggah", { exact: false })
-        .fill(invitation.proofToken);
+        .getByLabel("Kode anggota", { exact: true })
+        .fill("PRIVAT-UJI");
+      await visitor.getByRole("button", { name: "Cari tagihan" }).click();
       await visitor
-        .getByLabel("Bukti transaksi", { exact: false })
+        .getByLabel("Foto bukti transfer")
         .setInputFiles({
           name: "bukti-uji.png",
           mimeType: "image/png",
@@ -337,9 +332,9 @@ for (const size of sizes) {
             .png()
             .toBuffer(),
         });
-      await visitor.getByRole("button", { name: "Lampirkan bukti" }).click();
+      await visitor.getByRole("button", { name: "Kirim bukti" }).click();
       await expect(visitor.locator("output")).toContainText(
-        "menunggu verifikasi",
+        "Menunggu verifikasi",
       );
 
       await page.getByRole("link", { name: "Verifikasi", exact: true }).click();

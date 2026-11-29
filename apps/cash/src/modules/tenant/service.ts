@@ -20,8 +20,8 @@ export const visibilityInput = z.strictObject({
 });
 type VisibilityField = keyof z.infer<typeof visibilityInput>;
 const visibilityFields = Object.keys(visibilityInput.shape) as VisibilityField[];
-function visibilityVersion(settings: Partial<Record<VisibilityField, boolean | null>> & { status: string }) {
-  return digest(JSON.stringify([settings.status, ...visibilityFields.map((field) => settings[field])]));
+function visibilityVersion(settings: Partial<Record<VisibilityField, boolean | null>> & { status: string; self_service_proofs?: boolean }) {
+  return digest(JSON.stringify([settings.status, settings.self_service_proofs, ...visibilityFields.map((field) => settings[field])]));
 }
 export const portalInput = z.discriminatedUnion("action", [
   z.strictObject({
@@ -122,7 +122,7 @@ export function changePortal(
       return {
         id: profile.id,
         status: profile.status,
-        visibilityVersion: visibilityVersion({ ...profile, ...input.visibility }),
+        visibilityVersion: visibilityVersion({ ...profile, ...input.visibility, self_service_proofs: input.visibility.allow_proofs }),
       };
     }
     const current = await tx.slug.findFirst({

@@ -18,8 +18,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     const visitor = await browser.newPage({ baseURL: process.env.APP_ORIGIN, viewport });
     try {
       expect((await visitor.request.get("/member/" + slug + "/anggota")).status()).toBe(404);
+      expect((await visitor.request.get("/member/" + slug + "/bukti")).status()).toBe(404);
       await page.goto("/dashboard/transparency");
-      for (const flag of ["allow_proofs", "self_service_proofs", "show_member_details"])
+      for (const flag of ["allow_proofs", "show_member_details"])
         await page.locator('input[name="' + flag + '"]').check();
       await page.getByRole("button", { name: "Simpan visibilitas" }).click();
       await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
@@ -52,9 +53,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       expect((await response.body()).subarray(0, 5).toString()).toBe("%PDF-");
       await page.goto("/dashboard/transparency");
       await page.locator('input[name="show_member_details"]').uncheck();
+      await page.locator('input[name="allow_proofs"]').uncheck();
       await page.getByRole("button", { name: "Simpan visibilitas" }).click();
       await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
       expect((await visitor.request.get(href)).status()).toBe(404);
+      expect((await visitor.request.get("/member/" + slug + "/bukti")).status()).toBe(404);
     } finally {
       await visitor.close();
     }

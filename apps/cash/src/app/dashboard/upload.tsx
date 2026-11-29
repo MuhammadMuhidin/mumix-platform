@@ -32,7 +32,6 @@ export async function compressProof(file: File): Promise<File> {
 export function Upload(props: { entryId: string }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const [sent, setSent] = useState(false);
   const [reauth, setReauth] = useState(false);
   const [filename, setFilename] = useState("");
   const router = useRouter();
@@ -87,7 +86,7 @@ export function Upload(props: { entryId: string }) {
           />
         </span>
       </label>
-      {<label><input type="checkbox" name="replacePending" /> Ganti percobaan lampiran yang belum selesai (lampiran yang sudah tersimpan tidak dapat diganti).</label>}
+      <label><input type="checkbox" name="replacePending" /> Ganti percobaan lampiran yang belum selesai (lampiran yang sudah tersimpan tidak dapat diganti).</label>
       <button disabled={busy}>
         {busy ? "Memeriksa bukti…" : "Lampirkan bukti"}
       </button>
