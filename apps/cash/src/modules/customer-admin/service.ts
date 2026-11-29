@@ -78,12 +78,13 @@ export function adminOverview(
       }[]
     >`SELECT a.id,a.email,a.status::text,effective_subscription(t.id) AS entitlement,s.ends_at AS "endsAt" FROM accounts a JOIN tenants t ON t.owner_id=a.id LEFT JOIN subscriptions s ON s.tenant_id=t.id ORDER BY a.email LIMIT 50 OFFSET ${offset}`;
     const plans = await tx.plan.findMany({
-      orderBy: { name: "asc" },
+      orderBy: [{ price: "asc" }, { days: "asc" }, { name: "asc" }, { id: "asc" }],
       skip: (planPage - 1) * 50,
       take: 50,
       select: {
         id: true,
         name: true,
+        description: true,
         days: true,
         price: true,
         available: true,

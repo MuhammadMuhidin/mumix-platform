@@ -3,6 +3,7 @@ import { publicPlans } from "@/modules/transparency/service";
 import { formatMoney } from "@/modules/finance/input";
 import { config } from "@/shared/config";
 import { sessionDashboard } from "@/shared/page-auth";
+import { presentPlans } from "./plan-presentation";
 
 const features = [
   [
@@ -47,6 +48,7 @@ const faq = [
 
 export default async function Home() {
   const [plans, dashboard] = await Promise.all([publicPlans(), sessionDashboard()]);
+  const cards = presentPlans(plans);
   const accountHref = dashboard ?? "/login";
   const wa = config().WHATSAPP_NUMBER;
   return (
@@ -117,25 +119,41 @@ export default async function Home() {
       <section className="landing-section" id="paket">
         <p className="eyebrow">Langganan</p>
         <h2>Paket langganan</h2>
-        {plans.length ? (
-          <div className="grid">
-            {plans.map((p) => (
-              <article className="plan-card" key={p.name}>
-                <h3>{p.name}</h3>
-                <p>
-                  <strong>{formatMoney(p.price)}</strong> / {p.days} hari
-                </p>
-                {wa && (
-                  <a
-                    className="button"
-                    href={`https://wa.me/${wa}?text=${encodeURIComponent("Halo, saya ingin memesan paket " + p.name + " untuk MUMIX CASH.")}`}
-                  >
-                    Pesan melalui WhatsApp
-                  </a>
-                )}
-              </article>
-            ))}
-          </div>
+        {cards.length ? (
+          <>
+            <div className="pricing-grid">
+              {cards.map((p) => (
+                <article
+                  className={p.bestValue ? "plan-card plan-card-best" : "plan-card"}
+                  key={p.name}
+                >
+                  <div className="plan-heading">
+                    <h3>{p.name}</h3>
+                    {p.bestValue && <span className="plan-best">Paling hemat</span>}
+                  </div>
+                  <p className="plan-price"><strong>{formatMoney(p.price)}</strong></p>
+                  <p className="plan-duration">
+                    <span>{p.days} hari</span>
+                    {p.savings > 0 && <span className="plan-saving">Hemat {p.savings}%</span>}
+                  </p>
+                  <p className="plan-description">{p.description}</p>
+                  {wa && (
+                    <a
+                      className={p.bestValue ? "button" : "button secondary"}
+                      href={`https://wa.me/${wa}?text=${encodeURIComponent("Halo, saya ingin memesan paket " + p.name + " untuk MUMIX CASH.")}`}
+                    >
+                      Pesan melalui WhatsApp
+                    </a>
+                  )}
+                </article>
+              ))}
+            </div>
+            {cards.some((p) => p.savings > 0) && (
+              <p className="pricing-note">
+                Hemat dibanding harga paket bulanan untuk 3, 6, atau 12 bulan.
+              </p>
+            )}
+          </>
         ) : (
           <p className="empty">Belum ada paket yang tersedia.</p>
         )}

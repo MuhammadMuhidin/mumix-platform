@@ -6,6 +6,7 @@ import { conflict, missing } from "@/shared/errors";
 export const planInput = z.strictObject({
   id: z.uuid().optional(),
   name: z.string().trim().min(1).max(100),
+  description: z.string().trim().max(200).optional(),
   days: z.number().int().min(1).max(3660),
   price: z.string().regex(/^(0|[1-9][0-9]{0,17})$/),
   available: z.boolean(),

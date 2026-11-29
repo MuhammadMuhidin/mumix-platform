@@ -82,6 +82,7 @@ model Tenant {
 model Plan {
   id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name          String         @unique
+  description   String         @default("")
   days          Int
   price         BigInt
   available     Boolean        @default(true)

@@ -6,8 +6,8 @@ import {
   changeSubscription,
   savePlan,
 } from "../../src/modules/subscription/service";
-import { publicPortal } from "../../src/modules/transparency/service";
-import { changeAccount } from "../../src/modules/customer-admin/service";
+import { publicPortal, publicPlans } from "../../src/modules/transparency/service";
+import { changeAccount, adminOverview } from "../../src/modules/customer-admin/service";
 import { login, redeem } from "../../src/modules/auth/service";
 import { opaque } from "../../src/modules/auth/secrets";
 test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemulihan", async () => {
@@ -197,4 +197,26 @@ test("slug global bersaing, tombstone draft, publikasi terkunci dan arsip", asyn
     changePortal(loser.token, { ...save, slug: fresh }, uid()),
     { code: "P2002" },
   );
+});
+
+test("deskripsi paket publik dapat diubah admin, bukan pelanggan; paket arsip tidak tampil", async () => {
+  const f = await foundation();
+  const customer = await f.customer();
+  const plan = { name: "Deskripsi " + label(), days: 30, price: "0", available: true, description: "Cocok untuk komunitas." };
+  const created = await savePlan(f.admin, plan, uid());
+  try {
+    assert.equal((await publicPlans()).find((p) => p.name === plan.name)?.description, plan.description);
+    const admin = await adminOverview(f.admin);
+    assert.equal(admin.plans.find((p) => p.id === created.id)?.description, plan.description);
+    assert(admin.plans.every((p, index, all) => index === 0 || BigInt(all[index - 1].price) <= BigInt(p.price)));
+    await assert.rejects(savePlan(customer.token, { ...plan, id: created.id, description: "Tidak boleh" }, uid()));
+    const { description: original, ...withoutDescription } = plan;
+    await savePlan(f.admin, { ...withoutDescription, id: created.id }, uid());
+    assert.equal((await publicPlans()).find((p) => p.name === plan.name)?.description, original);
+    await savePlan(f.admin, { ...plan, id: created.id, description: "Deskripsi baru" }, uid());
+    assert.equal((await publicPlans()).find((p) => p.name === plan.name)?.description, "Deskripsi baru");
+  } finally {
+    await savePlan(f.admin, { ...plan, id: created.id, available: false }, uid());
+  }
+  assert.equal((await publicPlans()).some((p) => p.name === plan.name), false);
 });

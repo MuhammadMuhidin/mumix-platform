@@ -29,3 +29,10 @@ test('header and footer show MUMIX without trailing punctuation', () => {
   assert.equal(brands.length, 2);
   for (const brand of brands) assert.equal(brand[1].trim(), 'MUMIX');
 });
+
+test('Cash product displays animated phone artwork and the short brand caption', () => {
+  assert.match(html, /class="cash-product-preview"/);
+  assert.match(html, /<svg\b[^>]*class="cash-phone"/);
+  assert.match(html, /class="photo-caption">MUMIX CASH\s*</);
+  assert.doesNotMatch(html, /MUMIX CASH · ILUSTRASI/);
+});
