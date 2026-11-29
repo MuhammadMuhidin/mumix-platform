@@ -3,3 +3,13 @@
 - [Audit Phase 0](docs/migration/phase-0-audit.md)
 - [Inventaris sumber](docs/migration/source-inventory.md)
 - [Rencana migrasi, verifikasi, dan rollback](docs/migration/migration-and-rollback.md)
+
+## Produk
+
+| Produk | Direktori | Entry point lokal |
+| --- | --- | --- |
+| Landing | [`apps/landing`](apps/landing/README.md) | `npm run build` dan `npm test` |
+| Wedding | [`apps/wedding`](apps/wedding/AGENTS.md) | pnpm per service dan `docker compose --env-file .env.example --profile provision config --quiet` |
+| Cash | [`apps/cash`](apps/cash/README.md) | `npm ci`, `npm run build`, dan `make test` |
+
+Jalankan setiap perintah dari direktori produknya dengan toolchain sumber. Gunakan fixture lokal untuk verifikasi. Peralihan production mengikuti persetujuan dan runbook audit.

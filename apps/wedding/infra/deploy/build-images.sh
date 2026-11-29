@@ -2,7 +2,8 @@
 # Sourced by vps.sh; immutable source-tree tags prevent stale images after failed updates.
 # CI uses the default :local tags and continues to build the full stack.
 prepare_build_tags() {
-  local context key
+  local context key prefix
+  prefix=$(git rev-parse --show-prefix) || return 1
   if [[ -n $(git status --porcelain --untracked-files=normal -- services infra/minio infra/deploy/migrate.Dockerfile) ]]; then
     echo 'Commit or remove untracked/modified build-context files before deploying.' >&2
     return 1
@@ -12,24 +13,25 @@ prepare_build_tags() {
       FRONTEND) context=services/web-frontend ;;
       AUTH) context=services/auth-service ;;
       BACKEND)
-        export WEDDING_BACKEND_IMAGE_TAG="$(git rev-parse HEAD:services/backend HEAD:services/order-service HEAD:services/invitation-service HEAD:services/media-service | git hash-object --stdin)"
+        export WEDDING_BACKEND_IMAGE_TAG="$(git rev-parse "HEAD:${prefix}services/backend" "HEAD:${prefix}services/order-service" "HEAD:${prefix}services/invitation-service" "HEAD:${prefix}services/media-service" | git hash-object --stdin)"
         continue ;;
       MINIO)
-        export WEDDING_MINIO_IMAGE_TAG="$(git rev-parse HEAD:infra/minio/Dockerfile)"
-        export WEDDING_MINIO_INIT_IMAGE_TAG="$(git rev-parse HEAD:infra/minio/Dockerfile.mc HEAD:infra/minio/runtime-policy.json HEAD:infra/minio/provision.sh | git hash-object --stdin)"
+        export WEDDING_MINIO_IMAGE_TAG="$(git rev-parse "HEAD:${prefix}infra/minio/Dockerfile")"
+        export WEDDING_MINIO_INIT_IMAGE_TAG="$(git rev-parse "HEAD:${prefix}infra/minio/Dockerfile.mc" "HEAD:${prefix}infra/minio/runtime-policy.json" "HEAD:${prefix}infra/minio/provision.sh" | git hash-object --stdin)"
         continue ;;
     esac
-    export "WEDDING_${key}_IMAGE_TAG=$(git rev-parse "HEAD:$context")"
+    export "WEDDING_${key}_IMAGE_TAG=$(git rev-parse "HEAD:${prefix}$context")"
   done
 }
 
 migration_image() {
-  local service=$1 fingerprint
-  fingerprint=$(git rev-parse HEAD:infra/deploy/migrate.Dockerfile \
-    "HEAD:services/$service-service/package.json" \
-    "HEAD:services/$service-service/pnpm-lock.yaml" \
-    "HEAD:services/$service-service/prisma.config.ts" \
-    "HEAD:services/$service-service/prisma" | git hash-object --stdin)
+  local service=$1 fingerprint prefix
+  prefix=$(git rev-parse --show-prefix) || return 1
+  fingerprint=$(git rev-parse "HEAD:${prefix}infra/deploy/migrate.Dockerfile" \
+    "HEAD:${prefix}services/$service-service/package.json" \
+    "HEAD:${prefix}services/$service-service/pnpm-lock.yaml" \
+    "HEAD:${prefix}services/$service-service/prisma.config.ts" \
+    "HEAD:${prefix}services/$service-service/prisma" | git hash-object --stdin)
   printf 'wedding-migrate-%s:%s\n' "$service" "$fingerprint"
 }
 

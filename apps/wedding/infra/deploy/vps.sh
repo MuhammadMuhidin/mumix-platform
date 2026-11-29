@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 
 mode=${1:?Pilih deploy atau update}
 exec 9>>/run/lock/wedding-deploy.lock

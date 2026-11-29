@@ -118,9 +118,12 @@ make update
 verify_amount
 # Two version-labelled releases exercise application-only rollback and an additive upgrade.
 # Keep artificial revisions/migrations outside the PR and the source checkout.
-git clone --quiet --local . "$scratch/release"
+checkout=$(git rev-parse --show-toplevel)
+product_path=$(git rev-parse --show-prefix)
+git clone --quiet --local --no-checkout "$checkout" "$scratch/release"
+git -C "$scratch/release" checkout --quiet --detach "$base"
 (
-  cd "$scratch/release"
+  cd "$scratch/release/$product_path"
   git config user.email fixture@example.invalid
   git config user.name Fixture
   fixture_release() {

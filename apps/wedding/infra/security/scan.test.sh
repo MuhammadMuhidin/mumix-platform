@@ -3,7 +3,9 @@ set -euo pipefail
 scan=$(cd "$(dirname "$0")" && pwd)/scan.sh
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-mkdir -p "$tmp/bin" "$tmp/repo"
+mkdir -p "$tmp/bin" "$tmp/repo/apps/wedding/infra/security"
+cp "$scan" "$tmp/repo/apps/wedding/infra/security/scan.sh"
+scan="$tmp/repo/apps/wedding/infra/security/scan.sh"
 export LOG="$tmp/docker.log"
 cat > "$tmp/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
@@ -11,7 +13,14 @@ printf "%s\n" "$*" >> "$LOG"
 case "$1" in
   image) exit "${INSPECT_RC:-1}" ;;
   pull) exit "${PULL_RC:-0}" ;;
-  run) exit "${SCAN_RC:-0}" ;;
+  run)
+    for mount in "$@"; do
+      if [[ $mount == *:/src:ro ]]; then
+        snapshot=${mount%:/src:ro}
+        test -f "$snapshot/product-marker" && test ! -e "$snapshot/root-marker" || exit 98
+      fi
+    done
+    exit "${SCAN_RC:-0}" ;;
   *) exit 99 ;;
 esac
 MOCK
@@ -19,7 +28,9 @@ chmod +x "$tmp/bin/docker"
 export PATH="$tmp/bin:$PATH"
 cd "$tmp/repo"
 git init -q
-git -c user.name=Test -c user.email=test@example.invalid commit --allow-empty -qm baseline
+touch root-marker apps/wedding/product-marker
+git add root-marker apps/wedding
+git -c user.name=Test -c user.email=test@example.invalid commit -qm baseline
 unset GITLEAKS_IMAGE SEMGREP_IMAGE TRIVY_IMAGE INSPECT_RC PULL_RC SCAN_RC
 bash -n "$scan"
 bash "$scan" preflight

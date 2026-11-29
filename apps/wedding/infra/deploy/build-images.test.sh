@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 source infra/deploy/build-images.sh
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

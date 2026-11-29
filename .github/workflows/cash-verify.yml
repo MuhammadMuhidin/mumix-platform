@@ -1,0 +1,69 @@
+name: Verifikasi dan paket rilis
+on:
+  pull_request:
+    paths:
+      - 'apps/cash/**'
+      - '.github/workflows/cash-verify.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: apps/cash
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/cash/package-lock.json }
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm exec -- playwright install --with-deps chromium
+      - run: make migrate
+      - name: Verifikasi bootstrap pada database kosong
+        run: TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
+      - run: make test
+      - name: Simpan tangkapan layar Phase 4
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mumix-phase-4-visual
+          path: apps/cash/test-results/phase-4-*/*.png
+          if-no-files-found: ignore
+      - name: Hentikan stack dev dengan volume tetap tersimpan
+        run: COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop
+      - run: make build
+      - run: sudo apt-get update && sudo apt-get install -y rclone
+      - run: bash tests/ops/drill.sh
+      - run: make security
+      - name: Simpan laporan pemindaian
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: security
+          path: apps/cash/.local/security/*.json
+          include-hidden-files: true
+          if-no-files-found: warn
+      - name: Kemas image dari revisi main yang diuji
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        run: |
+          set -o pipefail
+          docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" | zstd -T2 > release.tar.zst
+          sha256sum release.tar.zst > release.sha256
+      - name: Serahkan paket ke operator
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: mumix-cash-${{ github.sha }}
+          path: |
+            apps/cash/release.tar.zst
+            apps/cash/release.sha256

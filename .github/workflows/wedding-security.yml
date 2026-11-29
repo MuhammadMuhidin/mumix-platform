@@ -1,0 +1,38 @@
+name: Security - source checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/wedding/services/**'
+      - 'apps/wedding/infra/**'
+      - '.github/workflows/wedding-**'
+      - 'apps/wedding/.github/workflows/**'
+      - 'apps/wedding/docker-compose.yml'
+      - 'apps/wedding/Makefile'
+      - 'apps/wedding/.env.example'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: apps/wedding
+
+jobs:
+  source-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        scan: [secret, sast, sca, config]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Scanner registry regression tests
+        if: matrix.scan == 'secret'
+        run: bash infra/security/scan.test.sh
+      - run: make security-${{ matrix.scan }}
