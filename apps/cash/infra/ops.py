@@ -2,6 +2,7 @@
 from contextlib import nullcontext
 import datetime
 import fcntl
+import getpass
 import hashlib
 import json
 import os
@@ -13,6 +14,7 @@ import sys
 import tarfile
 import tempfile
 import time
+import warnings
 import object_backup
 from state_paths import state_directory
 
@@ -321,7 +323,44 @@ def build_release():
         run(["bash", "infra/build.sh"], env=build_env)
 
 
-def deploy(require_schema_match=False):
+def admin_credentials():
+    """Prompt only on an interactive terminal; never echo or persist credentials."""
+    email = os.environ.get("ADMIN_EMAIL", "")
+    password = os.environ.pop("ADMIN_PASSWORD", "")
+    if not email or not password:
+        require(sys.stdin.isatty(),
+                "Bootstrap admin Cash memerlukan terminal interaktif atau ADMIN_EMAIL dan ADMIN_PASSWORD.")
+        try:
+            if not email:
+                email = input("Email Admin: ").strip()
+            if not password:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error", getpass.GetPassWarning)
+                    password = getpass.getpass("Kata sandi Admin (minimal 15 karakter): ")
+        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
+            sys.exit("Bootstrap admin dibatalkan. Ulangi make deploy PRODUCT=cash atau make admin PRODUCT=cash.")
+    require(email and 15 <= len(password) <= 256,
+            "Email Admin dan kata sandi 15–256 karakter diperlukan.")
+    return email, password
+
+
+def bootstrap_admin(release):
+    """Use the verified operator image and the existing transactional bootstrap."""
+    tag(release["revision"])
+    image_id(env["OPERATOR_IMAGE"], release["revision"])
+    require(history() == release["schema"], "Histori schema berbeda dari rilis sehat.")
+    present = sql("SELECT CASE WHEN EXISTS (SELECT 1 FROM accounts WHERE role='ADMIN') THEN 'yes' ELSE 'no' END")
+    require(present in ("yes", "no"), "Status admin Cash tidak dapat dipastikan.")
+    if present == "yes":
+        os.environ.pop("ADMIN_PASSWORD", None)
+        print("Admin Cash sudah tersedia; bootstrap dilewati.")
+        return
+    email, password = admin_credentials()
+    dc("run", "--rm", "-T", "--no-deps", "migrate", "node_modules/.bin/tsx",
+       "scripts/admin.ts", "bootstrap", email, input=password, text=True)
+
+
+def deploy(require_schema_match=False, create_admin=False):
     revision = output(["git", "rev-parse", "HEAD"])
     tag(revision)
     require(subprocess.run(["git","diff","--quiet","HEAD","--","infra","Dockerfile","docker-compose.yml","docker-compose.runtime.yml","docker-compose.prod.yml","prisma"]).returncode == 0, "Checkout operasional berubah.")
@@ -368,6 +407,10 @@ def deploy(require_schema_match=False):
     release = dict(revision=revision, image=ident, schema=expected, services=services)
     if record.get("current") != release:
         persist(dict(current=release, previous=record.get("current")))
+    # Persist the healthy application release even if credential entry fails.
+    # A retry checks the actual database and can finish bootstrap without resetting data.
+    if create_admin and project == "cash":
+        bootstrap_admin(release)
     print(json.dumps(dict(event="release_ready", revision=revision)))
 
 
@@ -521,7 +564,7 @@ if __name__ == "__main__":
         if action in ("deploy","update"):
             if action == "update":
                 require(record.get("current"), "Update memerlukan rilis Cash existing; gunakan deploy untuk instalasi awal.")
-            deploy(require_schema_match=schema_match == "1")
+            deploy(require_schema_match=schema_match == "1", create_admin=action == "deploy")
         elif action == "rollback":
             rollback()
         elif action == "restart":
@@ -532,15 +575,7 @@ if __name__ == "__main__":
             restore()
         elif action == "admin":
             verify()
-            email = os.environ.get("ADMIN_EMAIL", "")
-            password = os.environ.pop("ADMIN_PASSWORD", "")
-            require(email and 15 <= len(password) <= 256, "Email Admin dan kata sandi 15–256 karakter diperlukan.")
-            revision = record["current"]["revision"]
-            tag(revision)
-            image_id(env["OPERATOR_IMAGE"], revision)
-            require(history() == record["current"]["schema"], "Histori schema berbeda dari rilis sehat.")
-            dc("run", "--rm", "-T", "--no-deps", "migrate", "node_modules/.bin/tsx",
-               "scripts/admin.ts", "bootstrap", email, input=password, text=True)
+            bootstrap_admin(record["current"])
         elif action == "logs":
             dc("logs", "--no-color", "--tail=100")
         elif action == "status":
