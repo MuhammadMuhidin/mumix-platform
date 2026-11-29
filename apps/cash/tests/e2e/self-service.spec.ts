@@ -25,6 +25,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await page.getByRole("button", { name: "Simpan visibilitas" }).click();
       await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
 
+      await visitor.goto("/member/" + slug + "/bukti");
+      await expect(visitor.getByLabel("Kode anggota", { exact: true })).toBeVisible();
+      await expect(visitor.getByLabel("Kode unggah")).toHaveCount(0);
       await visitor.goto("/member/" + slug + "/anggota");
       await visitor.getByRole("button", { name: "Tampilkan", exact: true }).click();
       await expect(visitor.getByText("Anggota Mandiri · MANDIRI-UJI")).toBeVisible();

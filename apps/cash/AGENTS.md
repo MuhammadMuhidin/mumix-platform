@@ -23,7 +23,7 @@ Dokumen saling melengkapi; keamanan dan invariant finansial tidak boleh dilongga
 - Deny by default: guard session, role, tenant, subscription, object; RLS PostgreSQL defense in depth. Jangan percaya tenant ID, role, saldo atau nominal tagihan dari client.
 - Semua uang IDR integer rupiah secara eksak; ledger append-only dengan reversal, transaksi database atomik, constraint, idempotency; tidak boleh double posting.
 - Pertahankan Kas Amarta sebagai baseline alur pengguna yang relevan; generalisasi anggota/iuran tanpa ketergantungan perumahan. Jangan menambah langkah administratif tanpa kebutuhan terukur.
-- Public DTO allowlist, noindex bukan authorization. Detail nama/status/kuitansi individual dan mode pengiriman mandiri merupakan opt-in terpisah; kode anggota bukan autentikasi. Bukti pembayaran privat; upload publik tidak membuat transaksi. Admin aplikasi tidak berwenang mengakses/mengubah transaksi privat.
+- Public DTO allowlist, noindex bukan authorization. Pengiriman bukti mandiri dan publikasi nama/status/kuitansi individual merupakan dua opt-in terpisah; tidak ada penerbitan kode unggah; kode anggota bukan autentikasi. Bukti pembayaran privat; upload publik tidak membuat transaksi. Admin aplikasi tidak berwenang mengakses/mengubah transaksi privat.
 - Jangan commit secret, data produksi, fixture warga asli, binary build atau volume. Tidak ada fallback auth permissive atau bypass security/test.
 - Perubahan schema melalui migration versioned, forward-compatible bila memungkinkan. Jangan reset/prune database produksi. Jangan menjalankan deployment atau merge tanpa izin.
 - Test failure, skipped test, limit lingkungan dan asumsi harus dilaporkan. Jangan disable gate untuk membuat CI hijau.
