@@ -50,7 +50,7 @@ services:
     image: ${OPERATOR_IMAGE:?}
     pull_policy: never
     environment:
-      MIGRATION_DATABASE_URL: postgresql://cash_migrator:${MIGRATOR_PASSWORD:?}@postgres:5432/cash
+      MIGRATION_DATABASE_URL: postgresql://cash_migrator:${MIGRATOR_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-cash}-postgres:5432/cash
     networks: [private]
 volumes:
   signatures: {}

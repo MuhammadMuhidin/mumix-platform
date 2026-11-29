@@ -28,7 +28,15 @@ class UpgradeTest(unittest.TestCase):
         ):
             content = (root / filename).read_text()
             for role in roles:
-                self.assertIn("postgresql://cash_" + role.lower() + ":${" + role + "_PASSWORD:?}@postgres:5432/cash", content)
+                self.assertIn("postgresql://cash_" + role.lower() + ":${" + role + "_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-cash}-postgres:5432/cash", content)
+
+    def test_frontend_dependency_hosts_are_project_scoped(self):
+        content = (Path(__file__).resolve().parents[2] / "docker-compose.yml").read_text()
+        for service in ("postgres", "minio", "scanner"):
+            self.assertIn("container_name: ${COMPOSE_PROJECT_NAME:-cash}-" + service, content)
+        self.assertIn("CLAMD_HOST: ${COMPOSE_PROJECT_NAME:-cash}-scanner", content)
+        self.assertIn("STORAGE_ENDPOINT: http://${COMPOSE_PROJECT_NAME:-cash}-minio:9000", content)
+        self.assertNotIn("@postgres:5432/cash", content)
 
     @patch.object(ops.subprocess, "run")
     def test_compose_and_docker_share_selected_environment(self, invoke):
