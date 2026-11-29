@@ -906,3 +906,49 @@ dialog { background: var(--surface); box-shadow: 0 25px 80px #12333a40; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Subscription cards: price order follows the published catalog. */
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .85rem;
+  align-items: stretch;
+}
+.pricing-grid .plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  margin: 0;
+  padding: clamp(.95rem, 2vw, 1.45rem);
+  border-radius: 1.2rem;
+  background: linear-gradient(145deg, #fffefa, #f5f4ea);
+  min-width: 0;
+}
+.pricing-grid .plan-card-best {
+  border-color: #8aa896;
+  background: radial-gradient(ellipse at 100% 0, #d9ebdb, transparent 85%), #fffefa;
+  box-shadow: 0 12px 32px #0758511c;
+}
+.plan-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .65rem; min-height: 2.1rem; }
+.plan-heading h3 { margin: 0; font-size: 1.08rem; }
+.plan-best, .plan-saving { display: inline-block; font-size: .72rem; line-height: 1.35; font-weight: 750; border-radius: 999px; padding: .28rem .55rem; }
+.plan-best { background: #075851; color: white; }
+.plan-saving { background: #e4efe5; color: #174b3a; }
+.pricing-grid .plan-price { margin: .25rem 0 0; line-height: 1.15; }
+.pricing-grid .plan-price strong { font-size: clamp(1.65rem, 2.55vw, 2.65rem); letter-spacing: -.055em; line-height: 1.15; font-weight: 750; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.plan-duration { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: 0; color: var(--muted); font-size: .86rem; }
+.plan-description { margin: .45rem 0 .7rem; padding-top: .75rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; flex: 1; }
+.pricing-grid .button { width: 100%; margin-top: auto; font-size: .82rem; padding-inline: .65rem; }
+.pricing-note { color: var(--muted); font-size: .8rem; margin-top: .75rem; }
+@media (max-width: 40rem) {
+  .pricing-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+  .pricing-grid .plan-card { padding: .75rem; border-radius: .95rem; gap: .45rem; }
+  .plan-heading { min-height: 0; align-items: start; }
+  .plan-heading h3 { font-size: .95rem; }
+  .pricing-grid .plan-price strong { font-size: clamp(1.15rem, 5.2vw, 1.9rem); }
+  .plan-description { font-size: .8rem; }
+  .pricing-grid .button { font-size: .76rem; padding-inline: .35rem; }
+}
+@media (max-width: 22rem) {
+  .pricing-grid { grid-template-columns: 1fr; }
+}
