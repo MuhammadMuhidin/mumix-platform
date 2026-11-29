@@ -11,14 +11,24 @@ esac
 exec 9>>/run/lock/wedding-deploy.lock
 flock -n 9 || { echo 'Deployment lain sedang berjalan.' >&2; exit 1; }
 
+# Only generate credentials when no Wedding state exists on this Docker daemon.
+# Fail closed if Docker cannot be queried, including when the daemon is unavailable.
+secret_mode=--validate-only
+if [[ $mode == deploy ]]; then
+  volumes=$(docker volume ls --format '{{.Name}}')
+  containers=$(docker ps -aq --filter label=com.docker.compose.project=wedding)
+  legacy_containers=$(docker ps -aq --filter label=com.docker.compose.project=mumix-wedding)
+  if ! grep -Eq '^(wedding_|mumix-wedding_)' <<< "$volumes" &&
+     [[ -z $containers && -z $legacy_containers ]]; then
+    secret_mode=--generate-missing
+  fi
+fi
 if [[ ! -f .env ]]; then
-  if [[ $require_schema_match == 1 ]]; then
-    echo 'Salin .env stack existing sebelum update.' >&2
+  if [[ $secret_mode != --generate-missing ]]; then
+    echo 'Salin .env produksi existing; secret tidak boleh dibuat ulang.' >&2
     exit 1
   fi
   (umask 077; set -o noclobber; cat .env.example > .env)
-  echo 'Isi konfigurasi produksi di .env, lalu jalankan make deploy.' >&2
-  exit 1
 fi
 
 if [[ $mode == update || $mode == update-pinned ]]; then
@@ -29,6 +39,7 @@ if [[ $mode == update || $mode == update-pinned ]]; then
   fi
   mode=update
 elif [[ $mode == deploy ]]; then
+  python3 infra/deploy/prepare-secrets.py "$secret_mode"
   if [[ -z ${ADMIN_EMAIL:-} ]]; then
     read -r -p 'Email Admin: ' ADMIN_EMAIL
   fi
@@ -45,11 +56,9 @@ else
   exit 2
 fi
 
-# Keep the exact existing configuration during a schema-preserving update.
-if [[ $require_schema_match == 1 ]]; then
+# Updates never initialize or rotate credentials for existing state.
+if [[ $mode == update ]]; then
   python3 infra/deploy/prepare-secrets.py --validate-only
-else
-  python3 infra/deploy/prepare-secrets.py
 fi
 source infra/deploy/build-images.sh
 prepare_build_tags
