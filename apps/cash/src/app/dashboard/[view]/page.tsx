@@ -11,7 +11,7 @@ import { reconcilePayments } from "@/modules/finance/reconciliation";
 import { CashNav, titles } from "../navigation";
 import { ActionForm } from "@/app/forms";
 import { FinanceAttemptScope } from "@/app/finance-attempt";
-import { dashboard, portalSettings } from "@/modules/tenant/service";
+import { dashboard } from "@/modules/tenant/service";
 import { CreateCommand, RowActions, PayInvoices } from "../commands";
 
 const labels: Record<string, string> = {
@@ -102,13 +102,6 @@ export default async function FinancePage(
     view === "ledger" && writable
       ? (await protectedPage(dashboard)).profile
       : null;
-  const proofSettings =
-    view === "invoices" && writable
-      ? await protectedPage(portalSettings)
-      : null;
-  const canIssueProof =
-    proofSettings?.status === "PUBLISHED" &&
-    proofSettings.allow_proofs !== false && !proofSettings.self_service_proofs;
   const reconciliation =
     view === "payments" ? await protectedPage(reconcilePayments) : null;
   const months =
@@ -151,13 +144,6 @@ export default async function FinancePage(
       </section>
       {view === "invoices" && writable && (
         <PayInvoices rows={rows} today={today} />
-      )}
-      {view === "invoices" && writable && !canIssueProof && !proofSettings?.self_service_proofs && (
-        <p className="notice">
-          Untuk menerbitkan kode unggah, aktifkan pengiriman bukti pada portal
-          yang telah terbit.{" "}
-          <Link href="/dashboard/transparency">Buka transparansi</Link>
-        </p>
       )}
       {view === "bookings" && <p><Link href="/dashboard/invoices">Pilih tagihan mendatang untuk booking.</Link> Pembayaran baru dicatat saat dana benar-benar diterima.</p>}
       {view === "bookings" && writable && <PayInvoices today={today} rows={rows.filter(r=>r.status==="BOOKED"&&r.invoiceId).map(r=>({...r,id:r.invoiceId!,status:"UNPAID"}))} />}
@@ -246,7 +232,6 @@ export default async function FinancePage(
             row={r}
             today={today}
             write={writable}
-            canIssueProof={canIssueProof}
           />
           {publication && publication.status !== "ARCHIVED" && (
             <details>

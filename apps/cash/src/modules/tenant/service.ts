@@ -16,7 +16,6 @@ export const visibilityInput = z.strictObject({
   show_payment_status: z.boolean(),
   show_reports: z.boolean(),
   allow_proofs: z.boolean(),
-  self_service_proofs: z.boolean().optional(),
   show_member_details: z.boolean().optional(),
 });
 type VisibilityField = keyof z.infer<typeof visibilityInput>;
@@ -116,7 +115,7 @@ export function changePortal(
       }
       await tx.profile.update({
         where: { tenant_id_id: { tenant_id: ctx.tenantId, id: profile.id } },
-        data: input.visibility,
+        data: { ...input.visibility, self_service_proofs: input.visibility.allow_proofs },
         select: { id: true },
       });
       await tenantEvent(tx, ctx, "PORTAL_VISIBILITY", profile.id, requestId);

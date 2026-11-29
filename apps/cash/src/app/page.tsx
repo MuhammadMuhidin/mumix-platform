@@ -12,7 +12,7 @@ const features = [
   ],
   [
     "Iuran dan pembayaran",
-    "Buat tagihan per periode, lihat tunggakan, dan periksa bukti sebelum mencatat pembayaran.",
+    "Buat tagihan per periode, lihat tunggakan, dan terima bukti transfer mandiri dari anggota sebelum mencatat pembayaran.",
   ],
   [
     "Portal anggota",
@@ -34,7 +34,15 @@ const faq = [
   ],
   [
     "Apakah anggota perlu membuat akun?",
-    "Anggota dapat membuka portal kas melalui tautan yang dibagikan oleh bendahara. Jika unggahan diaktifkan, anggota memakai kode dari bendahara untuk mengirim bukti.",
+    "Tidak. Anggota dapat membuka portal kas melalui tautan yang dibagikan oleh bendahara tanpa membuat akun.",
+  ],
+  [
+    "Bagaimana cara anggota mengirim bukti pembayaran?",
+    "Jika pengiriman diaktifkan oleh bendahara, buka portal kas, masukkan kode anggota yang sudah dimiliki, pilih periode atau tagihan yang dibayar, lalu unggah foto bukti transfer JPEG/PNG (maksimal 5 MiB setelah kompresi). Tidak perlu meminta kode unggah baru. Satu bukti dapat mencakup hingga 50 tagihan anggota yang sama.",
+  ],
+  [
+    "Apakah pembayaran langsung tercatat setelah mengirim bukti?",
+    "Tidak. Bendahara memeriksa dana yang diterima terlebih dahulu. Setelah bukti disetujui, tagihan menjadi lunas dan pemasukan tercatat otomatis. Jika ditolak, anggota dapat mengirim ulang bukti untuk tagihan yang masih terbuka.",
   ],
   [
     "Siapa yang bisa melihat laporan dan bukti?",

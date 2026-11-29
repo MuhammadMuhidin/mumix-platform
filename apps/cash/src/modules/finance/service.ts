@@ -10,7 +10,6 @@ import {
   type Result,
 } from "./transaction";
 import { settle, settleBulk, reversePayment, rejectProof } from "./payments";
-import { invitationSecret, invoiceInvitation } from "./invitations";
 import { changeBooking } from "./bookings";
 import { postEntry } from "./ledger";
 import { memberChange } from "./members";
@@ -66,15 +65,6 @@ export async function changeFinance(
       case "REJECT_PROOF":
         result = await rejectProof(tx, ctx, input.id, input.note);
         break;
-      case "ISSUE_TOKEN":
-      case "REVOKE_TOKEN":
-        result = await invoiceInvitation(
-          tx,
-          t,
-          input.id,
-          input.action === "ISSUE_TOKEN",
-        );
-        break;
       case "MEMBER":
       case "EDIT_MEMBER":
       case "LEAVE":
@@ -119,7 +109,5 @@ export async function changeFinance(
     });
     return result;
   });
-  return input.action === "ISSUE_TOKEN"
-    ? { ...result, proofToken: invitationSecret(result.id) }
-    : result;
+  return result;
 }

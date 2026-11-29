@@ -61,7 +61,6 @@ export const financeInput = z.discriminatedUnion("action", [
     date: businessDate,
     note,
   }),
-  z.strictObject({ action: z.enum(["ISSUE_TOKEN", "REVOKE_TOKEN"]), key, id }),
   z.strictObject({
     action: z.literal("MEMBER"),
     key,
