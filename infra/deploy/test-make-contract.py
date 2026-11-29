@@ -65,6 +65,14 @@ class MakeContract(unittest.TestCase):
         for args in (('deploy',), ('deploy', 'PRODUCT=unknown')):
             self.assertNotEqual(self.make(*args).returncode, 0)
 
+    def test_help_describes_all_operator_targets(self):
+        result = self.make('help')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for target in ('help', *ACTIONS, 'admin', 'logs', 'images'):
+            self.assertRegex(result.stdout, rf'(?m)^  {target}\s+\S')
+        for option in ('VERIFY_PUBLIC=1', 'ROLLBACK_IMAGE=', 'ROLLBACK_REVISION=', 'CASH_BUILD=0'):
+            self.assertIn(option, result.stdout)
+
     def test_child_failure_propagates(self):
         (self.root / 'infra/deploy/landing.sh').write_text('exit 7\n')
         self.assertNotEqual(self.make('deploy', 'PRODUCT=landing').returncode, 0)
