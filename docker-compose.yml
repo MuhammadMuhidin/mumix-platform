@@ -62,9 +62,9 @@ services:
       scanner: { condition: service_started }
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
-      CONTROL_DATABASE_URL: postgresql://cash_control:${CONTROL_PASSWORD:?}@postgres:5432/cash
-      TENANT_DATABASE_URL: postgresql://cash_tenant:${TENANT_PASSWORD:?}@postgres:5432/cash
-      PUBLIC_DATABASE_URL: postgresql://cash_public:${PUBLIC_PASSWORD:?}@postgres:5432/cash
+      CONTROL_DATABASE_URL: postgresql://cash_control:***@postgres:5432/cash
+      TENANT_DATABASE_URL: postgresql://cash_tenant:***@postgres:5432/cash
+      PUBLIC_DATABASE_URL: postgresql://cash_public:***@postgres:5432/cash
       TRUST_PROXY_IP: ${TRUST_PROXY_IP:-no}
       WHATSAPP_NUMBER: ${WHATSAPP_NUMBER:-}
       RATE_KEY: ${RATE_KEY:?}
@@ -74,7 +74,7 @@ services:
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?}
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?}
     ports: ["127.0.0.1:3000:3000"]
-    networks: [private, front]
+    networks: [private, front, proxy]
     healthcheck:
       test:
         [
@@ -89,6 +89,8 @@ services:
 networks:
   private: { internal: true }
   front: {}
+  proxy:
+    external: true
 volumes:
   postgres: {}
   objects: {}
