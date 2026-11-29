@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatMoney } from "@/modules/finance/input";
-import { dateLabel, reportLabels } from "@/modules/report/labels";
+import { dateLabel } from "@/modules/report/labels";
+import { PublicTransactions } from "./public-transactions";
 import type { PublicPortal } from "@/modules/transparency/dto";
 
 export function PortalContent({
@@ -81,32 +82,15 @@ export function PortalContent({
       {transactions && (
         <section aria-label="Transaksi publik">
           {preview ? <h3>Transaksi publik</h3> : <h2>Transaksi publik</h2>}
-          {transactions.length ? (
-            <ul className="transaction-list">
-              {transactions.map((entry, index) => (
-                <li key={index} className="row">
-                  <span>
-                    <strong>{reportLabels[entry.direction]}</strong>
-                    <small>
-                      {reportLabels[entry.kind]} · {dateLabel(entry.day)}
-                    </small>
-                  </span>
-                  <strong>{formatMoney(entry.amount)}</strong>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="empty">
-              Belum ada transaksi yang dibagikan pada periode ini.
-            </p>
-          )}
+          <PublicTransactions transactions={transactions} />
           {transactions.length === 100 && (
             <p className="muted">Menampilkan 100 transaksi terbaru.</p>
           )}
         </section>
       )}
-      {(portal.reports || portal.proof) && (
+      {(portal.reports || portal.proof || portal.memberDetails) && (
         <div className="actions portal-actions">
+          {portal.memberDetails && (preview ? <span>Status pembayaran anggota dan kuitansi</span> : <Link className="button secondary" prefetch={false} href={`/member/${slug}/anggota`}>Status pembayaran anggota</Link>)}
           {portal.reports &&
             (preview ? (
               <span>Lihat laporan publik</span>

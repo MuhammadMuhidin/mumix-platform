@@ -9,6 +9,7 @@ export const titles: Record<FinanceView, string> = {
   rates: "Riwayat tarif",
   invoices: "Tagihan dan tunggakan",
   payments: "Pembayaran",
+  bookings: "Booking pembayaran",
   proofs: "Verifikasi bukti",
   activity: "Aktivitas kas",
 };
@@ -19,6 +20,7 @@ const navigation = [
   ["members", "Anggota"],
   ["contributions", "Iuran"],
   ["payments", "Pembayaran"],
+  ["bookings", "Booking"],
   ["proofs", "Verifikasi"],
   ["reports", "Laporan"],
   ["activity", "Aktivitas"],

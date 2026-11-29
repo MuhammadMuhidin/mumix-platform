@@ -2,6 +2,33 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { submitWithCsrf, SubmitError } from "@/app/submit";
+// Preserve the original when compression is unavailable or would enlarge it.
+export async function compressProof(file: File): Promise<File> {
+  if (file.size <= 1024 * 1024 || !["image/jpeg", "image/png"].includes(file.type)) return file;
+  // Bound decode input; the server still enforces type, dimensions, scan and byte limits.
+  if (file.size > 20 * 1024 * 1024) return file;
+  try {
+    const image = await createImageBitmap(file);
+    try {
+      const scale = Math.min(1, 1920 / Math.max(image.width, image.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) return file;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, file.type, 0.85));
+      return blob && blob.type === file.type && blob.size < file.size
+        ? new File([blob], file.name, { type: blob.type, lastModified: file.lastModified })
+        : file;
+    } finally {
+      image.close();
+    }
+  } catch {
+    return file;
+  }
+}
+
 export function Upload(props: { entryId: string } | { slug: string }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -14,13 +41,14 @@ export function Upload(props: { entryId: string } | { slug: string }) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    const file = data.get("file");
-    if (busy || !(file instanceof File)) return;
+    const selected = data.get("file");
+    if (busy || !(selected instanceof File)) return;
     setBusy(true);
     setSent(false);
     setReauth(false);
     setError("");
     try {
+      const file = visitor ? await compressProof(selected) : selected;
       if (file.size > 5242880) throw Error("Ukuran gambar melebihi 5 MiB.");
       const response = await submitWithCsrf(
         visitor

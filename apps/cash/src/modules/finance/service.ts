@@ -9,8 +9,9 @@ import {
   reserveRequest,
   type Result,
 } from "./transaction";
-import { settle, reversePayment, rejectProof } from "./payments";
+import { settle, settleBulk, reversePayment, rejectProof } from "./payments";
 import { invitationSecret, invoiceInvitation } from "./invitations";
+import { changeBooking } from "./bookings";
 import { postEntry } from "./ledger";
 import { memberChange } from "./members";
 import { contributionChange, reissueInvoice, voidInvoice } from "./billing";
@@ -42,11 +43,18 @@ export async function changeFinance(
     await auditContext(tx, ctx, requestId);
     let result;
     switch (input.action) {
+      case "BOOK":
+      case "CANCEL_BOOKING":
+        result = await changeBooking(tx, ctx, input, requestId);
+        break;
       case "VOID_INVOICE":
         result = await voidInvoice(tx, t, input.id);
         break;
       case "REISSUE_INVOICE":
         result = await reissueInvoice(tx, t, input.id, input.rateId);
+        break;
+      case "BULK_PAY":
+        result = await settleBulk(tx, ctx, input);
         break;
       case "PAY":
       case "APPROVE_PROOF":

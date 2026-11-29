@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { SelfServiceProof } from "@/app/portal/self-service";
 import { Upload } from "@/app/dashboard/upload";
 import { memberPortal } from "@/app/portal/server";
 
@@ -20,11 +21,10 @@ export default async function ProofPage({
         <p>{portal.name}</p>
       </div>
       <section>
-        <p>
-          Siapkan kode dari bendahara dan foto bukti pembayaran Anda. Bendahara
-          akan memeriksa bukti yang dikirim.
-        </p>
-        <Upload slug={portal.slug} />
+        {portal.selfService ? <SelfServiceProof slug={portal.slug} /> : <>
+          <p>Siapkan kode dari bendahara dan foto bukti pembayaran Anda. Bendahara akan memeriksa bukti yang dikirim.</p>
+          <Upload slug={portal.slug} />
+        </>}
       </section>
     </div>
   );

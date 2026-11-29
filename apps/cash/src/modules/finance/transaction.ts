@@ -9,6 +9,7 @@ export function auditContext(tx: Tx, ctx: TenantContext, requestId: string) {
 export type Result = {
   id: string;
   generated?: number;
+  paymentIds?: string[];
   proofToken?: string;
   uploadPath?: string;
 };

@@ -16,10 +16,12 @@ export const visibilityInput = z.strictObject({
   show_payment_status: z.boolean(),
   show_reports: z.boolean(),
   allow_proofs: z.boolean(),
+  self_service_proofs: z.boolean().optional(),
+  show_member_details: z.boolean().optional(),
 });
 type VisibilityField = keyof z.infer<typeof visibilityInput>;
 const visibilityFields = Object.keys(visibilityInput.shape) as VisibilityField[];
-function visibilityVersion(settings: Record<VisibilityField, boolean | null> & { status: string }) {
+function visibilityVersion(settings: Partial<Record<VisibilityField, boolean | null>> & { status: string }) {
   return digest(JSON.stringify([settings.status, ...visibilityFields.map((field) => settings[field])]));
 }
 export const portalInput = z.discriminatedUnion("action", [
@@ -39,6 +41,7 @@ export const portalInput = z.discriminatedUnion("action", [
     action: z.literal("PUBLIC_ENTRY"),
     entryId: z.uuid(),
     visible: z.boolean(),
+    description: z.string().trim().max(200).optional(),
   }),
   z.strictObject({
     action: z.enum(["PUBLISH", "ARCHIVE"]),
@@ -86,9 +89,9 @@ export function changePortal(
       });
       if (!profile || profile.status === "ARCHIVED") throw missing();
       const [entry] = await tx.$queryRaw<{ entry_id: string }[]>`
-        INSERT INTO public_entries (tenant_id,entry_id,visible)
-        SELECT tenant_id,id,${input.visible} FROM ledger_entries WHERE tenant_id=${t}::uuid AND id=${input.entryId}::uuid
-        ON CONFLICT (tenant_id,entry_id) DO UPDATE SET visible=excluded.visible
+        INSERT INTO public_entries (tenant_id,entry_id,visible,description)
+        SELECT tenant_id,id,${input.visible},coalesce(${input.description ?? null}::text,'') FROM ledger_entries WHERE tenant_id=${t}::uuid AND id=${input.entryId}::uuid
+        ON CONFLICT (tenant_id,entry_id) DO UPDATE SET visible=excluded.visible,description=coalesce(${input.description ?? null}::text,public_entries.description)
         RETURNING entry_id`;
       if (!entry) throw missing();
       await tx.tenantAudit.create({
@@ -120,7 +123,7 @@ export function changePortal(
       return {
         id: profile.id,
         status: profile.status,
-        visibilityVersion: visibilityVersion({ ...input.visibility, status: profile.status }),
+        visibilityVersion: visibilityVersion({ ...profile, ...input.visibility }),
       };
     }
     const current = await tx.slug.findFirst({
@@ -190,6 +193,8 @@ export function portalSettings(token: string | undefined) {
         show_payment_status: true,
         show_reports: true,
         allow_proofs: true,
+        self_service_proofs: true,
+        show_member_details: true,
       },
     });
     return profile && { ...profile, visibilityVersion: visibilityVersion(profile) };

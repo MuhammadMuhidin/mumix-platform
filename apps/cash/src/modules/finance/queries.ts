@@ -56,6 +56,9 @@ export type ListRow = {
   reissueRate?: string;
   reissueAmount?: string;
   invitation?: boolean;
+  publicDescription?: string;
+  bookingId?: string;
+  invoiceId?: string;
   reason?: string;
   actor?: string;
   request?: string;
@@ -69,6 +72,7 @@ function projection(view: FinanceView, t: string, today: string, timezone: strin
       e.effective_on::text AS day,e.amount::text AS amount,e.kind,e.reversal_of AS original,
       EXISTS(SELECT FROM ledger_entries r WHERE r.tenant_id=e.tenant_id AND r.reversal_of=e.id) AS reversed,
       EXISTS(SELECT FROM public_entries p WHERE p.tenant_id=e.tenant_id AND p.entry_id=e.id AND p.visible) AS "publicEntry",
+      (SELECT description FROM public_entries p WHERE p.tenant_id=e.tenant_id AND p.entry_id=e.id) AS "publicDescription",
       (SELECT id FROM receipts a WHERE a.tenant_id=e.tenant_id AND a.entry_id=e.id AND a.stored) AS receipt
       FROM ledger_entries e LEFT JOIN categories c ON c.tenant_id=e.tenant_id AND c.id=e.category_id WHERE e.tenant_id=${tenant}`;
     case "members":
@@ -101,6 +105,7 @@ function projection(view: FinanceView, t: string, today: string, timezone: strin
       return Prisma.sql`SELECT i.id,m.name AS label,m.code||' · '||c.name AS detail,
       m.code,m.id AS "memberId",EXISTS(SELECT FROM proof_tokens k WHERE k.tenant_id=i.tenant_id AND k.invoice_id=i.id AND k.revoked_at IS NULL AND k.expires_at>clock_timestamp()) AS invitation,
       CASE WHEN i.voided_at IS NOT NULL THEN 'VOID' WHEN i.paid_by IS NOT NULL THEN 'PAID' WHEN i.due_on<${asOf} THEN 'OVERDUE' ELSE 'UNPAID' END AS status,i.due_on::text AS day,i.amount::text AS amount,
+      (SELECT b.id FROM invoice_bookings b WHERE b.tenant_id=i.tenant_id AND b.invoice_id=i.id AND b.cancelled_at IS NULL AND i.paid_by IS NULL AND i.voided_at IS NULL) AS "bookingId",
       replacement.id AS "reissueRate",replacement.amount::text AS "reissueAmount"
       FROM invoices i JOIN members m ON m.tenant_id=i.tenant_id AND m.id=i.member_id
       JOIN contribution_types c ON c.tenant_id=i.tenant_id AND c.id=i.contribution_id
@@ -124,12 +129,24 @@ function projection(view: FinanceView, t: string, today: string, timezone: strin
         JOIN contribution_types c ON (c.tenant_id,c.id)=(i.tenant_id,i.contribution_id)
         WHERE p.tenant_id=${tenant} GROUP BY p.id,m.id`;
     case "proofs":
-      return Prisma.sql`SELECT f.id,m.name AS label,m.code||' · '||c.name||' '||to_char(i.period,'YYYY-MM') AS detail,
-        f.status,(f.created_at AT TIME ZONE ${timezone})::date::text AS day,i.amount::text AS amount,f.reason
-        FROM payment_proofs f JOIN invoices i ON (i.tenant_id,i.id)=(f.tenant_id,f.invoice_id)
+      return Prisma.sql`SELECT f.id,m.name AS label,m.code||' · '||details.names AS detail,
+        f.status,(f.created_at AT TIME ZONE ${timezone})::date::text AS day,details.amount,f.reason
+        FROM payment_proofs f JOIN invoices anchor ON (anchor.tenant_id,anchor.id)=(f.tenant_id,f.invoice_id)
+        JOIN members m ON (m.tenant_id,m.id)=(anchor.tenant_id,anchor.member_id)
+        CROSS JOIN LATERAL (
+          SELECT string_agg(c.name||' '||to_char(i.period,'YYYY-MM'),', ' ORDER BY i.period,i.id) AS names,sum(i.amount)::text AS amount
+          FROM invoices i JOIN contribution_types c ON (c.tenant_id,c.id)=(i.tenant_id,i.contribution_id)
+          WHERE i.tenant_id=f.tenant_id AND (i.id=f.invoice_id OR EXISTS (SELECT FROM proof_invoice_items x
+           WHERE (x.tenant_id,x.proof_id,x.invoice_id)=(f.tenant_id,f.id,i.id)))
+        ) details WHERE f.tenant_id=${tenant} AND f.ready`;
+    case "bookings":
+      return Prisma.sql`SELECT b.id,i.id AS "invoiceId",m.id AS "memberId",m.code,m.name AS label,m.code||' · '||c.name AS detail,
+        CASE WHEN b.cancelled_at IS NOT NULL OR i.voided_at IS NOT NULL THEN 'VOID' WHEN i.paid_by IS NOT NULL THEN 'PAID' ELSE 'BOOKED' END AS status,
+        i.due_on::text AS day,i.amount::text AS amount
+        FROM invoice_bookings b JOIN invoices i ON (i.tenant_id,i.id)=(b.tenant_id,b.invoice_id)
         JOIN members m ON (m.tenant_id,m.id)=(i.tenant_id,i.member_id)
         JOIN contribution_types c ON (c.tenant_id,c.id)=(i.tenant_id,i.contribution_id)
-        WHERE f.tenant_id=${tenant} AND f.ready`;
+        WHERE b.tenant_id=${tenant}`;
     case "activity":
       return Prisma.sql`SELECT id,action AS label,coalesce(resource_id,profile_id)::text AS detail,actor_id AS actor, request_id AS request,
       '' AS status,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS day

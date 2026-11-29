@@ -34,6 +34,7 @@ export default async function Settings() {
           </a>
         )}
       </section>
+      {profile?.status === "PUBLISHED" && entitlement === "ACTIVE" && <section><h2>Pengingat pembayaran</h2><p>Bagikan pengingat iuran ke grup atau anggota. Pesan dapat disesuaikan di WhatsApp sebelum dikirim.</p><a href={"https://wa.me/?text="+encodeURIComponent("Pengingat iuran "+profile.name+". Silakan periksa tagihan dan kirim bukti pembayaran melalui "+new URL("/member/"+profile.slug,config().APP_ORIGIN).href)} target="_blank" rel="noopener noreferrer">Bagikan pengingat melalui WhatsApp</a></section>}
       <section>
         <h2>Akun</h2>
         {profile && <p>{profile.name}</p>}

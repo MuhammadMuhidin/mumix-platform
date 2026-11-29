@@ -17,6 +17,7 @@ import { CreateCommand, RowActions, PayInvoices } from "../commands";
 const labels: Record<string, string> = {
   PAYMENT: "Pembayaran iuran",
   PAID: "Lunas",
+  BOOKED: "Booking · belum bayar",
   VOID: "Dibatalkan",
   CASH: "Tunai",
   TRANSFER: "Transfer",
@@ -41,6 +42,8 @@ const eventNames: Record<string, string> = {
   "payments.INSERT": "Pembayaran dicatat",
   "invoices.UPDATE": "Status tagihan diubah",
   PROOF_SUBMITTED: "Bukti diterima",
+  BOOKING_CREATED: "Booking dibuat",
+  BOOKING_CANCELLED: "Booking dibatalkan",
   PROOF_APPROVED: "Bukti disetujui",
   PROOF_REJECTED: "Bukti ditolak",
   PROOF_TOKEN_INSERT: "Kode unggah diterbitkan",
@@ -74,6 +77,7 @@ const filters = {
   invoices: ["OVERDUE", "UNPAID", "PAID", "VOID"],
   payments: ["CASH", "TRANSFER"],
   proofs: ["PENDING", "APPROVED", "REJECTED"],
+  bookings: ["BOOKED","PAID","VOID"],
   activity: [],
 };
 export default async function FinancePage(
@@ -104,7 +108,7 @@ export default async function FinancePage(
       : null;
   const canIssueProof =
     proofSettings?.status === "PUBLISHED" &&
-    proofSettings.allow_proofs !== false;
+    proofSettings.allow_proofs !== false && !proofSettings.self_service_proofs;
   const reconciliation =
     view === "payments" ? await protectedPage(reconcilePayments) : null;
   const months =
@@ -143,18 +147,20 @@ export default async function FinancePage(
       <section>
         <FinanceFilter view={view} q={query.q} filter={query.filter} sort={query.sort} period={query.period} limit={query.limit}
           options={filters[view].map((s) => ({ value: s, label: labels[s] }))}
-          showPeriod={["rates", "ledger", "invoices", "activity"].includes(view)} />
+          showPeriod={["rates", "ledger", "invoices", "activity", "bookings"].includes(view)} />
       </section>
       {view === "invoices" && writable && (
         <PayInvoices rows={rows} today={today} />
       )}
-      {view === "invoices" && writable && !canIssueProof && (
+      {view === "invoices" && writable && !canIssueProof && !proofSettings?.self_service_proofs && (
         <p className="notice">
           Untuk menerbitkan kode unggah, aktifkan pengiriman bukti pada portal
           yang telah terbit.{" "}
           <Link href="/dashboard/transparency">Buka transparansi</Link>
         </p>
       )}
+      {view === "bookings" && <p><Link href="/dashboard/invoices">Pilih tagihan mendatang untuk booking.</Link> Pembayaran baru dicatat saat dana benar-benar diterima.</p>}
+      {view === "bookings" && writable && <PayInvoices today={today} rows={rows.filter(r=>r.status==="BOOKED"&&r.invoiceId).map(r=>({...r,id:r.invoiceId!,status:"UNPAID"}))} />}
       {view === "payments" && (
         <Link href="/dashboard/invoices">
           Pilih tagihan untuk mencatat pembayaran
@@ -223,6 +229,7 @@ export default async function FinancePage(
               r.inactive && (r.inactive > today ? "Dijadwalkan nonaktif pada " : "Nonaktif sejak ") + r.inactive,
               r.nextJoin && r.nextJoin !== r.day && "Dijadwalkan bergabung pada " + r.nextJoin,
               r.reversed && "Sudah dibalik",
+              r.bookingId && "Booking · belum bayar",
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -248,7 +255,7 @@ export default async function FinancePage(
               </summary>
               <p>
                 Riwayat publik menampilkan tanggal, jenis, dan nominal transaksi
-                ini jika opsi riwayat aktif.
+                ini jika opsi riwayat aktif. Isi keterangan publik secara terpisah; jangan sertakan data pribadi.
               </p>
               <ActionForm
                 path="/api/customer/portal"
@@ -261,6 +268,7 @@ export default async function FinancePage(
                   visible: !r.publicEntry,
                 }}
               />
+              {r.publicEntry && <ActionForm path="/api/customer/portal" label="Simpan keterangan publik" fixed={{action:"PUBLIC_ENTRY",entryId:r.id,visible:true}} fields={[{name:"description",label:"Keterangan publik (maks. 200 karakter)",value:r.publicDescription ?? "",optional:true,maxLength:200}]} />}
             </details>
           )}
         </article>
