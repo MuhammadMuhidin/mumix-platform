@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim AS build
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS build
 WORKDIR /app
 ENV CI=true
 ENV PNPM_CONFIG_STORE_DIR=/pnpm/store
@@ -13,7 +13,7 @@ COPY . .
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
 
-FROM node:24-bookworm-slim
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
 ENV NODE_ENV=production
 ENV PORT=4001
 WORKDIR /app

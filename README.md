@@ -2,6 +2,7 @@
 
 - [Audit Phase 0](docs/migration/phase-0-audit.md)
 - [Konsolidasi Phase 1](docs/migration/phase-1-consolidation.md)
+- [Dependensi dan base image Phase 2](docs/migration/phase-2-builds.md)
 - [Inventaris sumber](docs/migration/source-inventory.md)
 - [Rencana migrasi, verifikasi, dan rollback](docs/migration/migration-and-rollback.md)
 
@@ -9,7 +10,7 @@
 
 | Produk | Direktori | Entry point lokal |
 | --- | --- | --- |
-| Landing | [`apps/landing`](apps/landing/README.md) | `npm run build` dan `npm test` |
+| Landing | [`apps/landing`](apps/landing/README.md) | `npm ci`, `npm run build`, dan `npm test` |
 | Wedding | [`apps/wedding`](apps/wedding/AGENTS.md) | pnpm per service dan `docker compose --env-file .env.example --profile provision config --quiet` |
 | Cash | [`apps/cash`](apps/cash/README.md) | `npm ci`, `npm run build`, dan `make test` |
 
