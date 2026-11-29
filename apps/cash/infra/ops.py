@@ -304,6 +304,18 @@ def check_project_identity():
         marker.touch(exist_ok=False)
 
 
+def build_release():
+    """Reuse existing release images; build missing ones on the same Docker daemon."""
+    policy = os.environ.get("CASH_BUILD", "1")
+    require(policy in ("0", "1"), "Gunakan CASH_BUILD=0 atau CASH_BUILD=1.")
+    if policy == "1":
+        build_env = {key: value for key, value in env.items()
+                     if key in ("PATH", "HOME", "DOCKER_CONFIG", "XDG_RUNTIME_DIR", "SSH_AUTH_SOCK")}
+        if os.environ.get("BUILD_CA"):
+            build_env["BUILD_CA"] = os.environ["BUILD_CA"]
+        run(["bash", "infra/build.sh"], env=build_env)
+
+
 def deploy(require_schema_match=False):
     revision = output(["git", "rev-parse", "HEAD"])
     tag(revision)
@@ -312,6 +324,8 @@ def deploy(require_schema_match=False):
         require(run(["docker", "network", "inspect", env["PROXY_NETWORK"]], check=False,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0,
                 "Network proxy belum ada. Gunakan network NPM yang sudah tersedia.")
+    dc("--profile", "operator", "config", "--quiet")
+    build_release()
     ident = image_id(env["APP_IMAGE"], revision)
     image_id(env["OPERATOR_IMAGE"], revision)
     expected = approved()
@@ -342,6 +356,8 @@ def deploy(require_schema_match=False):
             require(history() == expected, "Histori setelah migrasi berbeda.")
         dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
     start_app()
+    check_data_services_running()
+    check_readiness()
     services = {service: dc("config", "--images", service, text=True, stdout=subprocess.PIPE).stdout.strip()
                 for service in ("postgres", "minio")}
     release = dict(revision=revision, image=ident, schema=expected, services=services)
@@ -409,6 +425,7 @@ def restart():
     while output(["docker", "inspect", "-f", "{{.State.Health.Status}}", cid]) != "healthy":
         require(time.monotonic() < deadline, "Frontend Cash belum siap setelah restart.")
         time.sleep(2)
+    verify()
 
 
 def rollback():
@@ -421,8 +438,34 @@ def rollback():
     tag(target["revision"])
     require(image_id(env["APP_IMAGE"], target["revision"]) == target["image"], "Identitas image berubah.")
     start_app()
+    check_data_services_running()
+    check_readiness()
     if target != last:
         persist(dict(current=target, previous=last))
+
+
+def initialize_config():
+    """Initialize only an empty project, never reconstruct lost operator state."""
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (directory / "ops.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit("Operasi lain masih berjalan.")
+        if (directory / "stack.env").exists():
+            return
+        require(not any((directory / name).exists() for name in
+                        ("deployment-started", "release.json", "last-backup.json")),
+                "State Cash existing ditemukan; pulihkan stack.env asli.")
+        projects = [project] + (["mumix-cash-prod"] if project == "cash" else [])
+        volumes = output(["docker", "volume", "ls", "--format", "{{.Name}}"]).splitlines()
+        for name in projects:
+            require(not any(volume.startswith(name + "_") for volume in volumes)
+                    and not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=" + name]),
+                    "Resource Cash existing ditemukan; pulihkan konfigurasi asli.")
+        generator_env = {**env, "CASH_STATE_ROOT": str(directory.parent)}
+        run(["python3", "infra/configure.py", project], env=generator_env)
+        print("Konfigurasi awal dibuat. Isi CPU/memori dan konfigurasi operator, lalu ulangi perintah.")
 
 
 if __name__ == "__main__":
@@ -430,6 +473,11 @@ if __name__ == "__main__":
     project = os.environ.get("CASH_PROJECT", "cash")
     require(re.fullmatch(r"cash(?:-(?:drill|restore)-[a-z0-9-]+)?", project), "Nama project tidak valid.")
     directory = Path(os.environ.get("CASH_STATE_ROOT", "/var/lib/mumix-cash")).resolve()/project
+    action = sys.argv[1]
+    # Docker queries during bootstrap use the same sanitized daemon environment as rollout.
+    env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
+    if action in ("config", "deploy") and not (directory / "stack.env").exists():
+        initialize_config()
     settings = config(directory/"stack.env")
     expected_origin = "https://cash.mumix.biz.id" if project == "cash" else "http://localhost:"+settings["APP_PORT"]
     require(settings.get("APP_ORIGIN") == expected_origin or (project.startswith("cash-restore-")
@@ -439,7 +487,6 @@ if __name__ == "__main__":
     env.update(settings, TRUST_PROXY_IP="yes", COMPOSE_PROJECT_NAME=project)
     compose = compose_command(project, settings)
     record_path = directory/"release.json"
-    action = sys.argv[1]
     schema_match = os.environ.get("REQUIRE_SCHEMA_MATCH", "0") or "0"
     require(schema_match == "0" or (schema_match == "1" and action == "update"),
             "REQUIRE_SCHEMA_MATCH=1 hanya untuk update stack existing.")
@@ -457,6 +504,8 @@ if __name__ == "__main__":
         record = json.loads(record_path.read_text()) if record_path.exists() else {}
         tag(record.get("current", {}).get("revision") or output(["git","rev-parse","HEAD"]))
         if action in ("deploy","update"):
+            if action == "update":
+                require(record.get("current"), "Update memerlukan rilis Cash existing; gunakan deploy untuk instalasi awal.")
             deploy(require_schema_match=schema_match == "1")
         elif action == "rollback":
             rollback()
