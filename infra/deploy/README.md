@@ -20,7 +20,7 @@ make status PRODUCT=cash
 make verify PRODUCT=cash VERIFY_PUBLIC=1
 ```
 
-Ganti `cash` dengan `landing` atau `wedding`. Build terpisah bersifat opsional; Landing memakai cache Compose, Wedding tag tree, Cash pasangan image sesuai SHA. Untuk Cash dengan artefak image terverifikasi, gunakan `CASH_BUILD=0` agar rollout tidak build di VPS. Cash tetap membutuhkan anggaran CPU/memori dan konfigurasi operator di `/var/lib/mumix-cash/cash/stack.env`; config pertama membuat file privat dengan `PROXY_NETWORK=proxy` untuk produksi dan berhenti sampai nilai wajib diisi. Pastikan NPM terhubung ke network `proxy`; konfigurasi existing tidak ditimpa. Wedding membuat secret hanya pada instalasi kosong; periksa ADMIN_WA. Config tidak menjalankan container. Bootstrap admin Cash tetap mengikuti runbook. Update dari root memakai revisi yang sudah dipilih operator.
+Ganti `cash` dengan `landing` atau `wedding`. Build terpisah bersifat opsional; Landing memakai cache Compose, Wedding tag tree, Cash pasangan image sesuai SHA. Untuk Cash dengan artefak image terverifikasi, gunakan `CASH_BUILD=0` agar rollout tidak build di VPS. Cash tetap membutuhkan anggaran CPU/memori dan konfigurasi operator di `/var/lib/mumix-cash/cash/stack.env`; config pertama membuat file privat dan berhenti sampai nilai wajib diisi. Ingress produksi Cash ditetapkan di Compose ke network `proxy`, tanpa parameter env baru. Pastikan NPM terhubung ke network `proxy`; konfigurasi existing tidak ditimpa. Wedding membuat secret hanya pada instalasi kosong; periksa ADMIN_WA. Config tidak menjalankan container. Bootstrap admin Cash tetap mengikuti runbook. Update dari root memakai revisi yang sudah dipilih operator.
 
 ## Sebelum rollout dan rollback
 

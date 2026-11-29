@@ -10,21 +10,23 @@ import ops
 
 
 class UpgradeTest(unittest.TestCase):
-    def test_proxy_overlay_is_opt_in_and_production_only(self):
-        for project in ("cash", "cash-drill-test", "cash-restore-test"):
-            self.assertNotIn("docker-compose.proxy.yml", ops.compose_command(project, {}))
-            self.assertNotIn("docker-compose.proxy.yml", ops.compose_command(project, {"PROXY_NETWORK": ""}))
-        self.assertEqual(ops.compose_command("cash", {"PROXY_NETWORK": "proxy"})[-2:],
-                         ["-f", "docker-compose.proxy.yml"])
+    def test_production_ingress_is_fixed_and_isolated_projects_do_not_join(self):
+        for settings in ({}, {"PROXY_NETWORK": ""}, {"PROXY_NETWORK": "proxy"}):
+            self.assertEqual(ops.compose_command("cash", settings)[-4:],
+                             ["-f", "docker-compose.runtime.yml", "-f", "docker-compose.prod.yml"])
         for project in ("cash-drill-test", "cash-restore-test"):
+            self.assertEqual(ops.compose_command(project, {})[-2:],
+                             ["-f", "docker-compose.runtime.yml"])
             with self.assertRaises(SystemExit):
                 ops.compose_command(project, {"PROXY_NETWORK": "proxy"})
+        with self.assertRaises(SystemExit):
+            ops.compose_command("cash", {"PROXY_NETWORK": "custom"})
 
     def test_compose_database_passwords_remain_required_variables(self):
         root = Path(__file__).resolve().parents[2]
         for filename, roles in (
             ("docker-compose.yml", ("CONTROL", "TENANT", "PUBLIC")),
-            ("docker-compose.prod.yml", ("MIGRATOR",)),
+            ("docker-compose.runtime.yml", ("MIGRATOR",)),
         ):
             content = (root / filename).read_text()
             for role in roles:

@@ -50,7 +50,7 @@ PY
 port=$(free_port)
 configure "$CASH_PROJECT" "$port"
 configure "$restored" "$(free_port)"
-dc() { COMPOSE_PROJECT_NAME="$CASH_PROJECT" docker compose -p "$CASH_PROJECT" --env-file "$CASH_STATE_ROOT/$CASH_PROJECT/stack.env" -f docker-compose.yml -f docker-compose.prod.yml "$@"; }
+dc() { COMPOSE_PROJECT_NAME="$CASH_PROJECT" docker compose -p "$CASH_PROJECT" --env-file "$CASH_STATE_ROOT/$CASH_PROJECT/stack.env" -f docker-compose.yml -f docker-compose.runtime.yml "$@"; }
 db() { dc exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d cash "$@"; }
 verify_amount() { [[ $(db -c 'SELECT sum(amount) FROM ledger_entries') == 9007199254740993 ]]; }
 health() { curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "http://127.0.0.1:$port/api/health/$1"; }
@@ -62,6 +62,9 @@ health() { curl -fsS --retry 20 --retry-all-errors --retry-delay 1 "http://127.0
   make deploy
 )
 make status
+# Resolve the actual Compose models, verifying the shared ingress is frontend-only.
+dc config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); assert "proxy" not in c["networks"]; assert all("proxy" not in s.get("networks", {}) for s in c["services"].values())'
+COMPOSE_PROJECT_NAME=cash docker compose -p cash --env-file "$CASH_STATE_ROOT/$CASH_PROJECT/stack.env" -f docker-compose.yml -f docker-compose.runtime.yml -f docker-compose.prod.yml --profile operator config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); assert c["networks"]["proxy"]["external"] and c["networks"]["proxy"]["name"]=="proxy"; assert {n for n,s in c["services"].items() if "proxy" in s.get("networks", {})}=={"frontend"}'
 for service in postgres minio scanner frontend; do
   [[ $(docker inspect -f '{{.Name}}' "$(dc ps -q "$service")") == "/$CASH_PROJECT-$service" ]]
 done
