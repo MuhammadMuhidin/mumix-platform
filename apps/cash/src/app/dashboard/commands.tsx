@@ -119,13 +119,11 @@ export function RowActions({
   row: r,
   today,
   write,
-  canIssueProof,
 }: {
   view: FinanceView;
   row: ListRow;
   today: string;
   write: boolean;
-  canIssueProof: boolean;
 }) {
   if (view === "ledger")
     return (
@@ -215,24 +213,6 @@ export function RowActions({
         />
         {r.day > today && !r.bookingId && <Command action="BOOK" id={r.id} label="Booking pembayaran" fields={[]} confirmText="Booking tagihan periode mendatang. Tidak mencatat uang masuk sampai dana diterima." />}
         {r.bookingId && <Command action="CANCEL_BOOKING" id={r.bookingId} label="Batalkan booking" fields={[]} confirmText="Batalkan booking, tanpa mengubah tagihan atau saldo?" />}
-        {canIssueProof && (
-          <Command
-            action="ISSUE_TOKEN"
-            id={r.id}
-            label="Terbitkan kode unggah"
-            fields={[]}
-            confirmText="Aktifkan unggah pada portal terpublikasi untuk tagihan ini selama 24 jam? Kode sebelumnya kedaluwarsa."
-          />
-        )}
-        {r.invitation && (
-          <Command
-            action="REVOKE_TOKEN"
-            id={r.id}
-            label="Cabut kode unggah"
-            fields={[]}
-            confirmText="Tutup akses unggah untuk kode ini?"
-          />
-        )}
       </>
     );
   if (view === "invoices" && r.status === "VOID" && r.reissueRate && r.reissueAmount)

@@ -41,7 +41,7 @@ export function SelfServiceProof({ slug, initialCode = "", initialMonth = "" }: 
     finally { setBusy(false); }
   }
   return <>
-    <p>Cari tagihan menggunakan kode anggota yang sudah Anda miliki. Tidak perlu meminta kode unggah baru.</p>
+    <p>Masukkan kode anggota yang sudah Anda miliki, pilih tagihan yang dibayar, lalu kirim foto bukti transfer.</p>
     <form method="post" onSubmit={lookup} aria-label="Cari tagihan" aria-busy={busy}>
       <label>Kode anggota<input required maxLength={40} value={code} disabled={busy}
         onChange={e=>{setCode(e.target.value);setRows(null);setSent(false);}} /></label>
@@ -57,7 +57,7 @@ export function SelfServiceProof({ slug, initialCode = "", initialMonth = "" }: 
           {row.contribution} · {row.period} · {formatMoney(row.amount)}</label>)}
       </fieldset>
       <p>Total dipilih: <strong>{formatMoney(rows.filter(row=>invoiceIds.includes(row.id)).reduce((sum,row)=>sum+BigInt(row.amount),0n).toString())}</strong></p>
-      <label>Foto bukti transfer<input name="file" type="file" accept="image/jpeg,image/png" required disabled={busy}/></label>
+      <label>Foto bukti transfer (JPEG/PNG, maks. 5 MiB)<input name="file" type="file" accept="image/jpeg,image/png" required disabled={busy}/></label>
       <button disabled={busy || !invoiceIds.length}>{busy ? "Memproses…" : "Kirim bukti"}</button>
     </form>}
     {sent && <output>Bukti diterima. Menunggu verifikasi bendahara.</output>}

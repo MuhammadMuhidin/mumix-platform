@@ -106,25 +106,21 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   await page
     .getByRole("link", { name: "Tagihan dan tunggakan", exact: true })
     .click();
-  const invoice = page.locator("article").first();
-  await invoice
-    .locator("summary", { hasText: "Terbitkan kode unggah" })
-    .click();
-  await invoice.getByRole("button", { name: "Terbitkan kode unggah" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Konfirmasi", exact: true })
-    .click();
-  await expect(invoice.locator("output")).toContainText("/bukti");
-  const secret = (await invoice.locator("output").innerText()).slice(-64);
+  await expect(page.getByText("Terbitkan kode unggah")).toHaveCount(0);
+  await page.goto("/dashboard/transparency");
+  await page.locator('input[name="allow_proofs"]').check();
+  await page.getByRole("button", { name: "Simpan visibilitas" }).click();
+  await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
   const visitor = await browser.newPage({
     baseURL: process.env.APP_ORIGIN,
     viewport: { width: 390, height: 844 },
   });
   try {
     await visitor.goto("/member/" + slug + "/bukti");
-    await visitor.getByLabel("Kode unggah").fill(secret);
-    await visitor.getByLabel("Bukti transaksi").setInputFiles({
+    await visitor.getByLabel("Kode anggota").fill("P01");
+    await visitor.getByLabel("Periode (opsional)").fill("2099-01");
+    await visitor.getByRole("button", { name: "Cari tagihan" }).click();
+    await visitor.getByLabel("Foto bukti transfer").setInputFiles({
       name: "bukti.png",
       mimeType: "image/png",
       buffer: await sharp({
@@ -133,9 +129,9 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
         .png()
         .toBuffer(),
     });
-    await visitor.getByRole("button", { name: "Lampirkan bukti" }).click();
+    await visitor.getByRole("button", { name: "Kirim bukti" }).click();
     await expect(visitor.locator("output")).toContainText(
-      "menunggu verifikasi",
+      "Menunggu verifikasi",
     );
   } finally {
     await visitor.close();

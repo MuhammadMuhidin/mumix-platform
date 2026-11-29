@@ -66,3 +66,16 @@ export async function paymentFixture() {
     });
   return { f, a, member, contribution, send, ids, pay, second, snapshot };
 }
+
+export async function enableProofs(token: string, profileId: string, enabled = true) {
+  const { changePortal, portalSettings } = await import("../src/modules/tenant/service");
+  return changePortal(token, {
+    action: "VISIBILITY", profileId,
+    expectedVisibility: (await portalSettings(token))!.visibilityVersion,
+    visibility: {
+      show_balance: false, show_movements: false, show_transactions: false,
+      show_contributions: false, show_payment_status: false, show_reports: false,
+      allow_proofs: enabled,
+    },
+  }, uid());
+}

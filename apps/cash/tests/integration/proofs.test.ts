@@ -1,30 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { paymentFixture } from "../payment-fixture";
+import { paymentFixture, enableProofs } from "../payment-fixture";
 import { label, uid, operator } from "../fixtures";
 import { changePortal } from "../../src/modules/tenant/service";
 import {
-  submitProof,
+  submitSelfProof,
   readProof,
-  verifyInvitation,
+  proofOptions,
 } from "../../src/modules/finance/proofs";
 import { listFinance, cashSummary } from "../../src/modules/finance/queries";
 import { db } from "../../src/shared/db";
-import { digest, opaque } from "../../src/modules/auth/secrets";
 import { config } from "../../src/shared/config";
 import { fileDigest, receiptLimit } from "../../src/modules/finance/images";
 import { scan } from "../../src/modules/finance/scan";
-import { customerTask } from "../../src/modules/auth/guards";
-import { auditContext } from "../../src/modules/finance/transaction";
 
-test("kode satu tagihan, karantina dan verifikasi transfer oleh pemilik", async () => {
+test("bukti mandiri, karantina dan verifikasi transfer oleh pemilik", async () => {
   const { a, f, ids, pay, second, send, snapshot } = await paymentFixture(),
     b = await f.customer();
   const slug = "uji-" + label();
-  await assert.rejects(send({ action: "ISSUE_TOKEN", id: ids[0] }), {
-    status: 409,
-  });
+  const code = (await listFinance(a.token, { view: "members" })).rows[0].code!;
   const profile = await changePortal(
     a.token,
     { action: "SAVE", name: "Kas uji", slug },
@@ -35,27 +30,27 @@ test("kode satu tagihan, karantina dan verifikasi transfer oleh pemilik", async 
     { action: "PUBLISH", profileId: profile.id },
     uid(),
   );
-  const issue = { action: "ISSUE_TOKEN", id: ids[0], key: uid() };
-  const invitation = await send(issue);
-  assert.deepEqual(await send(issue), invitation);
-  const secret = invitation.proofToken!;
+  assert.deepEqual(await proofOptions(slug, { code, month: "" }), []);
+  await enableProofs(a.token, profile.id);
+  await assert.rejects(send({ action: "ISSUE_TOKEN", id: ids[0] }));
+  await assert.rejects(db("public").$queryRaw`SELECT has_proof_invitation(${slug},${"0".repeat(64)})`);
+  await assert.rejects(db("public").$queryRaw`SELECT * FROM submit_proof(${slug},${"0".repeat(64)},${"0".repeat(64)},'image/png',1,false,${uid()}::uuid)`);
   const bytes = await sharp({
     create: { width: 8, height: 8, channels: 3, background: "green" },
   })
     .png()
     .toBuffer();
-  const submit = (key = secret, body = bytes, mime = "image/png") =>
-    submitProof(slug, key, mime, body, uid());
-  await assert.rejects(verifyInvitation(slug, opaque()), { status: 404 });
-  await assert.rejects(verifyInvitation("lain-" + slug, secret), {
-    status: 404,
-  });
-  await assert.rejects(submit(secret, bytes, "image/jpeg"), { status: 415 });
-  await assert.rejects(submit(secret, Buffer.alloc(receiptLimit + 1)), {
+  const selection = { code, month: "", invoiceIds: [ids[0]] };
+  const submit = (memberCode = code, body = bytes, mime = "image/png", invoiceIds = [ids[0]]) =>
+    submitSelfProof(slug, { code: memberCode, month: "", invoiceIds }, mime, body, uid());
+  await assert.rejects(submit("invalid-member"), { status: 404 });
+  await assert.rejects(submitSelfProof("lain-" + slug, selection, "image/png", bytes, uid()), { status: 404 });
+  await assert.rejects(submit(code, bytes, "image/jpeg"), { status: 415 });
+  await assert.rejects(submit(code, Buffer.alloc(receiptLimit + 1)), {
     status: 415,
   });
   await assert.rejects(
-    submit(secret, Buffer.concat([bytes, Buffer.from("<svg/>")])),
+    submit(code, Buffer.concat([bytes, Buffer.from("<svg/>")])),
     { status: 415 },
   );
   await assert.rejects(
@@ -70,7 +65,7 @@ test("kode satu tagihan, karantina dan verifikasi transfer oleh pemilik", async 
   );
   // Model an interrupted process between metadata reservation and private object write.
   const [stage] = await db("public").$queryRaw<{ id: string }[]>`
-    SELECT id FROM submit_proof(${slug},${digest(secret)},${fileDigest(bytes)},'image/png',${bytes.length}::int,false,${uid()}::uuid)`;
+    SELECT id FROM submit_self_proof(${slug},${code},NULL::date,ARRAY[${ids[0]}::uuid],${fileDigest(bytes)},'image/png',${bytes.length}::int,false,${uid()}::uuid)`;
   await assert.rejects(readProof(a.token, stage.id), { status: 404 });
   await assert.rejects(
     send({ action: "APPROVE_PROOF", id: stage.id, date: pay.date }),
@@ -156,11 +151,10 @@ test("kode satu tagihan, karantina dan verifikasi transfer oleh pemilik", async 
     (await listFinance(a.token, { view: "proofs" })).rows[0].status,
     "APPROVED",
   );
-  await assert.rejects(verifyInvitation(slug, secret), { status: 404 });
+  assert.ok((await proofOptions(slug, { code, month: "" })).some(row => row.id === ids[0]));
 
   // A pending proof stays pending when cash settles its invoice manually.
-  const next = await send({ ...issue, key: uid() });
-  await submit(next.proofToken);
+  await submit();
   const [other] = (
     await listFinance(a.token, { view: "proofs", filter: "PENDING" })
   ).rows;
@@ -185,27 +179,13 @@ test("kode satu tagihan, karantina dan verifikasi transfer oleh pemilik", async 
     status: 409,
   });
 
-  const revoked = await send({ ...issue, id: ids[1], key: uid() });
-  await send({ action: "REVOKE_TOKEN", id: ids[1] });
-  await assert.rejects(submit(revoked.proofToken), { status: 404 });
-  const expired = opaque();
-  await customerTask(a.token, true, async (tx, ctx) => {
-    await auditContext(tx, ctx, uid());
-    await tx.proof_tokens.create({
-      data: {
-        tenant_id: ctx.tenantId,
-        invoice_id: ids[1],
-        token_hash: digest(expired),
-        expires_at: new Date(0),
-      },
-    });
-  });
-  await assert.rejects(submit(expired), { status: 404 });
-  const archived = await send({ ...issue, id: ids[2], key: uid() });
+  await enableProofs(a.token, profile.id, false);
+  await assert.rejects(submit(code, bytes, "image/png", [ids[1]]), { status: 404 });
+  await enableProofs(a.token, profile.id);
   await changePortal(
     a.token,
     { action: "ARCHIVE", profileId: profile.id },
     uid(),
   );
-  await assert.rejects(submit(archived.proofToken), { status: 404 });
+  await assert.rejects(submit(code, bytes, "image/png", [ids[2]]), { status: 404 });
 });

@@ -25,7 +25,7 @@ export async function publicPortal(
   if (!row) throw missing();
   const [flags] = await db("public").$queryRaw<{ self_service: boolean; member_details: boolean }[]>`
     SELECT self_service_enabled(${slug}) AS self_service,member_details_enabled(${slug}) AS member_details`;
-  return { ...portalDto(row), ...(flags?.self_service && { selfService: true as const }), ...(flags?.member_details && { memberDetails: true as const }) };
+  return { ...portalDto({ ...row, proof: !!flags?.self_service }), ...(flags?.self_service && { selfService: true as const }), ...(flags?.member_details && { memberDetails: true as const }) };
 }
 
 export function previewPortal(
@@ -56,11 +56,7 @@ export function previewPortal(
     const [row] = await tx.$queryRaw<Pick<PublicRow, "proof" | "data">[]>`
       SELECT CASE WHEN ${flags.some(Boolean)} THEN transparency_snapshot(
         ${t}::uuid,${from}::date,${to}::date,${today}::date,${flags}::boolean[]) END AS data,
-        coalesce(${v.allow_proofs}::boolean, EXISTS (
-          SELECT FROM proof_tokens k JOIN invoices i ON (i.tenant_id,i.id)=(k.tenant_id,k.invoice_id)
-          WHERE k.tenant_id=${t}::uuid AND k.revoked_at IS NULL AND k.expires_at>${asOf}
-            AND i.paid_by IS NULL
-        )) AS proof`;
+        ${proposed ? proposed.allow_proofs : p.allow_proofs === true && p.self_service_proofs}::boolean AS proof`;
     const result = portalDto({
       ...row,
       name: p.name,
@@ -71,7 +67,7 @@ export function previewPortal(
       to,
       reports: v.show_reports,
     });
-    return { ...result, ...(v.allow_proofs && v.self_service_proofs && { selfService: true as const }), ...(v.show_member_details && { memberDetails: true as const }) };
+    return { ...result, ...(result.proof && { selfService: true as const }), ...(v.show_member_details && { memberDetails: true as const }) };
   });
 }
 

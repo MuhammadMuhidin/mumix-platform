@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { paymentFixture } from "../payment-fixture";
+import { paymentFixture, enableProofs } from "../payment-fixture";
 import { uid, operator } from "../fixtures";
 import {
   cashSummary,
@@ -10,7 +10,7 @@ import {
 import { privateReport } from "../../src/modules/report/service";
 import { changePortal, portalSettings } from "../../src/modules/tenant/service";
 import { publicPortal } from "../../src/modules/transparency/service";
-import { verifyInvitation } from "../../src/modules/finance/proofs";
+import { proofOptions } from "../../src/modules/finance/proofs";
 import { reconcilePayments } from "../../src/modules/finance/reconciliation";
 import { customerTask } from "../../src/modules/auth/guards";
 import { auditContext } from "../../src/modules/finance/transaction";
@@ -122,7 +122,9 @@ test("akhir keanggotaan membatalkan tagihan terbuka dan reversal menyaring tagih
   const slug = "uji-" + uid();
   const profile = await changePortal(a.token, { action: "SAVE", name: "Kas uji", slug }, uid());
   await changePortal(a.token, { action: "PUBLISH", profileId: profile.id }, uid());
-  const invitation = await send({ action: "ISSUE_TOKEN", id: ids[1] });
+  await enableProofs(a.token, profile.id);
+  const code = (await listFinance(a.token, { view: "members" })).rows[0].code!;
+  assert.ok((await proofOptions(slug, { code, month: "" })).some(row => row.id === ids[1]));
   const payment = await send({ ...pay, invoiceIds: [ids[2]] });
   const list = async () => new Map((await listFinance(a.token, { view: "invoices" })).rows.map((row) => [row.id, row]));
   await send({ action: "LEAVE", id: member.id, date: "2099-01-10" });
@@ -131,7 +133,7 @@ test("akhir keanggotaan membatalkan tagihan terbuka dan reversal menyaring tagih
   assert.equal(afterLeave.get(ids[1])?.status, "VOID");
   assert.equal(afterLeave.get(ids[2])?.status, "PAID");
   assert.equal(afterLeave.get(ids[1])?.invitation, false);
-  await assert.rejects(verifyInvitation(slug, invitation.proofToken!), { status: 404 });
+  assert.ok(!(await proofOptions(slug, { code, month: "" })).some(row => row.id === ids[1]));
   await assert.rejects(send({ ...pay, invoiceIds: [ids[1]] }), { status: 409 });
   assert.equal((await send({ action: "GENERATE", id: contribution.id, period: "2099-03" })).generated, 0);
   await send({ action: "REVERSE_PAYMENT", id: payment.id, date: pay.date, note: "Koreksi" });
@@ -313,8 +315,8 @@ test("pembatalan tagihan mempertahankan snapshot dan memerlukan reversal pembaya
     date: pay.date,
     note: "Koreksi",
   });
-  const invitation = await send({ action: "ISSUE_TOKEN", id });
-  await verifyInvitation(slug, invitation.proofToken!);
+  const code = (await listFinance(a.token, { view: "members" })).rows[0].code!;
+  assert.ok((await proofOptions(slug, { code, month: "" })).some(row => row.id === id));
   await assert.rejects(send(cancel, (await f.customer()).token), {
     status: 404,
   });
@@ -323,11 +325,9 @@ test("pembatalan tagihan mempertahankan snapshot dan memerlukan reversal pembaya
     send(cancel, second),
   ]);
   assert.deepEqual(first, replay);
-  await assert.rejects(verifyInvitation(slug, invitation.proofToken!), {
-    status: 404,
-  });
+  assert.ok(!(await proofOptions(slug, { code, month: "" })).some(row => row.id === id));
   await assert.rejects(send({ ...cancel, key: uid() }), { status: 409 });
-  await assert.rejects(send({ action: "ISSUE_TOKEN", id }), { status: 409 });
+  await assert.rejects(send({ action: "ISSUE_TOKEN", id }));
   await assert.rejects(send(pay), { status: 409 });
   assert.equal(
     (await send({ action: "GENERATE", id: contribution.id, period: "2020-01" }))

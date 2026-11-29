@@ -10,6 +10,7 @@ import { proofOptions, submitSelfProof, readProof } from "@/modules/finance/proo
 import { listFinance, cashSummary } from "@/modules/finance/queries";
 import { reconcilePayments } from "@/modules/finance/reconciliation";
 import { db } from "@/shared/db";
+import { customerTask } from "@/modules/auth/guards";
 
 const query = {month:"",q:"",overdue:false,page:1};
 test("self-service multi invoice: explicit opt-in, tenant scope, pending, receipt eligibility and atomic approval", async () => {
@@ -21,8 +22,15 @@ test("self-service multi invoice: explicit opt-in, tenant scope, pending, receip
  await changePortal(a.token,{action:"PUBLISH",profileId:profile.id},uid());
  assert.deepEqual(await proofOptions(slug,{code,month:""}),[]);
  await assert.rejects(memberInvoices(slug,query),{status:404});
- const visibility={show_balance:true,show_movements:true,show_transactions:true,show_contributions:true,show_payment_status:true,show_reports:true,allow_proofs:true,self_service_proofs:true,show_member_details:false};
+ const visibility={show_balance:true,show_movements:true,show_transactions:true,show_contributions:true,show_payment_status:true,show_reports:true,allow_proofs:true,show_member_details:false};
  const toggle=async (flags:typeof visibility)=>changePortal(a.token,{action:"VISIBILITY",profileId:profile.id,expectedVisibility:(await portalSettings(a.token))!.visibilityVersion,visibility:flags},uid());
+ // Simulate an existing portal with legacy upload enabled but no lookup consent.
+ await toggle(visibility);
+ await customerTask(a.token,true,async(tx,ctx)=>{
+  await tx.profile.update({where:{tenant_id_id:{tenant_id:ctx.tenantId,id:profile.id}},data:{self_service_proofs:false}});
+ });
+ assert.equal((await publicPortal(slug,label())).proof,undefined);
+ assert.deepEqual(await proofOptions(slug,{code,month:""}),[]);
  await toggle(visibility);
  assert.equal((await publicPortal(slug,label())).selfService,true);
  assert.deepEqual(await proofOptions(slug,{code:"invalid-member",month:""}),[]);
@@ -57,7 +65,7 @@ test("self-service multi invoice: explicit opt-in, tenant scope, pending, receip
  assert.deepEqual(await reconcilePayments(a.token),{count:0,issues:[]});
  await send({action:"REVERSE_PAYMENT",id:result.id,date:pay.date,note:"Koreksi"});
  assert.equal((await memberInvoices(slug,query,ids[0])).rows.length,0);
- await toggle({...visibility,self_service_proofs:false,show_member_details:false});
+ await toggle({...visibility,allow_proofs:false,show_member_details:false});
  assert.deepEqual(await proofOptions(slug,{code,month:""}),[]);
  await assert.rejects(memberInvoices(slug,query),{status:404});
 });

@@ -154,13 +154,7 @@ export function ActionForm({
         }
         window.dispatchEvent(new Event("cash:toast"));
         setResult(
-          body.proofToken
-            ? "Kirim alamat " +
-                window.location.origin +
-                body.uploadPath +
-                " dan kode privat ini kepada anggota (24 jam): " +
-                body.proofToken
-            : body.credential
+          body.credential
               ? "Kode sekali pakai (30 menit). Serahkan secara privat: " +
                 body.credential
               : Array.isArray(body.paymentIds)

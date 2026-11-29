@@ -10,8 +10,6 @@ export type Result = {
   id: string;
   generated?: number;
   paymentIds?: string[];
-  proofToken?: string;
-  uploadPath?: string;
 };
 export function one(rows: { id: string }[]): Result {
   if (!rows[0]) throw missing();

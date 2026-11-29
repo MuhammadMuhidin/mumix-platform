@@ -20,7 +20,7 @@ Logical model, bukan migration SQL final. Codex wajib menerjemahkan ke Prisma + 
 | payments | tenant/member, amount, received_date, posted_at, method, reference, reversal state derived |
 | payment_allocations | tenant/payment/invoice, amount, unique payment+invoice; only one effective settlement per invoice |
 | payment_proofs | tenant, scoped member/invoice or invoice set, status PENDING/APPROVED/REJECTED, reviewer, payment link |
-| proof_tokens | hash unique, tenant, scope, expiry, revocation |
+| proof_tokens | referensi historis hash unique, tenant, scope, expiry, revocation; penerbitan baru dinonaktifkan |
 | attachments | tenant, opaque storage key, kind, size, verified MIME, scan state, ownership link |
 | visibility_settings | tenant, default restrictive, field-level explicit public permissions |
 | idempotency_records | tenant, operation, key, fingerprint, result reference, unique scope |

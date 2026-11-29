@@ -11,7 +11,7 @@ Use this checklist as release gate, each ID linked to actual tests/PR evidence. 
 | AC-05 | Customer records positive exact IDR income/expense/opening; balances reconcile and immutable posted ledger reversal |
 | AC-06 | Generic member lifecycle and configurable iuran, tagihan based on schedule, rate snapshot; unpaid period without payments visible |
 | AC-07 | Manual, bulk and multi-period full payments; booking does not post cash, allocation totals correct, received date distinct from period, atomic ledger+audit |
-| AC-08 | Opt-in self-service or legacy proof token, multi-invoice same-member reservation and private scanned storage, pending/approve/reject, concurrency/idempotency; reject no ledger |
+| AC-08 | Opt-in self-service only, retired token upload denied, multi-invoice same-member reservation and private scanned storage, pending/approve/reject, concurrency/idempotency; reject no ledger |
 | AC-09 | Payment reversal reopens eligible invoices and offsets ledger once; duplicate/retry/failure no financial corruption |
 | AC-10 | Public DTO restrictive default, member details/receipt explicit opt-in, no private files/audit, preview matches public, expiry/suspension hides portal |
 | AC-11 | Dashboard/report totals consistent, PDF + CSV filtered authorized export, formula injection prevention |

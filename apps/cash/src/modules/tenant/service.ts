@@ -16,13 +16,12 @@ export const visibilityInput = z.strictObject({
   show_payment_status: z.boolean(),
   show_reports: z.boolean(),
   allow_proofs: z.boolean(),
-  self_service_proofs: z.boolean().optional(),
   show_member_details: z.boolean().optional(),
 });
 type VisibilityField = keyof z.infer<typeof visibilityInput>;
 const visibilityFields = Object.keys(visibilityInput.shape) as VisibilityField[];
-function visibilityVersion(settings: Partial<Record<VisibilityField, boolean | null>> & { status: string }) {
-  return digest(JSON.stringify([settings.status, ...visibilityFields.map((field) => settings[field])]));
+function visibilityVersion(settings: Partial<Record<VisibilityField, boolean | null>> & { status: string; self_service_proofs?: boolean }) {
+  return digest(JSON.stringify([settings.status, settings.self_service_proofs, ...visibilityFields.map((field) => settings[field])]));
 }
 export const portalInput = z.discriminatedUnion("action", [
   z.strictObject({
@@ -116,14 +115,14 @@ export function changePortal(
       }
       await tx.profile.update({
         where: { tenant_id_id: { tenant_id: ctx.tenantId, id: profile.id } },
-        data: input.visibility,
+        data: { ...input.visibility, self_service_proofs: input.visibility.allow_proofs },
         select: { id: true },
       });
       await tenantEvent(tx, ctx, "PORTAL_VISIBILITY", profile.id, requestId);
       return {
         id: profile.id,
         status: profile.status,
-        visibilityVersion: visibilityVersion({ ...profile, ...input.visibility }),
+        visibilityVersion: visibilityVersion({ ...profile, ...input.visibility, self_service_proofs: input.visibility.allow_proofs }),
       };
     }
     const current = await tx.slug.findFirst({
