@@ -4,7 +4,7 @@
 
 Gunakan Linux dengan Docker Engine, BuildKit, Compose v2.24.4 atau lebih baru, Python 3.11+, Make, Git, OpenSSH, GnuPG dan Caddy 2.10+. Build dan regresi memakai Node 24 dan npm. Runner dan VPS harus memakai arsitektur image yang sama. Operator Docker dapat membaca credential container dan data tenant. Batasi akses SSH dan Docker ke operator yang ditunjuk, catat perubahan dan pisahkan akun SFTP backup dari pengelola aplikasi. Siapkan filesystem terenkripsi untuk Docker dan staging. Ukur ruang untuk bucket lengkap, dump, ciphertext, salinan verifikasi, restore kedua dan dua rilis image.
 
-1. Pilih SHA yang selesai direview. Checkout SHA tersebut di direktori rilis. Simpan direktori state di luar checkout. Dari root monorepo, jalankan `make config PRODUCT=cash` sebagai operator yang berhak menulis `/var/lib/mumix-cash`. Pada instalasi kosong file dibuat otomatis; isi anggaran sebelum mengulang config. File `cash/stack.env` berizin 0600. Generator menolak menimpa file yang sudah ada.
+1. Pilih SHA yang selesai direview. Checkout SHA tersebut di direktori rilis. Simpan direktori state di luar checkout. Dari root monorepo, jalankan `make config PRODUCT=cash` sebagai operator yang berhak menulis `/var/lib/mumix-cash`. Pada instalasi kosong file dibuat otomatis; isi anggaran sebelum mengulang config. File `apps/cash/.env` berizin 0600, tidak masuk Git atau build context. Generator menolak menimpa file yang sudah ada. Drill/restore tetap memakai `stack.env` privat di direktori state masing-masing. Jangan gunakan checkout produksi untuk pengembangan lokal.
 2. Isi `APP_CPUS/APP_MEMORY`, `DB_CPUS/DB_MEMORY`, `STORAGE_CPUS/STORAGE_MEMORY` dan `SCANNER_CPUS/SCANNER_MEMORY` sesuai kapasitas yang tersedia setelah OS, proxy dan layanan lain. CPU berupa angka positif, memori memakai satuan m atau g. Ukur peak RSS ClamAV saat reload signature dan saat restore. Sisakan headroom untuk job migrasi, backup, kernel dan page cache. Verifikasi limit efektif dengan `docker stats --no-stream` dan `docker inspect` pada tiap container. Uji beban dan persetujuan kapasitas masih diperlukan.
 3. Isi tujuan SFTP `BACKUP_REMOTE=user@host:/direktori`, fingerprint publik GPG penerima di `BACKUP_RECIPIENT` dan direktori privat absolut di `STAGING_DIR`. Buat direktori SFTP terlebih dahulu. `BACKUP_SSH_CONFIG` opsional menunjuk file konfigurasi OpenSSH operator. Pin host key dari kanal tepercaya dan pakai key khusus atau agent. Pastikan direktori remote hanya dapat diakses tim pemulihan. Siapkan salinan immutable atau kontrol hapus independen pada host tujuan. Simpan private key GPG pada operator recovery terpisah, escrow konfigurasi aplikasi terutama `RATE_KEY`. Uji akses dengan identitas operator yang akan menjalankan backup.
 4. Pertahankan `APP_ORIGIN=https://cash.mumix.biz.id`. Frontend mengikat loopback port 3130. Jika port berubah, sesuaikan upstream Caddy. PostgreSQL dan MinIO hanya masuk jaringan internal per project. Volume database, objek dan signature mendapat prefiks project. Lingkungan dev memakai project `cash-dev`. Produksi memakai `cash`, latihan `cash-drill-*`, pemulihan `cash-restore-*`. Pisahkan seluruh secret dan budget dari Wedding/Edu.
@@ -12,11 +12,25 @@ Gunakan Linux dengan Docker Engine, BuildKit, Compose v2.24.4 atau lebih baru, P
 
 ## Nginx Proxy Manager (opsional)
 
-Produksi Cash memakai network eksternal `proxy` secara tetap, seperti Landing dan Wedding. Pastikan NPM terhubung ke network tersebut. `docker-compose.prod.yml` mendefinisikan ingress frontend; wrapper menggabungkan base, runtime, dan produksi. Drill dan restore menggunakan base dan runtime saja, sedangkan dev memakai konfigurasi dev. `stack.env` baru tidak memerlukan PROXY_NETWORK. Nilai lama kosong atau proxy masih diterima tanpa menimpa file; network khusus lama harus dipindahkan ke proxy secara eksplisit. Di NPM gunakan scheme http, host cash-frontend, port internal 3000, TLS dan Force SSL. Database, MinIO dan scanner tidak bergabung dengan ingress. Port loopback dipertahankan untuk operasi lokal dan pemulihan; project restore tetap menggunakan jalur loopback.
+Produksi Cash memakai network eksternal `proxy` secara tetap, seperti Landing dan Wedding. Pastikan NPM terhubung ke network tersebut. `docker-compose.prod.yml` mendefinisikan ingress frontend; wrapper menggabungkan base, runtime, dan produksi. Drill dan restore menggunakan base dan runtime saja, sedangkan dev memakai konfigurasi dev. `.env` baru tidak memerlukan PROXY_NETWORK. Nilai lama kosong atau proxy masih diterima tanpa menimpa file; network khusus lama harus dipindahkan ke proxy secara eksplisit. Di NPM gunakan scheme http, host cash-frontend, port internal 3000, TLS dan Force SSL. Database, MinIO dan scanner tidak bergabung dengan ingress. Port loopback dipertahankan untuk operasi lokal dan pemulihan; project restore tetap menggunakan jalur loopback.
 
 ## Peralihan nama project (instalasi kosong)
 
-Perubahan ini bukan migrasi data. Project lama `mumix-cash-prod` dan volume lamanya tidak digunakan ulang. Pastikan backup terverifikasi bila ada data yang perlu dipertahankan, lalu hentikan dan hapus hanya container project lama dari checkout dan konfigurasi lamanya. Jangan menjalankan prune global atau menghapus volume Wedding/Edu. Volume lama boleh dipertahankan untuk investigasi. Jika project `cash` pernah dipakai untuk dev, pastikan resource tersebut diarsipkan atau dibersihkan secara terpisah sebelum instalasi baru. State produksi baru adalah `/var/lib/mumix-cash/cash/stack.env`; jalankan generator sekali, isi kembali budget dan konfigurasi operator. Jangan menyalin `release.json` lama ke state baru. Preflight menolak container project lama dan resource `cash` yang sudah ada sebelum inisialisasi pertama. Marker `deployment-started` menandai percobaan awal agar retry tidak dianggap sebagai instalasi baru. Jangan menghapus state saat deployment berjalan.
+Perubahan ini bukan migrasi data. Project lama `mumix-cash-prod` dan volume lamanya tidak digunakan ulang. Pastikan backup terverifikasi bila ada data yang perlu dipertahankan, lalu hentikan dan hapus hanya container project lama dari checkout dan konfigurasi lamanya. Jangan menjalankan prune global atau menghapus volume Wedding/Edu. Volume lama boleh dipertahankan untuk investigasi. Jika project `cash` pernah dipakai untuk dev, pastikan resource tersebut diarsipkan atau dibersihkan secara terpisah sebelum instalasi baru. Konfigurasi produksi adalah `apps/cash/.env`; state rilis tetap di `/var/lib/mumix-cash/cash/`. Jalankan generator sekali, isi budget dan konfigurasi operator. Jangan menyalin `release.json` lama ke state baru. Preflight menolak container project lama dan resource `cash` yang sudah ada sebelum inisialisasi pertama. Marker `deployment-started` menandai percobaan awal agar retry tidak dianggap sebagai instalasi baru. Jangan menghapus state saat deployment berjalan.
+
+## Pemindahan konfigurasi lama
+
+Dari root monorepo, hentikan operasi deployment/backup lain terlebih dahulu. Jika `.env` belum ada dan konfigurasi lama masih tersedia, salin tanpa merotasi secret:
+
+```bash
+test -r /var/lib/mumix-cash/cash/stack.env &&
+(umask 077; set -o noclobber; cat /var/lib/mumix-cash/cash/stack.env > apps/cash/.env) &&
+sed -i '/^PROXY_NETWORK=/d' apps/cash/.env &&
+chmod 600 apps/cash/.env &&
+make config PRODUCT=cash
+```
+
+Jangan menimpa `.env` yang sudah ada. Simpan file lama sebagai salinan privat untuk rollback checkout lama. Jangan menghapus state rilis atau volume. Bila berganti checkout, pindahkan `.env` asli secara aman; generator menolak inisialisasi baru bila state lama ditemukan.
 
 ## Rilis dan update
 
@@ -24,11 +38,14 @@ Workflow PR menguji aplikasi dan operasi memakai fixture sintetis. Dispatch manu
 
 Jalankan `make deploy` pada instalasi kosong dan `make update` dari checkout SHA tujuan saat memperbarui. Keduanya membangun image yang belum tersedia (atau gunakan `CASH_BUILD=0` untuk mewajibkan artefak terverifikasi), memakai lock nonblocking per project, memverifikasi label image, checksum SQL, urutan histori Prisma dan hasil readiness. Wrapper hanya memperbarui penunjuk rilis sesudah frontend sehat. Dev memakai `npm ci && make dev`. Untuk regresi, pasang Chromium Playwright dan jalankan `make test` pada stack dev sintetis. `make security` memasang Trivy 0.76.2 terverifikasi untuk Linux x86-64, mengaudit kedua lockfile, menjalankan aturan ESLint untuk sink berbahaya dan Gitleaks, lalu memindai lima image. Exit nonzero memblokir paket.
 
-Project produksi selalu memakai direktori state yang sama di semua checkout. Untuk kedua alat Compose langsung dan bootstrap admin, gunakan konteks berikut dari root checkout. Sesuaikan project hanya untuk drill. Pastikan shell tidak mengekspor nilai credential dengan nama yang sama dengan file operator.
+Project produksi selalu memakai direktori state yang sama di semua checkout dan `.env` asli harus dipertahankan. Untuk alat Compose langsung dan bootstrap admin, gunakan konteks berikut dari direktori `apps/cash`. Sesuaikan project hanya untuk drill. Pastikan shell tidak mengekspor nilai credential dengan nama yang sama dengan file operator.
 
 ```bash
 project=cash
-config=/var/lib/mumix-cash/$project/stack.env
+config=.env
+if [[ "$project" != cash ]]; then
+  config=/var/lib/mumix-cash/$project/stack.env
+fi
 rev=$(git rev-parse HEAD)
 export APP_IMAGE=mumix-cash-runtime:$rev OPERATOR_IMAGE=mumix-cash-operator:$rev
 overlay=()
@@ -41,7 +58,7 @@ printf '%s' "$password" | dc run --rm -T --no-deps migrate node_modules/.bin/tsx
 unset password
 ```
 
-Bootstrap adalah tindakan sekali setelah rollout sehat. Siapkan `ADMIN_EMAIL` melalui konfigurasi operator. Untuk reset gunakan subcommand `reset` dan lindungi token sekali pakai yang ditulis ke stdout. Jangan merekam sesi perintah tersebut. Simpan `stack.env` di secret store operator. Untuk rotasi, jadwalkan maintenance, ambil backup dan koordinasikan perubahan password role PostgreSQL dengan file konfigurasi. Init DB hanya membuat role pada volume kosong. Rotasi root MinIO dan user aplikasi melalui prosedur MinIO, cabut identitas lama, lakukan update dan uji akses. Rotasi `RATE_KEY` memengaruhi token bukti dan rate limit.
+Bootstrap adalah tindakan sekali setelah rollout sehat. Siapkan `ADMIN_EMAIL` melalui konfigurasi operator. Untuk reset gunakan subcommand `reset` dan lindungi token sekali pakai yang ditulis ke stdout. Jangan merekam sesi perintah tersebut. Simpan `.env` produksi di secret store operator. Untuk rotasi, jadwalkan maintenance, ambil backup dan koordinasikan perubahan password role PostgreSQL dengan file konfigurasi. Init DB hanya membuat role pada volume kosong. Rotasi root MinIO dan user aplikasi melalui prosedur MinIO, cabut identitas lama, lakukan update dan uji akses. Rotasi `RATE_KEY` memengaruhi token bukti dan rate limit.
 
 ## Migrasi, kegagalan dan rollback
 

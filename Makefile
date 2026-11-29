@@ -34,7 +34,7 @@ help:
 		'' \
 		'Catatan:' \
 		'  - Build terpisah opsional; deploy/update membangun image jika diperlukan.' \
-		'  - Cash: isi anggaran CPU/RAM dan konfigurasi operator, lalu ulangi config.' \
+		'  - Cash: isi anggaran CPU/RAM dan konfigurasi operator di apps/cash/.env, lalu ulangi config.' \
 		'  - Cash: network proxy tetap di Compose produksi; pastikan NPM terhubung.' \
 		'  - Cash: jalankan admin setelah deploy sehat; Wedding bootstrap saat deploy.' \
 		'  - Landing tidak memiliki admin atau database.' \

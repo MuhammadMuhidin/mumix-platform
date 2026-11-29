@@ -67,7 +67,7 @@ Visibilitas nama, status tagihan, tunggakan dan kuitansi individual merupakan op
 
 | Proses | Konfigurasi |
 | --- | --- |
-| Aplikasi | `APP_ORIGIN`, tiga URL koneksi runtime pada [.env.example](.env.example), `RATE_KEY` acak 32 byte hex, endpoint/bucket/kredensial storage terbatas |
+| Aplikasi | `APP_ORIGIN`, tiga URL koneksi runtime yang dibentuk Compose dari konfigurasi operator, `RATE_KEY` acak 32 byte hex, endpoint/bucket/kredensial storage terbatas |
 | Operator | `MIGRATION_DATABASE_URL` khusus `cash_migrator` untuk migrasi dan bootstrap/reset |
 | PostgreSQL baru | `infra/init-db.sh` membuat role, menetapkan pemilik schema, mencabut CREATE/TEMP publik dan memisahkan privilege |
 | MinIO | `infra/storage-init.sh` membuat bucket privat dan identitas aplikasi terbatas pada objek receipt dan bukti pembayaran privat |
@@ -76,11 +76,11 @@ Visibilitas nama, status tagihan, tunggakan dan kuitansi individual merupakan op
 
 Generator development menghasilkan password hex yang aman di URL. Untuk secret eksternal, percent-encode komponen password di connection string. Jalankan proses aplikasi hanya dengan env runtime. Compose memberikan password migrator hanya ke inisialisasi DB. Aplikasi yang dijalankan lewat `make dev` membaca env runtime melalui wrapper. Jangan source seluruh env operator ke shell yang menjalankan Next.
 
-`docker-compose.yml` memakai project `cash`, named volumes dan network privat. Frontend modular monolith mendengarkan port 3000. File override development mengekspos PostgreSQL (55432) dan MinIO (59000) hanya ke loopback untuk CLI/test lokal. Override development memakai project `cash-dev`; produksi memakai `cash`, named volumes privat dan frontend non-root di belakang Caddy. Drill dan restore memakai project unik. Nama container mengikuti `<project>-<service>`. Peralihan dari project produksi lama merupakan instalasi kosong; lihat [runbook](docs/operations.md). Untuk menghentikan stack lokal dan menyimpan volume, gunakan `COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop`.
+`docker-compose.yml` memakai project `cash`, named volumes dan network privat. Frontend modular monolith mendengarkan port 3000. File override development mengekspos PostgreSQL (55432) dan MinIO (59000) hanya ke loopback untuk CLI/test lokal. Override development memakai project `cash-dev`; produksi memakai `cash`, named volumes privat dan frontend non-root pada network proxy eksternal. Drill dan restore memakai project unik. Nama container mengikuti `<project>-<service>`. Peralihan dari project produksi lama merupakan instalasi kosong; lihat [runbook](docs/operations.md). Untuk menghentikan stack lokal dan menyimpan volume, gunakan `COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop`.
 
 ## Operasi satu VPS
 
-Target domain adalah `cash.mumix.biz.id`. Siapkan secret, batas CPU/memori, backup SFTP/GPG dan vhost sesuai [runbook deployment dan pemulihan](docs/operations.md). Periksa hasil gate pada revisi rilis dan [acceptance criteria](docs/acceptance-criteria.md).
+Target domain adalah `cash.mumix.biz.id`. Dari root monorepo, `make config PRODUCT=cash` membuat `apps/cash/.env` (0600) sesuai [.env.example](.env.example), sementara state rilis tetap di `/var/lib/mumix-cash/cash`. Gunakan checkout produksi terpisah dari pengembangan lokal. Siapkan secret, batas CPU/memori, backup SFTP/GPG dan vhost sesuai [runbook deployment dan pemulihan](docs/operations.md). Periksa hasil gate pada revisi rilis dan [acceptance criteria](docs/acceptance-criteria.md).
 
 | Perintah | Hasil |
 |---|---|
