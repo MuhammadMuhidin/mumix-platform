@@ -36,7 +36,7 @@ help:
 		'  - Build terpisah opsional; deploy/update membangun image jika diperlukan.' \
 		'  - Cash: isi anggaran CPU/RAM dan konfigurasi operator di apps/cash/.env, lalu ulangi config.' \
 		'  - Cash: network proxy tetap di Compose produksi; pastikan NPM terhubung.' \
-		'  - Cash: jalankan admin setelah deploy sehat; Wedding bootstrap saat deploy.' \
+		'  - Cash dan Wedding: bootstrap admin saat deploy; target admin untuk cadangan.' \
 		'  - Landing tidak memiliki admin atau database.' \
 		'  - VERIFY_PUBLIC=1 memeriksa HTTPS publik; default hanya kesehatan internal.' \
 		'  - Rollback Landing: ROLLBACK_IMAGE=<tag yang disimpan>.' \

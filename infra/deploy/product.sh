@@ -56,10 +56,6 @@ if [[ $action == images ]]; then
   done
   exit 0
 fi
-if [[ $action == admin && $product == cash ]]; then
-  source "$root/infra/deploy/admin.sh"
-  read_admin_credentials 15 256
-fi
 if [[ $action == verify ]]; then
   case ${VERIFY_PUBLIC:-0} in 0|1) ;; *) echo 'Gunakan VERIFY_PUBLIC=0 atau VERIFY_PUBLIC=1.' >&2; exit 2 ;; esac
   if [[ $product == cash && ${VERIFY_PUBLIC:-0} == 1 && ${CASH_PROJECT:-cash} != cash ]]; then

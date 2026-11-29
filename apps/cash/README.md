@@ -80,6 +80,8 @@ Generator development menghasilkan password hex yang aman di URL. Untuk secret e
 
 ## Operasi satu VPS
 
+Fresh deploy produksi dari root monorepo (`make deploy PRODUCT=cash`) meminta email dan kata sandi admin setelah layanan sehat, hanya jika belum ada admin. `make admin PRODUCT=cash` adalah cadangan; update tidak meminta kredensial.
+
 Target domain adalah `cash.mumix.biz.id`. Dari root monorepo, `make config PRODUCT=cash` membuat `apps/cash/.env` (0600) sesuai [.env.example](.env.example), sementara state rilis otomatis dibuat di `apps/cash/.state/cash` (0700). Pertahankan `.env` dan `.state/` saat update. Gunakan checkout produksi terpisah dari pengembangan lokal. Siapkan secret, batas CPU/memori, backup SFTP/GPG dan vhost sesuai [runbook deployment dan pemulihan](docs/operations.md). Periksa hasil gate pada revisi rilis dan [acceptance criteria](docs/acceptance-criteria.md).
 
 | Perintah | Hasil |
