@@ -15,3 +15,4 @@ psql_test < prisma/migrations/20261130000000_foundation/migration.sql
 psql_test < tests/integration/foundation.sql
 psql_test < prisma/migrations/20261130000100_checkout/migration.sql
 psql_test < tests/integration/checkout.sql
+psql_test < prisma/migrations/20261130000200_auth/migration.sql

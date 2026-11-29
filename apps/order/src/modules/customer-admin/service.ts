@@ -1,0 +1,66 @@
+import {z} from "zod";
+import {adminTask} from "@/modules/auth/guards";
+import {usernameSchema,passwordSchema} from "@/modules/auth/service";
+import {hashPassword} from "@/modules/auth/secrets";
+import {validSlug} from "@/modules/tenant/slug";
+import {extendSubscription} from "@/modules/subscription/period";
+import type {Tx} from "@/shared/db";
+const planSchema=z.object({name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:z.coerce.number().int().min(1).max(3660),price:z.coerce.number().int().min(0).max(1_000_000_000_000)});
+const customerSchema=z.object({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:usernameSchema,password:passwordSchema,planId:z.uuid()});
+async function event(tx:Tx,actor:string,action:string,resource:string){
+ await tx.platformAudit.create({data:{actor_id:actor,action,resource_id:resource}});
+}
+export function createPlan(token:string|undefined,raw:unknown){
+ const input=planSchema.parse(raw);
+ return adminTask(token,async(tx,a)=>{
+  const plan=await tx.plan.create({data:{name:input.name,description:input.description,duration_days:input.durationDays,price:BigInt(input.price)}});
+  await event(tx,a.account_id,"PLAN_CREATED",plan.id);
+ });
+}
+export function updatePlan(token:string|undefined,raw:unknown){
+ const input=planSchema.extend({id:z.uuid(),active:z.boolean()}).parse(raw);
+ return adminTask(token,async(tx,a)=>{
+  await tx.plan.update({where:{id:input.id},data:{name:input.name,description:input.description,duration_days:input.durationDays,price:BigInt(input.price),active:input.active}});
+  await event(tx,a.account_id,"PLAN_UPDATED",input.id);
+ });
+}
+async function planForActivation(tx:Tx,id:string){
+ const [plan]=await tx.$queryRaw<{id:string;name:string;duration_days:number;price:bigint}[]>`SELECT id,name,duration_days,price FROM plans WHERE id=${id}::uuid AND active FOR SHARE`;
+ if(!plan)throw Error("Paket tidak aktif.");
+ return plan;
+}
+export async function createCustomer(token:string|undefined,raw:unknown){
+ const input=customerSchema.parse(raw);
+ if(input.username===input.password)throw Error("Kata sandi tidak valid.");
+ const hash=await hashPassword(input.password);
+ return adminTask(token,async(tx,a)=>{
+  const plan=await planForActivation(tx,input.planId);
+  const now=new Date(),end=extendSubscription(now,null,plan.duration_days);
+  const outlet=await tx.outlet.create({data:{name:input.name,slug:input.slug,subscription_end:end}});
+  await tx.account.create({data:{tenant_id:outlet.id,username:input.username,password_hash:hash,role:"OWNER",must_change_password:true}});
+  await tx.subscription.create({data:{tenant_id:outlet.id,plan_id:plan.id,plan_name:plan.name,duration_days:plan.duration_days,price:plan.price,starts_at:now,ends_at:end,admin_id:a.account_id}});
+  await event(tx,a.account_id,"CUSTOMER_CREATED",outlet.id);
+ });
+}
+export function renew(token:string|undefined,raw:unknown){
+ const input=z.object({tenantId:z.uuid(),planId:z.uuid()}).parse(raw);
+ return adminTask(token,async(tx,a)=>{
+  const plan=await planForActivation(tx,input.planId);
+  const [outlet]=await tx.$queryRaw<{id:string;subscription_end:Date;enabled:boolean}[]>`SELECT id,subscription_end,enabled FROM outlets WHERE id=${input.tenantId}::uuid FOR UPDATE`;
+  if(!outlet?.enabled)throw Error("Outlet tidak aktif.");
+  const now=new Date(),start=new Date(Math.max(now.getTime(),outlet.subscription_end.getTime())),end=extendSubscription(now,outlet.subscription_end,plan.duration_days);
+  await tx.outlet.update({where:{id:outlet.id},data:{subscription_end:end}});
+  await tx.subscription.create({data:{tenant_id:outlet.id,plan_id:plan.id,plan_name:plan.name,duration_days:plan.duration_days,price:plan.price,starts_at:start,ends_at:end,admin_id:a.account_id}});
+  await event(tx,a.account_id,"SUBSCRIPTION_RENEWED",outlet.id);
+ });
+}
+export function adminOverview(token:string|undefined){
+ return adminTask(token,async tx=>{
+  const [plans,outlets,history]=await Promise.all([
+   tx.plan.findMany({orderBy:{name:"asc"},take:100}),
+   tx.outlet.findMany({select:{id:true,name:true,slug:true,enabled:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{username:true}}},orderBy:{created_at:"desc"},take:100}),
+   tx.subscription.findMany({select:{id:true,plan_name:true,price:true,starts_at:true,ends_at:true,tenant:{select:{name:true}}},orderBy:{created_at:"desc"},take:100}),
+  ]);
+  return {plans,outlets,history};
+ });
+}

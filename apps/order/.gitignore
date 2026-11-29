@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.env*
+!.env.example
+src/generated/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.next-dev/
+*.pem
+
+.local/
+
+__pycache__/
+
+.state/

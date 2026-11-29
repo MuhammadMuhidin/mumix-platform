@@ -475,7 +475,11 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3" }
-      - run: node --test tests/unit/*.test.ts
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
       - name: PostgreSQL role and checkout invariants
         run: bash tests/integration/run.sh
       - name: Scan Order source

@@ -1,0 +1,305 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+datasource db {
+  provider = "postgresql"
+}
+enum AccountRole {
+  ADMIN
+  OWNER
+  CASHIER
+  @@map("account_role")
+}
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+  EXPIRED
+  @@map("order_status")
+}
+enum OrderSource {
+  QR
+  CASHIER
+  @@map("order_source")
+}
+enum PaymentKind {
+  CASH
+  NON_CASH
+  @@map("payment_kind")
+}
+model Outlet {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug String @unique
+  name String
+  address String @default("")
+  contact String @default("")
+  timezone String @default("Asia/Jakarta")
+  enabled Boolean @default(true)
+  subscription_end DateTime @db.Timestamptz(6)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  accounts Account[]
+  subscriptions Subscription[]
+  settings OutletSettings?
+  opening_hours OpeningHours[]
+  categories Category[]
+  menu_items MenuItem[]
+  menu_options MenuOption[]
+  dining_tables DiningTable[]
+  payment_methods PaymentMethod[]
+  daily_sequences DailySequence[]
+  orders Order[]
+  order_lines OrderLine[]
+  audit_events AuditEvent[]
+  @@map("outlets")
+}
+model Account {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String? @db.Uuid
+  tenant Outlet? @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  username String @unique
+  password_hash String
+  role AccountRole
+  active Boolean @default(true)
+  must_change_password Boolean @default(true)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  sessions Session[]
+  subscriptions Subscription[]
+  locked_orders Order[] @relation("OrderLock")
+  paid_orders Order[] @relation("PaidBy")
+  audit_events AuditEvent[]
+  platform_events PlatformAudit[]
+  @@unique([tenant_id,id])
+  @@map("accounts")
+}
+model Session {
+  token_hash String @id
+  account_id String @db.Uuid
+  account Account @relation(fields:[account_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  expires_at DateTime @db.Timestamptz(6)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  @@index([account_id],map:"session_account")
+  @@map("sessions")
+}
+model Plan {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name String
+  description String @default("")
+  duration_days Int
+  price BigInt
+  active Boolean @default(true)
+  subscriptions Subscription[]
+  @@map("plans")
+}
+model Subscription {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  plan_id String @db.Uuid
+  plan Plan @relation(fields:[plan_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  plan_name String
+  duration_days Int
+  price BigInt
+  starts_at DateTime @db.Timestamptz(6)
+  ends_at DateTime @db.Timestamptz(6)
+  admin_id String @db.Uuid
+  admin Account @relation(fields:[admin_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  @@index([tenant_id,created_at(sort:Desc)],map:"subscriptions_tenant")
+  @@map("subscriptions")
+}
+model OutletSettings {
+  tenant_id String @id @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  expiry_minutes Int @default(30)
+  paused Boolean @default(false)
+  service_bps Int @default(0)
+  tax_bps Int @default(0)
+  tax_base String @default("SUBTOTAL")
+  paper_width Int @default(58)
+  @@map("outlet_settings")
+}
+model OpeningHours {
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  weekday Int
+  open_minute Int
+  close_minute Int
+  all_day Boolean @default(false)
+  @@id([tenant_id,weekday,open_minute])
+  @@map("opening_hours")
+}
+model Category {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  name String
+  archived_at DateTime? @db.Timestamptz(6)
+  menu_items MenuItem[]
+  @@unique([tenant_id,id])
+  @@map("categories")
+}
+model MenuItem {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  category_id String @db.Uuid
+  category Category @relation(fields:[tenant_id,category_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  name String
+  description String @default("")
+  photo_key String?
+  price BigInt
+  active Boolean @default(true)
+  available Boolean @default(true)
+  archived_at DateTime? @db.Timestamptz(6)
+  options MenuOption[]
+  order_lines OrderLine[]
+  @@unique([tenant_id,id])
+  @@map("menu_items")
+}
+model MenuOption {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  menu_id String @db.Uuid
+  menu MenuItem @relation(fields:[tenant_id,menu_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  kind String
+  name String
+  price BigInt
+  active Boolean @default(true)
+  available Boolean @default(true)
+  archived_at DateTime? @db.Timestamptz(6)
+  @@unique([tenant_id,id])
+  @@unique([tenant_id,menu_id,id])
+  @@map("menu_options")
+}
+model DiningTable {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  name String
+  qr_token_hash String @unique
+  active Boolean @default(true)
+  archived_at DateTime? @db.Timestamptz(6)
+  orders Order[]
+  @@unique([tenant_id,id])
+  @@map("dining_tables")
+}
+model PaymentMethod {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  name String
+  kind PaymentKind
+  active Boolean @default(true)
+  archived_at DateTime? @db.Timestamptz(6)
+  orders Order[]
+  @@unique([tenant_id,id])
+  @@map("payment_methods")
+}
+model DailySequence {
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  business_date DateTime @db.Date
+  last_number BigInt
+  @@id([tenant_id,business_date])
+  @@map("daily_sequences")
+}
+model Order {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  business_date DateTime @db.Date
+  number BigInt
+  table_id String? @db.Uuid
+  table DiningTable? @relation(fields:[tenant_id,table_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  table_name String?
+  source OrderSource
+  guest_name String?
+  public_token_hash String @unique
+  request_key String @db.Uuid
+  status OrderStatus @default(PENDING)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  expires_at DateTime @db.Timestamptz(6)
+  subtotal BigInt
+  service_fee BigInt
+  tax BigInt
+  total BigInt
+  service_bps Int
+  tax_bps Int
+  tax_base String
+  version Int @default(1)
+  lock_owner String? @db.Uuid
+  locker Account? @relation("OrderLock",fields:[tenant_id,lock_owner],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  lock_token_hash String?
+  lock_expires_at DateTime? @db.Timestamptz(6)
+  payment_started_at DateTime? @db.Timestamptz(6)
+  paid_at DateTime? @db.Timestamptz(6)
+  paid_by String? @db.Uuid
+  cashier Account? @relation("PaidBy",fields:[tenant_id,paid_by],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  method_id String? @db.Uuid
+  method PaymentMethod? @relation(fields:[tenant_id,method_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  method_name String?
+  method_kind PaymentKind?
+  tendered BigInt?
+  change_amount BigInt?
+  cancel_reason String?
+  confirmation_key String? @db.Uuid
+  lines OrderLine[]
+  audit_events AuditEvent[]
+  @@unique([tenant_id,id])
+  @@unique([tenant_id,business_date,number])
+  @@unique([tenant_id,request_key])
+  @@unique([tenant_id,confirmation_key],map:"unique_confirmation")
+  @@index([tenant_id,status,expires_at,created_at],map:"order_queue")
+  @@map("orders")
+}
+model OrderLine {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  order_id String @db.Uuid
+  order Order @relation(fields:[tenant_id,order_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  menu_id String @db.Uuid
+  menu MenuItem @relation(fields:[tenant_id,menu_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  menu_name String
+  variant_name String?
+  additions Json @default("[]")
+  note String?
+  quantity Int
+  unit_price BigInt
+  line_total BigInt
+  @@index([tenant_id,order_id],map:"order_lines_parent")
+  @@map("order_lines")
+}
+model AuditEvent {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  actor_id String? @db.Uuid
+  actor Account? @relation(fields:[tenant_id,actor_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  order_id String? @db.Uuid
+  order Order? @relation(fields:[tenant_id,order_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  action String
+  details Json @default("{}")
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  @@index([tenant_id,created_at],map:"audit_tenant")
+  @@map("audit_events")
+}
+model RateWindow {
+  key String @id
+  expires_at DateTime @db.Timestamptz(6)
+  hits Int
+  @@index([expires_at],map:"rate_windows_expiry")
+  @@map("rate_windows")
+}
+model PlatformAudit {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actor_id String @db.Uuid
+  actor Account @relation(fields:[actor_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  action String
+  resource_id String @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  @@index([created_at],map:"platform_audit_created")
+  @@map("platform_audit")
+}
