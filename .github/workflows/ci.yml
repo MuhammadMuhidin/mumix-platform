@@ -466,7 +466,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.order == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: apps/order
@@ -482,8 +482,19 @@ jobs:
       - run: npm run build
       - name: PostgreSQL role and checkout invariants
         run: bash tests/integration/run.sh
-      - name: Scan Order source
-        run: bash ../../.github/scripts/scan-source.sh order
+      - name: Start isolated Order development stack
+        run: make dev
+      - name: Smoke check runtime DB roles and HTTP
+        run: |
+          curl --fail --silent --show-error http://localhost:3140/api/health/ready
+          curl --fail --silent --show-error http://localhost:3140/login > /dev/null
+      - name: Scan Order dependencies, source and images
+        run: |
+          npm audit --audit-level=high
+          bash ../../.github/scripts/scan-source.sh order
+          bash ../../.github/scripts/scan-images.sh mumix-order-runtime:local mumix-order-operator:local
+      - if: always()
+        run: test ! -f .local/stack.env || bash infra/local.sh stop
 
   operations:
     needs: scope

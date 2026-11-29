@@ -16,3 +16,21 @@ psql_test < tests/integration/foundation.sql
 psql_test < prisma/migrations/20261130000100_checkout/migration.sql
 psql_test < tests/integration/checkout.sql
 psql_test < prisma/migrations/20261130000200_auth/migration.sql
+psql_test < tests/integration/auth.sql
+psql_test < tests/integration/concurrency.sql
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"; docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+tenant=10000000-0000-4000-8000-000000000009
+for index in 1 2; do
+  psql_test -qAt -c "SET ROLE order_tenant; BEGIN; SET LOCAL mumix.tenant_id='$tenant'; SELECT next_order_number('$tenant','2026-12-31'); COMMIT;" > "$tmp/sequence-$index" &
+  pids[$index]=$!
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+[[ "$(cat "$tmp"/sequence-* | sort | paste -sd,)" == "1,2" ]]
+for index in 1 2; do
+  if [[ $index == 1 ]]; then actor=20000000-0000-4000-8000-000000000009; token=b; else actor=20000000-0000-4000-8000-000000000010; token=c; fi
+  psql_test -qAt -c "SET ROLE order_tenant; BEGIN; SET LOCAL mumix.tenant_id='$tenant'; SELECT reserve_checkout('$tenant','60000000-0000-4000-8000-000000000009','$actor',repeat('$token',64)); COMMIT;" > "$tmp/lock-$index" &
+  pids[$index]=$!
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+[[ "$(cat "$tmp"/lock-* | sort | paste -sd,)" == "f,t" ]]

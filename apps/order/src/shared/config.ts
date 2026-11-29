@@ -4,7 +4,7 @@ const schema=z.object({
  CONTROL_DATABASE_URL:z.string().startsWith("postgresql://"),
  TENANT_DATABASE_URL:z.string().startsWith("postgresql://"),
  TRUST_PROXY_IP:z.enum(["yes","no"]).default("no"),
- WHATSAPP_NUMBER:z.string().regex(/^\d{8,15}$/).optional(),
+ WHATSAPP_NUMBER:z.preprocess(v=>v===""?undefined:v,z.string().regex(/^\d{8,15}$/).optional()),
 });
 let cached:z.infer<typeof schema>|undefined;
 export function config(){return cached??=schema.parse(process.env);}

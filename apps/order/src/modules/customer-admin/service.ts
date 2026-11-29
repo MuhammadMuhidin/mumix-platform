@@ -5,7 +5,8 @@ import {hashPassword} from "@/modules/auth/secrets";
 import {validSlug} from "@/modules/tenant/slug";
 import {extendSubscription} from "@/modules/subscription/period";
 import type {Tx} from "@/shared/db";
-const planSchema=z.object({name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:z.coerce.number().int().min(1).max(3660),price:z.coerce.number().int().min(0).max(1_000_000_000_000)});
+const requiredNumber=z.string().trim().min(1).pipe(z.coerce.number().int());
+const planSchema=z.object({name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:requiredNumber.pipe(z.number().min(1).max(3660)),price:requiredNumber.pipe(z.number().min(0).max(1_000_000_000_000))});
 const customerSchema=z.object({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:usernameSchema,password:passwordSchema,planId:z.uuid()});
 async function event(tx:Tx,actor:string,action:string,resource:string){
  await tx.platformAudit.create({data:{actor_id:actor,action,resource_id:resource}});
@@ -32,8 +33,8 @@ async function planForActivation(tx:Tx,id:string){
 export async function createCustomer(token:string|undefined,raw:unknown){
  const input=customerSchema.parse(raw);
  if(input.username===input.password)throw Error("Kata sandi tidak valid.");
- const hash=await hashPassword(input.password);
  return adminTask(token,async(tx,a)=>{
+  const hash=await hashPassword(input.password);
   const plan=await planForActivation(tx,input.planId);
   const now=new Date(),end=extendSubscription(now,null,plan.duration_days);
   const outlet=await tx.outlet.create({data:{name:input.name,slug:input.slug,subscription_end:end}});

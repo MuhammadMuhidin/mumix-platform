@@ -1,4 +1,5 @@
 import Link from "next/link";
+export const dynamic="force-dynamic";
 export default function Home(){
  const number=process.env.WHATSAPP_NUMBER;
  const contact=number&&/^\d{8,15}$/.test(number)?`https://wa.me/${number}`:null;

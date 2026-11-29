@@ -12,7 +12,7 @@ Monorepo untuk portal MUMIX dan produk independen. Kode, konfigurasi, lockfile, 
 - `apps/landing`: Astro static, Nginx, npm.
 - `apps/wedding`: frontend, core, backend dan worker, dengan PostgreSQL, Redis dan MinIO; pnpm per service.
 - `apps/cash`: modular monolith Next.js, PostgreSQL, MinIO dan ClamAV; npm.
-- `apps/order`: fondasi domain dan migrasi PostgreSQL untuk Mumix Order; belum tersedia sebagai aplikasi/deployment. [Status dan pengujian](apps/order/README.md).
+- `apps/order`: fondasi Next.js/TypeScript, Prisma, PostgreSQL dan autentikasi Mumix Order; stack development, belum tersedia untuk deployment produksi. [Status dan pengujian](apps/order/README.md).
 - `infra/`: operasi per produk dan standar image/Compose.
 - `.github/workflows/ci.yml`, `security.yml`, `release.yml`: gate CI berbasis perubahan produk, keamanan, dan rilis manual.
 

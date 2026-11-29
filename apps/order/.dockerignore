@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!prisma.config.ts
+!prisma/
+!prisma/**
+!src/
+!src/**
+src/generated/
+!scripts/
+!scripts/admin.mjs
+!scripts/bundle-static.mjs
+!next.config.ts
+!tsconfig.json
