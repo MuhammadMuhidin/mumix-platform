@@ -17,12 +17,12 @@ Phase 2 masuk `main` di `6492f18a572617f0b54f5ad0ed752fbe5d9703cb`. Phase 3 mena
 | Landing | Docker lokal dengan dua image audit menjalankan restart dengan container ID yang sama, pergantian image, rollback ke image awal dan cek health. Konfigurasi CLI Docker pada fixture memakai konteks lokal tanpa injeksi proxy egress. |
 | Wedding | Tes existing pemilihan build, database config, production guard dan CPU limit lulus. Fixture membuktikan restart tidak memanggil service data, update yang hanya mengubah tree Cash tidak memanggil Docker, serta rollback memeriksa keempat histori sebelum operasi mutasi. Fixture dengan migrasi tambahan dihentikan sebelum `stop` atau `up`. |
 | Cash | Enam tes operasi dan checksum 10 SQL lulus. Fixture membuktikan restart hanya menyentuh frontend pada project Cash dan menolak container dengan image berbeda. |
-| Tes root | Delapan tes fixture lulus dengan Docker tiruan. Pemeriksaan sintaks shell, link dokumentasi dan whitespace lulus. |
+| Tes root | Delapan tes fixture lulus dengan Docker tiruan. Pemeriksaan sintaks shell, actionlint, link dokumentasi dan whitespace lulus. |
 
 Reproduksi fixture root dengan `python3 infra/deploy/test-operations.py` pada Linux yang dapat membuka lock di `/run/lock`. [Panduan rollout dan rollback](../../infra/deploy/README.md)
 
 ## Gate cutover
 
-Wedding dan Cash masih memerlukan rehearsal runtime pada salinan data yang diotorisasi dan terisolasi. Konfirmasi histori dan volume PostgreSQL, sesi/auth, Redis dan media Wedding, RLS dan storage Cash, serta backup/restore dan rollback. Cek bahwa kedua ingress yang tidak dipilih tetap sehat selama satu produk dioperasikan. Lakukan inventaris read-only atas mount dan state production sebelum memilih cutover. Perubahan production memerlukan persetujuan pemilik.
+Percobaan uji guard pada PostgreSQL 16 Alpine sintetis berhenti saat Docker mengekstrak image karena `ENOSPC`. Uji kueri terhadap database riil dan rehearsal full stack Wedding/Cash masih diperlukan pada salinan data yang diotorisasi dan terisolasi. Konfirmasi histori dan volume PostgreSQL, sesi/auth, Redis dan media Wedding, RLS dan storage Cash, serta backup/restore dan rollback. Cek bahwa kedua ingress yang tidak dipilih tetap sehat selama satu produk dioperasikan. Lakukan inventaris read-only atas mount dan state production sebelum memilih cutover. Perubahan production memerlukan persetujuan pemilik.
 
 [Audit Phase 0](phase-0-audit.md) mencatat failure frontend Wedding, temuan HIGH dari Trivy, dan gap verifikasi. [Bukti Phase 2](phase-2-builds.md) mencatat batas disk dan runner GitHub Actions. Gate tersebut tetap terbuka saat meninjau Phase 3.

@@ -18,6 +18,7 @@ if [[ $action == update ]] && ! git diff --quiet HEAD -- "apps/$product" infra/d
 fi
 if [[ $action == update && -n ${DEPLOYED_REVISION:-} ]]; then
   if [[ ! $DEPLOYED_REVISION =~ ^[a-f0-9]{40}$ ]] ||
+     ! git cat-file -e "$DEPLOYED_REVISION^{commit}" 2>/dev/null ||
      ! deployed_tree=$(git rev-parse --verify "$DEPLOYED_REVISION:apps/$product" 2>/dev/null); then
     echo 'DEPLOYED_REVISION harus menunjuk tree produk yang tercatat pada rilis aktif.' >&2
     exit 2
@@ -37,7 +38,7 @@ if [[ $product != cash ]]; then
     echo 'Override Compose tidak cocok dengan konfigurasi kanonis produk.' >&2
     exit 2
   fi
-  export COMPOSE_PROJECT_NAME="$project" COMPOSE_FILE=docker-compose.yml
+  export COMPOSE_PROJECT_NAME="$project" COMPOSE_FILE=docker-compose.yml COMPOSE_REMOVE_ORPHANS=false
 fi
 
 case "$product:$action" in
