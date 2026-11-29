@@ -1,36 +1,10 @@
 name: CI - full stack
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - 'apps/wedding/services/**'
-      - 'apps/wedding/infra/**'
-      - 'apps/wedding/docker-compose.yml'
-      - 'apps/wedding/tests/e2e/**'
-      - '.github/workflows/wedding-**'
-      - 'apps/wedding/.github/workflows/**'
-      - 'apps/wedding/.env.example'
-      - 'apps/wedding/Makefile'
-  push:
-    branches: [main]
-    paths:
-      - 'apps/wedding/services/**'
-      - 'apps/wedding/infra/**'
-      - 'apps/wedding/docker-compose.yml'
-      - 'apps/wedding/tests/e2e/**'
-      - '.github/workflows/wedding-**'
-      - 'apps/wedding/.github/workflows/**'
-      - 'apps/wedding/.env.example'
-      - 'apps/wedding/Makefile'
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:

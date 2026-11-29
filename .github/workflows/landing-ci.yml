@@ -1,14 +1,7 @@
 name: Portal CI
 on:
-  pull_request:
-    paths:
-      - 'apps/landing/**'
-      - '.github/workflows/landing-ci.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'apps/landing/**'
-      - '.github/workflows/landing-ci.yml'
+  workflow_call:
+
 permissions:
   contents: read
 defaults:
