@@ -7,6 +7,7 @@ rollback_prefix=mumix-store-frontend:rollback-
 
 if [[ $action == config ]]; then exec docker compose config --quiet; fi
 if [[ $action == status ]]; then exec docker compose ps --all; fi
+if [[ $action == verify ]]; then verify_existing mumix frontend; exit; fi
 exec 9>>/run/lock/mumix-landing-deploy.lock
 flock -n 9 || { echo 'Operasi Landing lain sedang berjalan.' >&2; exit 1; }
 docker compose config --quiet
@@ -28,7 +29,9 @@ case "$action" in
   restart) restart_existing mumix frontend ;;
   deploy|update)
     retain_active
-    docker network inspect proxy >/dev/null 2>&1 || docker network create proxy
+    if ! docker network inspect proxy >/dev/null 2>&1; then
+      docker network create proxy || docker network inspect proxy >/dev/null
+    fi
     docker compose build frontend
     docker compose up -d --wait --no-build frontend
     ;;

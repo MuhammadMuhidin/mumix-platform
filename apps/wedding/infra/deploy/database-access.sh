@@ -111,7 +111,7 @@ elif [[ "$mode" == verify-exact ]]; then
   )
   applied=$(owner_psql -At -F $'\t' -c 'SELECT migration_name, checksum FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name COLLATE "C"')
   if [[ $applied != "$expected" ]]; then
-    echo "Histori atau checksum migrasi $service berbeda. Rollback dihentikan." >&2
+    echo "Histori atau checksum migrasi $service berbeda. Operasi dihentikan." >&2
     exit 1
   fi
 elif [[ "$mode" == provision ]]; then

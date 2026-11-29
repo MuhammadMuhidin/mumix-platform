@@ -3,10 +3,19 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 
 mode=${1:?Pilih deploy, update atau update-pinned}
+require_schema_match=${REQUIRE_SCHEMA_MATCH:-0}
+case "$require_schema_match:$mode" in
+  0:*|1:update|1:update-pinned) ;;
+  *) echo 'REQUIRE_SCHEMA_MATCH=1 hanya untuk update stack existing.' >&2; exit 2 ;;
+esac
 exec 9>>/run/lock/wedding-deploy.lock
 flock -n 9 || { echo 'Deployment lain sedang berjalan.' >&2; exit 1; }
 
 if [[ ! -f .env ]]; then
+  if [[ $require_schema_match == 1 ]]; then
+    echo 'Salin .env stack existing sebelum update.' >&2
+    exit 1
+  fi
   (umask 077; set -o noclobber; cat .env.example > .env)
   echo 'Isi konfigurasi produksi di .env, lalu jalankan make deploy.' >&2
   exit 1
@@ -36,8 +45,12 @@ else
   exit 2
 fi
 
-# Generate only newly introduced credentials; never silently rotate existing credentials.
-python3 infra/deploy/prepare-secrets.py
+# Keep the exact existing configuration during a schema-preserving update.
+if [[ $require_schema_match == 1 ]]; then
+  python3 infra/deploy/prepare-secrets.py --validate-only
+else
+  python3 infra/deploy/prepare-secrets.py
+fi
 source infra/deploy/build-images.sh
 prepare_build_tags
 docker compose config --quiet
@@ -53,8 +66,27 @@ docker compose --profile provision config --format json | python3 infra/deploy/c
 if [[ ${SECURITY_GATE:-0} == 1 ]]; then
   make security
 fi
-if ! docker network inspect proxy >/dev/null 2>&1; then
-  docker network create proxy
+
+check_existing_schema() {
+  local running domain service
+  docker volume inspect wedding_postgres-data wedding_auth-redis-data wedding_redis-data wedding_minio-data >/dev/null
+  running=$(docker compose ps --status running --services)
+  for service in postgres redis-app redis-queue minio; do
+    if ! grep -Fxq "$service" <<< "$running"; then
+      echo "Layanan existing Wedding belum berjalan: $service." >&2
+      return 1
+    fi
+  done
+  for domain in auth order invitation media; do
+    bash infra/deploy/database-access.sh verify-exact "$domain"
+  done
+}
+
+if [[ $require_schema_match == 1 ]]; then
+  check_existing_schema
+  docker network inspect proxy >/dev/null
+elif ! docker network inspect proxy >/dev/null 2>&1; then
+  docker network create proxy || docker network inspect proxy >/dev/null
 fi
 
 # Fresh-deploy-only topology: never silently replace a legacy database.
@@ -64,10 +96,11 @@ for domain in auth order invitation media; do
     exit 1
   fi
 done
-build_release_images
+build_release_images "$require_schema_match"
 
 # Recheck after the build, before touching running services.
 docker compose config --format json | python3 infra/deploy/production-guard.py identity "$mode"
+if [[ $require_schema_match == 1 ]]; then check_existing_schema; fi
 snapshot_dir=
 if [[ $mode == update ]]; then
   # Build before downtime; quiesce all writers before taking the baseline.
@@ -77,34 +110,36 @@ if [[ $mode == update ]]; then
   snapshot_dir=$(mktemp -d)
   mkdir "$snapshot_dir/before" "$snapshot_dir/after"
   trap 'rc=$?; if [[ $rc == 0 ]]; then rm -r -- "$snapshot_dir"; else echo "Update stopped; applications may be offline. Inspect protected snapshots at $snapshot_dir before retrying." >&2; fi' EXIT
-  docker compose up -d --wait --no-build postgres
+  if [[ $require_schema_match == 0 ]]; then docker compose up -d --wait --no-build postgres; fi
   for service in auth order invitation media; do
     bash infra/deploy/database-access.sh snapshot "$service" > "$snapshot_dir/before/$service.json"
   done
   python3 infra/deploy/production-guard.py baseline "$snapshot_dir/before"
 fi
 
-docker compose up -d --wait --no-build postgres redis-app redis-queue minio
-for service in auth order invitation media; do
-  bash infra/deploy/database-access.sh init "$service"
-done
-for service in auth order invitation media; do
-  database_url=$(bash infra/deploy/database-access.sh migration-url "$service")
-  for attempt in 1 2 3; do
-    echo "Migrasi dan verifikasi $service-service (percobaan $attempt/3)..."
-    if DATABASE_URL="$database_url" docker run --rm --network wedding-database \
-      -e DATABASE_URL "$(migration_image "$service")" \
-      && bash infra/deploy/database-access.sh verify "$service"; then
-      break
-    fi
-    if [[ $attempt == 3 ]]; then
-      echo "Migrasi $service-service gagal setelah 3 percobaan." >&2
-      exit 1
-    fi
-    echo "Migrasi $service-service gagal. Mengulang percobaan $((attempt + 1))/3..." >&2
-    sleep 3
+if [[ $require_schema_match == 0 ]]; then
+  docker compose up -d --wait --no-build postgres redis-app redis-queue minio
+  for service in auth order invitation media; do
+    bash infra/deploy/database-access.sh init "$service"
   done
-done
+  for service in auth order invitation media; do
+    database_url=$(bash infra/deploy/database-access.sh migration-url "$service")
+    for attempt in 1 2 3; do
+      echo "Migrasi dan verifikasi $service-service (percobaan $attempt/3)..."
+      if DATABASE_URL="$database_url" docker run --rm --network wedding-database \
+        -e DATABASE_URL "$(migration_image "$service")" \
+        && bash infra/deploy/database-access.sh verify "$service"; then
+        break
+      fi
+      if [[ $attempt == 3 ]]; then
+        echo "Migrasi $service-service gagal setelah 3 percobaan." >&2
+        exit 1
+      fi
+      echo "Migrasi $service-service gagal. Mengulang percobaan $((attempt + 1))/3..." >&2
+      sleep 3
+    done
+  done
+fi
 
 if [[ $mode == update ]]; then
   for service in auth order invitation media; do
@@ -132,6 +167,12 @@ if (( ${#old_media[@]} )); then
   docker rm "${old_media[@]}"
 fi
 # Validate the new backend before reopening ingress to the frontend.
-docker compose up -d --wait --no-build core backend
+dependencies=()
+if [[ $require_schema_match == 1 ]]; then dependencies=(--no-deps); fi
+docker compose up -d --wait --no-build "${dependencies[@]}" core backend
 docker compose exec -T backend node -e 'fetch("http://127.0.0.1:4003/themes/catalog", {signal: AbortSignal.timeout(5000)}).then(async r => {if (!r.ok || !(await r.json()).success) throw Error("Catalog smoke test failed")}).catch(() => {console.error("Catalog smoke test failed; inspect core/backend logs."); process.exitCode=1})'
-docker compose up -d --wait --no-build
+if [[ $require_schema_match == 1 ]]; then
+  docker compose up -d --wait --no-build --no-deps worker frontend
+else
+  docker compose up -d --wait --no-build
+fi

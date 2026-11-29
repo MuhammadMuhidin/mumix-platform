@@ -25,6 +25,10 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(ci.classify(["apps/wedding/services/order-service/prisma/migrations/123/migration.sql"]),
                          {"wedding", "wedding_security", "operations"})
         self.assertEqual(ci.classify(["apps/landing/docker-compose.yml"]), {"landing", "operations"})
+        self.assertEqual(ci.classify(["apps/landing/Dockerfile"]), {"landing", "operations"})
+        self.assertEqual(ci.classify(["apps/cash/Dockerfile"]), {"cash", "operations"})
+        self.assertEqual(ci.classify(["apps/wedding/services/backend/Dockerfile"]),
+                         {"wedding", "wedding_preflight", "wedding_security", "operations"})
 
     def test_shared_code_and_docs(self):
         self.assertEqual(ci.classify(["Makefile"]), ci.GATES)

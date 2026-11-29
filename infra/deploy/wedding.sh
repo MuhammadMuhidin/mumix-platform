@@ -4,6 +4,10 @@ source "$(dirname -- "${BASH_SOURCE[0]}")/runtime.sh"
 action=$1
 if [[ $action == config ]]; then exec docker compose --profile provision config --quiet; fi
 if [[ $action == status ]]; then exec docker compose ps --all; fi
+if [[ $action == verify ]]; then
+  verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend
+  exit
+fi
 exec 9>>/run/lock/wedding-deploy.lock
 flock -n 9 || { echo 'Operasi Wedding lain sedang berjalan.' >&2; exit 1; }
 source infra/deploy/build-images.sh

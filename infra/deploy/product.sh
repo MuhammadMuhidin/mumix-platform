@@ -8,7 +8,7 @@ case "$product" in
   cash) project=cash ;;
   *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, atau PRODUCT=cash.' >&2; exit 2 ;;
 esac
-case "$action" in config|status|build|deploy|update|restart|rollback) ;; *) exit 2 ;; esac
+case "$action" in config|status|verify|build|deploy|update|restart|rollback) ;; *) exit 2 ;; esac
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 
@@ -39,6 +39,40 @@ if [[ $product != cash ]]; then
     exit 2
   fi
   export COMPOSE_PROJECT_NAME="$project" COMPOSE_FILE=docker-compose.yml COMPOSE_REMOVE_ORPHANS=false
+fi
+
+if [[ $action == verify ]]; then
+  case ${VERIFY_PUBLIC:-0} in 0|1) ;; *) echo 'Gunakan VERIFY_PUBLIC=0 atau VERIFY_PUBLIC=1.' >&2; exit 2 ;; esac
+  if [[ $product == cash && ${VERIFY_PUBLIC:-0} == 1 && ${CASH_PROJECT:-cash} != cash ]]; then
+    echo 'Verifikasi domain publik hanya untuk project cash.' >&2
+    exit 2
+  fi
+  case "$product" in
+    landing)
+      bash "$root/infra/deploy/landing.sh" verify
+      origin=https://www.mumix.biz.id health_path=/healthz
+      ;;
+    wedding)
+      bash "$root/infra/deploy/wedding.sh" verify
+      origin=https://wedding.mumix.biz.id health_path=/health
+      ;;
+    cash)
+      python3 infra/ops.py verify
+      origin=https://cash.mumix.biz.id health_path=/api/health/ready
+      ;;
+  esac
+  if [[ ${VERIFY_PUBLIC:-0} == 1 ]]; then
+    for path in "$health_path" /; do
+      status=$(curl --disable --proto '=https' --silent --show-error --max-time 15 \
+        --header 'Cache-Control: no-cache' --output /dev/null --write-out '%{http_code}' "$origin$path")
+      if [[ $status != 200 ]]; then
+        echo "$origin$path mengembalikan HTTP $status, diharapkan 200." >&2
+        exit 1
+      fi
+      printf '%s HTTP 200\n' "$origin$path"
+    done
+  fi
+  exit 0
 fi
 
 case "$product:$action" in

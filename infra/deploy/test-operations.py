@@ -25,20 +25,39 @@ project = os.environ.get("COMPOSE_PROJECT_NAME")
 # Record only non-sensitive fixture data.
 with (base / "calls").open("a") as stream:
     stream.write(json.dumps([project, args]) + "\n")
-if args[:2] == ["volume", "ls"]:
+if Path(sys.argv[0]).name == "curl":
+    print(config.get("public_status", "200"), end="")
+elif args[0] == "info":
+    print("8")
+elif args[:2] == ["volume", "ls"] and "--format" in args:
     print("wedding_postgres-data")
 elif args[:2] == ["ps", "-aq"]:
     pass
 elif args[0] == "compose":
     if "config" in args and "--format" in args:
         print(json.dumps(config["compose"]))
+    elif "config" in args and "--images" in args:
+        print("fixture/" + args[-1])
+    elif "ps" in args and "--services" in args:
+        print("\n".join(config.get("running", ["postgres", "redis-app", "redis-queue", "scanner", "minio"])))
     elif "ps" in args and ("-aq" in args or "--quiet" in args):
         print(project + "-" + args[-1])
+    elif "api/health/ready" in " ".join(args):
+        sys.exit(config.get("readiness_exit", 0))
     elif "_prisma_migrations" in " ".join(args):
+        if project == "cash":
+            query = args[-1]
+            if "to_regclass" in query:
+                print("_prisma_migrations")
+            elif "count(*)" in query:
+                print("0")
+            else:
+                print("\n".join(config["cash_history"]))
+            sys.exit(0)
         domain = next(x.split("=", 1)[1] for x in args if x.startswith("DB_NAME="))
         query = args[-1]
         history = config["history"][domain]
-        if "to_regclass" in query:
+        if "SELECT EXISTS" in query or "to_regclass" in query:
             print("t")
         elif "count(*)" in query:
             print("0")
@@ -49,15 +68,23 @@ elif args[0] == "compose":
                 print("999999_future\t" + "9" * 64)
         else:
             print("\n".join(name for name, _ in history))
+    elif "json_build_object" in " ".join(args):
+        print(json.dumps({"counts": {"admins": 1}, "themes": {"fixture": {"active": True}}}))
 elif args[0] == "inspect":
     if args[-2] == "{{.Name}}":
         print("/" + args[-1])
     elif args[-2] == "{{.Image}}":
         print(config["active_image"])
+    elif args[-2] == "{{.Config.Image}}":
+        print(config.get("prior_image", "fixture/" + args[-1].removeprefix(project + "-")))
+    elif args[-2].startswith("{{.Name}} {{.State.Status}}"):
+        state = "unhealthy" if config.get("unhealthy") == args[-1] else "healthy"
+        print("/" + args[-1] + " running " + state)
     elif "Health" in args[-2]:
         print("healthy")
 elif args[:2] == ["image", "inspect"] and "--format" in args:
-    print(config["target_image"])
+    image = config["target_image"]
+    print(image + " " + args[-1].split(":")[-1] if "org.opencontainers.image.revision" in args[-2] else image)
 '''
 
 
@@ -69,6 +96,7 @@ class OperationsTests(unittest.TestCase):
         self.scenario = self.fixture / "scenario.json"
         (self.fixture / "docker").write_text(DOCKER)
         (self.fixture / "docker").chmod(0o700)
+        (self.fixture / "curl").symlink_to(self.fixture / "docker")
         self.env = {"PATH": str(self.fixture) + ":" + os.environ["PATH"], "HOME": self.temp.name}
         domains = ("auth", "order", "invitation", "media")
         history = {}
@@ -92,11 +120,48 @@ class OperationsTests(unittest.TestCase):
         path = self.fixture / "calls"
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
+    def release_checkout(self, product):
+        root = self.fixture / "release"
+        shutil.copytree(ROOT / "apps" / product, root / "apps" / product,
+                        ignore=shutil.ignore_patterns(".env", ".local", "node_modules", ".next", "__pycache__"))
+        shutil.copy(ROOT / "Makefile", root)
+        shutil.copytree(ROOT / "infra/deploy", root / "infra/deploy")
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        subprocess.run(["git", "add", "."], cwd=root, check=True)
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.test",
+                        "commit", "-qm", "Product fixture"], cwd=root, check=True)
+        return root
+
+    def wedding_rollback_checkout(self):
+        root = self.release_checkout("wedding")
+        previous = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.test",
+                        "commit", "--allow-empty", "-qm", "Next release"], cwd=root, check=True)
+        return root, previous
+
     def test_explicit_product_and_compose_identity(self):
         self.assertNotEqual(self.run_make("restart", "").returncode, 0)
         self.assertNotEqual(self.run_make("restart", "wedding", COMPOSE_PROJECT_NAME="cash").returncode, 0)
         self.assertNotEqual(self.run_make("config", "landing", COMPOSE_FILE="another.yml").returncode, 0)
         self.assertEqual(self.calls(), [])
+
+    def test_landing_public_verify_rejects_redirect_without_following(self):
+        self.config["public_status"] = "308"
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("verify", "landing", VERIFY_PUBLIC="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("HTTP 308", result.stderr)
+        self.assertEqual(self.calls()[-1][1][-1], "https://www.mumix.biz.id/healthz")
+        self.assertNotIn("--location", self.calls()[-1][1])
+
+    def test_wedding_verify_rejects_unhealthy_worker(self):
+        self.config["unhealthy"] = "wedding-worker"
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("verify", "wedding")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("wedding-worker", result.stderr)
+        self.assertTrue(all(project == "wedding" and command[0] in ("compose", "inspect")
+                            for project, command in self.calls()))
 
     def test_cash_only_change_never_updates_wedding(self):
         root = self.fixture / "repo"
@@ -143,8 +208,8 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(restarted, [["compose", "restart", "--no-deps", "core", "backend", "worker", "frontend"]])
 
     def test_wedding_rollback_checks_history_before_app_recreate(self):
-        previous = subprocess.check_output(["git", "rev-parse", "HEAD^1"], cwd=ROOT, text=True).strip()
-        result = self.run_make("rollback", "wedding", ROLLBACK_REVISION=previous)
+        root, previous = self.wedding_rollback_checkout()
+        result = self.run_make("rollback", "wedding", root, ROLLBACK_REVISION=previous)
         self.assertEqual(result.returncode, 0, result.stderr)
         commands = [args for _, args in self.calls()]
         first_stop = commands.index(["compose", "stop", "frontend"])
@@ -157,13 +222,13 @@ class OperationsTests(unittest.TestCase):
     def test_wedding_extra_migration_blocks_rollback(self):
         self.config["extra_migration"] = True
         self.scenario.write_text(json.dumps(self.config))
-        previous = subprocess.check_output(["git", "rev-parse", "HEAD^1"], cwd=ROOT, text=True).strip()
-        result = self.run_make("rollback", "wedding", ROLLBACK_REVISION=previous)
+        root, previous = self.wedding_rollback_checkout()
+        result = self.run_make("rollback", "wedding", root, ROLLBACK_REVISION=previous)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("checksum migrasi", result.stderr)
         self.assertFalse(any(args[:2] in (["compose", "stop"], ["compose", "up"]) for _, args in self.calls()))
 
-    def test_cash_restart_requires_live_image_matching_release(self):
+    def cash_state(self, current):
         state = self.fixture / "cash"
         subprocess.run(["python3", "infra/configure.py"], cwd=ROOT / "apps/cash",
                        env=self.env | {"CASH_STATE_ROOT": str(self.fixture)}, check=True, stdout=subprocess.DEVNULL)
@@ -174,7 +239,11 @@ class OperationsTests(unittest.TestCase):
             settings = settings.replace(f"{service}_MEMORY=\n", f"{service}_MEMORY=256m\n")
         config.write_text(settings)
         release = state / "release.json"
-        release.write_text(json.dumps({"current": {"revision": "a" * 40, "image": AFTER}}))
+        release.write_text(json.dumps({"current": current}))
+        return release
+
+    def test_cash_restart_requires_live_image_matching_release(self):
+        release = self.cash_state({"revision": "a" * 40, "image": AFTER})
         wrong_image = self.run_make("restart", "cash", CASH_STATE_ROOT=str(self.fixture))
         self.assertNotEqual(wrong_image.returncode, 0)
         self.assertFalse(any("restart" in args for _, args in self.calls()))
@@ -184,6 +253,68 @@ class OperationsTests(unittest.TestCase):
         self.assertTrue(all(project == "cash" for project, _ in self.calls()))
         self.assertEqual([args[-3:] for _, args in self.calls() if "restart" in args],
                          [["restart", "--no-deps", "frontend"]])
+
+    def test_cash_verify_requires_scanner_and_frontend_readiness(self):
+        self.cash_state({"revision": "a" * 40, "image": BEFORE})
+        self.config["running"] = ["postgres", "minio"]
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("scanner", result.stderr)
+        self.config["running"].append("scanner")
+        self.config["readiness_exit"] = 1
+        self.scenario.write_text(json.dumps(self.config))
+        self.assertNotEqual(self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture)).returncode, 0)
+        self.config["readiness_exit"] = 0
+        self.scenario.write_text(json.dumps(self.config))
+        self.assertEqual(self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture)).returncode, 0)
+
+    def test_cash_schema_preserving_update_rejects_drift_then_only_updates_frontend(self):
+        root = self.release_checkout("cash")
+        manifest = (ROOT / "apps/cash/infra/migrations.sha256").read_text().splitlines()
+        self.cash_state({"revision": "a" * 40, "image": BEFORE, "schema": manifest})
+        self.config["cash_history"] = manifest[:-1]
+        self.scenario.write_text(json.dumps(self.config))
+        options = {"CASH_STATE_ROOT": str(self.fixture), "REQUIRE_SCHEMA_MATCH": "1"}
+        result = self.run_make("update", "cash", root, **options)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Histori database Cash berbeda", result.stderr)
+        self.assertFalse(any(set(("up", "run", "stop", "start")) & set(args) for _, args in self.calls()))
+        self.config["cash_history"] = manifest
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("update", "cash", root, **options)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        writes = [args for _, args in self.calls() if set(("up", "run", "stop", "start")) & set(args)]
+        self.assertEqual([args[-2:] for args in writes], [["180", "frontend"]])
+        self.assertIn("--no-deps", writes[0])
+
+    def test_wedding_schema_preserving_update_rejects_drift_and_keeps_state_services(self):
+        root = self.release_checkout("wedding")
+        wedding = root / "apps/wedding"
+        env_file = wedding / ".env"
+        env_file.write_text("\n".join(
+            f"{line.split('=', 1)[0]}=fixture-only-secret-{index:032d}"
+            if "_PASSWORD=" in line or "_TOKEN=" in line else line
+            for index, line in enumerate((wedding / ".env.example").read_text().splitlines())
+        ) + "\n")
+        original_env = env_file.read_bytes()
+        for service in ("frontend", "core", "backend", "minio", "minio-init"):
+            self.config["compose"]["services"][service] = {"image": f"fixture/{service}"}
+        self.config["extra_migration"] = True
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("update", "wedding", root, REQUIRE_SCHEMA_MATCH="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checksum migrasi", result.stderr)
+        self.assertFalse(any(set(("up", "run", "stop", "start", "build")) & set(args) for _, args in self.calls()))
+        self.config["extra_migration"] = False
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("update", "wedding", root, REQUIRE_SCHEMA_MATCH="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        starts = [args for _, args in self.calls() if args[:2] == ["compose", "up"]]
+        self.assertEqual([args[-2:] for args in starts], [["core", "backend"], ["worker", "frontend"]])
+        self.assertTrue(all("--no-deps" in args for args in starts))
+        self.assertFalse(any(args[0] in ("run", "build") for _, args in self.calls()))
+        self.assertEqual(env_file.read_bytes(), original_env)
 
 
 if __name__ == "__main__":
