@@ -835,8 +835,7 @@ dialog { background: var(--surface); box-shadow: 0 25px 80px #12333a40; }
 .hero-visual { isolation: isolate; overflow: hidden; aspect-ratio: 1.35; background: radial-gradient(ellipse at 8% 100%, #67967f, transparent 70%), linear-gradient(135deg, #123b39, #075851); }
 .hero-visual::before { content: ""; position: absolute; z-index: -1; inset: 8% 15%; border: 1px solid #e7cb9f80; border-radius: 50%; }
 .hero-sheet { width: 78%; aspect-ratio: auto; min-width: 0; padding: 5%; display: grid; gap: .45rem; background: #fffefa; transform: rotate(-4deg); box-shadow: 0 15px 35px #09271d44; }
-.sheet-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .3rem; font-weight: 750; font-size: clamp(.67rem, 1.3vw, .9rem); }
-.sheet-header small { color: var(--muted); font-size: .65rem; font-weight: 500; }
+.sheet-header { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem; font-weight: 750; font-size: clamp(.67rem, 1.3vw, .9rem); }
 .sheet-balance { display: grid; gap: .2rem; padding: .55rem; border-radius: .5rem; background: #e4efe5; color: var(--dark); font-size: clamp(.61rem, 1.2vw, .78rem); }
 .sheet-balance strong { line-height: 1.25; }
 .sheet-bars { height: clamp(2.5rem, 6vw, 5.25rem); margin: .3rem 0; }

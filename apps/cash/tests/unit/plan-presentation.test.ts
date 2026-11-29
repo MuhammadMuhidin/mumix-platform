@@ -34,12 +34,15 @@ test("price changes, equal prices and large integer values are handled exactly",
   assert.equal(large[0].name, "A");
 });
 
-test("admin description overrides the duration fallback and blank uses the fallback", () => {
+test("only admin descriptions are displayed; empty or missing descriptions stay empty", () => {
   const result = presentPlans([
-    { ...plans[2], description: "Untuk komunitas kecil." },
+    { ...plans[2], description: "  Untuk komunitas kecil.  " },
+    { ...plans[3], description: "" },
     { ...plans[0], description: "  " },
+    plans[1],
+    { name: "Custom", days: 45, price: "50000" },
   ]);
   assert.equal(result[0].description, "Untuk komunitas kecil.");
-  assert.equal(result[1].description, "Cocok untuk kas rutin jangka panjang.");
+  assert.deepEqual(result.slice(1).map((p) => p.description), ["", "", "", ""]);
   assert.equal(presentPlans([{...plans[2], price: "0"}, ...plans]).every((p) => !p.savings && !p.bestValue), true);
 });
