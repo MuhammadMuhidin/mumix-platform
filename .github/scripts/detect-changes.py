@@ -3,12 +3,13 @@ import os
 import re
 import subprocess
 
-GATES = frozenset({"landing", "wedding", "cash", "operations"})
+GATES = frozenset({"landing", "wedding", "cash", "order", "operations"})
 MANUAL = {
     "all": GATES,
     "landing": {"landing"},
     "wedding": {"wedding"},
     "cash": {"cash"},
+    "order": {"order"},
     "operations": {"operations"},
 }
 WORKFLOWS = {
@@ -56,6 +57,8 @@ def classify(paths):
             selected.add("landing")
             if path in {"apps/landing/Dockerfile", "apps/landing/docker-compose.yml"}:
                 selected.add("operations")
+        elif path.startswith("apps/order/"):
+            selected.add("order")
         elif path.startswith("apps/cash/"):
             selected.add("cash")
             if path in {"apps/cash/Dockerfile", "apps/cash/infra/ops.py", "apps/cash/infra/configure.py"} or path.startswith("apps/cash/docker-compose"):
