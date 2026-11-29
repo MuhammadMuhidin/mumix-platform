@@ -1,6 +1,13 @@
 name: wedding
 
+x-logging: &bounded-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
 x-postgres: &postgres
+  logging: *bounded-logging
   image: postgres:16-alpine
   restart: unless-stopped
   stop_grace_period: 30s
@@ -19,11 +26,7 @@ x-node-service: &node-service
   pids_limit: 256
   mem_limit: 768m
   cpus: ${WEDDING_NODE_CPUS:-1.5}
-  logging:
-    driver: json-file
-    options:
-      max-size: '10m'
-      max-file: '3'
+  logging: *bounded-logging
   restart: unless-stopped
   stop_grace_period: 30s
   networks: [internal]
@@ -168,6 +171,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
 
   redis-app:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-app
     image: redis:7-alpine
     environment:
@@ -187,6 +191,7 @@ services:
       retries: 10
 
   redis-queue:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-queue
     image: redis:7-alpine
     environment:
@@ -205,6 +210,7 @@ services:
       retries: 10
 
   minio:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-minio
     build: ./infra/minio
     image: ${COMPOSE_PROJECT_NAME:-wedding}-minio:${WEDDING_MINIO_IMAGE_TAG:-local}
@@ -225,6 +231,7 @@ services:
       start_period: 10s
 
   minio-init:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init
     image: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init:${WEDDING_MINIO_INIT_IMAGE_TAG:-local}
     build:
