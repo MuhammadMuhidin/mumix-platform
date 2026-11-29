@@ -1,0 +1,22 @@
+# Operasi produk dari root monorepo
+
+Jalankan `make <operasi> PRODUCT=<landing|wedding|cash>` dari root checkout rilis yang direview. CLI menargetkan satu produk per perintah. `config` memvalidasi konfigurasi, `status` menampilkan service, dan `build` membentuk image dari context produk. `deploy` memakai prosedur instalasi tiap produk, termasuk guard dan kebutuhan bootstrap existing.
+
+| Operasi | Landing | Wedding | Cash |
+| --- | --- | --- | --- |
+| `build` | Compose `build frontend`. | Build image runtime, provisioning dan migrasi melalui skrip build Wedding. | `infra/build.sh` membentuk pasangan image sesuai SHA checkout. |
+| `update` | Build dan rollout frontend dari checkout saat ini. | Deploy ulang dari checkout saat ini dengan lock, migrasi, guard snapshot, dan health yang sama dengan update existing. | Pakai image yang sudah dibangun dan operasi `infra/ops.py` dengan state existing. |
+| `restart` | Hanya container frontend existing, dengan cek health. | Hanya core, backend, worker, dan frontend existing setelah guard volume/proyek. | Hanya frontend existing yang cocok dengan image rilis sehat, memakai lock operator dan cek readiness. |
+| `rollback` | Berikan `ROLLBACK_IMAGE` berupa tag yang dicetak saat deploy/update. Tag memuat ID image yang harus cocok dengan image lokal. | Berikan `ROLLBACK_REVISION` berupa SHA penuh monorepo dengan image Wedding yang masih tersimpan dan riwayat migrasi identik. | Gunakan pasangan rilis sehat terdahulu yang dipilih guard operator. Histori migrasi dan image ID diperiksa. |
+
+`update` dari root memakai checkout yang sudah dipilih operator. Untuk menghindari restart pada perubahan produk lain, berikan `DEPLOYED_REVISION=<SHA rilis aktif>` yang tercatat. Jika tree produk identik, perintah keluar sebelum operasi Docker. Jalankan operasi dari checkout terpisah bila beberapa operator perlu bekerja bersamaan. Landing dan Wedding mengunci operasi root per produk. Cash memakai `ops.lock` dan state yang sama seperti sebelumnya. Gunakan satu entry point operasi per project selama perubahan berlangsung.
+
+## Sebelum rollout dan rollback
+
+1. Cocokkan project Compose, label container, network, mount, state operator, identitas volume serta image rilis lama. Jaga checkout dan konfigurasi lama. Pindahkan konfigurasi privat dengan cara yang disetujui. Jalankan `make config` dan `make status` untuk produk yang dipilih.
+2. Untuk Wedding dan Cash, verifikasi histori schema, identitas data dan backup yang bisa dipulihkan. Latih workflow media, session, role, nama DNS dan rollback pada salinan terisolasi. Pakai package image yang sudah diverifikasi untuk Cash, dan catat ID semua image sebelum cutover.
+3. Untuk Landing, simpan tag `mumix-store-frontend:rollback-<id>` yang dicetak oleh CLI. Rollback memakai ID lokal itu dan melakukan cek health dan redirect setelah pergantian. Untuk peralihan versi pertama dari stack lama, CLI menyimpan ID image container existing sebelum membangun image baru.
+4. Untuk Wedding, rollback otomatis dibatasi pada kandidat monorepo dengan Compose, template ENV, definisi Redis/MinIO, schema dan migrasi yang sama. CLI membandingkan histori dan checksum pada empat database, memastikan image sudah ada, lalu mengganti container aplikasi. Frontend tetap berhenti bila smoke katalog gagal. Jika guard menolak atau target berada di checkout lama, gunakan prosedur pemulihan di runbook Wedding setelah review.
+5. Untuk Cash, gunakan state operator dan `release.json` existing. Jika histori schema berbeda, ikuti prosedur perbaikan maju atau restore terisolasi dan rekonsiliasi sesuai runbook Cash. Pertahankan ingress masing-masing saat mengembalikan image.
+
+Perubahan production memerlukan persetujuan pemilik. Jangan memakai fresh deploy sebagai pemulihan state yang hilang. Pertahankan volume dan image terdahulu selama periode rollback. [Konfigurasi Compose](../compose/README.md) · [Runbook Wedding](../../apps/wedding/docs/vps-deployment.md) · [Runbook Cash](../../apps/cash/docs/operations.md)

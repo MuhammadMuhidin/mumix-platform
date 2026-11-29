@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-mode=${1:?init, migration-url, verify, snapshot or provision}
+mode=${1:?init, migration-url, verify, verify-exact, snapshot or provision}
 service=${2:?service}
 case "$service" in auth|order|invitation|media) ;; *) exit 2 ;; esac
 # Only return the requested value; never print the resolved Compose configuration.
@@ -96,6 +96,24 @@ elif [[ "$mode" == snapshot ]]; then
   esac
 elif [[ "$mode" == verify ]]; then
   verify_migrations
+elif [[ "$mode" == verify-exact ]]; then
+  verify_migrations
+  if [[ $(owner_psql -At -c 'SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL') != 0 ]]; then
+    echo "Histori migrasi $service memiliki migrasi yang belum selesai." >&2
+    exit 1
+  fi
+  expected=$(
+    for file in "$script_dir/../../services/$service-service/prisma/migrations/"*/migration.sql; do
+      [[ -f $file ]] || continue
+      hash=$(sha256sum < "$file") || exit 1
+      printf '%s\t%s\n' "$(basename "$(dirname "$file")")" "${hash%% *}"
+    done | LC_ALL=C sort
+  )
+  applied=$(owner_psql -At -F $'\t' -c 'SELECT migration_name, checksum FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name COLLATE "C"')
+  if [[ $applied != "$expected" ]]; then
+    echo "Histori atau checksum migrasi $service berbeda. Rollback dihentikan." >&2
+    exit 1
+  fi
 elif [[ "$mode" == provision ]]; then
   verify_migrations
   echo "Provisioning runtime access for $service (database $db)."
