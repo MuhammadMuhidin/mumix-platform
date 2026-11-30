@@ -57,3 +57,10 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1,h2,h3{line-height:1.22;letter-spac
 .order-percentage-field{position:relative;min-width:0}
 .order-percentage-field input{padding-inline-end:42px;font-size:16px;font-variant-numeric:tabular-nums}
 .order-percentage-field>span{position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+
+/* Stable queue audio control: the label and optional permission hint cannot resize the button. */
+.order-queue-notice{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,156px);align-items:center;gap:8px 12px;min-width:0}
+.order-queue-notice>span{min-width:0}
+.order-queue-notice>.order-sound-toggle{width:100%;min-width:0;height:44px;min-height:44px;box-sizing:border-box;padding:0 10px;white-space:nowrap;font-size:.85rem}
+.order-queue-notice>.order-sound-hint{grid-column:1/-1}
+@media(max-width:360px){.order-queue-notice{grid-template-columns:minmax(0,1fr) minmax(0,140px);column-gap:8px}}
