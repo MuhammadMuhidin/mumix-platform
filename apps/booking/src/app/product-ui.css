@@ -35,3 +35,5 @@ body:has(.mumix-product-landing)>.mumix-work-footer{display:none}
 @media print{.mumix-product-nav,.mumix-product-footer,.mumix-work-sidebar{display:none!important}}
 
 @media(max-width:760px){header.mumix-unified-header:has(.mumix-product-nav){backdrop-filter:none;background:#fff}}
+
+.mumix-product-landing #paket .grid,.mumix-product-landing .booking-pricing{align-items:stretch}.mumix-product-landing :is(.price-card,.booking-price-card) .mumix-plan-dialog button:not(.mumix-plan-close){background:#075851;color:#fff;border-radius:999px;min-height:44px}.mumix-product-nav a:focus-visible,.mumix-plan-details:focus-visible{outline:2px solid #075851;outline-offset:3px}
