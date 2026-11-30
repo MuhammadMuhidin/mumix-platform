@@ -29,6 +29,7 @@ jobs:
       landing: ${{ steps.detect.outputs.landing }}
       wedding: ${{ steps.detect.outputs.wedding }}
       cash: ${{ steps.detect.outputs.cash }}
+      order: ${{ steps.detect.outputs.order }}
       operations: ${{ steps.detect.outputs.operations }}
     steps:
       - uses: actions/checkout@v4
@@ -461,6 +462,40 @@ jobs:
             apps/cash/release.tar.zst
             apps/cash/release.sha256
 
+  order:
+    needs: scope
+    if: needs.scope.outputs.order == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/order
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.22.3" }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm run build
+      - name: PostgreSQL role and checkout invariants
+        run: bash tests/integration/run.sh
+      - name: Start isolated Order development stack
+        run: make dev
+      - name: Smoke check runtime DB roles and HTTP
+        run: |
+          curl --fail --silent --show-error http://localhost:3140/api/health/ready
+          curl --fail --silent --show-error http://localhost:3140/login > /dev/null
+      - name: Scan Order dependencies, source and images
+        run: |
+          npm audit --audit-level=high
+          bash ../../.github/scripts/scan-source.sh order
+          bash ../../.github/scripts/scan-images.sh mumix-order-runtime:local mumix-order-operator:local
+      - if: always()
+        run: test ! -f .local/stack.env || bash infra/local.sh stop
+
   operations:
     needs: scope
     if: needs.scope.outputs.operations == 'true'
@@ -494,7 +529,7 @@ jobs:
 
   verification:
     name: Verifikasi platform
-    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, operations, security]
+    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, operations, security]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -510,10 +545,10 @@ jobs:
           if scope['result'] != 'success':
               sys.exit('Change detection failed.')
           selected = scope['outputs']
-          if set(selected) != {'landing', 'wedding', 'cash', 'operations'} or any(v not in ('true', 'false') for v in selected.values()):
+          if set(selected) != {'landing', 'wedding', 'cash', 'order', 'operations'} or any(v not in ('true', 'false') for v in selected.values()):
               sys.exit('Gate selection is incomplete.')
           required = {name: selected['wedding'] == 'true' for name in ('wedding_services', 'wedding_infrastructure', 'wedding_e2e')}
-          required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'operations')})
+          required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'order', 'operations')})
           required['security'] = any(selected[name] == 'true' for name in ('landing', 'wedding', 'cash'))
           if set(required) != set(results):
               sys.exit('Gate results are incomplete.')

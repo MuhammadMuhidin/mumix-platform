@@ -1,0 +1,29 @@
+BEGIN;
+INSERT INTO outlets(id,slug,name,subscription_end) VALUES
+ ('10000000-0000-4000-8000-000000000001','auth-fixture','Active',now()+interval '1 day'),
+ ('10000000-0000-4000-8000-000000000002','expired-fixture','Expired',now()-interval '1 day');
+INSERT INTO accounts(id,tenant_id,username,password_hash,role,must_change_password) VALUES
+ ('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','owner-a','fixture','OWNER',true),
+ ('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002','owner-b','fixture','OWNER',false),
+ ('20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000002','cashier-b','fixture','CASHIER',false);
+INSERT INTO sessions(token_hash,account_id,expires_at) VALUES
+ (repeat('a',64),'20000000-0000-4000-8000-000000000001',now()+interval '1 hour'),
+ (repeat('b',64),'20000000-0000-4000-8000-000000000002',now()+interval '1 hour'),
+ (repeat('c',64),'20000000-0000-4000-8000-000000000003',now()+interval '1 hour'),
+ (repeat('d',64),'20000000-0000-4000-8000-000000000001',now()-interval '1 hour');
+SET LOCAL ROLE order_tenant;
+DO $$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM principal(repeat('a',64)) WHERE role='OWNER' AND entitled AND must_change_password) THEN RAISE EXCEPTION 'First login policy missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM principal(repeat('b',64)) WHERE role='OWNER' AND NOT entitled) THEN RAISE EXCEPTION 'Expired owner read-only denied'; END IF;
+ IF EXISTS(SELECT 1 FROM principal(repeat('c',64))) OR EXISTS(SELECT 1 FROM principal(repeat('d',64))) THEN RAISE EXCEPTION 'Expired session or cashier accepted'; END IF;
+ IF EXISTS(SELECT 1 FROM outlets) THEN RAISE EXCEPTION 'Missing tenant context leaks outlet'; END IF;
+ BEGIN PERFORM password_hash FROM accounts; RAISE EXCEPTION 'Tenant role can read password hashes';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT set_config('mumix.tenant_id','10000000-0000-4000-8000-000000000001',true);
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM outlet_settings WHERE expiry_minutes=30 AND tax_bps=0 AND service_bps=0) THEN RAISE EXCEPTION 'Outlet defaults missing'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM payment_methods WHERE name='Tunai' AND kind='CASH' AND active) THEN RAISE EXCEPTION 'Default payment method missing'; END IF;
+END $$;
+ROLLBACK;
