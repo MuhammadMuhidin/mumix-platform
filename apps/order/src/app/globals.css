@@ -16,3 +16,5 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1,h2,h3{line-height:1.22;letter-spac
 
 .hours-time{border:0;padding:0;margin:0;min-width:0;display:grid;gap:10px}.hours-time:disabled{opacity:.65}.hours-time input[type=time]{font-variant-numeric:tabular-nums}.cart-jump{touch-action:manipulation}.cart-summary{scroll-margin-bottom:90px}.cart-page:has(.cart-jump) .cart-summary{padding-bottom:20px}.menu-card .menu-price{font-variant-numeric:tabular-nums}
 @media(max-width:600px){.workspace-sidebar{gap:6px}.workspace-role{padding-bottom:6px}.workspace-account{padding:2px 0 0}.workspace-nav .nav-item{min-width:64px}.cart-jump{font-size:.84rem}.cart-jump strong{white-space:nowrap}.cart-page:has(.cart-jump){padding-bottom:84px}}
+
+.price-card.price-featured{border-color:var(--brand)}.price-card .plan-reference{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.price-card .summary h3{margin:0}.price-card .plan-reference del{font-size:.9rem}

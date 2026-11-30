@@ -7,22 +7,25 @@ import {extendSubscription} from "@/modules/subscription/period";
 import type {Tx} from "@/shared/db";
 import {pageWindow} from "@/shared/pagination";
 const requiredNumber=z.string().trim().min(1).pipe(z.coerce.number<string>().int());
-const planSchema=z.object({name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:requiredNumber.pipe(z.number().min(1).max(3660)),price:requiredNumber.pipe(z.number().min(0).max(1_000_000_000_000))});
+const money=requiredNumber.pipe(z.number().min(0).max(1_000_000_000_000));
+const regularPrice=z.preprocess(v=>typeof v==="string"&&v.trim()===""?null:v??null,money.nullable());
+const planSchema=z.object({name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:requiredNumber.pipe(z.number().min(1).max(3660)),price:money,regularPrice,featured:z.boolean().default(false)});
+const validRegularPrice=(v:{regularPrice:number|null;price:number})=>v.regularPrice===null||v.regularPrice>v.price;
 const customerSchema=z.object({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:usernameSchema,password:passwordSchema,planId:z.uuid()});
 async function event(tx:Tx,actor:string,action:string,resource:string){
  await tx.platformAudit.create({data:{actor_id:actor,action,resource_id:resource}});
 }
 export function createPlan(token:string|undefined,raw:unknown){
- const input=planSchema.parse(raw);
+ const input=planSchema.refine(validRegularPrice,{path:["regularPrice"],message:"Harga normal harus lebih besar dari harga jual."}).parse(raw);
  return adminTask(token,async(tx,a)=>{
-  const plan=await tx.plan.create({data:{name:input.name,description:input.description,duration_days:input.durationDays,price:BigInt(input.price)}});
+  const plan=await tx.plan.create({data:{name:input.name,description:input.description,duration_days:input.durationDays,price:BigInt(input.price),regular_price:input.regularPrice===null?null:BigInt(input.regularPrice),featured:input.featured}});
   await event(tx,a.account_id,"PLAN_CREATED",plan.id);
  });
 }
 export function updatePlan(token:string|undefined,raw:unknown){
- const input=planSchema.extend({id:z.uuid(),active:z.boolean()}).parse(raw);
+ const input=planSchema.extend({id:z.uuid(),active:z.boolean()}).refine(validRegularPrice,{path:["regularPrice"],message:"Harga normal harus lebih besar dari harga jual."}).parse(raw);
  return adminTask(token,async(tx,a)=>{
-  await tx.plan.update({where:{id:input.id},data:{name:input.name,description:input.description,duration_days:input.durationDays,price:BigInt(input.price),active:input.active}});
+  await tx.plan.update({where:{id:input.id},data:{name:input.name,description:input.description,duration_days:input.durationDays,price:BigInt(input.price),regular_price:input.regularPrice===null?null:BigInt(input.regularPrice),featured:input.featured&&input.active,active:input.active}});
   await event(tx,a.account_id,"PLAN_UPDATED",input.id);
  });
 }

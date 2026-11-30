@@ -1,7 +1,7 @@
 # Mumix Order
 Aplikasi pemesanan QR meja, pembayaran di kasir dan laporan outlet. Kontrak bisnis: [docs/business-process.md](docs/business-process.md). Aturan engineering: [AGENTS.md](AGENTS.md).
 ## Implementasi saat ini
-- Admin: paket tanpa harga/deskripsi bawaan, aktivasi pelanggan, perpanjangan, reset password, suspend outlet.
+- Admin: paket tanpa harga/deskripsi bawaan, harga normal opsional, satu paket unggulan aktif, aktivasi pelanggan, perpanjangan, reset password, suspend outlet.
 - Pemilik: katalog, foto privat MinIO, pilihan menu, QR meja, kasir, metode pembayaran, jadwal dan biaya.
 - Pengunjung: katalog melalui QR, keranjang lokal, perhitungan ulang server, nomor harian dan status/struk bertoken.
 - Kasir: input langsung, perubahan/pembatalan pending, polling, lock pembayaran, pembayaran final, cetak struk dan tiket dapur.
@@ -56,3 +56,5 @@ Operator memeriksa image dan checksum migrasi. Rollback hanya jika schema sebelu
 Kode belum membuktikan kesiapan produksi sampai CI dan uji VPS/Chromium lulus. Backup/restore PostgreSQL dan MinIO, scanner/image audit, uji printer fisik, uji beban, pengujian akses lintas tenant dan rekonsiliasi perlu diverifikasi. Foto hanya JPEG/PNG/WebP yang di-decode lalu di-encode ulang; MinIO privat. Katalog dibatasi 500 menu sebagai batas teknis; antrean, riwayat, pelanggan dan histori langganan dipaginasi 50 data. Ekspor dibatasi 5000 transaksi per file; pecah rentang bila lebih. Penghapusan katalog yang belum pernah dipakai bersifat permanen; item yang pernah dipakai diarsipkan. Kategori yang masih memiliki menu aktif harus dikosongkan terlebih dahulu; akun kasir dinonaktifkan untuk mempertahankan audit identitas. Durasi paket satuan hari, pembulatan setengah ke atas. Lock 2 menit; marker penerimaan dana tidak otomatis hilang setelah lease habis. Pemilik dapat mencatat penerimaan yang telah diverifikasi atau melepas marker jika dana terbukti belum diterima. Jangan menerima uang dua kali. Tidak ada refund/diskon/inventaris/shift/delivery.
 
 Untuk builder di belakang proxy TLS, set `BUILD_CA` ke path absolut berkas CA tepercaya. Compose meneruskannya sebagai secret BuildKit saat membangun frontend dan operator.
+
+Harga paket: harga jual wajib, harga normal opsional harus lebih tinggi dan benar-benar merupakan harga pembanding yang berlaku. Kosongkan harga normal untuk menyembunyikan harga coret/penghematan. Pilih maksimal satu paket aktif sebagai unggulan; nonaktifkan unggulan sebelumnya sebelum memilih yang baru. Estimasi bulanan tampil untuk durasi di atas 30 hari (365 hari dibagi 12; durasi lain berdasarkan 30 hari), bukan cicilan. Harga jual saja dicatat dalam langganan. Tidak ada paket, harga atau deskripsi yang dibuat otomatis.

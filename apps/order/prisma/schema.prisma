@@ -90,6 +90,8 @@ model Plan {
   description String @default("")
   duration_days Int
   price BigInt
+  regular_price BigInt?
+  featured Boolean @default(false)
   active Boolean @default(true)
   subscriptions Subscription[]
   @@map("plans")
