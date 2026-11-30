@@ -1332,8 +1332,16 @@ body:has(.mumix-page) { background: #fbf7f0; }
 @media (prefers-reduced-motion: no-preference) {
   .mumix-collection .mumix-catalog-grid .mumix-theme-card { animation: none; }
 }
-/* Preserve stacking above ordinary content without snapshotting navigation. */
+/* A filtered ancestor creates a containing block for fixed descendants.
+   Keep the storefront dock attached to the viewport, not the sticky header. */
 @media (max-width: 44rem) {
+  header.mumix-unified-header.mumix-store-navigation[data-product="wedding"] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    filter: none;
+    transform: none;
+    background: #fff;
+  }
   .mumix-store-navigation { z-index: 40; }
   .mumix-bottom-nav { z-index: 50; }
 }

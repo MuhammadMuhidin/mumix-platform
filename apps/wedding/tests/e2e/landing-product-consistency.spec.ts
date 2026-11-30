@@ -66,3 +66,28 @@ test('landing and collections describe the same invitation features and limits',
     await expect(page.getByRole('heading', { name: 'Spesifikasi produk' })).toHaveCount(0);
   }
 });
+
+test('mobile storefront navigation remains fixed to viewport bottom while scrolling and navigating', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const route of ['/', '/collections', '/cart']) {
+    await page.goto(route);
+    const dock = page.getByRole('navigation', { name: 'Navigasi bawah' });
+    await expect(dock).toBeVisible();
+    const assertDock = async () => {
+      await expect.poll(async () => dock.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return getComputedStyle(el).position === 'fixed' &&
+          rect.top > window.innerHeight / 2 &&
+          window.innerHeight - rect.bottom >= -1 &&
+          window.innerHeight - rect.bottom < 40;
+      })).toBe(true);
+    };
+    await assertDock();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await assertDock();
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByRole('navigation', { name: 'Navigasi bawah', includeHidden: true })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Navigasi utama' })).toBeVisible();
+});
