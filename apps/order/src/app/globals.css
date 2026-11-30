@@ -18,3 +18,11 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1,h2,h3{line-height:1.22;letter-spac
 @media(max-width:600px){.workspace-sidebar{gap:6px}.workspace-role{padding-bottom:6px}.workspace-account{padding:2px 0 0}.workspace-nav .nav-item{min-width:64px}.cart-jump{font-size:.84rem}.cart-jump strong{white-space:nowrap}.cart-page:has(.cart-jump){padding-bottom:84px}}
 
 .price-card.price-featured{border-color:var(--brand)}.price-card .plan-reference{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.price-card .summary h3{margin:0}.price-card .plan-reference del{font-size:.9rem}
+
+/* Password visibility controls: small icon, accessible touch target, no layout shift. */
+.order-password-field .order-password-control{position:relative;min-width:0}
+.order-password-field .order-password-control input{min-height:48px;padding-inline-end:52px;font-size:16px}
+.order-password-field button.order-password-toggle{position:absolute;inset-inline-end:2px;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:44px;padding:0;background:transparent;border:0;color:var(--muted);box-shadow:none;border-radius:8px}
+.order-password-field button.order-password-toggle:hover:not(:disabled){background:var(--soft);color:var(--brand);border:0}
+.order-password-field button.order-password-toggle:focus-visible{outline:2px solid var(--brand);outline-offset:-3px}
+.order-password-field .order-password-control input::-ms-reveal{display:none}
