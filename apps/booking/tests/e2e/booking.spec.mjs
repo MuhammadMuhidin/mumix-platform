@@ -81,6 +81,9 @@ test('admin controls real public package presentation and inactive plans are hid
 for(const width of [390,1440])test('canonical store navigation '+width,async({page})=>{
  await page.setViewportSize({width,height:844});
  await page.goto('/');
+ await expect(page.locator('main footer')).toHaveCount(0);
+ await expect(page.locator('body > .mumix-work-footer')).not.toBeVisible();
+ await expect(page.getByRole('heading',{name:'Pertanyaan umum',exact:true})).toBeVisible();
  const nav=page.getByRole('navigation',{name:'Navigasi utama'});
  await expect(nav).toBeVisible();
  await expect(nav.getByRole('link')).toHaveCount(3);
