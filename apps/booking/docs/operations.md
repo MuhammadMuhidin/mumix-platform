@@ -1,6 +1,6 @@
 # Operasi Booking
 
-Compose project booking: frontend, postgres, minio, scanner, serta provisioner storage-init dan migrate. NPM pada network proxy menuju booking-frontend:3000, origin https://booking.mumix.biz.id. Port loopback default 3150. Data dan secret terisolasi; jangan expose database, MinIO, scanner atau log token privat di ingress.
+Compose project booking: container permanen booking-frontend, booking-postgres, booking-minio, booking-scanner (tanpa suffix -1), serta provisioner storage-init dan migrate. Nama mengikuti COMPOSE_PROJECT_NAME agar stack disposable tetap terisolasi; `compose run --rm` memakai nama sementara unik. Compose dapat membuat ulang container lama dengan nama baru; volume tetap sama. NPM pada network proxy menuju booking-frontend:3000, origin https://booking.mumix.biz.id. Port loopback default 3150. Data dan secret terisolasi; jangan expose database, MinIO, scanner atau log token privat di ingress.
 
 ## Instalasi dan update VPS
 Dari root repository, Python 3, Git, Make dan Docker Compose v2 diperlukan; Node.js host tidak diperlukan.
