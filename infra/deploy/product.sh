@@ -35,6 +35,14 @@ fi
 cd "$root/apps/$product"
 if [[ $product == order || $product == booking ]]; then exec python3 infra/ops.py "$action"; fi
 if [[ $product != cash ]]; then
+  if [[ $action == resources ]]; then
+    for key in FRONTEND_CPUS FRONTEND_MEMORY CORE_CPUS CORE_MEMORY BACKEND_CPUS BACKEND_MEMORY WORKER_CPUS WORKER_MEMORY POSTGRES_CPUS POSTGRES_MEMORY REDIS_APP_CPUS REDIS_APP_MEMORY REDIS_QUEUE_CPUS REDIS_QUEUE_MEMORY MINIO_CPUS MINIO_MEMORY WEDDING_NODE_CPUS WEDDING_BACKEND_CPUS WEDDING_WORKER_CPUS; do
+      if [[ -v "$key" ]]; then
+        echo "Hapus override shell $key; gunakan .env produk." >&2
+        exit 2
+      fi
+    done
+  fi
   if [[ ${COMPOSE_PROJECT_NAME:-$project} != "$project" ||
         ${COMPOSE_FILE:-docker-compose.yml} != docker-compose.yml ||
         -n ${COMPOSE_ENV_FILES:-}${COMPOSE_PROFILES:-}${COMPOSE_DISABLE_ENV_FILE:-} ]]; then

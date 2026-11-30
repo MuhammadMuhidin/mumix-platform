@@ -664,9 +664,11 @@ if __name__ == "__main__":
         tag(record.get("current", {}).get("revision") or output(["git","rev-parse","HEAD"]))
         if action == "resources":
             require(record.get("current"), "Resources memerlukan rilis Cash aktif.")
+            verify()
             model = dc("config", "--format", "json", stdout=subprocess.PIPE, text=True).stdout
             run([sys.executable, str(Path(__file__).resolve().parents[3] / "infra/deploy/resources.py"), "cash"],
                 input=model, text=True, env=env)
+            verify()
         elif action in ("deploy","update"):
             if action == "update":
                 require(record.get("current"), "Update memerlukan rilis Cash existing; gunakan deploy untuk instalasi awal.")

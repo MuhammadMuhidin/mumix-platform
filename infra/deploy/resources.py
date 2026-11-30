@@ -36,7 +36,7 @@ def inspect(container):
     return rows[0]
 
 def identity(row, project, service):
-    labels = row["Config"]["Labels"]
+    labels = row["Config"].get("Labels") or {}
     name = project + "-" + service
     require(row["Name"] == "/" + name and labels.get("com.docker.compose.project") == project
             and labels.get("com.docker.compose.service") == service
@@ -44,7 +44,13 @@ def identity(row, project, service):
             "Identitas container tidak cocok: " + name)
 
 def healthy(row):
-    return row["State"]["Running"] and row["State"].get("Health", {}).get("Status") == "healthy"
+    state = row["State"]
+    health = state.get("Health")
+    # Some existing storage/scanner images do not declare a Docker healthcheck.
+    # Their product readiness probe is checked by the caller under the same lock.
+    unmonitored = {"/order-minio", "/booking-minio", "/booking-scanner", "/cash-scanner"}
+    return state["Running"] and not state.get("OOMKilled", False) and (
+        health.get("Status") == "healthy" if health else row["Name"] in unmonitored)
 
 def plan(project, model, capacity, reader=inspect, usage=None):
     require(model["name"] == project, "Project Compose berbeda.")
@@ -83,6 +89,7 @@ def plan(project, model, capacity, reader=inspect, usage=None):
 
 def apply(project, changes):
     attempted = []
+    unmonitored = []
     try:
         for service, cid, cpu, mem, flags in changes:
             if flags:
@@ -101,11 +108,15 @@ def apply(project, changes):
                 require(row["HostConfig"]["NanoCpus"] == cpu and row["HostConfig"]["Memory"] == mem,
                         "Limit efektif berbeda: " + service)
                 ready = ready and healthy(row)
+                if not row["State"].get("Health") and service not in unmonitored:
+                    unmonitored.append(service)
             if ready:
                 break
             require(time.monotonic() < deadline, "Healthcheck belum pulih.")
             time.sleep(2)
-        print("Resource " + project + " sesuai konfigurasi; seluruh container sehat.")
+        if unmonitored:
+            print("Tanpa healthcheck Docker (status running, verifikasi readiness produk): " + ", ".join(unmonitored))
+        print("Resource " + project + " sesuai konfigurasi; status dan healthcheck yang tersedia OK.")
     except (ValueError, subprocess.CalledProcessError, KeyError, TypeError) as error:
         # Docker commands are not atomic across containers. Never claim rollback.
         print("Perubahan mungkin parsial pada: " + (", ".join(attempted) or "tidak ada") + ". Periksa docker inspect dan ulangi setelah aman.", file=sys.stderr)

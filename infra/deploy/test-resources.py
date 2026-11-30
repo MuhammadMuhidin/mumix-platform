@@ -36,6 +36,13 @@ class ResourceTests(unittest.TestCase):
         with patch.object(resources,"inspect",side_effect=[self.row,desired]),patch.object(resources,"docker") as docker:
             resources.apply("landing",self.plan())
             docker.assert_called_once_with("update",*self.plan()[0][-1],"abc")
+    def test_unmonitored_storage_requires_product_readiness(self):
+        self.row["State"].pop("Health")
+        self.assertFalse(resources.healthy(self.row))
+        self.row["Name"] = "/order-minio"
+        self.assertTrue(resources.healthy(self.row))
+        self.row["State"]["OOMKilled"] = True
+        self.assertFalse(resources.healthy(self.row))
     def test_units(self):
         self.assertEqual(resources.size("1.5GiB"),int(1.5*1024**3))
         self.assertEqual(resources.size("128m"),128*1024**2)

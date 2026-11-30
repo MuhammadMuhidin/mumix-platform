@@ -221,8 +221,10 @@ def main():
         pending=read_record(pending_path)
         if action=="resources":
             require(prior and not pending,"Resources memerlukan rilis Booking aktif tanpa rollout pending.")
+            verify_release(prior)
             model=capture("config","--format","json",rev=prior["revision"])
             run([sys.executable,str(ROOT.parents[1]/"infra/deploy/resources.py"),"booking"],input=model,text=True)
+            verify_release(prior)
             return
         if action in ("deploy","update","verify","restart","rollback","admin") and pending and prior and pending["revision"]==prior["revision"] and pending["schema"]==prior["schema"]:
             verify_release(prior)

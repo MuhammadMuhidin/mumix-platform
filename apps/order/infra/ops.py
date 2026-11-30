@@ -194,8 +194,10 @@ def main(action):
         if action == "resources":
             if not active or pending:
                 fail("Resources memerlukan rilis Order aktif tanpa rollout pending.")
+            verify(active["revision"], active)
             model = compose(active["revision"], "config", "--format", "json", capture=True)
             run(sys.executable, str(ROOT.parents[1] / "infra/deploy/resources.py"), "order", stdin=model)
+            verify(active["revision"], active)
             return
         if pending and active and pending["revision"] == active["revision"]:
             verify(active["revision"],active)
