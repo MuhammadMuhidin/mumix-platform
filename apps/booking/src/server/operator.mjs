@@ -1,0 +1,69 @@
+import {z} from 'zod';
+import {HttpError,audit} from './db.mjs';
+import {tenantWrite} from './tenant.mjs';
+import {loadBooking,balances} from './payments.mjs';
+import {expireHolds} from './engine.mjs';
+import {bookingToken} from './booking-token.mjs';
+import {digest} from './auth.mjs';
+import {uuid,dateTime} from '../domain/config.mjs';
+const parse=(s,v)=>{const x=s.safeParse(v);if(!x.success)throw new HttpError(400,'Data tidak valid');return x.data;};
+const filters=z.object({from:dateTime,to:dateTime,search:z.string().max(150).default(''),status:z.string().max(30).default(''),serviceId:uuid.nullable(),resourceId:uuid.nullable(),page:z.number().int().min(0).max(1000)}).refine(x=>Date.parse(x.to)>Date.parse(x.from)&&Date.parse(x.to)-Date.parse(x.from)<=32*86400000);
+export async function listBookings(a,input){
+ const x=parse(filters,input);
+ return tenantWrite(a,'read',['owner','staff'],async(c,t)=>{
+ await expireHolds(c,t.id);
+ const pattern='%'+x.search.replace(/[\\%_]/g,'\\$&')+'%';
+ const q=await c.query(`SELECT b.id,b.status,b.starts_at,b.ends_at,b.customer_name,b.phone,b.participants,b.total,b.upfront,b.snapshot,b.source,
+ coalesce((SELECT sum(CASE WHEN l.kind='receipt' THEN l.amount ELSE -l.amount END) FROM ledger l WHERE l.tenant_id=b.tenant_id AND l.booking_id=b.id),0)::text AS net
+ FROM bookings b WHERE b.tenant_id=$1 AND b.starts_at<$3 AND b.ends_at>$2
+ AND ($4='' OR b.customer_name ILIKE $5 OR b.phone ILIKE $5 OR b.id::text ILIKE $5)
+ AND ($6='' OR b.status=$6) AND ($7::uuid IS NULL OR b.service_id=$7)
+ AND ($8::uuid IS NULL OR EXISTS(SELECT 1 FROM allocations al WHERE al.tenant_id=b.tenant_id AND al.booking_id=b.id AND al.resource_id=$8))
+ ORDER BY b.starts_at,b.id LIMIT 51 OFFSET $9`,[t.id,x.from,x.to,x.search,pattern,x.status,x.serviceId,x.resourceId,x.page*50]);
+ return {timezone:t.timezone,items:q.rows.slice(0,50).map(b=>({id:b.id,status:b.status,start:b.starts_at,end:b.ends_at,name:b.customer_name,phone:b.phone,participants:b.participants,total:Number(b.total),upfront:Number(b.upfront),net:Number(b.net),service:b.snapshot.serviceName,resources:b.snapshot.allocations.map(a=>a.name),source:b.source})),more:q.rows.length>50};
+ });
+}
+export async function operatorDetail(a,id){
+ parse(uuid,id);
+ return tenantWrite(a,'read',['owner','staff'],async(c,t)=>{
+ const b=await loadBooking(c,t,id),bal=await balances(c,t.id,id);
+ const [p,l,ob,changes,cancellations]=await Promise.all([
+ c.query('SELECT id,amount,status,reason,created_at FROM payment_proofs WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,id]),
+ c.query('SELECT id,amount,kind,method,reference,created_at FROM ledger WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,id]),
+ c.query('SELECT id,amount,state,reason FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2',[t.id,id]),
+ c.query('SELECT id,state,starts_at,ends_at,total,hold_until,snapshot FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 ORDER BY starts_at',[t.id,id]),
+ c.query('SELECT id,state,reason FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,id])
+ ]);
+ return {id,serviceId:b.service_id,participants:b.participants,changes:changes.rows,cancellations:cancellations.rows,status:b.status,customer:b.customer_name,phone:b.phone,answers:b.answers,service:b.snapshot.serviceName,timezone:b.snapshot.timezone,start:b.starts_at,end:b.ends_at,total:Number(b.total),upfront:Number(b.upfront),policy:b.snapshot.policy,holdUntil:b.hold_until,balance:bal,proofs:p.rows,ledger:l.rows,refunds:ob.rows,privateToken:bookingToken(b.id,'private')};
+ });
+}
+const command=z.discriminatedUnion('action',[
+ z.object({action:z.literal('confirm'),id:uuid}),
+ z.object({action:z.literal('checkin'),id:uuid}),
+ z.object({action:z.literal('scan'),code:z.string().regex(/^[A-Za-z0-9_-]{43}$/)}),
+ z.object({action:z.literal('complete'),id:uuid})
+]);
+export async function attendance(a,input){
+ const x=parse(command,input);
+ return tenantWrite(a,'settle',['owner','staff'],async(c,t)=>{
+ let id=x.id;
+ if(x.action==='scan'){id=(await c.query('SELECT id FROM bookings WHERE tenant_id=$1 AND checkin_token_hash=$2',[t.id,digest(x.code)])).rows[0]?.id;if(!id)throw new HttpError(404,'Kode tidak ditemukan');}
+ const b=await loadBooking(c,t,id),bal=await balances(c,t.id,id),now=Date.now();let status;
+ if(x.action==='confirm'){
+ if(b.status==='confirmed')return {id,status:b.status};
+ if(b.status!=='approval_pending'||bal.net<Number(b.upfront)||+b.starts_at<=now)throw new HttpError(409,'Reservasi tidak dapat dikonfirmasi');
+ status='confirmed';await c.query("UPDATE bookings SET status='confirmed',hold_until=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2",[t.id,id]);
+ }else if(x.action==='scan'||x.action==='checkin'){
+ if(b.status==='checked_in'||b.status==='completed')return {id,status:b.status};
+ if((await c.query("SELECT 1 FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,id])).rowCount)throw new HttpError(409,'Selesaikan pengajuan perubahan jadwal terlebih dahulu');
+ if(b.status!=='confirmed'||now<+b.starts_at-15*60000||now>=+b.ends_at)throw new HttpError(409,'Di luar waktu check-in');
+ if(b.snapshot.policy.settleBefore==='checkin'&&bal.net<Number(b.total))throw new HttpError(409,'Lunasi pembayaran sebelum check-in');
+ status='checked_in';await c.query("UPDATE bookings SET status='checked_in',checked_in_at=now(),attendance_actor_id=$3,updated_at=now() WHERE tenant_id=$1 AND id=$2",[t.id,id,a.id]);
+ }else{
+ if(b.status==='completed')return {id,status:b.status};
+ if(b.status!=='checked_in'||bal.net<Number(b.total)||bal.refundDue>0)throw new HttpError(409,'Check-in dan pelunasan wajib diselesaikan');
+ status='completed';await c.query("UPDATE bookings SET status='completed',completed_at=now(),updated_at=now() WHERE tenant_id=$1 AND id=$2",[t.id,id]);
+ }
+ await audit(c,t.id,a.id,x.action,id);return {id,status};
+ });
+}

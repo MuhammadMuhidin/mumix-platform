@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {refundAmount} from '../src/domain/refund.mjs';
+test('refund follows immutable thresholds and caps outstanding obligations',()=>{const rules=[{minMinutes:0,percent:10},{minMinutes:1440,percent:50},{minMinutes:2880,percent:100}];const now=Date.now();assert.equal(refundAmount(rules,now+1440*60000,now,100001),50001);assert.equal(refundAmount(rules,now-60000,now,100000),10000);assert.equal(refundAmount(rules,now+3000*60000,now,100000,25000),75000);});

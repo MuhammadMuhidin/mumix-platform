@@ -1,0 +1,4 @@
+import {readFile} from 'node:fs/promises';import {db,tx} from '../src/server/db.mjs';import {hashPassword} from '../src/server/auth.mjs';
+const username=process.argv[2]?.trim().toLowerCase();if(!username||username.length>150)throw new Error('Provide admin username; password via stdin');
+const password=(await readFile('/dev/stdin','utf8')).replace(/\r?\n$/,'');if(password.length<12||password.length>256)throw new Error('Password 12–256 characters');
+try{await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(78162042)');if((await c.query("SELECT 1 FROM accounts WHERE role='admin' LIMIT 1")).rowCount)throw new Error('Admin already exists');await c.query("INSERT INTO accounts(role,username,password_hash) VALUES('admin',$1,$2)",[username,await hashPassword(password)]);});}finally{await db().end();}
