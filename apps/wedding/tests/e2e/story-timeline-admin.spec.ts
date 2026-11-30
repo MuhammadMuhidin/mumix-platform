@@ -46,9 +46,22 @@ test('admin landing is a statistics-only summary with links in the sidebar', asy
   await expect(page).toHaveURL(/\/admin\/?$/);
   await expect(page.locator('.mumix-admin-stats dt')).toHaveText(['Pelanggan', 'Draf', 'Tayang']);
   await expect(page.locator('.mumix-summary-links')).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
   const sidebar = page.getByRole('navigation', { name: 'Bagian dashboard admin' });
   await expect(sidebar.getByRole('link', { name: 'Data Pelanggan' })).toBeVisible();
   await expect(sidebar.getByRole('link', { name: 'Data Tema' })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const trigger = page.getByRole('button', { name: 'Buka menu', exact: true });
+  await trigger.click();
+  const drawer = page.getByRole('dialog', { name: 'Menu utama' });
+  await expect(drawer.getByRole('link', { name: 'Data Pelanggan' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.getByLabel('Buka menu akun', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Keluar', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Keluar', exact: true })).toBeHidden();
 });
 
 test('admin theme list starts collapsed and expands one theme at a time without losing edits', async ({ page }) => {

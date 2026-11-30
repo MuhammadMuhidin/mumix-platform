@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ActionForm } from "../forms";
+import DashboardShell from "../components/dashboard-shell";
 import {
   adminOverview,
   availablePlans,
@@ -110,8 +111,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
   const number = typeof params.page === "string" ? Number(params.page) : 1;
   const page = Math.floor(Math.min(100000, Math.max(1, number || 1)));
   return (
-    <>
-      <nav className="tabs" aria-label="Administrasi platform">
+    <DashboardShell product="Cash" role="Administrator" navigation={<nav className="tabs" aria-label="Administrasi platform">
         {Object.entries(tabs).map(([key, label]) => (
           <Link
             key={key}
@@ -122,7 +122,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
             {label}
           </Link>
         ))}
-      </nav>
+      </nav>} account={<ActionForm path="/api/auth/logout" label="Keluar" logout/>}>
       <div className="page-heading">
         {tab !== "ringkasan" && <p className="eyebrow">Administrasi</p>}
         <h1>{tab === "ringkasan" ? "Administrasi" : tabs[tab]}</h1>
@@ -131,7 +131,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
         )}
       </div>
       <AdminContent tab={tab} page={page} />
-    </>
+    </DashboardShell>
   );
 }
 
@@ -206,10 +206,6 @@ async function AdminContent({ tab, page }: { tab: AdminTab; page: number }) {
             Konfigurasi operator menentukan nomor yang digunakan oleh tautan
             pemesanan.
           </p>
-        </section>
-        <section>
-          <h2>Akun admin</h2>
-          <ActionForm path="/api/auth/logout" label="Keluar" logout />
         </section>
       </>
     );

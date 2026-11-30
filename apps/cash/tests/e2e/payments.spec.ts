@@ -1,3 +1,4 @@
+import { dashboardLink } from "./dashboard-navigation";
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 import { label, uid } from "../synthetic";
@@ -87,7 +88,7 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   await expect(
     page.locator("article").filter({ hasText: "Lunas" }),
   ).toHaveCount(2);
-  await page.getByRole("link", { name: "Pembayaran", exact: true }).click();
+  await dashboardLink(page, "Pembayaran");
   await expect(
     page.getByRole("heading", { level: 1, name: "Pembayaran", exact: true }),
   ).toBeVisible();
@@ -102,10 +103,8 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
   await expect(page.locator("article")).toContainText("Sudah dibalik");
-  await page.getByRole("link", { name: "Iuran", exact: true }).click();
-  await page
-    .getByRole("link", { name: "Tagihan dan tunggakan", exact: true })
-    .click();
+  await dashboardLink(page, "Iuran");
+  await dashboardLink(page, "Tagihan dan tunggakan");
   await expect(page.getByText("Terbitkan kode unggah")).toHaveCount(0);
   await page.goto("/dashboard/transparency");
   await page.locator('input[name="allow_proofs"]').check();
@@ -137,7 +136,7 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
     await visitor.close();
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByRole("link", { name: "Verifikasi", exact: true }).click();
+  await dashboardLink(page, "Verifikasi");
   await expect(
     page.getByRole("heading", { level: 1, name: "Verifikasi bukti" }),
   ).toBeVisible();

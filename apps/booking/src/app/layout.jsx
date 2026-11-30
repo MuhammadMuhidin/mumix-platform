@@ -1,5 +1,6 @@
 import './style.css';
 import './brand.css';
+import './dashboard.css';
 import './landing.css';
 import './product-ui.css';
 import "./subscription.css";

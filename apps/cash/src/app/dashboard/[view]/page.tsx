@@ -8,7 +8,8 @@ import { protectedPage } from "@/shared/page-auth";
 import { formatMoney, listInput, views } from "@/modules/finance/input";
 import { listFinance, invoiceYear } from "@/modules/finance/queries";
 import { reconcilePayments } from "@/modules/finance/reconciliation";
-import { CashNav, titles } from "../navigation";
+import { titles } from "../navigation";
+import { CashWorkspace } from "../workspace";
 import { ActionForm } from "@/app/forms";
 import { FinanceAttemptScope } from "@/app/finance-attempt";
 import { dashboard } from "@/modules/tenant/service";
@@ -124,7 +125,7 @@ export default async function FinancePage(
   }
   return (
     <FinanceAttemptScope scope={retryScope}>
-      <CashNav current={view} />
+      <CashWorkspace current={view}>
       <div className="page-heading">
         <h1>{titles[view]}</h1>
         {view === "ledger" && (
@@ -263,6 +264,7 @@ export default async function FinancePage(
         <span>Halaman {query.page}</span>
         {hasNext && <Link href={href(query.page + 1)}>Berikutnya</Link>}
       </nav>
+      </CashWorkspace>
     </FinanceAttemptScope>
   );
 }
