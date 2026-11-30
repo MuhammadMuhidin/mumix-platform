@@ -1,7 +1,7 @@
-name: mumix
+name: landing
 services:
   frontend:
-    container_name: mumix-frontend
+    container_name: landing-frontend
     image: mumix-store-frontend:local
     build: .
     restart: unless-stopped
@@ -14,6 +14,7 @@ services:
     networks:
       proxy:
         aliases:
+          - landing-frontend
           - mumix-frontend
           - store-frontend
     healthcheck:

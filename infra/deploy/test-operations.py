@@ -147,6 +147,7 @@ class OperationsTests(unittest.TestCase):
         self.assertNotEqual(self.run_make("restart", "").returncode, 0)
         self.assertNotEqual(self.run_make("restart", "wedding", COMPOSE_PROJECT_NAME="cash").returncode, 0)
         self.assertNotEqual(self.run_make("config", "landing", COMPOSE_FILE="another.yml").returncode, 0)
+        self.assertNotEqual(self.run_make("config", "landing", COMPOSE_PROJECT_NAME="mumix").returncode, 0)
         self.assertEqual(self.calls(), [])
 
     def test_landing_public_verify_rejects_redirect_without_following(self):
@@ -196,9 +197,9 @@ class OperationsTests(unittest.TestCase):
         result = self.run_make("rollback", "landing", ROLLBACK_IMAGE=target)
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls()
-        self.assertTrue(all(project == "mumix" for project, _ in calls))
-        self.assertIn(["mumix", ["image", "tag", BEFORE, "mumix-store-frontend:rollback-" + "1" * 64]], calls)
-        self.assertIn(["mumix", ["compose", "up", "-d", "--wait", "--no-build", "--pull", "never", "frontend"]], calls)
+        self.assertTrue(all(project == "landing" for project, _ in calls))
+        self.assertIn(["landing", ["image", "tag", BEFORE, "mumix-store-frontend:rollback-" + "1" * 64]], calls)
+        self.assertIn(["landing", ["compose", "up", "-d", "--wait", "--no-build", "--pull", "never", "frontend"]], calls)
 
     def test_landing_rollback_rejects_mismatched_image_id(self):
         target = "mumix-store-frontend:rollback-" + "3" * 64
@@ -375,7 +376,7 @@ class OperationsTests(unittest.TestCase):
         self.assertFalse(any(set(("up", "run", "stop", "start")) & set(args) for _, args in self.calls()))
 
     def test_landing_restart_checks_final_health(self):
-        self.config["unhealthy"] = "mumix-frontend"
+        self.config["unhealthy"] = "landing-frontend"
         self.scenario.write_text(json.dumps(self.config))
         result = self.run_make("restart", "landing")
         self.assertNotEqual(result.returncode, 0)

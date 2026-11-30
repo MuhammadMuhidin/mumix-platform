@@ -6,10 +6,19 @@ Astro static output, Tailwind CSS, CSS motion dengan reduced-motion, Nginx Alpin
 
 ## Deploy
 Prasyarat Docker Compose v2, GNU Make, Git, NPM pada external network proxy. Dari `apps/landing`, jalankan make deploy; make update melakukan git pull --ff-only, build, dan recreate hanya portal. Tidak ada prune global. Batas awal CPU 0.5 dan RAM 128 MiB perlu diverifikasi dengan pengukuran host.
-NPM: www.mumix.biz.id -> http://mumix-frontend:80; HTTPS ditangani NPM. Jangan expose port host. Project Compose bernama mumix melalui `name: mumix`; jangan override COMPOSE_PROJECT_NAME dengan nama lain. Alias `store-frontend` dipertahankan agar konfigurasi NPM lama tetap berfungsi.
+NPM: www.mumix.biz.id -> http://landing-frontend:80; HTTPS ditangani NPM. Jangan expose port host. Project Compose bernama landing melalui `name: landing`; jangan override COMPOSE_PROJECT_NAME dengan nama lain. Alias `mumix-frontend` dan `store-frontend` dipertahankan agar konfigurasi NPM lama tetap berfungsi.
+
+### Transisi dari container lama
+
+Perubahan identitas dari project `mumix` ke `landing` membutuhkan satu kali cutover operator. Jangan menjalankan `docker compose down` pada project lain atau melakukan prune. Container lama tidak dihapus otomatis.
+
+1. Pastikan `docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' mumix-frontend` menghasilkan `mumix frontend`. Jika berbeda, hentikan prosedur dan periksa identitasnya. Simpan image lama dengan `id=$(docker inspect --format '{{.Image}}' mumix-frontend); docker image tag "$id" "mumix-store-frontend:rollback-${id#sha256:}"` setelah identitas diverifikasi.
+2. Dari root rilis baru, jalankan `make update PRODUCT=landing` (atau `make deploy PRODUCT=landing`), lalu `make verify PRODUCT=landing`. Pastikan `landing-frontend` sehat. Container lama tetap berjalan selama tahap ini; alias lama dapat sementara menunjuk kedua container.
+3. Di NPM, ubah upstream www menjadi `landing-frontend`, port `80`, skema HTTP. Simpan konfigurasi, lalu jalankan `make verify PRODUCT=landing VERIFY_PUBLIC=1`.
+4. Setelah berhasil, jalankan `docker stop mumix-frontend`, ulangi verifikasi publik, dan hapus hanya container lama dengan `docker rm mumix-frontend` setelah yakin tidak diperlukan. Jika verifikasi gagal sebelum penghapusan, hidupkan kembali container lama dan pulihkan upstream NPM; bila perlu hentikan container baru agar alias lama tidak ambigu. Alias `mumix-frontend` dan `store-frontend` tetap tersedia pada container baru untuk kompatibilitas, bukan sebagai nama container kanonis.
 
 ## Routing domain dan kompatibilitas URL lama
-Aktifkan dan uji wedding.mumix.biz.id -> wedding-frontend:3000 beserta sertifikat sebelum mengarahkan www ke mumix-frontend. Root www adalah portal baru; path lama yang tidak cocok dengan file portal dialihkan dengan 308 ke Wedding menggunakan path dan query yang sama. /assets/, /_astro/ dan /healthz adalah namespace portal. Verifikasi link LIVE, demo, collections dan login; sesi cookie host-only lama memerlukan login ulang. Rollback routing dengan mengembalikan NPM www ke Wedding jika diperlukan. Jangan mengubah volume Wedding atau nama Compose project wedding.
+Aktifkan dan uji wedding.mumix.biz.id -> wedding-frontend:3000 beserta sertifikat sebelum mengarahkan www ke landing-frontend. Root www adalah portal baru; path lama yang tidak cocok dengan file portal dialihkan dengan 308 ke Wedding menggunakan path dan query yang sama. /assets/, /_astro/ dan /healthz adalah namespace portal. Verifikasi link LIVE, demo, collections dan login; sesi cookie host-only lama memerlukan login ulang. Rollback routing dengan mengembalikan NPM www ke Wedding jika diperlukan. Jangan mengubah volume Wedding atau nama Compose project wedding.
 
 ## Verifikasi
 Jalankan `npm ci`, `npm run build`, dan `npm test` dari direktori Landing. CI membangun container, menjalankan tes HTML dan menguji health serta redirect legacy. Build Docker memakai lockfile. Untuk runner yang menambahkan CA registry, gunakan `docker build --secret id=build_ca,src=/path/ke/ca.pem .`. CA hanya tersedia pada langkah instalasi dependensi. Setelah CI lolos, lakukan review visual di mobile 390px dan desktop 1440px, keyboard dan reduced motion.
