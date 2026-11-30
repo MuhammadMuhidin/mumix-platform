@@ -3,7 +3,7 @@ set -euo pipefail
 product=${1:-}
 action=${2:-}
 case "$product" in
-  landing) project=mumix ;;
+  landing) project=landing ;;
   wedding) project=wedding ;;
   cash) project=cash ;;
   order) project=order ;;
