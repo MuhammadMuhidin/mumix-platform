@@ -10,7 +10,7 @@ function successfulAction(response:APIResponse){
 }
 async function login(page:Page,user:string,pass:string){
  await page.goto("/login");
- await page.getByLabel("Username",{exact:true}).fill(user);
+ await page.getByLabel("Nama pengguna",{exact:true}).fill(user);
  await page.getByLabel("Kata sandi",{exact:true}).fill(pass);
  await page.getByRole("button",{name:"Masuk",exact:true}).click();
 }
