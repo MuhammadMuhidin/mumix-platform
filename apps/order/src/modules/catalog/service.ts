@@ -6,7 +6,7 @@ import type {Tx} from "@/shared/db";
 import {removePhoto} from "@/shared/storage";
 const id=z.uuid();
 const name=z.string().trim().min(1).max(160);
-const money=z.string().trim().regex(/^\d{1,13}$/).pipe(z.coerce.number().int().min(0).max(1_000_000_000_000));
+const money=z.string().trim().regex(/^\d{1,13}$/).pipe(z.coerce.number<string>().int().min(0).max(1_000_000_000_000));
 const input=z.discriminatedUnion("kind",[
  z.object({kind:z.literal("category"),id:id.optional(),name,archive:z.boolean().default(false)}),
  z.object({kind:z.literal("menu"),id:id.optional(),categoryId:id,name,description:z.string().max(2000),price:money,active:z.boolean(),archive:z.boolean().default(false)}),

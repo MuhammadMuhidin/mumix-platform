@@ -212,7 +212,7 @@ model DailySequence {
 model Order {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id String @db.Uuid
-  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  outlet Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
   business_date DateTime @db.Date
   number BigInt
   table_id String? @db.Uuid

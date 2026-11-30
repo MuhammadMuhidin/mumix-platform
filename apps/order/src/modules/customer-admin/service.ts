@@ -6,7 +6,7 @@ import {validSlug} from "@/modules/tenant/slug";
 import {extendSubscription} from "@/modules/subscription/period";
 import type {Tx} from "@/shared/db";
 import {pageWindow} from "@/shared/pagination";
-const requiredNumber=z.string().trim().min(1).pipe(z.coerce.number().int());
+const requiredNumber=z.string().trim().min(1).pipe(z.coerce.number<string>().int());
 const planSchema=z.object({name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:requiredNumber.pipe(z.number().min(1).max(3660)),price:requiredNumber.pipe(z.number().min(0).max(1_000_000_000_000))});
 const customerSchema=z.object({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:usernameSchema,password:passwordSchema,planId:z.uuid()});
 async function event(tx:Tx,actor:string,action:string,resource:string){

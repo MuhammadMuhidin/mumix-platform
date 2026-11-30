@@ -19,9 +19,9 @@ BEGIN
 END $$;
 RESET ROLE;
 UPDATE accounts SET active=false,must_change_password=true WHERE id='20000000-0000-4000-8000-000000000002';
-DO $ BEGIN
+DO $$ BEGIN
  BEGIN UPDATE payment_methods SET name='Changed' WHERE tenant_id='10000000-0000-4000-8000-000000000001'; RAISE EXCEPTION 'Method changed during collection'; EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Collection in progress' THEN RAISE; END IF; END;
-END $;
+END $$;
 UPDATE orders SET lock_expires_at=clock_timestamp()-interval '1 second' WHERE id='60000000-0000-4000-8000-000000000001';
 UPDATE outlets SET subscription_end=clock_timestamp()-interval '1 second' WHERE id='10000000-0000-4000-8000-000000000001';
 SET LOCAL ROLE order_tenant;
