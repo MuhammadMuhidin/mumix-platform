@@ -18,6 +18,10 @@ import warnings
 import object_backup
 from state_paths import state_directory
 
+RESOURCE_ALIASES = {f"{name}_{kind}": f"{old}_{kind}" for name, old in
+                    (("FRONTEND","APP"),("POSTGRES","DB"),("MINIO","STORAGE"))
+                    for kind in ("CPUS","MEMORY")}
+
 
 def require(condition, message):
     if not condition:
@@ -50,6 +54,10 @@ def config(path):
         require(sep and re.fullmatch("[A-Z][A-Z0-9_]*", name) and name not in settings
                 and re.fullmatch(r"[A-Za-z0-9@:/._+-]*", value), "Format konfigurasi Cash tidak valid.")
         settings[name] = value
+    for canonical, legacy in RESOURCE_ALIASES.items():
+        if canonical in settings:
+            require(legacy not in settings, "Gunakan satu nama resource: " + canonical)
+            settings[legacy] = settings.pop(canonical)
     allowed = {
         "APP_PORT", "APP_ORIGIN", "STORAGE_BUCKET", "MINIO_ROOT_USER", "STORAGE_ACCESS_KEY",
         "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_MODE", "BACKUP_LOCAL_DIR", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
@@ -618,6 +626,7 @@ if __name__ == "__main__":
     directory = state_directory(project)
     config_path = Path(__file__).resolve().parents[1] / ".env" if project == "cash" else directory / "stack.env"
     action = sys.argv[1]
+    require(action != "resources" or project == "cash", "Resources hanya untuk project produksi cash.")
     # Docker queries during bootstrap use the same sanitized daemon environment as rollout.
     env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
     if action in ("config", "deploy") and not (config_path.exists() or config_path.is_symlink()):
@@ -653,7 +662,12 @@ if __name__ == "__main__":
                 sys.exit("Operasi lain masih berjalan.")
         record = json.loads(record_path.read_text()) if record_path.exists() else {}
         tag(record.get("current", {}).get("revision") or output(["git","rev-parse","HEAD"]))
-        if action in ("deploy","update"):
+        if action == "resources":
+            require(record.get("current"), "Resources memerlukan rilis Cash aktif.")
+            model = dc("config", "--format", "json", stdout=subprocess.PIPE, text=True).stdout
+            run([sys.executable, str(Path(__file__).resolve().parents[3] / "infra/deploy/resources.py"), "cash"],
+                input=model, text=True, env=env)
+        elif action in ("deploy","update"):
             if action == "update":
                 require(record.get("current"), "Update memerlukan rilis Cash existing; gunakan deploy untuk instalasi awal.")
             deploy(require_schema_match=schema_match == "1", create_admin=action == "deploy")

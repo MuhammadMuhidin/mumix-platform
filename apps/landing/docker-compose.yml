@@ -6,8 +6,8 @@ services:
     build: .
     restart: unless-stopped
     stop_grace_period: 30s
-    cpus: 0.5
-    mem_limit: 128m
+    cpus: ${FRONTEND_CPUS:-0.5}
+    mem_limit: ${FRONTEND_MEMORY:-128m}
     pids_limit: 64
     security_opt:
       - no-new-privileges:true

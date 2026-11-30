@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 export PRODUCT
 
-.PHONY: help config status verify build deploy update restart rollback admin logs images
+.PHONY: help config status verify build deploy update resources restart rollback admin logs images
 help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
@@ -13,6 +13,7 @@ help:
 		'  build     Build image produk. Tidak menjalankan container.' \
 		'  deploy    Instalasi awal: validasi, build, rollout, dan verifikasi internal.' \
 		'  update    Perbarui instalasi existing dari revisi checkout saat ini.' \
+		'  resources Terapkan CPU/RAM dari .env pada container aktif tanpa build/migrasi.' \
 		'  status    Lihat status container produk.' \
 		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
 		'  restart   Restart layanan aplikasi dan periksa kesehatan.' \
@@ -30,6 +31,7 @@ help:
 		'Pemeliharaan (contoh Cash):' \
 		'  git pull --ff-only' \
 		'  make update PRODUCT=cash' \
+		'  make resources PRODUCT=cash' \
 		'  make verify PRODUCT=cash VERIFY_PUBLIC=1' \
 		'' \
 		'Catatan:' \
@@ -46,5 +48,5 @@ help:
 		'  - Landing tidak memiliki admin atau database.' \
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
-config status verify build deploy update restart rollback admin logs images:
+config status verify build deploy update resources restart rollback admin logs images:
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"

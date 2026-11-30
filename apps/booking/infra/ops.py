@@ -16,6 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".state" / "booking"
 KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE","SCANNER") for kind in ("CPUS","MEMORY"))
+RESOURCE_ALIASES = {f"{name}_{kind}": f"{old}_{kind}" for name, old in
+                    (("FRONTEND","APP"),("POSTGRES","DB"),("MINIO","STORAGE"))
+                    for kind in ("CPUS","MEMORY")}
 def require(ok, message):
     if not ok:
         raise SystemExit(message)
@@ -44,7 +47,7 @@ def verify(public=False):
 def image(revision):
     return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"mumix-booking-runtime:{revision}"])
 def compose(*args, rev=None, **kw):
-    e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_")}
+    e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES}
     e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking", WHATSAPP_NUMBER=settings.get("WHATSAPP_NUMBER",""))
     return run(["docker","compose","--env-file","/dev/null","-p","booking","-f","docker-compose.yml","-f","docker-compose.prod.yml",*args], env=e, **kw)
 def validate_mounts(model):
@@ -167,7 +170,7 @@ def main():
     os.chdir(ROOT)
     require(len(sys.argv)==2,"Satu target diperlukan.")
     action=sys.argv[1]
-    require(action in {"config","build","deploy","update","verify","status","restart","rollback","admin","logs","images"},"Target tidak dikenal.")
+    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","logs","images"},"Target tidak dikenal.")
     require(not any(k.startswith("COMPOSE_") for k in os.environ), "Hapus override COMPOSE_*.")
     revision=output(["git","rev-parse","HEAD"])
     require(os.environ.get("VERIFY_PUBLIC","0") in ("0","1"),"VERIFY_PUBLIC harus 0 atau 1.")
@@ -178,7 +181,11 @@ def main():
     require(STATE.stat().st_mode & 0o077 == 0,"Direktori state harus privat.")
     with (STATE/"operator.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
-        cfg=STATE/"stack.env"
+        legacy=STATE/"stack.env"
+        current=ROOT/".env"
+        require(not ((legacy.exists() or legacy.is_symlink()) and (current.exists() or current.is_symlink())),
+                "Dua file konfigurasi Booking ditemukan. Pilih file asli; jangan timpa secret.")
+        cfg=legacy if legacy.exists() or legacy.is_symlink() else current
         if action in ("config","deploy") and not cfg.exists() and not cfg.is_symlink():
             # Refuse to invent new secrets for any existing Booking stack.
             for command in (["docker","ps","-aq"],["docker","volume","ls","-q"]):
@@ -187,7 +194,8 @@ def main():
             with os.fdopen(fd,"w") as f:
                 for k in KEYS: f.write(k+"="+secrets.token_hex(32)+"\n")
                 f.write("APP_ORIGIN=https://booking.mumix.biz.id\nAPP_PORT=3150\nWHATSAPP_NUMBER=\n")
-                for k in BUDGETS: f.write(k+"=\n")
+                names={legacy:canonical for canonical,legacy in RESOURCE_ALIASES.items()}
+                for k in BUDGETS: f.write(names.get(k,k)+"=\n")
             raise SystemExit("Isi anggaran CPU/RAM di "+str(cfg)+" lalu ulangi config.")
         private(cfg)
         settings={}
@@ -196,6 +204,10 @@ def main():
             k,sep,v=line.partition("=")
             require(sep and k not in settings and re.fullmatch(r"[A-Za-z0-9:/._-]*",v),"Format konfigurasi salah.")
             settings[k]=v
+        for canonical,legacy in RESOURCE_ALIASES.items():
+            if canonical in settings:
+                require(legacy not in settings,"Gunakan satu nama resource: "+canonical)
+                settings[legacy]=settings.pop(canonical)
         require(set(settings)-{"WHATSAPP_NUMBER"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
         require(not settings.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",settings["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
         require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in KEYS) and len({settings[k] for k in KEYS})==len(KEYS),"Secret harus unik dan hex 32 byte.")
@@ -207,6 +219,11 @@ def main():
         prior=read_record(record)
         pending_path=STATE/"pending.json"
         pending=read_record(pending_path)
+        if action=="resources":
+            require(prior and not pending,"Resources memerlukan rilis Booking aktif tanpa rollout pending.")
+            model=capture("config","--format","json",rev=prior["revision"])
+            run([sys.executable,str(ROOT.parents[1]/"infra/deploy/resources.py"),"booking"],input=model,text=True)
+            return
         if action in ("deploy","update","verify","restart","rollback","admin") and pending and prior and pending["revision"]==prior["revision"] and pending["schema"]==prior["schema"]:
             verify_release(prior)
             pending_path.unlink()

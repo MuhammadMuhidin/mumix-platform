@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-ACTIONS = ('config', 'status', 'verify', 'build', 'deploy', 'update', 'restart', 'rollback')
+ACTIONS = ('config', 'status', 'verify', 'build', 'deploy', 'update', 'resources', 'restart', 'rollback')
 PRODUCTS = ('landing', 'wedding', 'cash', 'order', 'booking')
 
 
@@ -45,7 +45,7 @@ class MakeContract(unittest.TestCase):
         return subprocess.run(['make', '--no-print-directory', *args], cwd=self.root,
                               env=self.env | env, text=True, capture_output=True, timeout=15)
 
-    def test_all_40_dispatch_paths(self):
+    def test_all_45_dispatch_paths(self):
         for product in PRODUCTS:
             for action in ACTIONS:
                 with self.subTest(product=product, action=action):

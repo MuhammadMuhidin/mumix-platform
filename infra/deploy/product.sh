@@ -10,7 +10,7 @@ case "$product" in
   booking) project=booking ;;
   *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, PRODUCT=order, atau PRODUCT=booking.' >&2; exit 2 ;;
 esac
-case "$action" in config|status|verify|build|deploy|update|restart|rollback|admin|logs|images) ;; *) exit 2 ;; esac
+case "$action" in config|status|verify|build|deploy|update|resources|restart|rollback|admin|logs|images) ;; *) exit 2 ;; esac
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 

@@ -22,3 +22,5 @@ Aktifkan dan uji wedding.mumix.biz.id -> wedding-frontend:3000 beserta sertifika
 
 ## Verifikasi
 Jalankan `npm ci`, `npm run build`, dan `npm test` dari direktori Landing. CI membangun container, menjalankan tes HTML dan menguji health serta redirect legacy. Build Docker memakai lockfile. Untuk runner yang menambahkan CA registry, gunakan `docker build --secret id=build_ca,src=/path/ke/ca.pem .`. CA hanya tersedia pada langkah instalasi dependensi. Setelah CI lolos, lakukan review visual di mobile 390px dan desktop 1440px, keyboard dan reduced motion.
+
+Resource: salin `.env.example` ke `.env` jika belum ada (jangan timpa file existing), lalu sesuaikan `FRONTEND_CPUS` dan `FRONTEND_MEMORY`. Jalankan `make resources PRODUCT=landing` dari root untuk menerapkan limit pada container aktif tanpa build. Default tetap 0.5 CPU dan 128m.

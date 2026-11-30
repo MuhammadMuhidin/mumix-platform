@@ -1,18 +1,18 @@
 services:
   postgres:
     restart: unless-stopped
-    cpus: ${ORDER_DB_CPUS:?}
-    mem_limit: ${ORDER_DB_MEMORY:?}
+    cpus: ${POSTGRES_CPUS:-${ORDER_DB_CPUS:?}}
+    mem_limit: ${POSTGRES_MEMORY:-${ORDER_DB_MEMORY:?}}
   minio:
     restart: unless-stopped
-    cpus: ${ORDER_STORAGE_CPUS:?}
-    mem_limit: ${ORDER_STORAGE_MEMORY:?}
+    cpus: ${MINIO_CPUS:-${ORDER_STORAGE_CPUS:?}}
+    mem_limit: ${MINIO_MEMORY:-${ORDER_STORAGE_MEMORY:?}}
   frontend:
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
-    cpus: ${ORDER_APP_CPUS:?}
-    mem_limit: ${ORDER_APP_MEMORY:?}
+    cpus: ${FRONTEND_CPUS:-${ORDER_APP_CPUS:?}}
+    mem_limit: ${FRONTEND_MEMORY:-${ORDER_APP_MEMORY:?}}
     networks: [private, front, proxy]
 networks:
   proxy:
