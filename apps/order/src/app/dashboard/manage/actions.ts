@@ -11,5 +11,7 @@ export async function manageAction(form:FormData){
   for(const key of ["id","username","password"])if(!raw[key])delete raw[key];
   await manage(await sessionToken(),raw);
  }catch{result="error";}
- redirect("/dashboard/manage?"+result+"=1");
+ const kind=String(form.get("kind")??"");
+ const panels:Record<string,string>={pause:"penerimaan",category:"kategori",menu:"menu",option:"menu",availability:"menu",table:"meja",method:"metode",cashier:"kasir",settings:"identitas",hours:"jadwal"};
+ redirect("/dashboard/manage?bagian="+(Object.hasOwn(panels,kind)?panels[kind]:"penerimaan")+"&"+result+"=1");
 }

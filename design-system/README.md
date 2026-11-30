@@ -10,3 +10,5 @@ Cash, Order and Booking use the same synced `store-nav.jsx`: Beranda, Paket, Mas
 
 ### Authenticated dashboard shell
 Canonical dashboard-shell.jsx and dashboard.css synchronize the desktop sidebar, mobile modal drawer, profile menu, typography, spacing and UI foundations to all four products. Callers own permissions, navigation, account actions and content. No cross-product runtime dependency. Verify all roles at 320/390/1440px, keyboard navigation, logout, expired access and printing.
+
+The ecosystem landing uses the same canonical header and mobile dock, with the neutral MUMIX platform mark and Beranda / Produk / Tentang links instead of product-specific package and account actions. No platform login is introduced.

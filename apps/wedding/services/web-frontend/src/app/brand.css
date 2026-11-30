@@ -17,6 +17,7 @@ header.mumix-unified-header{--mumix-brand-accent:#253746;--mumix-brand-ink:#172b
 @media print{.mumix-unified-header{display:none!important}}
 
 /* Product accents: keep status colors semantic and the storefront structure shared. */
+body[data-mumix-product="landing"]{--mumix-product-accent:#253746;--mumix-product-dark:#172b24;--mumix-product-soft:#e5ebf1;--mumix-product-tint:#dce3e9}
 body[data-mumix-product="cash"]{--mumix-product-accent:#245bc2;--mumix-product-dark:#193f89;--mumix-product-soft:#eaf0fc;--mumix-product-tint:#cfdef8}
 body[data-mumix-product="order"]{--mumix-product-accent:#14654c;--mumix-product-dark:#104b39;--mumix-product-soft:#e7f4ed;--mumix-product-tint:#cde4d8}
 body[data-mumix-product="booking"]{--mumix-product-accent:#7856b8;--mumix-product-dark:#523689;--mumix-product-soft:#f0eaf9;--mumix-product-tint:#e1d3f4}
@@ -87,3 +88,11 @@ footer.mumix-ecosystem-footer {
 .mumix-ecosystem-footer a { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 44px; color: #253746; font: inherit; text-decoration: underline; text-underline-offset: .2em; }
 .mumix-ecosystem-footer a:hover { color: #52616e; }
 .mumix-ecosystem-footer a:focus-visible { outline: 2px solid #253746; outline-offset: 3px; border-radius: 4px; }
+
+/* Reserve the mobile dock only on pages where it is actually present and visible. */
+@media(max-width:44rem){
+ body[data-mumix-product]:has(.mumix-product-nav):has(.mumix-shared-dashboard){padding-bottom:0}
+ body[data-mumix-product]:has(.mumix-product-nav):not(:has(.mumix-shared-dashboard)){padding-bottom:calc(4.5rem + env(safe-area-inset-bottom))}
+}
+body:has(footer.mumix-ecosystem-footer){min-height:100svh;display:flex;flex-direction:column}
+body:has(footer.mumix-ecosystem-footer)>footer.mumix-ecosystem-footer{margin-top:auto;margin-bottom:0}

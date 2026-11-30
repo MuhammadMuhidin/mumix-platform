@@ -54,3 +54,21 @@ body>main:has(.mumix-shared-dashboard){width:100%;max-width:none;padding:0;margi
 .mumix-shared-dashboard .mumix-dashboard-content [id]{scroll-margin-top:80px}
 .mumix-shared-dashboard .mumix-dashboard-account-popover{box-sizing:border-box}
 .mumix-shared-dashboard :is(.mumix-dashboard-side,.mumix-dashboard-drawer-inner) nav a{box-sizing:border-box}
+
+/* The public header is hidden in workspaces; do not retain its floating-dock spacer. */
+body[data-mumix-product]:has(.mumix-shared-dashboard){padding-bottom:0}
+.mumix-shared-dashboard,.mumix-shared-dashboard *,.mumix-shared-dashboard *::before,.mumix-shared-dashboard *::after{box-sizing:border-box}
+.mumix-shared-dashboard .mumix-dashboard-bar{backdrop-filter:none;overflow:visible;width:100%}
+.mumix-shared-dashboard .mumix-dashboard-brand-group{flex:1 1 auto;min-width:0}
+.mumix-shared-dashboard .mumix-dashboard-brand{flex:1 1 auto;min-width:0;overflow:hidden}
+.mumix-shared-dashboard .mumix-dashboard-brand>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.mumix-shared-dashboard .mumix-dashboard-account{flex:0 0 auto;align-self:center;z-index:2;overflow:visible}
+.mumix-shared-dashboard .mumix-dashboard-account>summary{display:flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:44px;height:44px;padding:0 12px;border:1px solid var(--dashboard-accent);border-radius:12px;background:var(--dashboard-accent);color:#fff;white-space:nowrap}
+.mumix-shared-dashboard .mumix-dashboard-account>summary svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.mumix-shared-dashboard .mumix-dashboard-account-popover{z-index:3}
+.mumix-shared-dashboard :is(.mumix-dashboard-side,.mumix-dashboard-drawer-inner) nav a{flex-direction:row;justify-content:flex-start;text-align:left;min-width:0;min-height:44px}
+.mumix-shared-dashboard .mumix-dashboard-content [hidden]{display:none!important}
+@media(max-width:44rem){.mumix-shared-dashboard .mumix-dashboard-account>summary{width:44px;padding:0}.mumix-dashboard-account-label{display:none}.mumix-shared-dashboard .mumix-dashboard-brand{font-size:clamp(.8rem,4vw,.98rem)}}
+@media print{.mumix-shared-dashboard{min-height:0}.mumix-shared-dashboard .mumix-dashboard-grid{min-height:0}}
+
+.mumix-shared-dashboard .section-nav a[aria-current="page"]{background:var(--dashboard-accent);color:#fff;border-color:var(--dashboard-accent)}
