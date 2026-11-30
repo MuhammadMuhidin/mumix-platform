@@ -35,7 +35,8 @@ export function initLandingNavigation(doc = document, win = window) {
     const height = root.clientHeight;
     const headerBottom = Math.max(0, header.getBoundingClientRect().bottom);
     const dockHeight = win.getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().height : 0;
-    const activationY = headerBottom + Math.max(0, height - headerBottom - dockHeight) * 0.25;
+    // Switch when a section reaches the middle of the usable viewport, not its top quarter.
+    const activationY = headerBottom + Math.max(0, height - headerBottom - dockHeight) * 0.5;
     show(selectSection(entries.map(({id, section}) => ({id, top: section.getBoundingClientRect().top})), {
       scrollY: root.scrollTop, maxScroll: Math.max(0, root.scrollHeight - height), activationY,
     }));
