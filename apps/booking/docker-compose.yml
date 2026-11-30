@@ -1,0 +1,99 @@
+name: booking
+services:
+  frontend:
+    image: mumix-booking-runtime:${BOOKING_REVISION:?}
+    build:
+      context: .
+      target: runtime
+      args:
+        BOOKING_REVISION: ${BOOKING_REVISION:?}
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp, /app/.next/cache:uid=65532,gid=65532]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: ${APP_CPUS:?}
+    mem_limit: ${APP_MEMORY:?}
+    ports: ["127.0.0.1:${APP_PORT:?}:3000"]
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:?}
+      DATABASE_URL: postgresql://booking_runtime:${RUNTIME_PASSWORD:?}@postgres:5432/${BOOKING_DB_NAME:?}
+      BOOKING_TOKEN_SECRET: ${BOOKING_TOKEN_SECRET:?}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: booking-private
+      S3_ACCESS_KEY: booking-app
+      S3_SECRET_KEY: ${STORAGE_PASSWORD:?}
+      CLAMAV_HOST: scanner
+    networks: [private, front]
+    healthcheck:
+      test: ["CMD","/usr/local/bin/node","-e","fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+  postgres:
+    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    restart: unless-stopped
+    cpus: ${DB_CPUS:?}
+    mem_limit: ${DB_MEMORY:?}
+    environment:
+      POSTGRES_DB: ${BOOKING_DB_NAME:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?}
+      RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./infra/init-db.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  minio:
+    image: coollabsio/minio:RELEASE.2025-10-15T17-29-55Z@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
+    command: ["server","/data"]
+    restart: unless-stopped
+    cpus: ${STORAGE_CPUS:?}
+    mem_limit: ${STORAGE_MEMORY:?}
+    environment:
+      MINIO_ROOT_USER: booking-root
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+    volumes: [objects:/data]
+    networks: [private]
+  scanner:
+    image: clamav/clamav:stable@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0fdb364b9469614
+    restart: unless-stopped
+    cpus: ${SCANNER_CPUS:?}
+    mem_limit: ${SCANNER_MEMORY:?}
+    volumes: [signatures:/var/lib/clamav]
+    networks: [private, front]
+  storage-init:
+    image: coollabsio/minio:RELEASE.2025-10-15T17-29-55Z@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
+    profiles: [provision]
+    entrypoint: ["/bin/sh","/setup.sh"]
+    environment:
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
+      STORAGE_PASSWORD: ${STORAGE_PASSWORD:?}
+    volumes: ["./infra/storage-init.sh:/setup.sh:ro"]
+    networks: [private]
+  migrate:
+    image: mumix-booking-operator:${BOOKING_REVISION:?}
+    profiles: [provision]
+    build:
+      context: .
+      target: operator
+      args:
+        BOOKING_REVISION: ${BOOKING_REVISION:?}
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://booking_migrator:${MIGRATOR_PASSWORD:?}@postgres:5432/${BOOKING_DB_NAME:?}
+      DATABASE_URL: postgresql://booking_runtime:${RUNTIME_PASSWORD:?}@postgres:5432/${BOOKING_DB_NAME:?}
+    networks: [private]
+networks:
+  private: {internal: true}
+  front: {}
+volumes:
+  database: {}
+  objects: {}
+  signatures: {}
