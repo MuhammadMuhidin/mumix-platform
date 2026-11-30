@@ -157,12 +157,33 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await inspectPage(ownerPage,"manage");
  await ownerPage.goto("/dashboard/manage?bagian=jadwal");
  const hours=section(ownerPage,"Jadwal mingguan");
+ // Edit separate weekdays without navigation or losing their draft values.
+ const monday=hours.getByRole("region",{name:"Senin",exact:true});
+ const tuesday=hours.getByRole("region",{name:"Selasa",exact:true});
+ await monday.getByLabel("Status Senin").selectOption("custom");
+ await monday.getByLabel("Jam buka Senin").fill("10:00");
+ await monday.getByLabel("Jam tutup Senin").fill("22:00");
+ await tuesday.getByLabel("Status Selasa").selectOption("full");
+ await expect(monday.getByText("Tersimpan",{exact:true})).toBeVisible();
+ await expect(tuesday.getByText("Tersimpan",{exact:true})).toBeVisible();
+ await expect(monday.getByLabel("Jam buka Senin")).toHaveValue("10:00");
+ await expect(monday.getByLabel("Jam tutup Senin")).toHaveValue("22:00");
+ await ownerPage.reload();
+ await expect(monday.getByLabel("Jam buka Senin")).toHaveValue("10:00");
+ await expect(monday.getByLabel("Jam tutup Senin")).toHaveValue("22:00");
+ await expect(tuesday.getByLabel("Status Selasa")).toHaveValue("full");
+ // A stale session cannot silently replace the already-saved weekday.
+ const stale=await ownerPage.request.patch("/api/operating-hours",{headers:{origin:"http://localhost:3140"},data:{weekday:1,expected:{mode:"closed",open:540,close:1260},value:{mode:"custom",open:480,close:1080}}});
+ expect(stale.status()).toBe(409);
+ expect((await stale.json()).value).toEqual({mode:"custom",open:600,close:1320});
  // Today's local weekday can differ from runner time. Configure all days.
  for(const day of ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"]){
-  const form=hours.locator("form").filter({has:ownerPage.getByRole("button",{name:"Simpan "+day,exact:true})});
-  await form.getByLabel("Tutup",{exact:true}).uncheck();await form.getByLabel("24 jam").check();await form.getByRole("button",{name:"Simpan "+day,exact:true}).click();
-  await expect(form.getByLabel("24 jam")).toBeChecked();
+  const region=hours.getByRole("region",{name:day,exact:true});
+  await region.getByLabel("Status "+day).selectOption("full");
+  await expect(region.getByText("Tersimpan",{exact:true})).toBeVisible();
  }
+ await ownerPage.reload();
+ for(const day of ["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"])await expect(hours.getByLabel("Status "+day)).toHaveValue("full");
  await ownerPage.goto("/dashboard/manage?bagian=kasir");
  const cash=section(ownerPage,"Akun kasir");
  await cash.getByLabel("Username",{exact:true}).fill(cashier);await cash.getByLabel("Kata sandi sementara (minimal 15 karakter)").fill(cashTemp);await cash.getByRole("button",{name:"Buat kasir"}).click();
