@@ -1,0 +1,15 @@
+import Link from "next/link";
+import {requirePage,sessionToken} from "@/shared/page-auth";
+import {defaultReportDates,report} from "@/modules/report/service";
+const rp=(v:bigint)=>"Rp"+v.toLocaleString("id-ID");
+function Bars({title,rows,money=true}:{title:string;rows:{name:string;value:bigint}[];money?:boolean}){
+ const max=rows.reduce((m,r)=>r.value>m?r.value:m,1n);
+ return <section className="panel"><h2>{title}</h2>{rows.length?rows.map(r=><div key={r.name} style={{margin:".6rem 0"}}><div className="summary"><span>{r.name}</span><strong>{money?rp(r.value):r.value.toLocaleString("id-ID")}</strong></div><div style={{height:8,background:"#e7efe9",borderRadius:8}}><div style={{height:8,width:Number(r.value*10000n/max)/100+"%",background:"#215b41",borderRadius:8}}/></div></div>):<p>Belum ada data.</p>}</section>;
+}
+export default async function Reports({searchParams}:{searchParams:Promise<{from?:string;to?:string;cashier?:string;method?:string}>}){
+ await requirePage("OWNER");const token=await sessionToken(),defaults=await defaultReportDates(token),raw=await searchParams;
+ const filter={from:raw.from??defaults.from,to:raw.to??defaults.to,cashier:raw.cashier,method:raw.method};
+ const data=await report(token,filter).catch(()=>null);
+ const query=new URLSearchParams({from:filter.from,to:filter.to,...(filter.cashier?{cashier:filter.cashier}:{}),...(filter.method?{method:filter.method}:{})});
+ return <><Link href="/dashboard">← Dashboard</Link><h1>Laporan penjualan</h1><form className="panel grid"><label className="label">Dari<input type="date" name="from" defaultValue={filter.from} required/></label><label className="label">Sampai<input type="date" name="to" defaultValue={filter.to} required/></label><label className="label">Kasir<select name="cashier" defaultValue={filter.cashier??""}><option value="">Semua</option>{data?.filterCashiers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="label">Metode<select name="method" defaultValue={filter.method??""}><option value="">Semua</option>{data?.filterMethods.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label><button>Terapkan filter</button>{data?<a className="cta" href={"/api/reports/export?"+query.toString()}>Ekspor Excel</a>:null}</form>{!data?<p className="error">Rentang atau filter tidak valid. Gunakan maksimal 366 hari.</p>:<><div className="grid">{[["Total pembayaran",rp(data.summary.total)],["Transaksi lunas",data.summary.count.toLocaleString("id-ID")],["Subtotal menu",rp(data.summary.subtotal)],["Pajak",rp(data.summary.tax)],["Biaya layanan",rp(data.summary.service)],["Rata-rata transaksi",rp(data.summary.count?data.summary.total/data.summary.count:0n)]].map(([name,value])=><section className="panel" key={name}><p>{name}</p><h2>{value}</h2></section>)}</div><Bars title="Tren harian" rows={data.trend}/><div className="grid"><Bars title="Menu terlaris" rows={data.items} money={false}/><Bars title="Metode pembayaran" rows={data.methods}/><Bars title="Penjualan per kasir" rows={data.cashiers}/><Bars title="Jam teramai (jumlah transaksi)" rows={data.hours} money={false}/></div></>}</>;
+}

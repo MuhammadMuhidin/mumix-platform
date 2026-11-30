@@ -21,6 +21,7 @@ export function tenantTask<T>(token:string|undefined,options:{write?:boolean;own
   if(!actor||actor.role==="ADMIN"||!actor.tenant_id||actor.must_change_password||
       (options.owner&&actor.role!=="OWNER")||(options.write&&!actor.entitled))throw new AccessDenied();
   await tx.$queryRaw`SELECT set_config('mumix.tenant_id',${actor.tenant_id},true)`;
+  if(options.write){const [locked]=await tx.$queryRaw<{ok:boolean}[]>`SELECT lock_operational_outlet(${actor.tenant_id}::uuid) AS ok`;if(!locked?.ok)throw new AccessDenied();}
   return work(tx,{...actor,tenant_id:actor.tenant_id});
  });
 }

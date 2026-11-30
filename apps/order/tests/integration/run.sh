@@ -17,6 +17,8 @@ psql_test < prisma/migrations/20261130000100_checkout/migration.sql
 psql_test < tests/integration/checkout.sql
 psql_test < prisma/migrations/20261130000200_auth/migration.sql
 psql_test < tests/integration/auth.sql
+psql_test < prisma/migrations/20261130000300_operations/migration.sql
+psql_test < prisma/migrations/20261130000400_payment_recovery/migration.sql
 psql_test < tests/integration/concurrency.sql
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"; docker rm -f "$container" >/dev/null 2>&1 || true' EXIT

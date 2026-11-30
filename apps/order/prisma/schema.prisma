@@ -179,6 +179,7 @@ model DiningTable {
   tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
   name String
   qr_token_hash String @unique
+  qr_token String?
   active Boolean @default(true)
   archived_at DateTime? @db.Timestamptz(6)
   orders Order[]
@@ -193,7 +194,8 @@ model PaymentMethod {
   kind PaymentKind
   active Boolean @default(true)
   archived_at DateTime? @db.Timestamptz(6)
-  orders Order[]
+  orders Order[] @relation("FinalMethod")
+  collections Order[] @relation("CollectionMethod")
   @@unique([tenant_id,id])
   @@map("payment_methods")
 }
@@ -218,6 +220,7 @@ model Order {
   guest_name String?
   public_token_hash String @unique
   request_key String @db.Uuid
+  request_fingerprint String?
   status OrderStatus @default(PENDING)
   created_at DateTime @default(now()) @db.Timestamptz(6)
   expires_at DateTime @db.Timestamptz(6)
@@ -238,7 +241,9 @@ model Order {
   paid_by String? @db.Uuid
   cashier Account? @relation("PaidBy",fields:[tenant_id,paid_by],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
   method_id String? @db.Uuid
-  method PaymentMethod? @relation(fields:[tenant_id,method_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  method PaymentMethod? @relation("FinalMethod",fields:[tenant_id,method_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  collection_method_id String? @db.Uuid
+  collection_method PaymentMethod? @relation("CollectionMethod",fields:[tenant_id,collection_method_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
   method_name String?
   method_kind PaymentKind?
   tendered BigInt?
@@ -264,6 +269,8 @@ model OrderLine {
   menu MenuItem @relation(fields:[tenant_id,menu_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
   menu_name String
   variant_name String?
+  variant_id String? @db.Uuid
+  option_ids String[] @default([]) @db.Uuid
   additions Json @default("[]")
   note String?
   quantity Int

@@ -1,4 +1,5 @@
 import {db} from "@/shared/db";
+import {storageReady} from "@/shared/storage";
 export async function GET(){
  try{
   await Promise.all((["control","tenant"] as const).map(async boundary=>{
@@ -7,6 +8,7 @@ export async function GET(){
     AND NOT has_table_privilege(current_user,'public.orders','TRIGGER')) AS safe FROM pg_roles WHERE rolname=current_user`;
    if(!row?.safe)throw Error();
   }));
+  await storageReady();
   return Response.json({status:"ok"},{headers:{"Cache-Control":"no-store"}});
  }catch{return Response.json({status:"unavailable"},{status:503,headers:{"Cache-Control":"no-store"}});}
 }
