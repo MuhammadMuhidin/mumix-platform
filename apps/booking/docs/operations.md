@@ -6,7 +6,9 @@ Compose project booking: container permanen booking-frontend, booking-postgres, 
 Dari root repository, Python 3, Git, Make dan Docker Compose v2 diperlukan; Node.js host tidak diperlukan.
 ```sh
 make config PRODUCT=booking
-# Isi anggaran CPU/RAM di apps/booking/.state/booking/stack.env (0600).
+# Isi FRONTEND, POSTGRES, MINIO, SCANNER dengan suffix _CPUS/_MEMORY di apps/booking/.env (0600).
+# Existing: .state/booking/stack.env tetap diterima jika .env belum ada; pindahkan file asli, jangan buat secret baru.
+# Terapkan resource aktif: make resources PRODUCT=booking
 # Isi WHATSAPP_NUMBER=628... (nomor admin yang sah, tanpa +) untuk mengaktifkan Pilih paket.
 # Jika kosong, tombol tetap terlihat tetapi dinonaktifkan.
 make config PRODUCT=booking

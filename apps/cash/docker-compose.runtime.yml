@@ -7,12 +7,12 @@ x-service: &persistent
 services:
   postgres:
     <<: *persistent
-    cpus: ${DB_CPUS:?}
-    mem_limit: ${DB_MEMORY:?}
+    cpus: ${POSTGRES_CPUS:-${DB_CPUS:?}}
+    mem_limit: ${POSTGRES_MEMORY:-${DB_MEMORY:?}}
   minio:
     <<: *persistent
-    cpus: ${STORAGE_CPUS:?}
-    mem_limit: ${STORAGE_MEMORY:?}
+    cpus: ${MINIO_CPUS:-${STORAGE_CPUS:?}}
+    mem_limit: ${MINIO_MEMORY:-${STORAGE_MEMORY:?}}
     healthcheck:
       test: ["CMD-SHELL", "NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 mc ready local"]
       interval: 10s
@@ -33,8 +33,8 @@ services:
     tmpfs: ["/tmp", "/app/.next/cache:uid=65532,gid=65532,mode=0700"]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    cpus: ${APP_CPUS:?}
-    mem_limit: ${APP_MEMORY:?}
+    cpus: ${FRONTEND_CPUS:-${APP_CPUS:?}}
+    mem_limit: ${FRONTEND_MEMORY:-${APP_MEMORY:?}}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
@@ -42,13 +42,13 @@ services:
       retries: 9
   storage-init:
     logging: *bounded-logging
-    cpus: ${STORAGE_CPUS:?}
-    mem_limit: ${STORAGE_MEMORY:?}
+    cpus: ${MINIO_CPUS:-${STORAGE_CPUS:?}}
+    mem_limit: ${MINIO_MEMORY:-${STORAGE_MEMORY:?}}
   migrate:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate
-    cpus: ${APP_CPUS:?}
-    mem_limit: ${APP_MEMORY:?}
+    cpus: ${FRONTEND_CPUS:-${APP_CPUS:?}}
+    mem_limit: ${FRONTEND_MEMORY:-${APP_MEMORY:?}}
     profiles: [operator]
     image: ${OPERATOR_IMAGE:?}
     pull_policy: never

@@ -13,6 +13,8 @@ def check(config, available):
             continue
         try:
             limit = Decimal(str(service["cpus"]))
+            if limit == 0 and name in {"postgres", "redis-app", "redis-queue", "minio"}:
+                continue  # Previously unlimited data services; explicit positive budgets are optional.
             if not limit.is_finite() or not Decimal("0.01") <= limit <= available:
                 errors.append(name)
         except (InvalidOperation, ValueError):
@@ -30,8 +32,7 @@ def main():
         sys.exit(
             "CPU limit exceeds daemon capacity or is invalid for: "
             + ", ".join(errors)
-            + f" (Docker CPUs: {available}). Adjust WEDDING_NODE_CPUS, "
-            "WEDDING_BACKEND_CPUS or WEDDING_WORKER_CPUS in .env."
+            + f" (Docker CPUs: {available}). Adjust the service-specific *_CPUS in .env."
         )
 
 

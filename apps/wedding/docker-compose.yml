@@ -45,6 +45,8 @@ services:
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-frontend
     <<: *node-service
+    cpus: ${FRONTEND_CPUS:-${WEDDING_NODE_CPUS:-1.5}}
+    mem_limit: ${FRONTEND_MEMORY:-768m}
     image: ${COMPOSE_PROJECT_NAME:-wedding}-frontend:${WEDDING_FRONTEND_IMAGE_TAG:-local}
     build: ./services/web-frontend
     networks:
@@ -65,6 +67,8 @@ services:
   core:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-core
     <<: *node-service
+    cpus: ${CORE_CPUS:-${WEDDING_NODE_CPUS:-1.5}}
+    mem_limit: ${CORE_MEMORY:-768m}
     image: ${COMPOSE_PROJECT_NAME:-wedding}-core:${WEDDING_AUTH_IMAGE_TAG:-local}
     build: ./services/auth-service
     networks:
@@ -88,8 +92,8 @@ services:
     build:
       context: ./services
       dockerfile: backend/Dockerfile
-    mem_limit: 2560m
-    cpus: ${WEDDING_BACKEND_CPUS:-3}
+    mem_limit: ${BACKEND_MEMORY:-2560m}
+    cpus: ${BACKEND_CPUS:-${WEDDING_BACKEND_CPUS:-3}}
     networks:
       internal:
         aliases: [order-service, invitation-service, media-service, media]
@@ -132,8 +136,8 @@ services:
     pull_policy: never
     working_dir: /app/media
     command: [node, dist/worker/server.js]
-    mem_limit: 1536m
-    cpus: ${WEDDING_WORKER_CPUS:-2}
+    mem_limit: ${WORKER_MEMORY:-1536m}
+    cpus: ${WORKER_CPUS:-${WEDDING_WORKER_CPUS:-2}}
     environment:
       DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@postgres:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
       REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis-queue:6379
@@ -148,6 +152,8 @@ services:
       minio: {condition: service_healthy}
 
   postgres:
+    cpus: ${POSTGRES_CPUS:-0}
+    mem_limit: ${POSTGRES_MEMORY:-0}
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-postgres
     <<: *postgres
     networks: [database]
@@ -171,6 +177,8 @@ services:
       - postgres-data:/var/lib/postgresql/data
 
   redis-app:
+    cpus: ${REDIS_APP_CPUS:-0}
+    mem_limit: ${REDIS_APP_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-app
     image: redis:7-alpine
@@ -191,6 +199,8 @@ services:
       retries: 10
 
   redis-queue:
+    cpus: ${REDIS_QUEUE_CPUS:-0}
+    mem_limit: ${REDIS_QUEUE_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-queue
     image: redis:7-alpine
@@ -210,6 +220,8 @@ services:
       retries: 10
 
   minio:
+    cpus: ${MINIO_CPUS:-0}
+    mem_limit: ${MINIO_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-minio
     build: ./infra/minio

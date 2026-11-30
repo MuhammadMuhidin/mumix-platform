@@ -16,8 +16,8 @@ services:
       - "/app/.next/cache:uid=65532,gid=65532"
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    cpus: ${APP_CPUS:?}
-    mem_limit: ${APP_MEMORY:?}
+    cpus: ${FRONTEND_CPUS:-${APP_CPUS:?}}
+    mem_limit: ${FRONTEND_MEMORY:-${APP_MEMORY:?}}
     ports: ["127.0.0.1:${APP_PORT:?}:3000"]
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
@@ -40,8 +40,8 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-postgres
     image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
     restart: unless-stopped
-    cpus: ${DB_CPUS:?}
-    mem_limit: ${DB_MEMORY:?}
+    cpus: ${POSTGRES_CPUS:-${DB_CPUS:?}}
+    mem_limit: ${POSTGRES_MEMORY:-${DB_MEMORY:?}}
     environment:
       POSTGRES_DB: ${BOOKING_DB_NAME:?}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
@@ -63,8 +63,8 @@ services:
     image: coollabsio/minio:RELEASE.2025-10-15T17-29-55Z@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
     command: ["server","/data"]
     restart: unless-stopped
-    cpus: ${STORAGE_CPUS:?}
-    mem_limit: ${STORAGE_MEMORY:?}
+    cpus: ${MINIO_CPUS:-${STORAGE_CPUS:?}}
+    mem_limit: ${MINIO_MEMORY:-${STORAGE_MEMORY:?}}
     environment:
       MINIO_ROOT_USER: booking-root
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}

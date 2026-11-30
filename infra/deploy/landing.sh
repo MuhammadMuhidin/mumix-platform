@@ -26,6 +26,9 @@ retain_active() {
 }
 
 case "$action" in
+  resources)
+    docker compose config --format json | python3 ../../infra/deploy/resources.py landing
+    ;;
   build) docker compose build frontend ;;
   restart) restart_existing landing frontend ;;
   deploy|update)

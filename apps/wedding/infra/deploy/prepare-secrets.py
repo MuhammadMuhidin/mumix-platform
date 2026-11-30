@@ -46,7 +46,7 @@ if not values.get("MINIO_APP_USER"):
 if values.get("MINIO_APP_USER") == values.get("MINIO_ROOT_USER"):
     raise SystemExit("MinIO runtime user must differ from root.")
 # Compose gives exported shell variables precedence over .env.
-for key in set(example) | set(required):
+for key in set(example) | set(required) | {"WEDDING_NODE_CPUS", "WEDDING_BACKEND_CPUS", "WEDDING_WORKER_CPUS"}:
     if key in os.environ and os.environ[key] != values.get(key, ""):
         raise SystemExit(f"Conflicting exported environment setting: {key}")
 if not generate or source == path.read_text():

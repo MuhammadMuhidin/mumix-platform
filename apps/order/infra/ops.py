@@ -13,13 +13,16 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".state" / "order"
-ENV = STATE / "stack.env"
+ENV = ROOT / ".env"
 RELEASE = STATE / "release.json"
 PENDING = STATE / "pending.json"
 ORIGIN = "https://order.mumix.biz.id"
 SECRET_KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD",
                "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY")
 RESOURCE_KEYS = tuple(f"ORDER_{service}_{kind}" for service in ("APP", "DB", "STORAGE") for kind in ("CPUS", "MEMORY"))
+RESOURCE_ALIASES = {f"{name}_{kind}": f"ORDER_{old}_{kind}" for name, old in
+                    (("FRONTEND","APP"),("POSTGRES","DB"),("MINIO","STORAGE"))
+                    for kind in ("CPUS","MEMORY")}
 DEFAULTS = {"APP_ORIGIN": ORIGIN, "ORDER_PORT": "3140", "TRUST_PROXY_IP": "no",
             "WHATSAPP_NUMBER": "", "STORAGE_BUCKET": "order-menu",
             **dict.fromkeys(RESOURCE_KEYS, "")}
@@ -45,14 +48,15 @@ def atomic(path, content):
     os.replace(name, path)
 
 def config(create=False):
-    if not ENV.exists():
+    if not ENV.exists() and not ENV.is_symlink():
         if not create:
             fail("Jalankan make config PRODUCT=order terlebih dahulu.")
         # A missing config with existing state must never regenerate credentials.
         if RELEASE.exists() or PENDING.exists() or run("docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project=order", capture=True) or run("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=order", capture=True):
             fail("State Order sudah ada; pulihkan konfigurasi asli, jangan buat secret baru.")
         values = DEFAULTS | {k: secrets.token_hex(32) for k in SECRET_KEYS}
-        atomic(ENV, "".join(f"{k}={v}\n" for k, v in values.items()))
+        names = {legacy: canonical for canonical, legacy in RESOURCE_ALIASES.items()}
+        atomic(ENV, "".join(f"{names.get(k,k)}={v}\n" for k, v in values.items()))
         print("Konfigurasi dibuat:", ENV)
     if ENV.is_symlink() or not ENV.is_file() or ENV.stat().st_mode & 0o077:
         fail("Konfigurasi wajib regular file 0600.")
@@ -61,9 +65,14 @@ def config(create=False):
         if not line or line.startswith("#"):
             continue
         key, sep, value = line.partition("=")
-        if not sep or key not in KEYS or key in values or not re.fullmatch(r"[a-zA-Z0-9:/._-]*", value):
+        if not sep or key not in KEYS | set(RESOURCE_ALIASES) or key in values or not re.fullmatch(r"[a-zA-Z0-9:/._-]*", value):
             fail("Konfigurasi Order tidak valid/duplikat.")
         values[key] = value
+    for canonical, legacy in RESOURCE_ALIASES.items():
+        if canonical in values:
+            if legacy in values:
+                fail("Gunakan satu nama resource: " + canonical)
+            values[legacy] = values.pop(canonical)
     if set(values) != KEYS or any(not re.fullmatch(r"[a-f0-9]{64}", values[k]) for k in SECRET_KEYS) or len({values[k] for k in SECRET_KEYS}) != len(SECRET_KEYS):
         fail("Konfigurasi atau secret Order tidak lengkap.")
     if values["APP_ORIGIN"] != ORIGIN or not values["ORDER_PORT"].isdigit() or not 1024 <= int(values["ORDER_PORT"]) <= 65535 or values["TRUST_PROXY_IP"] not in ("yes", "no") or values["STORAGE_BUCKET"] != "order-menu":
@@ -76,7 +85,7 @@ def config(create=False):
 def compose(revision, *args, capture=False, stdin=None):
     if not SHA.fullmatch(revision):
         fail("Revisi image tidak valid.")
-    env = {k: v for k, v in os.environ.items() if k not in KEYS and not k.startswith("COMPOSE_") and k != "ORDER_REVISION"}
+    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k != "ORDER_REVISION"}
     env["COMPOSE_PROJECT_NAME"] = "order"
     env["COMPOSE_REMOVE_ORPHANS"] = "false"
     env["ORDER_REVISION"] = revision
@@ -154,8 +163,9 @@ def validate_initial_resume(action, rev, active, pending):
         fail("Recovery ditolak: checksum migrasi database berbeda atau belum lengkap.")
 
 def main(action):
-    if any(k in os.environ for k in KEYS | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE"}):
-        fail("Gunakan stack.env kanonis, bukan override environment.")
+    global ENV
+    if any(k in os.environ for k in KEYS | set(RESOURCE_ALIASES) | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE"}):
+        fail("Gunakan .env produk (atau stack.env lama), bukan override environment.")
     if os.environ.get("COMPOSE_PROJECT_NAME", "order") != "order":
         fail("Project harus order.")
     resume = os.environ.get("ORDER_RESUME_PENDING", "0")
@@ -168,6 +178,11 @@ def main(action):
         fail("Direktori state wajib privat (0700).")
     with (STATE / "operator.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        legacy = STATE / "stack.env"
+        current = ROOT / ".env"
+        if (legacy.exists() or legacy.is_symlink()) and (current.exists() or current.is_symlink()):
+            fail("Dua file konfigurasi produksi Order ditemukan. Pilih file asli; jangan timpa secret.")
+        ENV = legacy if legacy.exists() or legacy.is_symlink() else current
         values = config(create=action in ("config","deploy"))
         rev = current_revision()
         compose(rev, "--profile", "provision", "config", "--quiet")
@@ -176,6 +191,14 @@ def main(action):
         if PENDING.exists() and (PENDING.is_symlink() or not PENDING.is_file() or PENDING.stat().st_mode & 0o077):
             fail("Pending release state tidak aman.")
         pending = json.loads(PENDING.read_text()) if PENDING.exists() else None
+        if action == "resources":
+            if not active or pending:
+                fail("Resources memerlukan rilis Order aktif tanpa rollout pending.")
+            verify(active["revision"], active)
+            model = compose(active["revision"], "config", "--format", "json", capture=True)
+            run(sys.executable, str(ROOT.parents[1] / "infra/deploy/resources.py"), "order", stdin=model)
+            verify(active["revision"], active)
+            return
         if pending and active and pending["revision"] == active["revision"]:
             verify(active["revision"],active)
             PENDING.unlink()

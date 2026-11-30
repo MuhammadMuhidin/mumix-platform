@@ -497,6 +497,8 @@ jobs:
         run: python3 infra/deploy/test-operations.py
       - name: Exercise every root Make target and secret bootstrap
         run: python3 infra/deploy/test-make-contract.py
+      - name: Resource operator tests
+        run: python3 infra/deploy/test-resources.py
       - name: Verify shared Node base images
         run: python3 -B infra/docker/check-node-bases.py
 
