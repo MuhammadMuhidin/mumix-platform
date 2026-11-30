@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
 umask 077
-export NO_PROXY=minio,localhost,127.0.0.1 no_proxy=minio,localhost,127.0.0.1
+export NO_PROXY="${STORAGE_HOST:?},localhost,127.0.0.1" no_proxy="$STORAGE_HOST,localhost,127.0.0.1"
 attempt=0
-until mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do
+until mc alias set local "http://$STORAGE_HOST:9000" "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do
  attempt=$((attempt+1))
  [ "$attempt" -lt 45 ] || exit 1
  sleep 1
@@ -19,7 +19,7 @@ mc admin user add local "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" >/dev/null
 mc admin policy attach local order-menu --user "$STORAGE_ACCESS_KEY" >/dev/null
 
 # Check actual app credentials, then leave a stable read-only readiness marker.
-mc alias set app http://minio:9000 "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" >/dev/null
+mc alias set app "http://$STORAGE_HOST:9000" "$STORAGE_ACCESS_KEY" "$STORAGE_SECRET_KEY" >/dev/null
 printf '%s' order-storage-ready | mc pipe "app/$STORAGE_BUCKET/_health/ready" >/dev/null
 [ "$(mc cat "app/$STORAGE_BUCKET/_health/ready")" = order-storage-ready ]
 printf '%s' storage-write-test | mc pipe "app/$STORAGE_BUCKET/_health/probe" >/dev/null

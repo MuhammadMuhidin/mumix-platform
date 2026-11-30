@@ -1,9 +1,9 @@
 #!/bin/sh
 set -eu
 umask 077
-export NO_PROXY=minio,localhost,127.0.0.1 no_proxy=minio,localhost,127.0.0.1
+export NO_PROXY=booking-minio,localhost,127.0.0.1 no_proxy=booking-minio,localhost,127.0.0.1
 attempt=0
-until mc alias set local http://minio:9000 booking-root "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do
+until mc alias set local http://booking-minio:9000 booking-root "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do
  attempt=$((attempt+1))
  [ "$attempt" -lt 60 ] || exit 1
  sleep 2

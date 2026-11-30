@@ -32,6 +32,6 @@ COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build --chown=65532:65532 /app/.next/standalone ./
 USER 65532:65532
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=10s --start-period=20s CMD ["/usr/local/bin/node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s CMD ["/usr/local/bin/node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})"]
 ENTRYPOINT ["/usr/local/bin/node"]
 CMD ["server.js"]
