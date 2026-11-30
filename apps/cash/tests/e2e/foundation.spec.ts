@@ -4,8 +4,48 @@ import { syntheticAdmin, label, operator } from "../synthetic";
 import { randomBytes } from "node:crypto";
 import { digest, SESSION } from "../../src/modules/auth/secrets";
 
+async function expectDashboardHeader(page: Page, destination: "/admin" | "/dashboard") {
+  const original = page.viewportSize();
+  try {
+    for (const width of [390, 768, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const header = page.locator(".mumix-dashboard-bar");
+      const brand = header.locator(".mumix-dashboard-brand");
+      const mark = brand.locator(".mumix-dashboard-mark");
+      const account = header.getByLabel("Buka menu akun", { exact: true });
+      await expect(header).toBeVisible();
+      await expect(brand).toBeInViewport();
+      await expect(brand).toHaveAttribute("href", "/");
+      await expect(mark.locator("svg")).toBeVisible();
+      await expect(mark).toHaveCSS("background-color", "rgb(36, 91, 194)");
+      await expect(account).toBeInViewport();
+      await expect(account).toHaveCSS("background-color", "rgb(36, 91, 194)");
+      await expect(account.locator("svg")).toBeVisible();
+      const label = account.locator(".mumix-dashboard-account-label");
+      const hamburger = header.getByRole("button", { name: "Buka menu" });
+      if (width === 390) {
+        await expect(label).toBeHidden();
+        await expect(hamburger).toBeVisible();
+      } else {
+        await expect(label).toBeVisible();
+        await expect(hamburger).toBeHidden();
+      }
+      await account.click();
+      const menu = header.locator(".mumix-dashboard-account-popover");
+      await expect(menu.getByRole("link", { name: destination === "/admin" ? "Kata sandi" : "Pengaturan akun", exact: true })).toBeVisible();
+      await expect(menu.getByRole("button", { name: "Keluar", exact: true })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+      await expect(account).toBeFocused();
+    }
+  } finally {
+    if (original) await page.setViewportSize(original);
+  }
+}
+
 async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard") {
-  await page.getByRole("link", { name: "MUMIX CASH", exact: true }).click();
+  await expectDashboardHeader(page, destination);
+  await page.locator(".mumix-dashboard-brand").click();
   await expect(page).toHaveURL(new URL("/", process.env.APP_ORIGIN!).href);
   const links = page.getByRole("link", { name: "Dashboard", exact: true });
   await expect(links).toHaveCount(2);
