@@ -1,6 +1,6 @@
 import {createHash,randomBytes} from 'node:crypto';
 import argon2 from 'argon2';
-import {db,HttpError} from './db.mjs';
+import {db,tx,tenantLock,HttpError} from './db.mjs';
 export const cookieName='mumix_booking_session';
 export const digest=v=>createHash('sha256').update(v).digest('hex');
 export const token=()=>randomBytes(32).toString('base64url');
@@ -17,7 +17,7 @@ export async function login(username,password){
  const a=rows[0];const hash=a?.password_hash??await hashPassword(token());
  const valid=await argon2.verify(hash,password);
  if(!valid||!a?.active||a.suspension==='blocked')throw new HttpError(401,'Nama pengguna atau kata sandi salah');
- const raw=token();await db().query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(raw),a.id]);return {raw,role:a.role};
+ const raw=token();return tx(async c=>{if(a.tenant_id){const t=await tenantLock(c,a.tenant_id);if(t.suspension==='blocked')throw new HttpError(401,'Nama pengguna atau kata sandi salah');}const latest=(await c.query('SELECT id,active,password_hash FROM accounts WHERE id=$1 FOR UPDATE',[a.id])).rows[0];if(!latest?.active||latest.password_hash!==a.password_hash)throw new HttpError(401,'Nama pengguna atau kata sandi salah');await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(raw),a.id]);return {raw,role:a.role};});
 }
 export async function session(raw,roles){
  if(typeof raw!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(raw))throw new HttpError(401,'Silakan masuk');
@@ -25,6 +25,6 @@ export async function session(raw,roles){
  FROM sessions s JOIN accounts a ON a.id=s.account_id LEFT JOIN tenants t ON t.id=a.tenant_id
  WHERE s.token_hash=$1 AND s.expires_at>now() AND a.active AND (a.role='admin' OR t.suspension<>'blocked')`,[digest(raw)]);
  const a=rows[0];if(!a)throw new HttpError(401,'Silakan masuk');
- if(!roles.includes(a.role))throw new HttpError(403,'Akses ditolak');return a;
+ if(!roles.includes(a.role))throw new HttpError(403,'Akses ditolak');return {...a,sessionHash:digest(raw)};
 }
 export async function logout(raw){if(typeof raw==='string'&&raw.length===43)await db().query('DELETE FROM sessions WHERE token_hash=$1',[digest(raw)]);}
