@@ -44,17 +44,22 @@ export async function logout(token?:string){
 }
 export async function changePassword(token:string|undefined,current:string,password:string){
  passwordSchema.parse(password);
- if(current.length>128||password===current)throw invalid();
+ if(current.length>128)throw invalid();
  const actor=await db("control").$transaction(tx=>principal(tx,token));
  if(!actor)throw new AccessDenied();
  await rateLimit("password-change:"+actor.account_id,10);
  const account=await db("control").account.findUnique({where:{id:actor.account_id}});
- if(!account||password===account.username||!(await passwordMatches(account.password_hash,current)))throw invalid();
+ if(!account||password===account.username||account.must_change_password!==actor.must_change_password)throw invalid();
+ // A restricted, authenticated first-login session already proves knowledge of the temporary password.
+ // Normal password changes still require the current password; never trust a client-supplied mode.
+ if(actor.must_change_password){
+  if(await passwordMatches(account.password_hash,password))throw invalid();
+ }else if(password===current||!(await passwordMatches(account.password_hash,current)))throw invalid();
  const nextHash=await hashPassword(password);
  return db("control").$transaction(async tx=>{
   const [locked]=await tx.$queryRaw<{id:string}[]>`SELECT id FROM accounts WHERE id=${actor.account_id}::uuid AND active AND password_hash=${account.password_hash} FOR UPDATE`;
   const currentActor=await principal(tx,token);
-  if(!locked||currentActor?.account_id!==actor.account_id)throw invalid();
+  if(!locked||currentActor?.account_id!==actor.account_id||currentActor.must_change_password!==actor.must_change_password)throw invalid();
   await tx.account.update({where:{id:actor.account_id},data:{password_hash:nextHash,must_change_password:false}});
   await tx.session.deleteMany({where:{account_id:actor.account_id}});
   return issue(tx,actor.account_id);
