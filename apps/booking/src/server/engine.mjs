@@ -7,7 +7,7 @@ import {MINUTE,openRange,quote,normalizePhone,validateAnswers} from '../domain/a
 import {digest} from './auth.mjs';
 import {bookingToken} from './booking-token.mjs';
 const range=z.object({serviceId:uuid,start:dateTime,end:dateTime,participants:int(1,1000),selected:z.record(z.string(),uuid),sessionId:uuid.nullable()}).strict();
-const request=range.extend({customerName:name,phone:z.string().max(40),answers:z.record(z.string(),z.unknown()),methodId:uuid.nullable(),key:z.string().regex(/^[a-zA-Z0-9_-]{32,100}$/)}).strict();
+const request=range.extend({customerName:name,phone:z.string().max(40),answers:z.record(z.string(),z.unknown()),methodId:uuid.nullable(),quoteHash:z.string().regex(/^[a-f0-9]{64}$/),key:z.string().regex(/^[a-zA-Z0-9_-]{32,100}$/)}).strict();
 const sessionSchema=z.object({serviceId:uuid,resourceId:uuid,start:dateTime,end:dateTime,capacity:int(1,1000),selected:z.record(z.string(),uuid)}).strict();
 function parse(s,v){const x=s.safeParse(v);if(!x.success)throw new HttpError(400,'Data reservasi tidak valid');return x.data;}
 function domain(fn){try{return fn();}catch(e){throw new HttpError(400,e.message);}}
@@ -90,9 +90,10 @@ export async function deactivateSession(a,id){
  });
 }
 export async function resolveSlug(c,slug){const t=(await c.query('SELECT id FROM tenants WHERE slug=$1',[slug])).rows[0];if(!t)throw new HttpError(404,'Usaha tidak ditemukan');return t.id;}
+function quoteHash(t,p){return digest(JSON.stringify([t.timezone,t.config,p.s.id,p.s.name,p.s.config,p.s.payment_mode,p.s.confirmation,p.s.buffer_before,p.s.buffer_after,p.time.start,p.time.end,p.time.total,p.time.upfront]));}
 export async function availability(slug,input,a=null){
  const x=parse(range,input);
- return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,available:true};});
+ return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),available:true};});
 }
 export async function createBooking(slug,input,a=null){
  const x=parse(request,input);
@@ -100,7 +101,7 @@ export async function createBooking(slug,input,a=null){
  const action=a?'manual_book:'+a.id:'public_book',fingerprint=digest(JSON.stringify(x));
  const prior=(await c.query('SELECT request_hash,result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3',[t.id,action,x.key])).rows[0];
  if(prior){if(prior.request_hash!==fingerprint)throw new HttpError(409,'Permintaan berbeda');return {...prior.result,token:bookingToken(prior.result.id,'private')};}
- await expireHolds(c,t.id);const {s,time,allocations}=await plan(c,t,x);
+ await expireHolds(c,t.id);const planned=await plan(c,t,x),{s,time,allocations}=planned;if(x.quoteHash!==quoteHash(t,planned))throw new HttpError(409,'Harga atau ketentuan berubah. Periksa ulang.');
  const phone=domain(()=>normalizePhone(x.phone)),answers=domain(()=>validateAnswers(s.config.fields,x.answers));
  let method=null;
  if(time.upfront>0){method=(await c.query('SELECT id,kind,label,details FROM payment_methods WHERE tenant_id=$1 AND id=$2 AND active',[t.id,x.methodId])).rows[0];if(!method)throw new HttpError(400,'Pilih metode pembayaran');}

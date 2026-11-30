@@ -1,20 +1,22 @@
-import {db,tx,tenantLock,HttpError} from './db.mjs';
+import {tx,tenantLock,HttpError} from './db.mjs';
 import {digest} from './auth.mjs';
 import {expireHolds} from './engine.mjs';
 import {assertAccess} from './tenant.mjs';
 import {access} from '../domain/state.mjs';
 import {bookingToken} from './booking-token.mjs';
-export async function publicCatalog(slug,a=null){
- const result=await db().query(a?'SELECT * FROM tenants WHERE id=$1':"SELECT * FROM tenants WHERE slug=$1 AND publication<>'draft' AND suspension<>'blocked'",[a?a.tenant_id:slug]);
+export async function publicCatalog(slug,a=null,connection=null){
+ if(!connection)return tx(async c=>{await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');return publicCatalog(slug,a,c);});
+ const result=await connection.query(a?'SELECT * FROM tenants WHERE id=$1':"SELECT * FROM tenants WHERE slug=$1 AND publication<>'draft' AND suspension<>'blocked'",[a?a.tenant_id:slug]);
  const t=result.rows[0];if(!t||t.suspension==='blocked')throw new HttpError(404,'Usaha tidak ditemukan');
- const [s,g,ss,m]=await Promise.all([
- db().query('SELECT id,name,confirmation,payment_mode,duration_min,duration_max,duration_step,min_participants,max_participants,price,config FROM services WHERE tenant_id=$1 AND active ORDER BY name LIMIT 500',[t.id]),
- db().query('SELECT g.service_id,g.group_key,g.selection,r.id,r.name,r.kind FROM service_resources g JOIN resources r ON r.tenant_id=g.tenant_id AND r.id=g.resource_id WHERE g.tenant_id=$1 AND r.active ORDER BY r.name',[t.id]),
- db().query('SELECT id,service_id,resource_id,starts_at,ends_at,capacity FROM service_sessions WHERE tenant_id=$1 AND active AND starts_at>now() ORDER BY starts_at LIMIT 500',[t.id]),
- db().query('SELECT id,kind,label FROM payment_methods WHERE tenant_id=$1 AND active ORDER BY label',[t.id])
+ const [s,g,ss,m,assets]=await Promise.all([
+ connection.query('SELECT id,name,confirmation,payment_mode,duration_min,duration_max,duration_step,min_participants,max_participants,price,config FROM services WHERE tenant_id=$1 AND active ORDER BY name LIMIT 500',[t.id]),
+ connection.query('SELECT g.service_id,g.group_key,g.selection,r.id,r.name,r.kind FROM service_resources g JOIN resources r ON r.tenant_id=g.tenant_id AND r.id=g.resource_id WHERE g.tenant_id=$1 AND r.active ORDER BY r.name',[t.id]),
+ connection.query('SELECT id,service_id,resource_id,starts_at,ends_at,capacity FROM service_sessions WHERE tenant_id=$1 AND active AND starts_at>now() ORDER BY starts_at LIMIT 500',[t.id]),
+ connection.query('SELECT id,kind,label FROM payment_methods WHERE tenant_id=$1 AND active ORDER BY label',[t.id]),
+ connection.query("SELECT id,purpose,service_id,resource_id FROM media_assets WHERE tenant_id=$1 AND active AND purpose<>'qris'",[t.id])
  ]);
- return {tenant:{name:t.name,slug:t.slug,timezone:t.timezone,description:t.config.description,address:t.config.address,contact:t.config.contact,maps:t.config.maps,accent:t.config.accent,schedule:t.config.schedule},accepting:access({suspension:t.suspension,expiresAt:t.expires_at?.toISOString(),publication:t.publication},a?'manual_book':'public_book',Date.now()),
- services:s.rows.map(x=>({id:x.id,name:x.name,confirmation:x.confirmation,paymentMode:x.payment_mode,min:x.duration_min,max:x.duration_max,step:x.duration_step,minParticipants:x.min_participants,maxParticipants:x.max_participants,price:x.price,pricing:x.config.pricing,perParticipant:x.config.perParticipant,fields:x.config.fields,description:x.config.description,refundRules:x.config.refundRules,reschedule:x.config.reschedule,settleBefore:x.config.settleBefore,groups:g.rows.filter(y=>y.service_id===x.id).map(y=>({key:y.group_key,selection:y.selection,id:y.id,name:y.name,kind:y.kind})),sessions:ss.rows.filter(y=>y.service_id===x.id)})),methods:m.rows};
+ return {tenant:{name:t.name,slug:t.slug,assets:assets.rows.filter(x=>['logo','cover'].includes(x.purpose)),timezone:t.timezone,description:t.config.description,address:t.config.address,contact:t.config.contact,maps:t.config.maps,accent:t.config.accent,schedule:t.config.schedule},accepting:access({suspension:t.suspension,expiresAt:t.expires_at?.toISOString(),publication:t.publication},a?'manual_book':'public_book',Date.now()),
+ services:s.rows.map(x=>({id:x.id,name:x.name,assetId:assets.rows.find(a=>a.service_id===x.id)?.id??null,confirmation:x.confirmation,paymentMode:x.payment_mode,min:x.duration_min,max:x.duration_max,step:x.duration_step,minParticipants:x.min_participants,maxParticipants:x.max_participants,price:x.price,pricing:x.config.pricing,perParticipant:x.config.perParticipant,fields:x.config.fields,description:x.config.description,refundRules:x.config.refundRules,reschedule:x.config.reschedule,settleBefore:x.config.settleBefore,groups:g.rows.filter(y=>y.service_id===x.id).map(y=>({key:y.group_key,selection:y.selection,id:y.id,name:y.name,kind:y.kind,assetId:assets.rows.find(a=>a.resource_id===y.id)?.id??null})),sessions:ss.rows.filter(y=>y.service_id===x.id)})),methods:m.rows};
 }
 export async function privateBooking(c,raw,{lock=false}={}){
  if(typeof raw!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(raw))throw new HttpError(404,'Reservasi tidak ditemukan');

@@ -1,0 +1,7 @@
+import {cookies} from 'next/headers';
+import {redirect} from 'next/navigation';
+import {session,cookieName} from '../../server/auth.mjs';
+import {publicCatalog} from '../../server/public.mjs';
+import BookingForm from '../components/booking-form';
+export const dynamic='force-dynamic';export const metadata={robots:{index:false,follow:false}};
+export default async function Preview(){let a;try{a=await session((await cookies()).get(cookieName)?.value,['owner']);}catch{redirect('/login');}const data=await publicCatalog(null,a);return <><p>Pratinjau — tidak membuat reservasi nyata.</p><BookingForm data={{...data,accepting:true}} endpoint="/api/operator" preview/></>;}

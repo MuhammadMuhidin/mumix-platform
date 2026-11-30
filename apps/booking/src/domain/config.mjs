@@ -18,4 +18,4 @@ export const service=z.object({id:uuid.optional(),name,confirmation:z.enum(['aut
  if(v.paymentMode==='deposit'&&(v.config.depositValue===0||(v.config.depositKind==='percent'&&v.config.depositValue>=100)))ctx.addIssue({code:'custom',message:'Invalid DP'});
 });
 export const resource=z.object({id:uuid.optional(),name,kind:z.enum(['exclusive','shared']),capacity:int(1,1000)}).strict().refine(x=>x.kind==='shared'||x.capacity===1);
-export const method=z.object({id:uuid.optional(),kind:z.enum(['bank','qris']),label:name,details:z.object({accountName:name,accountNumber:z.string().max(150),bank:z.string().max(150),qrObjectKey:z.string().max(500).optional()}).strict()}).strict().refine(x=>x.kind==='bank'?!!x.details.accountNumber&&!!x.details.bank:!!x.details.qrObjectKey);
+export const method=z.object({id:uuid.optional(),kind:z.enum(['bank','qris']),label:name,details:z.object({accountName:name,accountNumber:z.string().max(150),bank:z.string().max(150),qrAssetId:uuid.optional()}).strict()}).strict().refine(x=>x.kind==='bank'?!!x.details.accountNumber&&!!x.details.bank:!!x.details.qrAssetId);

@@ -1,7 +1,8 @@
 const minute=60000,day=1440;
+const formatters=new Map();
 export const MINUTE=minute;
 export function localParts(ms,timezone){
- const fmt=new Intl.DateTimeFormat('en-US',{timeZone:timezone,weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ let fmt=formatters.get(timezone);if(!fmt){fmt=new Intl.DateTimeFormat('en-US',{timeZone:timezone,weekday:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});formatters.set(timezone,fmt);}
  const p=Object.fromEntries(fmt.formatToParts(ms).map(x=>[x.type,x.value]));
  return {day:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.weekday),minute:Number(p.hour)*60+Number(p.minute)};
 }

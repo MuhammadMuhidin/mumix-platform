@@ -35,3 +35,5 @@ export async function imageResponse(key){
  if(!obj.Body||obj.ContentLength>limit)throw new HttpError(404,'File tidak ditemukan');
  return new Response(await obj.Body.transformToByteArray(),{headers:{'Content-Type':'image/webp','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Disposition':'inline'}});
 }
+
+export async function storageReady(){const {s3,bucket}=storage(),key='_health/ready',bytes=Buffer.from('booking-health');await s3.send(new PutObjectCommand({Bucket:bucket,Key:key,Body:bytes}),{abortSignal:AbortSignal.timeout(4000)});const o=await s3.send(new GetObjectCommand({Bucket:bucket,Key:key}),{abortSignal:AbortSignal.timeout(4000)});if((await o.Body.transformToString())!=='booking-health')throw Error('Storage readiness failed');}

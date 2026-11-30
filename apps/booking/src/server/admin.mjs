@@ -21,7 +21,7 @@ export async function adminCommand(actor,input){
  const x=parsed.data;
  const hash=x.password?await hashPassword(x.password):null;
  return tx(async c=>{
- const valid=await c.query("SELECT 1 FROM accounts WHERE id=$1 AND role='admin' AND active FOR SHARE",[actor.id]);if(!valid.rowCount)throw new HttpError(403,'Akses ditolak');
+ const valid=await c.query("SELECT 1 FROM accounts a JOIN sessions s ON s.account_id=a.id WHERE a.id=$1 AND a.role='admin' AND a.active AND s.token_hash=$2 AND s.expires_at>now() FOR SHARE OF a",[actor.id,actor.sessionHash]);if(!valid.rowCount)throw new HttpError(403,'Akses ditolak');
  if(x.action==='create_package'||x.action==='update_package'){
   const args=[x.name,x.description,x.price,x.durationDays];
   const q=x.action==='create_package'?await c.query('INSERT INTO packages(name,description,price,duration_days) VALUES($1,$2,$3,$4) RETURNING id',args):await c.query('UPDATE packages SET name=$1,description=$2,price=$3,duration_days=$4,active=$5 WHERE id=$6 RETURNING id',[...args,x.active,x.id]);

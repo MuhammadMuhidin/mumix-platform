@@ -85,7 +85,7 @@ async function requestChange(c,t,b,x,actor){
  await audit(c,t.id,actor,'reschedule_requested',b.id,{rescheduleId:row.id});return result;
 }
 export async function publicChange(raw,input){const x=parse(change,input);return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});return requestChange(c,t,b,x,null);});}
-export async function changeOptions(raw){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');const cat=await publicCatalog(null,{tenant_id:t.id});return {tenant:cat.tenant,service:cat.services.find(s=>s.id===b.service_id),participants:b.participants};});}
+export async function changeOptions(raw){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');const cat=await publicCatalog(null,{tenant_id:t.id},c);return {tenant:cat.tenant,service:cat.services.find(s=>s.id===b.service_id),participants:b.participants};});}
 const operator=z.discriminatedUnion('action',[
  z.object({action:z.literal('cancel'),bookingId:uuid,reason,business:z.boolean()}),
  z.object({action:z.literal('reject'),bookingId:uuid,reason}),

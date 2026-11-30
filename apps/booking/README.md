@@ -1,3 +1,15 @@
 # MUMIX Booking
-Sistem reservasi jasa/fasilitas. [Kontrak](docs/business-process.md) · [Arsitektur](docs/architecture.md).
-Baseline: SQL migrations, state policy, session authentication and role guard, basic sign-in and dashboard. Not feature-complete. Node 24 and a dedicated PostgreSQL database required. Configure DATABASE_URL (runtime role) and MIGRATION_DATABASE_URL (migrator role), APP_ORIGIN exact origin. Run npm ci, npm run db:migrate, npm test, npm run lint, npm run build. Bootstrap admin: supply password from protected stdin to npm run admin -- username. Never commit credentials. Runtime role grants and release verification pending; no deployment authorized.
+Sistem reservasi jasa dan fasilitas. [Kontrak](docs/business-process.md) · [Arsitektur](docs/architecture.md) · [Keamanan dan gap](docs/security.md).
+
+Implementasi: platform admin, tenant, paket, langganan, katalog, sesi, jadwal, resource, reservasi publik/manual, bukti pembayaran privat, refund, reschedule, check-in, PDF/XLSX dan laporan. Fitur berada dalam baseline yang belum tervalidasi produksi. Node 24 dan PostgreSQL terpisah; MinIO privat dan ClamAV wajib untuk media. Konfigurasi lanjutan masih menggunakan editor JSON.
+```sh
+npm ci
+npm run db:migrate
+npm test
+npm run lint
+npm run build
+```
+DATABASE_URL runtime, MIGRATION_DATABASE_URL migrator, APP_ORIGIN origin tepat, BOOKING_TOKEN_SECRET unik dan stabil, S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY/S3_SECRET_KEY, CLAMAV_HOST diperlukan. Bootstrap admin lewat stdin privat dengan npm run admin -- username. Pengujian integrasi dan E2E hanya pada database/stack disposable; jangan gunakan produksi. Belum ada hasil Node 24, PostgreSQL, Docker, scanner atau browser aktual.
+
+## Operasi
+[Runbook dan gate rilis](docs/operations.md). Production deployment membutuhkan verifikasi otomatis dan manual per revisi. Portal/DNS tidak diubah. Tidak ada deploy yang dijalankan oleh PR ini.

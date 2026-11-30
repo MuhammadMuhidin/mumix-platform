@@ -13,6 +13,7 @@ Monorepo untuk portal MUMIX dan produk independen. Kode, konfigurasi, lockfile, 
 - `apps/wedding`: frontend, core, backend dan worker, dengan PostgreSQL, Redis dan MinIO; pnpm per service.
 - `apps/cash`: modular monolith Next.js, PostgreSQL, MinIO dan ClamAV; npm.
 - `apps/order`: aplikasi QR meja Mumix Order (Next.js, Prisma, PostgreSQL, MinIO); operator produksi tersedia, menunggu verifikasi rilis. [Status dan pengujian](apps/order/README.md).
+- `apps/booking`: reservasi jasa/fasilitas Next.js, PostgreSQL, MinIO dan ClamAV; [status](apps/booking/README.md) · [operasi](apps/booking/docs/operations.md). Belum siap produksi.
 - `infra/`: operasi per produk dan standar image/Compose.
 - `.github/workflows/ci.yml`, `security.yml`, `release.yml`: gate CI berbasis perubahan produk, keamanan, dan rilis manual.
 
@@ -34,3 +35,5 @@ Target tersedia: `config`, `status`, `verify`, `build`, `deploy`, `update`, `res
 Jalankan perintah lokal dari direktori produk masing-masing. Landing: `npm ci`, `npm run build`, `npm test`. Wedding: ikuti AGENTS dan lockfile service; validasi Compose dengan `docker compose --env-file .env.example --profile provision config --quiet`. Cash: `npm ci`, `make test` (memerlukan Docker).
 
 CI memilih gate Landing, Wedding, Cash dan operasi. Source security berlaku untuk produk terpilih, scan image menggunakan image yang sudah dibangun, dan tes engine Prisma offline dijalankan dalam job E2E Wedding. Rilis Cash hanya dikemas melalui workflow Release pada main setelah tes dan scan Cash; gunakan artefak hanya setelah verifikasi platform lulus. Hasil CI/tes berlaku untuk revisi yang diuji saja. Keberadaan kode dan dokumentasi bukan bukti bahwa layanan telah dideploy atau siap produksi. Riwayat perubahan tersedia melalui Git dan PR.
+
+Booking menggunakan gate lokal terisolasi (apps/booking/infra/verify-release.sh), bukan bukti CI lulus. Domain publik belum diaktifkan oleh PR.

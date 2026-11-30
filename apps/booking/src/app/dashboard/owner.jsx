@@ -1,5 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
+import Assets from './assets';
+import Sessions from './sessions';
 const profileExample={slug:'',name:'',timezone:'Asia/Jakarta',description:'',address:'',contact:'',maps:'',accent:'#14544b',schedule:[],leadMin:30,leadMax:43200,holdMinutes:15,retryMinutes:15,maxRetries:2,lateMinutes:15};
 const policyExample={pricing:'session',perParticipant:false,rates:[],depositKind:'percent',depositValue:50,settleBefore:'complete',refundRules:[],reschedule:{enabled:false,cutoffMinutes:0,maxChanges:0,confirmation:'manual'},fields:[],description:''};
 export default function Owner(){
@@ -21,5 +23,5 @@ export default function Owner(){
  <section><h2>Staf</h2>{data.staff.map(s=><p key={s.id}>{s.username} <button disabled={busy} onClick={()=>send({action:'staff_state',data:{id:s.id,active:!s.active}})}>{s.active?'Nonaktifkan':'Aktifkan'}</button></p>)}</section>
  <form onSubmit={e=>submit(e,'staff_create',f=>f)}><h3>Tambah staf</h3><label>Nama pengguna<input name="username" required/></label><label>Kata sandi<input type="password" name="password" minLength={12} required autoComplete="new-password"/></label><button disabled={busy}>Buat staf</button></form>
  <form onSubmit={e=>submit(e,'block',f=>({data:{resourceId:f.resourceId||null,start:new Date(f.start).toISOString(),end:new Date(f.end).toISOString(),reason:f.reason}}))}><h2>Blok jadwal</h2><label>Sumber daya<select name="resourceId"><option value="">Seluruh usaha</option>{data.resources.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label><label>Mulai (zona waktu perangkat)<input type="datetime-local" name="start" required/></label><label>Selesai<input type="datetime-local" name="end" required/></label><label>Alasan<input name="reason" required/></label><button disabled={busy}>Blokir</button>{data.blocks.map(b=><p key={b.id}>{new Date(b.starts_at).toLocaleString('id-ID')} · {b.reason} <button type="button" disabled={busy} onClick={()=>send({action:'unblock',id:b.id})}>Buka blokir</button></p>)}</form>
- <section><h2>Publikasi</h2><p>Status: {t.publication}</p>{t.slug&&<p><a href={'/'+t.slug}>Halaman reservasi</a></p>}<button disabled={busy} onClick={()=>send({action:'publication',state:t.publication==='live'?'paused':'live'})}>{t.publication==='live'?'Jeda reservasi publik':'Publikasikan / buka kembali'}</button></section></>;
+ <Sessions data={data} onSaved={refresh}/><Assets data={data} onSaved={refresh}/><section><h2>Publikasi</h2><p>Status: {t.publication}</p>{t.slug&&<p><a href={'/'+t.slug}>Halaman reservasi</a> · <a href="/preview">Pratinjau</a></p>}<button disabled={busy} onClick={()=>send({action:'publication',state:t.publication==='live'?'paused':'live'})}>{t.publication==='live'?'Jeda reservasi publik':'Publikasikan / buka kembali'}</button></section></>;
 }

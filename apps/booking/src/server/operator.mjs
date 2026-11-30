@@ -55,7 +55,7 @@ export async function attendance(a,input){
  status='confirmed';await c.query("UPDATE bookings SET status='confirmed',hold_until=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2",[t.id,id]);
  }else if(x.action==='scan'||x.action==='checkin'){
  if(b.status==='checked_in'||b.status==='completed')return {id,status:b.status};
- if((await c.query("SELECT 1 FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,id])).rowCount)throw new HttpError(409,'Selesaikan pengajuan perubahan jadwal terlebih dahulu');
+ if((await c.query("SELECT 1 FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 AND state='pending' UNION ALL SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,id])).rowCount)throw new HttpError(409,'Selesaikan pengajuan perubahan jadwal atau pembatalan terlebih dahulu');
  if(b.status!=='confirmed'||now<+b.starts_at-15*60000||now>=+b.ends_at)throw new HttpError(409,'Di luar waktu check-in');
  if(b.snapshot.policy.settleBefore==='checkin'&&bal.net<Number(b.total))throw new HttpError(409,'Lunasi pembayaran sebelum check-in');
  status='checked_in';await c.query("UPDATE bookings SET status='checked_in',checked_in_at=now(),attendance_actor_id=$3,updated_at=now() WHERE tenant_id=$1 AND id=$2",[t.id,id,a.id]);
