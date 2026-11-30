@@ -1,5 +1,5 @@
 # Mumix
-Portal utama dan katalog aplikasi Mumix di https://www.mumix.biz.id/. Brand publik: Mumix, tanpa label Store. Wedding dan Cash tersedia melalui tautan langsung ke masing-masing aplikasi.
+Portal utama dan katalog aplikasi Mumix di https://www.mumix.biz.id/. Brand publik: Mumix, tanpa label Store. Wedding, Cash, Order dan Booking tersedia melalui tautan langsung ke masing-masing aplikasi.
 
 ## Stack
 Astro static output, Tailwind CSS, CSS motion dengan reduced-motion, Nginx Alpine, Docker Compose. Node hanya digunakan pada build; tidak ada backend/database/Redis pada runtime. Artwork undangan adalah ilustrasi lokal, bukan screenshot tema LIVE. Ornamen blossom berasal dari aset landing mumix-wedding.

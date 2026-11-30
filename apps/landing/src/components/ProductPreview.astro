@@ -1,0 +1,21 @@
+---
+interface Props {product: 'order' | 'booking'; steps: [string,string][]}
+const {product,steps}=Astro.props;
+const order=product==='order';
+const accent=order?'#14654c':'#7856b8';
+---
+<div class="cash-product-preview workflow-preview">
+  <svg class="cash-phone workflow-phone" viewBox="0 0 150 208" aria-hidden="true">
+    <rect x="15" y="4" width="120" height="200" rx="20" fill="#253746" stroke="none"/>
+    <rect x="21" y="11" width="108" height="186" rx="15" fill="#fffdf8" stroke="none"/>
+    <rect x="58" y="16" width="34" height="4" rx="2" fill="#c7d5ca" stroke="none"/>
+    <rect x="29" y="30" width="92" height="30" rx="8" fill={accent} stroke="none"/>
+    <text x="36" y="48" class="cash-phone-label cash-phone-light">{order?'Meja 03':'Pilih jadwal'}</text>
+    {order?<g stroke={accent} stroke-width="2"><path d="M36 72h14v14H36zM56 72h14v14H56zM36 92h14v14H36zM56 92h6v6h-6zM70 92v14H56"/><rect x="81" y="72" width="31" height="7" rx="3"/><rect x="81" y="86" width="25" height="6" rx="3"/><rect x="31" y="116" width="88" height="20" rx="5"/><text x="36" y="129" class="cash-phone-label">Nasi goreng</text><text x="36" y="148" class="cash-phone-label">Es teh</text></g>:<g stroke={accent}><rect x="31" y="72" width="88" height="68" rx="6"/><path d="M31 87h88M50 72v-5M100 72v-5"/>{[0,1,2].map(y=>[0,1,2,3].map(x=><rect x={39+x*19} y={94+y*13} width="11" height="8" rx="2" fill={x===2&&y===1?accent:'#ece7f5'} stroke="none"/>))}<text x="36" y="153" class="cash-phone-label">10.00 – 11.00</text></g>}
+    <g class="workflow-confirm"><rect x="29" y="163" width="92" height="23" rx="7" fill={accent} stroke="none"/><text x="36" y="178" class="cash-phone-label cash-phone-light">{order?'Pesanan lunas':'Reservasi tercatat'}</text></g>
+  </svg>
+  <svg class="preview-svg cash-preview workflow-flow" viewBox="0 0 300 160" role="img" aria-label={steps.map(([label,detail])=>label+': '+detail).join('; ')}>
+    <rect class="preview-panel" x="5" y="5" width="290" height="150" rx="14"/>
+    <g>{steps.map(([label,detail],i)=><g class="preview-step"><rect class:list={['cash-row',i===steps.length-1&&'preview-confirmed']} x="13" y={12+i*28} width="274" height="24" rx="6"/><circle cx="24" cy={24+i*28} r="3.5" fill={accent} stroke="none"/><text x="34" y={28+i*28}>{label}</text><text class="preview-detail" x="278" y={28+i*28} text-anchor="end">{detail}</text></g>)}</g>
+  </svg>
+</div>
