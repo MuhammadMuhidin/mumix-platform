@@ -40,3 +40,47 @@ body[data-mumix-product] .mumix-product-landing :is(.icon-tile,.booking-icon){ba
 body[data-mumix-product] .mumix-product-landing :is(.price-featured,.booking-featured){border-color:var(--mumix-product-accent)}
 body[data-mumix-product] .mumix-product-landing :is(.price-featured,.booking-featured) :is(.summary,.booking-plan-title) :is(.badge,.booking-pill){color:var(--mumix-product-accent);background:var(--mumix-product-soft)}
 body[data-mumix-product] .mumix-work-content .mumix-work-hero,body[data-mumix-product] .mumix-order-dashboard .dashboard-hero{background:linear-gradient(125deg,var(--mumix-product-dark),var(--mumix-product-accent))}
+
+/* Booking admin subscription management — presentation only. */
+.mumix-shared-dashboard [data-booking-panel="paket"]{gap:10px}
+.mumix-shared-dashboard [data-booking-panel="paket"] .page-heading{margin:0}
+[data-booking-panel="paket"] .page-heading :is(h1,p){margin:0}
+[data-booking-panel="paket"] .page-heading p{margin-top:5px;color:var(--dashboard-muted)}
+.booking-admin-message:empty{display:none}
+.booking-admin-message:not(:empty){margin:0 0 12px;overflow-wrap:anywhere}
+.booking-admin-plans{display:grid;gap:16px;min-width:0}
+.mumix-shared-dashboard .booking-admin-plans :is(.booking-admin-plan-list,.booking-admin-plan-form){margin:0;padding:clamp(14px,3vw,24px);border:1px solid var(--dashboard-line);border-radius:16px;background:#fff;box-shadow:none}
+.booking-admin-plans :is(h2,h3,p){margin:0;overflow-wrap:anywhere}
+.booking-plan-list-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.booking-plan-list-heading p,.booking-plan-form-heading p{font-size:.86rem;color:var(--dashboard-muted);margin-top:4px}
+.booking-plan-count{background:var(--mumix-product-soft);color:var(--mumix-product-dark);padding:4px 10px;border-radius:999px;font-size:.75rem;font-weight:700;white-space:nowrap}
+.booking-admin-plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.booking-admin-plan-card{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0;padding:14px;border:1px solid var(--dashboard-line);border-radius:12px;background:#fff}
+.booking-admin-plan-card[data-featured="true"]{border-color:var(--mumix-product-accent);background:linear-gradient(145deg,var(--mumix-product-soft),white 65%)}
+.booking-plan-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;width:100%}
+.booking-plan-card-heading h3{font-size:1rem;line-height:1.3;min-width:0}
+.booking-plan-status,.booking-plan-featured{display:inline-flex;flex:none;padding:3px 8px;border-radius:999px;font-size:.72rem;font-weight:700;background:#edf0f3;color:#52616e}
+.booking-plan-status[data-active="true"]{background:#e4f3e9;color:#22633d}
+.booking-plan-featured{background:var(--mumix-product-soft);color:var(--mumix-product-dark)}
+.booking-plan-price{display:grid;gap:3px;width:100%;overflow-wrap:anywhere}
+.booking-plan-price strong{font-size:clamp(1.35rem,3vw,1.8rem);line-height:1.2;letter-spacing:-.025em;color:var(--mumix-product-dark)}
+.booking-plan-reference{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:.78rem;color:var(--dashboard-muted)}
+.booking-plan-reference span{font-weight:700;color:#22633d;background:#e4f3e9;padding:2px 7px;border-radius:6px}
+.booking-plan-duration,.booking-plan-description{font-size:.82rem;color:var(--dashboard-muted);white-space:pre-wrap}
+body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.booking-plan-cancel){background:#fff;color:var(--mumix-product-dark);border:1px solid var(--mumix-product-accent);min-height:44px;border-radius:9px;font-weight:650}
+body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.booking-plan-cancel):hover:not(:disabled){background:var(--mumix-product-soft)}
+.booking-plan-edit{width:100%;margin-top:auto}
+.booking-plan-empty{padding:14px;border:1px dashed var(--dashboard-line);border-radius:10px;color:var(--dashboard-muted);font-size:.88rem}
+.booking-admin-plan-form{display:grid;gap:14px;scroll-margin-top:84px}
+.booking-plan-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.booking-plan-fields label{margin:0;font-size:.86rem;font-weight:650;min-width:0}
+.booking-plan-fields :is(input,textarea){width:100%;font-size:16px;min-height:44px}
+.booking-plan-fields textarea{resize:vertical}
+.booking-plan-wide{grid-column:1/-1}
+.booking-plan-options{padding:12px;background:#f5f7fa;border-radius:10px}
+.booking-plan-options label{margin:0;min-height:36px}
+.booking-plan-options small{color:var(--dashboard-muted)}
+.booking-plan-options input{width:18px;height:18px;accent-color:var(--mumix-product-accent)}
+.booking-plan-actions{display:flex;justify-content:flex-end;gap:8px}
+.booking-plan-actions button{min-height:44px;font-weight:700}
+@media(max-width:44rem){.booking-admin-plan-grid,.booking-plan-fields{grid-template-columns:minmax(0,1fr)}.booking-plan-actions button{flex:1}.booking-admin-plans{gap:12px}}

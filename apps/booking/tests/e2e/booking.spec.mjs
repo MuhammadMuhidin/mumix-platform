@@ -33,6 +33,26 @@ test('admin controls real public package presentation and inactive plans are hid
  const res=await page.request.post('/api/admin',{headers:{Origin:origin},data:create});
  expect(res.ok()).toBe(true);
  const {id}=await res.json();
+ await page.goto('/dashboard?bagian=paket');
+ const plan=page.locator('.booking-admin-plan-card').filter({has:page.getByRole('heading',{name:'Fixture semester',exact:true})});
+ await expect(plan).toBeVisible();
+ await expect(plan).toContainText('Rp427.200');
+ await expect(plan.locator('del')).toHaveText('Rp534.000');
+ await expect(plan).toContainText('Hemat 20%');
+ await expect(plan).toContainText('180 hari');
+ await expect(plan.locator('.booking-plan-status')).toHaveText('Aktif');
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await plan.getByRole('button',{name:'Edit paket Fixture semester'}).click();
+  const form=page.locator('.booking-admin-plan-form');
+  await expect(form.getByRole('heading',{name:'Edit paket',exact:true})).toBeVisible();
+  await expect(form.getByLabel('Nama',{exact:true})).toHaveValue('Fixture semester');
+  await expect(form.getByLabel('Harga jual (rupiah)')).toHaveValue('427200');
+  await form.getByRole('button',{name:'Batal'}).click();
+  await expect(form.getByRole('heading',{name:'Tambah paket',exact:true})).toBeVisible();
+ }
+
  const duplicate=await page.request.post('/api/admin',{headers:{Origin:origin},data:{...create,name:'Fixture duplicate'}});
  expect(duplicate.status()).toBe(409);
  await page.goto('/');
