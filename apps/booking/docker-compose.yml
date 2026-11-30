@@ -67,7 +67,7 @@ services:
       private:
         aliases: [booking-minio]
   scanner:
-    image: clamav/clamav:stable@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0fdb364b9469614
+    image: clamav/clamav:stable@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
     restart: unless-stopped
     cpus: ${SCANNER_CPUS:?}
     mem_limit: ${SCANNER_MEMORY:?}
