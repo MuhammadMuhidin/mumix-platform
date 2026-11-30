@@ -29,6 +29,7 @@ enum PaymentKind {
   @@map("payment_kind")
 }
 model Outlet {
+  photo_cleanup PhotoCleanup[]
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   slug String @unique
   name String
@@ -80,6 +81,7 @@ model Session {
   expires_at DateTime @db.Timestamptz(6)
   created_at DateTime @default(now()) @db.Timestamptz(6)
   @@index([account_id],map:"session_account")
+  @@index([expires_at],map:"order_session_expiry")
   @@map("sessions")
 }
 model Plan {
@@ -212,7 +214,7 @@ model DailySequence {
 model Order {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenant_id String @db.Uuid
-  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  outlet Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
   business_date DateTime @db.Date
   number BigInt
   table_id String? @db.Uuid
@@ -244,6 +246,7 @@ model Order {
   cashier Account? @relation("PaidBy",fields:[tenant_id,paid_by],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
   method_id String? @db.Uuid
   method PaymentMethod? @relation("FinalMethod",fields:[tenant_id,method_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  collection_key String? @db.Uuid
   collection_subscription_elapsed Boolean @default(false)
   collection_method_id String? @db.Uuid
   collection_method PaymentMethod? @relation("CollectionMethod",fields:[tenant_id,collection_method_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
@@ -260,6 +263,7 @@ model Order {
   @@unique([tenant_id,request_key])
   @@unique([tenant_id,confirmation_key],map:"unique_confirmation")
   @@index([tenant_id,status,expires_at,created_at],map:"order_queue")
+  @@index([tenant_id,created_at(sort:Desc),id(sort:Desc)],map:"order_history_page")
   @@map("orders")
 }
 model OrderLine {
@@ -321,4 +325,15 @@ model CatalogUsage {
   resource_id String @db.Uuid
   @@id([tenant_id,kind,resource_id])
   @@map("catalog_usage")
+}
+
+
+model PhotoCleanup {
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  object_key String
+  eligible_at DateTime @db.Timestamptz(6)
+  @@id([tenant_id,object_key])
+  @@index([tenant_id,eligible_at],map:"photo_cleanup_due")
+  @@map("photo_cleanup")
 }

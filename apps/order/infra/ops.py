@@ -49,7 +49,7 @@ def config(create=False):
         if not create:
             fail("Jalankan make config PRODUCT=order terlebih dahulu.")
         # A missing config with existing state must never regenerate credentials.
-        if run("docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project=order", capture=True) or run("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=order", capture=True):
+        if RELEASE.exists() or PENDING.exists() or run("docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project=order", capture=True) or run("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=order", capture=True):
             fail("State Order sudah ada; pulihkan konfigurasi asli, jangan buat secret baru.")
         values = DEFAULTS | {k: secrets.token_hex(32) for k in SECRET_KEYS}
         atomic(ENV, "".join(f"{k}={v}\n" for k, v in values.items()))
@@ -80,8 +80,9 @@ def compose(revision, *args, capture=False, stdin=None):
     env["COMPOSE_PROJECT_NAME"] = "order"
     env["COMPOSE_REMOVE_ORPHANS"] = "false"
     env["ORDER_REVISION"] = revision
+    build_files = ["-f", "infra/compose.build-ca.yml"] if env.get("BUILD_CA") else []
     return run("docker", "compose", "--project-name", "order", "--env-file", str(ENV),
-               "-f", "docker-compose.yml", "-f", "docker-compose.prod.yml", *args,
+               "-f", "docker-compose.yml", "-f", "docker-compose.prod.yml", *build_files, *args,
                capture=capture, stdin=stdin, env=env)
 
 def current_revision():
@@ -179,6 +180,12 @@ def main(action):
         if action in ("build","deploy","update"):
             if run("git","status","--porcelain","--untracked-files=normal","--",".",capture=True):
                 fail("Checkout Order harus bersih.")
+            if active and not pending and active["revision"] == rev:
+                verify(rev,active)
+                if image_id(rev) != active["image"]:
+                    fail("Tag image aktif berbeda dari release.")
+                print("Revisi aktif sudah terverifikasi.")
+                return
             if action == "deploy" and active:
                 fail("Order sudah memiliki release; gunakan update.")
             if action == "update" and not active:

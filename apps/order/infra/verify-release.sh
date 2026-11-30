@@ -19,15 +19,18 @@ step(){ stage=$1; shift; printf '\n=== %s ===\n' "$stage"; "$@"; }
 docker info >/dev/null
 docker compose version
 [[ ! -e .local ]] || { echo 'Use a fresh checkout: .local already exists'; exit 1; }
-for kind in volume network; do
-  [[ -z "$(docker "$kind" ls -q --filter label=com.docker.compose.project=order-dev)" ]] || { echo 'Existing order-dev resources; refusing to modify them'; exit 1; }
-done
-[[ -z "$(docker ps -aq --filter label=com.docker.compose.project=order-dev)" ]] || { echo 'Existing order-dev containers'; exit 1; }
-# A global host lock prevents two copies of this verifier claiming the same dev project.
+# Check ownership under the lock. Capture command status before testing output.
 exec 9>"${TMPDIR:-/tmp}/mumix-order-release-verify.lock"
 flock -n 9 || { echo 'Another verification is running'; exit 1; }
-# Repeat checks after acquiring the lock.
-[[ -z "$(docker volume ls -q --filter label=com.docker.compose.project=order-dev)" && -z "$(docker network ls -q --filter label=com.docker.compose.project=order-dev)" && -z "$(docker ps -aq --filter label=com.docker.compose.project=order-dev)" ]] || exit 1
+filter=label=com.docker.compose.project=order-dev
+for kind in volume network; do
+  resources=$(docker "$kind" ls -q --filter "$filter")
+  [[ -z "$resources" ]] || { echo "Existing order-dev $kind"; exit 1; }
+done
+containers=$(docker ps -aq --filter "$filter")
+[[ -z "$containers" ]] || { echo 'Existing order-dev containers'; exit 1; }
+changes=$(git status --porcelain -- . ../../.github/scripts)
+[[ -z "$changes" ]] || { echo 'Commit changes before verifying the release revision'; exit 1; }
 step dependencies npm ci
 step lint npm run lint
 step typecheck npm run typecheck
@@ -44,7 +47,8 @@ step browser bash tests/e2e/run.sh
 step dependency-audit npm audit --audit-level=high
 step source-scan bash ../../.github/scripts/scan-source.sh order
 stage=image-scan
-mapfile -t images < <(bash infra/local.sh --profile provision config --images | sort -u)
+image_list=$(bash infra/local.sh --profile provision config --images | sort -u)
+mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 4 ]] || { printf 'Unexpected image count: %s\n' "${#images[@]}"; exit 1; }
 step image-scan bash ../../.github/scripts/scan-images.sh "${images[@]}"
 stage=completed

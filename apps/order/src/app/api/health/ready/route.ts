@@ -6,6 +6,8 @@ export async function GET(){
    const [row]=await db(boundary).$queryRaw<{safe:boolean}[]>`SELECT (rolname=${"order_"+boundary} AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole
     AND to_regprocedure('public.principal(text)') IS NOT NULL AND to_regprocedure('public.confirm_checkout(uuid,uuid,uuid,text,uuid,uuid,bigint)') IS NOT NULL
     AND to_regprocedure('public.reconcile_received_payment(uuid,uuid,uuid,uuid,bigint,text)') IS NOT NULL
+    AND to_regprocedure('public.reconcile_no_payment(uuid,uuid,uuid,uuid,text)') IS NOT NULL
+    AND EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid='public.orders'::regclass AND tgname='bind_collection_attempt' AND tgenabled='O')
     AND to_regprocedure('public.remove_catalog_entry(text,text,uuid)') IS NOT NULL
     AND to_regprocedure('public.prune_order_security_state()') IS NOT NULL
     AND NOT has_table_privilege(current_user,'public.orders','TRIGGER')

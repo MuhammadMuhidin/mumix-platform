@@ -3,10 +3,10 @@ import {tenantTask} from "@/modules/auth/guards";
 import {digest,opaque,hashPassword} from "@/modules/auth/secrets";
 import {usernameSchema,passwordSchema} from "@/modules/auth/service";
 import type {Tx} from "@/shared/db";
-import {removePhoto} from "@/shared/storage";
+import {cleanupPhotos} from "./photo";
 const id=z.uuid();
 const name=z.string().trim().min(1).max(160);
-const money=z.string().trim().regex(/^\d{1,13}$/).pipe(z.coerce.number().int().min(0).max(1_000_000_000_000));
+const money=z.string().trim().regex(/^\d{1,13}$/).pipe(z.coerce.number<string>().int().min(0).max(1_000_000_000_000));
 const input=z.discriminatedUnion("kind",[
  z.object({kind:z.literal("category"),id:id.optional(),name,archive:z.boolean().default(false)}),
  z.object({kind:z.literal("menu"),id:id.optional(),categoryId:id,name,description:z.string().max(2000),price:money,active:z.boolean(),archive:z.boolean().default(false)}),
@@ -84,7 +84,7 @@ export async function manage(token:string|undefined,raw:unknown){
     count=(await tx.outletSettings.updateMany({where:{tenant_id:t},data:{paused:v.paused}})).count;
     break;
    case "settings":
-    await tx.$queryRaw`SELECT update_outlet_profile(${digest(token!)},${v.name},${v.address},${v.contact},${v.timezone})`;
+    await tx.$executeRaw`SELECT update_outlet_profile(${digest(token!)},${v.name},${v.address},${v.contact},${v.timezone})`;
     count=(await tx.outletSettings.updateMany({where:{tenant_id:t},data:{expiry_minutes:v.expiry,service_bps:v.serviceBps,tax_bps:v.taxBps,tax_base:v.taxBase,paper_width:v.paperWidth}})).count;
     break;
    case "hours":
@@ -95,7 +95,7 @@ export async function manage(token:string|undefined,raw:unknown){
   }
   await changed(tx,count,t,actor,"CATALOG_"+v.kind.toUpperCase());
  });
- if(removedPhoto)await removePhoto(removedPhoto).catch(()=>{});
+ if(removedPhoto)await cleanupPhotos(token);
 }
 export function management(token:string|undefined){
  return tenantTask(token,{},async(tx,a)=>{
