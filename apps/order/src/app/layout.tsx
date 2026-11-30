@@ -1,7 +1,7 @@
 import type {Metadata} from "next";
-import Link from "next/link";
+import SiteHeader from "./components/site-header";
 import "./globals.css";
-export const metadata:Metadata={title:"Mumix Order",description:"Pemesanan digital untuk usaha kuliner.",robots:{index:false,follow:false}};
+export const metadata:Metadata={title:{default:"Mumix Order",template:"%s | Mumix Order"},description:"Pemesanan digital untuk usaha kuliner.",robots:{index:false,follow:false}};
 export default function RootLayout({children}:{children:React.ReactNode}){
- return <html lang="id"><body><header><Link className="brand" href="/">MUMIX <span>Order</span></Link><Link href="/login">Masuk</Link></header><main>{children}</main><footer>MUMIX Order</footer></body></html>;
+ return <html lang="id"><body><a className="skip-link" href="#main-content">Lewati ke konten</a><SiteHeader/><main id="main-content">{children}</main><footer><span>Powered by <strong>MUMIX</strong></span><span>Order</span></footer></body></html>;
 }

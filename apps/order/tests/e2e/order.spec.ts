@@ -15,13 +15,15 @@ async function change(page:Page,old:string,next:string){
  await page.getByRole("button",{name:"Simpan kata sandi"}).click();
  await expect(page).toHaveURL(/\/dashboard/);
 }
+async function noHorizontalOverflow(page:Page){await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);}
 function section(page:Page,title:string){return page.locator("section").filter({has:page.getByRole("heading",{name:title,exact:true})});}
 test("admin activation, owner catalog, guest order, cashier conflict and paid receipt",async({browser,page})=>{
  const admin=process.env.E2E_ADMIN_USERNAME,secret=process.env.E2E_ADMIN_PASSWORD;
  if(!admin||!secret)throw Error("Run tests/e2e/run.sh on a disposable stack.");
  const suffix=randomBytes(5).toString("hex"),slug="e2e-"+suffix,owner="owner-"+suffix,cashier="cashier-"+suffix;
  const ownerTemp=password(),ownerPass=password(),cashTemp=password(),cashPass=password();
- await login(page,admin,secret);await expect(page).toHaveURL(/\/admin/);
+ await login(page,admin,secret);await expect(page).toHaveURL(/\/admin/);await noHorizontalOverflow(page);
+ await expect(page.getByRole("navigation",{name:"Menu utama"}).getByText("Pelanggan & paket")).toBeVisible();
  const plan=section(page,"Buat paket");
  await plan.getByLabel("Nama",{exact:true}).fill("Paket E2E");
  await plan.getByLabel("Durasi (hari)").fill("30");await plan.getByLabel("Harga (rupiah)").fill("50000");
@@ -37,7 +39,8 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await expect(page.getByText(slug+" · "+owner)).toBeVisible();
  const ownerContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),ownerPage=await ownerContext.newPage();
  await login(ownerPage,owner,ownerTemp);await change(ownerPage,ownerTemp,ownerPass);
- await ownerPage.goto("/dashboard/manage");
+ await ownerPage.goto("/dashboard/manage");await noHorizontalOverflow(ownerPage);
+ await expect(ownerPage.getByRole("navigation",{name:"Menu utama"}).getByText("Laporan")).toBeVisible();
  const category=section(ownerPage,"Kategori");
  await category.getByLabel("Nama kategori").fill("Makanan");await category.getByRole("button",{name:"Tambah kategori"}).click();
  await expect(category.locator("summary").filter({hasText:"Makanan"})).toBeVisible();
@@ -65,15 +68,21 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  const guestContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),guest=await guestContext.newPage();
  const base="http://localhost:3140";
  const noQr=await guest.goto(base+"/"+slug);expect(noQr?.status()).toBe(404);
- await guest.goto(base+qr);await expect(guest.getByRole("heading",{name:"Outlet E2E"})).toBeVisible();
+ await guest.goto(base+qr);await expect(guest.getByRole("heading",{name:"Outlet E2E"})).toBeVisible();await noHorizontalOverflow(guest);
+ await guest.getByRole("group",{name:"Kategori menu"}).getByRole("button",{name:"Makanan"}).click();
+ await expect(guest.getByRole("heading",{name:"Nasi Goreng"})).toBeVisible();
  await guest.getByRole("button",{name:"Tambah",exact:true}).click();await expect(guest.getByRole("heading",{name:"Total Rp20.000"})).toBeVisible();
+ await expect(guest.getByRole("link",{name:/Lihat keranjang/})).toBeVisible();
+ await guest.getByRole("button",{name:"Tambah jumlah Nasi Goreng"}).click();await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
+ await guest.getByRole("button",{name:"Kurangi Nasi Goreng"}).click();await expect(guest.getByRole("heading",{name:"Total Rp20.000"})).toBeVisible();
  await guest.reload();await expect(guest.getByRole("heading",{name:"Keranjang (1)"})).toBeVisible();
  await guest.getByLabel("Nama panggilan (opsional)").fill("Tamu E2E");
  await guest.getByRole("button",{name:"Buat pesanan"}).click();await expect(guest).toHaveURL(/\/receipt\/[0-9a-f]{64}/);
  await expect(guest.getByRole("heading",{name:"Menunggu pembayaran"})).toBeVisible();
  const cashierContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),cashierPage=await cashierContext.newPage();
  await login(cashierPage,cashier,cashTemp);await change(cashierPage,cashTemp,cashPass);
- await cashierPage.goto("/dashboard/orders");await cashierPage.getByRole("link").filter({hasText:"Tamu E2E"}).click();
+ await cashierPage.goto("/dashboard/orders");await noHorizontalOverflow(cashierPage);
+ await expect(cashierPage.getByRole("navigation",{name:"Menu utama"}).getByText("Laporan")).toHaveCount(0);await cashierPage.getByRole("link").filter({hasText:"Tamu E2E"}).click();
  await cashierPage.getByRole("button",{name:"Proses pembayaran"}).click();
  await expect(cashierPage.getByRole("button",{name:"Mulai penerimaan uang"})).toBeVisible();
  await ownerPage.goto(cashierPage.url().split("?")[0]);await expect(ownerPage.getByText("Pesanan sedang diproses kasir lain.")).toBeVisible();
@@ -88,8 +97,20 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await guest.reload();await expect(guest.getByRole("heading",{name:"Lunas",exact:true})).toBeVisible();
  await cashierPage.getByRole("link",{name:"Tiket dapur"}).click();await expect(cashierPage.getByRole("heading",{name:"TIKET DAPUR"})).toBeVisible();
  await expect(cashierPage.getByText("Rp20.000",{exact:false})).toHaveCount(0);
- await ownerPage.goto("/dashboard/reports");await expect(ownerPage.getByRole("heading",{name:"Rp20.000",exact:true}).first()).toBeVisible();
+ await ownerPage.goto("/dashboard/reports");await noHorizontalOverflow(ownerPage);
+ await ownerPage.setViewportSize({width:1440,height:900});await noHorizontalOverflow(ownerPage);await expect(ownerPage.getByRole("heading",{name:"Rp20.000",exact:true}).first()).toBeVisible();
  const download=await ownerPage.request.get(await ownerPage.getByRole("link",{name:"Ekspor Excel"}).getAttribute("href")??"");
  expect(download.ok()).toBeTruthy();expect((await download.body()).subarray(0,2).toString()).toBe("PK");
  await ownerContext.close();await guestContext.close();await cashierContext.close();
+});
+
+test("public landing and login fit mobile and desktop",async({page})=>{
+ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+  await page.setViewportSize(viewport);await page.goto("/");
+  await expect(page.getByRole("heading",{level:1})).toContainText("Pesan dari meja");
+  await noHorizontalOverflow(page);
+  await page.getByRole("link",{name:"Lihat paket"}).click();
+  await expect(page.getByRole("heading",{name:"Paket langganan"})).toBeInViewport();
+  await page.goto("/login");await expect(page.getByRole("button",{name:"Masuk",exact:true})).toBeVisible();await noHorizontalOverflow(page);
+ }
 });

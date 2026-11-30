@@ -1,0 +1,8 @@
+"use client";
+import {useState} from "react";
+function time(minute:number){return String(Math.floor(minute/60)).padStart(2,"0")+":"+String(minute%60).padStart(2,"0");}
+function minutes(value:string){const [h,m]=value.split(":").map(Number);return h*60+m;}
+export default function HoursFields({openMinute,closeMinute,closed,allDay}:{openMinute:number;closeMinute:number;closed:boolean;allDay:boolean}){
+ const [open,setOpen]=useState(time(openMinute)),[close,setClose]=useState(time(closeMinute===1440?0:closeMinute)),[midnight,setMidnight]=useState(closeMinute===1440),[off,setOff]=useState(closed),[full,setFull]=useState(allDay);
+ return <div className="stack"><label><input type="checkbox" name="closed" checked={off} onChange={e=>setOff(e.target.checked)}/> Tutup</label><label><input type="checkbox" name="allDay" checked={full} onChange={e=>setFull(e.target.checked)}/> 24 jam</label><input type="hidden" name="open" value={minutes(open)}/><input type="hidden" name="close" value={midnight?1440:minutes(close)}/><fieldset disabled={off||full} className="hours-time"><label className="label">Jam buka<input type="time" required value={open} onChange={e=>{if(e.target.value)setOpen(e.target.value);}}/></label><label className="label">Jam tutup<input type="time" required disabled={midnight} value={close} onChange={e=>{if(e.target.value)setClose(e.target.value);}}/></label><label className="small"><input type="checkbox" checked={midnight} onChange={e=>setMidnight(e.target.checked)}/> Tutup pukul 24.00</label>{!off&&!full&&!midnight&&minutes(close)<minutes(open)?<p className="small">Tutup pada hari berikutnya.</p>:null}</fieldset></div>;
+}
