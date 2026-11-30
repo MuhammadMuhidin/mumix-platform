@@ -235,6 +235,27 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     expect((await prisma.user.findUniqueOrThrow({ where: { id: adminId } })).deletedAt).toBeNull();
   });
 
+  it('changes own admin password, revokes all old sessions, and denies customers', async () => {
+    const email = `self-admin${domain}`;
+    await prisma.user.create({data:{email,passwordHash:await hash(password),role:'ADMIN'}});
+    const old = await login(email), other = await login(email);
+    const change = (token:string,current:string,confirmation=newPassword) => app.inject({
+      method:'POST',url:'/auth/change-password',headers:bearer(token),payload:{current,password:newPassword,confirmation},
+    });
+    expect((await change(old,'incorrect')).statusCode).toBe(400);
+    expect((await change(old,password,'not matching')).statusCode).toBe(400);
+    const customerEmail = `self-customer${domain}`;
+    await createCustomer(customerEmail);
+    expect((await change(await login(customerEmail),password)).statusCode).toBe(403);
+    const result=await change(old,password);
+    expect(result.statusCode).toBe(200);
+    const fresh=result.json().data.sessionToken;
+    for(const token of [old,other])expect((await app.inject({url:'/auth/session',headers:bearer(token)})).statusCode).toBe(401);
+    expect((await app.inject({url:'/auth/session',headers:bearer(fresh)})).statusCode).toBe(200);
+    expect((await app.inject({method:'POST',url:'/auth/login',payload:{email,password}})).statusCode).toBe(401);
+    await login(email,newPassword);
+  });
+
   it('uses the envelope for unknown fields, invalid params, malformed JSON and unknown routes', async () => {
     for (const request of [
       { method: 'POST', url: '/auth/login', payload: { email: adminEmail, password, role: 'ADMIN' } },

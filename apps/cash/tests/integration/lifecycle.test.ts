@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { foundation, uid, label, operator } from "../fixtures";
+import { foundation, uid, label, operator, syntheticAdmin } from "../fixtures";
 import { dashboard, changePortal } from "../../src/modules/tenant/service";
 import {
   changeSubscription,
@@ -8,7 +8,7 @@ import {
 } from "../../src/modules/subscription/service";
 import { publicPortal, publicPlans } from "../../src/modules/transparency/service";
 import { changeAccount, adminOverview } from "../../src/modules/customer-admin/service";
-import { login, redeem } from "../../src/modules/auth/service";
+import { login, redeem, changeAdminPassword, sessionChange } from "../../src/modules/auth/service";
 import { opaque } from "../../src/modules/auth/secrets";
 test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemulihan", async () => {
   const f = await foundation(),
@@ -219,4 +219,18 @@ test("deskripsi paket publik dapat diubah admin, bukan pelanggan; paket arsip ti
     await savePlan(f.admin, { ...plan, id: created.id, available: false }, uid());
   }
   assert.equal((await publicPlans()).some((p) => p.name === plan.name), false);
+});
+
+test("admin dapat mengganti kata sandi sendiri dan sesi lama dicabut", async () => {
+  const admin=await syntheticAdmin(), next=opaque();
+  const first=await login(admin.email,admin.password,label()), second=await login(admin.email,admin.password,label());
+  await assert.rejects(changeAdminPassword(first.token,"salah",next,uid()),{status:400});
+  const f=await foundation(), customer=await f.customer();
+  await assert.rejects(changeAdminPassword(customer.token,customer.password,next,uid()),{status:403});
+  const fresh=await changeAdminPassword(first.token,admin.password,next,uid());
+  await assert.rejects(adminOverview(first.token),{status:401});
+  await assert.rejects(sessionChange(second.token,true),{status:401});
+  await adminOverview(fresh);
+  await assert.rejects(login(admin.email,admin.password,label()),{status:401});
+  await login(admin.email,next,label());
 });

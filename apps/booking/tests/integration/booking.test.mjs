@@ -37,4 +37,16 @@ test('migration history exists and runtime cannot mutate it',async()=>{
  const row=result.rows[0];assert.ok(row.applied>=9);assert.equal(row.can_read,true);
  for(const key of ['can_insert','can_update','can_delete','can_truncate','can_trigger','can_reference'])assert.equal(row[key],false,key);
 });
+test('admin password change revokes old sessions and verifies the old password',async()=>{
+ const {login,session,hashPassword,changeAdminPassword}=await import('../../src/server/auth.mjs');
+ const username='admin-'+randomUUID(), password='original test password', next='replacement test password';
+ await q("INSERT INTO accounts(username,password_hash,role) VALUES($1,$2,'admin')",[username,await hashPassword(password)]);
+ const first=await login(username,password),second=await login(username,password),actor=await session(first.raw,['admin']);
+ await assert.rejects(()=>changeAdminPassword(first.raw,actor,'incorrect',next),e=>e.status===400);
+ const fresh=await changeAdminPassword(first.raw,actor,password,next);
+ for(const raw of [first.raw,second.raw])await assert.rejects(()=>session(raw,['admin']),e=>e.status===401);
+ await session(fresh,['admin']);
+ await assert.rejects(()=>login(username,password),e=>e.status===401);
+ await login(username,next);
+});
 test.after(async()=>{await dbAdmin.end();await db().end();});

@@ -38,6 +38,29 @@ export function createAuthUseCases(repo: AuthRepo, sessions: SessionStore) {
       if (!user) throw unauthorized;
       return user;
     },
+    async changeAdminPassword(sessionToken: string | undefined, current: string, password: string, ip: string) {
+      const unauthorized = new ApiError(401, 'UNAUTHENTICATED', 'A valid session is required');
+      if (!sessionToken) throw unauthorized;
+      const session = await sessions.find(sessionToken);
+      if (!session) throw unauthorized;
+      const user = await repo.findActiveUser(session.userId, session.version);
+      if (!user) throw unauthorized;
+      if (user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'Admin access is required');
+      const allowed = await sessions.allowLogin('password-change:' + ip, 'password-change:' + user.email)
+        .catch(() => { throw new ApiError(503, 'RATE_LIMITER_UNAVAILABLE', 'Password change temporarily unavailable'); });
+      if (!allowed) throw new ApiError(429, 'RATE_LIMITED', 'Too many attempts');
+      const invalid = new ApiError(400, 'INVALID_PASSWORD_CHANGE', 'Invalid password change');
+      if (current.length < 1 || current.length > 128 || password.length < 12 || password.length > 128 || password === current) throw invalid;
+      const credentials = await repo.findCredentials(user.email);
+      if (!credentials || credentials.id !== user.id || credentials.role !== 'ADMIN' ||
+          credentials.deletedAt !== null || credentials.version !== session.version ||
+          !(await verify(credentials.passwordHash, current))) throw invalid;
+      const nextHash = await hash(password);
+      if (!(await sessions.find(sessionToken)) || !await repo.changeAdminPassword(user.id, session.version, credentials.passwordHash, nextHash)) throw invalid;
+      // All old Redis tokens become unusable through the incremented account version.
+      const fresh = await sessions.create(user.id, session.version + 1);
+      return { user, ...fresh };
+    },
     async logout(sessionToken: string | undefined) {
       if (sessionToken) await sessions.revoke(sessionToken);
     },

@@ -11,10 +11,11 @@ beforeAll(async () => {
   passwordHash = await hash(password);
 });
 
-function setup() {
-  const user = { id: userId, email, role: 'CUSTOMER' } as const;
+function setup(role: 'ADMIN' | 'CUSTOMER' = 'CUSTOMER') {
+  const user = { id: userId, email, role };
   const repo = {
     findCredentials: vi.fn(async () => ({ ...user, deletedAt: null as Date | null, version: 2, passwordHash })),
+    changeAdminPassword: vi.fn(async (_id: string, _version: number, _previous: string, _next: string) => true),
     findActiveUser: vi.fn(async () => user as typeof user | null),
   };
   const sessions = {
@@ -44,6 +45,23 @@ describe('auth use cases', () => {
     await expect(auth.login(email, password, 'bot')).rejects.toMatchObject({ statusCode: 401 });
     expect(repo.findCredentials).not.toHaveBeenCalled();
     expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('changes only admin credentials and binds fresh session to the incremented version', async () => {
+    const { auth, repo, sessions } = setup('ADMIN');
+    await expect(auth.changeAdminPassword('token', 'wrong', 'a new valid password', 'ip')).rejects.toMatchObject({ statusCode: 400 });
+    expect(repo.changeAdminPassword).not.toHaveBeenCalled();
+    await auth.changeAdminPassword('token', password, 'a new valid password', 'ip');
+    expect(repo.changeAdminPassword).toHaveBeenCalledWith(userId, 2, passwordHash, expect.any(String));
+    expect(sessions.create).toHaveBeenCalledWith(userId, 3);
+    repo.changeAdminPassword.mockResolvedValueOnce(false);
+    await expect(auth.changeAdminPassword('token', password, 'another valid password', 'ip')).rejects.toMatchObject({ statusCode: 400 });
+    expect(sessions.create).toHaveBeenCalledTimes(1);
+  });
+  it('denies customers the admin password endpoint', async () => {
+    const { auth, repo } = setup();
+    await expect(auth.changeAdminPassword('token', password, 'a new valid password', 'ip')).rejects.toMatchObject({ statusCode: 403 });
+    expect(repo.changeAdminPassword).not.toHaveBeenCalled();
   });
 
   it('revokes the exact session on logout', async () => {

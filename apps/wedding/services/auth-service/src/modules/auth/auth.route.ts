@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ApiError, emptyObject, parseRequest } from '@/shared/http';
-import { emailSchema } from '@/shared/identity';
+import { emailSchema, newPasswordSchema } from '@/shared/identity';
 import type { createAuthUseCases } from './auth.usecase';
 
 type Auth = ReturnType<typeof createAuthUseCases>;
@@ -38,6 +38,17 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
       throw error;
     });
     request.log.info({ userId: data.user.id }, 'User logged in');
+    return reply.header('cache-control', 'no-store').send({ success: true, data });
+  });
+
+  app.post('/auth/change-password', async (request, reply) => {
+    const { body } = parseRequest(z.object({ params: emptyObject, body: z.strictObject({
+      current: z.string().min(1).max(128), password: newPasswordSchema, confirmation: newPasswordSchema,
+    }) }).strict(), request);
+    if (body.password !== body.confirmation) throw new ApiError(400, 'INVALID_PASSWORD_CHANGE', 'Passwords do not match');
+    const token = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? '')?.[1];
+    const data = await auth.changeAdminPassword(token, body.current, body.password, request.ip);
+    request.log.info({ userId: data.user.id, event: 'admin_password_changed' }, 'Admin password changed');
     return reply.header('cache-control', 'no-store').send({ success: true, data });
   });
 

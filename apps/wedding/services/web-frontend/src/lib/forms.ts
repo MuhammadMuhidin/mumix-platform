@@ -8,6 +8,7 @@ export interface FormState {
 }
 
 const messages: Record<string, string> = {
+  INVALID_PASSWORD_CHANGE: 'Kata sandi saat ini salah atau kata sandi baru tidak valid.',
   INVALID_CREDENTIALS: 'Email atau kata sandi salah.',
   EMAIL_IN_USE: 'Email sudah terdaftar.',
   SLUG_TAKEN: 'Alamat undangan sudah dipakai. Coba alamat lain.',

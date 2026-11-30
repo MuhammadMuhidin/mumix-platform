@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { call } from './backend';
 import { email, role, sessionToken, user } from './contracts';
 import { formError, type FormState } from './forms';
-import { clearSession, setSession, type Role } from './session';
+import { clearSession, setSession, requireSession, type Role } from './session';
 
 const loginFields = z.strictObject({
   email, password: z.string().min(1).max(128), website: z.string().max(255),
@@ -35,4 +35,20 @@ export async function login(expectedRole: Role, _state: FormState, data: FormDat
 export async function logout() {
   await clearSession();
   redirect('/');
+}
+
+export async function changeAdminPassword(_state: FormState, data: FormData): Promise<FormState> {
+  const session = await requireSession('ADMIN');
+  const parsed = z.strictObject({ current: z.string().min(1).max(128), password: z.string().min(12).max(128), confirmation: z.string().min(12).max(128) }).safeParse({
+    current: data.get('current'), password: data.get('password'), confirmation: data.get('confirmation'),
+  });
+  if (!parsed.success || parsed.data.password !== parsed.data.confirmation || parsed.data.password === parsed.data.current)
+    return { error: 'Kata sandi baru harus berbeda, minimal 12 karakter, dan konfirmasi harus cocok.' };
+  try {
+    const fresh = await call('auth', '/auth/change-password', loginResult, { method: 'POST', body: parsed.data, token: session.token, clientIp: await trustedClientIp() });
+    await setSession(fresh.sessionToken, fresh.expiresIn);
+  } catch (error) {
+    return formError(error);
+  }
+  redirect('/admin');
 }
