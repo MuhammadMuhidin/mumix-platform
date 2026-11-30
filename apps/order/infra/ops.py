@@ -121,7 +121,7 @@ def verify(rev, record=None):
         if database_schema(rev) != record["schema"]:
             fail("Histori migrasi berbeda dari release.")
     compose(rev, "exec", "-T", "frontend", "/usr/local/bin/node", "-e",
-            "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))")
+            "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})")
     if os.environ.get("VERIFY_PUBLIC", "0") == "1":
         for route in ("/api/health/ready", "/"):
             status=run("curl", "--disable", "--proto", "=https", "--silent", "--show-error", "--max-time", "15", "--output", "/dev/null", "--write-out", "%{http_code}", ORIGIN + route, capture=True)
@@ -143,11 +143,24 @@ def ensure_admin(rev):
         fail("Kredensial admin tidak valid.")
     compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "migrate", "node", "scripts/admin.mjs", username, stdin=password)
 
+def validate_initial_resume(action, rev, active, pending):
+    """Allow explicit recovery only for a stopped, fully migrated initial deploy."""
+    if active or action != "deploy" or pending.get("action") != "deploy" or not SHA.fullmatch(pending.get("revision", "")):
+        fail("Recovery lintas revisi hanya untuk initial deploy tanpa release aktif.")
+    run("git", "merge-base", "--is-ancestor", pending["revision"], rev)
+    if compose(rev, "ps", "--status", "running", "-q", "frontend", capture=True):
+        fail("Recovery ditolak: frontend masih berjalan.")
+    if database_schema(rev) != expected_schema():
+        fail("Recovery ditolak: checksum migrasi database berbeda atau belum lengkap.")
+
 def main(action):
     if any(k in os.environ for k in KEYS | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE"}):
         fail("Gunakan stack.env kanonis, bukan override environment.")
     if os.environ.get("COMPOSE_PROJECT_NAME", "order") != "order":
         fail("Project harus order.")
+    resume = os.environ.get("ORDER_RESUME_PENDING", "0")
+    if resume not in ("0", "1") or (resume == "1" and action != "deploy"):
+        fail("ORDER_RESUME_PENDING=1 hanya untuk deploy awal yang tertunda.")
     if os.environ.get("VERIFY_PUBLIC","0") not in ("0","1"):
         fail("VERIFY_PUBLIC harus 0 atau 1.")
     STATE.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -190,8 +203,12 @@ def main(action):
                 fail("Order sudah memiliki release; gunakan update.")
             if action == "update" and not active:
                 fail("Tidak ada release aktif; gunakan deploy.")
+            if resume == "1" and (not pending or active):
+                fail("Tidak ada initial deploy pending yang dapat dipulihkan.")
             if pending and pending["revision"] != rev:
-                fail("Rollout sebelumnya belum selesai. Checkout kembali revisi "+pending["revision"]+" dan ulangi aksi yang sama.")
+                if resume != "1":
+                    fail("Rollout sebelumnya belum selesai. Untuk initial deploy dengan schema identik, gunakan ORDER_RESUME_PENDING=1; selain itu ulangi revisi pending.")
+                validate_initial_resume(action, rev, active, pending)
             if active and not pending:
                 verify(active["revision"],active)
             # Fail before changing the live stack if required images cannot be built.
