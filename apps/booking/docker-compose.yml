@@ -11,7 +11,9 @@ services:
     init: true
     restart: unless-stopped
     read_only: true
-    tmpfs: [/tmp, /app/.next/cache:uid=65532,gid=65532]
+    tmpfs:
+      - /tmp
+      - "/app/.next/cache:uid=65532,gid=65532"
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     cpus: ${APP_CPUS:?}

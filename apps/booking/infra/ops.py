@@ -47,8 +47,18 @@ def compose(*args, rev=None, **kw):
     e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_")}
     e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking")
     return run(["docker","compose","--env-file","/dev/null","-p","booking","-f","docker-compose.yml","-f","docker-compose.prod.yml",*args], env=e, **kw)
+def validate_mounts(model):
+    mounts=model["services"]["frontend"].get("tmpfs",[])
+    require(isinstance(mounts,list) and all(isinstance(m,str) and m.startswith("/") for m in mounts),
+            "Konfigurasi tmpfs frontend tidak valid: target mount harus absolut.")
+
+def validate_compose():
+    # Capture the expanded model without printing credentials.
+    validate_mounts(json.loads(capture("--profile","provision","config","--format","json")))
+
 def build():
     clean()
+    validate_compose()
     compose("--profile","provision","build","frontend","migrate")
 def capture(*args, rev=None):
     return compose(*args, rev=rev, capture_output=True, text=True).stdout.strip()
@@ -201,7 +211,7 @@ def main():
             pending_path.unlink()
             pending=None
         if action=="config":
-            compose("--profile","provision","config","--quiet")
+            validate_compose()
         elif action=="build":
             require(not (prior and prior["revision"]==revision),"Revisi aktif tidak dibangun ulang; gunakan image aktif.")
             build()
