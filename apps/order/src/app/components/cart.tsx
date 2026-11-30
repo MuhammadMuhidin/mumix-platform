@@ -12,7 +12,7 @@ type Mode={mode:"QR";slug:string;token:string}|{mode:"CASHIER";tables:{id:string
 const empty="";
 function subscribe(cb:()=>void){window.addEventListener("storage",cb);window.addEventListener("order-cart",cb);return()=>{window.removeEventListener("storage",cb);window.removeEventListener("order-cart",cb);};}
 function load(key:string){try{return localStorage.getItem(key)??empty;}catch{return empty;}}
-function save(key:string,value:string){try{if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);window.dispatchEvent(new Event("order-cart"));}catch{/* browser storage unavailable */}}
+function save(key:string,value:string){try{if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);window.dispatchEvent(new Event("order-cart"));return true;}catch{return false;}}
 function fresh(lines:CartLine[]=[],guestName=""):Draft{return {lines,guestName,requestKey:crypto.randomUUID(),receiptToken:Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join(""),updatedAt:Date.now()};}
 function parse(raw:string):Draft|null{try{const v=JSON.parse(raw) as Draft;const age=Date.now()-v.updatedAt;if(!Number.isFinite(age)||age<0||age>=86400000||!Array.isArray(v.lines))return null;const parsed=orderInput.safeParse({requestKey:v.requestKey,receiptToken:v.receiptToken,guestName:v.guestName,expectedTotal:0,lines:v.lines.length?v.lines:[{menuId:"00000000-0000-4000-8000-000000000000",variantId:null,additionIds:[],quantity:1,note:""}]});return parsed.success?v:null;}catch{return null;}}
 const rupiah=(n:number)=>"Rp"+n.toLocaleString("id-ID");
@@ -42,7 +42,7 @@ export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
  function update(next:CartLine[],name=guestName){
   if(next.length>100){setError("Maksimal 100 baris pesanan.");return;}
   const value=fresh(next,name);
-  setLocal(value);if(key)save(key,JSON.stringify(value));
+  setLocal(key&&save(key,JSON.stringify(value))?null:value);
  }
  const prices=lines.map(line=>{
   const m=catalog.items.find(x=>x.id===line.menuId);
@@ -58,14 +58,16 @@ export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
   if(!total||submission.current)return;
   submission.current=true;setBusy(true);setError("");
   const current=draft??fresh(lines,guestName);
-  setLocal(current);if(key)save(key,JSON.stringify(current));
+  if(key&&local===null&&parse(load(key))?.requestKey!==current.requestKey){
+   submission.current=false;setBusy(false);setError("Keranjang berubah di tab lain. Periksa kembali pesanan.");return;
+  }
   try{
    const order={requestKey:current.requestKey,receiptToken:current.receiptToken,guestName,expectedTotal:total.total,lines};
    const payload=mode.mode==="QR"?{...mode,order}:mode.mode==="CASHIER"?{mode:"CASHIER",tableId:table||null,order}:{mode:"EDIT",orderId:mode.orderId,version:mode.version,order};
    const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
    const result=await response.json() as {id?:string;error?:string};
    if(!response.ok||!result.id)throw Error(result.error??"Gagal menyimpan.");
-   if(key){save(key,"");save(key+":last",current.receiptToken);}
+   if(key){if(parse(load(key))?.requestKey===current.requestKey)save(key,"");save(key+":last",current.receiptToken);}
    // Keep the synchronous submission guard until navigation unmounts this cart.
    router.push(mode.mode==="QR"?"/receipt/"+current.receiptToken:"/dashboard/orders/"+result.id);
   }catch(e){setError(e instanceof Error?e.message:"Koneksi terputus. Coba lagi tanpa mengubah pesanan.");submission.current=false;setBusy(false);}
