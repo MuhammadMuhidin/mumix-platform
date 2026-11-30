@@ -65,6 +65,26 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await expect(card.getByText("Rp50.000",{exact:true})).toBeVisible();
  await expect(card.getByText("Hemat 16,7%")).toBeVisible();
  await expect(card.getByText("Paket unggulan")).toBeVisible();
+ await card.getByRole('button',{name:'Lihat detail yang didapat'}).click();
+ const details=page.getByRole('dialog',{name:'Detail yang didapat'});
+ await expect(details.getByRole('heading',{name:'Fitur Mumix Order'})).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(details).not.toBeVisible();
+ await expect(card.getByRole('button',{name:'Lihat detail yang didapat'})).toBeFocused();
+ const choose=card.getByRole('link',{name:'Pilih paket'});
+ if(await choose.count()){
+  const href=await choose.getAttribute('href');
+  const url=new URL(href!);
+  expect(url.hostname).toBe('wa.me');
+  const message=url.searchParams.get('text');
+  expect(message).toContain('Mumix Order');
+  expect(message).toContain('Paket: ');
+  expect(message).toMatch(/Durasi: \d+ hari/);
+  expect(message).toContain('Harga: Rp50.000');
+  expect(message).toContain('Harga normal: Rp60.000');
+  expect(message).toContain('Hemat: 16,7%');
+ }
+
  await page.goto("/admin");
  const activate=section(page,"Aktifkan outlet");
  await activate.locator("select[name=planId]").selectOption({label:"Paket E2E "+suffix+" · Rp50.000"});

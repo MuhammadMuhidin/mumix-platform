@@ -42,6 +42,26 @@ test('admin controls real public package presentation and inactive plans are hid
  await expect(card).toContainText('Hemat 20%');
  await expect(card).toContainText('Paket unggulan');
  await expect(card).toContainText('Setara Rp71.200 per bulan');
+ await card.getByRole('button',{name:'Lihat detail yang didapat'}).click();
+ const details=page.getByRole('dialog',{name:'Detail yang didapat'});
+ await expect(details.getByRole('heading',{name:'Fitur Mumix Booking'})).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(details).not.toBeVisible();
+ await expect(card.getByRole('button',{name:'Lihat detail yang didapat'})).toBeFocused();
+ const choose=card.getByRole('link',{name:'Pilih paket'});
+ if(await choose.count()){
+  const href=await choose.getAttribute('href');
+  const url=new URL(href);
+  expect(url.hostname).toBe('wa.me');
+  const message=url.searchParams.get('text');
+  expect(message).toContain('Mumix Booking');
+  expect(message).toContain('Paket: ');
+  expect(message).toMatch(/Durasi: \d+ hari/);
+  expect(message).toContain('Harga: Rp427.200');
+  expect(message).toContain('Harga normal: Rp534.000');
+  expect(message).toContain('Hemat: 20%');
+ }
+
  const update=await page.request.post('/api/admin',{headers:{Origin:origin},data:{...create,action:'update_package',id,active:false}});
  expect(update.ok()).toBe(true);
  await page.reload();
