@@ -46,3 +46,11 @@ test("only admin descriptions are displayed; empty or missing descriptions stay 
   assert.deepEqual(result.slice(1).map((p) => p.description), ["", "", "", ""]);
   assert.equal(presentPlans([{...plans[2], price: "0"}, ...plans]).every((p) => !p.savings && !p.bestValue), true);
 });
+
+test("reference and monthly equivalent use actual configured prices and integer rupiah", () => {
+ const result=presentPlans(plans);
+ assert.deepEqual(result.map(p=>p.referencePrice),[null,"75000","150000","300000"]);
+ assert.deepEqual(result.map(p=>p.monthlyPriceEquivalent),[null,"23000","19833","16583"]);
+ assert.equal(presentPlans([{name:"Custom",days:45,price:"1000"}])[0].monthlyPriceEquivalent,null);
+ assert.equal(presentPlans(plans.filter(p=>p.days!==30))[0].referencePrice,null);
+});

@@ -4,3 +4,6 @@ Canonical header stylesheet: brand.css. Run python3 design-system/sync-brand.py 
 
 ### Product storefront navigation and accent
 Cash, Order and Booking use the same synced `store-nav.jsx`: Beranda, Paket, Masuk (Dashboard for a validated session), with Wedding's icon paths and floating mobile dock (44rem breakpoint). Keep navigation only here; package cards retain their purchase action. The canonical brand CSS defines Cash blue (#245BC2), Order emerald (#14654C), Booking purple (#7856B8); Wedding retains its existing rose identity (#9A536C). Do not use brand accents in place of semantic error/success colors. Run `python3 design-system/sync-brand.py --check` to detect drift.
+
+### Subscription cards
+`subscription-card.jsx` and `subscription.css` are canonical presentation for Cash, Order and Booking. Sync and check using the same sync-brand.py command. Cards use a single column up to 760px, a rectangular 11px-radius CTA, product accent and a keyboard-accessible feature dialog. Product pages own amounts, discounts, plan eligibility, details and WhatsApp URLs; missing contact renders an explicitly disabled action, never a guessed number. Verify 320/390/760/1440px, keyboard and long descriptions.

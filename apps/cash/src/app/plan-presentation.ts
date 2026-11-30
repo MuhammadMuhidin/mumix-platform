@@ -33,6 +33,9 @@ export function presentPlans(plans: readonly PublicPlan[]) {
       other === plan || other.days <= 0 ||
       price * BigInt(other.days) < BigInt(other.price) * BigInt(plan.days),
     );
-    return { ...plan, description: plan.description?.trim() ?? "", savings, bestValue };
+    const referencePrice = savings > 0 ? reference.toString() : null;
+    const monthlyPriceEquivalent = months && months > 1 && price >= 0n
+      ? ((price + BigInt(months) / 2n) / BigInt(months)).toString() : null;
+    return { ...plan, referencePrice, monthlyPriceEquivalent, description: plan.description?.trim() ?? "", savings, bestValue };
   });
 }

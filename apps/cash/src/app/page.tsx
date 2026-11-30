@@ -1,6 +1,7 @@
 import { publicPlans } from "@/modules/transparency/service";
 import { formatMoney } from "@/modules/finance/input";
 import { config } from "@/shared/config";
+import SubscriptionCard from "./components/subscription-card";
 import { presentPlans } from "./plan-presentation";
 
 const features = [
@@ -21,6 +22,12 @@ const features = [
     "Pilih bulan atau rentang tanggal, lalu unduh rekap kas dan iuran sebagai PDF atau CSV.",
   ],
 ];
+const packageDetails = {
+  product: "Mumix Cash",
+  features: ["Pencatatan kas masuk dan keluar, saldo dan riwayat koreksi", "Tagihan iuran per periode dan pemantauan tunggakan", "Pengiriman bukti transfer mandiri dan verifikasi bendahara", "Portal anggota dengan pengaturan visibilitas", "Laporan periode dan unduhan PDF atau CSV"],
+  scope: "Satu kas bersama",
+  expiry: "Portal publik ditutup; bendahara masih dapat membaca kas dan mengunduh laporan selama akun dapat diakses.",
+};
 const faq = [
   [
     "Siapa yang dapat menggunakan MUMIX CASH?",
@@ -106,49 +113,27 @@ export default async function Home() {
 
       <section className="landing-section" id="paket">
         <h2>Paket langganan</h2>
+        <p>Satu kas bersama, seluruh fitur. Pilih masa langganan sesuai kebutuhan.</p>
         {cards.length ? (
           <>
-            <div className="pricing-grid">
-              {cards.map((p) => (
-                <article
-                  className={p.bestValue ? "plan-card plan-card-best" : "plan-card"}
-                  key={p.name}
-                >
-                  <div className="plan-heading">
-                    <h3>{p.name}</h3>
-                    {p.bestValue && <span className="plan-best">Paling hemat</span>}
-                  </div>
-                  <p className="plan-price"><strong>{formatMoney(p.price)}</strong></p>
-                  <p className="plan-duration">
-                    <span>{p.days} hari</span>
-                    {p.savings > 0 && <span className="plan-saving">Hemat {p.savings}%</span>}
-                  </p>
-                  {p.description && (
-                    <p className="plan-description">{p.description}</p>
-                  )}
-                  {wa && (
-                    <a
-                      className={p.bestValue ? "button" : "button secondary"}
-                      href={`https://wa.me/${wa}?text=${encodeURIComponent("Halo, saya ingin memesan paket " + p.name + " untuk MUMIX CASH.")}`}
-                    >
-                      Pesan melalui WhatsApp
-                    </a>
-                  )}
-                </article>
-              ))}
+            <div className="mumix-subscription-grid">
+              {cards.map(p => {
+                const price = formatMoney(p.price);
+                const reference = p.referencePrice !== null ? formatMoney(p.referencePrice) : null;
+                const savings = p.savings > 0 ? String(p.savings) : null;
+                const href = wa ? `https://wa.me/${wa}?text=${encodeURIComponent([
+                  "Halo MUMIX, saya ingin memesan paket Mumix Cash.",
+                  "Paket: " + p.name, "Durasi: " + p.days + " hari", "Harga: " + price,
+                  ...(reference ? ["Harga pembanding paket bulanan: " + reference, "Hemat: " + savings + "%"] : []),
+                ].join("\n"))}` : null;
+                return <SubscriptionCard key={p.name} name={p.name} price={price} duration={p.days + " hari"}
+                  reference={reference} savings={savings} monthly={p.monthlyPriceEquivalent !== null ? formatMoney(p.monthlyPriceEquivalent) : null}
+                  featured={p.bestValue} description={p.description} href={href} details={packageDetails}/>;
+              })}
             </div>
-            {cards.some((p) => p.savings > 0) && (
-              <p className="pricing-note">
-                Hemat dibanding harga paket bulanan untuk 3, 6, atau 12 bulan.
-              </p>
-            )}
+            {cards.some(p => p.savings > 0) && <p className="pricing-note">Hemat dibanding harga paket bulanan untuk 3, 6, atau 12 bulan.</p>}
           </>
-        ) : (
-          <p className="empty">Belum ada paket yang tersedia.</p>
-        )}
-        {plans.length > 0 && !wa && (
-          <p className="notice">Pemesanan WhatsApp belum tersedia.</p>
-        )}
+        ) : <p className="empty">Belum ada paket yang tersedia.</p>}
       </section>
 
       <section className="landing-section faq" id="faq">

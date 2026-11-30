@@ -22,3 +22,14 @@ for target in ["apps/cash/src/app/components/store-nav.jsx","apps/order/src/app/
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_bytes(nav_source)
 print("MUMIX store navigation: Cash, Order, Booking")
+
+for filename,relative in [("subscription.css","subscription.css"),("subscription-card.jsx","components/subscription-card.jsx")]:
+    source=(ROOT/"design-system"/filename).read_bytes()
+    for product in ("cash","order","booking"):
+        path=ROOT/"apps"/product/"src"/"app"/relative
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Subscription UI drift: "+str(path.relative_to(ROOT)))
+        else:
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(source)
+print("MUMIX subscription cards: Cash, Order, Booking")
