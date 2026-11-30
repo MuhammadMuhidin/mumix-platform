@@ -1,1 +1,0 @@
-export default function Loading(){return <div className="panel stack" role="status" aria-live="polite"><div className="eyebrow">Mumix Order</div><h2>Memuat halaman…</h2><p className="muted">Menyiapkan informasi yang Anda perlukan.</p></div>;}
