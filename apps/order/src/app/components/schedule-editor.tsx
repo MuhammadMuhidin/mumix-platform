@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {type DaySchedule,sameSchedule,validSchedule} from "@/modules/tenant/schedule-draft";
 
 type Row={weekday:number;label:string;value:DaySchedule;unsupported?:boolean};
@@ -8,28 +8,26 @@ type Toast={message:string;error:boolean};
 function time(n:number){return String(Math.floor(n/60)).padStart(2,"0")+":"+String(n%60).padStart(2,"0");}
 function minutes(value:string){const [h,m]=value.split(":").map(Number);return h*60+m;}
 
-function ScheduleDay({row,notify}:{row:Row;notify:(toast:Toast)=>void}){
+function ScheduleDay({row,notify,trackDirty}:{row:Row;notify:(toast:Toast)=>void;trackDirty:(weekday:number,dirty:boolean)=>void}){
  const [value,setValue]=useState(row.value);
  const [status,setStatus]=useState<Status>("saved");
  const draft=useRef(row.value),saved=useRef(row.value),conflict=useRef<DaySchedule|null>(null);
- const timer=useRef<ReturnType<typeof setTimeout>|null>(null),busy=useRef(false),mounted=useRef(true);
+ const timer=useRef<ReturnType<typeof setTimeout>|null>(null),busy=useRef(false),uncertain=useRef(false),mounted=useRef(true);
  useEffect(()=>{
   mounted.current=true;
   return ()=>{mounted.current=false;if(timer.current)clearTimeout(timer.current);};
  },[]);
  useEffect(()=>{
-  if(status==="saved")return;
-  const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue="";};
-  window.addEventListener("beforeunload",warn);
-  return ()=>window.removeEventListener("beforeunload",warn);
- },[status]);
+  trackDirty(row.weekday,status!=="saved");
+  return ()=>trackDirty(row.weekday,false);
+ },[row.weekday,status,trackDirty]);
 
  function clearTimer(){if(timer.current!==null){clearTimeout(timer.current);timer.current=null;}}
  async function flush(){
   if(!mounted.current||busy.current||conflict.current||row.unsupported)return;
   const next=draft.current;
   if(!validSchedule(next)){setStatus("invalid");return;}
-  if(sameSchedule(next,saved.current)){setStatus("saved");return;}
+  if(!uncertain.current&&sameSchedule(next,saved.current)){setStatus("saved");return;}
   busy.current=true;setStatus("saving");
   let succeeded=false;
   try{
@@ -37,17 +35,17 @@ function ScheduleDay({row,notify}:{row:Row;notify:(toast:Toast)=>void}){
    const result=await response.json();
    if(!mounted.current)return;
    if(response.status===409&&result.kind==="conflict"){
-    conflict.current=result.value;clearTimer();setStatus("conflict");
+    uncertain.current=false;conflict.current=result.value;clearTimer();setStatus("conflict");
     notify({message:"Jadwal "+row.label+" berubah di sesi lain.",error:true});return;
    }
    if(!response.ok||result.kind!=="saved")throw Error("Save failed");
-   saved.current=result.value;succeeded=true;
+   saved.current=result.value;uncertain.current=false;succeeded=true;
    if(sameSchedule(draft.current,saved.current)){
     clearTimer();setStatus("saved");
     notify({message:"Jadwal "+row.label+" berhasil disimpan.",error:false});
    }else setStatus(validSchedule(draft.current)?"pending":"invalid");
   }catch{
-   if(mounted.current){clearTimer();setStatus("error");notify({message:"Jadwal "+row.label+" gagal disimpan.",error:true});}
+   if(mounted.current){uncertain.current=true;clearTimer();setStatus("error");notify({message:"Jadwal "+row.label+" gagal disimpan.",error:true});}
   }finally{
    busy.current=false;
    if(mounted.current&&succeeded&&!timer.current&&!sameSchedule(draft.current,saved.current)&&validSchedule(draft.current))void flush();
@@ -58,7 +56,7 @@ function ScheduleDay({row,notify}:{row:Row;notify:(toast:Toast)=>void}){
   draft.current=next;setValue(next);clearTimer();
   if(conflict.current){setStatus("conflict");return;}
   if(!validSchedule(next)){setStatus("invalid");return;}
-  if(!busy.current&&sameSchedule(next,saved.current)){setStatus("saved");return;}
+  if(!busy.current&&!uncertain.current&&sameSchedule(next,saved.current)){setStatus("saved");return;}
   setStatus(busy.current?"saving":"pending");
   if(delay)timer.current=setTimeout(()=>{timer.current=null;void flush();},delay);
   else void flush();
@@ -86,13 +84,26 @@ function ScheduleDay({row,notify}:{row:Row;notify:(toast:Toast)=>void}){
 export default function ScheduleEditor({rows}:{rows:Row[]}){
  const [toast,setToast]=useState<Toast|null>(null);
  const toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ const dirtyDays=useRef(new Set<number>());
+ const trackDirty=useCallback((weekday:number,dirty:boolean)=>{if(dirty)dirtyDays.current.add(weekday);else dirtyDays.current.delete(weekday);},[]);
+ useEffect(()=>{
+  const warn=(event:BeforeUnloadEvent)=>{if(dirtyDays.current.size){event.preventDefault();event.returnValue="";}};
+  const guard=(event:MouseEvent)=>{
+   if(!dirtyDays.current.size||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+   const link=event.target instanceof Element?event.target.closest("a[href]"):null;
+   if(!(link instanceof HTMLAnchorElement)||link.target==="_blank"||link.hasAttribute("download")||link.getAttribute("href")?.startsWith("#"))return;
+   if(!window.confirm("Ada jadwal yang belum tersimpan. Tinggalkan halaman?")){event.preventDefault();event.stopPropagation();}
+  };
+  window.addEventListener("beforeunload",warn);document.addEventListener("click",guard,true);
+  return ()=>{window.removeEventListener("beforeunload",warn);document.removeEventListener("click",guard,true);};
+ },[]);
  useEffect(()=>()=>{if(toastTimer.current)clearTimeout(toastTimer.current);},[]);
  function notify(message:Toast){
   if(toastTimer.current)clearTimeout(toastTimer.current);
   setToast(message);toastTimer.current=setTimeout(()=>setToast(null),2000);
  }
  return <div className="order-schedule-editor"><p className="small">Perubahan disimpan otomatis per hari. Waktu mengikuti zona waktu outlet.</p>
-  {rows.map(row=><ScheduleDay key={row.weekday} row={row} notify={notify}/>)}
+  {rows.map(row=><ScheduleDay key={row.weekday} row={row} notify={notify} trackDirty={trackDirty}/>)}
   {toast&&<div role={toast.error?"alert":"status"} className={"order-schedule-toast "+(toast.error?"order-schedule-toast-error":"")}>{toast.message}</div>}
  </div>;
 }
