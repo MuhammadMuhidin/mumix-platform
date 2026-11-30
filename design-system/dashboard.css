@@ -19,9 +19,8 @@ body>main:has(.mumix-shared-dashboard){width:100%;max-width:none;padding:0;margi
 .mumix-shared-dashboard .mumix-dashboard-account-actions form{margin:0;padding:0;border:0;background:none;box-shadow:none;width:100%}
 .mumix-shared-dashboard .mumix-dashboard-account-actions :is(a,button){display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:8px;background:#f5f7fa;box-shadow:none;color:var(--dashboard-ink);text-decoration:none;font:650 .9rem/1.3 system-ui,sans-serif}
 .mumix-shared-dashboard .mumix-dashboard-account-actions :is(a,button):hover{background:#e7edf3;color:var(--dashboard-ink)}
-.mumix-dashboard-grid{display:grid;grid-template-columns:minmax(13rem,15rem) minmax(0,1fr);max-width:100rem;margin:auto;min-height:calc(100svh - 64px)}
-.mumix-dashboard-side{position:sticky;top:64px;align-self:start;max-height:calc(100svh - 64px);overflow:auto;padding:20px 12px;border-right:1px solid var(--dashboard-line);background:#fff;min-width:0}
-.mumix-dashboard-side>p{color:var(--dashboard-muted);font-size:.7rem;letter-spacing:.08em;font-weight:700;padding:0 10px;margin:0 0 12px}
+.mumix-dashboard-grid{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;max-width:100rem;margin:auto;min-height:calc(100svh - 64px)}
+.mumix-dashboard-side{align-self:start;padding:8px clamp(12px,3vw,32px);border-bottom:1px solid var(--dashboard-line);background:#fff;min-width:0}
 .mumix-shared-dashboard :is(.mumix-dashboard-side,.mumix-dashboard-drawer-inner) nav{display:grid;gap:4px;padding:0;margin:0;width:100%;min-width:0;max-width:none;overflow:visible;border:0;border-radius:0;background:transparent;box-shadow:none}
 .mumix-shared-dashboard :is(.mumix-dashboard-side,.mumix-dashboard-drawer-inner) nav+nav{margin-top:12px;padding-top:12px;border-top:1px solid var(--dashboard-line)}
 .mumix-shared-dashboard :is(.mumix-dashboard-side,.mumix-dashboard-drawer-inner) nav a{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;padding:9px 11px;border:0;border-radius:8px;color:var(--dashboard-ink);background:transparent;font:600 .9rem/1.3 system-ui,sans-serif;text-decoration:none;text-align:left;white-space:normal;overflow-wrap:anywhere}
@@ -36,14 +35,14 @@ body>main:has(.mumix-shared-dashboard){width:100%;max-width:none;padding:0;margi
 .mumix-shared-dashboard .mumix-dashboard-content :is(a.button,button:not([class])){border-radius:9px}
 .mumix-shared-dashboard :is(a,button,summary):focus-visible{outline:2px solid var(--dashboard-accent);outline-offset:3px}
 .mumix-shared-dashboard .mumix-dashboard-drawer:not([open]){display:none}
-.mumix-shared-dashboard .mumix-dashboard-drawer[open]{position:fixed;inset:0 auto 0 0;margin:0;padding:0;width:min(20rem,88vw);max-width:none;height:100dvh;max-height:none;border:0;background:#fff;color:var(--dashboard-ink);overflow:auto}
+.mumix-shared-dashboard .mumix-dashboard-drawer[open]{position:fixed;inset:0 auto 0 0;margin:0;padding:0;width:min(20rem,88vw);max-width:none;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none;background:#fff;color:var(--dashboard-ink);overflow:auto}
 .mumix-dashboard-drawer::backdrop{background:#16263080}
 .mumix-dashboard-drawer-inner{min-height:100%;padding:16px 12px max(16px,env(safe-area-inset-bottom))}
 .mumix-dashboard-drawer-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
 .mumix-shared-dashboard .mumix-dashboard-drawer-heading button{color:var(--dashboard-ink);background:#f0f3f6;box-shadow:none;border:0;border-radius:8px;padding:8px 12px;min-height:44px}
 .mumix-shared-dashboard .mumix-dashboard-content>.mumix-dashboard{display:block;min-height:0;width:100%;padding:0;margin:0;background:none}
 .mumix-shared-dashboard .mumix-dashboard-content .mumix-dashboard-main{padding:0;width:100%}
-@media(max-width:44rem){.mumix-dashboard-grid{grid-template-columns:minmax(0,1fr)}.mumix-dashboard-side{display:none}.mumix-shared-dashboard .mumix-dashboard-menu-trigger{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;color:var(--dashboard-ink);background:transparent;border:0;box-shadow:none}.mumix-shared-dashboard .mumix-dashboard-bar{gap:4px;padding-inline:8px 12px}.mumix-dashboard-brand-group,.mumix-shared-dashboard .mumix-dashboard-brand{gap:6px}.mumix-shared-dashboard .mumix-dashboard-brand{font-size:.98rem}.mumix-dashboard-mark{width:32px;height:32px;flex-basis:32px}.mumix-dashboard-content{padding:14px 12px}}
+@media(max-width:44rem){.mumix-dashboard-grid{grid-template-columns:minmax(0,1fr)}.mumix-dashboard-side{display:none}.mumix-shared-dashboard .mumix-dashboard-menu-trigger{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;padding:0;color:var(--dashboard-ink);background:transparent;border:0;border-radius:10px;box-shadow:none}.mumix-shared-dashboard .mumix-dashboard-bar{gap:4px;padding-inline:8px 12px}.mumix-dashboard-brand-group,.mumix-shared-dashboard .mumix-dashboard-brand{gap:6px}.mumix-shared-dashboard .mumix-dashboard-brand{font-size:.98rem}.mumix-dashboard-mark{width:32px;height:32px;flex-basis:32px}.mumix-dashboard-content{padding:14px 12px}}
 @media(prefers-reduced-motion:no-preference){.mumix-shared-dashboard .mumix-dashboard-drawer[open]{animation:mumix-dashboard-slide .18s ease-out}}
 @keyframes mumix-dashboard-slide{from{transform:translateX(-100%)}to{transform:translateX(0)}}
 @media print{.mumix-shared-dashboard :is(.mumix-dashboard-bar,.mumix-dashboard-side,.mumix-dashboard-drawer){display:none!important}.mumix-dashboard-grid{display:block;min-height:0}.mumix-dashboard-content{padding:0}}
@@ -72,3 +71,15 @@ body[data-mumix-product]:has(.mumix-shared-dashboard){padding-bottom:0}
 @media print{.mumix-shared-dashboard{min-height:0}.mumix-shared-dashboard .mumix-dashboard-grid{min-height:0}}
 
 .mumix-shared-dashboard .section-nav a[aria-current="page"]{background:var(--dashboard-accent);color:#fff;border-color:var(--dashboard-accent)}
+
+/* Desktop navigation is a top tab strip; mobile keeps the modal drawer. */
+@media(min-width:44.001rem){
+ .mumix-shared-dashboard .mumix-dashboard-side nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px;overflow:visible}
+ .mumix-shared-dashboard .mumix-dashboard-side nav a{width:auto;min-height:44px;flex:0 0 auto;padding:9px 12px;white-space:nowrap;box-shadow:none}
+ .mumix-shared-dashboard .mumix-dashboard-side nav a::before{display:none}
+ .mumix-shared-dashboard .mumix-dashboard-side nav a[aria-current]{box-shadow:inset 0 -3px var(--dashboard-accent)}
+ .mumix-shared-dashboard .mumix-dashboard-side nav+nav{margin-top:6px;padding-top:6px}
+}
+@media(max-width:44rem){
+ .mumix-shared-dashboard .mumix-dashboard-menu-trigger:hover:not(:disabled){background:color-mix(in srgb,var(--dashboard-accent) 10%,white);color:var(--dashboard-ink);box-shadow:none}
+}

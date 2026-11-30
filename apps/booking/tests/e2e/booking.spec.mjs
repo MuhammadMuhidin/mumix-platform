@@ -133,7 +133,18 @@ for(const width of [320,390,1440])test('authenticated admin sections and account
  const account=page.getByLabel('Buka menu akun');await expect(account).toBeVisible();
  const bounds=await account.boundingBox();expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
  await account.click();await expect(page.getByRole('button',{name:'Keluar'})).toBeVisible();await page.keyboard.press('Escape');
- if(width<=704)await page.getByRole('button',{name:'Buka menu'}).click();
+ const trigger=page.getByRole('button',{name:'Buka menu'});
+ if(width<=704){
+  await expect(trigger).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+  await expect(trigger).toHaveCSS('color','rgb(37, 55, 70)');
+  await trigger.hover();await expect(trigger).toHaveCSS('color','rgb(37, 55, 70)');
+  await trigger.click();
+ }else{
+  await expect(trigger).toBeHidden();
+  await expect(page.locator('.mumix-dashboard-side nav')).toHaveCSS('display','flex');
+  const tabs=await page.locator('.mumix-dashboard-side').boundingBox(),content=await page.locator('.mumix-dashboard-content').boundingBox();
+  expect(tabs.y+tabs.height).toBeLessThanOrEqual(content.y+1);
+ }
  const nav=width<=704?page.getByRole('dialog',{name:'Menu utama'}).getByRole('navigation'):page.locator('.mumix-dashboard-side nav');
  await expect(nav.getByRole('link')).toHaveCount(4);await nav.getByRole('link',{name:'Paket langganan'}).click();
  await expect(page).toHaveURL(/bagian=paket/);await expect(page.getByRole('heading',{name:'Tambah paket'})).toBeVisible();
