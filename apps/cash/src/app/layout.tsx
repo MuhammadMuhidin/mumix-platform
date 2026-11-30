@@ -3,6 +3,7 @@ import {sessionDashboard} from "@/shared/page-auth";
 import type { Metadata } from "next";
 import "./style.css";
 import "./brand.css";
+import "./subscription.css";
 export const metadata: Metadata = {
   title: "MUMIX CASH",
   description: "Pengelolaan kas bersama",

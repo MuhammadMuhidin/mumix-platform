@@ -2,6 +2,7 @@ import './style.css';
 import './brand.css';
 import './landing.css';
 import './product-ui.css';
+import "./subscription.css";
 import SiteHeader from './components/site-header';
 import {currentSession} from '../server/page-session.mjs';
 export const metadata={title:'MUMIX Booking',description:'Reservasi jasa dan fasilitas'};

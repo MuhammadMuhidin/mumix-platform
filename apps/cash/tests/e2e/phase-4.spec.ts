@@ -160,7 +160,7 @@ for (const size of sizes) {
       ).toBeVisible();
       if (process.env.WHATSAPP_NUMBER) {
         const order = visitor
-          .getByRole("link", { name: "Pesan melalui WhatsApp" })
+          .getByRole("link", { name: "Pilih paket" })
           .first();
         await expect(order).toHaveAttribute(
           "href",
