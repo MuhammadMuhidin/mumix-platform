@@ -42,3 +42,8 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1,h2,h3{line-height:1.22;letter-spac
 .order-schedule-conflict{display:flex;flex-wrap:wrap;gap:8px}
 .order-schedule-toast{position:fixed;z-index:100;top:calc(76px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 28px);padding:10px 16px;border-radius:12px;background:var(--brand);color:white;box-shadow:0 6px 20px #12333a26;font-size:.85rem;pointer-events:none}
 .order-schedule-toast-error{background:#9e2c30}
+
+/* Percentage entry uses a decimal keyboard and a fixed suffix, including on narrow screens. */
+.order-percentage-field{position:relative;min-width:0}
+.order-percentage-field input{padding-inline-end:42px;font-size:16px;font-variant-numeric:tabular-nums}
+.order-percentage-field>span{position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}

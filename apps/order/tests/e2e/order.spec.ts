@@ -302,6 +302,15 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await cashierPage.getByRole("link",{name:"Tiket dapur"}).click();await expect(cashierPage.getByRole("heading",{name:"TIKET DAPUR"})).toBeVisible();
  await expect(cashierPage.getByText("Rp20.000",{exact:false})).toHaveCount(0);
  await inspectPage(cashierPage,"kitchen");
+ await ownerPage.goto("/dashboard/manage?bagian=identitas");
+ const serviceRate=ownerPage.getByLabel("Biaya layanan (%)",{exact:true}),taxRate=ownerPage.getByLabel("Pajak (%)",{exact:true});
+ await expect(serviceRate).toHaveValue("0");await expect(taxRate).toHaveValue("0");
+ await serviceRate.fill("2,55");await taxRate.fill("10");
+ await ownerPage.getByRole("button",{name:"Simpan pengaturan"}).click();await expect(ownerPage).toHaveURL(/success/);
+ await ownerPage.reload();await expect(serviceRate).toHaveValue("2.55");await expect(taxRate).toHaveValue("10");
+ await serviceRate.fill("0");await taxRate.fill("0");
+ await ownerPage.getByRole("button",{name:"Simpan pengaturan"}).click();await expect(ownerPage).toHaveURL(/success/);
+ await expect(serviceRate).toHaveValue("0");await expect(taxRate).toHaveValue("0");
  for(const width of [58,80]){
   await ownerPage.goto("/dashboard/manage?bagian=identitas");
  await ownerPage.getByLabel("Lebar struk").selectOption(String(width));
