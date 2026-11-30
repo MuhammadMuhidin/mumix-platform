@@ -24,11 +24,17 @@ test('portal references local artwork', () => {
   }
 });
 
-test('header and footer show MUMIX without trailing punctuation', () => {
-  const brands = [...html.matchAll(/<a\b[^>]*class="brand"[^>]*>(.*?)<\/a>/gs)];
-  assert.equal(brands.length, 1);
-  assert.equal(brands[0][1].trim(), 'MUMIX');
+test('header and footer use the same MUMIX identity without duplicate navigation', () => {
   assert.match(html, /class="mumix-unified-word">MUMIX<\/span>/);
+  const footer = html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0];
+  assert.ok(footer);
+  assert.match(footer, /class="footer-brand"/);
+  assert.match(footer, /<span>MUMIX<\/span>/);
+  assert.match(footer, /© \d{4} MUMIX/);
+  assert.doesNotMatch(footer, /<a\b|<nav\b/);
+  for (const section of ['produk', 'tentang']) {
+    assert.equal((html.match(new RegExp('href="#' + section + '"', 'g')) ?? []).length, 1);
+  }
 });
 
 test('Cash product displays animated phone artwork and the short brand caption', () => {
@@ -39,3 +45,19 @@ test('Cash product displays animated phone artwork and the short brand caption',
 });
 
 test('Order and Booking have active links and workflow artwork',()=>{for(const product of ['order','booking']){assert.ok(html.includes('href="https://'+product+'.mumix.biz.id/"'));assert.ok(html.includes('data-product-card="'+product+'"'));}assert.equal((html.match(/workflow-preview/g)??[]).length,2);assert.match(html,/Pindai QR meja[\s\S]*Bayar di kasir[\s\S]*Laporan penjualan/);assert.match(html,/Pilih layanan[\s\S]*Kirim reservasi[\s\S]*Lihat status/);});
+
+test('all product cards use their canonical brand accent and one direct CTA', () => {
+  const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
+  const brand = readFileSync(new URL('../src/styles/brand.css', import.meta.url), 'utf8');
+  for (const product of ['wedding', 'cash', 'order', 'booking']) {
+    const canonical = brand.match(new RegExp('data-product="' + product + '"\\]\\{--mumix-brand-accent:(#[0-9a-f]{6})'))?.[1];
+    assert.ok(canonical, product);
+    assert.ok(css.includes('[data-product-card="' + product + '"], .hero-tile-' + product + ' { --portal-accent: ' + canonical + ';'), product);
+    const card = html.match(new RegExp('<article[^>]*data-product-card="' + product + '"[^>]*>[\\s\\S]*?</article>'))?.[0];
+    assert.ok(card, product);
+    assert.equal((card.match(/<a\b/g) ?? []).length, 1, product);
+    assert.ok(card.includes('href="https://' + product + '.mumix.biz.id/"'), product);
+  }
+  assert.match(css, /\.featured\[data-product-card\] \.feature-copy h3 em,?[\s\S]*?color: var\(--portal-accent\)/);
+  assert.ok(css.includes('.featured[data-product-card] .primary { background: var(--portal-accent); color: #fff;'));
+});
