@@ -156,8 +156,24 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await cashierPage.getByLabel("Uang diterima (Rp)").fill("50000");
  await expect(cashierPage.getByText("Kembalian Rp30.000")).toBeVisible();
  await cashierPage.getByLabel("Dana telah diterima dan transaksi tidak dapat dibatalkan.").check();
+ const checkoutPath=new URL(cashierPage.url()).pathname;
+ const checkoutRoute=(url:URL)=>url.pathname===checkoutPath;
+ let committedBeforeReplay=false;
+ await cashierPage.route(checkoutRoute,async route=>{
+  if(route.request().method()!=="POST")return route.continue();
+  // The first HTTP response is withheld after PostgreSQL commits.
+  const first=await route.fetch({maxRedirects:0});
+  expect(first.status()).toBeLessThan(400);
+  const receipt=await guest.request.get(guest.url());
+  committedBeforeReplay=receipt.ok()&&(await receipt.text()).includes(">Lunas<");
+  const replay=await route.fetch({maxRedirects:0});
+  expect(replay.status()).toBeLessThan(400);
+  await route.fulfill({response:replay});
+ });
  await cashierPage.getByRole("button",{name:"Konfirmasi lunas"}).click();
  await expect(cashierPage.getByRole("heading",{name:"Lunas",exact:true})).toBeVisible();
+ expect(committedBeforeReplay).toBe(true);
+ await cashierPage.unroute(checkoutRoute);
  await expect(cashierPage.getByRole("button",{name:"Batalkan pesanan"})).toHaveCount(0);
  await guest.reload();await expect(guest.getByRole("heading",{name:"Lunas",exact:true})).toBeVisible();
  await inspectPage(guest,"receipt-paid");
