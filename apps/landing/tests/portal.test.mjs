@@ -61,3 +61,21 @@ test('all product cards use their canonical brand accent and one direct CTA', ()
   assert.match(css, /\.featured\[data-product-card\] \.feature-copy h3 em,?[\s\S]*?color: var\(--portal-accent\)/);
   assert.ok(css.includes('.featured[data-product-card] .primary { background: var(--portal-accent); color: #fff;'));
 });
+
+test('landing uses canonical product header and one responsive navigation', () => {
+  const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0];
+  assert.ok(header);
+  assert.match(header, /class="mumix-unified-header" data-product="landing"/);
+  assert.match(header, /class="mumix-brand-inner"/);
+  assert.match(header, /class="mumix-unified-mark"/);
+  assert.match(header, /class="mumix-product-nav"/);
+  assert.equal((header.match(/<nav\b/g) ?? []).length, 1);
+  assert.equal((header.match(/<svg\b/g) ?? []).length, 4);
+  assert.match(header, /href="\/" aria-current="page"/);
+  assert.match(header, /<span>Beranda<\/span>/);
+  assert.match(header, /<span>Produk<\/span>/);
+  assert.match(header, /<span>Tentang<\/span>/);
+  assert.doesNotMatch(header, /href="\/login"|site-header/);
+  const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.site-header/);
+});
