@@ -31,7 +31,7 @@ Produk independen, SaaS satu cabang per langganan, booking.mumix.biz.id/<slug>. 
 26. Harga per reservasi/per peserta per layanan, min/max peserta, jumlah snapshot; eksklusif memakai seluruh resource.
 27. CRM sederhana per tenant dengan nomor WA ternormalisasi, bukan kredensial; agregat pembayaran hanya pemilik.
 28. Expired: tidak ada booking baru, konfigurasi atau reschedule; boleh riwayat, status privat, verifikasi, check-in, pelunasan, selesai, pembatalan/refund existing.
-29. Paket semua fitur sama; admin menentukan nama, deskripsi, harga, durasi; tanpa default/fallback; aktivasi/perpanjangan manual, snapshot harga.
+29. Paket semua fitur sama; admin menentukan nama, deskripsi, harga, durasi; tanpa default/fallback; harga normal opsional harus lebih tinggi daripada harga jual, maksimal satu paket aktif unggulan; aktivasi/perpanjangan manual tetap memakai harga jual dan snapshot harga.
 30. Identitas usaha: logo, cover, warna aksen, deskripsi, alamat, maps, kontak, foto layanan/fasilitas; satu desain responsif, branding MUMIX; tanpa HTML/CSS/JS kustom.
 31. Slug pemilik, unik, reserved words, lowercase ASCII/digit/hyphen, terkunci permanen setelah publish; expiry tidak melepas slug.
 32. Draft, preview setara publik, publish manual ketika konfigurasi siap & aktif; pause publik tidak menghalangi manual saat aktif; histori/status tetap.

@@ -45,7 +45,7 @@ def image(revision):
     return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"mumix-booking-runtime:{revision}"])
 def compose(*args, rev=None, **kw):
     e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_")}
-    e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking")
+    e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking", WHATSAPP_NUMBER=settings.get("WHATSAPP_NUMBER",""))
     return run(["docker","compose","--env-file","/dev/null","-p","booking","-f","docker-compose.yml","-f","docker-compose.prod.yml",*args], env=e, **kw)
 def validate_mounts(model):
     mounts=model["services"]["frontend"].get("tmpfs",[])
@@ -186,7 +186,7 @@ def main():
             fd=os.open(cfg,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,"w") as f:
                 for k in KEYS: f.write(k+"="+secrets.token_hex(32)+"\n")
-                f.write("APP_ORIGIN=https://booking.mumix.biz.id\nAPP_PORT=3150\n")
+                f.write("APP_ORIGIN=https://booking.mumix.biz.id\nAPP_PORT=3150\nWHATSAPP_NUMBER=\n")
                 for k in BUDGETS: f.write(k+"=\n")
             raise SystemExit("Isi anggaran CPU/RAM di "+str(cfg)+" lalu ulangi config.")
         private(cfg)
@@ -196,7 +196,8 @@ def main():
             k,sep,v=line.partition("=")
             require(sep and k not in settings and re.fullmatch(r"[A-Za-z0-9:/._-]*",v),"Format konfigurasi salah.")
             settings[k]=v
-        require(set(settings)==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+        require(set(settings)-{"WHATSAPP_NUMBER"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+        require(not settings.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",settings["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
         require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in KEYS) and len({settings[k] for k in KEYS})==len(KEYS),"Secret harus unik dan hex 32 byte.")
         require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")
         require(settings["APP_PORT"].isdigit() and 1024<=int(settings["APP_PORT"])<=65535,"Port tidak valid.")

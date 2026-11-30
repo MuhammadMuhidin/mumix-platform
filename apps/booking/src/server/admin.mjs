@@ -2,7 +2,7 @@ import {z} from 'zod';
 import {tx,db,tenantLock,HttpError,audit} from './db.mjs';
 import {hashPassword} from './auth.mjs';
 const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),username=z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),password=z.string().min(12).max(256),money=z.number().int().min(0).max(1000000000000);
-const packageData={name,description:z.string().max(3000),price:money,durationDays:z.number().int().min(1).max(3650)};
+const packageData={name,description:z.string().max(3000),price:money,durationDays:z.number().int().min(1).max(3650),regularPrice:money.nullable().optional(),featured:z.boolean().optional()};
 const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('create_package'),...packageData}),
  z.object({action:z.literal('update_package'),id:uuid,...packageData,active:z.boolean()}),
@@ -12,7 +12,7 @@ const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('suspend'),tenantId:uuid,state:z.enum(['none','limited','blocked']),reason:name})
 ]);
 export async function adminList(){const [p,t]=await Promise.all([
- db().query('SELECT id,name,description,price,duration_days,active FROM packages ORDER BY name,id LIMIT 500'),
+ db().query('SELECT id,name,description,price,duration_days,active,regular_price,featured FROM packages ORDER BY name,id LIMIT 500'),
  db().query(`SELECT t.id,t.name,t.slug,t.publication,t.suspension,t.expires_at,a.username FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner' ORDER BY t.name,t.id LIMIT 500`)
 ]);return {packages:p.rows,tenants:t.rows};}
 export async function adminCommand(actor,input){
@@ -23,8 +23,17 @@ export async function adminCommand(actor,input){
  return tx(async c=>{
  const valid=await c.query("SELECT 1 FROM accounts a JOIN sessions s ON s.account_id=a.id WHERE a.id=$1 AND a.role='admin' AND a.active AND s.token_hash=$2 AND s.expires_at>now() FOR SHARE OF a",[actor.id,actor.sessionHash]);if(!valid.rowCount)throw new HttpError(403,'Akses ditolak');
  if(x.action==='create_package'||x.action==='update_package'){
-  const args=[x.name,x.description,x.price,x.durationDays];
-  const q=x.action==='create_package'?await c.query('INSERT INTO packages(name,description,price,duration_days) VALUES($1,$2,$3,$4) RETURNING id',args):await c.query('UPDATE packages SET name=$1,description=$2,price=$3,duration_days=$4,active=$5 WHERE id=$6 RETURNING id',[...args,x.active,x.id]);
+  // Serialize package edits; omitted fields from old clients preserve existing presentation.
+  await c.query('SELECT pg_advisory_xact_lock(78162043)');
+  const old=x.action==='update_package'?(await c.query('SELECT regular_price,featured FROM packages WHERE id=$1 FOR UPDATE',[x.id])).rows[0]:null;
+  if(x.action==='update_package'&&!old)throw new HttpError(404,'Paket tidak ditemukan');
+  const regular=x.regularPrice===undefined?(old?.regular_price??null):x.regularPrice;
+  if(regular!==null&&BigInt(regular)<=BigInt(x.price))throw new HttpError(400,'Harga normal harus lebih besar dari harga jual');
+  const active=x.action==='create_package'||x.active;
+  const featured=active&&(x.featured??old?.featured??false);
+  if(featured&&(await c.query('SELECT 1 FROM packages WHERE active AND featured AND ($1::uuid IS NULL OR id<>$1)',[x.action==='update_package'?x.id:null])).rowCount)throw new HttpError(409,'Nonaktifkan paket unggulan sebelumnya terlebih dahulu');
+  const args=[x.name,x.description,x.price,x.durationDays,regular,featured];
+  const q=x.action==='create_package'?await c.query('INSERT INTO packages(name,description,price,duration_days,regular_price,featured) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',args):await c.query('UPDATE packages SET name=$1,description=$2,price=$3,duration_days=$4,regular_price=$5,featured=$6,active=$7 WHERE id=$8 RETURNING id',[...args,x.active,x.id]);
   if(!q.rowCount)throw new HttpError(404,'Paket tidak ditemukan');
   await audit(c,null,actor.id,x.action,q.rows[0].id);return q.rows[0];
  }
