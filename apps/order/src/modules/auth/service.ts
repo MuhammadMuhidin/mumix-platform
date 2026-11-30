@@ -12,6 +12,7 @@ async function rateLimit(key:string,max:number){
  ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN rate_windows.expires_at<=clock_timestamp() THEN 1 ELSE least(rate_windows.hits+1,1000000) END,
  expires_at=CASE WHEN rate_windows.expires_at<=clock_timestamp() THEN excluded.expires_at ELSE rate_windows.expires_at END RETURNING hits`;
  if(!row||row.hits>max)throw invalid();
+ await db("control").$queryRaw`SELECT prune_order_security_state()`;
 }
 async function issue(tx:Tx,id:string){
  const token=opaque();

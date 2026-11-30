@@ -95,7 +95,7 @@ def expected_schema():
                   for p in (ROOT / "prisma/migrations").glob("*/migration.sql"))
 
 def database_schema(rev):
-    sql = "SELECT migration_name||':'||checksum FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name"
+    sql = "SELECT migration_name||':'||checksum FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL UNION ALL SELECT 'FAILED:'||migration_name FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL ORDER BY 1"
     return compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "order", "-c", sql, capture=True).splitlines()
 
 def image_id(rev):
@@ -123,7 +123,9 @@ def verify(rev, record=None):
             "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))")
     if os.environ.get("VERIFY_PUBLIC", "0") == "1":
         for route in ("/api/health/ready", "/"):
-            run("curl", "--disable", "--proto", "=https", "--fail", "--silent", "--show-error", "--max-time", "15", ORIGIN + route, capture=True)
+            status=run("curl", "--disable", "--proto", "=https", "--silent", "--show-error", "--max-time", "15", "--output", "/dev/null", "--write-out", "%{http_code}", ORIGIN + route, capture=True)
+            if status != "200":
+                fail("Verifikasi domain publik gagal: HTTP "+status)
 
 def ensure_admin(rev):
     count = compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "order", "-c", "SELECT count(*) FROM accounts WHERE role='ADMIN'", capture=True)
@@ -157,7 +159,13 @@ def main(action):
         compose(rev, "--profile", "provision", "config", "--quiet")
         old = state()
         active = old.get("current")
+        if PENDING.exists() and (PENDING.is_symlink() or not PENDING.is_file() or PENDING.stat().st_mode & 0o077):
+            fail("Pending release state tidak aman.")
         pending = json.loads(PENDING.read_text()) if PENDING.exists() else None
+        if pending and active and pending["revision"] == active["revision"]:
+            verify(active["revision"],active)
+            PENDING.unlink()
+            pending = None
         if action == "config":
             print("Konfigurasi Order valid.")
             return
@@ -217,7 +225,8 @@ def main(action):
         elif action == "admin":
             ensure_admin(rev)
         elif action == "restart":
-            verify(rev,active)
+            if database_schema(rev)!=active["schema"] or image_id(rev)!=active["image"]:
+                fail("Restart ditolak: image atau schema berbeda dari release.")
             compose(rev,"restart","--no-deps","frontend")
             compose(rev,"up","-d","--no-deps","--no-build","--wait","frontend")
             verify(rev,active)

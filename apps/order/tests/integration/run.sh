@@ -10,20 +10,24 @@ for i in {1..45}; do
   sleep 1
 done
 psql_test() { docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d order_test "$@"; }
-psql_test -c 'CREATE ROLE order_control NOLOGIN; CREATE ROLE order_tenant NOLOGIN;'
-psql_test < prisma/migrations/20261130000000_foundation/migration.sql
+psql_test -c 'CREATE ROLE order_migrator NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE order_control NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE order_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS; ALTER SCHEMA public OWNER TO order_migrator; REVOKE ALL ON SCHEMA public FROM PUBLIC;'
+apply_migration() { { printf "SET ROLE order_migrator;\\n"; cat "$1"; } | psql_test; }
+apply_migration prisma/migrations/20261130000000_foundation/migration.sql
 psql_test < tests/integration/foundation.sql
-psql_test < prisma/migrations/20261130000100_checkout/migration.sql
+apply_migration prisma/migrations/20261130000100_checkout/migration.sql
 psql_test < tests/integration/checkout.sql
-psql_test < prisma/migrations/20261130000200_auth/migration.sql
+apply_migration prisma/migrations/20261130000200_auth/migration.sql
 psql_test < tests/integration/auth.sql
-psql_test < prisma/migrations/20261130000300_operations/migration.sql
-psql_test < prisma/migrations/20261130000400_payment_recovery/migration.sql
-psql_test < prisma/migrations/20261130000500_release_guards/migration.sql
+apply_migration prisma/migrations/20261130000300_operations/migration.sql
+apply_migration prisma/migrations/20261130000400_payment_recovery/migration.sql
+apply_migration prisma/migrations/20261130000500_release_guards/migration.sql
 psql_test < tests/integration/recovery.sql
-psql_test < prisma/migrations/20261130000600_business_invariants/migration.sql
+apply_migration prisma/migrations/20261130000600_business_invariants/migration.sql
 psql_test < tests/integration/business-invariants.sql
 psql_test < tests/integration/no-payment-expiry.sql
+apply_migration prisma/migrations/20261130000700_production_guards/migration.sql
+psql_test < tests/integration/recovery-reset.sql
+psql_test < tests/integration/production-guards.sql
 psql_test < tests/integration/concurrency.sql
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"; docker rm -f "$container" >/dev/null 2>&1 || true' EXIT

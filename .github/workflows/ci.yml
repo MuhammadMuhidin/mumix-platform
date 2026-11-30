@@ -475,31 +475,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3" }
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run test:unit
-      - run: npm run build
-      - name: PostgreSQL role and checkout invariants
-        run: bash tests/integration/run.sh
-      - run: python3 infra/test-ops.py
-      - name: Start isolated Order development stack
-        run: make dev
-      - name: Smoke check runtime DB roles and HTTP
-        run: |
-          curl --fail --silent --show-error http://localhost:3140/api/health/ready
-          curl --fail --silent --show-error http://localhost:3140/login > /dev/null
-      - name: End-to-end checkout in Chromium
-        run: |
-          npx playwright install --with-deps chromium
-          bash tests/e2e/run.sh
-      - name: Scan Order dependencies, source and images
-        run: |
-          npm audit --audit-level=high
-          bash ../../.github/scripts/scan-source.sh order
-          bash ../../.github/scripts/scan-images.sh mumix-order-runtime:local mumix-order-operator:local
-      - if: always()
-        run: test ! -f .local/stack.env || bash infra/local.sh stop
+      - name: Verify Order release (same command as local verification)
+        run: bash infra/verify-release.sh
 
   operations:
     needs: scope

@@ -102,6 +102,7 @@ async function rateLimit(scope:string,ip:string){
  const [row]=await db("control").$queryRaw<{hits:number}[]>`INSERT INTO rate_windows(key,expires_at,hits) VALUES(${key},clock_timestamp()+interval '1 minute',1)
  ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN rate_windows.expires_at<=clock_timestamp() THEN 1 ELSE least(rate_windows.hits+1,1000000) END,expires_at=CASE WHEN rate_windows.expires_at<=clock_timestamp() THEN excluded.expires_at ELSE rate_windows.expires_at END RETURNING hits`;
  if(!row||row.hits>20)throw Error("Terlalu banyak permintaan.");
+ await db("control").$queryRaw`SELECT prune_order_security_state()`;
 }
 export async function createPublicOrder(slug:string,token:string,raw:unknown,ip:string){
  const input=orderInput.parse(raw);
