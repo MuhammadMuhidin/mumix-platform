@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { publicPlans } from "@/modules/transparency/service";
 import { formatMoney } from "@/modules/finance/input";
 import { config } from "@/shared/config";
-import { sessionDashboard } from "@/shared/page-auth";
 import { presentPlans } from "./plan-presentation";
 
 const features = [
@@ -55,20 +53,11 @@ const faq = [
 ];
 
 export default async function Home() {
-  const [plans, dashboard] = await Promise.all([publicPlans(), sessionDashboard()]);
+  const plans = await publicPlans();
   const cards = presentPlans(plans);
-  const accountHref = dashboard ?? "/login";
   const wa = config().WHATSAPP_NUMBER;
   return (
     <div className="landing">
-      <nav className="landing-nav" aria-label="Beranda">
-        <a href="#fitur">Fitur</a>
-        <a href="#paket">Paket</a>
-        <a href="#faq">FAQ</a>
-        <Link className="button secondary" href={accountHref} prefetch={false}>
-          {dashboard ? "Dashboard" : "Masuk"}
-        </Link>
-      </nav>
       <section className="hero">
         <div className="hero-copy">
           <p className="eyebrow">Untuk bendahara kas bersama</p>
@@ -78,14 +67,6 @@ export default async function Home() {
             Bagikan ringkasan yang Anda pilih agar anggota tahu ke mana dana
             bersama digunakan.
           </p>
-          <div className="actions">
-            <a className="button" href="#paket">
-              Lihat paket langganan
-            </a>
-            <Link className="button secondary" href={accountHref} prefetch={false}>
-              {dashboard ? "Dashboard" : "Masuk ke akun"}
-            </Link>
-          </div>
         </div>
         <div className="hero-visual" aria-hidden="true">
           <div className="hero-sheet">
@@ -124,7 +105,6 @@ export default async function Home() {
       </section>
 
       <section className="landing-section" id="paket">
-        <p className="eyebrow">Langganan</p>
         <h2>Paket langganan</h2>
         {cards.length ? (
           <>

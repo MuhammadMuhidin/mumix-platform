@@ -12,3 +12,13 @@ for target in TARGETS:
         if path.read_bytes()!=source: raise SystemExit("Brand CSS drift: "+target)
     else: path.write_bytes(source)
 print("MUMIX brand CSS: five product contexts")
+
+nav_source=(ROOT/"design-system/store-nav.jsx").read_bytes()
+for target in ["apps/cash/src/app/components/store-nav.jsx","apps/order/src/app/components/store-nav.jsx","apps/booking/src/app/components/store-nav.jsx"]:
+    path=ROOT/target
+    if args.check:
+        if path.read_bytes()!=nav_source: raise SystemExit("Store navigation drift: "+target)
+    else:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(nav_source)
+print("MUMIX store navigation: Cash, Order, Booking")
