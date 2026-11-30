@@ -1,5 +1,5 @@
 "use client";
-import {useId,useRef,useState,type ReactNode,type FormEvent} from "react";
+import {useId,useRef,useState,useTransition,type ReactNode,type FormEvent} from "react";
 import {useRouter} from "next/navigation";
 import {quickOperationalAction} from "./manage/actions";
 import {calculateTotals} from "@/modules/order/pricing";
@@ -9,18 +9,18 @@ export function OwnerModal({title,label,children,primary=false}:{title:string;la
  return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>dialog.current?.showModal()}>{label}</button><dialog ref={dialog} className="owner-dialog" aria-labelledby={id} onClose={()=>trigger.current?.focus()} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close();}}><div className="owner-dialog-inner"><div className="summary"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={()=>dialog.current?.close()}>Tutup</button></div>{children}</div></dialog></>;
 }
 export function OperationalToggle({kind,id,entity,value,label}:{kind:"pause"|"availability";id?:string;entity?:"menu"|"option";value:boolean;label:string}){
- const router=useRouter(),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failed,setFailed]=useState(false),[saved,setSaved]=useState<{before:boolean;after:boolean}|null>(null);
- const current=saved?.before===value?saved.after:value;
+ const router=useRouter(),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failed,setFailed]=useState(false),[refreshing,startTransition]=useTransition();
+ const current=value;
  async function toggle(){
-  if(busy)return;
+  if(busy||refreshing)return;
   setBusy(true);setMessage("");
   try{
    const next=!current,result=await quickOperationalAction({kind,id,entity,value:next});
    if(!result.ok)throw Error();
-   setSaved({before:value,after:next});setFailed(false);setMessage("Perubahan disimpan.");router.refresh();
+   setFailed(false);setMessage("Perubahan disimpan.");startTransition(()=>router.refresh());
   }catch{setFailed(true);setMessage("Perubahan gagal. Coba lagi.");}finally{setBusy(false);}
  }
- return <div className="stack"><div className="summary"><span>{label}</span><button type="button" role="switch" aria-label={label} aria-checked={current} disabled={busy} onClick={toggle} className="owner-switch"><span aria-hidden="true"/><span>{current?"Ya":"Tidak"}</span></button></div>{message?<span role={failed?"alert":"status"} className={failed?"error":"success-message"}>{message}</span>:null}</div>;
+ return <div className="stack"><div className="summary"><span>{label}</span><button type="button" role="switch" aria-label={label} aria-checked={current} disabled={busy||refreshing} onClick={toggle} className="owner-switch"><span aria-hidden="true"/><span>{current?"Ya":"Tidak"}</span></button></div>{message?<span role={failed?"alert":"status"} className={failed?"error":"success-message"}>{message}</span>:null}</div>;
 }
 export function ConfirmForm({children,action,className="stack"}:{children:ReactNode;action:(form:FormData)=>void|Promise<void>;className?:string}){
  function confirm(e:FormEvent<HTMLFormElement>){
@@ -32,8 +32,8 @@ export function ConfirmForm({children,action,className="stack"}:{children:ReactN
  return <form className={className} action={action} onSubmit={confirm}>{children}</form>;
 }
 export function PasswordField({label,required=true}:{label:string;required?:boolean}){
- const [value,setValue]=useState(""),[show,setShow]=useState(false);
- return <div className="stack"><label className="label">{label}<input name="password" type={show?"text":"password"} autoComplete="new-password" required={required} minLength={15} maxLength={128} value={value} onChange={e=>setValue(e.target.value)}/></label><div className="summary"><button type="button" className="secondary" onClick={()=>setShow(v=>!v)}>{show?"Sembunyikan":"Tampilkan"} kata sandi</button><button type="button" className="secondary" onClick={()=>setValue(Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,"0")).join(""))}>Buat otomatis</button><button type="button" className="secondary" disabled={!value} onClick={()=>void navigator.clipboard.writeText(value).then(()=>setShow(true)).catch(()=>setShow(true))}>Salin</button></div><small className="muted">Salin dan kirim secara privat sebelum menyimpan.</small></div>;
+ const [value,setValue]=useState(""),[show,setShow]=useState(false),[copied,setCopied]=useState("");
+ return <div className="stack"><label className="label">{label}<input name="password" type={show?"text":"password"} autoComplete="new-password" required={required} minLength={15} maxLength={128} value={value} onChange={e=>setValue(e.target.value)}/></label><div className="summary"><button type="button" className="secondary" onClick={()=>setShow(v=>!v)}>{show?"Sembunyikan":"Tampilkan"} kata sandi</button><button type="button" className="secondary" onClick={()=>setValue(Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,"0")).join(""))}>Buat otomatis</button><button type="button" className="secondary" disabled={!value} onClick={async()=>{try{await navigator.clipboard.writeText(value);setCopied("Kata sandi disalin.");}catch{setCopied("Gagal menyalin. Tampilkan kata sandi untuk menyalin manual.");}}}>Salin</button></div>{copied?<span role="status">{copied}</span>:null}<small className="muted">Salin dan kirim secara privat sebelum menyimpan.</small></div>;
 }
 export function FeePreview({children,service,tax,base}:{children:ReactNode;service:string;tax:string;base:"SUBTOTAL"|"SUBTOTAL_WITH_SERVICE"}){
  const [s,setS]=useState(service),[t,setT]=useState(tax),[b,setB]=useState(base),[subtotal,setSubtotal]=useState("100000");

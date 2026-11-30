@@ -146,6 +146,9 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await expect(ownerPage.getByRole("alert")).toContainText("Kata sandi tidak valid");
  await ownerPage.goto("/dashboard");
  await inspectPage(ownerPage,"dashboard");
+ await expect(ownerPage.getByText("Total pembayaran hari ini")).toBeVisible();
+ await ownerPage.goto("/dashboard/manage");
+ await expect(ownerPage.locator(".owner-operational-grid a")).toHaveCount(8);
  await ownerPage.goto("/dashboard/manage?bagian=kategori");await noHorizontalOverflow(ownerPage);
  await ownerPage.getByRole("button",{name:"Buka menu"}).click();await expect(ownerPage.getByRole("dialog").getByRole("link",{name:"Laporan"})).toBeVisible();await ownerPage.keyboard.press("Escape");
  const category=section(ownerPage,"Kategori");
@@ -157,6 +160,10 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await menu.getByRole("button",{name:"+ Tambah menu",exact:true}).click();
  await menu.getByLabel("Nama menu").fill("Nasi Goreng");await menu.getByLabel("Harga (Rp)",{exact:true}).first().fill("20000");await menu.getByRole("button",{name:"Tambah menu"}).click();
  await expect(menu.getByText(/Nasi Goreng · Rp20.000/)).toBeVisible();
+ const availability=menu.getByRole("switch",{name:"Tersedia",exact:true});
+ await expect(availability).toHaveAttribute("aria-checked","true");
+ await availability.click();await expect(availability).toHaveAttribute("aria-checked","false");
+ await availability.click();await expect(availability).toHaveAttribute("aria-checked","true");
  await ownerPage.goto("/dashboard/manage?bagian=meja");
  const tables=section(ownerPage,"Meja");
  await tables.getByRole("button",{name:"+ Tambah meja",exact:true}).click();
@@ -389,7 +396,12 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
   await receipt.screenshot({path:test.info().outputPath("thermal-"+width+".png")});
  }
  await cashierPage.emulateMedia({media:"screen"});
+ await ownerPage.goto("/dashboard/orders");
+ await ownerPage.getByRole("link",{name:"Riwayat transaksi",exact:true}).click();
+ await expect(ownerPage.getByRole("heading",{name:"Riwayat transaksi"})).toBeVisible();
+ await expect(ownerPage.getByRole("heading",{name:"Menunggu pembayaran"})).toHaveCount(0);
  await ownerPage.goto("/dashboard/reports");await inspectPage(ownerPage,"reports");
+ await expect(ownerPage.getByRole("navigation",{name:"Periode cepat"}).getByRole("link")).toHaveCount(4);
  await ownerPage.setViewportSize({width:1440,height:900});await noHorizontalOverflow(ownerPage);await expect(ownerPage.getByRole("heading",{name:"Rp20.000",exact:true}).first()).toBeVisible();
  const download=await ownerPage.request.get(await ownerPage.getByRole("link",{name:"Ekspor Excel"}).getAttribute("href")??"");
  expect(download.ok()).toBeTruthy();expect((await download.body()).subarray(0,2).toString()).toBe("PK");
