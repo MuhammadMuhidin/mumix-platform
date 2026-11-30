@@ -1,2 +1,6 @@
 # MUMIX brand system
 Canonical header stylesheet: brand.css. Run python3 design-system/sync-brand.py after changes; --check detects drift. Copies are committed to keep each product's Docker context independent. Logo is 40px, radius 12px; height 60/72px minimum on mobile/desktop; accent is local to header. Existing navigation, account controls, access policies and guest screen flows remain product-specific. Wedding invitation renderers are untouched. No cross-product runtime dependency. Verify widths 320/390/1440px, keyboard focus, print and reduced motion before production.
+
+
+### Product storefront navigation and accent
+Cash, Order and Booking use the same synced `store-nav.jsx`: Beranda, Paket, Masuk (Dashboard for a validated session), with Wedding's icon paths and floating mobile dock (44rem breakpoint). Keep navigation only here; package cards retain their purchase action. The canonical brand CSS defines Cash blue (#245BC2), Order emerald (#14654C), Booking purple (#7856B8); Wedding retains its existing rose identity (#9A536C). Do not use brand accents in place of semantic error/success colors. Run `python3 design-system/sync-brand.py --check` to detect drift.

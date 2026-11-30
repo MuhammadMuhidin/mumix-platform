@@ -972,3 +972,16 @@ textarea:focus-visible {
   border-color: var(--brand);
 }
 .plan-description { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Blue identity across Cash; retain success/error and income/expense semantics. */
+body[data-mumix-product="cash"]{--brand:var(--mumix-product-accent);--dark:var(--mumix-product-dark)}
+body[data-mumix-product="cash"] .landing .hero{background:radial-gradient(ellipse at 80% 10%,#fffdf8,transparent 50%),linear-gradient(130deg,#fbf8f0,var(--mumix-product-soft))}
+body[data-mumix-product="cash"] .hero-visual,body[data-mumix-product="cash"] .portal-title{background:radial-gradient(ellipse at 90% 0,var(--mumix-product-accent),transparent 75%),linear-gradient(135deg,var(--mumix-product-dark),var(--mumix-product-accent))}
+body[data-mumix-product="cash"] .feature-symbol{background:var(--mumix-product-soft);color:var(--brand)}
+body[data-mumix-product="cash"] .pricing-grid .plan-card-best{border-color:var(--brand);background:linear-gradient(145deg,var(--mumix-product-soft),#fff);box-shadow:0 12px 32px #245bc21c}
+body[data-mumix-product="cash"] .plan-best{background:var(--brand);color:#fff}
+body[data-mumix-product="cash"] .secondary:hover,body[data-mumix-product="cash"] .subnav a[aria-current]{background:var(--mumix-product-soft)}
+body[data-mumix-product="cash"] .sheet-bars i{background:var(--mumix-product-tint)}
+body[data-mumix-product="cash"] .sheet-bars i:nth-child(2n),body[data-mumix-product="cash"] .sheet-legend span:first-child::before{background:var(--brand)}
+body[data-mumix-product="cash"] .sheet-legend span:last-child::before{background:var(--mumix-product-tint)}
+body[data-mumix-product="cash"] .landing .hero{margin-top:clamp(1rem,3vw,2rem)}
