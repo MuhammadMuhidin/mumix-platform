@@ -42,7 +42,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await plan.getByLabel("Durasi (hari)").fill("30");await plan.getByLabel("Harga (rupiah)").fill("50000");
  await plan.getByRole("button",{name:"Simpan paket"}).click();
  const activate=section(page,"Aktifkan outlet");
- await activate.getByLabel("Paket",{exact:true}).selectOption({label:"Paket E2E "+suffix+" · Rp50.000"});
+ await activate.locator("select[name=planId]").selectOption({label:"Paket E2E "+suffix+" · Rp50.000"});
  await activate.getByLabel("Nama outlet").fill("Outlet E2E");
  await activate.getByLabel("Slug permanen").fill(slug);
  await activate.getByLabel("Username pemilik").fill(owner);

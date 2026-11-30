@@ -84,7 +84,7 @@ export async function manage(token:string|undefined,raw:unknown){
     count=(await tx.outletSettings.updateMany({where:{tenant_id:t},data:{paused:v.paused}})).count;
     break;
    case "settings":
-    await tx.$queryRaw`SELECT update_outlet_profile(${digest(token!)},${v.name},${v.address},${v.contact},${v.timezone})`;
+    await tx.$executeRaw`SELECT update_outlet_profile(${digest(token!)},${v.name},${v.address},${v.contact},${v.timezone})`;
     count=(await tx.outletSettings.updateMany({where:{tenant_id:t},data:{expiry_minutes:v.expiry,service_bps:v.serviceBps,tax_bps:v.taxBps,tax_base:v.taxBase,paper_width:v.paperWidth}})).count;
     break;
    case "hours":
