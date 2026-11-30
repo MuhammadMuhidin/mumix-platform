@@ -36,8 +36,8 @@ help:
 		'  - Build terpisah opsional; deploy/update membangun image jika diperlukan.' \
 		'  - Cash: isi anggaran CPU/RAM dan konfigurasi operator di apps/cash/.env, lalu ulangi config.' \
 		'  - Cash: network proxy tetap di Compose produksi; pastikan NPM terhubung.' \
-		'  - Cash, Wedding dan Order: bootstrap admin saat deploy; target admin untuk cadangan.' \
-		'  - Booking: gate rilis lokal dan persetujuan SHA wajib; bootstrap admin terpisah.' \
+		'  - Cash, Wedding, Order dan Booking: bootstrap admin saat deploy; target admin untuk cadangan.' \
+		'  - Booking: verifikasi lengkap terpisah; migrasi pada update beda schema memerlukan backup terverifikasi.' \
 		'  - VERIFY_PUBLIC=1 memeriksa HTTPS publik; default hanya kesehatan internal.' \
 		'  - Rollback Landing: ROLLBACK_IMAGE=<tag yang disimpan>.' \
 		'  - Rollback Wedding: ROLLBACK_REVISION=<SHA penuh rilis sebelumnya>.' \

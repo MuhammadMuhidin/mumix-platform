@@ -40,6 +40,7 @@ while IFS='=' read -r key _; do unset "$key"; done <"$envfile"
 while IFS= read -r key; do unset "$key"; done < <(compgen -A variable COMPOSE_ || true)
 npm ci
 npm run lint
+python3 -B infra/test-ops.py
 npm test
 npm run build
 dc --profile provision config --quiet
@@ -49,7 +50,7 @@ dc up -d --no-build --wait postgres minio scanner
 dc --profile provision run --rm -T --no-deps storage-init
 dc --profile provision run --rm -T --no-deps migrate
 runtime_password=$(sed -n 's/^RUNTIME_PASSWORD=//p' "$envfile")
-dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs
+dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@booking-postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs
 dc up -d --no-build --wait --wait-timeout 240 frontend
 curl --fail --silent --show-error "http://127.0.0.1:$port/api/health"
 npx playwright install chromium

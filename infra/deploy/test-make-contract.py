@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIONS = ('config', 'status', 'verify', 'build', 'deploy', 'update', 'restart', 'rollback')
-PRODUCTS = ('landing', 'wedding', 'cash', 'order')
+PRODUCTS = ('landing', 'wedding', 'cash', 'order', 'booking')
 
 
 class MakeContract(unittest.TestCase):
@@ -32,6 +32,8 @@ class MakeContract(unittest.TestCase):
             'import os, sys\nprint("|".join((os.getcwd(), os.getenv("COMPOSE_PROJECT_NAME", ""), "ops.py", sys.argv[1])))\n')
         (self.root / 'apps/order/infra').mkdir(parents=True)
         shutil.copyfile(self.root / 'apps/cash/infra/ops.py', self.root / 'apps/order/infra/ops.py')
+        (self.root / 'apps/booking/infra').mkdir(parents=True)
+        shutil.copyfile(self.root / 'apps/cash/infra/ops.py', self.root / 'apps/booking/infra/ops.py')
         self.git('init', '-q')
         self.git('add', '.')
         self.git('commit', '-qm', 'fixture')
@@ -43,14 +45,14 @@ class MakeContract(unittest.TestCase):
         return subprocess.run(['make', '--no-print-directory', *args], cwd=self.root,
                               env=self.env | env, text=True, capture_output=True, timeout=15)
 
-    def test_all_32_dispatch_paths(self):
+    def test_all_40_dispatch_paths(self):
         for product in PRODUCTS:
             for action in ACTIONS:
                 with self.subTest(product=product, action=action):
                     script, forwarded, project = f'{product}.sh', action, 'mumix' if product == 'landing' else product
                     if product == 'wedding' and action in ('config', 'deploy', 'update'):
                         script, forwarded = 'vps.sh', 'update-pinned' if action == 'update' else action
-                    if product == 'order':
+                    if product in ('order', 'booking'):
                         project, script = '', 'ops.py'
                     if product == 'cash':
                         project, script = '', 'ops.py'
