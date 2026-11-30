@@ -24,13 +24,12 @@ test('portal references local artwork', () => {
   }
 });
 
-test('header and footer use the same MUMIX identity without duplicate navigation', () => {
+test('header retains MUMIX branding and footer is copyright-only without duplicate navigation', () => {
   assert.match(html, /class="mumix-unified-word">MUMIX<\/span>/);
   const footer = html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0];
   assert.ok(footer);
-  assert.match(footer, /class="footer-brand"/);
-  assert.match(footer, /<span>MUMIX<\/span>/);
-  assert.match(footer, /© \d{4} MUMIX/);
+  assert.doesNotMatch(footer, /footer-brand|footer-mark|<svg\b|<img\b/);
+  assert.match(footer, /^<footer\b[^>]*>\s*<p>© \d{4} MUMIX<\/p>\s*<\/footer>$/);
   assert.doesNotMatch(footer, /<a\b|<nav\b/);
   for (const section of ['produk', 'tentang']) {
     assert.equal((html.match(new RegExp('href="#' + section + '"', 'g')) ?? []).length, 1);
