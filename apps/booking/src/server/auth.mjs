@@ -1,6 +1,6 @@
 import {createHash,randomBytes} from 'node:crypto';
 import argon2 from 'argon2';
-import {db,tx,tenantLock,HttpError} from './db.mjs';
+import {db,tx,tenantLock,HttpError,audit} from './db.mjs';
 export const cookieName='mumix_booking_session';
 export const digest=v=>createHash('sha256').update(v).digest('hex');
 export const token=()=>randomBytes(32).toString('base64url');
@@ -28,3 +28,23 @@ export async function session(raw,roles){
  if(!roles.includes(a.role))throw new HttpError(403,'Akses ditolak');return {...a,sessionHash:digest(raw)};
 }
 export async function logout(raw){if(typeof raw==='string'&&raw.length===43)await db().query('DELETE FROM sessions WHERE token_hash=$1',[digest(raw)]);}
+
+export async function changeAdminPassword(raw,actor,current,password){
+ const invalid=()=>new HttpError(400,'Kata sandi saat ini salah atau kata sandi baru tidak valid');
+ if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
+ if(typeof current!=='string'||current.length<1||current.length>256||typeof password!=='string'||password.length<12||password.length>256||password===current)throw invalid();
+ const account=(await db().query("SELECT password_hash FROM accounts WHERE id=$1 AND role='admin' AND active",[actor.id])).rows[0];
+ if(!account||!await argon2.verify(account.password_hash,current))throw invalid();
+ const nextHash=await hashPassword(password),fresh=token();
+ return tx(async c=>{
+  const locked=(await c.query("SELECT id FROM accounts WHERE id=$1 AND role='admin' AND tenant_id IS NULL AND active AND password_hash=$2 FOR UPDATE",[actor.id,account.password_hash])).rows[0];
+  if(!locked)throw invalid();
+  const currentSession=(await c.query("SELECT token_hash FROM sessions WHERE token_hash=$1 AND account_id=$2 AND expires_at>now() FOR UPDATE",[digest(raw),actor.id])).rows[0];
+  if(!currentSession)throw new HttpError(401,'Silakan masuk');
+  await c.query('UPDATE accounts SET password_hash=$2 WHERE id=$1',[actor.id,nextHash]);
+  await c.query('DELETE FROM sessions WHERE account_id=$1',[actor.id]);
+  await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(fresh),actor.id]);
+  await audit(c,null,actor.id,'admin_password_changed',actor.id);
+  return fresh;
+ });
+}

@@ -342,3 +342,20 @@ test("cookie sesi palsu, kedaluwarsa absolut dan idle tetap ditolak pada halaman
     await pool.end();
   }
 });
+
+test("admin mengganti kata sandi melalui menu akun",async({page})=>{
+  const admin=await syntheticAdmin(), next=randomBytes(25).toString("hex");
+  await page.goto("/login");
+  await page.getByLabel("Email",{exact:true}).fill(admin.email);
+  await page.getByLabel("Kata sandi",{exact:true}).fill(admin.password);
+  await page.getByRole("button",{name:"Masuk",exact:true}).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.getByLabel("Buka menu akun").click();
+  await page.getByRole("link",{name:"Kata sandi",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Ganti kata sandi"})).toBeVisible();
+  await page.getByLabel("Kata sandi saat ini").fill(admin.password);
+  await page.getByLabel("Kata sandi baru").fill(next);
+  await page.getByLabel("Ulangi kata sandi").fill(next);
+  await page.getByRole("button",{name:"Simpan kata sandi"}).click();
+  await expect(page).toHaveURL(/\/admin$/);
+});

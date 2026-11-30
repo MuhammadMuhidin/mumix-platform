@@ -40,6 +40,7 @@ const actions: Record<string, string> = {
   SUBSCRIPTION_REVOKE: "Langganan dicabut",
   ADMIN_BOOTSTRAP: "Akun admin disiapkan",
   ADMIN_RESET: "Kredensial admin direset",
+  ADMIN_PASSWORD_CHANGED: "Kata sandi admin diubah",
 };
 const planFields = (plan?: {
   name: string;
@@ -122,7 +123,7 @@ export default async function Admin({ searchParams }: PageProps<"/admin">) {
             {label}
           </Link>
         ))}
-      </nav>} account={<ActionForm path="/api/auth/logout" label="Keluar" logout/>}>
+      </nav>} account={<><Link href="/admin/change-password">Kata sandi</Link><ActionForm path="/api/auth/logout" label="Keluar" logout/></>}>
       <div className="page-heading">
         {tab !== "ringkasan" && <p className="eyebrow">Administrasi</p>}
         <h1>{tab === "ringkasan" ? "Administrasi" : tabs[tab]}</h1>
