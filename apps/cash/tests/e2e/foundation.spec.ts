@@ -105,6 +105,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   });
   const cp = await customer.newPage();
   await cp.goto("/login");
+  await cp.getByText("Aktivasi atau reset akun", {exact:true}).click();
   await cp.getByLabel("Kode sekali pakai").fill(code.slice(-64));
   await cp.getByLabel("Kata sandi baru", { exact: false }).fill(pass);
   await cp.getByRole("button", { name: "Tetapkan kata sandi" }).click();

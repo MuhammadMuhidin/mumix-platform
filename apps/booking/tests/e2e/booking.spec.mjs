@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-test('public landing and login validation',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:/Atur jadwal.*Terima reservasi/})).toBeVisible();await page.getByRole('link',{name:'Masuk'}).click();await expect(page.getByRole('heading',{name:'Masuk'})).toBeVisible();await page.getByLabel('Nama pengguna').fill('invalid-fixture');await page.getByLabel('Kata sandi').fill('invalid-fixture-password');await page.getByRole('button',{name:'Masuk'}).click();await expect(page.getByRole('alert')).toContainText('Nama pengguna atau kata sandi salah');});
+test('public landing and login validation',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:/Atur jadwal.*Terima reservasi/})).toBeVisible();await page.getByRole('link',{name:'Masuk'}).click();await expect(page.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();await page.getByLabel('Nama pengguna').fill('invalid-fixture');await page.getByLabel('Kata sandi').fill('invalid-fixture-password');await page.getByRole('button',{name:'Masuk'}).click();await expect(page.getByRole('alert')).toContainText('Nama pengguna atau kata sandi salah');});
 test('unknown tenant and private token do not disclose records',async({request})=>{const p=await request.get('/api/public/not-a-real-tenant');expect(p.status()).toBe(404);const t=await request.get('/api/status/'+'a'.repeat(43));expect(t.status()).toBe(404);});
 
 test('valid session persists through home, refresh and browser navigation; logout revokes it',async({page,context})=>{
@@ -88,4 +88,15 @@ for(const width of [390,1440])test('canonical store navigation '+width,async({pa
   await expect(nav.locator('svg').first()).toBeVisible();
  }
  await expect(nav.getByRole('link',{name:'Masuk',exact:true})).toBeVisible();
+});
+
+for(const width of [390,1440])test('consistent login card '+width,async({page})=>{
+ await page.setViewportSize({width,height:844});await page.goto('/login');
+ const card=page.locator('.mumix-auth-card');await expect(card).toBeVisible();
+ await expect(card.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();
+ await expect(card.locator('.mumix-auth-icon svg')).toBeVisible();
+ await expect(card.getByRole('button',{name:'Masuk',exact:true})).toBeVisible();
+ await expect(page.getByText(/Powered by/i)).not.toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ const bounds=await card.boundingBox();expect(bounds?.width??0).toBeLessThanOrEqual(431);
 });

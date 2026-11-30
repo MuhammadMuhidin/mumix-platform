@@ -388,3 +388,14 @@ for(const width of [390,1440])test('canonical store navigation '+width,async({pa
  }
  await expect(nav.getByRole('link',{name:'Masuk',exact:true})).toBeVisible();
 });
+
+for(const width of [390,1440])test('consistent login card '+width,async({page})=>{
+ await page.setViewportSize({width,height:844});await page.goto('/login');
+ const card=page.locator('.mumix-auth-card');await expect(card).toBeVisible();
+ await expect(card.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();
+ await expect(card.locator('.mumix-auth-icon svg')).toBeVisible();
+ await expect(card.getByRole('button',{name:'Masuk',exact:true})).toBeVisible();
+ await expect(page.getByText(/Powered by/i)).not.toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ const bounds=await card.boundingBox();expect(bounds?.width??0).toBeLessThanOrEqual(431);
+});

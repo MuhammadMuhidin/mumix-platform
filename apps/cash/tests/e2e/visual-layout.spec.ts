@@ -18,7 +18,10 @@ for (const viewport of [
       await page.getByRole("navigation", {name:"Navigasi utama"}).getByRole("link", { name: "Masuk", exact:true }).click();
       await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
       await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+      await expect(page.getByLabel("Kode sekali pakai")).not.toBeVisible();
+      await page.getByText("Aktivasi atau reset akun",{exact:true}).click();
       await expect(page.getByLabel("Kode sekali pakai")).toBeVisible();
+      await page.getByText("Aktivasi atau reset akun",{exact:true}).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath("login.png"), fullPage: true, animations: "disabled" });
     });
@@ -44,4 +47,15 @@ for(const width of [390,1440])test('canonical store navigation '+width,async({pa
   await expect(nav.locator('svg').first()).toBeVisible();
  }
  await expect(nav.getByRole('link',{name:'Masuk',exact:true})).toBeVisible();
+});
+
+for(const width of [390,1440])test('consistent login card '+width,async({page})=>{
+ await page.setViewportSize({width,height:844});await page.goto('/login');
+ const card=page.locator('.mumix-auth-card');await expect(card).toBeVisible();
+ await expect(card.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();
+ await expect(card.locator('.mumix-auth-icon svg')).toBeVisible();
+ await expect(card.getByRole('button',{name:'Masuk',exact:true})).toBeVisible();
+ await expect(page.getByText(/Powered by/i)).not.toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ const bounds=await card.boundingBox();expect(bounds?.width??0).toBeLessThanOrEqual(431);
 });
