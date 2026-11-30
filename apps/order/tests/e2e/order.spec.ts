@@ -81,6 +81,12 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await expect(ownerPage.getByRole("img",{name:"QR pemesanan meja"})).toBeVisible();
  await inspectPage(ownerPage,"table-qr");
  await ownerPage.goto("/dashboard/manage");
+ await tables.getByLabel("Nama meja",{exact:true}).fill("Meja 02");
+ await tables.getByRole("button",{name:"Tambah meja"}).click();
+ const otherTableSummary=tables.locator("summary").filter({hasText:"Meja 02"});
+ await otherTableSummary.click();
+ const otherTableToken=(await otherTableSummary.locator("..").getByRole("link",{name:"Buka tautan pemesanan"}).getAttribute("href"))?.split("/").at(-1);
+ expect(otherTableToken).toMatch(/^[0-9a-f]{64}$/);
  await inspectPage(ownerPage,"manage");
  const hours=section(ownerPage,"Jadwal mingguan");
  // Today's local weekday can differ from runner time. Configure all days.
@@ -120,7 +126,8 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  const replay=await Promise.all([post(original),post(original)]);
  for(const response of replay)expect(response.ok()).toBeTruthy();
  expect(await replay[0].json()).toEqual(await replay[1].json());
- const independent=await Promise.all(Array.from({length:4},(_,i)=>post({...original,order:{...original.order,guestName:"Meja bersama "+i,requestKey:randomUUID(),receiptToken:password()+randomBytes(8).toString("hex")}})));
+ const newOrder=(guestName:string,token=original.token)=>post({...original,token,order:{...original.order,guestName,requestKey:randomUUID(),receiptToken:randomBytes(32).toString("hex")}});
+ const independent=await Promise.all(Array.from({length:4},(_,i)=>newOrder("Meja bersama "+i)));
  for(const response of independent)expect(response.ok()).toBeTruthy();
  expect(new Set(await Promise.all(independent.map(async r=>(await r.json()).id))).size).toBe(4);
  await inspectPage(guest,"receipt-pending");
@@ -224,6 +231,7 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await otherPage.goto("/dashboard/orders");
  await expect(otherPage.getByText("Belum ada pesanan menunggu pembayaran.")).toBeVisible();
  expect((await otherPage.request.get(detail)).status()).toBe(404);
+ expect((await otherPage.request.post("/api/orders",{headers:{origin:base},data:edit})).status()).toBe(409);
  expect((await otherPage.request.get(photoPath)).status()).toBe(404);
  expect((await otherPage.request.delete(photoPath,{headers:{origin:base}})).ok()).toBe(false);
  expect((await ownerPage.request.get(photoPath)).status()).toBe(200);
@@ -254,6 +262,21 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await tableGroup.getByRole("button",{name:"Simpan meja"}).click();
  await expect.poll(async()=>(await guest.request.get(base+qr)).status()).toBe(404);
  expect((await post(original)).ok()).toBe(false);
+ const tableSummary=tableGroup.locator("summary").filter({hasText:"Meja 01"});
+ await expect(tableSummary).toBeVisible();
+ if(await tableSummary.locator("..").getAttribute("open")===null)await tableSummary.click();
+ const rotatedToken=(await tableSummary.locator("..").getByRole("link",{name:"Buka tautan pemesanan"}).getAttribute("href"))?.split("/").at(-1);
+ expect(rotatedToken).toMatch(/^[0-9a-f]{64}$/);
+ let limited;
+ for(let i=0;i<21;i++){
+  const response=await newOrder("Batas pesanan "+i,rotatedToken);
+  if(response.status()===429){limited=response;break;}
+  expect(response.status()).toBe(200);
+ }
+ expect(limited?.status()).toBe(429);
+ expect(Number(limited?.headers()["retry-after"])).toBeGreaterThan(0);
+ const independentTable=await newOrder("Pesanan meja kedua",otherTableToken);
+ expect(independentTable.status()).toBe(200);
  expect(browserErrors).toEqual([]);
  await other.close();
  await ownerContext.close();await guestContext.close();await cashierContext.close();

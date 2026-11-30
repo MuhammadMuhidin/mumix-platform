@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {checkOrigin,requestIp,sessionToken} from "@/shared/page-auth";
-import {createPublicOrder,createCashierOrder,editOrder} from "@/modules/order/service";
+import {createPublicOrder,createCashierOrder,editOrder,OrderRateLimited} from "@/modules/order/service";
 const envelope=z.discriminatedUnion("mode",[
  z.object({mode:z.literal("QR"),slug:z.string(),token:z.string(),order:z.unknown()}),
  z.object({mode:z.literal("CASHIER"),tableId:z.uuid().nullable(),order:z.unknown()}),
@@ -20,5 +20,8 @@ export async function POST(request:Request){
   if(input.mode==="CASHIER")return Response.json(await createCashierOrder(await sessionToken(),input.tableId,input.order));
   await editOrder(await sessionToken(),input.orderId,input.version,input.order);
   return Response.json({id:input.orderId});
- }catch{return Response.json({error:"Pesanan tidak dapat disimpan. Periksa menu, harga, jam operasional, atau muat ulang halaman."},{status:409});}
+ }catch(error){
+  if(error instanceof OrderRateLimited)return Response.json({error:error.message},{status:429,headers:{"Retry-After":String(error.retryAfter),"Cache-Control":"no-store"}});
+  return Response.json({error:"Pesanan tidak dapat disimpan. Periksa menu, harga, jam operasional, atau muat ulang halaman."},{status:409});
+ }
 }

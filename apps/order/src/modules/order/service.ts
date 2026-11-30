@@ -97,19 +97,25 @@ async function create(tx:Tx,t:string,tableId:string|null,source:"QR"|"CASHIER",i
  await tx.auditEvent.create({data:{tenant_id:t,actor_id:actor,order_id:o.id,action:"ORDER_CREATED",details:{source}}});
  return {id:o.id};
 }
-async function rateLimit(scope:string,ip:string){
- const key=digest("order-public:"+scope+":"+ip);
- const [row]=await db("control").$queryRaw<{hits:number}[]>`INSERT INTO rate_windows(key,expires_at,hits) VALUES(${key},clock_timestamp()+interval '1 minute',1)
- ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN rate_windows.expires_at<=clock_timestamp() THEN 1 ELSE least(rate_windows.hits+1,1000000) END,expires_at=CASE WHEN rate_windows.expires_at<=clock_timestamp() THEN excluded.expires_at ELSE rate_windows.expires_at END RETURNING hits`;
- if(!row||row.hits>20)throw Error("Terlalu banyak permintaan.");
+export class OrderRateLimited extends Error {
+ constructor(readonly retryAfter:number){super("Terlalu banyak permintaan. Coba lagi sebentar.");}
+}
+async function rateLimit(scope:"ip"|"table",identity:string){
+ const key=digest("order-public:"+scope+":"+identity);
+ const [row]=await db("control").$queryRaw<{hits:number;retry_after:number}[]>`INSERT INTO rate_windows(key,expires_at,hits) VALUES(${key},clock_timestamp()+interval '1 minute',1)
+ ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN rate_windows.expires_at<=clock_timestamp() THEN 1 ELSE least(rate_windows.hits+1,1000000) END,expires_at=CASE WHEN rate_windows.expires_at<=clock_timestamp() THEN excluded.expires_at ELSE rate_windows.expires_at END
+ RETURNING hits, greatest(1,ceil(extract(epoch FROM expires_at-clock_timestamp())))::int AS retry_after`;
+ if(!row)throw Error("Batas pesanan tidak tersedia.");
+ if(row.hits>20)throw new OrderRateLimited(row.retry_after);
  await db("control").$queryRaw`SELECT prune_order_security_state()`;
 }
 export async function createPublicOrder(slug:string,token:string,raw:unknown,ip:string){
  const input=orderInput.parse(raw);
  if(!validSlug(slug)||!tokenPattern.test(token))throw missing();
- await rateLimit("ip",ip);
- await publicTask(slug,token,false,async()=>undefined);
- await rateLimit("table:"+digest(token),"shared");
+ if(ip!=="untrusted")await rateLimit("ip",ip);
+ const [scope]=await db("tenant").$queryRaw<TableScope[]>`SELECT * FROM resolve_table(${slug},${digest(token)})`;
+ if(!scope)throw missing();
+ await rateLimit("table",scope.table_id);
  return publicTask(slug,token,true,(tx,s)=>create(tx,s.tenant_id,s.table_id,"QR",input));
 }
 export function createCashierOrder(token:string|undefined,tableId:string|null,raw:unknown){
