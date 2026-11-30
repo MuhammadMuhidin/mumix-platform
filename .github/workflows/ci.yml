@@ -464,7 +464,7 @@ jobs:
 
   order:
     needs: scope
-    if: needs.scope.outputs.order == 'true'
+    if: always() && (needs.scope.result != 'success' || needs.scope.outputs.order == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -482,12 +482,17 @@ jobs:
       - run: npm run build
       - name: PostgreSQL role and checkout invariants
         run: bash tests/integration/run.sh
+      - run: python3 infra/test-ops.py
       - name: Start isolated Order development stack
         run: make dev
       - name: Smoke check runtime DB roles and HTTP
         run: |
           curl --fail --silent --show-error http://localhost:3140/api/health/ready
           curl --fail --silent --show-error http://localhost:3140/login > /dev/null
+      - name: End-to-end checkout in Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          bash tests/e2e/run.sh
       - name: Scan Order dependencies, source and images
         run: |
           npm audit --audit-level=high

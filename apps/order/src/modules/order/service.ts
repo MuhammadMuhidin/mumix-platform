@@ -90,7 +90,7 @@ async function create(tx:Tx,t:string,tableId:string|null,source:"QR"|"CASHIER",i
  const [sequence]=await tx.$queryRaw<{number:bigint}[]>`SELECT next_order_number(${t}::uuid,${d.local.business_date}::date) AS number`;
  // Explicit INSERT columns preserve the least-privilege checkout transition grants.
  const [o]=await tx.$queryRaw<{id:string}[]>`INSERT INTO orders(tenant_id,business_date,number,table_id,table_name,source,guest_name,public_token_hash,request_key,request_fingerprint,expires_at,subtotal,service_fee,tax,total,service_bps,tax_bps,tax_base)
- VALUES(${t}::uuid,${d.local.business_date}::date,${sequence.number},${tableId}::uuid,${table?.name??"Bawa pulang"},${source}::order_source,${input.guestName||null},${digest(input.receiptToken)},${input.requestKey}::uuid,${fingerprint},clock_timestamp()+make_interval(mins=>${d.settings.expiry_minutes}),${BigInt(totals.subtotal)},${BigInt(totals.serviceFee)},${BigInt(totals.tax)},${BigInt(totals.total)},${d.policy.serviceBps},${d.policy.taxBps},${d.policy.taxBase}) RETURNING id`;
+ VALUES(${t}::uuid,${d.local.business_date}::date,${sequence.number},${tableId}::uuid,${table?.name??"Bawa pulang"},${source}::order_source,${input.guestName||null},${digest(input.receiptToken)},${input.requestKey}::uuid,${fingerprint},clock_timestamp()+make_interval(mins=>${d.settings.expiry_minutes}::int),${BigInt(totals.subtotal)},${BigInt(totals.serviceFee)},${BigInt(totals.tax)},${BigInt(totals.total)},${d.policy.serviceBps},${d.policy.taxBps},${d.policy.taxBase}) RETURNING id`;
  await tx.orderLine.createMany({data:lines.map(l=>({tenant_id:t,order_id:o.id,...l.snapshot}))});
  await tx.auditEvent.create({data:{tenant_id:t,actor_id:actor,order_id:o.id,action:"ORDER_CREATED",details:{source}}});
  return {id:o.id};

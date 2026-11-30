@@ -40,7 +40,8 @@ export function queue(token:string|undefined,search:string){
   const where=filter?{OR:[{guest_name:{contains:filter,mode:"insensitive" as const}},{table_name:{contains:filter,mode:"insensitive" as const}},...(/^\d{1,12}$/.test(filter)?[{number:BigInt(filter)}]:[])]}:{};
   const pending=await tx.order.findMany({where:{tenant_id:t,status:"PENDING",...(!a.entitled?{payment_started_at:{not:null}}:{}),...where},select:{id:true,number:true,table_name:true,guest_name:true,total:true,created_at:true,expires_at:true,lock_owner:true,payment_started_at:true},orderBy:{created_at:"asc"},take:200});
   const history=await tx.order.findMany({where:{tenant_id:t,status:{not:"PENDING"},...(a.role==="CASHIER"?{paid_by:a.account_id}:{}),...where},select:{id:true,number:true,table_name:true,guest_name:true,total:true,status:true,created_at:true,paid_at:true},orderBy:{created_at:"desc"},take:100});
-  return {pending,history,actor:a};
+  const [outlet]=await tx.$queryRaw<{timezone:string}[]>`SELECT timezone FROM outlets WHERE id=${t}::uuid`;
+  return {pending,history,actor:a,timezone:outlet.timezone};
  });
 }
 export function orderDetail(token:string|undefined,id:string){
