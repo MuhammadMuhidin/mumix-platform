@@ -9,6 +9,16 @@ ops=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ops)
 
 class BookingOps(unittest.TestCase):
+    def test_tmpfs_mounts_reject_split_yaml_options(self):
+        def model(mounts):
+            return {"services":{"frontend":{"tmpfs":mounts}}}
+        ops.validate_mounts(model(["/tmp","/app/.next/cache:uid=65532,gid=65532"]))
+        with self.assertRaises(SystemExit):
+            ops.validate_mounts(model(["/tmp","/app/.next/cache:uid=65532","gid=65532"]))
+    def test_build_preflight_rejects_invalid_mount_before_build(self):
+        with patch.object(ops,"clean"),patch.object(ops,"capture",return_value='{"services":{"frontend":{"tmpfs":["/tmp","gid=65532"]}}}'),patch.object(ops,"compose") as compose:
+            with self.assertRaises(SystemExit): ops.build()
+            compose.assert_not_called()
     def test_prefix(self):
         expected={"0001.sql":"a","0002.sql":"b"}
         for good in ({},{"0001.sql":"a"},expected):
