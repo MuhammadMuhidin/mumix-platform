@@ -790,10 +790,10 @@ h2 { font-weight: 700; letter-spacing: -.025em; }
 section, article { box-shadow: var(--shadow); }
 .page-heading { padding-block: 1.5rem .55rem; }
 .page-heading .eyebrow { margin-bottom: .35rem; }
-button, .button { border-radius: .75rem; box-shadow: 0 3px 9px #07585114; transition: background-color .2s, border-color .2s, box-shadow .2s, transform .2s; }
+button, .button { border-radius: .75rem; box-shadow: 0 3px 9px #245bc214; transition: background-color .2s, border-color .2s, box-shadow .2s, transform .2s; }
 .secondary { box-shadow: none; }
 input, select, .file-picker { border-radius: .7rem; transition: border-color .2s, box-shadow .2s; }
-input:not([type="checkbox"]):focus, select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px #07585115; }
+input:not([type="checkbox"]):focus, select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px #245bc215; }
 .file-picker { background: #fffefa; }
 button:active:not(:disabled), .button:active { transform: translateY(1px); }
 .tabs, .subnav { gap: .35rem; }
@@ -857,7 +857,7 @@ dialog { background: var(--surface); box-shadow: 0 25px 80px #12333a40; }
 .faq summary { color: var(--ink); }
 .faq details[open] { border-color: #9fb9a6; }
 @media (hover: hover) and (pointer: fine) {
-  button:hover:not(:disabled), .button:hover { box-shadow: 0 7px 17px #07585120; }
+  button:hover:not(:disabled), .button:hover { box-shadow: 0 7px 17px #245bc220; }
   .landing .feature-grid article, .landing .plan-card { transition: transform .24s, box-shadow .24s; }
   .landing .feature-grid article:hover, .landing .plan-card:hover { transform: translateY(-3px); box-shadow: 0 16px 35px #12333a18; }
 }

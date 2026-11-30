@@ -23,7 +23,7 @@ export default function StoreNav({accountHref='/login'}){
  const atPackages=path==='/'&&hash==='#paket',atHome=path==='/'&&!atPackages,atAccount=path==='/login';
  const accountLabel=accountHref==='/login'?'Masuk':'Dashboard';
  return <nav className="mumix-product-nav" aria-label="Navigasi utama">
-  <Link href="/" aria-current={atHome?'page':undefined} prefetch={false}><NavIcon name="home" active={atHome}/><span>Beranda</span></Link>
+  {path==='/'?<a href="/" aria-current={atHome?'page':undefined}><NavIcon name="home" active={atHome}/><span>Beranda</span></a>:<Link href="/" prefetch={false}><NavIcon name="home" active={false}/><span>Beranda</span></Link>}
   {path==='/'?<a href="#paket" aria-current={atPackages?'location':undefined}><NavIcon name="package" active={atPackages}/><span>Paket</span></a>:<Link href="/#paket" prefetch={false}><NavIcon name="package" active={false}/><span>Paket</span></Link>}
   <Link href={accountHref} aria-current={atAccount?'page':undefined} prefetch={false}><NavIcon name="login" active={atAccount}/><span>{accountLabel}</span></Link>
  </nav>;
