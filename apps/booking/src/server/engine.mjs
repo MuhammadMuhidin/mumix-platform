@@ -12,6 +12,8 @@ const sessionSchema=z.object({serviceId:uuid,resourceId:uuid,start:dateTime,end:
 function parse(s,v){const x=s.safeParse(v);if(!x.success)throw new HttpError(400,'Data reservasi tidak valid');return x.data;}
 function domain(fn){try{return fn();}catch(e){throw new HttpError(400,e.message);}}
 export async function expireHolds(c,id){
+ const expiredChanges=await c.query("UPDATE reschedules SET state='expired',resolved_at=now() WHERE tenant_id=$1 AND state='pending' AND hold_until<=now() RETURNING id,booking_id",[id]);
+ for(const x of expiredChanges.rows){await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND reschedule_id=$2',[id,x.id]);await audit(c,id,null,'reschedule_expired',x.booking_id);}
  const q=await c.query(`UPDATE bookings b SET status='expired',updated_at=now() WHERE tenant_id=$1 AND status IN ('held','approval_pending','correction') AND hold_until<=now()
  AND NOT EXISTS(SELECT 1 FROM ledger l WHERE l.tenant_id=b.tenant_id AND l.booking_id=b.id AND l.kind='receipt')
  AND NOT EXISTS(SELECT 1 FROM payment_proofs p WHERE p.tenant_id=b.tenant_id AND p.booking_id=b.id AND p.status IN ('pending_scan','pending')) RETURNING id`,[id]);

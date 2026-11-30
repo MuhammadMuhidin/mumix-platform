@@ -28,12 +28,14 @@ export async function privateBooking(c,raw,{lock=false}={}){
 }
 export async function status(raw){
  return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});
- const [l,p,refunds]=await Promise.all([
+ const [l,p,refunds,changes,cancellations]=await Promise.all([
  c.query('SELECT id,kind,amount,method,created_at FROM ledger WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at,id',[t.id,b.id]),
  c.query('SELECT id,amount,status,reason,created_at FROM payment_proofs WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at,id',[t.id,b.id]),
- c.query('SELECT id,amount,state,reason FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2',[t.id,b.id])
+ c.query('SELECT id,amount,state,reason FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2',[t.id,b.id]),
+ c.query('SELECT id,state,starts_at,ends_at,total,hold_until FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 ORDER BY starts_at',[t.id,b.id]),
+ c.query('SELECT id,state,reason FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,b.id])
  ]);
  const received=l.rows.filter(x=>x.kind==='receipt').reduce((n,x)=>n+Number(x.amount),0),refunded=l.rows.filter(x=>x.kind==='refund').reduce((n,x)=>n+Number(x.amount),0);
- return {id:b.id,tenantName:t.name,timezone:b.snapshot.timezone,service:b.snapshot.serviceName,customerName:b.customer_name,status:b.status,start:b.starts_at,end:b.ends_at,holdUntil:b.hold_until,participants:b.participants,total:Number(b.total),upfront:Number(b.upfront),received,refunded,method:b.snapshot.method,confirmation:b.snapshot.confirmation,settleBefore:b.snapshot.policy.settleBefore,refundRules:b.snapshot.policy.refundRules,reschedule:b.snapshot.policy.reschedule,allocations:b.snapshot.allocations.map(x=>({name:x.name})),payments:l.rows,proofs:p.rows,refunds:refunds.rows,checkinCode:b.status==='confirmed'?bookingToken(b.id,'checkin'):null};
+ return {id:b.id,tenantName:t.name,timezone:b.snapshot.timezone,service:b.snapshot.serviceName,customerName:b.customer_name,status:b.status,start:b.starts_at,end:b.ends_at,holdUntil:b.hold_until,participants:b.participants,total:Number(b.total),upfront:Number(b.upfront),received,refunded,method:b.snapshot.method,confirmation:b.snapshot.confirmation,settleBefore:b.snapshot.policy.settleBefore,refundRules:b.snapshot.policy.refundRules,reschedule:b.snapshot.policy.reschedule,allocations:b.snapshot.allocations.map(x=>({name:x.name})),payments:l.rows,proofs:p.rows,refunds:refunds.rows,changes:changes.rows,cancellations:cancellations.rows,checkinCode:b.status==='confirmed'?bookingToken(b.id,'checkin'):null};
  });
 }

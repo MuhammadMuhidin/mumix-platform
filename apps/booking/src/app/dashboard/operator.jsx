@@ -3,6 +3,7 @@ import {useEffect,useState,useCallback} from 'react';
 import BookingForm from '../components/booking-form';
 import QR from '../components/qr';
 import Scanner from './scanner';
+import Lifecycle from './lifecycle';
 const labels={held:'Menunggu pembayaran',proof_pending:'Verifikasi',approval_pending:'Persetujuan',correction:'Perbaikan',confirmed:'Terkonfirmasi',checked_in:'Hadir',completed:'Selesai',cancelled:'Dibatalkan',rejected:'Ditolak',expired:'Kedaluwarsa',no_show:'Tidak hadir'};
 const money=n=>Number(n).toLocaleString('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
 const offset={'Asia/Jakarta':'+07:00','Asia/Pontianak':'+07:00','Asia/Makassar':'+08:00','Asia/Jayapura':'+09:00'};
@@ -33,5 +34,5 @@ export default function Operator(){
  {detail.proofs.map(p=><div key={p.id}><p><a href={'/api/payments/evidence/'+p.id+'?kind=proof'} target="_blank" rel="noreferrer">Bukti pembayaran</a> {money(p.amount)} · {p.status} {p.reason}</p>{p.status==='pending'&&<form onSubmit={e=>pay(e,'verify',{proofId:p.id})}><label>Dana diterima (0 untuk tolak)<input type="number" name="amount" min="0" defaultValue={p.amount} required/></label><label>Alasan jika ditolak / berbeda<input name="reason" maxLength={500}/></label><label>Referensi unik<input name="reference" required/></label><button disabled={busy}>Verifikasi dana</button></form>}</div>)}
  {['confirmed','checked_in'].includes(detail.status)&&detail.total>detail.balance.net&&<form onSubmit={e=>pay(e,'onsite')}><h3>Pelunasan di tempat</h3><label>Nominal<input name="amount" type="number" readOnly value={detail.total-detail.balance.net}/></label><label>Metode{methods}</label><label>Referensi unik<input name="reference" required/></label><button disabled={busy}>Catat pembayaran</button></form>}
  {detail.refunds.filter(o=>o.state==='due').map(o=><form key={o.id} onSubmit={e=>refund(e,o)}><h3>Refund {money(o.amount)}</h3><label>Metode{methods}</label><label>Referensi unik<input name="reference" required/></label><label>Bukti pengembalian<input type="file" name="evidence" accept="image/jpeg,image/png,image/webp" required/></label><button disabled={busy}>Catat refund yang telah dilakukan</button></form>)}
- <button onClick={()=>setDetail(null)}>Tutup detail</button></section>}</>;
+ <Lifecycle detail={detail} catalog={catalog} act={act} busy={busy}/><button onClick={()=>setDetail(null)}>Tutup detail</button></section>}</>;
 }

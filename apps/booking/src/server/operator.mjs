@@ -27,12 +27,14 @@ export async function operatorDetail(a,id){
  parse(uuid,id);
  return tenantWrite(a,'read',['owner','staff'],async(c,t)=>{
  const b=await loadBooking(c,t,id),bal=await balances(c,t.id,id);
- const [p,l,ob]=await Promise.all([
+ const [p,l,ob,changes,cancellations]=await Promise.all([
  c.query('SELECT id,amount,status,reason,created_at FROM payment_proofs WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,id]),
  c.query('SELECT id,amount,kind,method,reference,created_at FROM ledger WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,id]),
- c.query('SELECT id,amount,state,reason FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2',[t.id,id])
+ c.query('SELECT id,amount,state,reason FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2',[t.id,id]),
+ c.query('SELECT id,state,starts_at,ends_at,total,hold_until,snapshot FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 ORDER BY starts_at',[t.id,id]),
+ c.query('SELECT id,state,reason FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,id])
  ]);
- return {id,status:b.status,customer:b.customer_name,phone:b.phone,answers:b.answers,service:b.snapshot.serviceName,timezone:b.snapshot.timezone,start:b.starts_at,end:b.ends_at,total:Number(b.total),upfront:Number(b.upfront),policy:b.snapshot.policy,holdUntil:b.hold_until,balance:bal,proofs:p.rows,ledger:l.rows,refunds:ob.rows,privateToken:bookingToken(b.id,'private')};
+ return {id,serviceId:b.service_id,participants:b.participants,changes:changes.rows,cancellations:cancellations.rows,status:b.status,customer:b.customer_name,phone:b.phone,answers:b.answers,service:b.snapshot.serviceName,timezone:b.snapshot.timezone,start:b.starts_at,end:b.ends_at,total:Number(b.total),upfront:Number(b.upfront),policy:b.snapshot.policy,holdUntil:b.hold_until,balance:bal,proofs:p.rows,ledger:l.rows,refunds:ob.rows,privateToken:bookingToken(b.id,'private')};
  });
 }
 const command=z.discriminatedUnion('action',[
@@ -53,6 +55,7 @@ export async function attendance(a,input){
  status='confirmed';await c.query("UPDATE bookings SET status='confirmed',hold_until=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2",[t.id,id]);
  }else if(x.action==='scan'||x.action==='checkin'){
  if(b.status==='checked_in'||b.status==='completed')return {id,status:b.status};
+ if((await c.query("SELECT 1 FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,id])).rowCount)throw new HttpError(409,'Selesaikan pengajuan perubahan jadwal terlebih dahulu');
  if(b.status!=='confirmed'||now<+b.starts_at-15*60000||now>=+b.ends_at)throw new HttpError(409,'Di luar waktu check-in');
  if(b.snapshot.policy.settleBefore==='checkin'&&bal.net<Number(b.total))throw new HttpError(409,'Lunasi pembayaran sebelum check-in');
  status='checked_in';await c.query("UPDATE bookings SET status='checked_in',checked_in_at=now(),attendance_actor_id=$3,updated_at=now() WHERE tenant_id=$1 AND id=$2",[t.id,id,a.id]);
