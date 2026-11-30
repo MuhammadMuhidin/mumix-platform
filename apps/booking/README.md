@@ -1,0 +1,3 @@
+# MUMIX Booking
+Sistem reservasi jasa/fasilitas. [Kontrak](docs/business-process.md) · [Arsitektur](docs/architecture.md).
+Baseline: SQL migrations, state policy, session authentication and role guard, basic sign-in and dashboard. Not feature-complete. Node 24 and a dedicated PostgreSQL database required. Configure DATABASE_URL (runtime role) and MIGRATION_DATABASE_URL (migrator role), APP_ORIGIN exact origin. Run npm ci, npm run db:migrate, npm test, npm run lint, npm run build. Bootstrap admin: supply password from protected stdin to npm run admin -- username. Never commit credentials. Runtime role grants and release verification pending; no deployment authorized.
