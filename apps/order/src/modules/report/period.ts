@@ -6,3 +6,23 @@ export function previousPeriod(from:string,to:string){
  if(!Number.isFinite(count)||count<1||count>366)throw new RangeError("Invalid date range");
  return {from:shiftDate(from,-count),to:shiftDate(from,-1)};
 }
+
+export function reportPresets(defaults:{from:string;to:string}){
+ const yesterday=shiftDate(defaults.to,-1);
+ return [
+  {id:"today",label:"Hari ini",from:defaults.to,to:defaults.to},
+  {id:"yesterday",label:"Kemarin",from:yesterday,to:yesterday},
+  {id:"last7days",label:"7 hari terakhir",from:shiftDate(defaults.to,-6),to:defaults.to},
+  {id:"thismonth",label:"Bulan ini",from:defaults.from,to:defaults.to}
+ ] as const;
+}
+// Selection is an identity, not a comparison of potentially identical date ranges.
+export function resolveReportPeriod(defaults:{from:string;to:string},raw:{period?:string;from?:string;to?:string}){
+ const presets=reportPresets(defaults);
+ const selected=presets.find(p=>p.id===raw.period);
+ if(selected)return {period:selected.id,from:selected.from,to:selected.to};
+ if(raw.period===undefined&&raw.from===undefined&&raw.to===undefined){
+  return {period:"thismonth" as const,...defaults};
+ }
+ return {period:"custom" as const,from:raw.from??defaults.from,to:raw.to??defaults.to};
+}

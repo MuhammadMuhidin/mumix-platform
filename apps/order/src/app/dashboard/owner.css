@@ -46,3 +46,8 @@
 .owner-donut::after{content:"";position:absolute;inset:22%;border-radius:50%;background:white}
 .owner-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 @media(max-width:360px){.owner-payment-mix{grid-template-columns:1fr}.owner-donut{width:100px}}
+
+/* Report presets: equal-width buttons; do not affect order tabs. */
+.owner-report-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.owner-report-presets a{min-width:0;display:flex;align-items:center;justify-content:center;min-height:44px;overflow-wrap:anywhere}
+@media(max-width:44rem){.owner-report-presets{grid-template-columns:repeat(2,minmax(0,1fr))}}
