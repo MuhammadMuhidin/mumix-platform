@@ -1,3 +1,4 @@
+import {resolveHistoryDate,HISTORY_PAGE_SIZE} from "@/modules/payment/history-date";
 import {z} from "zod";
 import {tenantTask,AccessDenied} from "@/modules/auth/guards";
 import {digest} from "@/modules/auth/secrets";
@@ -34,20 +35,21 @@ export function paymentAction(token:string|undefined,raw:unknown){
  });
 }
 async function expire(tx:Tx,t:string){await tx.$queryRaw`SELECT expire_pending(${t}::uuid)`;}
-export function queue(token:string|undefined,search:unknown,pendingPage=1,historyPage=1){
+export function queue(token:string|undefined,search:unknown,pendingPage=1,historyPage=1,historyDate?:unknown){
  return tenantTask(token,{},async(tx,a)=>{
   const t=a.tenant_id;
   await expire(tx,t);
   const filter=typeof search==="string"?search.trim().slice(0,100):"";
   const where=filter?{OR:[{guest_name:{contains:filter,mode:"insensitive" as const}},{table_name:{contains:filter,mode:"insensitive" as const}},...(/^\d{1,12}$/.test(filter)?[{number:BigInt(filter)}]:[])]}:{};
   const pendingWhere:Prisma.OrderWhereInput={tenant_id:t,status:"PENDING",...(!a.entitled?{payment_started_at:{not:null}}:{}),...where};
-  const historyWhere:Prisma.OrderWhereInput={tenant_id:t,status:{not:"PENDING"},...(a.role==="CASHIER"?{paid_by:a.account_id}:{}),...where};
-  const [pendingCount,historyCount,latest]=await Promise.all([tx.order.count({where:pendingWhere}),tx.order.count({where:historyWhere}),tx.order.findFirst({where:{tenant_id:t},orderBy:[{created_at:"desc"},{id:"desc"}],select:{created_at:true,id:true}})]);
-  const pendingWindow=pageWindow(pendingPage,pendingCount),historyWindow=pageWindow(historyPage,historyCount);
+  const [outlet]=await tx.$queryRaw<{timezone:string;today:string;yesterday:string}[]>`SELECT timezone,to_char(statement_timestamp() AT TIME ZONE timezone,'YYYY-MM-DD') AS today,to_char((statement_timestamp() AT TIME ZONE timezone)::date-1,'YYYY-MM-DD') AS yesterday FROM outlets WHERE id=${t}::uuid`;
+  const selectedDate=resolveHistoryDate(historyDate,outlet.today,outlet.yesterday);
+  const historyWhere:Prisma.OrderWhereInput={tenant_id:t,business_date:new Date(selectedDate+"T00:00:00Z"),status:{not:"PENDING"},...(a.role==="CASHIER"?{paid_by:a.account_id}:{}),...where};
+  const [pendingCount,historyCount,latest,historySummary]=await Promise.all([tx.order.count({where:pendingWhere}),tx.order.count({where:historyWhere}),tx.order.findFirst({where:{tenant_id:t},orderBy:[{created_at:"desc"},{id:"desc"}],select:{created_at:true,id:true}}),tx.order.aggregate({where:{...historyWhere,status:"PAID"},_count:true,_sum:{total:true}})]);
+  const pendingWindow=pageWindow(pendingPage,pendingCount),historyWindow=pageWindow(historyPage,historyCount,HISTORY_PAGE_SIZE);
   const pending=await tx.order.findMany({where:pendingWhere,select:{id:true,number:true,table_name:true,guest_name:true,total:true,created_at:true,expires_at:true,lock_owner:true,payment_started_at:true},orderBy:[{created_at:"asc"},{id:"asc"}],skip:pendingWindow.skip,take:pendingWindow.take});
   const history=await tx.order.findMany({where:historyWhere,select:{id:true,number:true,table_name:true,guest_name:true,total:true,status:true,created_at:true,paid_at:true},orderBy:[{created_at:"desc"},{id:"desc"}],skip:historyWindow.skip,take:historyWindow.take});
-  const [outlet]=await tx.$queryRaw<{timezone:string}[]>`SELECT timezone FROM outlets WHERE id=${t}::uuid`;
-  return {pending,history,pendingWindow,historyWindow,latest:latest?latest.created_at.toISOString()+":"+latest.id:null,actor:a,timezone:outlet.timezone};
+  return {pending,history,pendingWindow,historyWindow,historySummary,selectedDate,today:outlet.today,yesterday:outlet.yesterday,latest:latest?latest.created_at.toISOString()+":"+latest.id:null,actor:a,timezone:outlet.timezone};
  });
 }
 export function orderDetail(token:string|undefined,id:string){
