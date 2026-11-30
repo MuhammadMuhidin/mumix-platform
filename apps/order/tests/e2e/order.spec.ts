@@ -32,6 +32,14 @@ async function inspectPage(page:Page,label:string){
 function section(page:Page,title:string){return page.locator("section").filter({has:page.getByRole("heading",{name:title,exact:true})});}
 test("admin activation, owner catalog, guest order, cashier conflict and paid receipt",async({browser,page})=>{
  test.setTimeout(240000);
+ const browserErrors:string[]=[];
+ function watch(page:Page){
+  page.on("pageerror",error=>browserErrors.push(error.message));
+  page.on("console",message=>{
+   if(message.type()==="error"&&!message.text().startsWith("Failed to load resource:"))browserErrors.push(message.text());
+  });
+ }
+ watch(page);
  const admin=process.env.E2E_ADMIN_USERNAME,secret=process.env.E2E_ADMIN_PASSWORD;
  if(!admin||!secret)throw Error("Run tests/e2e/run.sh on a disposable stack.");
  const suffix=randomBytes(5).toString("hex"),slug="e2e-"+suffix,owner="owner-"+suffix,cashier="cashier-"+suffix;
@@ -53,6 +61,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await activate.getByRole("button",{name:"Buat akun dan aktifkan"}).click();
  await expect(page.getByText(slug+" · "+owner)).toBeVisible();
  const ownerContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),ownerPage=await ownerContext.newPage();
+ watch(ownerPage);
  await login(ownerPage,owner,ownerTemp);await change(ownerPage,ownerTemp,ownerPass);
  await inspectPage(ownerPage,"dashboard");
  await ownerPage.goto("/dashboard/manage");await noHorizontalOverflow(ownerPage);
@@ -84,6 +93,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await cash.getByLabel("Username",{exact:true}).fill(cashier);await cash.getByLabel("Kata sandi sementara (minimal 15 karakter)").fill(cashTemp);await cash.getByRole("button",{name:"Buat kasir"}).click();
  await expect(cash.getByText(cashier,{exact:true})).toBeVisible();
  const guestContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),guest=await guestContext.newPage();
+ watch(guest);
  const base="http://localhost:3140";
  const noQr=await guest.goto(base+"/"+slug);expect(noQr?.status()).toBe(404);
  await guest.goto(base+qr);await expect(guest.getByRole("heading",{name:"Outlet E2E"})).toBeVisible();await noHorizontalOverflow(guest);
@@ -92,6 +102,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await guest.getByRole("button",{name:"Tambah",exact:true}).click();await expect(guest.getByRole("heading",{name:"Total Rp20.000"})).toBeVisible();
  await expect(guest.getByRole("link",{name:/Lihat keranjang/})).toBeVisible();
  const secondTab=await guestContext.newPage();
+ watch(secondTab);
  await secondTab.goto(base+qr);
  await secondTab.getByRole("button",{name:"Tambah jumlah Nasi Goreng"}).click();
 await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
@@ -114,6 +125,7 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  expect(new Set(await Promise.all(independent.map(async r=>(await r.json()).id))).size).toBe(4);
  await inspectPage(guest,"receipt-pending");
  const cashierContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),cashierPage=await cashierContext.newPage();
+ watch(cashierPage);
  await login(cashierPage,cashier,cashTemp);await change(cashierPage,cashTemp,cashPass);
  await cashierPage.goto("/dashboard/orders/new");await inspectPage(cashierPage,"cashier-cart");
  await cashierPage.goto("/dashboard/orders");await inspectPage(cashierPage,"queue");
@@ -195,8 +207,8 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await plan.getByLabel("Durasi (hari)").fill("7");
  await plan.getByLabel("Harga (rupiah)").fill("15000");
  await plan.getByRole("button",{name:"Simpan paket"}).click();
- await activate.getByLabel("Nama outlet").fill(otherName);
  await activate.locator("select[name=planId]").selectOption({label:shortPlan+" · Rp15.000"});
+ await activate.getByLabel("Nama outlet").fill(otherName);
  await activate.getByLabel("Slug permanen").fill("pesisir-"+suffix);
  await activate.getByLabel("Username pemilik").fill(otherUser);
  await activate.getByLabel("Kata sandi sementara").fill(otherTemp);
@@ -205,6 +217,7 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await expect(page.getByText("pesisir-"+suffix+" · "+otherUser)).toBeVisible();
  const other=await browser.newContext({baseURL:base});
  const otherPage=await other.newPage();
+ watch(otherPage);
  await login(otherPage,otherUser,otherTemp);
  await change(otherPage,otherTemp,password());
  await expect(otherPage.getByText(/Langganan berakhir dalam 7 hari/)).toBeVisible();
@@ -241,6 +254,7 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await tableGroup.getByRole("button",{name:"Simpan meja"}).click();
  await expect.poll(async()=>(await guest.request.get(base+qr)).status()).toBe(404);
  expect((await post(original)).ok()).toBe(false);
+ expect(browserErrors).toEqual([]);
  await other.close();
  await ownerContext.close();await guestContext.close();await cashierContext.close();
 });
