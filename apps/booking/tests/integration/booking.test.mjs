@@ -24,4 +24,17 @@ test('concurrent exclusive booking is serialized and replay is idempotent',async
 });
 test('shared capacity counts holds/confirmed bookings across connections',async()=>{const f=await fixture('shared'),x=await request(f),y=await request(f);const res=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(res.filter(v=>v.status==='fulfilled').length,1);});
 test('foreign service from another tenant and stale prices are rejected',async()=>{const f=await fixture(),g=await fixture();await assert.rejects(()=>availability(f.slug,{...f.range,serviceId:g.s}));const x=await request(f);await q('UPDATE services SET price=20000 WHERE tenant_id=$1 AND id=$2',[f.t,f.s]);await assert.rejects(()=>createBooking(f.slug,x),e=>e.status===409);});
+test('migration history exists and runtime cannot mutate it',async()=>{
+ const result=await q(`SELECT count(*)::int AS applied,
+ has_table_privilege(current_user,'public.schema_migrations','SELECT') AS can_read,
+ has_table_privilege(current_user,'public.schema_migrations','INSERT') AS can_insert,
+ has_table_privilege(current_user,'public.schema_migrations','UPDATE') AS can_update,
+ has_table_privilege(current_user,'public.schema_migrations','DELETE') AS can_delete,
+ has_table_privilege(current_user,'public.schema_migrations','TRUNCATE') AS can_truncate,
+ has_table_privilege(current_user,'public.schema_migrations','TRIGGER') AS can_trigger,
+ has_table_privilege(current_user,'public.schema_migrations','REFERENCES') AS can_reference
+ FROM public.schema_migrations`);
+ const row=result.rows[0];assert.ok(row.applied>=9);assert.equal(row.can_read,true);
+ for(const key of ['can_insert','can_update','can_delete','can_truncate','can_trigger','can_reference'])assert.equal(row[key],false,key);
+});
 test.after(async()=>{await dbAdmin.end();await db().end();});

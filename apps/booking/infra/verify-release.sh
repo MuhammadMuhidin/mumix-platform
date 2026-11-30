@@ -49,6 +49,8 @@ owned=1
 dc up -d --no-build --wait postgres minio scanner
 dc --profile provision run --rm -T --no-deps storage-init
 dc --profile provision run --rm -T --no-deps migrate
+# Running again must preserve the migration history and succeed.
+dc --profile provision run --rm -T --no-deps migrate
 runtime_password=$(sed -n 's/^RUNTIME_PASSWORD=//p' "$envfile")
 dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@booking-postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs
 dc up -d --no-build --wait --wait-timeout 240 frontend
