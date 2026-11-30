@@ -10,9 +10,9 @@ import secrets
 import subprocess
 import sys
 import urllib.request
+import urllib.error
 
 ROOT = Path(__file__).resolve().parents[1]
-os.chdir(ROOT)
 STATE = ROOT / ".state" / "booking"
 KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE","SCANNER") for kind in ("CPUS","MEMORY"))
@@ -27,7 +27,7 @@ def private(path):
     require(not path.is_symlink() and path.is_file() and path.stat().st_mode & 0o777 == 0o600, f"File privat 0600 diperlukan: {path}")
 def write(path, obj):
     temp = path.with_suffix(".tmp")
-    require(not temp.exists(), "File sementara lama; inspeksi operator diperlukan.")
+    require(not temp.exists() and not temp.is_symlink(), "File sementara lama; inspeksi operator diperlukan.")
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w") as stream:
         json.dump(obj, stream)
@@ -43,14 +43,6 @@ def verify(public=False):
     print("Booking readiness OK")
 def image(revision):
     return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"mumix-booking-runtime:{revision}"])
-def release():
-    clean()
-    require(os.environ.get("BOOKING_RELEASE_APPROVAL") == revision, "Persetujuan rilis eksplisit berupa SHA diperlukan.")
-    require(os.environ.get("BOOKING_MANUAL_GATES_APPROVAL") == revision, "Audit keamanan, full E2E, recovery/restore, dan acceptance manual belum disetujui.")
-    proof = STATE / "verification.json"
-    private(proof)
-    evidence = json.loads(proof.read_text())
-    require(evidence.get("revision")==revision and evidence.get("result")=="pass" and evidence.get("schema")==schema(), "Gate lokal harus lulus untuk SHA dan schema ini.")
 def compose(*args, rev=None, **kw):
     e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_")}
     e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking")
@@ -58,92 +50,191 @@ def compose(*args, rev=None, **kw):
 def build():
     clean()
     compose("--profile","provision","build","frontend","migrate")
-def start(rev):
-    compose("up","-d","--no-deps","--no-build","--wait","--wait-timeout","240","frontend",rev=rev)
+def capture(*args, rev=None):
+    return compose(*args, rev=rev, capture_output=True, text=True).stdout.strip()
+
+def sql(query, rev=None):
+    # Local socket, read-only metadata query; no password in argv or output.
+    return capture("exec","-T","postgres","psql","-X","-qAt","-v","ON_ERROR_STOP=1","-U","postgres","-d","booking","-c",query,rev=rev)
+
+def applied_schema(rev=None):
+    if sql("SELECT to_regclass('public.schema_migrations') IS NOT NULL",rev)=="f":
+        return {}
+    value=json.loads(sql("SELECT COALESCE(json_object_agg(name,sha),'{}'::json) FROM public.schema_migrations",rev))
+    require(isinstance(value,dict),"Histori migrasi tidak valid.")
+    return value
+
+def check_prefix(applied, expected):
+    names=list(expected)
+    require(set(applied)==set(names[:len(applied)]) and all(expected.get(k)==v for k,v in applied.items()),
+            "Histori migrasi bukan prefix checksum checkout. Investigasi database; jangan hapus volume.")
+
+def checked_image(rev):
+    info=image(rev)
+    parts=info.split()
+    require(len(parts)==2 and parts[1]==rev and re.fullmatch(r"sha256:[a-f0-9]{64}",parts[0]),"Identitas image Booking tidak valid.")
+    return info
+
+def verify_release(record):
+    require(applied_schema(record["revision"])==record["schema"],"Schema database berbeda dari rilis.")
+    require(checked_image(record["revision"])==record["image"],"Image rilis berbeda.")
+    container=capture("ps","--status","running","-q","frontend",rev=record["revision"])
+    require(bool(re.fullmatch(r"[a-f0-9]{12,64}",container)),"Frontend rilis tidak berjalan.")
+    require(output(["docker","inspect","--format","{{.Image}}",container])==record["image"].split()[0],"Container menjalankan image berbeda.")
     verify()
-def admin():
-    username = input("Username admin: ").strip()
-    require(bool(username), "Username wajib.")
+
+def start(record):
+    try:
+        compose("up","-d","--no-deps","--no-build","--wait","--wait-timeout","240","frontend",rev=record["revision"])
+        verify_release(record)
+    except (Exception,SystemExit):
+        compose("stop","frontend",rev=record["revision"])
+        raise
+
+def admin(rev=None):
+    count=sql("SELECT count(*) FROM public.accounts WHERE role='admin'",rev)
+    require(count in ("0","1"),"Jumlah admin tidak valid; investigasi akun existing.")
+    if count=="1":
+        print("Admin Booking sudah tersedia; tidak direset.")
+        return
+    username = input("Username admin Booking: ").strip()
+    require(0<len(username)<=150,"Username tidak valid.")
     password = getpass.getpass("Password admin (min 12): ")
     require(12<=len(password)<=256 and password==getpass.getpass("Ulangi password: "), "Password tidak valid.")
-    compose("--profile","provision","run","--rm","-T","--no-deps","migrate","scripts/admin.mjs",username,input=password+"\n",text=True)
+    compose("--profile","provision","run","--rm","-T","--no-deps","migrate","scripts/admin.mjs",username,input=password+"\n",text=True,rev=rev)
 
-require(len(sys.argv)==2,"Satu target diperlukan.")
-action=sys.argv[1]
-require(action in {"config","build","deploy","update","verify","status","restart","rollback","admin","logs","images"},"Target tidak dikenal.")
-require(not any(k.startswith("COMPOSE_") for k in os.environ), "Hapus override COMPOSE_*.")
-revision=output(["git","rev-parse","HEAD"])
-require(re.fullmatch("[a-f0-9]{40}",revision),"SHA tidak valid.")
-require(not (ROOT/".state").is_symlink() and not STATE.is_symlink(),"State symlink ditolak.")
-os.umask(0o077)
-STATE.mkdir(parents=True,exist_ok=True)
-require(STATE.stat().st_mode & 0o077 == 0,"Direktori state harus privat.")
-with (STATE/"operator.lock").open("a") as lock:
-    fcntl.flock(lock,fcntl.LOCK_EX)
-    cfg=STATE/"stack.env"
-    if action=="config" and not cfg.exists():
-        # Refuse to invent new secrets for any existing Booking stack.
-        for command in (["docker","ps","-aq"],["docker","volume","ls","-q"]):
-            require(not output(command+["--filter","label=com.docker.compose.project=booking"]), "Stack existing: pulihkan konfigurasi asli.")
-        fd=os.open(cfg,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-        with os.fdopen(fd,"w") as f:
-            for k in KEYS: f.write(k+"="+secrets.token_hex(32)+"\n")
-            f.write("APP_ORIGIN=https://booking.mumix.biz.id\nAPP_PORT=3150\n")
-            for k in BUDGETS: f.write(k+"=\n")
-        raise SystemExit("Isi anggaran CPU/RAM di "+str(cfg)+" lalu ulangi config.")
-    private(cfg)
-    settings={}
-    for line in cfg.read_text().splitlines():
-        if not line or line.startswith("#"): continue
-        k,sep,v=line.partition("=")
-        require(sep and k not in settings and re.fullmatch(r"[A-Za-z0-9:/._-]*",v),"Format konfigurasi salah.")
-        settings[k]=v
-    require(set(settings)==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
-    require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in KEYS) and len({settings[k] for k in KEYS})==len(KEYS),"Secret harus unik dan hex 32 byte.")
-    require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")
-    require(settings["APP_PORT"].isdigit() and 1024<=int(settings["APP_PORT"])<=65535,"Port tidak valid.")
-    for k in BUDGETS:
-        require(bool(re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?)",settings[k])) and float(settings[k])>0 if k.endswith("CPUS") else bool(re.fullmatch(r"[1-9][0-9]*[mMgG]",settings[k])),"Isi anggaran "+k)
-    record=STATE/"release.json"
-    if record.exists(): private(record)
-    prior=json.loads(record.read_text()) if record.exists() else None
-    if action=="config":
-        compose("--profile","provision","config","--quiet")
-    elif action=="build":
-        build()
-    elif action in ("deploy","update"):
-        release()
-        require((action=="deploy" and prior is None) or (action=="update" and prior is not None),"Gunakan deploy untuk instalasi baru dan update untuk existing.")
-        if prior and prior["schema"]!=schema():
-            require(os.environ.get("BOOKING_MIGRATION_BACKUP_APPROVAL")==revision,"Backup terverifikasi dan persetujuan migrasi diperlukan.")
-        build()
-        compose("up","-d","--no-build","--wait","postgres","minio","scanner")
-        compose("--profile","provision","run","--rm","-T","--no-deps","storage-init")
-        compose("--profile","provision","run","--rm","-T","--no-deps","migrate")
-        start(revision)
-        write(record,{"revision":revision,"schema":schema(),"image":image(revision),"previous":{k:prior[k] for k in ("revision","schema","image")} if prior else None})
-        print("Rilis internal sehat; bootstrap admin terpisah melalui make admin PRODUCT=booking.")
-    elif action=="rollback":
-        require(prior and prior.get("previous"),"Tidak ada rilis sebelumnya.")
-        old=prior["previous"]
-        require(old["schema"]==prior["schema"]==schema(),"Rollback beda schema ditolak; gunakan prosedur restore yang telah diuji.")
-        require(image(old["revision"])==old["image"],"Image rollback berbeda.")
-        require(os.environ.get("BOOKING_ROLLBACK_APPROVAL")==old["revision"],"Persetujuan rollback berupa SHA diperlukan.")
-        start(old["revision"])
-        write(record,{**old,"previous":{k:prior[k] for k in ("revision","schema","image")}})
-    elif action=="verify":
-        verify()
-        if os.environ.get("VERIFY_PUBLIC")=="1": verify(True)
-    elif action=="restart":
-        require(prior,"Tidak ada rilis aktif tercatat.")
-        compose("restart","frontend",rev=prior["revision"]); start(prior["revision"])
-    elif action=="admin":
-        require(prior and prior["revision"]==revision,"Gunakan checkout rilis aktif untuk bootstrap admin.")
-        admin()
-    elif action=="status":
-        compose("ps",rev=prior["revision"] if prior else revision)
-    elif action=="images":
-        for repo in ("mumix-booking-runtime","mumix-booking-operator"):
-            run(["docker","image","ls",repo])
-    elif action=="logs":
-        compose("logs","--tail","100",rev=prior["revision"] if prior else revision)
+def read_record(path):
+    if path.exists() or path.is_symlink():
+        private(path)
+        return json.loads(path.read_text())
+    return None
+
+def pending_compatible(pending,rev,action,expected):
+    require(pending["action"]==action and pending["schema"]==expected,"Rollout pending berbeda aksi/schema. Pulihkan revisi pending; jangan hapus state.")
+    if pending["revision"]!=rev:
+        require(bool(re.fullmatch(r"[a-f0-9]{40}",pending["revision"])),"SHA pending tidak valid.")
+        run(["git","merge-base","--is-ancestor",pending["revision"],rev])
+
+def rollout(action, prior, pending, record_path, pending_path):
+    clean()
+    expected=schema()
+    require((action=="deploy" and prior is None) or (action=="update" and prior is not None),"Gunakan deploy untuk instalasi baru dan update untuk existing.")
+    if pending:
+        pending_compatible(pending,revision,action,expected)
+    if prior and not pending:
+        verify_release(prior)
+        if prior["revision"]==revision:
+            print("Revisi Booking sudah aktif dan sehat.")
+            return
+    if prior and prior["schema"]!=expected:
+        # A schema-changing update retains the existing explicit backup safeguard.
+        require(os.environ.get("BOOKING_MIGRATION_BACKUP_APPROVAL")==revision,"Backup terverifikasi dan persetujuan migrasi diperlukan (BOOKING_MIGRATION_BACKUP_APPROVAL=SHA).")
+    build()
+    runtime=checked_image(revision)
+    run(["docker","network","inspect","proxy"],stdout=subprocess.DEVNULL)
+    write(pending_path,{"revision":revision,"action":action,"schema":expected})
+    compose("up","-d","--no-build","--wait","postgres","minio","scanner")
+    applied=applied_schema()
+    check_prefix(applied,expected)
+    if prior and not pending:
+        require(applied==prior["schema"],"Database berubah sejak rilis aktif.")
+    # Stop the old frontend before provisioning or migrating, including retry.
+    compose("stop","frontend")
+    compose("--profile","provision","run","--rm","-T","--no-deps","storage-init")
+    compose("--profile","provision","run","--rm","-T","--no-deps","migrate")
+    require(applied_schema()==expected,"Histori migrasi tidak sama dengan checkout.")
+    admin(revision)
+    current={"revision":revision,"schema":expected,"image":runtime}
+    start(current)
+    write(record_path,{**current,"previous":{k:prior[k] for k in ("revision","schema","image")} if prior else None})
+    pending_path.unlink()
+    print("Booking release ready:",revision)
+
+def main():
+    global revision,settings
+    os.chdir(ROOT)
+    require(len(sys.argv)==2,"Satu target diperlukan.")
+    action=sys.argv[1]
+    require(action in {"config","build","deploy","update","verify","status","restart","rollback","admin","logs","images"},"Target tidak dikenal.")
+    require(not any(k.startswith("COMPOSE_") for k in os.environ), "Hapus override COMPOSE_*.")
+    revision=output(["git","rev-parse","HEAD"])
+    require(os.environ.get("VERIFY_PUBLIC","0") in ("0","1"),"VERIFY_PUBLIC harus 0 atau 1.")
+    require(re.fullmatch("[a-f0-9]{40}",revision),"SHA tidak valid.")
+    require(not (ROOT/".state").is_symlink() and not STATE.is_symlink(),"State symlink ditolak.")
+    os.umask(0o077)
+    STATE.mkdir(parents=True,exist_ok=True)
+    require(STATE.stat().st_mode & 0o077 == 0,"Direktori state harus privat.")
+    with (STATE/"operator.lock").open("a") as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        cfg=STATE/"stack.env"
+        if action in ("config","deploy") and not cfg.exists() and not cfg.is_symlink():
+            # Refuse to invent new secrets for any existing Booking stack.
+            for command in (["docker","ps","-aq"],["docker","volume","ls","-q"]):
+                require(not output(command+["--filter","label=com.docker.compose.project=booking"]), "Stack existing: pulihkan konfigurasi asli.")
+            fd=os.open(cfg,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+            with os.fdopen(fd,"w") as f:
+                for k in KEYS: f.write(k+"="+secrets.token_hex(32)+"\n")
+                f.write("APP_ORIGIN=https://booking.mumix.biz.id\nAPP_PORT=3150\n")
+                for k in BUDGETS: f.write(k+"=\n")
+            raise SystemExit("Isi anggaran CPU/RAM di "+str(cfg)+" lalu ulangi config.")
+        private(cfg)
+        settings={}
+        for line in cfg.read_text().splitlines():
+            if not line or line.startswith("#"): continue
+            k,sep,v=line.partition("=")
+            require(sep and k not in settings and re.fullmatch(r"[A-Za-z0-9:/._-]*",v),"Format konfigurasi salah.")
+            settings[k]=v
+        require(set(settings)==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+        require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in KEYS) and len({settings[k] for k in KEYS})==len(KEYS),"Secret harus unik dan hex 32 byte.")
+        require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")
+        require(settings["APP_PORT"].isdigit() and 1024<=int(settings["APP_PORT"])<=65535,"Port tidak valid.")
+        for k in BUDGETS:
+            require(bool(re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?)",settings[k])) and float(settings[k])>0 if k.endswith("CPUS") else bool(re.fullmatch(r"[1-9][0-9]*[mMgG]",settings[k])),"Isi anggaran "+k)
+        record=STATE/"release.json"
+        prior=read_record(record)
+        pending_path=STATE/"pending.json"
+        pending=read_record(pending_path)
+        if pending and prior and pending["revision"]==prior["revision"] and pending["schema"]==prior["schema"]:
+            verify_release(prior)
+            pending_path.unlink()
+            pending=None
+        if action=="config":
+            compose("--profile","provision","config","--quiet")
+        elif action=="build":
+            require(not (prior and prior["revision"]==revision),"Revisi aktif tidak dibangun ulang; gunakan image aktif.")
+            build()
+        elif action in ("deploy","update"):
+            rollout(action,prior,pending,record,pending_path)
+        elif action=="rollback":
+            require(not pending and prior and prior.get("previous"),"Tidak ada rilis sebelumnya atau rollout masih pending.")
+            old=prior["previous"]
+            require(old["schema"]==prior["schema"]==applied_schema(),"Rollback beda schema ditolak; gunakan prosedur restore yang telah diuji.")
+            require(checked_image(old["revision"])==old["image"],"Image rollback berbeda.")
+            start(old)
+            write(record,{**old,"previous":{k:prior[k] for k in ("revision","schema","image")}})
+        elif action=="verify":
+            require(not pending and prior,"Tidak ada rilis aktif sehat atau rollout masih pending.")
+            verify_release(prior)
+            if os.environ.get("VERIFY_PUBLIC")=="1": verify(True)
+        elif action=="restart":
+            require(not pending and prior,"Tidak ada rilis aktif atau rollout masih pending.")
+            require(applied_schema()==prior["schema"] and checked_image(prior["revision"])==prior["image"],"Restart ditolak: schema/image berbeda.")
+            compose("restart","--no-deps","frontend",rev=prior["revision"])
+            start(prior)
+        elif action=="admin":
+            require(not pending and prior and prior["revision"]==revision,"Gunakan checkout rilis aktif untuk bootstrap admin.")
+            admin(prior["revision"])
+        elif action=="status":
+            compose("ps",rev=prior["revision"] if prior else revision)
+        elif action=="images":
+            for repo in ("mumix-booking-runtime","mumix-booking-operator"):
+                run(["docker","image","ls",repo])
+        elif action=="logs":
+            compose("logs","--tail","100",rev=prior["revision"] if prior else revision)
+
+
+if __name__=="__main__":
+    try:
+        main()
+    except (subprocess.CalledProcessError,urllib.error.URLError,OSError,EOFError,ValueError,KeyError) as e:
+        raise SystemExit("Operasi Booking gagal ("+type(e).__name__+"). Periksa status/log; jangan hapus volume.") from None

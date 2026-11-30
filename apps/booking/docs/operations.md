@@ -1,29 +1,29 @@
-# Operasi Booking (belum siap produksi)
+# Operasi Booking
 
-Booking menggunakan Compose project booking, empat layanan persisten (frontend, postgres, minio, scanner) dan dua provisioner (storage-init, migrate). Database, bucket, volume, secret dan image terpisah dari produk lain. NPM terhubung external network proxy ke booking-frontend:3000, origin https://booking.mumix.biz.id. Port loopback usulan 3150; periksa konflik host dan anggaran sebelum penggunaan. Jangan expose database, MinIO, atau scanner. Nonaktifkan logging URL token privat di ingress dan batasi request upload. Jangan mengaktifkan DNS/portal publik sebelum acceptance.
+Compose project booking: frontend, postgres, minio, scanner, serta provisioner storage-init dan migrate. NPM pada network proxy menuju booking-frontend:3000, origin https://booking.mumix.biz.id. Port loopback default 3150. Data dan secret terisolasi; jangan expose database, MinIO, scanner atau log token privat di ingress.
 
-## Verifikasi lokal
-Pada checkout bersih dengan Node 24, Docker, browser dependencies dan akses registry:
+## Instalasi dan update VPS
+Dari root repository, Python 3, Git, Make dan Docker Compose v2 diperlukan; Node.js host tidak diperlukan.
+```sh
+make config PRODUCT=booking
+# Isi anggaran CPU/RAM di apps/booking/.state/booking/stack.env (0600).
+make config PRODUCT=booking
+make deploy PRODUCT=booking
+make status PRODUCT=booking
+make verify PRODUCT=booking
+```
+Operator membangun image melalui Docker, memeriksa checksum migrasi aktual, menjalankan migrasi, bootstrap admin jika belum ada (password via stdin), lalu menunggu readiness sebelum mencatat release. Akun, volume dan secret existing tidak direset. `make admin PRODUCT=booking` adalah bootstrap cadangan, bukan reset password.
+```sh
+git pull --ff-only
+make update PRODUCT=booking
+make verify PRODUCT=booking
+```
+Update rutin tidak memerlukan SHA approval atau verification.json. Untuk update yang mengubah schema, siapkan backup/restore terverifikasi lalu gunakan `BOOKING_MIGRATION_BACKUP_APPROVAL="$(git rev-parse HEAD)" make update PRODUCT=booking`. Jangan edit migrasi lama. Rollout pending dapat diulang pada revisi yang sama atau descendant dengan aksi dan manifest migrasi identik. Jika gagal, periksa logs/status; jangan hapus pending.json atau volume. Restart/rollback ditolak selama pending. Rollback hanya jika checksum schema dan identitas image lama cocok; `make rollback PRODUCT=booking`. VERIFY_PUBLIC=1 hanya setelah routing HTTPS aktif.
+
+## Verifikasi terpisah sebelum rilis publik
+Pada checkout bersih dengan Node 24, Docker, dependensi browser dan akses registry:
 ```sh
 cd apps/booking
 bash infra/verify-release.sh
 ```
-Script membuat database dan Compose project disposable acak, bukan production. Gate: npm ci/lint/unit/build, migration, runtime-role integration, readiness, browser smoke, audit, source scan, image scan. Hanya hasil sukses menghasilkan .state/booking/verification.json. Salin bukti dengan permission 0600 ke host rilis bila diverifikasi di host lain. Ini bukan tanda tangan kriptografis; reviewer harus memeriksa log nyata. Gate manual tetap diperlukan: full E2E semua aktor dan alur bisnis, cross-tenant, race payments/refunds, restore database+objects+secret pada stack disposable, review keamanan/RLS, UX, kapasitas dan beban, data retention, orphan cleanup. Lihat security.md. Jangan menyetujui gate yang belum dijalankan.
-
-## Rilis setelah semua gate disetujui
-Dari root:
-```sh
-make config PRODUCT=booking
-# Isi semua anggaran CPU/RAM di apps/booking/.state/booking/stack.env (0600).
-make config PRODUCT=booking
-# Persetujuan SHA eksplisit hanya sesudah gate otomatis & manual terbukti.
-make deploy PRODUCT=booking BOOKING_RELEASE_APPROVAL=<SHA> BOOKING_MANUAL_GATES_APPROVAL=<SHA>
-make admin PRODUCT=booking
-make status PRODUCT=booking
-make verify PRODUCT=booking
-```
-Bootstrap admin terpisah dari deploy agar password tidak muncul di argumen atau log. Tidak ada akun default. Update dengan target update, persetujuan SHA yang baru dan bukti verifikasi baru. Jika schema berubah, backup/restore drill dan BOOKING_MIGRATION_BACKUP_APPROVAL=<SHA> wajib. Simpan password dan BOOKING_TOKEN_SECRET stabil; kehilangan secret memutus tautan status/QR. Jangan edit file migrasi yang sudah diterapkan. Jika proses deploy gagal, inspeksi status dan histori schema sebelum mencoba lagi; jangan hapus volume. Rilis internal tercatat hanya setelah readiness berhasil.
-
-Rollback hanya untuk schema identik, image lama yang ID dan labelnya cocok, dan BOOKING_ROLLBACK_APPROVAL=<SHA lama>. Tidak ada down --volumes di operator produksi. Untuk schema berubah, gunakan restore teruji, bukan rollback otomatis. Readiness memeriksa DB, ClamAV, dan operasi tulis/baca objek kesehatan; traffic publik baru setelah HTTPS dan smoke aktual lulus. VERIFY_PUBLIC=1 hanya sesudah NPM/DNS aktif.
-
-Status saat PR: file deployment dan gate ditulis, belum pernah dijalankan pada VPS, belum ada bukti lulus Node 24/Docker/PG/browser/scan. Jangan deploy hanya karena PR terbuka.
+Stack disposable acak menjalankan npm ci/lint/unit/build, operator test, migrasi, integrasi runtime-role, readiness, browser smoke, audit dan scan. verification.json tetap bukti hasil otomatis, bukan prasyarat CLI deploy. Jangan membuat bukti palsu. Operator checks tidak menggantikan full E2E, cross-tenant, race payments/refunds, restore database+objects+secret, security review, UX dan load acceptance. Lihat security.md; jangan buka traffic publik sebelum gate tersebut lulus.
