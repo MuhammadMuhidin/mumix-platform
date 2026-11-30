@@ -1,4 +1,5 @@
 "use server";
+import {randomUUID} from "node:crypto";
 import {redirect} from "next/navigation";
 import {checkOrigin,sessionToken} from "@/shared/page-auth";
 import {manage} from "@/modules/catalog/service";
@@ -18,5 +19,18 @@ export async function manageAction(form:FormData){
  }catch{result="error";}
  const kind=String(form.get("kind")??"");
  const panels:Record<string,string>={pause:"penerimaan",category:"kategori",menu:"menu",option:"menu",availability:"menu",table:"meja",method:"metode",cashier:"kasir",settings:"identitas",hours:"jadwal"};
- redirect("/dashboard/manage?bagian="+(Object.hasOwn(panels,kind)?panels[kind]:"penerimaan")+"&"+result+"=1");
+ const edit=String(form.get("returnMenu")??"");
+ const keep=kind!=="menu"||result==="error"||form.get("archive")!=="on";
+ redirect("/dashboard/manage?bagian="+(Object.hasOwn(panels,kind)?panels[kind]:"penerimaan")+(keep&&/^[a-f0-9-]{36}$/i.test(edit)?"&edit="+edit:"")+"&"+result+"=1&notice="+randomUUID());
+}
+
+export async function quickOperationalAction(raw:{kind:"pause"|"availability";id?:string;entity?:"menu"|"option";value:boolean}){
+ try{
+  await checkOrigin();
+  if(typeof raw.value!=="boolean")return {ok:false};
+  if(raw.kind==="pause")await manage(await sessionToken(),{kind:"pause",paused:raw.value});
+  else if(raw.kind==="availability")await manage(await sessionToken(),{kind:"availability",id:raw.id,entity:raw.entity,available:raw.value});
+  else return {ok:false};
+  return {ok:true};
+ }catch{return {ok:false};}
 }
