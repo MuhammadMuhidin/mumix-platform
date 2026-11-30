@@ -1,8 +1,13 @@
-import {test,expect,type Page} from "@playwright/test";
+import {test,expect,type APIResponse,type Page} from "@playwright/test";
 import {randomBytes,randomUUID} from "node:crypto";
 import sharp from "sharp";
 import {performance} from "node:perf_hooks";
 const password=()=>randomBytes(24).toString("hex");
+function successfulAction(response:APIResponse){
+ const headers=response.headers();
+ const redirect=headers["x-action-redirect"]??headers.location??"";
+ return response.status()<400&&redirect.includes("?success=1");
+}
 async function login(page:Page,user:string,pass:string){
  await page.goto("/login");
  await page.getByLabel("Username",{exact:true}).fill(user);
@@ -177,11 +182,11 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
   if(route.request().method()!=="POST")return route.continue();
   // The first HTTP response is withheld after PostgreSQL commits.
   const first=await route.fetch({maxRedirects:0});
-  expect(first.status()).toBeLessThan(400);
+  expect(successfulAction(first)).toBe(true);
   const receipt=await guest.request.get(guest.url());
   committedBeforeReplay=receipt.ok()&&(await receipt.text()).includes(">Lunas<");
   const replay=await route.fetch({maxRedirects:0});
-  expect(replay.status()).toBeLessThan(400);
+  expect(successfulAction(replay)).toBe(true);
   await route.fulfill({response:replay});
  });
  await cashierPage.getByRole("button",{name:"Konfirmasi lunas"}).click();
@@ -278,7 +283,7 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await page.route(renewalRoute,async route=>{
   if(route.request().method()!=="POST")return route.continue();
   const results=await Promise.all([route.fetch({maxRedirects:0}),route.fetch({maxRedirects:0})]);
-  successfulRenewalResponses=results.filter(response=>response.status()<400).length;
+  successfulRenewalResponses=results.filter(successfulAction).length;
   await route.fulfill({response:results[0]});
  });
  await otherRow.getByRole("button",{name:"Perpanjang"}).click();
