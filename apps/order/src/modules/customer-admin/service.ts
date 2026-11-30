@@ -5,6 +5,7 @@ import {hashPassword} from "@/modules/auth/secrets";
 import {validSlug} from "@/modules/tenant/slug";
 import {extendSubscription} from "@/modules/subscription/period";
 import type {Tx} from "@/shared/db";
+import {pageWindow} from "@/shared/pagination";
 const requiredNumber=z.string().trim().min(1).pipe(z.coerce.number().int());
 const planSchema=z.object({name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:requiredNumber.pipe(z.number().min(1).max(3660)),price:requiredNumber.pipe(z.number().min(0).max(1_000_000_000_000))});
 const customerSchema=z.object({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:usernameSchema,password:passwordSchema,planId:z.uuid()});
@@ -57,14 +58,18 @@ export function renew(token:string|undefined,raw:unknown){
   await event(tx,a.account_id,"SUBSCRIPTION_RENEWED",outlet.id);
  });
 }
-export function adminOverview(token:string|undefined){
+export function adminOverview(token:string|undefined,q="",customerPage=1,historyPage=1){
  return adminTask(token,async tx=>{
+  const search=q.trim().slice(0,100);
+  const where=search?{OR:[{name:{contains:search,mode:"insensitive" as const}},{slug:{contains:search,mode:"insensitive" as const}},{accounts:{some:{role:"OWNER" as const,username:{contains:search,mode:"insensitive" as const}}}}]}:{};
+  const [customerCount,historyCount]=await Promise.all([tx.outlet.count({where}),tx.subscription.count({where:{tenant:where}})]);
+  const customerWindow=pageWindow(customerPage,customerCount),historyWindow=pageWindow(historyPage,historyCount);
   const [plans,outlets,history]=await Promise.all([
-   tx.plan.findMany({orderBy:{name:"asc"},take:100}),
-   tx.outlet.findMany({select:{id:true,name:true,slug:true,enabled:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{username:true}}},orderBy:{created_at:"desc"},take:100}),
-   tx.subscription.findMany({select:{id:true,plan_name:true,price:true,starts_at:true,ends_at:true,tenant:{select:{name:true}}},orderBy:{created_at:"desc"},take:100}),
+   tx.plan.findMany({orderBy:[{name:"asc"},{id:"asc"}]}),
+   tx.outlet.findMany({where,select:{id:true,name:true,slug:true,enabled:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{username:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:customerWindow.skip,take:customerWindow.take}),
+   tx.subscription.findMany({where:{tenant:where},select:{id:true,plan_name:true,price:true,starts_at:true,ends_at:true,tenant:{select:{name:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:historyWindow.skip,take:historyWindow.take}),
   ]);
-  return {plans,outlets,history};
+  return {plans,outlets,history,customerWindow,historyWindow};
  });
 }
 

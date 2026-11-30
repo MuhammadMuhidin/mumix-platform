@@ -3,6 +3,7 @@ import {useRef,useState,useSyncExternalStore} from "react";
 import {useRouter} from "next/navigation";
 import Image from "next/image";
 import type {Catalog,CartLine,CatalogItem} from "@/modules/order/input";
+import {orderInput} from "@/modules/order/input";
 import {calculateTotals} from "@/modules/order/pricing";
 type Draft={lines:CartLine[];guestName:string;requestKey:string;receiptToken:string;updatedAt:number};
 type Mode={mode:"QR";slug:string;token:string}|{mode:"CASHIER";tables:{id:string;name:string}[]}|{mode:"EDIT";orderId:string;version:number;initial:CartLine[];guestName:string;snapshots:{menuId:string;variantId:string|null;additionIds:string[];unitPrice:number}[]};
@@ -11,7 +12,7 @@ function subscribe(cb:()=>void){window.addEventListener("storage",cb);window.add
 function load(key:string){try{return localStorage.getItem(key)??empty;}catch{return empty;}}
 function save(key:string,value:string){try{if(value)localStorage.setItem(key,value);else localStorage.removeItem(key);window.dispatchEvent(new Event("order-cart"));}catch{/* browser storage unavailable */}}
 function fresh(lines:CartLine[]=[],guestName=""):Draft{return {lines,guestName,requestKey:crypto.randomUUID(),receiptToken:Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,"0")).join(""),updatedAt:Date.now()};}
-function parse(raw:string):Draft|null{try{const v=JSON.parse(raw) as Draft;return Array.isArray(v.lines)&&Date.now()-v.updatedAt<86400000?v:null;}catch{return null;}}
+function parse(raw:string):Draft|null{try{const v=JSON.parse(raw) as Draft;const age=Date.now()-v.updatedAt;if(!Number.isFinite(age)||age<0||age>=86400000||!Array.isArray(v.lines))return null;const parsed=orderInput.safeParse({requestKey:v.requestKey,receiptToken:v.receiptToken,guestName:v.guestName,expectedTotal:0,lines:v.lines});return parsed.success?v:null;}catch{return null;}}
 const rupiah=(n:number)=>"Rp"+n.toLocaleString("id-ID");
 function Item({item,add,photoUrl}:{item:CatalogItem;add:(line:CartLine)=>void;photoUrl:string}){
  const [variant,setVariant]=useState("");
