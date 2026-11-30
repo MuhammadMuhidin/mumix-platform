@@ -26,3 +26,19 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1,h2,h3{line-height:1.22;letter-spac
 .order-password-field button.order-password-toggle:hover:not(:disabled){background:var(--soft);color:var(--brand);border:0}
 .order-password-field button.order-password-toggle:focus-visible{outline:2px solid var(--brand);outline-offset:-3px}
 .order-password-field .order-password-control input::-ms-reveal{display:none}
+
+/* Compact weekly schedule editor, isolated to Order. */
+.order-schedule-editor{display:grid;gap:0;min-width:0}
+.order-schedule-editor>p{margin-bottom:8px}
+.order-schedule-day{display:grid;gap:10px;padding:14px 0;border-bottom:1px solid var(--line);min-width:0}
+.order-schedule-day:last-of-type{border-bottom:0}
+.order-schedule-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.order-schedule-top select{width:min(56%,160px)}
+.order-schedule-times{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.order-schedule-times input[type=time]{font-size:16px;padding-inline:8px}
+.order-schedule-midnight{grid-column:1/-1}
+.order-schedule-status{font-size:.78rem;color:var(--muted)}
+.order-schedule-error{color:#9e2c30}
+.order-schedule-conflict{display:flex;flex-wrap:wrap;gap:8px}
+.order-schedule-toast{position:fixed;z-index:100;top:calc(76px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 28px);padding:10px 16px;border-radius:12px;background:var(--brand);color:white;box-shadow:0 6px 20px #12333a26;font-size:.85rem;pointer-events:none}
+.order-schedule-toast-error{background:#9e2c30}
