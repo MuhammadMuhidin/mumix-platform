@@ -116,6 +116,25 @@ def admin(rev=None):
     require(12<=len(password)<=256 and password==getpass.getpass("Ulangi password: "), "Password tidak valid.")
     compose("--profile","provision","run","--rm","-T","--no-deps","migrate","scripts/admin.mjs",username,input=password+"\n",text=True,rev=rev)
 
+def reset_admin_password(rev):
+    if not sys.stdin.isatty() or not sys.stderr.isatty():
+        raise SystemExit("Reset memerlukan terminal interaktif.")
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            identity = input("Username Admin: ").strip().lower()
+            password = getpass.getpass("Password baru (minimal 12 karakter): ")
+            confirm = getpass.getpass("Ulangi password: ")
+        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
+            raise SystemExit("Reset dibatalkan.") from None
+    if not identity or not 12 <= len(password) <= 256 or password != confirm:
+        raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
+    require(len(identity)<=150, "Username tidak valid.")
+    compose("--profile","provision","run","--rm","-T","--no-deps","--pull","never","migrate",
+            "scripts/admin.mjs",identity,"reset-password",input=password+"\n",text=True,rev=rev)
+
+
 def read_record(path):
     if path.exists() or path.is_symlink():
         private(path)
@@ -170,7 +189,7 @@ def main():
     os.chdir(ROOT)
     require(len(sys.argv)==2,"Satu target diperlukan.")
     action=sys.argv[1]
-    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","logs","images"},"Target tidak dikenal.")
+    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","reset-password","logs","images"},"Target tidak dikenal.")
     require(not any(k.startswith("COMPOSE_") for k in os.environ), "Hapus override COMPOSE_*.")
     revision=output(["git","rev-parse","HEAD"])
     require(os.environ.get("VERIFY_PUBLIC","0") in ("0","1"),"VERIFY_PUBLIC harus 0 atau 1.")
@@ -253,6 +272,10 @@ def main():
             require(applied_schema()==prior["schema"] and checked_image(prior["revision"])==prior["image"],"Restart ditolak: schema/image berbeda.")
             compose("restart","--no-deps","frontend",rev=prior["revision"])
             start(prior)
+        elif action=="reset-password":
+            require(not pending and prior and prior["revision"]==revision,"Update ke revisi checkout terlebih dahulu; rollout tidak boleh pending.")
+            verify_release(prior)
+            reset_admin_password(prior["revision"])
         elif action=="admin":
             require(not pending and prior and prior["revision"]==revision,"Gunakan checkout rilis aktif untuk bootstrap admin.")
             admin(prior["revision"])

@@ -5,13 +5,13 @@ import { digest, hashPassword, opaque } from "../src/modules/auth/secrets";
 async function run() {
   const [command, address] = process.argv.slice(2);
   const email = z.email().max(254).parse(address).toLowerCase();
-  if (!["bootstrap", "reset"].includes(command))
-    throw Error("Gunakan bootstrap atau reset.");
+  if (!["bootstrap", "reset", "reset-password"].includes(command))
+    throw Error("Gunakan bootstrap, reset atau reset-password.");
   const url = new URL(process.env.MIGRATION_DATABASE_URL ?? "");
   if (url.username !== "cash_migrator")
     throw Error("Gunakan koneksi operator.");
   let hash: string | null = null;
-  if (command === "bootstrap") {
+  if (command !== "reset") {
     if (process.stdin.isTTY)
       throw Error("Baca password secara tersembunyi melalui stdin.");
     const chunks: Buffer[] = [];
@@ -58,23 +58,27 @@ async function run() {
       );
       if (!found.rowCount) throw Error("Admin tidak tersedia.");
       id = found.rows[0].id;
-      code = opaque();
-      await c.query("UPDATE accounts SET password_hash=NULL WHERE id=$1", [id]);
+      await c.query("UPDATE accounts SET password_hash=$2 WHERE id=$1", [id, hash]);
       await c.query(
         "UPDATE sessions SET revoked_at=clock_timestamp() WHERE user_id=$1 AND revoked_at IS NULL",
         [id],
       );
-      await c.query(
+      if (command === "reset-password") {
+        await c.query("DELETE FROM credentials WHERE user_id=$1", [id]);
+      } else {
+        code = opaque();
+        await c.query(
         "INSERT INTO credentials(user_id,token_hash,expires_at) VALUES($1,$2,clock_timestamp()+interval '30 minutes') ON CONFLICT(user_id) DO UPDATE SET token_hash=excluded.token_hash,expires_at=excluded.expires_at",
         [id, digest(code)],
-      );
+        );
+      }
     }
     await c.query(
       "INSERT INTO platform_audit_events(actor_id,action,resource_id,request_id) VALUES($1,$2,$1,$3)",
       [id, "OPERATOR_" + command.toUpperCase(), randomUUID()],
     );
     await c.query("COMMIT");
-    console.log(code ?? "Admin dibuat.");
+    console.log(code ?? (command === "bootstrap" ? "Admin dibuat." : "Password admin berhasil direset."));
   } catch (e) {
     await c.query("ROLLBACK");
     throw e;

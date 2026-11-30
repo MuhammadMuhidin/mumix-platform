@@ -13,3 +13,7 @@ DATABASE_URL runtime, MIGRATION_DATABASE_URL migrator, APP_ORIGIN origin tepat, 
 
 ## Operasi
 [Runbook dan gate rilis](docs/operations.md). Operasi VPS menggunakan `make config PRODUCT=booking`, `make deploy PRODUCT=booking`, `make update PRODUCT=booking`. Node 24 berjalan dalam Docker; bootstrap admin saat deploy jika belum ada. Verifikasi lengkap dijalankan terpisah pada host pengujian. Tidak ada klaim kesiapan produksi tanpa bukti pengujian.
+
+### Reset password admin produksi
+
+Setelah rilis yang mendukung reset terpasang, jalankan dari root monorepo `make reset-password PRODUCT=booking` pada terminal privat. Masukkan email/username admin aktif, password baru, dan ulangi password. Password dikirim melalui stdin, bukan argumen; sesi lama dicabut. Target ini tidak membuat akun, mengaktifkan akun nonaktif, atau mereset akun pelanggan. `make admin` tetap hanya bootstrap. Jika checkout belum cocok dengan rilis, jalankan update produk terlebih dahulu.

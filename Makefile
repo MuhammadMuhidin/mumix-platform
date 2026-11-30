@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 export PRODUCT
 
-.PHONY: help config status verify build deploy update resources restart rollback admin logs images
+.PHONY: help config status verify build deploy update resources restart rollback admin reset-password logs images
 help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
@@ -19,6 +19,7 @@ help:
 		'  restart   Restart layanan aplikasi dan periksa kesehatan.' \
 		'  rollback  Kembali ke rilis sebelumnya jika image dan schema kompatibel.' \
 		'  admin     Bootstrap admin Wedding/Cash/Order/Booking; bukan reset password.' \
+		'  reset-password  Reset password admin existing; cabut sesi lama (terminal interaktif).' \
 		'  logs      Lihat 100 baris log terakhir per service.' \
 		'  images    Lihat daftar tag dan ID image lokal produk.' \
 		'' \
@@ -48,5 +49,5 @@ help:
 		'  - Landing tidak memiliki admin atau database.' \
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
-config status verify build deploy update resources restart rollback admin logs images:
+config status verify build deploy update resources restart rollback admin reset-password logs images:
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"

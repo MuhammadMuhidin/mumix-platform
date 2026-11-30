@@ -152,6 +152,26 @@ def ensure_admin(rev):
         fail("Kredensial admin tidak valid.")
     compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "migrate", "node", "scripts/admin.mjs", username, stdin=password)
 
+def reset_admin_password(rev):
+    if not sys.stdin.isatty() or not sys.stderr.isatty():
+        raise SystemExit("Reset memerlukan terminal interaktif.")
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            identity = input("Username Admin: ").strip().lower()
+            password = getpass.getpass("Password baru (minimal 15 karakter): ")
+            confirm = getpass.getpass("Ulangi password: ")
+        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
+            raise SystemExit("Reset dibatalkan.") from None
+    if not identity or not 15 <= len(password) <= 128 or password != confirm:
+        raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", identity) or password == identity:
+        fail("Kredensial admin tidak valid.")
+    compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "--pull", "never",
+            "migrate", "node", "scripts/admin.mjs", identity, "reset-password", stdin=password)
+
+
 def validate_initial_resume(action, rev, active, pending):
     """Allow explicit recovery only for a stopped, fully migrated initial deploy."""
     if active or action != "deploy" or pending.get("action") != "deploy" or not SHA.fullmatch(pending.get("revision", "")):
@@ -265,10 +285,15 @@ def main(action):
         if not active:
             fail("Tidak ada release aktif.")
         rev = active["revision"]
-        if pending and action in ("restart","rollback"):
+        if pending and action in ("restart","rollback","reset-password"):
             fail("Rollout belum selesai; ulangi revisi rollout sebelum restart/rollback.")
         if action == "verify":
             verify(rev,active)
+        elif action == "reset-password":
+            if current_revision() != rev:
+                fail("Update ke revisi checkout terlebih dahulu.")
+            verify(rev, active)
+            reset_admin_password(rev)
         elif action == "admin":
             ensure_admin(rev)
         elif action == "restart":
