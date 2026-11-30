@@ -2,10 +2,10 @@
 import Link from 'next/link';
 import {useEffect,useId,useRef,useState} from 'react';
 const brands={
- Wedding:['#9a536c','M3 5h18v14H3zM3 6l9 7 9-7'],
- Cash:['#245bc2','M3 6h18v13H3zM3 10h18M15 14h6M17 14h.01'],
- Order:['#14654c','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4'],
- Booking:['#7856b8','M4 5h16v16H4zM8 3v4M16 3v4M4 10h16m-12 5 3 3 5-5']
+ Wedding:'M3 5h18v14H3zM3 6l9 7 9-7',
+ Cash:'M3 6h18v13H3zM3 10h18M15 14h6M17 14h.01',
+ Order:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4',
+ Booking:'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16m-12 5 3 3 5-5'
 };
 /** Presentation only; callers own authorization and account actions.
  * @param {{product:keyof typeof brands,role:string,identity?:string,navigation:import('react').ReactNode,account:import('react').ReactNode,children:import('react').ReactNode}} props
@@ -15,7 +15,7 @@ export default function DashboardShell({product,role,identity,navigation,account
  const drawer=useRef(/** @type {HTMLDialogElement|null} */(null));
  const trigger=useRef(/** @type {HTMLButtonElement|null} */(null));
  const menu=useRef(/** @type {HTMLDetailsElement|null} */(null));
- const id=useId(),[accent,icon]=brands[product];
+ const id=useId(),icon=brands[product];
  useEffect(()=>{
   const media=window.matchMedia('(max-width:44rem)');
   const resize=()=>{if(!media.matches)drawer.current?.close();};
@@ -25,7 +25,7 @@ export default function DashboardShell({product,role,identity,navigation,account
   return()=>{media.removeEventListener('change',resize);document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
  },[]);
  useEffect(()=>{if(!open)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=before;};},[open]);
- return <div className="mumix-shared-dashboard" data-dashboard-product={product.toLowerCase()} style={/** @type {import('react').CSSProperties} */({'--dashboard-accent':accent})}>
+ return <div className="mumix-shared-dashboard" data-dashboard-product={product.toLowerCase()}>
   <header className="mumix-dashboard-bar"><div className="mumix-dashboard-brand-group">
    <button ref={trigger} className="mumix-dashboard-menu-trigger" type="button" aria-label="Buka menu" aria-expanded={open} aria-controls={id} onClick={()=>{if(menu.current)menu.current.open=false;drawer.current?.showModal();setOpen(true);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
    <Link href="/" className="mumix-dashboard-brand"><span className="mumix-dashboard-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon}/></svg></span><span>MUMIX <b>{product}</b></span></Link>
