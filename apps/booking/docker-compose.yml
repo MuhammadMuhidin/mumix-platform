@@ -21,6 +21,7 @@ services:
     ports: ["127.0.0.1:${APP_PORT:?}:3000"]
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
+      WHATSAPP_NUMBER: ${WHATSAPP_NUMBER:-}
       DATABASE_URL: postgresql://booking_runtime:${RUNTIME_PASSWORD:?}@booking-postgres:5432/${BOOKING_DB_NAME:?}
       BOOKING_TOKEN_SECRET: ${BOOKING_TOKEN_SECRET:?}
       S3_ENDPOINT: http://booking-minio:9000

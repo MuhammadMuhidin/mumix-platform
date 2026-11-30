@@ -7,6 +7,7 @@ Dari root repository, Python 3, Git, Make dan Docker Compose v2 diperlukan; Node
 ```sh
 make config PRODUCT=booking
 # Isi anggaran CPU/RAM di apps/booking/.state/booking/stack.env (0600).
+# Opsional: WHATSAPP_NUMBER=628... (nomor admin yang sah, tanpa +).
 make config PRODUCT=booking
 make deploy PRODUCT=booking
 make status PRODUCT=booking

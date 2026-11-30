@@ -53,10 +53,14 @@ dc --profile provision run --rm -T --no-deps migrate
 dc --profile provision run --rm -T --no-deps migrate
 runtime_password=$(sed -n 's/^RUNTIME_PASSWORD=//p' "$envfile")
 dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@booking-postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs
+# Bootstrap only the disposable test stack; password stays on stdin.
+fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
+printf '%s\n' "$fixture_password" | dc --profile provision run --rm -T --no-deps migrate scripts/admin.mjs fixture-admin
 dc up -d --no-build --wait --wait-timeout 240 frontend
 curl --fail --silent --show-error "http://127.0.0.1:$port/api/health"
 npx playwright install chromium
-BOOKING_TEST_ONLY=1 BOOKING_TEST_ORIGIN="http://127.0.0.1:$port" npm run test:e2e
+BOOKING_TEST_ONLY=1 BOOKING_TEST_ORIGIN="http://127.0.0.1:$port" BOOKING_TEST_ADMIN_PASSWORD="$fixture_password" npm run test:e2e
+unset fixture_password
 npm audit --audit-level=high
 bash ../../.github/scripts/scan-source.sh booking
 mapfile -t images < <(dc --profile provision config --images | sort -u)
