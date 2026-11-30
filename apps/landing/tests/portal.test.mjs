@@ -85,6 +85,6 @@ test('scroll navigation is loaded externally and all anchors resolve', () => {
     assert.match(html, new RegExp('<section\\b[^>]*id="' + id + '"'));
     assert.equal((html.match(new RegExp('href="#' + id + '"', 'g')) ?? []).length, 1);
   }
-  assert.match(html, /<script\b[^>]*src="\/assets\/landing-navigation\.js"/);
+  assert.match(html, /<script\b[^>]*src="\/assets\/landing-navigation\.js\?v=2"/);
   assert.ok(readFileSync(new URL('../dist/assets/landing-navigation.js', import.meta.url)).length > 0);
 });
