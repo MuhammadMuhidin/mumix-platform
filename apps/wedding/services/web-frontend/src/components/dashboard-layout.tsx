@@ -1,37 +1,24 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Navigation } from './navigation';
+import { requireSession } from '@/lib/session';
+import { logout } from '@/lib/auth-actions';
 import { ScrollReveal } from './scroll-reveal';
-import { AdminSidebar } from './admin-sidebar';
+import DashboardShell from './dashboard-shell';
 
 const customerLinks = [
   { href: '/dashboard', label: 'Pesanan Saya' },
   { href: '/dashboard?panel=riwayat', label: 'Riwayat Pesanan' },
 ];
 
-export function DashboardLayout({ area, current, children }: {
+export async function DashboardLayout({ area, current, children }: {
   area: 'admin' | 'customer';
   current?: string;
   children: ReactNode;
 }) {
-  return (
-    <>
-      <Navigation area={area} />
-      <div className={`mumix-page mumix-dashboard mumix-dashboard--${area}`}>
-        {area === 'admin' ? <AdminSidebar current={current} /> : (
-          <aside className="mumix-sidebar">
-            <nav aria-label="Bagian dashboard pelanggan">
-              {customerLinks.map(({ href, label }) =>
-                <Link key={href} href={href} aria-current={current === href ? 'page' : undefined}>{label}</Link>)}
-            </nav>
-          </aside>
-        )}
-        <main className="mumix-dashboard-main">
-          <ScrollReveal as="div" className="mumix-dashboard-reveal">{children}</ScrollReveal>
-        </main>
-      </div>
-    </>
-  );
+  const session = await requireSession(area === 'admin' ? 'ADMIN' : 'CUSTOMER');
+  const links = area === 'admin' ? [{href:'/admin',label:'Dashboard'},{href:'/admin?panel=pelanggan',label:'Data Pelanggan'},{href:'/admin?panel=tema',label:'Penetapan Tema'},{href:'/admin?panel=data-tema',label:'Data Tema'},{href:'/admin?panel=undangan',label:'Pantau Undangan'}] : customerLinks;
+  const navigation = <nav aria-label={area === 'admin' ? 'Bagian dashboard admin' : 'Bagian dashboard pelanggan'}>{links.map(({ href, label }) => <Link key={href} href={href} aria-current={current === href ? 'page' : undefined}>{label}</Link>)}</nav>;
+  return <DashboardShell product="Wedding" role={area === 'admin' ? 'Administrator' : 'Pelanggan'} identity={session.user.email} navigation={navigation} account={<form action={logout}><button type="submit">Keluar</button></form>}><div className={`mumix-page mumix-dashboard mumix-dashboard--${area}`}><main className="mumix-dashboard-main"><ScrollReveal as="div" className="mumix-dashboard-reveal">{children}</ScrollReveal></main></div></DashboardShell>;
 }
 
 const statusLabels = { ASSIGNED: 'Draf', LIVE: 'Tayang', EXPIRED: 'Kedaluwarsa' } as const;

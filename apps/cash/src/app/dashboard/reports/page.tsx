@@ -3,7 +3,7 @@ import { privateReport } from "@/modules/report/service";
 import { privateDocument } from "@/modules/report/document";
 import { reportQuery } from "@/modules/report/period";
 import { Fault } from "@/shared/errors";
-import { CashNav } from "../navigation";
+import { CashWorkspace } from "../workspace";
 import { ReportFilters, ReportView } from "@/app/report-view";
 
 const action = "/dashboard/reports";
@@ -29,8 +29,7 @@ export default async function Reports({
     }
   });
   return (
-    <>
-      <CashNav current="reports" />
+    <CashWorkspace current="reports">
       <div className="page-heading">
         <h1>Laporan</h1>
         <p>Rekap kas dan iuran per bulan atau rentang tanggal.</p>
@@ -50,6 +49,6 @@ export default async function Reports({
       {report && (
         <ReportView report={report} exportPath="/api/customer/export" />
       )}
-    </>
+    </CashWorkspace>
   );
 }

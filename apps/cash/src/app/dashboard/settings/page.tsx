@@ -1,16 +1,14 @@
 import { protectedPage } from "@/shared/page-auth";
 import { dashboard } from "@/modules/tenant/service";
 import { config } from "@/shared/config";
-import { ActionForm } from "@/app/forms";
-import { CashNav } from "../navigation";
+import { CashWorkspace } from "../workspace";
 import { entitlementLabel } from "../overview";
 
 export default async function Settings() {
   const { entitlement, profile } = await protectedPage(dashboard);
   const whatsapp = config().WHATSAPP_NUMBER;
   return (
-    <>
-      <CashNav current="settings" />
+    <CashWorkspace current="settings">
       <div className="page-heading">
         <h1>Pengaturan</h1>
       </div>
@@ -39,8 +37,7 @@ export default async function Settings() {
         <h2>Akun</h2>
         {profile && <p>{profile.name}</p>}
         <p>Hubungi admin untuk mereset kata sandi.</p>
-        <ActionForm path="/api/auth/logout" label="Keluar" logout />
       </section>
-    </>
+    </CashWorkspace>
   );
 }

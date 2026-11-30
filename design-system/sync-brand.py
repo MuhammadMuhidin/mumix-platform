@@ -33,3 +33,14 @@ for filename,relative in [("subscription.css","subscription.css"),("subscription
             path.parent.mkdir(parents=True,exist_ok=True)
             path.write_bytes(source)
 print("MUMIX subscription cards: Cash, Order, Booking")
+
+for filename, targets in {"dashboard-shell.jsx": ["apps/wedding/services/web-frontend/src/components/dashboard-shell.jsx","apps/cash/src/app/components/dashboard-shell.jsx","apps/order/src/app/components/dashboard-shell.jsx","apps/booking/src/app/components/dashboard-shell.jsx"], "dashboard.css": ["apps/wedding/services/web-frontend/src/app/dashboard.css","apps/cash/src/app/dashboard.css","apps/order/src/app/dashboard.css","apps/booking/src/app/dashboard.css"]}.items():
+    source=(ROOT/"design-system"/filename).read_bytes()
+    for target in targets:
+        path=ROOT/target
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Dashboard UI drift: "+target)
+        else:
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(source)
+print("MUMIX shared dashboard: Wedding, Cash, Order, Booking")

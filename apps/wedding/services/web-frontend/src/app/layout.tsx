@@ -8,6 +8,7 @@ import './storefront-more-florals.css';
 import '@/themes/invitation.css';
 import '@/themes/experience-base.css';
 import './brand.css';
+import './dashboard.css';
 
 export const metadata: Metadata = {
   title: 'Mumix Wedding · Undangan Pernikahan',

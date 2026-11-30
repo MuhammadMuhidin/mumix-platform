@@ -2,14 +2,13 @@ import Link from "next/link";
 import { dashboard } from "@/modules/tenant/service";
 import { protectedPage } from "@/shared/page-auth";
 import { CashOverview, entitlementLabel } from "./overview";
-import { CashNav } from "./navigation";
+import { CashWorkspace } from "./workspace";
 
 export default async function Dashboard() {
   const { entitlement, profile } = await protectedPage(dashboard);
   const active = entitlement === "ACTIVE";
   return (
-    <>
-      <CashNav />
+    <CashWorkspace>
       <div className="row page-heading">
         <div>
           <p className="eyebrow">Ringkasan</p>
@@ -43,6 +42,6 @@ export default async function Dashboard() {
             : "Hubungi admin MUMIX untuk mengaktifkan kembali akses kas."}
         </p>
       )}
-    </>
+    </CashWorkspace>
   );
 }

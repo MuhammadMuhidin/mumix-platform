@@ -4,7 +4,7 @@ import { dashboard, portalSettings } from "@/modules/tenant/service";
 import { previewPortal } from "@/modules/transparency/service";
 import { protectedPage } from "@/shared/page-auth";
 import { config } from "@/shared/config";
-import { CashNav } from "../navigation";
+import { CashWorkspace } from "../workspace";
 import { ShareLink, VisibilityForm } from "./visibility";
 
 export default async function Transparency() {
@@ -29,8 +29,7 @@ export default async function Transparency() {
       profile.status
     ];
   return (
-    <>
-      <CashNav current="transparency" />
+    <CashWorkspace current="transparency">
       <div className="page-heading">
         <h1>Transparansi</h1>
         <p>Atur halaman kas yang dapat diakses anggota melalui tautan.</p>
@@ -114,6 +113,6 @@ export default async function Transparency() {
           Portal tidak tersedia selama langganan tidak aktif.
         </p>
       )}
-    </>
+    </CashWorkspace>
   );
 }

@@ -7,3 +7,6 @@ Cash, Order and Booking use the same synced `store-nav.jsx`: Beranda, Paket, Mas
 
 ### Subscription cards
 `subscription-card.jsx` and `subscription.css` are canonical presentation for Cash, Order and Booking. Sync and check using the same sync-brand.py command. Cards use a single column up to 760px, a rectangular 11px-radius CTA, product accent and a keyboard-accessible feature dialog. Product pages own amounts, discounts, plan eligibility, details and WhatsApp URLs; missing contact renders an explicitly disabled action, never a guessed number. Verify 320/390/760/1440px, keyboard and long descriptions.
+
+### Authenticated dashboard shell
+Canonical dashboard-shell.jsx and dashboard.css synchronize the desktop sidebar, mobile modal drawer, profile menu, typography, spacing and UI foundations to all four products. Callers own permissions, navigation, account actions and content. No cross-product runtime dependency. Verify all roles at 320/390/1440px, keyboard navigation, logout, expired access and printing.
