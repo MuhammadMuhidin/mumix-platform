@@ -12,7 +12,7 @@ on:
         type: choice
         required: true
         default: all
-        options: [all, landing, wedding, cash, order, operations]
+        options: [all, landing, wedding, cash, order, booking, operations]
   workflow_call:
     inputs:
       product:
@@ -39,6 +39,7 @@ jobs:
       wedding: ${{ steps.detect.outputs.wedding }}
       cash: ${{ steps.detect.outputs.cash }}
       order: ${{ steps.detect.outputs.order }}
+      booking: ${{ steps.detect.outputs.booking }}
       operations: ${{ steps.detect.outputs.operations }}
     steps:
       - uses: actions/checkout@v4
@@ -487,6 +488,24 @@ jobs:
       - name: Verify Order release (same command as local verification)
         run: bash infra/verify-release.sh
 
+  booking:
+    needs: scope
+    if: needs.scope.outputs.booking == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: apps/booking
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/booking/package-lock.json }
+      - name: Verify Booking release (same command as local verification)
+        run: bash infra/verify-release.sh
+
   operations:
     needs: scope
     if: needs.scope.outputs.operations == 'true'
@@ -522,7 +541,7 @@ jobs:
 
   verification:
     name: Verifikasi platform
-    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, operations, security]
+    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -538,10 +557,10 @@ jobs:
           if scope['result'] != 'success':
               sys.exit('Change detection failed.')
           selected = scope['outputs']
-          if set(selected) != {'landing', 'wedding', 'cash', 'order', 'operations'} or any(v not in ('true', 'false') for v in selected.values()):
+          if set(selected) != {'landing', 'wedding', 'cash', 'order', 'booking', 'operations'} or any(v not in ('true', 'false') for v in selected.values()):
               sys.exit('Gate selection is incomplete.')
           required = {name: selected['wedding'] == 'true' for name in ('wedding_services', 'wedding_infrastructure', 'wedding_e2e')}
-          required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'order', 'operations')})
+          required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'order', 'booking', 'operations')})
           required['security'] = any(selected[name] == 'true' for name in ('landing', 'wedding', 'cash'))
           if set(required) != set(results):
               sys.exit('Gate results are incomplete.')

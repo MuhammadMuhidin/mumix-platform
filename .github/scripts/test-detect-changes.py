@@ -21,6 +21,17 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(ci.classify(["apps/order/src/modules/order/pricing.ts"]), {"order"})
         self.assertEqual(ci.select("workflow_dispatch", MAIN, "", "", "order"), {"order"})
 
+    def test_booking_only_excludes_existing_products(self):
+        self.assertEqual(ci.classify(["apps/booking/src/app/page.jsx"]), {"booking"})
+        self.assertEqual(ci.select("workflow_dispatch", MAIN, "", "", "booking"), {"booking"})
+        self.assertIn("booking", ci.select("workflow_dispatch", MAIN, "", "", "all"))
+
+    def test_booking_deployment_changes_select_shared_gate(self):
+        for path in ("infra/ops.py", "db/migrations/001.sql", "docker-compose.yml",
+                     "Dockerfile", ".env.example"):
+            with self.subTest(path=path):
+                self.assertEqual(ci.classify(["apps/booking/" + path]), {"booking", "operations"})
+
     def test_cash_only_excludes_wedding_and_landing(self):
         self.assertEqual(ci.classify(["apps/cash/src/cash.ts"]), {"cash"})
         self.assertEqual(ci.classify(["apps/cash/infra/ops.py"]), {"cash", "operations"})
