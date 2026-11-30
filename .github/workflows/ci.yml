@@ -1,9 +1,18 @@
 name: Platform CI
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  # Temporarily disabled while GitHub Actions quota is exhausted.
+  # pull_request:
+  # push:
+  #   branches: [main]
+  workflow_dispatch:
+    inputs:
+      product:
+        description: Produk atau gate yang diperiksa
+        type: choice
+        required: true
+        default: all
+        options: [all, landing, wedding, cash, order, operations]
   workflow_call:
     inputs:
       product:
