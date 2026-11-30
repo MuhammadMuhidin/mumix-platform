@@ -111,8 +111,8 @@ def read_record(path):
 
 def pending_compatible(pending,rev,action,expected):
     require(pending["action"]==action and pending["schema"]==expected,"Rollout pending berbeda aksi/schema. Pulihkan revisi pending; jangan hapus state.")
+    require(bool(re.fullmatch(r"[a-f0-9]{40}",pending["revision"])),"SHA pending tidak valid.")
     if pending["revision"]!=rev:
-        require(bool(re.fullmatch(r"[a-f0-9]{40}",pending["revision"])),"SHA pending tidak valid.")
         run(["git","merge-base","--is-ancestor",pending["revision"],rev])
 
 def rollout(action, prior, pending, record_path, pending_path):
@@ -136,8 +136,10 @@ def rollout(action, prior, pending, record_path, pending_path):
     compose("up","-d","--no-build","--wait","postgres","minio","scanner")
     applied=applied_schema()
     check_prefix(applied,expected)
-    if prior and not pending:
-        require(applied==prior["schema"],"Database berubah sejak rilis aktif.")
+    if prior:
+        require(all(applied.get(k)==v for k,v in prior["schema"].items()),"Histori rilis aktif hilang atau berubah; investigasi database.")
+        if not pending:
+            require(applied==prior["schema"],"Database berubah sejak rilis aktif.")
     # Stop the old frontend before provisioning or migrating, including retry.
     compose("stop","frontend")
     compose("--profile","provision","run","--rm","-T","--no-deps","storage-init")
@@ -194,7 +196,7 @@ def main():
         prior=read_record(record)
         pending_path=STATE/"pending.json"
         pending=read_record(pending_path)
-        if pending and prior and pending["revision"]==prior["revision"] and pending["schema"]==prior["schema"]:
+        if action in ("deploy","update","verify","restart","rollback","admin") and pending and prior and pending["revision"]==prior["revision"] and pending["schema"]==prior["schema"]:
             verify_release(prior)
             pending_path.unlink()
             pending=None
