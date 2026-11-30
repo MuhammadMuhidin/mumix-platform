@@ -8,7 +8,7 @@ test('valid session persists through home, refresh and browser navigation; logou
  await page.goto('/login');await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByLabel('Kata sandi').fill(password);await page.getByRole('button',{name:'Masuk'}).click();await expect(page).toHaveURL(/\/dashboard$/);
  const cookie=(await context.cookies()).find(c=>c.name==='mumix_booking_session');expect(cookie?.httpOnly).toBe(true);expect(cookie?.expires).toBeGreaterThan(Date.now()/1000);
  await page.goto('/');await expect(page.getByRole('link',{name:'Dashboard'})).toBeVisible();await page.reload();await expect(page.getByRole('link',{name:'Dashboard'})).toBeVisible();
- await page.goto('/login');await expect(page).toHaveURL(/\/dashboard$/);await page.getByRole('button',{name:'Keluar'}).click();await expect(page).toHaveURL(/\/login$/);
+ await page.goto('/login');await expect(page).toHaveURL(/\/dashboard$/);await page.getByLabel('Buka menu akun').click();await page.getByRole('button',{name:'Keluar'}).click();await expect(page).toHaveURL(/\/login$/);
  await context.addCookies([cookie]);await page.goto('/dashboard');await expect(page).toHaveURL(/\/login$/);
 });
 for(const width of [360,390,1440])test('landing responsive '+width,async({page})=>{
@@ -122,4 +122,22 @@ for(const width of [390,1440])test('consistent login card '+width,async({page})=
  await expect(page.getByText(/Powered by/i)).not.toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  const bounds=await card.boundingBox();expect(bounds?.width??0).toBeLessThanOrEqual(431);
+});
+
+for(const width of [320,390,1440])test('authenticated admin sections and account '+width,async({page})=>{
+ const password=process.env.BOOKING_TEST_ADMIN_PASSWORD;
+ test.skip(!password,'Disposable bootstrap fixture required');
+ await page.setViewportSize({width,height:844});await page.goto('/login');
+ await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByLabel('Kata sandi').fill(password);
+ await page.getByRole('button',{name:'Masuk'}).click();await expect(page).toHaveURL(/\/dashboard$/);
+ const account=page.getByLabel('Buka menu akun');await expect(account).toBeVisible();
+ const bounds=await account.boundingBox();expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
+ await account.click();await expect(page.getByRole('button',{name:'Keluar'})).toBeVisible();await page.keyboard.press('Escape');
+ if(width<=704)await page.getByRole('button',{name:'Buka menu'}).click();
+ const nav=width<=704?page.getByRole('dialog',{name:'Menu utama'}).getByRole('navigation'):page.locator('.mumix-dashboard-side nav');
+ await expect(nav.getByRole('link')).toHaveCount(4);await nav.getByRole('link',{name:'Paket langganan'}).click();
+ await expect(page).toHaveURL(/bagian=paket/);await expect(page.getByRole('heading',{name:'Tambah paket'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Tambah pelanggan'})).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ expect(await page.locator('body').evaluate(el=>getComputedStyle(el).paddingBottom)).toBe('0px');
 });

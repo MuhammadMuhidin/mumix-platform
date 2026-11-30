@@ -70,3 +70,5 @@ body[data-mumix-product]:has(.mumix-shared-dashboard){padding-bottom:0}
 .mumix-shared-dashboard .mumix-dashboard-content [hidden]{display:none!important}
 @media(max-width:44rem){.mumix-shared-dashboard .mumix-dashboard-account>summary{width:44px;padding:0}.mumix-dashboard-account-label{display:none}.mumix-shared-dashboard .mumix-dashboard-brand{font-size:clamp(.8rem,4vw,.98rem)}}
 @media print{.mumix-shared-dashboard{min-height:0}.mumix-shared-dashboard .mumix-dashboard-grid{min-height:0}}
+
+.mumix-shared-dashboard .section-nav a[aria-current="page"]{background:var(--dashboard-accent);color:#fff;border-color:var(--dashboard-accent)}
