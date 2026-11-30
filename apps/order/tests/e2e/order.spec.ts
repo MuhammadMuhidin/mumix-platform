@@ -214,6 +214,21 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await expect(guest.getByRole("heading",{name:"Nasi Goreng"})).toBeVisible();
  await guest.getByRole("button",{name:"Tambah",exact:true}).click();await expect(guest.getByRole("heading",{name:"Total Rp20.000"})).toBeVisible();
  await expect(guest.getByRole("link",{name:/Lihat keranjang/})).toBeVisible();
+ // The fixed QR cart dock reserves only its height, bottom inset and a small gap.
+ for(const width of [320,390,600]){
+  await guest.setViewportSize({width,height:650});
+  await noHorizontalOverflow(guest);
+  await guest.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"}));
+  const gap=()=>guest.evaluate(()=>{
+   const summary=document.querySelector(".cart-summary")!.getBoundingClientRect();
+   const dock=document.querySelector(".cart-jump")!.getBoundingClientRect();
+   return dock.top-summary.bottom;
+  });
+  await expect.poll(gap).toBeGreaterThanOrEqual(4);
+  await expect.poll(gap).toBeLessThanOrEqual(24);
+  await expect(guest.getByRole("button",{name:"Buat pesanan",exact:true})).toBeInViewport();
+ }
+ await guest.setViewportSize({width:390,height:844});
  const secondTab=await guestContext.newPage();
  watch(secondTab);
  await secondTab.goto(base+qr);
