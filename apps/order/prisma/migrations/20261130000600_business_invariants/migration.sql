@@ -97,7 +97,17 @@ BEGIN
  IF cancelled IS NOT NULL THEN INSERT INTO audit_events(tenant_id,actor_id,order_id,action,details) VALUES(p_tenant,p_actor,p_order,'ORDER_CANCELLED',jsonb_build_object('reason',btrim(p_reason))); END IF;
  RETURN cancelled IS NOT NULL;
 END $$;
--- A verified no-funds recovery closes the ambiguous collection instead of reviving it after renewal.
+-- Remember subscription expiry while a collection needs reconciliation; do not revive it after renewal.
+ALTER TABLE orders ADD COLUMN collection_subscription_elapsed boolean NOT NULL DEFAULT false;
+CREATE OR REPLACE FUNCTION close_elapsed_orders() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $
+BEGIN
+ IF OLD.subscription_end<=clock_timestamp() OR NOT NEW.enabled THEN
+  UPDATE orders SET status='EXPIRED',lock_owner=NULL,lock_token_hash=NULL,lock_expires_at=NULL WHERE tenant_id=OLD.id AND status='PENDING' AND payment_started_at IS NULL;
+  UPDATE orders SET collection_subscription_elapsed=true WHERE tenant_id=OLD.id AND status='PENDING' AND payment_started_at IS NOT NULL;
+ END IF;
+ RETURN NEW;
+END $;
 CREATE OR REPLACE FUNCTION reconcile_no_payment(p_tenant uuid,p_order uuid,p_owner uuid,p_reason text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE released uuid;
@@ -105,7 +115,7 @@ BEGIN
  PERFORM check_cashier(p_tenant,p_owner,false);
  IF NOT EXISTS(SELECT 1 FROM accounts WHERE id=p_owner AND tenant_id=p_tenant AND role='OWNER') THEN RAISE EXCEPTION 'Owner required' USING ERRCODE='42501'; END IF;
  IF p_reason IS NULL OR length(btrim(p_reason)) NOT BETWEEN 1 AND 500 THEN RAISE EXCEPTION 'Reconciliation reason required'; END IF;
- UPDATE orders SET status='EXPIRED',lock_owner=NULL,lock_token_hash=NULL,lock_expires_at=NULL,payment_started_at=NULL,collection_method_id=NULL
+ UPDATE orders SET status=CASE WHEN collection_subscription_elapsed OR expires_at<=clock_timestamp() OR NOT EXISTS(SELECT 1 FROM outlets t WHERE t.id=p_tenant AND t.enabled AND t.subscription_end>clock_timestamp()) THEN 'EXPIRED'::order_status ELSE 'PENDING'::order_status END,lock_owner=NULL,lock_token_hash=NULL,lock_expires_at=NULL,payment_started_at=NULL,collection_method_id=NULL,collection_subscription_elapsed=false
  WHERE tenant_id=p_tenant AND id=p_order AND status='PENDING' AND payment_started_at IS NOT NULL AND lock_expires_at<=clock_timestamp() RETURNING id INTO released;
  IF released IS NOT NULL THEN INSERT INTO audit_events(tenant_id,actor_id,order_id,action,details) VALUES(p_tenant,p_owner,p_order,'COLLECTION_NOT_RECEIVED',jsonb_build_object('reason',btrim(p_reason))); END IF;
  RETURN released IS NOT NULL;

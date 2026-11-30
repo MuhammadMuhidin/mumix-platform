@@ -5,6 +5,7 @@ import {digest,tokenPattern} from "@/modules/auth/secrets";
 import {validSlug} from "@/modules/tenant/slug";
 import {isOpen} from "@/modules/tenant/hours";
 import {calculateTotals,type FeePolicy} from "./pricing";
+import {findSnapshot} from "./snapshot";
 import {orderInput,type OrderInput,type Catalog} from "./input";
 import {Prisma} from "@/generated/prisma/client";
 const missing=()=>new Error("Pesanan atau meja tidak tersedia.");
@@ -74,6 +75,7 @@ async function pricedLines(tx:Tx,t:string,input:OrderInput){
  });
 }
 async function create(tx:Tx,t:string,tableId:string|null,source:"QR"|"CASHIER",input:OrderInput,actor?:string){
+ if(input.lines.some(l=>l.lineId))throw Error("Baris lama tidak diizinkan pada pesanan baru.");
  const fingerprint=digest(JSON.stringify({source,tableId,actor:actor??null,lines:input.lines,guestName:input.guestName,expectedTotal:input.expectedTotal}));
  const prior=await tx.order.findFirst({where:{tenant_id:t,request_key:input.requestKey},select:{public_token_hash:true,request_fingerprint:true,id:true}});
  if(prior){
@@ -124,8 +126,9 @@ export function editOrder(token:string|undefined,orderId:string,version:number,r
   const existing=await tx.orderLine.findMany({where:{tenant_id:t,order_id:orderId}});
   const lines=await pricedLines(tx,t,input);
   // Preserve issued price for an unchanged menu/variant/addition selection; new selections use current catalog.
-  for(const line of lines){
-   const old=existing.find(x=>x.menu_id===line.snapshot.menu_id&&x.variant_id===line.snapshot.variant_id&&[...x.option_ids].sort().join()=== [...line.snapshot.option_ids].sort().join());
+  const snapshots=existing.map(l=>({lineId:l.id,menuId:l.menu_id,variantId:l.variant_id,additionIds:l.option_ids,unitPrice:Number(l.unit_price),row:l}));
+  for(const [index,line] of lines.entries()){
+   const old=findSnapshot(input.lines[index],snapshots)?.row;
    if(old){line.unitPrice=Number(old.unit_price);line.additions=[];line.snapshot={...line.snapshot,menu_name:old.menu_name,variant_name:old.variant_name,additions:old.additions as typeof line.snapshot.additions,unit_price:old.unit_price,line_total:old.unit_price*BigInt(line.quantity)};}
   }
   const totals=calculateTotals(lines,{serviceBps:o.service_bps,taxBps:o.tax_bps,taxBase:o.tax_base==="SUBTOTAL_WITH_SERVICE"?"SUBTOTAL_WITH_SERVICE":"SUBTOTAL"});

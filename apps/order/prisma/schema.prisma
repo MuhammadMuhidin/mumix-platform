@@ -244,6 +244,7 @@ model Order {
   cashier Account? @relation("PaidBy",fields:[tenant_id,paid_by],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
   method_id String? @db.Uuid
   method PaymentMethod? @relation("FinalMethod",fields:[tenant_id,method_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
+  collection_subscription_elapsed Boolean @default(false)
   collection_method_id String? @db.Uuid
   collection_method PaymentMethod? @relation("CollectionMethod",fields:[tenant_id,collection_method_id],references:[tenant_id,id],onDelete:NoAction,onUpdate:NoAction)
   method_name String?

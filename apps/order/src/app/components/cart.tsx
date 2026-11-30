@@ -5,8 +5,9 @@ import Image from "next/image";
 import type {Catalog,CartLine,CatalogItem} from "@/modules/order/input";
 import {orderInput} from "@/modules/order/input";
 import {calculateTotals} from "@/modules/order/pricing";
+import {findSnapshot,type Snapshot} from "@/modules/order/snapshot";
 type Draft={lines:CartLine[];guestName:string;requestKey:string;receiptToken:string;updatedAt:number};
-type Mode={mode:"QR";slug:string;token:string}|{mode:"CASHIER";tables:{id:string;name:string}[]}|{mode:"EDIT";orderId:string;version:number;initial:CartLine[];guestName:string;snapshots:{menuId:string;variantId:string|null;additionIds:string[];unitPrice:number}[]};
+type Mode={mode:"QR";slug:string;token:string}|{mode:"CASHIER";tables:{id:string;name:string}[]}|{mode:"EDIT";orderId:string;version:number;initial:CartLine[];guestName:string;snapshots:Snapshot[]};
 const empty="";
 function subscribe(cb:()=>void){window.addEventListener("storage",cb);window.addEventListener("order-cart",cb);return()=>{window.removeEventListener("storage",cb);window.removeEventListener("order-cart",cb);};}
 function load(key:string){try{return localStorage.getItem(key)??empty;}catch{return empty;}}
@@ -37,6 +38,7 @@ export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
  const lines=draft?.lines??(mode.mode==="EDIT"?mode.initial:[]);
  const guestName=draft?.guestName??(mode.mode==="EDIT"?mode.guestName:"");
  function update(next:CartLine[],name=guestName){
+  if(next.length>100){setError("Maksimal 100 baris pesanan.");return;}
   const value=fresh(next,name);
   setLocal(value);if(key)save(key,JSON.stringify(value));
  }
@@ -45,7 +47,7 @@ export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
   const variant=m?.options.find(x=>x.id===line.variantId&&x.kind==="VARIANT");
   const additions=line.additionIds.map(id=>m?.options.find(x=>x.id===id&&x.kind==="ADDITION"));
   const valid=Boolean(m?.available)&&(!line.variantId||Boolean(variant?.available))&&(!m?.options.some(o=>o.kind==="VARIANT")||Boolean(variant))&&additions.every(a=>a?.available);
-  const snapshot=mode.mode==="EDIT"?mode.snapshots.find(x=>x.menuId===line.menuId&&x.variantId===line.variantId&&[...x.additionIds].sort().join()===[...line.additionIds].sort().join()):undefined;
+  const snapshot=mode.mode==="EDIT"?findSnapshot(line,mode.snapshots):undefined;
   return {valid,name:m?.name??"Menu tidak tersedia",variant:variant?.name,quantity:line.quantity,unitPrice:snapshot?.unitPrice??variant?.price??m?.price??0,additions:snapshot?[]:additions.map(a=>a?.price??0)};
  });
  let total:ReturnType<typeof calculateTotals>|null=null;
