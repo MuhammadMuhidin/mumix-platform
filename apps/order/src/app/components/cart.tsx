@@ -1,5 +1,5 @@
 "use client";
-import {useRef,useState,useSyncExternalStore} from "react";
+import {useEffect,useRef,useState,useSyncExternalStore} from "react";
 import {useRouter} from "next/navigation";
 import Image from "next/image";
 import {Icon} from "./icons";
@@ -28,6 +28,16 @@ function Item({item,add,photoUrl}:{item:CatalogItem;add:(line:CartLine)=>void;ph
 export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
  const router=useRouter();
  const key=mode.mode==="QR"?"mumix-order:cart:"+mode.slug+":"+mode.token:"";
+ // Remove obsolete receipt shortcuts from earlier releases, without touching active drafts.
+ useEffect(()=>{
+  if(!key)return;
+  try{
+   for(let i=localStorage.length-1;i>=0;i--){
+    const entry=localStorage.key(i);
+    if(entry?.startsWith("mumix-order:cart:")&&entry.endsWith(":last"))localStorage.removeItem(entry);
+   }
+  }catch{/* Storage may be disabled. */}
+ },[key]);
  const stored=useSyncExternalStore(subscribe,()=>key?load(key):empty,()=>empty);
  const [local,setLocal]=useState<Draft|null>(null);
  const [table,setTable]=useState("");
@@ -67,7 +77,7 @@ export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
    const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
    const result=await response.json() as {id?:string;error?:string};
    if(!response.ok||!result.id)throw Error(result.error??"Gagal menyimpan.");
-   if(key){if(parse(load(key))?.requestKey===current.requestKey)save(key,"");save(key+":last",current.receiptToken);}
+   if(key&&parse(load(key))?.requestKey===current.requestKey)save(key,"");
    // Keep the synchronous submission guard until navigation unmounts this cart.
    router.push(mode.mode==="QR"?"/receipt/"+current.receiptToken:"/dashboard/orders/"+result.id);
   }catch(e){setError(e instanceof Error?e.message:"Koneksi terputus. Coba lagi tanpa mengubah pesanan.");submission.current=false;setBusy(false);}
@@ -79,6 +89,5 @@ export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
  return <div className="cart-page"><div className="cart-heading"><div className="summary"><div className="stack"><p className="eyebrow">{mode.mode==="EDIT"?"Ubah pesanan":mode.mode==="CASHIER"?"Pesanan kasir":"Menu digital"}</p><h1>{catalog.name}</h1></div><span className="badge"><Icon name="qr" size={16}/>{catalog.tableName}</span></div>{!catalog.open&&mode.mode!=="EDIT"?<p role="status" className="notice">Pemesanan sedang ditutup. Menu tetap dapat dilihat.</p>:<p className="muted">{mode.mode==="QR"?"Pilih menu, periksa keranjang, lalu tunjukkan nomor pesanan kepada kasir.":"Pilih menu dan pastikan rincian pesanan sesuai permintaan pengunjung."}</p>}{mode.mode==="CASHIER"?<label className="label">Meja<select disabled={busy} value={table} onChange={e=>setTable(e.target.value)}><option value="">Bawa pulang</option>{mode.tables.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>:null}</div>
  <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}><div className="cart-layout"><div className="stack"><label className="label">Cari menu<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nama menu atau kategori"/></label><div className="category-tabs" role="group" aria-label="Kategori menu"><button type="button" aria-pressed={category===null} onClick={()=>setCategory(null)}>Semua</button>{categories.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div><p className="small">{visible.length} menu</p>{visible.length?<div className="menu-grid">{visible.map(item=><Item key={item.id} item={item} photoUrl={"/api/menu-photo/"+item.id+(mode.mode==="QR"?"?"+new URLSearchParams({slug:mode.slug,token:mode.token}).toString():"")} add={l=>update([...lines,l])}/>)}</div>:<div className="empty-state"><Icon name="search" size={28}/><strong>Menu tidak ditemukan</strong><p>Coba nama atau kategori lain.</p></div>}</div>
  <section className="panel cart-summary" id="keranjang" aria-labelledby="cart-title"><div className="summary"><h2 id="cart-title">Keranjang ({lines.length})</h2><span className="badge">{quantity} item</span></div>{!lines.length?<div className="empty-state"><Icon name="bag" size={28}/><strong>Keranjang masih kosong</strong><p>Tambahkan menu pilihan Anda.</p></div>:null}{lines.map((line,i)=><div className="cart-line" key={i}><div className="summary"><strong>{prices[i]?.name}</strong><strong>{rupiah((prices[i].unitPrice+prices[i].additions.reduce((n,v)=>n+v,0))*line.quantity)}</strong></div>{prices[i]?.variant?<p className="small">{prices[i].variant}</p>:null}{prices[i]?.extras.length?<p className="small">+ {prices[i].extras.join(", ")}</p>:null}{line.note?<p className="small">Catatan: {line.note}</p>:null}{!prices[i]?.valid?<p className="error">Pilihan tidak tersedia. Hapus dan pilih ulang.</p>:null}<div className="summary"><div className="quantity"><button type="button" aria-label={"Kurangi "+prices[i]?.name} disabled={line.quantity<=1} onClick={()=>setQuantity(i,line.quantity-1)}><Icon name="minus" size={16}/></button><input type="number" aria-label={"Jumlah "+prices[i]?.name} min={1} max={100} value={line.quantity} onChange={e=>setQuantity(i,Number(e.target.value))}/><button type="button" aria-label={"Tambah jumlah "+prices[i]?.name} disabled={line.quantity>=100} onClick={()=>setQuantity(i,line.quantity+1)}><Icon name="plus" size={16}/></button></div><button type="button" className="text-button" onClick={()=>update(lines.filter((_,j)=>i!==j))}>Hapus</button></div></div>)}<label className="label">Nama panggilan (opsional)<input value={guestName} maxLength={100} onChange={e=>update(lines,e.target.value)} placeholder="Nama untuk memudahkan kasir"/></label>{total?<div className="totals"><div className="summary"><span>Subtotal</span><strong>{rupiah(total.subtotal)}</strong></div><div className="summary"><span>Biaya layanan</span><strong>{rupiah(total.serviceFee)}</strong></div><div className="summary"><span>Pajak</span><strong>{rupiah(total.tax)}</strong></div><h2 className="grand-total">Total {rupiah(total.total)}</h2></div>:lines.length?<p className="notice">Periksa kembali menu dan jumlah pesanan.</p>:null}{error?<p role="alert" className="error">{error}</p>:null}<button onClick={submit} disabled={!total||(!catalog.open&&mode.mode!=="EDIT")||busy}>{busy?"Menyimpan...":mode.mode==="EDIT"?"Simpan perubahan":"Buat pesanan"}<Icon name="arrow" size={16}/></button>{mode.mode==="QR"?<p className="small">Pembayaran dilakukan di kasir setelah pesanan dikonfirmasi.</p>:null}</section></div></fieldset>
- {key?<button className="secondary" onClick={()=>{const last=load(key+":last");if(/^[a-f0-9]{64}$/.test(last))router.push("/receipt/"+last);else setError("Belum ada pesanan terakhir.");}}>Lihat pesanan terakhir</button>:null}
  {lines.length>0?<a className="cart-jump no-print" href="#keranjang"><span><Icon name="bag" size={18}/> {quantity} item · Lihat keranjang</span><strong>{total?rupiah(total.total):"Periksa"}</strong></a>:null}</div>;
 }
