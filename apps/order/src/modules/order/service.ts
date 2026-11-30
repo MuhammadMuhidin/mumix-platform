@@ -41,7 +41,7 @@ async function details(tx:Tx,t:string){
 async function readCatalog(tx:Tx,t:string,tableName:string):Promise<Catalog>{
  const d=await details(tx,t);
  const menus=await tx.menuItem.findMany({where:{tenant_id:t,active:true,archived_at:null,category:{archived_at:null}},include:{category:true,options:{where:{active:true,archived_at:null},orderBy:{name:"asc"}}},orderBy:[{category:{name:"asc"}},{name:"asc"}],take:500});
- return {name:d.outlet.name,tableName,open:d.open,policy:d.policy,items:menus.map(m=>({id:m.id,name:m.name,description:m.description,category:m.category.name,price:Number(m.price),available:m.available,options:m.options.map(o=>({id:o.id,name:o.name,kind:o.kind==="VARIANT"?"VARIANT":"ADDITION",price:Number(o.price),available:o.available}))}))};
+ return {name:d.outlet.name,tableName,open:d.open,policy:d.policy,items:menus.map(m=>({id:m.id,name:m.name,description:m.description,hasPhoto:Boolean(m.photo_key),category:m.category.name,price:Number(m.price),available:m.available,options:m.options.map(o=>({id:o.id,name:o.name,kind:o.kind==="VARIANT"?"VARIANT":"ADDITION",price:Number(o.price),available:o.available}))}))};
 }
 export function publicCatalog(slug:string,token:string){
  return publicTask(slug,token,false,async(tx,s)=>{
@@ -144,5 +144,12 @@ export async function publicReceipt(token:string){
   const order=await tx.order.findFirstOrThrow({where:{tenant_id:scope.tenant_id,id:scope.order_id},select:{number:true,table_name:true,guest_name:true,status:true,expires_at:true,payment_started_at:true,created_at:true,paid_at:true,subtotal:true,service_fee:true,tax:true,total:true,method_name:true,tendered:true,change_amount:true,lines:{select:{menu_name:true,variant_name:true,additions:true,quantity:true,unit_price:true,line_total:true,note:true}},outlet:{select:{name:true,subscription_end:true,enabled:true}}}});
   const expired=order.status==="PENDING"&&!order.payment_started_at&&(order.expires_at<=new Date()||order.outlet.subscription_end<=new Date()||!order.outlet.enabled);
   return {...order,status:expired?"EXPIRED":order.status};
+ });
+}
+
+export function publicMenuPhotoKey(slug:string,token:string,id:string){
+ return publicTask(slug,token,false,async(tx,s)=>{
+  const item=await tx.menuItem.findFirst({where:{tenant_id:s.tenant_id,id,active:true,archived_at:null,category:{archived_at:null}},select:{photo_key:true}});
+  return item?.photo_key;
  });
 }

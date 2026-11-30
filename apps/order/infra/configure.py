@@ -10,11 +10,19 @@ path = directory / "stack.env"
 if path.exists():
     if path.is_symlink() or path.stat().st_mode & 0o077:
         raise SystemExit("Konfigurasi existing harus regular file dengan izin 0600.")
+    existing = dict(line.split("=",1) for line in path.read_text().splitlines() if "=" in line and not line.startswith("#"))
+    missing = [k for k in ("MINIO_ROOT_USER","MINIO_ROOT_PASSWORD","STORAGE_ACCESS_KEY","STORAGE_SECRET_KEY") if k not in existing]
+    if missing or "STORAGE_BUCKET" not in existing:
+        with path.open("a") as output:
+            if "STORAGE_BUCKET" not in existing:
+                output.write("STORAGE_BUCKET=order-menu\n")
+            for key in missing:
+                output.write(f"{key}={secrets.token_hex(32)}\n")
     print("Konfigurasi lokal dipertahankan.")
 else:
     lines = ["APP_ORIGIN=http://localhost:3140", "ORDER_PORT=3140",
-             "TRUST_PROXY_IP=no", "WHATSAPP_NUMBER="]
-    for key in ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD"):
+             "TRUST_PROXY_IP=no", "WHATSAPP_NUMBER=", "STORAGE_BUCKET=order-menu"]
+    for key in ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD", "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY"):
         lines.append(f"{key}={secrets.token_hex(32)}")
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w") as output:

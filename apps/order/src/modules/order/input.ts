@@ -8,5 +8,5 @@ export const orderInput=z.strictObject({
 export type OrderInput=z.infer<typeof orderInput>;
 export type CartLine=OrderInput["lines"][number];
 export type CatalogOption={id:string;name:string;kind:"VARIANT"|"ADDITION";price:number;available:boolean};
-export type CatalogItem={id:string;name:string;category:string;description:string;price:number;available:boolean;options:CatalogOption[]};
+export type CatalogItem={id:string;name:string;category:string;description:string;hasPhoto:boolean;price:number;available:boolean;options:CatalogOption[]};
 export type Catalog={name:string;tableName:string;open:boolean;items:CatalogItem[];policy:{serviceBps:number;taxBps:number;taxBase:"SUBTOTAL"|"SUBTOTAL_WITH_SERVICE"}};
