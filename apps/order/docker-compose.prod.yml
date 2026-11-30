@@ -9,6 +9,8 @@ services:
     mem_limit: ${ORDER_STORAGE_MEMORY:?}
   frontend:
     restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
     cpus: ${ORDER_APP_CPUS:?}
     mem_limit: ${ORDER_APP_MEMORY:?}
     networks: [private, front, proxy]

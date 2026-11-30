@@ -16,7 +16,6 @@ export async function getPhoto(key:string){
 export async function storageReady(){
  const s=storageClient();try{
   const key="_health/ready",body="order-storage-ready";
-  await s.send(new PutObjectCommand({Bucket:config().STORAGE_BUCKET,Key:key,Body:body}),options());
   const r=await s.send(new GetObjectCommand({Bucket:config().STORAGE_BUCKET,Key:key}),options());
   if(await r.Body?.transformToString()!==body)throw Error("Storage unavailable");
  }finally{s.destroy();}
