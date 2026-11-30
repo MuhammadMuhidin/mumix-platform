@@ -97,19 +97,19 @@ export async function manage(token:string|undefined,raw:unknown){
  });
  if(removedPhoto)await cleanupPhotos(token);
 }
-export function management(token:string|undefined){
+export function management(token:string|undefined,panel?:string){
  return tenantTask(token,{},async(tx,a)=>{
   const t=a.tenant_id;
   const [outlet]=await tx.$queryRaw<{id:string;slug:string;name:string;address:string;contact:string;timezone:string}[]>`SELECT id,slug,name,address,contact,timezone FROM outlets WHERE id=${t}::uuid`;
   const settings=await tx.outletSettings.findUniqueOrThrow({where:{tenant_id:t}});
-  const categories=await tx.category.findMany({where:{tenant_id:t,archived_at:null},orderBy:{name:"asc"}});
-  const menus=await tx.menuItem.findMany({where:{tenant_id:t,archived_at:null},include:{options:{where:{archived_at:null},orderBy:{name:"asc"}}},orderBy:{name:"asc"}});
+  const categories=!panel||panel==="menu"||panel==="kategori"?await tx.category.findMany({where:{tenant_id:t,archived_at:null},orderBy:{name:"asc"}}):[];
+  const menus=!panel||panel==="menu"?await tx.menuItem.findMany({where:{tenant_id:t,archived_at:null},include:{options:{where:{archived_at:null},orderBy:{name:"asc"}}},orderBy:{name:"asc"}}):[];
   if(a.role!=="OWNER")return {outlet,settings,categories,menus,tables:[],methods:[],cashiers:[],hours:[]};
   const [tables,methods,cashiers,hours]=await Promise.all([
-   tx.$queryRaw<{id:string;name:string;active:boolean;qr_token:string|null}[]>`SELECT id,name,active,qr_token FROM dining_tables WHERE tenant_id=${t}::uuid AND archived_at IS NULL ORDER BY name`,
-   tx.paymentMethod.findMany({where:{tenant_id:t,archived_at:null},orderBy:{name:"asc"}}),
-   tx.$queryRaw<{id:string;username:string;active:boolean}[]>`SELECT id,username,active FROM accounts WHERE tenant_id=${t}::uuid AND role='CASHIER' ORDER BY username`,
-   tx.openingHours.findMany({where:{tenant_id:t},orderBy:{weekday:"asc"}}),
+   !panel||panel==="meja"?tx.$queryRaw<{id:string;name:string;active:boolean;qr_token:string|null}[]>`SELECT id,name,active,qr_token FROM dining_tables WHERE tenant_id=${t}::uuid AND archived_at IS NULL ORDER BY name`:Promise.resolve([]),
+   !panel||panel==="metode"?tx.paymentMethod.findMany({where:{tenant_id:t,archived_at:null},orderBy:{name:"asc"}}):Promise.resolve([]),
+   !panel||panel==="kasir"?tx.$queryRaw<{id:string;username:string;active:boolean}[]>`SELECT id,username,active FROM accounts WHERE tenant_id=${t}::uuid AND role='CASHIER' ORDER BY username`:Promise.resolve([]),
+   !panel||panel==="jadwal"?tx.openingHours.findMany({where:{tenant_id:t},orderBy:{weekday:"asc"}}):Promise.resolve([]),
   ]);
   return {outlet,settings,categories,menus,tables,methods,cashiers,hours};
  });

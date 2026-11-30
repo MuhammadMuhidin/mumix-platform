@@ -1,3 +1,4 @@
+import "./owner.css";
 import {redirect} from "next/navigation";
 import {requirePage} from "@/shared/page-auth";
 import Workspace from "../components/workspace";

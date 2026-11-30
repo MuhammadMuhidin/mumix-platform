@@ -37,3 +37,12 @@ export async function defaultReportDates(token:string|undefined){
   return r;
  });
 }
+
+export function reportTotal(token:string|undefined,raw:Filter){
+ const f=reportFilter(raw);
+ return tenantTask(token,{owner:true},async(tx,a)=>{
+  const [outlet]=await tx.$queryRaw<{timezone:string}[]>`SELECT timezone FROM outlets WHERE id=${a.tenant_id}::uuid`;
+  const [row]=await tx.$queryRaw<{total:bigint}[]>`SELECT coalesce(sum(total),0)::bigint AS total FROM orders WHERE tenant_id=${a.tenant_id}::uuid AND status='PAID' AND paid_at>=(${f.from}::date::timestamp AT TIME ZONE ${outlet.timezone}) AND paid_at<((${f.to}::date+1)::timestamp AT TIME ZONE ${outlet.timezone}) AND (${f.cashier??null}::uuid IS NULL OR paid_by=${f.cashier??null}::uuid) AND (${f.method??null}::uuid IS NULL OR method_id=${f.method??null}::uuid)`;
+  return row.total;
+ });
+}
