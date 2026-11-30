@@ -413,6 +413,15 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
   await expect(choice).toHaveAttribute("aria-current","page");
   await expect(presets.locator('[aria-current="page"]')).toHaveCount(1);
  }
+ const todayLink=await presets.getByRole("link",{name:"Hari ini",exact:true}).getAttribute("href");
+ const today=new URL(todayLink!,"http://localhost").searchParams.get("to")!;
+ const monthEndDate=new Date(today+"T00:00:00Z");
+ monthEndDate.setUTCMonth(monthEndDate.getUTCMonth()+1,0);
+ const end=monthEndDate.toISOString().slice(0,10);
+ await expect(ownerPage.getByLabel("Dari",{exact:true})).toHaveValue(today.slice(0,8)+"01");
+ await expect(ownerPage.getByLabel("Sampai",{exact:true})).toHaveValue(end);
+ const exportLink=await ownerPage.getByRole("link",{name:"Ekspor Excel"}).getAttribute("href");
+ expect(new URL(exportLink!,"http://localhost").searchParams.get("to")).toBe(end);
  await ownerPage.setViewportSize({width:390,height:844});
  await expect(presets).toHaveCSS("display","grid");
  expect(await presets.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(2);
