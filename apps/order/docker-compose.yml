@@ -47,7 +47,7 @@ services:
   migrate:
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-migrate
-    image: mumix-order-operator:local
+    image: mumix-order-operator:${ORDER_REVISION:-local}
     build:
       context: .
       target: operator
@@ -58,7 +58,7 @@ services:
     networks: [private]
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-order}-frontend
-    image: mumix-order-runtime:local
+    image: mumix-order-runtime:${ORDER_REVISION:-local}
     build:
       context: .
       target: runtime

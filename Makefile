@@ -6,7 +6,7 @@ help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
 		'' \
-		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash>' \
+		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order>' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
@@ -17,7 +17,7 @@ help:
 		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
 		'  restart   Restart layanan aplikasi dan periksa kesehatan.' \
 		'  rollback  Kembali ke rilis sebelumnya jika image dan schema kompatibel.' \
-		'  admin     Bootstrap admin Wedding/Cash; bukan reset password.' \
+		'  admin     Bootstrap admin Wedding/Cash/Order; bukan reset password.' \
 		'  logs      Lihat 100 baris log terakhir per service.' \
 		'  images    Lihat daftar tag dan ID image lokal produk.' \
 		'' \
@@ -36,7 +36,7 @@ help:
 		'  - Build terpisah opsional; deploy/update membangun image jika diperlukan.' \
 		'  - Cash: isi anggaran CPU/RAM dan konfigurasi operator di apps/cash/.env, lalu ulangi config.' \
 		'  - Cash: network proxy tetap di Compose produksi; pastikan NPM terhubung.' \
-		'  - Cash dan Wedding: bootstrap admin saat deploy; target admin untuk cadangan.' \
+		'  - Cash, Wedding dan Order: bootstrap admin saat deploy; target admin untuk cadangan.' \
 		'  - Landing tidak memiliki admin atau database.' \
 		'  - VERIFY_PUBLIC=1 memeriksa HTTPS publik; default hanya kesehatan internal.' \
 		'  - Rollback Landing: ROLLBACK_IMAGE=<tag yang disimpan>.' \

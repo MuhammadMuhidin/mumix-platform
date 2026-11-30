@@ -9,13 +9,14 @@ const input=z.discriminatedUnion("action",[
  z.object({action:z.literal("start"),orderId:uuid,version:z.coerce.number().int().positive(),methodId:uuid,confirmed:z.literal(true)}),
  z.object({action:z.literal("confirm"),orderId:uuid,methodId:uuid,key:uuid,tendered:z.string().regex(/^\d{1,13}$/).transform(Number).refine(n=>n<=1_000_000_000_000),confirmed:z.literal(true)}),
  z.object({action:z.literal("cancel"),orderId:uuid,reason:z.string().trim().min(1).max(500)}),
+ z.object({action:z.literal("recover"),orderId:uuid,key:uuid,tendered:z.string().regex(/^\d{1,13}$/).transform(Number).refine(n=>n<=1e12),reason:z.string().trim().min(1).max(500),confirmed:z.literal(true)}),
  z.object({action:z.literal("reconcile"),orderId:uuid,reason:z.string().trim().min(1).max(500),confirmed:z.literal(true)}),
 ]);
 const lease=(token:string,orderId:string)=>digest("order-checkout:"+token+":"+orderId);
 export function paymentAction(token:string|undefined,raw:unknown){
  const v=input.parse(raw);
  if(!token)throw new AccessDenied();
- return tenantTask(token,{write:!["confirm","release","reconcile"].includes(v.action),owner:v.action==="reconcile"},async(tx,a)=>{
+ return tenantTask(token,{write:!["confirm","release","reconcile","recover"].includes(v.action),owner:v.action==="reconcile"||v.action==="recover"},async(tx,a)=>{
   const t=a.tenant_id,u=a.account_id,h=lease(token,v.orderId);
   let result:{ok:boolean}[];
   switch(v.action){
@@ -24,6 +25,7 @@ export function paymentAction(token:string|undefined,raw:unknown){
    case "start":result=await tx.$queryRaw`SELECT start_payment(${t}::uuid,${v.orderId}::uuid,${u}::uuid,${h},${v.version}::int,${v.methodId}::uuid) AS ok`;break;
    case "confirm":result=await tx.$queryRaw`SELECT confirm_checkout(${t}::uuid,${v.orderId}::uuid,${u}::uuid,${h},${v.key}::uuid,${v.methodId}::uuid,${BigInt(v.tendered)}) AS ok`;break;
    case "cancel":result=await tx.$queryRaw`SELECT cancel_pending(${t}::uuid,${v.orderId}::uuid,${u}::uuid,${v.reason}) AS ok`;break;
+   case "recover":result=await tx.$queryRaw`SELECT reconcile_received_payment(${t}::uuid,${v.orderId}::uuid,${u}::uuid,${v.key}::uuid,${BigInt(v.tendered)},${v.reason}) AS ok`;break;
    case "reconcile":result=await tx.$queryRaw`SELECT reconcile_no_payment(${t}::uuid,${v.orderId}::uuid,${u}::uuid,${v.reason}) AS ok`;break;
   }
   if(!result[0]?.ok)throw Error("Status pesanan berubah atau akses ditolak.");
@@ -33,18 +35,19 @@ async function expire(tx:Tx,t:string){await tx.$queryRaw`SELECT expire_pending($
 export function queue(token:string|undefined,search:string){
  return tenantTask(token,{},async(tx,a)=>{
   const t=a.tenant_id;
-  if(a.entitled)await expire(tx,t);
+  await expire(tx,t);
   const filter=search.trim().slice(0,100);
   const where=filter?{OR:[{guest_name:{contains:filter,mode:"insensitive" as const}},{table_name:{contains:filter,mode:"insensitive" as const}},...(/^\d{1,12}$/.test(filter)?[{number:BigInt(filter)}]:[])]}:{};
-  const pending=a.entitled?await tx.order.findMany({where:{tenant_id:t,status:"PENDING",...where},select:{id:true,number:true,table_name:true,guest_name:true,total:true,created_at:true,expires_at:true,lock_owner:true,payment_started_at:true},orderBy:{created_at:"asc"},take:200}):[];
+  const pending=await tx.order.findMany({where:{tenant_id:t,status:"PENDING",...(!a.entitled?{payment_started_at:{not:null}}:{}),...where},select:{id:true,number:true,table_name:true,guest_name:true,total:true,created_at:true,expires_at:true,lock_owner:true,payment_started_at:true},orderBy:{created_at:"asc"},take:200});
   const history=await tx.order.findMany({where:{tenant_id:t,status:{not:"PENDING"},...(a.role==="CASHIER"?{paid_by:a.account_id}:{}),...where},select:{id:true,number:true,table_name:true,guest_name:true,total:true,status:true,created_at:true,paid_at:true},orderBy:{created_at:"desc"},take:100});
-  return {pending,history,actor:a};
+  const [outlet]=await tx.$queryRaw<{timezone:string}[]>`SELECT timezone FROM outlets WHERE id=${t}::uuid`;
+  return {pending,history,actor:a,timezone:outlet.timezone};
  });
 }
 export function orderDetail(token:string|undefined,id:string){
  uuid.parse(id);
  return tenantTask(token,{},async(tx,a)=>{
-  if(a.entitled)await expire(tx,a.tenant_id);
+  await expire(tx,a.tenant_id);
   const order=await tx.order.findFirst({where:{tenant_id:a.tenant_id,id,...(a.role==="CASHIER"?{OR:[{status:"PENDING"},{paid_by:a.account_id}]}:{})},include:{lines:true,outlet:{select:{name:true,timezone:true}}}});
   if(!order)throw new AccessDenied();
   const settings=await tx.outletSettings.findUniqueOrThrow({where:{tenant_id:a.tenant_id}});

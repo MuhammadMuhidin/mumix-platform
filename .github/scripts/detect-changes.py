@@ -59,6 +59,8 @@ def classify(paths):
                 selected.add("operations")
         elif path.startswith("apps/order/"):
             selected.add("order")
+            if path.startswith("apps/order/infra/") or path.startswith("apps/order/docker-compose") or path == "apps/order/Dockerfile":
+                selected.add("operations")
         elif path.startswith("apps/cash/"):
             selected.add("cash")
             if path in {"apps/cash/Dockerfile", "apps/cash/infra/ops.py", "apps/cash/infra/configure.py"} or path.startswith("apps/cash/docker-compose"):

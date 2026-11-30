@@ -33,7 +33,7 @@ async function details(tx:Tx,t:string){
  if(!outlet)throw missing();
  const settings=await tx.outletSettings.findUniqueOrThrow({where:{tenant_id:t}});
  const hours=await tx.openingHours.findMany({where:{tenant_id:t}});
- const [local]=await tx.$queryRaw<{business_date:Date;weekday:number;minute:number}[]>`SELECT (clock_timestamp() AT TIME ZONE ${outlet.timezone})::date AS business_date,extract(dow FROM clock_timestamp() AT TIME ZONE ${outlet.timezone})::int AS weekday,(extract(hour FROM clock_timestamp() AT TIME ZONE ${outlet.timezone})*60+extract(minute FROM clock_timestamp() AT TIME ZONE ${outlet.timezone}))::int AS minute`;
+ const [local]=await tx.$queryRaw<{business_date:string;weekday:number;minute:number}[]>`WITH local AS (SELECT clock_timestamp() AT TIME ZONE ${outlet.timezone} AS ts) SELECT to_char(ts,'YYYY-MM-DD') AS business_date,extract(dow FROM ts)::int AS weekday,(extract(hour FROM ts)*60+extract(minute FROM ts))::int AS minute FROM local`;
  const policy:FeePolicy={serviceBps:settings.service_bps,taxBps:settings.tax_bps,taxBase:settings.tax_base==="SUBTOTAL_WITH_SERVICE"?"SUBTOTAL_WITH_SERVICE":"SUBTOTAL"};
  const open=isOpen(hours.map(h=>({weekday:h.weekday,openMinute:h.open_minute,closeMinute:h.close_minute,allDay:h.all_day})),local.weekday,local.minute,settings.paused);
  return {outlet,settings,local,policy,open};
@@ -90,7 +90,7 @@ async function create(tx:Tx,t:string,tableId:string|null,source:"QR"|"CASHIER",i
  const [sequence]=await tx.$queryRaw<{number:bigint}[]>`SELECT next_order_number(${t}::uuid,${d.local.business_date}::date) AS number`;
  // Explicit INSERT columns preserve the least-privilege checkout transition grants.
  const [o]=await tx.$queryRaw<{id:string}[]>`INSERT INTO orders(tenant_id,business_date,number,table_id,table_name,source,guest_name,public_token_hash,request_key,request_fingerprint,expires_at,subtotal,service_fee,tax,total,service_bps,tax_bps,tax_base)
- VALUES(${t}::uuid,${d.local.business_date}::date,${sequence.number},${tableId}::uuid,${table?.name??"Bawa pulang"},${source}::order_source,${input.guestName||null},${digest(input.receiptToken)},${input.requestKey}::uuid,${fingerprint},clock_timestamp()+make_interval(mins=>${d.settings.expiry_minutes}),${BigInt(totals.subtotal)},${BigInt(totals.serviceFee)},${BigInt(totals.tax)},${BigInt(totals.total)},${d.policy.serviceBps},${d.policy.taxBps},${d.policy.taxBase}) RETURNING id`;
+ VALUES(${t}::uuid,${d.local.business_date}::date,${sequence.number},${tableId}::uuid,${table?.name??"Bawa pulang"},${source}::order_source,${input.guestName||null},${digest(input.receiptToken)},${input.requestKey}::uuid,${fingerprint},clock_timestamp()+make_interval(mins=>${d.settings.expiry_minutes}::int),${BigInt(totals.subtotal)},${BigInt(totals.serviceFee)},${BigInt(totals.tax)},${BigInt(totals.total)},${d.policy.serviceBps},${d.policy.taxBps},${d.policy.taxBase}) RETURNING id`;
  await tx.orderLine.createMany({data:lines.map(l=>({tenant_id:t,order_id:o.id,...l.snapshot}))});
  await tx.auditEvent.create({data:{tenant_id:t,actor_id:actor,order_id:o.id,action:"ORDER_CREATED",details:{source}}});
  return {id:o.id};

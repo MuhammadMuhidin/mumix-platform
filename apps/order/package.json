@@ -14,7 +14,8 @@
     "db:migrate": "prisma migrate deploy",
     "admin": "node scripts/admin.mjs",
     "test:unit": "node --test tests/unit/*.test.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
@@ -36,7 +37,8 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
     "prisma": "7.10.1",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@playwright/test": "1.65.1"
   },
   "overrides": {
     "@prisma/config": {

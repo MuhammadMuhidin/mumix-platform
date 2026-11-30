@@ -1,5 +1,5 @@
 "use client";
-import {useState,useSyncExternalStore} from "react";
+import {useRef,useState,useSyncExternalStore} from "react";
 import {useRouter} from "next/navigation";
 import Image from "next/image";
 import type {Catalog,CartLine,CatalogItem} from "@/modules/order/input";
@@ -30,6 +30,7 @@ export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
  const [table,setTable]=useState("");
  const [query,setQuery]=useState("");
  const [busy,setBusy]=useState(false);
+ const submission=useRef(false);
  const [error,setError]=useState("");
  const draft=local??parse(stored);
  const lines=draft?.lines??(mode.mode==="EDIT"?mode.initial:[]);
@@ -49,8 +50,8 @@ export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
  let total:ReturnType<typeof calculateTotals>|null=null;
  try{if(prices.length&&prices.every(p=>p.valid))total=calculateTotals(prices,catalog.policy);}catch{}
  async function submit(){
-  if(!total||busy)return;
-  setBusy(true);setError("");
+  if(!total||submission.current)return;
+  submission.current=true;setBusy(true);setError("");
   const current=draft??fresh(lines,guestName);
   setLocal(current);if(key)save(key,JSON.stringify(current));
   try{
@@ -60,8 +61,9 @@ export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
    const result=await response.json() as {id?:string;error?:string};
    if(!response.ok||!result.id)throw Error(result.error??"Gagal menyimpan.");
    if(key){save(key,"");save(key+":last",current.receiptToken);}
+   setLocal(null);
    router.push(mode.mode==="QR"?"/receipt/"+current.receiptToken:"/dashboard/orders/"+result.id);
-  }catch(e){setError(e instanceof Error?e.message:"Koneksi terputus. Coba lagi tanpa mengubah pesanan.");}finally{setBusy(false);}
+  }catch(e){setError(e instanceof Error?e.message:"Koneksi terputus. Coba lagi tanpa mengubah pesanan.");}finally{submission.current=false;setBusy(false);}
  }
  return <><p className="muted">{catalog.tableName}</p><h1>{catalog.name}</h1>{!catalog.open&&mode.mode!=="EDIT"?<p role="status">Pemesanan sedang ditutup.</p>:null}{mode.mode==="CASHIER"?<label className="label">Meja<select value={table} onChange={e=>setTable(e.target.value)}><option value="">Bawa pulang</option>{mode.tables.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>:null}<label className="label">Cari menu<input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nama menu atau kategori"/></label>
  <fieldset disabled={busy} style={{border:0,padding:0,margin:0,minWidth:0}}><div className="grid">{catalog.items.filter(m=>(m.name+" "+m.category).toLowerCase().includes(query.toLowerCase())).map(item=><Item key={item.id} item={item} photoUrl={"/api/menu-photo/"+item.id+(mode.mode==="QR"?"?"+new URLSearchParams({slug:mode.slug,token:mode.token}).toString():"")} add={l=>update([...lines,l])}/>)}</div>

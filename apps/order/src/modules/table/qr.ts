@@ -12,7 +12,7 @@ function codewords(value:string){
  const bytes=Array.from(new TextEncoder().encode(value));if(bytes.length>271||bytes.some(b=>b>127))throw new RangeError('QR URL too long or non-ASCII');
  const bits:number[]=[];function add(n:number,count:number){for(let i=count-1;i>=0;i--)bits.push((n>>>i)&1);}
  add(4,4);add(bytes.length,16);for(const b of bytes)add(b,8);add(0,Math.min(4,2192-bits.length));while(bits.length%8)add(0,1);
- const data:number[]=[];for(let i=0;i<bits.length;i+=8)data.push(bits.slice(i,i+8).reduce((n,b)=>(n<<1)|b,0));for(let i=0;data.length<274;i++)data.push(i%2===0?236:17);
+ const data:number[]=[];for(let i=0;i<bits.length;i+=8)data.push(bits.slice(i,i+8).reduce((n,b)=>(n<<1)|b,0));for(let pad=0;data.length<274;pad++)data.push(pad%2===0?236:17);
  const blocks:number[][]=[];let offset=0;for(const len of [68,68,69,69]){blocks.push(data.slice(offset,offset+len));offset+=len;}
  const ecc=blocks.map(b=>parity(b,18));const out:number[]=[];for(let i=0;i<69;i++)for(const b of blocks)if(i<b.length)out.push(b[i]);for(let i=0;i<18;i++)for(const b of ecc)out.push(b[i]);return out;
 }
