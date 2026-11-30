@@ -17,7 +17,13 @@ async function login(page:Page,user:string,pass:string){
 async function change(page:Page,old:string,next:string){
  await expect(page).toHaveURL(/\/change-password/);
  await inspectPage(page,"change-password");
- for(const [label,value] of [["Kata sandi saat ini",old],["Kata sandi baru",next],["Ulangi kata sandi",next]]){
+ await expect(page.getByLabel("Kata sandi saat ini",{exact:true})).toHaveCount(0);
+ // Reusing the temporary password must still be rejected by the server.
+ await page.getByLabel("Kata sandi baru",{exact:true}).fill(old);
+ await page.getByLabel("Ulangi kata sandi",{exact:true}).fill(old);
+ await page.getByRole("button",{name:"Simpan kata sandi"}).click();
+ await expect(page.getByRole("alert")).toContainText("Kata sandi tidak valid");
+ for(const [label,value] of [["Kata sandi baru",next],["Ulangi kata sandi",next]]){
   const field=page.getByLabel(label,{exact:true});
   await expect(field).toHaveAttribute("type","password");
   await field.fill(value);
@@ -128,6 +134,17 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  const ownerContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),ownerPage=await ownerContext.newPage();
  watch(ownerPage);
  await login(ownerPage,owner,ownerTemp);await change(ownerPage,ownerTemp,ownerPass);
+ // A normal authenticated session cannot change password without its current password.
+ await ownerPage.goto("/change-password");
+ const currentPassword=ownerPage.getByLabel("Kata sandi saat ini",{exact:true});
+ await expect(currentPassword).toBeVisible();
+ await currentPassword.evaluate(input=>{(input as HTMLInputElement).disabled=true;});
+ const unauthorizedPassword=password();
+ await ownerPage.getByLabel("Kata sandi baru",{exact:true}).fill(unauthorizedPassword);
+ await ownerPage.getByLabel("Ulangi kata sandi",{exact:true}).fill(unauthorizedPassword);
+ await ownerPage.getByRole("button",{name:"Simpan kata sandi"}).click();
+ await expect(ownerPage.getByRole("alert")).toContainText("Kata sandi tidak valid");
+ await ownerPage.goto("/dashboard");
  await inspectPage(ownerPage,"dashboard");
  await ownerPage.goto("/dashboard/manage?bagian=kategori");await noHorizontalOverflow(ownerPage);
  await ownerPage.getByRole("button",{name:"Buka menu"}).click();await expect(ownerPage.getByRole("dialog").getByRole("link",{name:"Laporan"})).toBeVisible();await ownerPage.keyboard.press("Escape");
