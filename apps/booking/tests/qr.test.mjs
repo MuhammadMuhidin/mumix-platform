@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {qrMatrix} from '../src/domain/qr.mjs';
+test('v5-L byte QR matches independently generated mask-0 reference',()=>{const rows=qrMatrix('https://booking.mumix.biz.id/status/'+'a'.repeat(43)).map(row=>parseInt(row.join(''),2).toString(16).padStart(10,'0'));
+assert.deepEqual(rows,["1fc446627f","10488bbf41","175221155d","174996665d","174996625d","10477bbe41","1fd555557f","00122eef00","1df11998c4","032bb99dcd","14fb744cb1","02a9deec09","01ce699ce1","1c026991c5","0ac484483b","1bae2eed1a","197d199bc1","0d37b99845","16fb74450b","0e89deef92","1a6e699943","0aa26999e9","13f08444a3","03022eeec2","01d9199bc3","008bb999c5","16ef74454b","0caddeedd2","1342799bf0","0016699b17","1fd484475b","10522eef11","17551999f2","174b999b3e","175744443b","1051eeedc2","1fd6599bc3"]);});
+test('oversized QR fails rather than truncating token',()=>assert.throws(()=>qrMatrix('x'.repeat(107))));

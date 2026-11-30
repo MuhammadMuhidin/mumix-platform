@@ -28,10 +28,10 @@ async function checkProof(c,t,b,amount,uploadKey,sha=null){
 }
 export async function uploadProof(raw,req){
  const amount=parse(positive,Number(req.headers.get('x-payment-amount'))),uploadKey=parse(key,req.headers.get('x-request-key'));
- const initial=await tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});await checkProof(c,t,b,amount,uploadKey);return t.id;});
+ const initial=await tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});const prior=await checkProof(c,t,b,amount,uploadKey);return {tenant:t.id,prior};});
  const prepared=await prepareImage(req);
  // Do not hold a database lock during untrusted upload or object IO.
- const objectKey=await putImage(initial,prepared);
+ if(initial.prior){if(initial.prior.content_sha!==prepared.sha)throw new HttpError(409,'Permintaan berbeda');return {id:initial.prior.id};}const objectKey=await putImage(initial.tenant,prepared);
  return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});const prior=await checkProof(c,t,b,amount,uploadKey,prepared.sha);if(prior)return {id:prior.id};
  const p=(await c.query("INSERT INTO payment_proofs(tenant_id,booking_id,object_key,amount,status,content_sha,upload_key) VALUES($1,$2,$3,$4,'pending',$5,$6) RETURNING id",[t.id,b.id,objectKey,amount,prepared.sha,uploadKey])).rows[0];
  await c.query("UPDATE bookings SET status='proof_pending',hold_until=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2",[t.id,b.id]);await audit(c,t.id,null,'proof_submitted',b.id);return p;
@@ -49,6 +49,7 @@ export async function getEvidence(a,id,kind){
 const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('verify'),bookingId:uuid,proofId:uuid,amount:money,reason:z.string().trim().max(500),reference:name}),
  z.object({action:z.literal('onsite'),bookingId:uuid,amount:positive,method:z.enum(['cash','bank','qris']),reference:name}),
+ z.object({action:z.literal('late_receipt'),bookingId:uuid,amount:positive,evidenceId:uuid,method:z.enum(['cash','bank','qris']),reference:name}),
  z.object({action:z.literal('refund'),bookingId:uuid,obligationId:uuid,evidenceId:uuid,method:z.enum(['cash','bank','qris']),reference:name})
 ]);
 export async function paymentCommand(a,input){
@@ -78,6 +79,11 @@ export async function paymentCommand(a,input){
  }else if(x.action==='onsite'){
  if(!['confirmed','checked_in'].includes(b.status)||Number(b.total)-bal.net!==x.amount)throw new HttpError(409,'Pelunasan harus sebesar sisa tagihan');
  await receipt(x.amount,x.method);
+ }else if(x.action==='late_receipt'){
+ if(!['expired','cancelled','rejected','no_show','completed'].includes(b.status))throw new HttpError(409,'Gunakan alur pembayaran aktif');
+ if(!(await c.query('SELECT 1 FROM operator_evidence WHERE tenant_id=$1 AND booking_id=$2 AND id=$3',[t.id,b.id,x.evidenceId])).rowCount)throw new HttpError(400,'Bukti dana wajib diunggah');
+ ledgerId=(await c.query("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,evidence_id,reference,operator_id) VALUES($1,$2,'receipt',$3,$4,$5,$6,$7) RETURNING id",[t.id,b.id,x.amount,x.method,x.evidenceId,x.reference,a.id])).rows[0].id;
+ await c.query("INSERT INTO refund_obligations(tenant_id,booking_id,amount,state,reason) VALUES($1,$2,$3,'due','Dana diterima setelah reservasi terminal')",[t.id,b.id,x.amount]);
  }else{
  const ob=(await c.query("SELECT * FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2 AND id=$3 AND state='due' FOR UPDATE",[t.id,b.id,x.obligationId])).rows[0];
  if(!ob||Number(ob.amount)>bal.net)throw new HttpError(409,'Refund tidak tersedia');

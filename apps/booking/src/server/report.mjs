@@ -1,8 +1,9 @@
 import {z} from 'zod';
-import {tx,HttpError} from './db.mjs';
+import {tx,HttpError,tenantLock} from './db.mjs';
 import {assertAccess} from './tenant.mjs';
 import {uuid,dateTime} from '../domain/config.mjs';
 import {privateBooking} from './public.mjs';
+import {expireHolds} from './engine.mjs';
 const maxRows=4800;
 const input=z.object({from:dateTime,to:dateTime,serviceId:uuid.nullable(),resourceId:uuid.nullable(),status:z.enum(['','held','proof_pending','approval_pending','correction','confirmed','checked_in','completed','cancelled','rejected','expired','no_show']),kind:z.enum(['operations','finance','customers'])}).strict().refine(x=>Date.parse(x.to)>Date.parse(x.from)&&Date.parse(x.to)-Date.parse(x.from)<=366*86400000);
 const money=n=>BigInt(n).toLocaleString('id-ID');
@@ -10,14 +11,13 @@ const labels={held:'Menunggu pembayaran',proof_pending:'Menunggu verifikasi',app
 function bounded(rows){if(rows.length>maxRows)throw new HttpError(422,'Data melebihi batas laporan; perkecil periode atau gunakan filter');return rows;}
 async function scope(c,a,kind){
  if(!a.tenant_id||!['owner','staff'].includes(a.role)||kind==='finance'&&a.role!=='owner')throw new HttpError(403,'Akses ditolak');
- const t=(await c.query('SELECT * FROM tenants WHERE id=$1',[a.tenant_id])).rows[0];
+ const t=await tenantLock(c,a.tenant_id);
  if(!t)throw new HttpError(404,'Usaha tidak ditemukan');assertAccess(t,'read');return t;
 }
 export async function report(a,raw){
  const p=input.safeParse(raw);if(!p.success)throw new HttpError(400,'Filter laporan tidak valid');const x=p.data;
  return tx(async c=>{
- await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
- const t=await scope(c,a,x.kind),args=[t.id,x.from,x.to,x.serviceId,x.resourceId,x.status,maxRows+1];
+ const t=await scope(c,a,x.kind);await expireHolds(c,t.id);const args=[t.id,x.from,x.to,x.serviceId,x.resourceId,x.status,maxRows+1];
  const filter="b.tenant_id=$1 AND ($4::uuid IS NULL OR b.service_id=$4) AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(b.snapshot->'allocations') al WHERE al->>'resourceId'=$5::text)) AND ($6='' OR b.status=$6)";
  const date=v=>new Date(v).toLocaleString('id-ID',{timeZone:t.timezone,dateStyle:'medium',timeStyle:'short'});
  let columns,rows,summary;

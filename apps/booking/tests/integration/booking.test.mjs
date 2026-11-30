@@ -1,0 +1,27 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {randomBytes,randomUUID} from 'node:crypto';import pg from 'pg';
+const url=process.env.BOOKING_TEST_DATABASE_URL;
+if(process.env.BOOKING_TEST_ONLY!=='1'||!url||!/^booking_test_[a-z0-9_]+$/.test(new URL(url).pathname.slice(1)))throw Error('Disposable booking_test_* database required');
+process.env.DATABASE_URL=url;process.env.BOOKING_TOKEN_SECRET=randomBytes(32).toString('hex');
+const {availability,createBooking}=await import('../../src/server/engine.mjs');const {db}=await import('../../src/server/db.mjs');const {status}=await import('../../src/server/public.mjs');
+const dbAdmin=new pg.Client({connectionString:url});await dbAdmin.connect();
+const config={schedule:Array.from({length:7},(_,day)=>({day,start:0,end:1440})),leadMin:0,leadMax:43200,holdMinutes:30,retryMinutes:15,maxRetries:2,lateMinutes:15};
+const policy={pricing:'session',perParticipant:false,rates:[],depositKind:'percent',depositValue:50,settleBefore:'complete',refundRules:[],reschedule:{enabled:false,cutoffMinutes:0,maxChanges:0,confirmation:'manual'},fields:[],description:''};
+const q=(sql,params)=>dbAdmin.query(sql,params);
+async function fixture(kind='exclusive'){
+ const slug='test-'+randomUUID(),t=(await q("INSERT INTO tenants(slug,name,publication,published_at,expires_at,config) VALUES($1,'Fixture','live',now(),now()+interval '2 days',$2) RETURNING id",[slug,JSON.stringify(config)])).rows[0].id;
+ const s=(await q("INSERT INTO services(tenant_id,name,confirmation,payment_mode,duration_min,duration_max,duration_step,min_participants,max_participants,price,config) VALUES($1,'Fixture','auto','onsite',60,60,60,1,4,10000,$2) RETURNING id",[t,JSON.stringify(policy)])).rows[0].id;
+ const resource=(await q('INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,$2,$3,$4) RETURNING id',[t,'Resource',kind,kind==='shared'?3:1])).rows[0].id;
+ await q("INSERT INTO service_resources(tenant_id,service_id,resource_id,group_key,selection) VALUES($1,$2,$3,'main','auto')",[t,s,resource]);
+ const start=new Date(Math.ceil((Date.now()+3600000)/60000)*60000),end=new Date(+start+3600000);
+ let sessionId=null;if(kind==='shared'){sessionId=(await q('INSERT INTO service_sessions(tenant_id,service_id,resource_id,starts_at,ends_at,capacity) VALUES($1,$2,$3,$4,$5,3) RETURNING id',[t,s,resource,start,end])).rows[0].id;await q('INSERT INTO session_resources(tenant_id,session_id,resource_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5)',[t,sessionId,resource,start,end]);}
+ return {t,slug,s,range:{serviceId:s,start:start.toISOString(),end:end.toISOString(),participants:kind==='shared'?2:1,selected:{},sessionId}};
+}
+async function request(f,range=f.range){const v=await availability(f.slug,range);return {...range,quoteHash:v.quoteHash,customerName:'Fixture',phone:'081234567890',answers:{},methodId:null,key:randomBytes(32).toString('hex')};}
+test('concurrent exclusive booking is serialized and replay is idempotent',async()=>{
+ const f=await fixture(),x=await request(f),y=await request(f);
+ const all=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(all.filter(v=>v.status==='fulfilled').length,1);
+ const index=all.findIndex(v=>v.status==='fulfilled'),ok=all[index].value,replay=await createBooking(f.slug,index===0?x:y);assert.equal(replay.id,ok.id);assert.equal(replay.token,ok.token);assert.equal((await status(ok.token)).id,ok.id);
+});
+test('shared capacity counts holds/confirmed bookings across connections',async()=>{const f=await fixture('shared'),x=await request(f),y=await request(f);const res=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(res.filter(v=>v.status==='fulfilled').length,1);});
+test('foreign service from another tenant and stale prices are rejected',async()=>{const f=await fixture(),g=await fixture();await assert.rejects(()=>availability(f.slug,{...f.range,serviceId:g.s}));const x=await request(f);await q('UPDATE services SET price=20000 WHERE tenant_id=$1 AND id=$2',[f.t,f.s]);await assert.rejects(()=>createBooking(f.slug,x),e=>e.status===409);});
+test.after(async()=>{await dbAdmin.end();await db().end();});
