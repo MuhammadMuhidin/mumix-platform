@@ -1766,7 +1766,6 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
 .mumix-product-modal-header { display: flex; align-items: start; justify-content: space-between; gap: .75rem; padding: 1rem; border-bottom: 1px solid var(--line); }
 .mumix-product-modal-theme { color: var(--muted); font-size: .83rem; font-weight: 650; overflow-wrap: anywhere; }
 .mumix-product-modal-header h2 { margin: .2rem 0 0; font-size: clamp(1.2rem, 4vw, 1.7rem); }
-.mumix-product-modal .mumix-product-modal-close { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); }
 .mumix-product-modal-content { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 1rem; }
 .mumix-product-modal-content h3 { margin: 0 0 .75rem; font-size: 1.1rem; font-weight: 650; }
 .mumix-product-features { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; margin: 0 0 .65rem; padding: 0; list-style: none; }

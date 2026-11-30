@@ -30,10 +30,7 @@ export function CollectionProductDialog({ dialogRef, themeName, onClose }: {
     onClick={event => { if (event.target === event.currentTarget) dialogRef.current?.close(); }}>
     <div className="mumix-product-modal-panel">
       <header className="mumix-product-modal-header">
-        <div><span className="mumix-product-modal-theme">{themeName}</span><h2 id="collection-product-dialog-title">Detail yang didapat</h2></div>
-        <button type="button" className="quiet mumix-product-modal-close" aria-label="Tutup detail" autoFocus onClick={() => dialogRef.current?.close()}>
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
-        </button>
+        <div><span className="mumix-product-modal-theme">{themeName}</span><h2 id="collection-product-dialog-title" tabIndex={-1}>Detail yang didapat</h2></div>
       </header>
       <div className="mumix-product-modal-content">
         <h3>Fitur undangan</h3>

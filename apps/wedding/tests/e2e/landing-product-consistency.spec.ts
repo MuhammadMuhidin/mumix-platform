@@ -51,6 +51,11 @@ test('landing and collections describe the same invitation features and limits',
     await expect(modal).toContainText('Setelah diterbitkan, seluruh data undangan terkunci.');
     await expect(modal).toContainText('Masa aktif undangan 1 bulan sejak diterbitkan (LIVE).');
     await expect(modal).toContainText('Harga yang tampil sudah all-in untuk seluruh fitur undangan selama masa aktif, tanpa biaya tambahan.');
+    await expect(modal.getByRole('button')).toHaveCount(1);
+    await modal.getByRole('button', { name: 'Tutup', exact: true }).click();
+    await expect(modal).toBeHidden();
+    await expect(page.locator('.mumix-card-inclusions').first()).toBeFocused();
+    await page.locator('.mumix-card-inclusions').first().click();
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Spesifikasi produk' })).toHaveCount(0);

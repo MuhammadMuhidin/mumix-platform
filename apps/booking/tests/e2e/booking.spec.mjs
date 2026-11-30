@@ -46,9 +46,19 @@ test('admin controls real public package presentation and inactive plans are hid
  expect(await page.locator('.mumix-subscription-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(1);
  if(originalViewport) await page.setViewportSize(originalViewport);
  await expect(card).toContainText('Setara Rp71.200 per bulan');
- await card.getByRole('button',{name:'Lihat detail yang didapat'}).click();
+ const detailTrigger=card.getByRole('button',{name:'Lihat detail yang didapat'});
+ await expect(detailTrigger).toHaveCSS('color','rgb(120, 86, 184)');
+ await expect(detailTrigger).toHaveCSS('background-color','rgb(240, 234, 249)');
+ await detailTrigger.hover();
+ await expect(detailTrigger).toHaveCSS('background-color','rgb(240, 234, 249)');
+ await detailTrigger.click();
  const details=page.getByRole('dialog',{name:'Detail yang didapat'});
  await expect(details.getByRole('heading',{name:'Fitur Mumix Booking'})).toBeVisible();
+ await expect(details.getByRole('button')).toHaveCount(1);
+ await details.getByRole('button',{name:'Tutup',exact:true}).click();
+ await expect(details).not.toBeVisible();
+ await expect(card.getByRole('button',{name:'Lihat detail yang didapat'})).toBeFocused();
+ await card.getByRole('button',{name:'Lihat detail yang didapat'}).click();
  await page.keyboard.press('Escape');
  await expect(details).not.toBeVisible();
  await expect(card.getByRole('button',{name:'Lihat detail yang didapat'})).toBeFocused();
@@ -81,6 +91,7 @@ test('admin controls real public package presentation and inactive plans are hid
 for(const width of [390,1440])test('canonical store navigation '+width,async({page})=>{
  await page.setViewportSize({width,height:844});
  await page.goto('/');
+ await expect(page.locator('.booking-hero a[href^="https://wa.me/"]')).toHaveCount(0);
  await expect(page.locator('main footer')).toHaveCount(0);
  await expect(page.locator('body > .mumix-work-footer')).not.toBeVisible();
  await expect(page.getByRole('heading',{name:'Pertanyaan umum',exact:true})).toBeVisible();
