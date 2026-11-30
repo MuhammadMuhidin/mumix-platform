@@ -12,7 +12,7 @@ const input=z.discriminatedUnion("action",[
  z.object({action:z.literal("confirm"),orderId:uuid,methodId:uuid,key:uuid,tendered:z.string().regex(/^\d{1,13}$/).transform(Number).refine(n=>n<=1_000_000_000_000),confirmed:z.literal(true)}),
  z.object({action:z.literal("cancel"),orderId:uuid,reason:z.string().trim().min(1).max(500)}),
  z.object({action:z.literal("recover"),orderId:uuid,key:uuid,tendered:z.string().regex(/^\d{1,13}$/).transform(Number).refine(n=>n<=1e12),reason:z.string().trim().min(1).max(500),confirmed:z.literal(true)}),
- z.object({action:z.literal("reconcile"),orderId:uuid,reason:z.string().trim().min(1).max(500),confirmed:z.literal(true)}),
+ z.object({action:z.literal("reconcile"),orderId:uuid,key:uuid,reason:z.string().trim().min(1).max(500),confirmed:z.literal(true)}),
 ]);
 const lease=(token:string,orderId:string)=>digest("order-checkout:"+token+":"+orderId);
 export function paymentAction(token:string|undefined,raw:unknown){
@@ -28,7 +28,7 @@ export function paymentAction(token:string|undefined,raw:unknown){
    case "confirm":result=await tx.$queryRaw`SELECT confirm_checkout(${t}::uuid,${v.orderId}::uuid,${u}::uuid,${h},${v.key}::uuid,${v.methodId}::uuid,${BigInt(v.tendered)}) AS ok`;break;
    case "cancel":result=await tx.$queryRaw`SELECT cancel_pending(${t}::uuid,${v.orderId}::uuid,${u}::uuid,${v.reason}) AS ok`;break;
    case "recover":result=await tx.$queryRaw`SELECT reconcile_received_payment(${t}::uuid,${v.orderId}::uuid,${u}::uuid,${v.key}::uuid,${BigInt(v.tendered)},${v.reason}) AS ok`;break;
-   case "reconcile":result=await tx.$queryRaw`SELECT reconcile_no_payment(${t}::uuid,${v.orderId}::uuid,${u}::uuid,${v.reason}) AS ok`;break;
+   case "reconcile":result=await tx.$queryRaw`SELECT reconcile_no_payment(${t}::uuid,${v.orderId}::uuid,${u}::uuid,${v.key}::uuid,${v.reason}) AS ok`;break;
   }
   if(!result[0]?.ok)throw Error("Status pesanan berubah atau akses ditolak.");
  });

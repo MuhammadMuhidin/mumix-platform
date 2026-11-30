@@ -28,6 +28,8 @@ psql_test < tests/integration/no-payment-expiry.sql
 apply_migration prisma/migrations/20261130000700_production_guards/migration.sql
 psql_test < tests/integration/recovery-reset.sql
 psql_test < tests/integration/production-guards.sql
+apply_migration prisma/migrations/20261130000800_collection_attempt/migration.sql
+apply_migration prisma/migrations/20261130000900_collection_version/migration.sql
 psql_test < tests/integration/concurrency.sql
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"; docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
@@ -45,3 +47,15 @@ for index in 1 2; do
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
 [[ "$(cat "$tmp"/lock-* | sort | paste -sd,)" == "f,t" ]]
+psql_test < tests/integration/collection-attempt.sql
+# Both requests carry the same details captured before either request commits.
+payment_args=$(psql_test -qAt -c "SELECT format('%L,%L,%L,%L,%L,%L,20000',tenant_id,id,lock_owner,lock_token_hash,collection_key,collection_method_id) FROM orders WHERE tenant_id='$tenant'")
+
+for index in 1 2; do
+  psql_test -qAt -c "SET ROLE order_tenant; BEGIN; SET LOCAL mumix.tenant_id='$tenant';
+    SELECT confirm_checkout($payment_args); COMMIT;" > "$tmp/paid-$index" &
+  pids[$index]=$!
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+[[ "$(cat "$tmp"/paid-* | sort | paste -sd,)" == "t,t" ]]
+[[ "$(psql_test -qAt -c "SELECT count(*) FROM audit_events WHERE tenant_id='$tenant' AND action='PAYMENT_CONFIRMED'")" == 1 ]]
