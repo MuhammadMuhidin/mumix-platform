@@ -14,6 +14,9 @@ MAIN = "refs/heads/main"
 
 
 class ClassifyTests(unittest.TestCase):
+    def test_order_operations_select_shared_gate(self):
+        self.assertEqual(ci.classify(["apps/order/infra/ops.py"]), {"order", "operations"})
+
     def test_order_only_excludes_existing_products(self):
         self.assertEqual(ci.classify(["apps/order/src/modules/order/pricing.ts"]), {"order"})
         self.assertEqual(ci.select("workflow_dispatch", MAIN, "", "", "order"), {"order"})

@@ -1,0 +1,18 @@
+services:
+  postgres:
+    restart: unless-stopped
+    cpus: ${ORDER_DB_CPUS:?}
+    mem_limit: ${ORDER_DB_MEMORY:?}
+  minio:
+    restart: unless-stopped
+    cpus: ${ORDER_STORAGE_CPUS:?}
+    mem_limit: ${ORDER_STORAGE_MEMORY:?}
+  frontend:
+    restart: unless-stopped
+    cpus: ${ORDER_APP_CPUS:?}
+    mem_limit: ${ORDER_APP_MEMORY:?}
+    networks: [private, front, proxy]
+networks:
+  proxy:
+    external: true
+    name: proxy
