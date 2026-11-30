@@ -17,9 +17,19 @@ async function login(page:Page,user:string,pass:string){
 async function change(page:Page,old:string,next:string){
  await expect(page).toHaveURL(/\/change-password/);
  await inspectPage(page,"change-password");
- await page.getByLabel("Kata sandi saat ini").fill(old);
- await page.getByLabel("Kata sandi baru",{exact:true}).fill(next);
- await page.getByLabel("Ulangi kata sandi").fill(next);
+ for(const [label,value] of [["Kata sandi saat ini",old],["Kata sandi baru",next],["Ulangi kata sandi",next]]){
+  const field=page.getByLabel(label,{exact:true});
+  await expect(field).toHaveAttribute("type","password");
+  await field.fill(value);
+  await page.getByRole("button",{name:"Tampilkan "+label.toLowerCase(),exact:true}).click();
+  await expect(field).toHaveAttribute("type","text");
+  await expect(field).toHaveValue(value);
+  await expect(page).toHaveURL(/\/change-password/);
+  await page.getByRole("button",{name:"Sembunyikan "+label.toLowerCase(),exact:true}).click();
+  await expect(field).toHaveAttribute("type","password");
+  await expect(field).toHaveValue(value);
+ }
+ await noHorizontalOverflow(page);
  await page.getByRole("button",{name:"Simpan kata sandi"}).click();
  await expect(page).toHaveURL(/\/dashboard/);
 }
