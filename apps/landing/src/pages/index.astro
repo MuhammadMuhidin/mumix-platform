@@ -18,9 +18,9 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
 </head>
 <body data-mumix-product="landing">
 <a class="skip" href="#main">Lewati ke konten</a>
-<header class="mumix-unified-header" data-product="landing"><div class="mumix-brand-inner"><a class="mumix-unified-brand" href="/" aria-label="MUMIX, beranda"><span class="mumix-unified-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span><span class="mumix-unified-word">MUMIX</span></a><nav class="mumix-product-nav" aria-label="Navigasi utama"><a href="/" aria-current="page"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 10l9-7 9 7v10H3z M9 20v-7h6v7"/></svg><span>Beranda</span></a><a href="#produk"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg><span>Produk</span></a><a href="#tentang"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><span>Tentang</span></a></nav></div></header>
+<header class="mumix-unified-header" data-product="landing"><div class="mumix-brand-inner"><a class="mumix-unified-brand" href="/" aria-label="MUMIX, beranda"><span class="mumix-unified-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span><span class="mumix-unified-word">MUMIX</span></a><nav class="mumix-product-nav" aria-label="Navigasi utama"><a href="#beranda" aria-current="page"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 10l9-7 9 7v10H3z M9 20v-7h6v7"/></svg><span>Beranda</span></a><a href="#produk"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg><span>Produk</span></a><a href="#tentang"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><span>Tentang</span></a></nav></div></header>
 <main id="main">
-  <section class="hero shell" aria-labelledby="hero-title">
+  <section id="beranda" class="hero shell" aria-labelledby="hero-title">
     <div class="hero-copy">
       <p class="eyebrow"><span class="sparkle" aria-hidden="true">✳</span> SATU RUMAH, BANYAK SOLUSI</p>
       <h1 id="hero-title">Ruang digital untuk <em>hal-hal berarti.</em></h1>
@@ -183,21 +183,6 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
   </section>
 </main>
 <footer class="mumix-ecosystem-footer"><p>© {new Date().getUTCFullYear()} MUMIX</p></footer>
-<script>
-  const links = document.querySelectorAll<HTMLAnchorElement>('.mumix-product-nav a');
-  function syncNavigation() {
-    const hash = window.location.hash;
-    for (const link of links) {
-      const target = link.getAttribute('href');
-      const active = target === '/' ? !['#produk', '#tentang'].includes(hash) : target === hash;
-      if (active) link.setAttribute('aria-current', target === '/' ? 'page' : 'location');
-      else link.removeAttribute('aria-current');
-      link.querySelector('svg')?.setAttribute('stroke-width', active ? '2.8' : '1.5');
-    }
-  }
-  syncNavigation();
-  window.addEventListener('hashchange', syncNavigation);
-  window.addEventListener('popstate', syncNavigation);
-</script>
+<script is:inline type="module" src="/assets/landing-navigation.js"></script>
 </body>
 </html>
