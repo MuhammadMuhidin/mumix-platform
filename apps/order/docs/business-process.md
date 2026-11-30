@@ -27,6 +27,6 @@ Produk pemesanan melalui QR meja dengan pembayaran langsung ke kasir. Satu outle
 25. Admin MUMIX hanya akun, paket, langganan; tidak akses menu, rincian maupun nominal penjualan.
 26. Slug dibuat admin, permanen, unik, reserved names, tidak dialokasikan ulang; keamanan berdasarkan tenant ID.
 27. Katalog hanya melalui QR meja yang valid; tidak ada katalog publik terpisah, delivery atau order dari rumah.
-28. Keranjang localStorage per outlet/meja, kedaluwarsa 24 jam; validasi server; clear setelah sukses; simpan tautan status terakhir.
+28. Keranjang localStorage per outlet/meja, kedaluwarsa 24 jam; validasi server; kosongkan setelah sukses; arahkan langsung ke halaman status/struk bertoken tanpa menyimpan tautan pesanan terakhir atau menampilkannya di katalog QR.
 29. Akun dan langganan dibuat atomik setelah pembayaran langganan; password sementara, wajib diganti saat pertama login; renewal aktif menambah dari akhir sebelumnya, expired dari aktivasi baru; histori permanen; tanpa trial.
 30. Lock pembayaran sementara atomik, hanya pemegang lock dapat konfirmasi; pelepasan hanya sebelum uang diterima, lease terbatas dan pemeriksaan ketika ditinggalkan; idempotent; jangan menerima pembayaran lagi tanpa rekonsiliasi jika koneksi putus.

@@ -222,12 +222,26 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await guest.getByRole("button",{name:"Kurangi Nasi Goreng"}).click();await expect(guest.getByRole("heading",{name:"Total Rp20.000"})).toBeVisible();
  await expect(secondTab.getByRole("heading",{name:"Total Rp20.000"})).toBeVisible();
  await inspectPage(guest,"table-cart");
+ // Legacy receipt shortcuts are removed, without deleting an in-progress cart.
+ await guest.evaluate(()=>{
+  const draftKey=Object.keys(localStorage).find(k=>k.startsWith("mumix-order:cart:")&&!k.endsWith(":last"));
+  if(!draftKey)throw Error("Expected persisted cart");
+  localStorage.setItem(draftKey+":last","a".repeat(64));
+  localStorage.setItem("mumix-order:cart:legacy:other-table:last","b".repeat(64));
+ });
  await guest.reload();await expect(guest.getByRole("heading",{name:"Keranjang (1)"})).toBeVisible();
+ await expect(guest.getByRole("button",{name:"Lihat pesanan terakhir",exact:true})).toHaveCount(0);
+ await expect.poll(()=>guest.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("mumix-order:cart:")&&k.endsWith(":last")))).toEqual([]);
  await guest.getByLabel("Nama panggilan (opsional)").fill("Tamu E2E");
  const submitted=guest.waitForRequest(r=>r.url().endsWith("/api/orders")&&r.method()==="POST");
  await guest.getByRole("button",{name:"Buat pesanan"}).click();await expect(guest).toHaveURL(/\/receipt\/[0-9a-f]{64}/);
  await expect(guest.getByRole("heading",{name:"Menunggu pembayaran"})).toBeVisible();
  await expect(secondTab.getByRole("heading",{name:"Keranjang (0)"})).toBeVisible();
+ await secondTab.reload();
+ await expect(secondTab.getByRole("heading",{name:"Keranjang (0)"})).toBeVisible();
+ await expect(secondTab.getByLabel("Nama panggilan (opsional)")).toHaveValue("");
+ await expect(secondTab.getByRole("button",{name:"Lihat pesanan terakhir",exact:true})).toHaveCount(0);
+ expect(await secondTab.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("mumix-order:cart:")&&k.endsWith(":last")))).toEqual([]);
  const original=(await submitted).postDataJSON();
  const post=(data:typeof original)=>guest.request.post("/api/orders",{headers:{origin:base},data});
  const newOrder=(guestName:string,token=original.token)=>post({...original,token,order:{...original.order,guestName,requestKey:randomUUID(),receiptToken:randomBytes(32).toString("hex")}});
