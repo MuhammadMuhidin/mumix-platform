@@ -33,11 +33,9 @@ const rupiah = new Intl.NumberFormat('id-ID', {
 export function HomeLanding({
   themes,
   canOrder,
-  contactUrl,
 }: {
   themes: ThemeListing[];
   canOrder: boolean;
-  contactUrl?: string;
 }) {
   // Only active themes returned by the catalog service can be linked or featured.
   const featuredPreviews = selectFeaturedThemes(themes);

@@ -13,7 +13,7 @@ export default async function HomePage() {
   return (
     <>
       <Navigation current="home" themes={catalog} />
-      <HomeLanding themes={catalog} canOrder={Boolean(contactUrl)} contactUrl={contactUrl} />
+      <HomeLanding themes={catalog} canOrder={Boolean(contactUrl)} />
     </>
   );
 }
