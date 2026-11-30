@@ -100,14 +100,14 @@ END $$;
 -- Remember subscription expiry while a collection needs reconciliation; do not revive it after renewal.
 ALTER TABLE orders ADD COLUMN collection_subscription_elapsed boolean NOT NULL DEFAULT false;
 CREATE OR REPLACE FUNCTION close_elapsed_orders() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 BEGIN
- IF OLD.subscription_end<=clock_timestamp() OR NOT NEW.enabled THEN
+ IF OLD.subscription_end<=clock_timestamp() OR NEW.subscription_end<=clock_timestamp() OR NOT NEW.enabled THEN
   UPDATE orders SET status='EXPIRED',lock_owner=NULL,lock_token_hash=NULL,lock_expires_at=NULL WHERE tenant_id=OLD.id AND status='PENDING' AND payment_started_at IS NULL;
   UPDATE orders SET collection_subscription_elapsed=true WHERE tenant_id=OLD.id AND status='PENDING' AND payment_started_at IS NOT NULL;
  END IF;
  RETURN NEW;
-END $;
+END $$;
 CREATE OR REPLACE FUNCTION reconcile_no_payment(p_tenant uuid,p_order uuid,p_owner uuid,p_reason text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE released uuid;

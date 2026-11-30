@@ -56,9 +56,9 @@ export async function manage(token:string|undefined,raw:unknown){
     break;
    }
    case "table":{
-    const code=opaque(),data={name:v.name,active:v.active&&!v.archive,archived_at:v.archive?new Date():null};
+    const code=opaque(),data={name:v.name,active:v.active};
     if(v.id){
-     count=await tx.$executeRaw`UPDATE dining_tables SET name=${data.name},active=${data.active},archived_at=${data.archived_at},qr_token=CASE WHEN ${v.rotate} OR qr_token IS NULL THEN ${code} ELSE qr_token END,qr_token_hash=CASE WHEN ${v.rotate} OR qr_token IS NULL THEN ${digest(code)} ELSE qr_token_hash END WHERE tenant_id=${t}::uuid AND id=${v.id}::uuid AND archived_at IS NULL`;
+     count=await tx.$executeRaw`UPDATE dining_tables SET name=${data.name},active=${data.active},qr_token=CASE WHEN ${v.rotate} OR qr_token IS NULL THEN ${code} ELSE qr_token END,qr_token_hash=CASE WHEN ${v.rotate} OR qr_token IS NULL THEN ${digest(code)} ELSE qr_token_hash END WHERE tenant_id=${t}::uuid AND id=${v.id}::uuid AND archived_at IS NULL`;
     }else await tx.$executeRaw`INSERT INTO dining_tables(tenant_id,name,active,qr_token,qr_token_hash) VALUES(${t}::uuid,${v.name},${v.active},${code},${digest(code)})`;
     break;
    }

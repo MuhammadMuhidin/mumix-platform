@@ -1,7 +1,9 @@
 export type Selection={menuId:string;variantId:string|null;additionIds:readonly string[]};
 export type Snapshot=Selection&{lineId:string;unitPrice:number};
 export function sameSelection(a:Selection,b:Selection){
- return a.menuId===b.menuId&&a.variantId===b.variantId&&a.additionIds.length===b.additionIds.length&&[...a.additionIds].sort().every((id,i)=>id===[...b.additionIds].sort()[i]);
+ if(a.menuId!==b.menuId||a.variantId!==b.variantId||a.additionIds.length!==b.additionIds.length)return false;
+ const left=[...a.additionIds].sort(),right=[...b.additionIds].sort();
+ return left.every((id,i)=>id===right[i]);
 }
 // An existing line may preserve its issued price only once, and only for its original selection.
 export function findSnapshot<T extends Snapshot>(line:Selection&{lineId?:string},snapshots:readonly T[]):T|undefined{

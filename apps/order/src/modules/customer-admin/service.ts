@@ -58,9 +58,9 @@ export function renew(token:string|undefined,raw:unknown){
   await event(tx,a.account_id,"SUBSCRIPTION_RENEWED",outlet.id);
  });
 }
-export function adminOverview(token:string|undefined,q="",customerPage=1,historyPage=1){
+export function adminOverview(token:string|undefined,q:unknown="",customerPage=1,historyPage=1){
  return adminTask(token,async tx=>{
-  const search=q.trim().slice(0,100);
+  const search=typeof q==="string"?q.trim().slice(0,100):"";
   const where=search?{OR:[{name:{contains:search,mode:"insensitive" as const}},{slug:{contains:search,mode:"insensitive" as const}},{accounts:{some:{role:"OWNER" as const,username:{contains:search,mode:"insensitive" as const}}}}]}:{};
   const [customerCount,historyCount]=await Promise.all([tx.outlet.count({where}),tx.subscription.count({where:{tenant:where}})]);
   const customerWindow=pageWindow(customerPage,customerCount),historyWindow=pageWindow(historyPage,historyCount);

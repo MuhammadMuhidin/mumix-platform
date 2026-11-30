@@ -34,11 +34,11 @@ export function paymentAction(token:string|undefined,raw:unknown){
  });
 }
 async function expire(tx:Tx,t:string){await tx.$queryRaw`SELECT expire_pending(${t}::uuid)`;}
-export function queue(token:string|undefined,search:string,pendingPage=1,historyPage=1){
+export function queue(token:string|undefined,search:unknown,pendingPage=1,historyPage=1){
  return tenantTask(token,{},async(tx,a)=>{
   const t=a.tenant_id;
   await expire(tx,t);
-  const filter=search.trim().slice(0,100);
+  const filter=typeof search==="string"?search.trim().slice(0,100):"";
   const where=filter?{OR:[{guest_name:{contains:filter,mode:"insensitive" as const}},{table_name:{contains:filter,mode:"insensitive" as const}},...(/^\d{1,12}$/.test(filter)?[{number:BigInt(filter)}]:[])]}:{};
   const pendingWhere:Prisma.OrderWhereInput={tenant_id:t,status:"PENDING",...(!a.entitled?{payment_started_at:{not:null}}:{}),...where};
   const historyWhere:Prisma.OrderWhereInput={tenant_id:t,status:{not:"PENDING"},...(a.role==="CASHIER"?{paid_by:a.account_id}:{}),...where};
