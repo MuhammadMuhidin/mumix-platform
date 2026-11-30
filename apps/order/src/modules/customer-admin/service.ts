@@ -44,14 +44,16 @@ export async function createCustomer(token:string|undefined,raw:unknown){
  });
 }
 export function renew(token:string|undefined,raw:unknown){
- const input=z.object({tenantId:z.uuid(),planId:z.uuid()}).parse(raw);
+ const input=z.object({tenantId:z.uuid(),planId:z.uuid(),requestKey:z.uuid()}).parse(raw);
  return adminTask(token,async(tx,a)=>{
   const plan=await planForActivation(tx,input.planId);
   const [outlet]=await tx.$queryRaw<{id:string;subscription_end:Date;enabled:boolean}[]>`SELECT id,subscription_end,enabled FROM outlets WHERE id=${input.tenantId}::uuid FOR UPDATE`;
   if(!outlet?.enabled)throw Error("Outlet tidak aktif.");
+  const prior=await tx.subscription.findUnique({where:{request_key:input.requestKey}});
+  if(prior){if(prior.tenant_id!==outlet.id||prior.plan_id!==plan.id)throw Error("Permintaan berbeda.");return;}
   const now=new Date(),start=new Date(Math.max(now.getTime(),outlet.subscription_end.getTime())),end=extendSubscription(now,outlet.subscription_end,plan.duration_days);
   await tx.outlet.update({where:{id:outlet.id},data:{subscription_end:end}});
-  await tx.subscription.create({data:{tenant_id:outlet.id,plan_id:plan.id,plan_name:plan.name,duration_days:plan.duration_days,price:plan.price,starts_at:start,ends_at:end,admin_id:a.account_id}});
+  await tx.subscription.create({data:{tenant_id:outlet.id,plan_id:plan.id,plan_name:plan.name,duration_days:plan.duration_days,price:plan.price,starts_at:start,ends_at:end,admin_id:a.account_id,request_key:input.requestKey}});
   await event(tx,a.account_id,"SUBSCRIPTION_RENEWED",outlet.id);
  });
 }
@@ -63,5 +65,21 @@ export function adminOverview(token:string|undefined){
    tx.subscription.findMany({select:{id:true,plan_name:true,price:true,starts_at:true,ends_at:true,tenant:{select:{name:true}}},orderBy:{created_at:"desc"},take:100}),
   ]);
   return {plans,outlets,history};
+ });
+}
+
+export function manageCustomer(token:string|undefined,raw:unknown){
+ const v=z.object({tenantId:z.uuid(),enabled:z.boolean(),password:passwordSchema.optional()}).parse(raw);
+ return adminTask(token,async(tx,a)=>{
+  const [outlet]=await tx.$queryRaw<{id:string}[]>`SELECT id FROM outlets WHERE id=${v.tenantId}::uuid FOR UPDATE`;
+  if(!outlet)throw Error("Outlet tidak ditemukan.");
+  await tx.outlet.update({where:{id:outlet.id},data:{enabled:v.enabled}});
+  if(v.password){
+   const owner=await tx.account.findFirstOrThrow({where:{tenant_id:outlet.id,role:"OWNER"}});
+   if(owner.username===v.password)throw Error("Kata sandi tidak valid.");
+   await tx.account.update({where:{id:owner.id},data:{password_hash:await hashPassword(v.password),must_change_password:true}});
+   await tx.session.deleteMany({where:{account_id:owner.id}});
+  }
+  await event(tx,a.account_id,v.password?"OWNER_RESET":"OUTLET_STATUS_CHANGED",outlet.id);
  });
 }

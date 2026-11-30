@@ -5,7 +5,7 @@ import {usernameSchema,passwordSchema} from "@/modules/auth/service";
 import type {Tx} from "@/shared/db";
 const id=z.uuid();
 const name=z.string().trim().min(1).max(160);
-const money=z.coerce.number().int().min(0).max(1_000_000_000_000);
+const money=z.string().trim().regex(/^\d{1,13}$/).pipe(z.coerce.number().int().min(0).max(1_000_000_000_000));
 const input=z.discriminatedUnion("kind",[
  z.object({kind:z.literal("category"),id:id.optional(),name,archive:z.boolean().default(false)}),
  z.object({kind:z.literal("menu"),id:id.optional(),categoryId:id,name,description:z.string().max(2000),price:money,active:z.boolean(),archive:z.boolean().default(false)}),
@@ -37,7 +37,7 @@ export function manage(token:string|undefined,raw:unknown){
     if(!await tx.category.findFirst({where:{id:v.categoryId,tenant_id:t,archived_at:null}}))throw Error("Kategori tidak tersedia.");
     const data={name:v.name,category_id:v.categoryId,description:v.description,price:BigInt(v.price),active:v.active&&!v.archive,archived_at:v.archive?new Date():null};
     if(v.id)count=(await tx.menuItem.updateMany({where:{id:v.id,tenant_id:t},data})).count;
-    else await tx.menuItem.create({data:{tenant_id:t,...data}});
+    else {if(await tx.menuItem.count({where:{tenant_id:t,archived_at:null}})>=500)throw Error("Batas teknis 500 menu tercapai.");await tx.menuItem.create({data:{tenant_id:t,...data}});}
     break;
    }
    case "option":{
