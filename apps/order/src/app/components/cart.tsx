@@ -4,7 +4,7 @@ import {useRouter} from "next/navigation";
 import type {Catalog,CartLine,CatalogItem} from "@/modules/order/input";
 import {calculateTotals} from "@/modules/order/pricing";
 type Draft={lines:CartLine[];guestName:string;requestKey:string;receiptToken:string;updatedAt:number};
-type Mode={mode:"QR";slug:string;token:string}|{mode:"CASHIER";tables:{id:string;name:string}[]}|{mode:"EDIT";orderId:string;version:number;initial:CartLine[];guestName:string};
+type Mode={mode:"QR";slug:string;token:string}|{mode:"CASHIER";tables:{id:string;name:string}[]}|{mode:"EDIT";orderId:string;version:number;initial:CartLine[];guestName:string;snapshots:{menuId:string;variantId:string|null;additionIds:string[];unitPrice:number}[]};
 const empty="";
 function subscribe(cb:()=>void){window.addEventListener("storage",cb);window.addEventListener("order-cart",cb);return()=>{window.removeEventListener("storage",cb);window.removeEventListener("order-cart",cb);};}
 function load(key:string){try{return localStorage.getItem(key)??empty;}catch{return empty;}}
@@ -42,7 +42,8 @@ export default function Cart({catalog,mode}:{catalog:Catalog;mode:Mode}){
   const variant=m?.options.find(x=>x.id===line.variantId&&x.kind==="VARIANT");
   const additions=line.additionIds.map(id=>m?.options.find(x=>x.id===id&&x.kind==="ADDITION"));
   const valid=Boolean(m?.available)&&(!line.variantId||Boolean(variant?.available))&&(!m?.options.some(o=>o.kind==="VARIANT")||Boolean(variant))&&additions.every(a=>a?.available);
-  return {valid,name:m?.name??"Menu tidak tersedia",variant:variant?.name,quantity:line.quantity,unitPrice:variant?.price??m?.price??0,additions:additions.map(a=>a?.price??0)};
+  const snapshot=mode.mode==="EDIT"?mode.snapshots.find(x=>x.menuId===line.menuId&&x.variantId===line.variantId&&[...x.additionIds].sort().join()===[...line.additionIds].sort().join()):undefined;
+  return {valid,name:m?.name??"Menu tidak tersedia",variant:variant?.name,quantity:line.quantity,unitPrice:snapshot?.unitPrice??variant?.price??m?.price??0,additions:snapshot?[]:additions.map(a=>a?.price??0)};
  });
  let total:ReturnType<typeof calculateTotals>|null=null;
  try{if(prices.length&&prices.every(p=>p.valid))total=calculateTotals(prices,catalog.policy);}catch{}
