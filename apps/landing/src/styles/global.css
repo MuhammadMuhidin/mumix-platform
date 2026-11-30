@@ -285,3 +285,9 @@ body { background: radial-gradient(ellipse at 90% 0, #e3ebe2 0, transparent 37re
   .cash-product-preview { grid-template-columns: minmax(0, .62fr) minmax(0, 1.6fr); gap: .35rem; }
   .cash-phone { max-height: 9rem; }
 }
+
+/* Four-product portal; reuse sequential workflow motion. */
+html{scroll-padding-top:84px}.site-header.mumix-unified-header{min-height:0;width:100%;margin:0}.hero-art{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}.hero-tile-order,.hero-tile-booking{transform:rotate(-3deg)}.hero-tile-order svg,.hero-tile-booking svg{height:clamp(3rem,7vw,5rem);width:100%;color:#14654c}.hero-tile-booking svg{color:#7856b8}.hero-tile-booking{transform:rotate(3deg)}.hero-tile-cash{transform:rotate(3deg)}.order-art{background:radial-gradient(ellipse at 25% 0%,#effaf0,transparent 70%),linear-gradient(135deg,#bcd9c5,#e7efe1)}.booking-art{background:radial-gradient(ellipse at 25% 0%,#faf4ff,transparent 70%),linear-gradient(135deg,#d9cbed,#efe6f2)}.featured.order-card .product-icon{background:#dcece3;color:#14654c}.featured.booking-card .product-icon{background:#eae2f7;color:#7856b8}.workflow-phone{max-height:15rem}.workflow-flow text{font-size:11px}.workflow-flow .preview-detail{font-size:9px}
+@media(prefers-reduced-motion:no-preference){.hero-tile-order{animation:mumix-order-float 7s ease-in-out infinite alternate}.hero-tile-booking{animation:mumix-booking-float 8s ease-in-out infinite alternate}.workflow-confirm{animation:cash-product-receipt 5s ease-in-out infinite alternate}}
+@keyframes mumix-order-float{to{transform:translateY(-5px) rotate(-1deg)}}@keyframes mumix-booking-float{to{transform:translateY(5px) rotate(1deg)}}
+@media(max-width:560px){html{scroll-padding-top:72px}.hero-art{gap:.5rem;padding:.8rem}.hero-tile-order svg,.hero-tile-booking svg{height:2.75rem}.workflow-phone{max-height:9rem}.site-header nav{gap:.25rem}}

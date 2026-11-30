@@ -1,0 +1,17 @@
+/* Canonical: design-system/brand.css. Sync via python3 design-system/sync-brand.py. */
+header.mumix-unified-header{--mumix-brand-accent:#253746;--mumix-brand-ink:#172b24;position:sticky;top:0;z-index:40;background:#fffffff2;color:var(--mumix-brand-ink);border-bottom:1px solid #dce5df;backdrop-filter:blur(12px);box-shadow:none;padding:0;min-height:0}
+.mumix-unified-header[data-product="wedding"]{--mumix-brand-accent:#9a536c;z-index:80}
+.mumix-unified-header[data-product="cash"]{--mumix-brand-accent:#245bc2}
+.mumix-unified-header[data-product="order"]{--mumix-brand-accent:#14654c}
+.mumix-unified-header[data-product="booking"]{--mumix-brand-accent:#7856b8}
+.mumix-unified-header .mumix-brand-inner{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:12px;width:100%;max-width:1240px;margin-inline:auto;min-height:72px;padding:8px clamp(14px,3vw,32px);box-sizing:border-box}
+.mumix-unified-header .mumix-unified-brand{display:inline-flex;align-items:center;gap:10px;min-width:0;min-height:44px;color:var(--mumix-brand-ink);font:800 1.18rem/1.15 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.035em;text-decoration:none;white-space:nowrap;flex-shrink:0}
+.mumix-unified-header .mumix-unified-mark{display:inline-grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border:0;border-radius:12px;background:var(--mumix-brand-accent);color:#fff}
+.mumix-unified-header .mumix-unified-mark svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mumix-unified-header .mumix-unified-word{display:inline;width:auto;height:auto;background:none;border:0;border-radius:0;color:inherit;font:inherit}
+.mumix-unified-header .mumix-unified-word b{font-weight:600;color:var(--mumix-brand-accent)}
+.mumix-unified-header .mumix-unified-action{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--mumix-brand-accent);font:650 .88rem/1.3 system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+.mumix-unified-header .mumix-unified-brand:focus-visible,.mumix-unified-header .mumix-unified-action:focus-visible{outline:2px solid var(--mumix-brand-accent);outline-offset:3px;border-radius:6px}
+@media(max-width:820px){.mumix-unified-header .mumix-brand-inner{min-height:60px;padding:6px 14px;gap:8px}.mumix-unified-header .mumix-unified-brand{font-size:1.08rem;gap:8px}.mumix-unified-header .mumix-unified-action{font-size:.82rem}}
+@media(prefers-reduced-motion:no-preference){.mumix-unified-header .mumix-unified-mark,.mumix-unified-header .mumix-unified-action{transition:transform 160ms ease,opacity 160ms ease}.mumix-unified-header a.mumix-unified-brand:hover .mumix-unified-mark{transform:translateY(-1px)}.mumix-unified-header .mumix-unified-action:hover{opacity:.8}}
+@media print{.mumix-unified-header{display:none!important}}

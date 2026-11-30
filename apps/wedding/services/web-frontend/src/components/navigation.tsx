@@ -13,16 +13,10 @@ export async function Navigation({ area, current, themes }: {
   const session = area ? await requireSession(area === 'admin' ? 'ADMIN' : 'CUSTOMER') : null;
 
   return (
-    <header className={`navigation mumix-navigation${area ? ' mumix-dashboard-navigation' : ' mumix-store-navigation ' + storefrontFontClasses}`}>
-      <Link className="brand mumix-brand" href="/">
-        <svg viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-          <rect x="1.5" y="2" width="29" height="20" rx="2" />
-          <path d="m2 3 14 10L30 3M2 21l9-11m19 11-9-11" />
-        </svg>
-        Mumix Wedding
-      </Link>
+    <header data-product="wedding" className={`navigation mumix-navigation mumix-unified-header${area ? ' mumix-dashboard-navigation' : ' mumix-store-navigation ' + storefrontFontClasses}`}><div className="mumix-brand-inner">
+      <Link className="mumix-brand mumix-unified-brand" href="/"><span className="mumix-unified-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg></span><span className="mumix-unified-word">MUMIX <b>Wedding</b></span></Link>
       {session ? <AccountMenu email={session.user.email} area={area === 'admin' ? 'admin' : 'customer'} />
         : <StoreNavigation current={current} themes={themes} />}
-    </header>
+    </div></header>
   );
 }

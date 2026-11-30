@@ -11,7 +11,8 @@ for (const width of [320, 390, 1280]) {
       await expect(heading).toBeVisible();
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       await expect(heading).toHaveCSS('font-family', /lora/i);
-      await expect(brand).toHaveCSS('font-family', /lora/i);
+      await expect(brand).toHaveCSS('font-family', /system-ui/i);
+      await expect(brand.locator('.mumix-unified-mark')).toBeVisible();
       await expect(page.locator('.mumix-page').first()).toHaveCSS('font-family', /dm.sans/i);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (width <= 390 && path !== '/') {
