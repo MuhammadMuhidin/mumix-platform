@@ -47,11 +47,12 @@ export async function createCustomer(token:string|undefined,raw:unknown){
 export function renew(token:string|undefined,raw:unknown){
  const input=z.object({tenantId:z.uuid(),planId:z.uuid(),requestKey:z.uuid()}).parse(raw);
  return adminTask(token,async(tx,a)=>{
-  const plan=await planForActivation(tx,input.planId);
   const [outlet]=await tx.$queryRaw<{id:string;subscription_end:Date;enabled:boolean}[]>`SELECT id,subscription_end,enabled FROM outlets WHERE id=${input.tenantId}::uuid FOR UPDATE`;
-  if(!outlet?.enabled)throw Error("Outlet tidak aktif.");
+  if(!outlet)throw Error("Outlet tidak ditemukan.");
   const prior=await tx.subscription.findUnique({where:{request_key:input.requestKey}});
-  if(prior){if(prior.tenant_id!==outlet.id||prior.plan_id!==plan.id)throw Error("Permintaan berbeda.");return;}
+  if(prior){if(prior.tenant_id!==outlet.id||prior.plan_id!==input.planId)throw Error("Permintaan berbeda.");return;}
+  if(!outlet.enabled)throw Error("Outlet tidak aktif.");
+  const plan=await planForActivation(tx,input.planId);
   const now=new Date(),start=new Date(Math.max(now.getTime(),outlet.subscription_end.getTime())),end=extendSubscription(now,outlet.subscription_end,plan.duration_days);
   await tx.outlet.update({where:{id:outlet.id},data:{subscription_end:end}});
   await tx.subscription.create({data:{tenant_id:outlet.id,plan_id:plan.id,plan_name:plan.name,duration_days:plan.duration_days,price:plan.price,starts_at:start,ends_at:end,admin_id:a.account_id,request_key:input.requestKey}});

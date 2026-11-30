@@ -123,7 +123,16 @@ export function editOrder(token:string|undefined,orderId:string,version:number,r
  return tenantTask(token,{write:true},async(tx,a)=>{
   const t=a.tenant_id;
   const [o]=await tx.$queryRaw<{version:number;status:string;payment_started_at:Date|null;lock_owner:string|null;lock_token_hash:string|null;lock_expires_at:Date|null;expires_at:Date;service_bps:number;tax_bps:number;tax_base:string}[]>`SELECT version,status::text,payment_started_at,lock_owner,lock_token_hash,lock_expires_at,expires_at,service_bps,tax_bps,tax_base FROM orders WHERE tenant_id=${t}::uuid AND id=${orderId}::uuid FOR UPDATE`;
-  if(!o||o.status!=="PENDING"||o.payment_started_at||o.version!==version||o.expires_at<=new Date()||(o.lock_owner&&(o.lock_owner!==a.account_id||o.lock_token_hash!==digest("order-checkout:"+token+":"+orderId))&&o.lock_expires_at&&o.lock_expires_at>new Date()))throw new AccessDenied();
+  if(!o)throw new AccessDenied();
+  const fingerprint=digest(JSON.stringify({version,lines:input.lines,guestName:input.guestName,expectedTotal:input.expectedTotal}));
+  const [prior]=await tx.$queryRaw<{fingerprint:string}[]>`SELECT details->>'fingerprint' AS fingerprint FROM audit_events
+   WHERE tenant_id=${t}::uuid AND order_id=${orderId}::uuid AND actor_id=${a.account_id}::uuid
+   AND action='ORDER_EDITED' AND details->>'requestKey'=${input.requestKey} LIMIT 1`;
+  if(prior){
+   if(prior.fingerprint!==fingerprint)throw Error("Permintaan duplikat berbeda.");
+   return;
+  }
+  if(o.status!=="PENDING"||o.payment_started_at||o.version!==version||o.expires_at<=new Date()||(o.lock_owner&&(o.lock_owner!==a.account_id||o.lock_token_hash!==digest("order-checkout:"+token+":"+orderId))&&o.lock_expires_at&&o.lock_expires_at>new Date()))throw new AccessDenied();
   const existing=await tx.orderLine.findMany({where:{tenant_id:t,order_id:orderId}});
   const lines=await pricedLines(tx,t,input);
   // Preserve issued price for an unchanged menu/variant/addition selection; new selections use current catalog.
@@ -137,7 +146,7 @@ export function editOrder(token:string|undefined,orderId:string,version:number,r
   await tx.orderLine.deleteMany({where:{tenant_id:t,order_id:orderId}});
   await tx.orderLine.createMany({data:lines.map(l=>({tenant_id:t,order_id:orderId,...l.snapshot}))});
   await tx.order.updateMany({where:{tenant_id:t,id:orderId},data:{guest_name:input.guestName||null,subtotal:BigInt(totals.subtotal),service_fee:BigInt(totals.serviceFee),tax:BigInt(totals.tax),total:BigInt(totals.total),version:{increment:1}}});
-  await tx.auditEvent.create({data:{tenant_id:t,actor_id:a.account_id,order_id:orderId,action:"ORDER_EDITED",details:{previousVersion:version,previousLines:existing.map(l=>({menuId:l.menu_id,variantId:l.variant_id,optionIds:l.option_ids,name:l.menu_name,quantity:l.quantity,price:l.unit_price.toString(),note:l.note})),nextTotal:totals.total} as Prisma.InputJsonValue}});
+  await tx.auditEvent.create({data:{tenant_id:t,actor_id:a.account_id,order_id:orderId,action:"ORDER_EDITED",details:{requestKey:input.requestKey,fingerprint,previousVersion:version,previousLines:existing.map(l=>({menuId:l.menu_id,variantId:l.variant_id,optionIds:l.option_ids,name:l.menu_name,quantity:l.quantity,price:l.unit_price.toString(),note:l.note})),nextTotal:totals.total} as Prisma.InputJsonValue}});
  });
 }
 export async function publicReceipt(token:string){
