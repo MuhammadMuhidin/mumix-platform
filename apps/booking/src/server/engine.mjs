@@ -1,0 +1,121 @@
+import {randomUUID} from 'node:crypto';
+import {z} from 'zod';
+import {tx,tenantLock,HttpError,audit} from './db.mjs';
+import {tenantWrite,assertAccess} from './tenant.mjs';
+import {uuid,dateTime,name,int} from '../domain/config.mjs';
+import {MINUTE,openRange,quote,normalizePhone,validateAnswers} from '../domain/availability.mjs';
+import {digest} from './auth.mjs';
+import {bookingToken} from './booking-token.mjs';
+const range=z.object({serviceId:uuid,start:dateTime,end:dateTime,participants:int(1,1000),selected:z.record(z.string(),uuid),sessionId:uuid.nullable()}).strict();
+const request=range.extend({customerName:name,phone:z.string().max(40),answers:z.record(z.string(),z.unknown()),methodId:uuid.nullable(),quoteHash:z.string().regex(/^[a-f0-9]{64}$/),key:z.string().regex(/^[a-zA-Z0-9_-]{32,100}$/)}).strict();
+const sessionSchema=z.object({serviceId:uuid,resourceId:uuid,start:dateTime,end:dateTime,capacity:int(1,1000),selected:z.record(z.string(),uuid)}).strict();
+function parse(s,v){const x=s.safeParse(v);if(!x.success)throw new HttpError(400,'Data reservasi tidak valid');return x.data;}
+function domain(fn){try{return fn();}catch(e){throw new HttpError(400,e.message);}}
+export async function expireHolds(c,id){
+ const expiredChanges=await c.query("UPDATE reschedules SET state='expired',resolved_at=now() WHERE tenant_id=$1 AND state='pending' AND hold_until<=now() RETURNING id,booking_id",[id]);
+ for(const x of expiredChanges.rows){await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND reschedule_id=$2',[id,x.id]);await audit(c,id,null,'reschedule_expired',x.booking_id);}
+ const q=await c.query(`UPDATE bookings b SET status='expired',updated_at=now() WHERE tenant_id=$1 AND status IN ('held','approval_pending','correction') AND hold_until<=now()
+ AND NOT EXISTS(SELECT 1 FROM ledger l WHERE l.tenant_id=b.tenant_id AND l.booking_id=b.id AND l.kind='receipt')
+ AND NOT EXISTS(SELECT 1 FROM payment_proofs p WHERE p.tenant_id=b.tenant_id AND p.booking_id=b.id AND p.status IN ('pending_scan','pending')) RETURNING id`,[id]);
+ for(const x of q.rows){await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND booking_id=$2',[id,x.id]);await audit(c,id,null,'expired',x.id);}
+}
+async function blocked(c,id,rid,start,end){return (await c.query('SELECT 1 FROM blocks WHERE tenant_id=$1 AND (resource_id IS NULL OR resource_id=$2) AND starts_at<$4 AND ends_at>$3 LIMIT 1',[id,rid,new Date(start),new Date(end)])).rowCount>0;}
+async function exclusiveFree(c,id,rid,start,end,ignoreBooking=null){
+ if(await blocked(c,id,rid,start,end))return false;
+ if((await c.query('SELECT 1 FROM allocations WHERE tenant_id=$1 AND resource_id=$2 AND active AND starts_at<$4 AND ends_at>$3 AND ($5::uuid IS NULL OR booking_id<>$5) LIMIT 1',[id,rid,new Date(start),new Date(end),ignoreBooking])).rowCount)return false;
+ return !(await c.query('SELECT 1 FROM session_resources sr JOIN service_sessions s ON s.tenant_id=sr.tenant_id AND s.id=sr.session_id WHERE sr.tenant_id=$1 AND sr.resource_id=$2 AND s.active AND sr.starts_at<$4 AND sr.ends_at>$3 LIMIT 1',[id,rid,new Date(start),new Date(end)])).rowCount;
+}
+async function serviceData(c,t,id){
+ const s=(await c.query('SELECT * FROM services WHERE tenant_id=$1 AND id=$2 AND active',[t.id,id])).rows[0];if(!s)throw new HttpError(404,'Layanan tidak ditemukan');
+ const resources=(await c.query('SELECT g.group_key,g.selection,r.id,r.name,r.kind,r.capacity FROM service_resources g JOIN resources r ON r.tenant_id=g.tenant_id AND r.id=g.resource_id WHERE g.tenant_id=$1 AND g.service_id=$2 AND r.active ORDER BY r.id',[t.id,id])).rows;
+ const count=(await c.query('SELECT count(DISTINCT group_key)::int AS n FROM service_resources WHERE tenant_id=$1 AND service_id=$2',[t.id,id])).rows[0].n;
+ const groups=Object.groupBy(resources,x=>x.group_key);if(!count||Object.keys(groups).length!==count)throw new HttpError(409,'Sumber daya tidak tersedia');return {s,resources,groups};
+}
+function timing(t,s,x,lead=true){
+ const start=Date.parse(x.start),end=Date.parse(x.end),from=start-s.buffer_before*MINUTE,to=end+s.buffer_after*MINUTE;
+ const price=domain(()=>quote(s,start,end,x.participants,t.timezone));
+ if(!openRange(from,to,t.timezone,t.config.schedule))throw new HttpError(409,'Di luar jadwal operasional');
+ const now=Date.now();
+ if(start<now||lead&&(start<now+t.config.leadMin*MINUTE||start>now+t.config.leadMax*MINUTE))throw new HttpError(409,'Di luar batas pengajuan');
+ return {start,end,from,to,...price};
+}
+async function chooseExclusive(c,t,groups,selected,time,{ignoreBooking=null,sessionCreation=false}={}){
+ const result=[];
+ for(const key of Object.keys(selected))if(!Object.hasOwn(groups,key))throw new HttpError(400,'Pilihan sumber daya tidak valid');
+ for(const [key,choices] of Object.entries(groups)){
+ if(choices.some(r=>r.kind==='shared'))continue;
+ const selectedId=selected[key],selection=choices[0].selection;
+ if(!sessionCreation&&(selection==='manual'&&!selectedId||selection==='auto'&&selectedId))throw new HttpError(400,'Pilihan sumber daya tidak valid');
+ const candidates=selectedId?choices.filter(r=>r.id===selectedId):choices;
+ let match=null;for(const x of candidates)if(await exclusiveFree(c,t.id,x.id,time.from,time.to,ignoreBooking)){match=x;break;}
+ if(!match)throw new HttpError(409,'Jadwal tidak tersedia');result.push({resourceId:match.id,name:match.name,quantity:1,sessionId:null});
+ }
+ return result;
+}
+export async function plan(c,t,x,{ignoreBooking=null}={}){
+ const {s,resources,groups}=await serviceData(c,t,x.serviceId),time=timing(t,s,x),shared=resources.find(r=>r.kind==='shared');
+ let allocations;
+ if(shared){
+ if(Object.keys(x.selected).length)throw new HttpError(400,'Pilih sesi terjadwal');
+ const ss=(await c.query('SELECT * FROM service_sessions WHERE tenant_id=$1 AND id=$2 AND service_id=$3 AND resource_id=$4 AND active',[t.id,x.sessionId,s.id,shared.id])).rows[0];
+ if(!ss||+ss.starts_at!==time.start||+ss.ends_at!==time.end||await blocked(c,t.id,shared.id,time.from,time.to))throw new HttpError(409,'Sesi tidak tersedia');
+ const used=(await c.query('SELECT coalesce(sum(quantity),0)::int AS n FROM allocations WHERE tenant_id=$1 AND session_id=$2 AND active AND ($3::uuid IS NULL OR booking_id<>$3)',[t.id,ss.id,ignoreBooking])).rows[0].n;
+ if(used+x.participants>Math.min(ss.capacity,shared.capacity))throw new HttpError(409,'Kapasitas tidak mencukupi');
+ allocations=[{resourceId:shared.id,name:shared.name,quantity:x.participants,sessionId:ss.id}];
+ }else{
+ if(x.sessionId)throw new HttpError(400,'Sesi tidak valid');
+ allocations=await chooseExclusive(c,t,groups,x.selected,time,{ignoreBooking});
+ }
+ return {s,time,allocations};
+}
+export async function createSession(a,input){
+ const x=parse(sessionSchema,input);return tenantWrite(a,'configure',['owner'],async(c,t)=>{
+ await expireHolds(c,t.id);
+ const {s,resources,groups}=await serviceData(c,t,x.serviceId),shared=resources.find(r=>r.kind==='shared');
+ if(!shared||shared.id!==x.resourceId||x.capacity>shared.capacity)throw new HttpError(400,'Kapasitas sesi tidak valid');
+ const time=timing(t,s,{...x,participants:s.min_participants},false);
+ if(x.capacity<s.min_participants||await blocked(c,t.id,shared.id,time.from,time.to))throw new HttpError(409,'Sesi tidak tersedia');
+ if((await c.query('SELECT 1 FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id WHERE sr.tenant_id=$1 AND sr.resource_id=$2 AND ss.active AND sr.starts_at<$4 AND sr.ends_at>$3',[t.id,shared.id,new Date(time.from),new Date(time.to)])).rowCount)throw new HttpError(409,'Sesi bertabrakan');
+ const picked=await chooseExclusive(c,t,groups,x.selected,time,{sessionCreation:true});
+ const ss=(await c.query('INSERT INTO service_sessions(tenant_id,service_id,resource_id,starts_at,ends_at,capacity) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[t.id,s.id,shared.id,x.start,x.end,x.capacity])).rows[0];
+ for(const rid of [shared.id,...picked.map(p=>p.resourceId)])await c.query('INSERT INTO session_resources(tenant_id,session_id,resource_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5)',[t.id,ss.id,rid,new Date(time.from),new Date(time.to)]);
+ await audit(c,t.id,a.id,'session_create',ss.id);return ss;
+ });
+}
+export async function deactivateSession(a,id){
+ parse(uuid,id);return tenantWrite(a,'configure',['owner'],async(c,t)=>{
+ await expireHolds(c,t.id);
+ if((await c.query('SELECT 1 FROM allocations WHERE tenant_id=$1 AND session_id=$2 AND active',[t.id,id])).rowCount)throw new HttpError(409,'Sesi memiliki reservasi aktif');
+ if(!(await c.query('UPDATE service_sessions SET active=false WHERE tenant_id=$1 AND id=$2',[t.id,id])).rowCount)throw new HttpError(404,'Sesi tidak ditemukan');await audit(c,t.id,a.id,'session_deactivate',id);return {ok:true};
+ });
+}
+export async function resolveSlug(c,slug){const t=(await c.query('SELECT id FROM tenants WHERE slug=$1',[slug])).rows[0];if(!t)throw new HttpError(404,'Usaha tidak ditemukan');return t.id;}
+function quoteHash(t,p){return digest(JSON.stringify([t.timezone,t.config,p.s.id,p.s.name,p.s.config,p.s.payment_mode,p.s.confirmation,p.s.buffer_before,p.s.buffer_after,p.time.start,p.time.end,p.time.total,p.time.upfront]));}
+export async function availability(slug,input,a=null){
+ const x=parse(range,input);
+ return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),available:true};});
+}
+export async function createBooking(slug,input,a=null){
+ const x=parse(request,input);
+ const run=async(c,t)=>{
+ const action=a?'manual_book:'+a.id:'public_book',fingerprint=digest(JSON.stringify(x));
+ const prior=(await c.query('SELECT request_hash,result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3',[t.id,action,x.key])).rows[0];
+ if(prior){if(prior.request_hash!==fingerprint)throw new HttpError(409,'Permintaan berbeda');return {...prior.result,token:bookingToken(prior.result.id,'private')};}
+ await expireHolds(c,t.id);const planned=await plan(c,t,x),{s,time,allocations}=planned;if(x.quoteHash!==quoteHash(t,planned))throw new HttpError(409,'Harga atau ketentuan berubah. Periksa ulang.');
+ const phone=domain(()=>normalizePhone(x.phone)),answers=domain(()=>validateAnswers(s.config.fields,x.answers));
+ let method=null;
+ if(time.upfront>0){method=(await c.query('SELECT id,kind,label,details FROM payment_methods WHERE tenant_id=$1 AND id=$2 AND active',[t.id,x.methodId])).rows[0];if(!method)throw new HttpError(400,'Pilih metode pembayaran');}
+ const id=randomUUID(),raw=bookingToken(id,'private'),checkin=bookingToken(id,'checkin');
+ const status=time.upfront>0?'held':s.confirmation==='auto'?'confirmed':'approval_pending';
+ const hold=status==='confirmed'?null:new Date(Math.min(Date.now()+t.config.holdMinutes*MINUTE,time.start));
+ const snapshot={serviceName:s.name,policy:s.config,confirmation:s.confirmation,paymentMode:s.payment_mode,method,allocations,timezone:t.timezone,lateMinutes:t.config.lateMinutes,retryMinutes:t.config.retryMinutes,maxRetries:t.config.maxRetries,holdMinutes:t.config.holdMinutes,bufferBefore:s.buffer_before,bufferAfter:s.buffer_after};
+ await c.query(`INSERT INTO bookings(tenant_id,id,service_id,status,starts_at,ends_at,hold_until,participants,total,upfront,snapshot,customer_name,phone,answers,source,operator_id,private_token_hash,checkin_token_hash)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,[t.id,id,s.id,status,x.start,x.end,hold,x.participants,time.total,time.upfront,JSON.stringify(snapshot),x.customerName,phone,JSON.stringify(answers),a?'manual':'public',a?.id??null,digest(raw),digest(checkin)]);
+ for(const p of allocations)await c.query('INSERT INTO allocations(tenant_id,booking_id,resource_id,session_id,starts_at,ends_at,quantity) VALUES($1,$2,$3,$4,$5,$6,$7)',[t.id,id,p.resourceId,p.sessionId,new Date(time.from),new Date(time.to),p.quantity]);
+ const result={id,status,total:time.total,upfront:time.upfront,holdUntil:hold?.toISOString()??null};
+ await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,action,x.key,fingerprint,JSON.stringify(result)]);
+ await audit(c,t.id,a?.id??null,'booking_created',id);return {...result,token:raw};
+ };
+ if(a)return tenantWrite(a,'manual_book',['owner','staff'],run);
+ return tx(async c=>{const t=await tenantLock(c,await resolveSlug(c,slug));assertAccess(t,'public_book');return run(c,t);});
+}

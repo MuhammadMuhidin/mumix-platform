@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 product=${1:?product}
-case "$product" in landing|cash|order) ;; *) exit 2 ;; esac
+case "$product" in landing|cash|order|booking) ;; *) exit 2 ;; esac
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 chmod 755 "$tmp"
@@ -12,7 +12,7 @@ semgrep=docker.io/semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab
 trivy=docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
 failed=0
 # Cash already runs its existing Gitleaks and dependency audits with runtime tests.
-if [[ $product == landing || $product == order ]]; then
+if [[ $product == landing || $product == order || $product == booking ]]; then
   docker run --rm -v "$tmp:/src:ro" "$gitleaks" dir /src --redact --no-banner || failed=1
   docker run --rm -v "$tmp:/src:ro" "$trivy" fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src || failed=1
 fi

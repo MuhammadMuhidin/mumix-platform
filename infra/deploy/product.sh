@@ -7,7 +7,8 @@ case "$product" in
   wedding) project=wedding ;;
   cash) project=cash ;;
   order) project=order ;;
-  *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, atau PRODUCT=order.' >&2; exit 2 ;;
+  booking) project=booking ;;
+  *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, PRODUCT=order, atau PRODUCT=booking.' >&2; exit 2 ;;
 esac
 case "$action" in config|status|verify|build|deploy|update|restart|rollback|admin|logs|images) ;; *) exit 2 ;; esac
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -32,7 +33,7 @@ if [[ $action == update && -n ${DEPLOYED_REVISION:-} ]]; then
 fi
 
 cd "$root/apps/$product"
-if [[ $product == order ]]; then exec python3 infra/ops.py "$action"; fi
+if [[ $product == order || $product == booking ]]; then exec python3 infra/ops.py "$action"; fi
 if [[ $product != cash ]]; then
   if [[ ${COMPOSE_PROJECT_NAME:-$project} != "$project" ||
         ${COMPOSE_FILE:-docker-compose.yml} != docker-compose.yml ||

@@ -1,0 +1,21 @@
+import {z} from 'zod';
+export const uuid=z.string().uuid(), name=z.string().trim().min(1).max(150), int=(min,max)=>z.number().int().min(min).max(max), money=int(0,1000000000000);
+const text=z.string().trim().max(3000);
+export const dateTime=z.string().datetime({offset:true}).refine(v=>Date.parse(v)%60000===0,'Minute precision required');
+const period=z.object({day:int(0,6),start:int(0,1439),end:int(1,2880)}).strict().refine(p=>p.end>p.start&&p.end-p.start<=1440);
+export const profile=z.object({slug:z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).min(3).max(63),name,timezone:z.enum(['Asia/Jakarta','Asia/Pontianak','Asia/Makassar','Asia/Jayapura']),description:text,address:text,contact:z.string().max(150),maps:z.string().max(2000).refine(x=>!x||/^https:\/\/(maps\.app\.goo\.gl|www\.google\.com|maps\.google\.com)\//.test(x)),accent:z.string().regex(/^#[0-9a-fA-F]{6}$/),schedule:z.array(period).min(1).max(28),leadMin:int(0,10080),leadMax:int(1,525600),holdMinutes:int(1,1440),retryMinutes:int(1,1440),maxRetries:int(1,5),lateMinutes:int(0,180)}).strict().refine(x=>x.leadMax>=x.leadMin);
+const field=z.object({key:z.string().regex(/^[a-z][a-z0-9_]{0,39}$/),label:name,type:z.enum(['text','long_text','number','choice']),required:z.boolean(),options:z.array(name).max(30).default([])}).strict().refine(f=>f.type==='choice'?f.options.length>0&&new Set(f.options).size===f.options.length:f.options.length===0);
+const tariff=z.object({day:int(0,6),start:int(0,1439),end:int(1,1440),amount:money}).strict().refine(x=>x.end>x.start);
+export const policy=z.object({pricing:z.enum(['session','hour']),perParticipant:z.boolean(),rates:z.array(tariff).max(100),depositKind:z.enum(['fixed','percent']),depositValue:money,settleBefore:z.enum(['checkin','complete']),refundRules:z.array(z.object({minMinutes:int(0,525600),percent:int(0,100)}).strict()).max(20),reschedule:z.object({enabled:z.boolean(),cutoffMinutes:int(0,525600),maxChanges:int(0,10),confirmation:z.enum(['auto','manual'])}).strict(),fields:z.array(field).max(20),description:text}).strict().superRefine((v,ctx)=>{
+ if(v.depositKind==='percent'&&v.depositValue>100)ctx.addIssue({code:'custom',message:'Invalid deposit percentage'});
+ if(new Set(v.fields.map(f=>f.key)).size!==v.fields.length||new Set(v.refundRules.map(f=>f.minMinutes)).size!==v.refundRules.length)ctx.addIssue({code:'custom',message:'Duplicate keys'});
+ for(let i=0;i<v.rates.length;i++)for(let j=i+1;j<v.rates.length;j++){const a=v.rates[i],b=v.rates[j];if(a.day===b.day&&a.start<b.end&&b.start<a.end)ctx.addIssue({code:'custom',message:'Overlapping tariff'});}
+ if(v.pricing==='session'&&v.rates.length)ctx.addIssue({code:'custom',message:'Time tariffs require hourly pricing'});
+});
+export const service=z.object({id:uuid.optional(),name,confirmation:z.enum(['auto','manual']),paymentMode:z.enum(['onsite','deposit','prepaid']),durationMin:int(1,1440),durationMax:int(1,1440),durationStep:int(1,1440),bufferBefore:int(0,240),bufferAfter:int(0,240),minParticipants:int(1,1000),maxParticipants:int(1,1000),price:money,config:policy,groups:z.array(z.object({key:z.string().regex(/^[a-z0-9_-]{1,40}$/),selection:z.enum(['manual','auto','either']),resources:z.array(uuid).min(1).max(100)}).strict()).min(1).max(8)}).strict().superRefine((v,ctx)=>{
+ if(v.durationMax<v.durationMin||(v.durationMax-v.durationMin)%v.durationStep||v.maxParticipants<v.minParticipants)ctx.addIssue({code:'custom',message:'Invalid range'});
+ const all=v.groups.flatMap(g=>g.resources);if(new Set(all).size!==all.length||new Set(v.groups.map(g=>g.key)).size!==v.groups.length)ctx.addIssue({code:'custom',message:'Duplicate resources or groups'});
+ if(v.paymentMode==='deposit'&&(v.config.depositValue===0||(v.config.depositKind==='percent'&&v.config.depositValue>=100)))ctx.addIssue({code:'custom',message:'Invalid DP'});
+});
+export const resource=z.object({id:uuid.optional(),name,kind:z.enum(['exclusive','shared']),capacity:int(1,1000)}).strict().refine(x=>x.kind==='shared'||x.capacity===1);
+export const method=z.object({id:uuid.optional(),kind:z.enum(['bank','qris']),label:name,details:z.object({accountName:name,accountNumber:z.string().max(150),bank:z.string().max(150),qrAssetId:uuid.optional()}).strict()}).strict().refine(x=>x.kind==='bank'?!!x.details.accountNumber&&!!x.details.bank:!!x.details.qrAssetId);

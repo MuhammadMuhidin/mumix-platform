@@ -1,0 +1,11 @@
+services:
+  frontend:
+    networks:
+      private: {}
+      front: {}
+      proxy:
+        aliases: [booking-frontend]
+networks:
+  proxy:
+    external: true
+    name: proxy

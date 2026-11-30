@@ -1,0 +1,90 @@
+import {z} from 'zod';
+import {db,HttpError,audit} from './db.mjs';
+import {tenantWrite} from './tenant.mjs';
+import {profile,service,resource,method,uuid,name,dateTime} from '../domain/config.mjs';
+import {expireHolds} from './engine.mjs';
+import {hashPassword} from './auth.mjs';
+const validate=(schema,data)=>{const parsed=schema.safeParse(data);if(!parsed.success)throw new HttpError(400,parsed.error.issues[0]?.message??'Data tidak valid');return parsed.data;};
+const activeStatuses="('held','proof_pending','approval_pending','correction','confirmed','checked_in')";
+async function noActive(c,t,kind,id){
+ const sql=kind==='service'?`SELECT 1 FROM bookings WHERE tenant_id=$1 AND service_id=$2 AND status IN ${activeStatuses} LIMIT 1`:`SELECT 1 FROM allocations a JOIN bookings b ON b.tenant_id=a.tenant_id AND b.id=a.booking_id WHERE a.tenant_id=$1 AND a.resource_id=$2 AND a.active AND b.status IN ${activeStatuses} LIMIT 1`;
+ if((await c.query(sql,[t,id])).rowCount)throw new HttpError(409,'Masih memiliki reservasi aktif');
+}
+export async function catalog(a){if(a.role!=='owner'||!a.tenant_id)throw new HttpError(403,'Akses ditolak');
+ const id=a.tenant_id;
+ const queries=['SELECT id,name,slug,timezone,publication,published_at,expires_at,suspension,config FROM tenants WHERE id=$1','SELECT * FROM services WHERE tenant_id=$1 ORDER BY name LIMIT 500','SELECT * FROM resources WHERE tenant_id=$1 ORDER BY name LIMIT 500','SELECT * FROM service_resources WHERE tenant_id=$1','SELECT * FROM blocks WHERE tenant_id=$1 AND ends_at>now() ORDER BY starts_at LIMIT 500','SELECT * FROM payment_methods WHERE tenant_id=$1 ORDER BY label LIMIT 100',"SELECT id,username,active FROM accounts WHERE tenant_id=$1 AND role='staff' ORDER BY username LIMIT 100",'SELECT * FROM service_sessions WHERE tenant_id=$1 AND ends_at>now() ORDER BY starts_at LIMIT 500'];
+ const [t,s,r,g,b,m,a2,ss]=await Promise.all(queries.map(q=>db().query(q,[id])));return {tenant:t.rows[0],services:s.rows,resources:r.rows,groups:g.rows,blocks:b.rows,methods:m.rows,staff:a2.rows,sessions:ss.rows};
+}
+export async function catalogCommand(a,cmd){
+ if(!cmd||typeof cmd.action!=='string')throw new HttpError(400,'Data tidak valid');
+ const action=cmd.action;
+ const pass=action==='staff_create'?await hashPassword(validate(z.string().min(12).max(256),cmd.password)):null;
+ return tenantWrite(a,'configure',['owner'],async(c,t)=>{
+ await expireHolds(c,t.id);let entity=null;
+ if(action==='profile'){
+  const v=validate(profile,cmd.data);
+  if(t.published_at&&t.slug!==v.slug)throw new HttpError(409,'Slug terkunci');
+  const {slug,name,timezone,...config}=v;
+  if(t.published_at&&(t.timezone!==timezone||JSON.stringify(t.config.schedule)!==JSON.stringify(config.schedule))){
+   if((await c.query(`SELECT 1 FROM bookings WHERE tenant_id=$1 AND status IN ${activeStatuses} LIMIT 1`,[t.id])).rowCount)throw new HttpError(409,'Selesaikan reservasi aktif sebelum mengubah jam operasional');
+  }
+  await c.query('UPDATE tenants SET slug=$2,name=$3,timezone=$4,config=$5 WHERE id=$1',[t.id,slug,name,timezone,JSON.stringify(config)]);
+ }else if(action==='resource'){
+  const v=validate(resource,cmd.data);
+  if(v.id){await noActive(c,t.id,'resource',v.id);if((await c.query('SELECT 1 FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id WHERE sr.tenant_id=$1 AND sr.resource_id=$2 AND ss.active AND sr.ends_at>now()',[t.id,v.id])).rowCount)throw new HttpError(409,'Sesi aktif');}
+  const q=v.id?await c.query('UPDATE resources SET name=$3,kind=$4,capacity=$5 WHERE tenant_id=$1 AND id=$2 RETURNING id',[t.id,v.id,v.name,v.kind,v.capacity]):await c.query('INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,$2,$3,$4) RETURNING id',[t.id,v.name,v.kind,v.capacity]);if(!q.rowCount)throw new HttpError(404,'Data tidak ditemukan');entity=q.rows[0].id;
+ }else if(action==='service'){
+  const v=validate(service,cmd.data);
+  if(v.id){await noActive(c,t.id,'service',v.id);if((await c.query('SELECT 1 FROM service_sessions WHERE tenant_id=$1 AND service_id=$2 AND active AND ends_at>now()',[t.id,v.id])).rowCount)throw new HttpError(409,'Sesi aktif');}
+  const ids=v.groups.flatMap(g=>g.resources);
+  const resources=(await c.query('SELECT id,kind FROM resources WHERE tenant_id=$1 AND active AND id=ANY($2::uuid[])',[t.id,ids])).rows;
+  if(resources.length!==ids.length)throw new HttpError(400,'Sumber daya tidak valid');
+  const shared=resources.filter(x=>x.kind==='shared');if(shared.length&&(shared.length!==1||v.groups.some(g=>g.resources.includes(shared[0].id)&&g.resources.length!==1)))throw new HttpError(400,'Gunakan satu sumber daya bersama per layanan sesi');
+  const args=[v.name,v.confirmation,v.paymentMode,v.durationMin,v.durationMax,v.durationStep,v.bufferBefore,v.bufferAfter,v.minParticipants,v.maxParticipants,v.price,JSON.stringify(v.config)];
+  const q=v.id?await c.query('UPDATE services SET name=$2,confirmation=$3,payment_mode=$4,duration_min=$5,duration_max=$6,duration_step=$7,buffer_before=$8,buffer_after=$9,min_participants=$10,max_participants=$11,price=$12,config=$13 WHERE tenant_id=$1 AND id=$14 RETURNING id',[t.id,...args,v.id]):await c.query('INSERT INTO services(tenant_id,name,confirmation,payment_mode,duration_min,duration_max,duration_step,buffer_before,buffer_after,min_participants,max_participants,price,config) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id',[t.id,...args]);
+  if(!q.rowCount)throw new HttpError(404,'Data tidak ditemukan');entity=q.rows[0].id;
+  await c.query('DELETE FROM service_resources WHERE tenant_id=$1 AND service_id=$2',[t.id,entity]);for(const g of v.groups)for(const rid of g.resources)await c.query('INSERT INTO service_resources(tenant_id,service_id,resource_id,group_key,selection) VALUES($1,$2,$3,$4,$5)',[t.id,entity,rid,g.key,g.selection]);
+ }else if(action==='master_state'){
+  const v=validate(z.object({kind:z.enum(['service','resource','method']),id:uuid,operation:z.enum(['activate','deactivate','delete'])}),cmd.data);
+  const table={service:'services',resource:'resources',method:'payment_methods'}[v.kind];entity=v.id;
+  if(v.kind!=='method'&&v.operation!=='activate'){await noActive(c,t.id,v.kind,v.id);const activeSession=v.kind==='service'?await c.query('SELECT 1 FROM service_sessions WHERE tenant_id=$1 AND service_id=$2 AND active AND ends_at>now()',[t.id,v.id]):await c.query('SELECT 1 FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id WHERE sr.tenant_id=$1 AND sr.resource_id=$2 AND ss.active AND sr.ends_at>now()',[t.id,v.id]);if(activeSession.rowCount)throw new HttpError(409,'Nonaktifkan sesi terlebih dahulu');}
+  if(v.operation==='delete'){
+   if(v.kind==='service'&&(await c.query('SELECT 1 FROM bookings WHERE tenant_id=$1 AND service_id=$2 LIMIT 1',[t.id,v.id])).rowCount)throw new HttpError(409,'Memiliki histori');
+   if(v.kind==='resource'&&(await c.query('SELECT 1 FROM allocations WHERE tenant_id=$1 AND resource_id=$2 LIMIT 1',[t.id,v.id])).rowCount)throw new HttpError(409,'Memiliki histori');
+   if(v.kind==='method')throw new HttpError(409,'Metode pembayaran hanya dapat dinonaktifkan');
+   if(v.kind==='service'&&(await c.query('SELECT 1 FROM service_sessions WHERE tenant_id=$1 AND service_id=$2 LIMIT 1',[t.id,v.id])).rowCount)throw new HttpError(409,'Memiliki histori sesi');
+   if(v.kind==='resource'&&(await c.query('SELECT 1 FROM session_resources WHERE tenant_id=$1 AND resource_id=$2 UNION ALL SELECT 1 FROM service_resources WHERE tenant_id=$1 AND resource_id=$2 LIMIT 1',[t.id,v.id])).rowCount)throw new HttpError(409,'Masih digunakan layanan atau sesi');
+   await c.query('DELETE FROM media_assets WHERE tenant_id=$1 AND '+(v.kind==='service'?'service_id':'resource_id')+'=$2',[t.id,v.id]);
+   if(v.kind==='service')await c.query('DELETE FROM service_resources WHERE tenant_id=$1 AND service_id=$2',[t.id,v.id]);
+   await c.query('DELETE FROM '+table+' WHERE tenant_id=$1 AND id=$2',[t.id,v.id]);
+  }else await c.query('UPDATE '+table+' SET active=$3 WHERE tenant_id=$1 AND id=$2',[t.id,v.id,v.operation==='activate']);
+ }else if(action==='payment_method'){
+  const v=validate(method,cmd.data);if(v.kind==='qris'&&!(await c.query("SELECT 1 FROM media_assets WHERE tenant_id=$1 AND id=$2 AND purpose='qris' AND active",[t.id,v.details.qrAssetId])).rowCount)throw new HttpError(400,'QRIS membutuhkan gambar terverifikasi');
+  const q=v.id?await c.query('UPDATE payment_methods SET kind=$3,label=$4,details=$5 WHERE tenant_id=$1 AND id=$2 RETURNING id',[t.id,v.id,v.kind,v.label,JSON.stringify(v.details)]):await c.query('INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,$2,$3,$4) RETURNING id',[t.id,v.kind,v.label,JSON.stringify(v.details)]);
+  if(!q.rowCount)throw new HttpError(404,'Data tidak ditemukan');entity=q.rows[0].id;
+ }else if(action==='staff_create'){
+  const username=validate(z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),cmd.username);
+  entity=(await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash) VALUES($1,'staff',$2,$3) RETURNING id",[t.id,username,pass])).rows[0].id;
+ }else if(action==='staff_state'){
+  const v=validate(z.object({id:uuid,active:z.boolean()}),cmd.data);entity=v.id;
+  if(!(await c.query("UPDATE accounts SET active=$3 WHERE tenant_id=$1 AND id=$2 AND role='staff'",[t.id,v.id,v.active])).rowCount)throw new HttpError(404,'Staf tidak ditemukan');if(!v.active)await c.query('DELETE FROM sessions WHERE account_id=$1',[v.id]);
+ }else if(action==='publication'){
+  const v=validate(z.enum(['live','paused']),cmd.state);
+  if(v==='paused'&&!t.published_at)throw new HttpError(409,'Belum dipublikasikan');
+  if(v==='live'){
+   if(!profile.safeParse({slug:t.slug,name:t.name,timezone:t.timezone,...t.config}).success)throw new HttpError(409,'Lengkapi profil');
+   const usable=await c.query(`SELECT 1 FROM services s WHERE s.tenant_id=$1 AND s.active AND EXISTS(SELECT 1 FROM service_resources g WHERE g.tenant_id=s.tenant_id AND g.service_id=s.id) AND NOT EXISTS(SELECT 1 FROM service_resources g JOIN resources r ON r.tenant_id=g.tenant_id AND r.id=g.resource_id WHERE g.tenant_id=s.tenant_id AND g.service_id=s.id GROUP BY g.group_key HAVING count(*) FILTER(WHERE r.active)=0) LIMIT 1`,[t.id]);if(!usable.rowCount)throw new HttpError(409,'Belum ada layanan dengan sumber daya aktif');
+   if((await c.query("SELECT 1 FROM services WHERE tenant_id=$1 AND active AND payment_mode<>'onsite' AND (price>0 OR EXISTS(SELECT 1 FROM jsonb_array_elements(config->'rates') x WHERE (x->>'amount')::bigint>0))",[t.id])).rowCount&&!(await c.query('SELECT 1 FROM payment_methods WHERE tenant_id=$1 AND active',[t.id])).rowCount)throw new HttpError(409,'Lengkapi metode pembayaran');
+  }
+  await c.query("UPDATE tenants SET publication=$2,published_at=coalesce(published_at,now()) WHERE id=$1",[t.id,v]);
+ }else if(action==='block'){
+  const v=validate(z.object({resourceId:uuid.nullable(),start:dateTime,end:dateTime,reason:name}).refine(x=>Date.parse(x.end)>Date.parse(x.start)&&Date.parse(x.start)>=Date.now()),cmd.data);
+  if(v.resourceId&&!(await c.query('SELECT 1 FROM resources WHERE tenant_id=$1 AND id=$2',[t.id,v.resourceId])).rowCount)throw new HttpError(404,'Sumber daya tidak ditemukan');
+  if((await c.query('SELECT 1 FROM allocations WHERE tenant_id=$1 AND active AND ($2::uuid IS NULL OR resource_id=$2) AND starts_at<$4 AND ends_at>$3 LIMIT 1',[t.id,v.resourceId,v.start,v.end])).rowCount)throw new HttpError(409,'Jadwal berbenturan');
+  if((await c.query('SELECT 1 FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id WHERE sr.tenant_id=$1 AND ss.active AND ($2::uuid IS NULL OR sr.resource_id=$2) AND sr.starts_at<$4 AND sr.ends_at>$3 LIMIT 1',[t.id,v.resourceId,v.start,v.end])).rowCount)throw new HttpError(409,'Sesi berbenturan');
+  entity=(await c.query('INSERT INTO blocks(tenant_id,resource_id,starts_at,ends_at,reason) VALUES($1,$2,$3,$4,$5) RETURNING id',[t.id,v.resourceId,v.start,v.end,v.reason])).rows[0].id;
+ }else if(action==='unblock'){entity=validate(uuid,cmd.id);await c.query('DELETE FROM blocks WHERE tenant_id=$1 AND id=$2',[t.id,entity]);}
+ else throw new HttpError(400,'Aksi tidak didukung');
+ await audit(c,t.id,a.id,action,entity);return {ok:true,id:entity};
+ });
+}
