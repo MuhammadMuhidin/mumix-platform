@@ -15,3 +15,20 @@ read_admin_credentials() {
   fi
   export ADMIN_EMAIL ADMIN_PASSWORD
 }
+
+# Reset is deliberately interactive; no inherited credential or password in argv.
+read_reset_credentials() {
+  local minimum=$1 maximum=$2 confirm
+  [[ -t 0 && -t 2 ]] || { echo 'Reset memerlukan terminal interaktif.' >&2; return 1; }
+  unset ADMIN_EMAIL ADMIN_PASSWORD
+  read -r -p 'Email Admin: ' ADMIN_EMAIL || return 1
+  read -rs -p "Password baru (minimal $minimum karakter): " ADMIN_PASSWORD || return 1
+  printf '\n' >&2
+  read -rs -p 'Ulangi password: ' confirm || return 1
+  printf '\n' >&2
+  if [[ -z $ADMIN_EMAIL || ${#ADMIN_PASSWORD} -lt $minimum || ${#ADMIN_PASSWORD} -gt $maximum || $ADMIN_PASSWORD != "$confirm" ]]; then
+    unset ADMIN_PASSWORD
+    echo 'Kredensial atau konfirmasi password tidak valid.' >&2
+    return 1
+  fi
+}

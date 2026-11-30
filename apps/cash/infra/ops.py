@@ -459,6 +459,27 @@ def bootstrap_admin(release):
        "scripts/admin.ts", "bootstrap", email, input=password, text=True)
 
 
+def reset_admin_password(release):
+    tag(release["revision"])
+    image_id(env["OPERATOR_IMAGE"], release["revision"])
+    require(history() == release["schema"], "Histori schema berbeda dari rilis sehat.")
+    if not sys.stdin.isatty() or not sys.stderr.isatty():
+        raise SystemExit("Reset memerlukan terminal interaktif.")
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            identity = input("Email Admin: ").strip().lower()
+            password = getpass.getpass("Password baru (minimal 15 karakter): ")
+            confirm = getpass.getpass("Ulangi password: ")
+        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
+            raise SystemExit("Reset dibatalkan.") from None
+    if not identity or not 15 <= len(password) <= 256 or password != confirm:
+        raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
+    dc("run", "--rm", "-T", "--no-deps", "--pull", "never", "migrate", "node_modules/.bin/tsx",
+       "scripts/admin.ts", "reset-password", identity, input=password, text=True)
+
+
 def deploy(require_schema_match=False, create_admin=False):
     revision = output(["git", "rev-parse", "HEAD"])
     tag(revision)
@@ -681,6 +702,11 @@ if __name__ == "__main__":
             backup()
         elif action == "restore":
             restore()
+        elif action == "reset-password":
+            require(project == "cash" and record.get("current"), "Reset memerlukan rilis Cash produksi aktif.")
+            require(record["current"]["revision"] == output(["git", "rev-parse", "HEAD"]), "Update ke revisi checkout terlebih dahulu.")
+            verify()
+            reset_admin_password(record["current"])
         elif action == "admin":
             verify()
             bootstrap_admin(record["current"])

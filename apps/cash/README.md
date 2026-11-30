@@ -131,3 +131,8 @@ sh infra/local.sh test npm run test:e2e
 ## Spesifikasi
 
 [Proses bisnis](docs/business-process.md) · [Arsitektur](docs/architecture.md) · [Keamanan](docs/security.md) · [Desain data](docs/database-design.md) · [Atribusi dan batas penggunaan referensi](docs/migration-reference.md) · [UI/UX](docs/ui-ux.md) · [Testing](docs/testing.md) · [Acceptance criteria](docs/acceptance-criteria.md)
+
+### Reset password admin produksi
+
+Setelah rilis yang mendukung reset terpasang, jalankan dari root monorepo `make reset-password PRODUCT=cash` pada terminal privat. Masukkan email/username admin aktif, password baru, dan ulangi password. Password dikirim melalui stdin, bukan argumen; sesi lama dicabut. Target ini tidak membuat akun, mengaktifkan akun nonaktif, atau mereset akun pelanggan. `make admin` tetap hanya bootstrap. Jika checkout belum cocok dengan rilis, jalankan update produk terlebih dahulu.
+Mekanisme kode pemulihan sekali pakai lokal tetap tersedia; reset produksi langsung membatalkan kode lama dan mencatat audit operator.

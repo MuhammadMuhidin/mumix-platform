@@ -1,17 +1,20 @@
+import { readFileSync } from 'node:fs';
 import { hash } from 'argon2';
 import { z } from 'zod';
 import { emailSchema, newPasswordSchema } from '@/shared/identity';
 import { createPrisma } from '@/shared/prisma';
 
 async function main() {
+  const reset = process.argv[2] === 'reset';
+  if (process.argv.length > 2 && (!reset || process.argv.length !== 4 || process.stdin.isTTY)) throw new Error('Invalid operator command');
   const config = z.object({
     databaseUrl: z.url({ protocol: /^postgres(?:ql)?$/ }),
     email: emailSchema,
     password: newPasswordSchema,
   }).strict().safeParse({
     databaseUrl: process.env.DATABASE_URL,
-    email: process.env.ADMIN_EMAIL,
-    password: process.env.ADMIN_PASSWORD,
+    email: reset ? process.argv[3] : process.env.ADMIN_EMAIL,
+    password: reset ? readFileSync(0, 'utf8') : process.env.ADMIN_PASSWORD,
   });
 
   if (!config.success) {
@@ -23,6 +26,15 @@ async function main() {
   const { databaseUrl, email, password } = config.data;
   const prisma = createPrisma(databaseUrl);
   try {
+    if (reset) {
+      const result = await prisma.user.updateMany({
+        where: { email, role: 'ADMIN', deletedAt: null },
+        data: { passwordHash: await hash(password), version: { increment: 1 } },
+      });
+      if (result.count !== 1) throw new Error('Active admin not found');
+      console.log('Password admin berhasil direset.');
+      return;
+    }
     const existing = await prisma.user.findUnique({
       where: { email },
       select: { role: true, deletedAt: true },
@@ -42,6 +54,6 @@ async function main() {
 }
 
 void main().catch(() => {
-  console.error('Admin creation failed. Check database connectivity, migrations, and email uniqueness.');
+  console.error('Admin operation failed. Check database connectivity, migrations, and email uniqueness.');
   process.exitCode = 1;
 });

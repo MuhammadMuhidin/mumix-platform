@@ -58,3 +58,7 @@ Kode belum membuktikan kesiapan produksi sampai CI dan uji VPS/Chromium lulus. B
 Untuk builder di belakang proxy TLS, set `BUILD_CA` ke path absolut berkas CA tepercaya. Compose meneruskannya sebagai secret BuildKit saat membangun frontend dan operator.
 
 Harga paket: harga jual wajib, harga normal opsional harus lebih tinggi dan benar-benar merupakan harga pembanding yang berlaku. Kosongkan harga normal untuk menyembunyikan harga coret/penghematan. Pilih maksimal satu paket aktif sebagai unggulan; nonaktifkan unggulan sebelumnya sebelum memilih yang baru. Estimasi bulanan tampil untuk durasi di atas 30 hari (365 hari dibagi 12; durasi lain berdasarkan 30 hari), bukan cicilan. Harga jual saja dicatat dalam langganan. Tidak ada paket, harga atau deskripsi yang dibuat otomatis.
+
+### Reset password admin produksi
+
+Setelah rilis yang mendukung reset terpasang, jalankan dari root monorepo `make reset-password PRODUCT=order` pada terminal privat. Masukkan email/username admin aktif, password baru, dan ulangi password. Password dikirim melalui stdin, bukan argumen; sesi lama dicabut. Target ini tidak membuat akun, mengaktifkan akun nonaktif, atau mereset akun pelanggan. `make admin` tetap hanya bootstrap. Jika checkout belum cocok dengan rilis, jalankan update produk terlebih dahulu.

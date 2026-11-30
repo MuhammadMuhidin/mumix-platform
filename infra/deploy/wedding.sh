@@ -17,18 +17,23 @@ case "$action" in
     python3 infra/deploy/prepare-secrets.py --validate-only
     docker compose config --format json | python3 ../../infra/deploy/resources.py wedding
     ;;
-  admin)
+  admin|reset-password)
     python3 infra/deploy/prepare-secrets.py --validate-only
     verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend
     source ../../infra/deploy/admin.sh
-    read_admin_credentials 12 128
     prepare_build_tags
     core_id=$(existing_containers wedding core)
     expected=$(docker inspect --format '{{.Image}}' "$core_id")
     actual=$(docker image inspect --format '{{.Id}}' "wedding-core:$WEDDING_AUTH_IMAGE_TAG")
     [[ $actual == "$expected" ]] || { echo 'Checkout tidak cocok dengan core aktif.' >&2; exit 1; }
     bash infra/deploy/database-access.sh verify-exact auth
-    docker compose run --rm --no-deps --pull never -T -e ADMIN_EMAIL -e ADMIN_PASSWORD core node dist/create-admin.js
+    if [[ $action == reset-password ]]; then
+      read_reset_credentials 12 128
+      printf '%s' "$ADMIN_PASSWORD" | docker compose run --rm --no-deps --pull never -T core node dist/create-admin.js reset "$ADMIN_EMAIL"
+    else
+      read_admin_credentials 12 128
+      docker compose run --rm --no-deps --pull never -T -e ADMIN_EMAIL -e ADMIN_PASSWORD core node dist/create-admin.js
+    fi
     unset ADMIN_PASSWORD
     ;;
   build)
