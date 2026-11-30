@@ -35,6 +35,7 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
     trigger.focus({ preventScroll: true });
     flushSync(() => setDetailTheme(name));
     dialog.showModal();
+    dialog.querySelector<HTMLElement>('#collection-product-dialog-title')?.focus({ preventScroll: true });
     const content = dialog.querySelector('.mumix-product-modal-content');
     if (content) content.scrollTop = 0;
   }

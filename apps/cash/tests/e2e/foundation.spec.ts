@@ -76,6 +76,28 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   const planRecord = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: plan }) });
   await planRecord.locator("summary").click();
   await expect(planRecord.getByLabel("Deskripsi paket", { exact: false })).toHaveValue("Paket untuk kas uji.");
+  const storefront = await page.context().newPage();
+  try {
+    for (const width of [390, 1440]) {
+      await storefront.setViewportSize({width,height:844});
+      await storefront.goto("/");
+      const card = storefront.locator(".mumix-subscription-card").filter({has:storefront.getByRole("heading",{name:plan,exact:true})});
+      const trigger = card.getByRole("button",{name:"Lihat detail yang didapat"});
+      await trigger.click();
+      const details = storefront.getByRole("dialog",{name:"Detail yang didapat"});
+      await expect(details).toBeVisible();
+      await expect(details.getByRole("button")).toHaveCount(1);
+      await details.getByRole("button",{name:"Tutup",exact:true}).click();
+      await expect(details).not.toBeVisible();
+      await expect(trigger).toBeFocused();
+      await trigger.click();
+      await storefront.keyboard.press("Escape");
+      await expect(details).not.toBeVisible();
+      await expect(trigger).toBeFocused();
+    }
+  } finally {
+    await storefront.close();
+  }
   await page.getByRole("link", { name: "Pelanggan", exact: true }).click();
   await expect(page).toHaveURL(/[?]bagian=pelanggan$/);
   await page.getByLabel("Email pelanggan").fill(email);

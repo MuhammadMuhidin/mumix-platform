@@ -72,6 +72,11 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await card.getByRole('button',{name:'Lihat detail yang didapat'}).click();
  const details=page.getByRole('dialog',{name:'Detail yang didapat'});
  await expect(details.getByRole('heading',{name:'Fitur Mumix Order'})).toBeVisible();
+ await expect(details.getByRole('button')).toHaveCount(1);
+ await details.getByRole('button',{name:'Tutup',exact:true}).click();
+ await expect(details).not.toBeVisible();
+ await expect(card.getByRole('button',{name:'Lihat detail yang didapat'})).toBeFocused();
+ await card.getByRole('button',{name:'Lihat detail yang didapat'}).click();
  await page.keyboard.press('Escape');
  await expect(details).not.toBeVisible();
  await expect(card.getByRole('button',{name:'Lihat detail yang didapat'})).toBeFocused();
@@ -380,6 +385,7 @@ test("public landing and login fit mobile and desktop",async({page})=>{
 for(const width of [390,1440])test('canonical store navigation '+width,async({page})=>{
  await page.setViewportSize({width,height:844});
  await page.goto('/');
+ await expect(page.locator('.hero a[href^="https://wa.me/"]')).toHaveCount(0);
  await expect(page.locator('main footer')).toHaveCount(0);
  await expect(page.locator('body > .mumix-work-footer')).not.toBeVisible();
  await expect(page.getByRole('heading',{name:'Pertanyaan umum',exact:true})).toBeVisible();
