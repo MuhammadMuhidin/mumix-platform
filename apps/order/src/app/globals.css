@@ -106,3 +106,14 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1,h2,h3{line-height:1.22;letter-spac
  .mumix-order-dashboard .order-dashboard-links :is(h3,p,.action-bottom){grid-column:2;margin:0}
  .mumix-order-dashboard .order-history-row{padding:10px 12px;gap:8px}
 }
+
+/* Separate reception status from its save action, without affecting other panels. */
+.mumix-order-dashboard #penerimaan{display:grid;gap:16px}
+.mumix-order-dashboard #penerimaan>form{margin:0;gap:12px}
+@media(max-width:600px){
+ .mumix-order-dashboard #penerimaan>.summary{align-items:flex-start;gap:8px 12px}
+ .mumix-order-dashboard #penerimaan>form{padding-top:12px;border-top:1px solid var(--line);align-items:center}
+}
+@media(max-width:360px){
+ .mumix-order-dashboard #penerimaan>form>button{width:100%}
+}
