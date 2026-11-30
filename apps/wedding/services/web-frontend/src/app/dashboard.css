@@ -47,3 +47,10 @@ body>main:has(.mumix-shared-dashboard){width:100%;max-width:none;padding:0;margi
 @media(prefers-reduced-motion:no-preference){.mumix-shared-dashboard .mumix-dashboard-drawer[open]{animation:mumix-dashboard-slide .18s ease-out}}
 @keyframes mumix-dashboard-slide{from{transform:translateX(-100%)}to{transform:translateX(0)}}
 @media print{.mumix-shared-dashboard :is(.mumix-dashboard-bar,.mumix-dashboard-side,.mumix-dashboard-drawer){display:none!important}.mumix-dashboard-grid{display:block;min-height:0}.mumix-dashboard-content{padding:0}}
+
+/* Keep same sidebar geometry even when a product's legacy nav uses icons. */
+.mumix-shared-dashboard :is(.mumix-dashboard-side,.mumix-dashboard-drawer-inner) nav a>svg{display:none}
+.mumix-shared-dashboard :is(.mumix-dashboard-side,.mumix-dashboard-drawer-inner) nav a::before{content:"";width:.42rem;height:.42rem;flex:0 0 .42rem;border-radius:50%;background:currentColor;opacity:.6}
+.mumix-shared-dashboard .mumix-dashboard-content [id]{scroll-margin-top:80px}
+.mumix-shared-dashboard .mumix-dashboard-account-popover{box-sizing:border-box}
+.mumix-shared-dashboard :is(.mumix-dashboard-side,.mumix-dashboard-drawer-inner) nav a{box-sizing:border-box}

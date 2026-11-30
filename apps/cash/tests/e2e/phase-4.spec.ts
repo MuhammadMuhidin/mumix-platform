@@ -1,3 +1,4 @@
+import { dashboardLink } from "./dashboard-navigation";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
@@ -189,9 +190,7 @@ for (const size of sizes) {
 
       await page.goto("/dashboard");
       await capture(page, "customer-ringkasan", "Kas saya");
-      await page
-        .getByRole("link", { name: "Transparansi", exact: true })
-        .click();
+      await dashboardLink(page, "Transparansi");
       await page.getByLabel("Nama kas untuk publik").fill(name);
       await page.getByLabel("Slug portal").fill(slug);
       await expect(page.getByText("Tersedia saat diperiksa.")).toBeVisible();
@@ -223,7 +222,7 @@ for (const size of sizes) {
       expect((await visitor.request.get("/api/public/" + slug)).status()).toBe(
         404,
       );
-      await page.getByRole("link", { name: "Cashflow", exact: true }).click();
+      await dashboardLink(page, "Cashflow");
       await page.locator("summary", { hasText: "Tampilkan di portal" }).click();
       await page
         .getByRole("button", { name: "Pilih transaksi", exact: true })
@@ -239,9 +238,7 @@ for (const size of sizes) {
       await page.goto("/dashboard/ledger");
       await capture(page, "customer-cashflow", "Cashflow");
 
-      await page
-        .getByRole("link", { name: "Transparansi", exact: true })
-        .click();
+      await dashboardLink(page, "Transparansi");
       await expect(page.getByRole("checkbox")).toHaveCount(8);
       for (const checkbox of await page.locator('input[type="checkbox"]:not([name="show_member_details"])').all())
         await checkbox.check();
@@ -337,12 +334,12 @@ for (const size of sizes) {
         "Menunggu verifikasi",
       );
 
-      await page.getByRole("link", { name: "Verifikasi", exact: true }).click();
+      await dashboardLink(page, "Verifikasi");
       await expect(
         page.getByText("Menunggu verifikasi", { exact: false }).last(),
       ).toBeVisible();
       await capture(page, "customer-verifikasi", "Verifikasi bukti");
-      await page.getByRole("link", { name: "Laporan", exact: true }).click();
+      await dashboardLink(page, "Laporan");
       const filters = page.getByRole("region", { name: "Filter laporan" });
       await filters
         .getByLabel("Bulan", { exact: true })
@@ -434,9 +431,7 @@ for (const size of sizes) {
           ["monitoring", "Monitoring"],
           ["pengaturan", "Pengaturan"],
         ]) {
-          await adminPage
-            .getByRole("link", { name: title, exact: true })
-            .click();
+          await dashboardLink(adminPage, title);
           await capture(adminPage, "admin-" + key, title);
         }
       } finally {

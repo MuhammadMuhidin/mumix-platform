@@ -1,3 +1,4 @@
+import { dashboardLink } from "./dashboard-navigation";
 import { test, expect } from "@playwright/test";
 import { openCustomer, post } from "./customer";
 test("bendahara mencatat kas, melakukan reversal dan menagih dua bulan tanpa pembayaran", async ({
@@ -7,7 +8,7 @@ test("bendahara mencatat kas, melakukan reversal dan menagih dua bulan tanpa pem
   await openCustomer(request, page.request);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
-  await page.getByRole("link", { name: "Cashflow", exact: true }).click();
+  await dashboardLink(page, "Cashflow");
   await page.locator("summary", { hasText: "Catat saldo awal" }).click();
   await page.getByLabel("Nominal (rupiah)").fill("10000");
   await page.getByLabel("Keterangan").fill("Pembukaan kas");
@@ -25,7 +26,7 @@ test("bendahara mencatat kas, melakukan reversal dan menagih dua bulan tanpa pem
   await expect(
     page.getByRole("heading", { name: "Koreksi pembukaan" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Anggota", exact: true }).click();
+  await dashboardLink(page, "Anggota");
   await page.locator("summary", { hasText: "Tambah anggota" }).click();
   await page.getByLabel("Kode anggota").fill("A01");
   await page.getByLabel("Nama", { exact: true }).fill("Anggota sintetis");
@@ -34,7 +35,7 @@ test("bendahara mencatat kas, melakukan reversal dan menagih dua bulan tanpa pem
   await expect(
     page.getByRole("heading", { name: "Anggota sintetis" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Iuran", exact: true }).click();
+  await dashboardLink(page, "Iuran");
   await page.locator("summary", { hasText: "Tambah jenis iuran" }).click();
   await page.getByLabel("Nama", { exact: true }).fill("Kas bulanan");
   await page.getByLabel("Jatuh tempo pertama").fill("2024-01-31");
@@ -45,16 +46,14 @@ test("bendahara mencatat kas, melakukan reversal dan menagih dua bulan tanpa pem
   await page.getByLabel("Sampai bulan", { exact: false }).fill("2024-02");
   await page.getByRole("button", { name: "Buat tagihan periode" }).click();
   await expect(page.getByText("2 tagihan baru dibuat.")).toBeVisible();
-  await page
-    .getByRole("link", { name: "Tagihan dan tunggakan", exact: true })
-    .click();
+  await dashboardLink(page, "Tagihan dan tunggakan");
   await expect(page.locator("article")).toHaveCount(2);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole("link", { name: "Ringkasan", exact: true }).click();
+  await dashboardLink(page, "Ringkasan");
   await expect(
     page.locator("dt").filter({ hasText: "Saldo kas" }).locator("+ dd"),
   ).toContainText("0");

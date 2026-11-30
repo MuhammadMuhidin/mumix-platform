@@ -1,3 +1,4 @@
+import { dashboardLink } from "./dashboard-navigation";
 import { test, expect, type Page } from "@playwright/test";
 import { syntheticAdmin, label, operator } from "../synthetic";
 import { randomBytes } from "node:crypto";
@@ -60,9 +61,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
     page.getByRole("heading", { name: "Administrasi" }),
   ).toBeVisible();
   await expectHomeSession(page, "/admin");
-  await page
-    .getByRole("link", { name: "Paket Langganan", exact: true })
-    .click();
+  await dashboardLink(page, "Paket Langganan");
   const form = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Paket baru" }) });
@@ -98,7 +97,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   } finally {
     await storefront.close();
   }
-  await page.getByRole("link", { name: "Pelanggan", exact: true }).click();
+  await dashboardLink(page, "Pelanggan");
   await expect(page).toHaveURL(/[?]bagian=pelanggan$/);
   await page.getByLabel("Email pelanggan").fill(email);
   await page.getByRole("button", { name: "Buat pelanggan" }).click();
@@ -107,7 +106,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
     .filter({ hasText: "Kode sekali pakai" })
     .innerText();
   await findAdminRecord(page, email, "Berikutnya");
-  await page.getByRole("link", { name: "Langganan", exact: true }).click();
+  await dashboardLink(page, "Langganan");
   await expect(page).toHaveURL(/[?]bagian=langganan$/);
   await findAdminRecord(page, email, "Berikutnya");
   const section = page
@@ -133,7 +132,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await cp.getByRole("button", { name: "Tetapkan kata sandi" }).click();
   await expect(cp.getByRole("heading", { name: "Kas saya" })).toBeVisible();
   await expectHomeSession(cp, "/dashboard");
-  await cp.getByRole("link", { name: "Transparansi", exact: true }).click();
+  await dashboardLink(cp, "Transparansi");
   await cp.getByLabel("Nama kas untuk publik").fill(name);
   await cp.getByLabel("Slug portal").fill(slug);
   await cp.getByRole("button", { name: "Simpan identitas" }).click();
@@ -156,7 +155,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
       "cache-control"
     ],
   ).toContain("no-store");
-  await page.getByRole("link", { name: "Pelanggan", exact: true }).click();
+  await dashboardLink(page, "Pelanggan");
   await expect(page).toHaveURL(/[?]bagian=pelanggan$/);
   await findAdminRecord(page, email, "Berikutnya");
   await section.locator("summary").click();
@@ -191,7 +190,8 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
       (await portal.request.get("/api/public/" + slug)).status(),
     )
     .toBe(200);
-  await page.getByRole("link", { name: "Pengaturan", exact: true }).click();
+  await dashboardLink(page, "Pengaturan");
+  await page.getByLabel("Buka menu akun", { exact: true }).click();
   await page.getByRole("button", { name: "Keluar" }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto("/");
