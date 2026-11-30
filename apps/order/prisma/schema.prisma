@@ -29,6 +29,7 @@ enum PaymentKind {
   @@map("payment_kind")
 }
 model Outlet {
+  photo_cleanup PhotoCleanup[]
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   slug String @unique
   name String
@@ -324,4 +325,15 @@ model CatalogUsage {
   resource_id String @db.Uuid
   @@id([tenant_id,kind,resource_id])
   @@map("catalog_usage")
+}
+
+
+model PhotoCleanup {
+  tenant_id String @db.Uuid
+  tenant Outlet @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
+  object_key String
+  eligible_at DateTime @db.Timestamptz(6)
+  @@id([tenant_id,object_key])
+  @@index([tenant_id,eligible_at],map:"photo_cleanup_due")
+  @@map("photo_cleanup")
 }

@@ -1,5 +1,7 @@
 import {test,expect,type Page} from "@playwright/test";
 import {randomBytes,randomUUID} from "node:crypto";
+import sharp from "sharp";
+import {performance} from "node:perf_hooks";
 const password=()=>randomBytes(24).toString("hex");
 async function login(page:Page,user:string,pass:string){
  await page.goto("/login");
@@ -152,6 +154,75 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await ownerPage.setViewportSize({width:1440,height:900});await noHorizontalOverflow(ownerPage);await expect(ownerPage.getByRole("heading",{name:"Rp20.000",exact:true}).first()).toBeVisible();
  const download=await ownerPage.request.get(await ownerPage.getByRole("link",{name:"Ekspor Excel"}).getAttribute("href")??"");
  expect(download.ok()).toBeTruthy();expect((await download.body()).subarray(0,2).toString()).toBe("PK");
+ const photoPath="/api/menu-photo/"+original.order.lines[0].menuId;
+ const photo=await sharp({create:{width:32,height:24,channels:3,background:"#94693f"}}).png().toBuffer();
+ const uploads=await Promise.all([1,2].map(()=>ownerPage.request.put(photoPath,{headers:{origin:base,"content-type":"image/png"},data:photo})));
+ for(const upload of uploads)expect(upload.status()).toBe(200);
+ const image=await ownerPage.request.get(photoPath);
+ expect(image.headers()["cache-control"]).toContain("no-store");
+ expect((await sharp(await image.body()).metadata()).format).toBe("jpeg");
+ // Measure real requests at modest concurrency while the fixture photo exists.
+ const timings:Record<string,number[]>={};
+ for(const [label,request,url] of [
+  ["queue",cashierPage.request,"/dashboard/orders"],
+  ["report",ownerPage.request,"/dashboard/reports"],
+  ["photo",ownerPage.request,photoPath]
+ ] as const){
+  timings[label]=[];
+  for(let batch=0;batch<3;batch++){
+   await Promise.all(Array.from({length:4},async()=>{
+    const start=performance.now();
+    const response=await request.get(url);
+    expect(response.status()).toBe(200);
+    await response.body();
+    timings[label].push(Math.round(performance.now()-start));
+   }));
+  }
+ }
+ await test.info().attach("parallel-http-ms",{body:JSON.stringify(timings),contentType:"application/json"});
+ console.log("parallel-http-ms",JSON.stringify(timings));
+ const otherUser="other-"+suffix,otherTemp=password();
+ await activate.getByLabel("Nama outlet").fill("Kedai Pesisir");
+ await activate.getByLabel("Slug permanen").fill("pesisir-"+suffix);
+ await activate.getByLabel("Username pemilik").fill(otherUser);
+ await activate.getByLabel("Kata sandi sementara").fill(otherTemp);
+ await activate.getByLabel("Pembayaran langganan telah diterima").check();
+ await activate.getByRole("button",{name:"Buat akun dan aktifkan"}).click();
+ await expect(page.getByText("pesisir-"+suffix+" · "+otherUser)).toBeVisible();
+ const other=await browser.newContext({baseURL:base});
+ const otherPage=await other.newPage();
+ await login(otherPage,otherUser,otherTemp);
+ await change(otherPage,otherTemp,password());
+ await otherPage.goto("/dashboard/orders");
+ await expect(otherPage.getByText("Belum ada pesanan menunggu pembayaran.")).toBeVisible();
+ expect((await otherPage.request.get(detail)).status()).toBe(404);
+ expect((await otherPage.request.get(photoPath)).status()).toBe(404);
+ expect((await otherPage.request.delete(photoPath,{headers:{origin:base}})).ok()).toBe(false);
+ expect((await ownerPage.request.get(photoPath)).status()).toBe(200);
+ expect((await page.request.get(photoPath)).status()).toBe(404);
+ expect((await guest.request.get(photoPath)).status()).toBe(404);
+ expect((await cashierPage.request.put(photoPath,{headers:{origin:base,"content-type":"image/png"},data:photo})).status()).toBe(403);
+ expect((await ownerPage.request.delete(photoPath,{headers:{origin:base}})).ok()).toBe(true);
+ expect((await ownerPage.request.get(photoPath)).status()).toBe(404);
+ const otherRow=page.getByRole("row").filter({hasText:otherUser});
+ await otherRow.getByLabel("Pembayaran diterima",{exact:true}).check();
+ await otherRow.getByRole("button",{name:"Perpanjang"}).click();
+ await expect(page.getByText(/Kedai Pesisir · Paket E2E/)).toHaveCount(2);
+ await otherRow.getByText("Pengaturan akun").click();
+ await otherRow.getByLabel("Kata sandi sementara baru (opsional)").fill(password());
+ await otherRow.getByRole("button",{name:"Simpan akun"}).click();
+ await expect.poll(async()=>{
+  await otherPage.goto("/dashboard");
+  return new URL(otherPage.url()).pathname;
+ }).toBe("/login");
+ await ownerPage.goto("/dashboard/manage");
+ const tableGroup=section(ownerPage,"Meja");
+ await tableGroup.locator("summary").filter({hasText:"Meja 01"}).click();
+ await tableGroup.getByLabel("Ganti tautan (tautan lama tidak berlaku)").check();
+ await tableGroup.getByRole("button",{name:"Simpan meja"}).click();
+ await expect.poll(async()=>(await guest.request.get(base+qr)).status()).toBe(404);
+ expect((await post(original)).ok()).toBe(false);
+ await other.close();
  await ownerContext.close();await guestContext.close();await cashierContext.close();
 });
 

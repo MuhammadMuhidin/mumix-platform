@@ -30,6 +30,7 @@ psql_test < tests/integration/recovery-reset.sql
 psql_test < tests/integration/production-guards.sql
 apply_migration prisma/migrations/20261130000800_collection_attempt/migration.sql
 apply_migration prisma/migrations/20261130000900_collection_version/migration.sql
+apply_migration prisma/migrations/20261130001000_photo_cleanup/migration.sql
 psql_test < tests/integration/concurrency.sql
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"; docker rm -f "$container" >/dev/null 2>&1 || true' EXIT

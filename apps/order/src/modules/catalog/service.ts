@@ -3,7 +3,7 @@ import {tenantTask} from "@/modules/auth/guards";
 import {digest,opaque,hashPassword} from "@/modules/auth/secrets";
 import {usernameSchema,passwordSchema} from "@/modules/auth/service";
 import type {Tx} from "@/shared/db";
-import {removePhoto} from "@/shared/storage";
+import {cleanupPhotos} from "./photo";
 const id=z.uuid();
 const name=z.string().trim().min(1).max(160);
 const money=z.string().trim().regex(/^\d{1,13}$/).pipe(z.coerce.number<string>().int().min(0).max(1_000_000_000_000));
@@ -95,7 +95,7 @@ export async function manage(token:string|undefined,raw:unknown){
   }
   await changed(tx,count,t,actor,"CATALOG_"+v.kind.toUpperCase());
  });
- if(removedPhoto)await removePhoto(removedPhoto).catch(()=>{});
+ if(removedPhoto)await cleanupPhotos(token);
 }
 export function management(token:string|undefined){
  return tenantTask(token,{},async(tx,a)=>{
