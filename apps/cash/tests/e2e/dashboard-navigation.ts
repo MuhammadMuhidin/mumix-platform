@@ -7,9 +7,13 @@ export async function dashboardLink(page: Page, label: string) {
     await trigger.click();
     const drawer = page.getByRole("dialog", { name: "Menu utama" });
     await expect(drawer).toBeVisible();
+    await expect(drawer).toHaveCSS("border-radius", "0px");
+    await expect.poll(async () => Math.abs((await drawer.boundingBox())?.x ?? 999)).toBeLessThan(1);
+    await expect.poll(async () => Math.abs((await drawer.boundingBox())?.y ?? 999)).toBeLessThan(1);
     await drawer.getByRole("link", { name: label, exact: true }).click();
     await expect(drawer).toBeHidden();
   } else {
+    await expect(page.locator(".mumix-dashboard-side nav").first()).toHaveCSS("display", "flex");
     await page.locator(".mumix-dashboard-side").getByRole("link", { name: label, exact: true }).click();
   }
 }

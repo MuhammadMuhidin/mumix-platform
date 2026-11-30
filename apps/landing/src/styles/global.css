@@ -12,7 +12,7 @@
   --body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 1.25rem; }
+html { scroll-behavior: smooth; scroll-padding-top: 88px; }
 body {
   margin: 0;
   background: radial-gradient(ellipse at 100% 0, #e4ece3 0, transparent 42rem), var(--paper);
