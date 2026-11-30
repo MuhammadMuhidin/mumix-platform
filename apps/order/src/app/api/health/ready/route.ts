@@ -10,7 +10,7 @@ export async function GET(){
     AND to_regprocedure('public.prune_order_security_state()') IS NOT NULL
     AND NOT has_table_privilege(current_user,'public.orders','TRIGGER')
     AND NOT has_column_privilege(current_user,'public.orders','status','UPDATE')
-    AND CASE WHEN ${boundary}='control' THEN NOT has_table_privilege(current_user,'public.orders','SELECT') AND NOT has_table_privilege(current_user,'public.order_lines','SELECT') ELSE NOT has_column_privilege(current_user,'public.accounts','password_hash','SELECT') AND NOT has_table_privilege(current_user,'public.subscriptions','SELECT') AND has_function_privilege(current_user,'public.start_payment(uuid,uuid,uuid,text,int,uuid)','EXECUTE') END) AS safe FROM pg_roles WHERE rolname=current_user`;
+    AND CASE WHEN ${boundary}::text='control' THEN NOT has_table_privilege(current_user,'public.orders','SELECT') AND NOT has_table_privilege(current_user,'public.order_lines','SELECT') ELSE NOT has_column_privilege(current_user,'public.accounts','password_hash','SELECT') AND NOT has_table_privilege(current_user,'public.subscriptions','SELECT') AND has_function_privilege(current_user,'public.start_payment(uuid,uuid,uuid,text,int,uuid)','EXECUTE') END) AS safe FROM pg_roles WHERE rolname=current_user`;
    if(!row?.safe)throw Error();
   }));
   await storageReady();

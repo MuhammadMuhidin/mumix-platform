@@ -22,6 +22,16 @@ npx playwright install --with-deps chromium
 bash tests/e2e/run.sh
 ```
 E2E membutuhkan stack development kosong. Jangan jalankan fixture terhadap database produksi. CI menjalankan lint, typecheck, unit, integrasi SQL, build, smoke dan scan.
+## Release verification (tanpa GitHub Actions)
+Gunakan checkout baru pada host pengujian yang menyediakan Node 24, Docker Compose, akses registry npm/Docker, Chromium dependencies dan Trivy download. Jangan gunakan VPS produksi atau stack order-dev existing.
+
+```sh
+cd apps/order
+bash infra/verify-release.sh
+```
+
+Verifikasi menjalankan instalasi locked, lint, typecheck, unit, build, SQL dengan role migrator non-superuser, operator tests, stack disposable, E2E, dependency audit, Gitleaks/Semgrep/Trivy dan scan seluruh empat image (runtime, operator, PostgreSQL, MinIO). Gate gagal jika ada tahap gagal; tidak ada skip atau ignore vulnerability. Stack pengujian dibersihkan, .local tetap privat dan jangan digunakan kembali untuk verifikasi fresh. Screenshot/trace hanya data fixture, jangan unggah kredensial atau token. Hasil ini bukan pengganti uji VPS dan printer fisik.
+
 ## Production — belum terverifikasi pada VPS
 Dari root mumix-platform:
 ```sh
