@@ -71,11 +71,20 @@ test('landing uses canonical product header and one responsive navigation', () =
   assert.match(header, /class="mumix-product-nav"/);
   assert.equal((header.match(/<nav\b/g) ?? []).length, 1);
   assert.equal((header.match(/<svg\b/g) ?? []).length, 4);
-  assert.match(header, /href="\/" aria-current="page"/);
+  assert.match(header, /href="#beranda" aria-current="page"/);
   assert.match(header, /<span>Beranda<\/span>/);
   assert.match(header, /<span>Produk<\/span>/);
   assert.match(header, /<span>Tentang<\/span>/);
   assert.doesNotMatch(header, /href="\/login"|site-header/);
   const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
   assert.doesNotMatch(css, /\.site-header/);
+});
+
+test('scroll navigation is loaded externally and all anchors resolve', () => {
+  for (const id of ['beranda', 'produk', 'tentang']) {
+    assert.match(html, new RegExp('<section\\b[^>]*id="' + id + '"'));
+    assert.equal((html.match(new RegExp('href="#' + id + '"', 'g')) ?? []).length, 1);
+  }
+  assert.match(html, /<script\b[^>]*src="\/assets\/landing-navigation\.js"/);
+  assert.ok(readFileSync(new URL('../dist/assets/landing-navigation.js', import.meta.url)).length > 0);
 });
