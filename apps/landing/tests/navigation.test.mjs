@@ -45,6 +45,12 @@ test('click stays selected during smooth scroll; scrolling and interruption reco
   assert.deepEqual(current(), ['#tentang']);
   root.scrollTop=600; handlers.get('scroll')(); flush();
   assert.deepEqual(current(), ['#produk']);
+  // Tentang is already visible at the midpoint, before reaching the page bottom.
+  root.scrollTop=2301; handlers.get('scroll')(); flush();
+  assert.deepEqual(current(), ['#tentang']);
+  root.scrollTop=2299; handlers.get('scroll')(); flush();
+  assert.deepEqual(current(), ['#produk']);
+  root.scrollTop=600; handlers.get('scroll')(); flush();
   links[0].click(); assert.deepEqual(current(), ['#beranda']);
   handlers.get('touchstart')(); flush();
   assert.deepEqual(current(), ['#produk']);
