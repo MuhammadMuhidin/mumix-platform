@@ -60,17 +60,23 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await plan.getByRole("button",{name:"Simpan paket"}).click();
  await expect(page.getByRole("status").filter({hasText:"Perubahan tersimpan."})).toBeVisible();
  await page.goto("/");
- const card=page.locator(".price-card").filter({has:page.getByRole("heading",{name:"Paket E2E "+suffix,exact:true})});
+ const card=page.locator(".mumix-subscription-card").filter({has:page.getByRole("heading",{name:"Paket E2E "+suffix,exact:true})});
  await expect(card.locator("del")).toHaveText("Rp60.000");
  await expect(card.getByText("Rp50.000",{exact:true})).toBeVisible();
  await expect(card.getByText("Hemat 16,7%")).toBeVisible();
  await expect(card.getByText("Paket unggulan")).toBeVisible();
+ const originalViewport=page.viewportSize();
+ await page.setViewportSize({width:390,height:844});
+ expect(await page.locator('.mumix-subscription-grid').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(1);
+ if(originalViewport) await page.setViewportSize(originalViewport);
  await card.getByRole('button',{name:'Lihat detail yang didapat'}).click();
  const details=page.getByRole('dialog',{name:'Detail yang didapat'});
  await expect(details.getByRole('heading',{name:'Fitur Mumix Order'})).toBeVisible();
  await page.keyboard.press('Escape');
  await expect(details).not.toBeVisible();
  await expect(card.getByRole('button',{name:'Lihat detail yang didapat'})).toBeFocused();
+ await expect(card.locator('.mumix-subscription-cta').first()).toBeVisible();
+ await expect(card.locator('.mumix-subscription-cta').first()).toHaveCSS('border-radius','11px');
  const choose=card.getByRole('link',{name:'Pilih paket'});
  if(await choose.count()){
   const href=await choose.getAttribute('href');
@@ -83,6 +89,9 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
   expect(message).toContain('Harga: Rp50.000');
   expect(message).toContain('Harga normal: Rp60.000');
   expect(message).toContain('Hemat: 16,7%');
+ } else {
+  await expect(card.getByRole('button',{name:'Pilih paket'})).toBeDisabled();
+  await expect(card).toContainText('Pemesanan WhatsApp belum tersedia.');
  }
 
  await page.goto("/admin");
