@@ -403,6 +403,24 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await expect(ownerPage.getByRole("heading",{name:"Menunggu pembayaran"})).toHaveCount(0);
  await ownerPage.goto("/dashboard/reports");await inspectPage(ownerPage,"reports");
  await expect(ownerPage.getByRole("navigation",{name:"Periode cepat"}).getByRole("link")).toHaveCount(4);
+ const presets=ownerPage.getByRole("navigation",{name:"Periode cepat"});
+ for(const label of ["Hari ini","Kemarin","7 hari terakhir","Bulan ini"]){
+  const choice=presets.getByRole("link",{name:label,exact:true});
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-current","page");
+  await expect(presets.locator('[aria-current="page"]')).toHaveCount(1);
+  await ownerPage.reload();
+  await expect(choice).toHaveAttribute("aria-current","page");
+  await expect(presets.locator('[aria-current="page"]')).toHaveCount(1);
+ }
+ await ownerPage.setViewportSize({width:390,height:844});
+ await expect(presets).toHaveCSS("display","grid");
+ expect(await presets.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(2);
+ await ownerPage.getByRole("button",{name:"Terapkan filter"}).click();
+ await expect(ownerPage).toHaveURL(/period=custom/);
+ await expect(presets.locator('[aria-current="page"]')).toHaveCount(0);
+ await noHorizontalOverflow(ownerPage);
+
  await ownerPage.setViewportSize({width:1440,height:900});await noHorizontalOverflow(ownerPage);await expect(ownerPage.getByRole("heading",{name:"Rp20.000",exact:true}).first()).toBeVisible();
  const download=await ownerPage.request.get(await ownerPage.getByRole("link",{name:"Ekspor Excel"}).getAttribute("href")??"");
  expect(download.ok()).toBeTruthy();expect((await download.body()).subarray(0,2).toString()).toBe("PK");
