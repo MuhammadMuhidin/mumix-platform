@@ -64,3 +64,45 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1,h2,h3{line-height:1.22;letter-spac
 .order-queue-notice>.order-sound-toggle{width:100%;min-width:0;height:44px;min-height:44px;box-sizing:border-box;padding:0 10px;white-space:nowrap;font-size:.85rem}
 .order-queue-notice>.order-sound-hint{grid-column:1/-1}
 @media(max-width:360px){.order-queue-notice{grid-template-columns:minmax(0,1fr) minmax(0,140px);column-gap:8px}}
+
+/* Order workspace only: compact daily history and aligned operational actions. */
+.mumix-order-dashboard .order-page-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+.mumix-order-dashboard .order-page-heading .page-heading{margin:0}
+.mumix-order-dashboard .order-search-form,.mumix-order-dashboard .order-history-date{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin:0;min-width:0}
+.mumix-order-dashboard :is(.order-search-form,.order-history-date) button{min-height:44px;height:44px;white-space:nowrap}
+.mumix-order-dashboard .order-history{gap:10px;min-width:0}
+.mumix-order-dashboard .order-history-filters{display:grid;gap:12px;margin:0;padding:14px;min-width:0}
+.mumix-order-dashboard .order-history-filters p{margin:0}
+.mumix-order-dashboard .order-history-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mumix-order-dashboard .order-history-days a{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);border-radius:9px;padding:8px;color:var(--brand);font-weight:650;text-decoration:none}
+.mumix-order-dashboard .order-history-days a[aria-current="page"]{background:var(--brand);border-color:var(--brand);color:white}
+.mumix-order-dashboard .order-history-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding-top:12px;border-top:1px solid var(--line)}
+.mumix-order-dashboard .order-history-stats>div{display:grid;gap:2px;min-width:0}
+.mumix-order-dashboard .order-history-stats strong{font-size:1.1rem;font-variant-numeric:tabular-nums}
+.mumix-order-dashboard .order-history-list{display:grid;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mumix-order-dashboard .order-history-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:center;gap:12px;padding:12px 14px;color:var(--ink);text-decoration:none;min-height:64px}
+.mumix-order-dashboard .order-history-row+.order-history-row{border-top:1px solid var(--line)}
+.mumix-order-dashboard .order-history-row:hover{background:var(--soft)}
+.mumix-order-dashboard .order-history-row:focus-visible{outline-offset:-3px}
+.mumix-order-dashboard :is(.order-history-identity,.order-history-value){display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.mumix-order-dashboard .order-history-identity strong{color:var(--brand)}
+.mumix-order-dashboard .order-history-value{text-align:right;justify-items:end;font-variant-numeric:tabular-nums}
+.mumix-order-dashboard .order-history-value .badge{font-size:.75rem;padding:3px 8px}
+.mumix-order-dashboard .order-dashboard-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.mumix-order-dashboard .order-dashboard-actions .cta{min-height:44px;justify-content:center}
+.mumix-order-dashboard .order-dashboard-actions .secondary{background:transparent;border-color:#ffffff99;color:#fff}
+.mumix-order-dashboard .order-dashboard-actions .secondary:hover{background:#ffffff20;color:#fff}
+.mumix-order-dashboard .order-dashboard-links{align-items:stretch}
+.mumix-order-dashboard .order-dashboard-links .action-card{grid-template-rows:auto auto 1fr auto;align-content:stretch}
+.mumix-order-dashboard .order-dashboard-links .action-bottom{align-self:end}
+@media(max-width:600px){
+ .mumix-order-dashboard .order-page-heading{grid-template-columns:minmax(0,1fr);gap:8px}
+ .mumix-order-dashboard .order-page-heading .cta{width:100%}
+ .mumix-order-dashboard .order-dashboard-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+ .mumix-order-dashboard .order-dashboard-actions .cta{width:100%}
+ .mumix-order-dashboard .order-dashboard-links{grid-template-columns:minmax(0,1fr)}
+ .mumix-order-dashboard .order-dashboard-links .action-card{grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto auto;gap:3px 12px;align-items:center;padding:12px}
+ .mumix-order-dashboard .order-dashboard-links .icon-tile{grid-row:1/4;align-self:center}
+ .mumix-order-dashboard .order-dashboard-links :is(h3,p,.action-bottom){grid-column:2;margin:0}
+ .mumix-order-dashboard .order-history-row{padding:10px 12px;gap:8px}
+}
