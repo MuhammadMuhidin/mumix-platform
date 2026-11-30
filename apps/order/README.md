@@ -1,33 +1,46 @@
 # Mumix Order
-Aplikasi QR meja dalam pengembangan. Stack development Next.js/TypeScript, Prisma dan PostgreSQL dengan pin yang mengikuti Cash. Belum tersedia deployment produksi; jangan mengarahkan domain publik.
-Kontrak bisnis: [docs/business-process.md](docs/business-process.md). Aturan engineering: [AGENTS.md](AGENTS.md).
-## Kode yang tersedia
-- Skema tenant/RLS, relasi tenant, slug permanen, nomor harian atomik, snapshot transaksi, perhitungan rupiah, jadwal operasional, perpanjangan masa aktif.
-- Lock checkout, marker sebelum menerima uang, konfirmasi idempotent, pembatalan/expiry dan rekonsiliasi lock tanpa dana di database.
-- Login, sesi opaque yang disimpan sebagai hash, Argon2id, rate limit, origin guard, ganti kata sandi pertama, logout, role guard dan tampilan informasi akun.
-- Admin: membuat dan mengubah paket, aktivasi outlet+owner+langganan atomik setelah pembayaran, perpanjangan dan histori langganan. Paket tidak memiliki harga/deskripsi bawaan. Belum ada reset/suspend UI.
-- Container development terpisah dengan role migrator/control/tenant, healthcheck dan provisioning.
-## Menjalankan development
-Node.js 24, Docker Compose v2, Make, Python 3. Dari `apps/order`:
+Aplikasi pemesanan QR meja, pembayaran di kasir dan laporan outlet. Kontrak bisnis: [docs/business-process.md](docs/business-process.md). Aturan engineering: [AGENTS.md](AGENTS.md).
+## Implementasi saat ini
+- Admin: paket tanpa harga/deskripsi bawaan, aktivasi pelanggan, perpanjangan, reset password, suspend outlet.
+- Pemilik: katalog, foto privat MinIO, pilihan menu, QR meja, kasir, metode pembayaran, jadwal dan biaya.
+- Pengunjung: katalog melalui QR, keranjang lokal, perhitungan ulang server, nomor harian dan status/struk bertoken.
+- Kasir: input langsung, perubahan/pembatalan pending, polling, lock pembayaran, pembayaran final, cetak struk dan tiket dapur.
+- Pemilik: pemulihan pembayaran terverifikasi, laporan analitis dan XLSX. Outlet expired hanya baca histori kecuali rekonsiliasi pembayaran yang sudah dimulai.
+## Development
+Dari apps/order, Node 24 dan Docker Compose v2:
 ```sh
 make config
 make dev
 ```
-Port default loopback 3140, buka http://localhost:3140. Konfigurasi `.local/stack.env` (0600) dibuat acak dan tidak ditimpa. Jangan mengganti credential saat volume masih dipakai.
-Bootstrap admin pertama (Bash, input tersembunyi):
-```sh
-read -r -p 'Username admin: ' admin_username
-read -rs -p 'Kata sandi admin (minimal 15 karakter): ' admin_password; printf '\n'
-printf '%s' "$admin_password" | bash infra/local.sh --profile provision run --rm -T migrate node scripts/admin.mjs "$admin_username"
-unset admin_password
-```
-`make status`, `make logs`, `make stop` khusus project order-dev; stop tidak menghapus volume.
-## Verifikasi
+Buka http://localhost:3140. Project order-dev dan .local/stack.env terpisah dari produksi.
+Bootstrap admin development memakai input tersembunyi dan skrip scripts/admin.mjs dalam service migrate; tests/e2e/run.sh melakukan bootstrap acak hanya pada stack disposable.
 ```sh
 npm ci
 make test
+python3 infra/test-ops.py
+npx playwright install --with-deps chromium
+bash tests/e2e/run.sh
 ```
-Unit, integrasi PostgreSQL disposable, tes role, checkout dan konkurensi dua koneksi; CI juga mencoba build, smoke HTTP dan scan source/dependency/image. Bukti kelulusan harus diperiksa pada revisi aktual.
-## Batas implementasi
-Belum tersedia pengelolaan katalog/meja/kasir oleh pemilik, QR publik, keranjang, pembuatan/pengubahan order lewat UI/API, notifikasi kasir, struk/tiket, laporan Excel, foto/storage, konfigurasi jadwal operasional UI, full E2E, backup/restore atau operasi produksi root `PRODUCT=order`. Jangan akses DB langsung dari pengguna. Server nanti wajib mengikat tenant dan aktor ke sesi tepercaya, menolak mutasi tenant expired, memvalidasi seluruh varian/tambahan dan harga, serta menjalankan pembuatan/pengubahan order atomik.
-Checkout membedakan lock (2 menit) dengan marker sebelum menerima uang. Jika penerimaan sudah dimulai, expiry tidak otomatis menyerahkan order ke kasir lain. Kasir asli hanya mencatat pembayaran yang telah diterima, atau pemilik merekonsiliasi bahwa dana belum diterima. Kasus melewati expiry/langganan, metode yang dinonaktifkan saat pembayaran, serta alur UI rekonsiliasi perlu review. Durasi paket hari; dasar pajak selectable, pembulatan setengah ke atas. Belum ada MinIO karena upload belum dibangun; tidak ada service kosong.
+E2E membutuhkan stack development kosong. Jangan jalankan fixture terhadap database produksi. CI menjalankan lint, typecheck, unit, integrasi SQL, build, smoke dan scan.
+## Production — belum terverifikasi pada VPS
+Dari root mumix-platform:
+```sh
+make config PRODUCT=order
+```
+Isi WHATSAPP_NUMBER dan anggaran ORDER_APP/DB/STORAGE_CPUS serta MEMORY di apps/order/.state/order/stack.env (0600), kemudian ulangi config. Sesuaikan anggaran dengan kapasitas host yang masih tersedia. Jangan ubah secret setelah volume dibuat. Origin tetap https://order.mumix.biz.id, port loopback default 3140.
+Setelah CI dan uji staging lulus, tersedia:
+```sh
+make deploy PRODUCT=order
+make status PRODUCT=order
+make verify PRODUCT=order
+make update PRODUCT=order
+make restart PRODUCT=order
+make rollback PRODUCT=order
+make admin PRODUCT=order
+make logs PRODUCT=order
+make images PRODUCT=order
+```
+Deploy bootstrap admin jika belum ada; tidak reset admin existing. NPM menggunakan external network proxy, upstream order-frontend:3000. Aktifkan HTTPS dan arahkan domain hanya setelah verifikasi internal. Gunakan VERIFY_PUBLIC=1 sesudah routing aktif. TRUST_PROXY_IP=yes hanya bila proxy menimpa X-Real-IP dan akses langsung dibatasi.
+Operator memeriksa image dan checksum migrasi. Rollback hanya jika schema sebelumnya identik dan image tersimpan. Jika rollout gagal, jangan hapus volume; ulangi deploy/update pada revisi pending yang sama setelah penyebab diperbaiki. Jika migrasi gagal sebagian, lakukan investigasi dan recovery terkontrol sebelum mencoba ulang; jangan resolve migration tanpa memeriksa database.
+## Batas dan gate rilis
+Kode belum membuktikan kesiapan produksi sampai CI dan uji VPS/Chromium lulus. Backup/restore PostgreSQL dan MinIO, scanner/image audit, uji printer fisik, uji beban, pengujian akses lintas tenant dan rekonsiliasi perlu diverifikasi. Foto hanya JPEG/PNG/WebP yang di-decode lalu di-encode ulang; MinIO privat. Katalog dibatasi 500 menu sebagai batas teknis; ekspor dibatasi 5000 transaksi per file; pecah rentang bila lebih. Durasi paket satuan hari, pembulatan setengah ke atas. Lock 2 menit; marker penerimaan dana tidak otomatis hilang setelah lease habis. Pemilik dapat mencatat penerimaan yang telah diverifikasi atau melepas marker jika dana terbukti belum diterima. Jangan menerima uang dua kali. Tidak ada refund/diskon/inventaris/shift/delivery.

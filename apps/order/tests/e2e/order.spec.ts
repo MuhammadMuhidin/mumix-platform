@@ -40,7 +40,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await ownerPage.goto("/dashboard/manage");
  const category=section(ownerPage,"Kategori");
  await category.getByLabel("Nama kategori").fill("Makanan");await category.getByRole("button",{name:"Tambah kategori"}).click();
- await expect(category.getByText("Makanan",{exact:true})).toBeVisible();
+ await expect(category.locator("summary").filter({hasText:"Makanan"})).toBeVisible();
  const menu=section(ownerPage,"Menu");
  await menu.getByLabel("Nama menu").fill("Nasi Goreng");await menu.getByLabel("Harga (Rp)",{exact:true}).first().fill("20000");await menu.getByRole("button",{name:"Tambah menu"}).click();
  await expect(menu.getByText(/Nasi Goreng · Rp20.000/)).toBeVisible();
@@ -64,7 +64,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await expect(cash.getByText(cashier,{exact:true})).toBeVisible();
  const guestContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),guest=await guestContext.newPage();
  const base="http://localhost:3140";
- await guest.goto(base+"/"+slug);await expect(guest).not.toHaveURL(/\/t\//);
+ const noQr=await guest.goto(base+"/"+slug);expect(noQr?.status()).toBe(404);
  await guest.goto(base+qr);await expect(guest.getByRole("heading",{name:"Outlet E2E"})).toBeVisible();
  await guest.getByRole("button",{name:"Tambah",exact:true}).click();await expect(guest.getByRole("heading",{name:"Total Rp20.000"})).toBeVisible();
  await guest.reload();await expect(guest.getByRole("heading",{name:"Keranjang (1)"})).toBeVisible();

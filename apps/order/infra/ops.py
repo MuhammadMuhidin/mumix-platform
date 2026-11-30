@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".state" / "order"
 ENV = STATE / "stack.env"
 RELEASE = STATE / "release.json"
+PENDING = STATE / "pending.json"
 ORIGIN = "https://order.mumix.biz.id"
 SECRET_KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD",
                "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY")
@@ -131,6 +132,8 @@ def ensure_admin(rev):
         return
     if count != "0":
         fail("Status admin tidak valid.")
+    if not sys.stdin.isatty() and (not os.environ.get("ADMIN_USERNAME") or not os.environ.get("ADMIN_PASSWORD")):
+        fail("Bootstrap noninteraktif memerlukan ADMIN_USERNAME dan ADMIN_PASSWORD.")
     username = os.environ.get("ADMIN_USERNAME") or input("Username admin Order: ")
     password = os.environ.get("ADMIN_PASSWORD") or getpass.getpass("Kata sandi admin (minimal 15 karakter): ")
     if not re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", username) or not 15 <= len(password) <= 128 or username == password:
@@ -154,6 +157,7 @@ def main(action):
         compose(rev, "--profile", "provision", "config", "--quiet")
         old = state()
         active = old.get("current")
+        pending = json.loads(PENDING.read_text()) if PENDING.exists() else None
         if action == "config":
             print("Konfigurasi Order valid.")
             return
@@ -171,13 +175,16 @@ def main(action):
                 fail("Order sudah memiliki release; gunakan update.")
             if action == "update" and not active:
                 fail("Tidak ada release aktif; gunakan deploy.")
-            if active:
+            if pending and pending["revision"] != rev:
+                fail("Rollout sebelumnya belum selesai. Checkout kembali revisi "+pending["revision"]+" dan ulangi aksi yang sama.")
+            if active and not pending:
                 verify(active["revision"],active)
             # Fail before changing the live stack if required images cannot be built.
             compose(rev,"--profile","provision","build","migrate","frontend")
             if action == "build":
                 return
             run("docker","network","inspect","proxy",capture=True)
+            atomic(PENDING,json.dumps({"revision":rev,"action":action})+"\n")
             compose(rev,"up","-d","--wait","postgres","minio")
             compose(rev,"--profile","provision","run","--rm","-T","--no-deps","storage-init")
             if active:
@@ -197,11 +204,14 @@ def main(action):
                 compose(rev,"stop","frontend")
                 raise
             atomic(RELEASE,json.dumps({"current":record,"previous":active if active and active["revision"]!=rev else old.get("previous")})+"\n")
+            PENDING.unlink(missing_ok=True)
             print("Order release ready:",rev)
             return
         if not active:
             fail("Tidak ada release aktif.")
         rev = active["revision"]
+        if pending and action in ("restart","rollback"):
+            fail("Rollout belum selesai; ulangi revisi rollout sebelum restart/rollback.")
         if action == "verify":
             verify(rev,active)
         elif action == "admin":
