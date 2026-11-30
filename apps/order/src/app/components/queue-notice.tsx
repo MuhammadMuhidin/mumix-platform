@@ -101,5 +101,5 @@ export default function QueueNotice({latest,accountId}:{latest:string|null;accou
   if(sound){writePreference(accountId,false);pending.current=false;stop();return;}
   writePreference(accountId,true);unlock();
  }
- return <div className="summary"><Refresh/><span role="status">{notice||"Daftar diperbarui setiap 5 detik."}</span><div className="stack"><button className="secondary" aria-pressed={sound} onClick={toggle}>{sound?"Matikan suara":"Aktifkan suara"}</button>{sound&&!ready?<span className="small">Suara aktif. Ketuk halaman jika browser meminta izin audio.</span>:null}</div></div>;
+ return <div className="order-queue-notice"><Refresh/><span role="status">{notice||"Daftar diperbarui setiap 5 detik."}</span><button type="button" className="secondary order-sound-toggle" aria-pressed={sound} onClick={toggle}>{sound?"Matikan suara":"Aktifkan suara"}</button>{sound&&!ready?<span className="small order-sound-hint">Suara aktif. Ketuk halaman jika browser meminta izin audio.</span>:null}</div>;
 }
