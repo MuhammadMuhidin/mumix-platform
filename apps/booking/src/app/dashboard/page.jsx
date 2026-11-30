@@ -8,9 +8,14 @@ import Owner from './owner';
 import Operator from './operator';
 import Reports from './reports';
 export const dynamic='force-dynamic';
-export default async function Dashboard(){
+export default async function Dashboard({searchParams}){
  const a=await currentSession();if(!a)redirect('/login');
  const role=({admin:'Admin MUMIX',owner:'Pemilik usaha',staff:'Staf'})[a.role];
- const links=a.role==='admin'?[['pelanggan','Pelanggan & paket']]:[...(a.role==='owner'?[['usaha','Pengaturan usaha']]:[]),['operasional','Reservasi'],['laporan','Laporan']];
- return <DashboardShell product="Booking" role={role} navigation={<BookingWorkspaceNav links={links}/>} account={<Logout/>}><div className="mumix-work-content"><section className="mumix-work-hero"><span>MUMIX BOOKING</span><h1>Dashboard</h1><p>{role} · Kelola reservasi dan aktivitas usaha Anda.</p></section>{a.role==='admin'&&<div id="pelanggan" className="mumix-work-group"><Admin/></div>}{a.role==='owner'&&<div id="usaha" className="mumix-work-group"><Owner/></div>}{a.role!=='admin'&&<><div id="operasional" className="mumix-work-group"><Operator/></div><div id="laporan" className="mumix-work-group"><Reports owner={a.role==='owner'}/></div></>}</div></DashboardShell>;
+ const adminLinks=[['pelanggan','Pelanggan'],['paket','Paket langganan'],['langganan','Aktivasi langganan'],['akun','Pengaturan akun']];
+ const ownerLinks=[['usaha','Profil & jadwal usaha'],['sumber-daya','Sumber daya'],['layanan','Layanan'],['pembayaran','Metode pembayaran'],['staf','Staf'],['jadwal','Blok jadwal & sesi'],['media','Foto & QRIS'],['publikasi','Publikasi']];
+ const links=a.role==='admin'?adminLinks:[['operasional','Reservasi'],['laporan','Laporan'],...(a.role==='owner'?ownerLinks:[])];
+ const {bagian}=await searchParams;
+ const panel=links.some(([id])=>id===bagian)?bagian:links[0][0];
+ const label=links.find(([id])=>id===panel)[1];
+ return <DashboardShell product="Booking" role={role} navigation={<BookingWorkspaceNav links={links} current={panel}/>} account={<Logout/>}><div className="mumix-work-content"><div className="page-heading"><h1>{label}</h1><p>{role}</p></div><div className="mumix-work-group" key={panel}>{a.role==='admin'?<Admin panel={panel}/>:panel==='operasional'?<Operator/>:panel==='laporan'?<Reports owner={a.role==='owner'}/>:a.role==='owner'?<Owner panel={panel}/>:null}</div></div></DashboardShell>;
 }

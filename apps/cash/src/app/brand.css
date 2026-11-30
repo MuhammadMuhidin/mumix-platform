@@ -87,3 +87,11 @@ footer.mumix-ecosystem-footer {
 .mumix-ecosystem-footer a { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 44px; color: #253746; font: inherit; text-decoration: underline; text-underline-offset: .2em; }
 .mumix-ecosystem-footer a:hover { color: #52616e; }
 .mumix-ecosystem-footer a:focus-visible { outline: 2px solid #253746; outline-offset: 3px; border-radius: 4px; }
+
+/* Reserve the mobile dock only on pages where it is actually present and visible. */
+@media(max-width:44rem){
+ body[data-mumix-product]:has(.mumix-product-nav):has(.mumix-shared-dashboard){padding-bottom:0}
+ body[data-mumix-product]:has(.mumix-product-nav):not(:has(.mumix-shared-dashboard)){padding-bottom:calc(4.5rem + env(safe-area-inset-bottom))}
+}
+body:has(footer.mumix-ecosystem-footer){min-height:100svh;display:flex;flex-direction:column}
+body:has(footer.mumix-ecosystem-footer)>footer.mumix-ecosystem-footer{margin-top:auto;margin-bottom:0}
