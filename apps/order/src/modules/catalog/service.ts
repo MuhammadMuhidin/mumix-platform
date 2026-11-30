@@ -3,6 +3,7 @@ import {tenantTask} from "@/modules/auth/guards";
 import {digest,opaque,hashPassword} from "@/modules/auth/secrets";
 import {usernameSchema,passwordSchema} from "@/modules/auth/service";
 import type {Tx} from "@/shared/db";
+import {removePhoto} from "@/shared/storage";
 const id=z.uuid();
 const name=z.string().trim().min(1).max(160);
 const money=z.string().trim().regex(/^\d{1,13}$/).pipe(z.coerce.number().int().min(0).max(1_000_000_000_000));
@@ -22,11 +23,18 @@ async function changed(tx:Tx,count:number,tenant:string,actor:string,action:stri
  if(count!==1)throw Error("Data tidak ditemukan.");
  await tx.auditEvent.create({data:{tenant_id:tenant,actor_id:actor,action}});
 }
-export function manage(token:string|undefined,raw:unknown){
+export async function manage(token:string|undefined,raw:unknown){
  const v=input.parse(raw);
- return tenantTask(token,{write:true,owner:v.kind!=="availability"&&v.kind!=="pause"},async(tx,a)=>{
+ let removedPhoto:string|null=null;
+ await tenantTask(token,{write:true,owner:v.kind!=="availability"&&v.kind!=="pause"},async(tx,a)=>{
   const t=a.tenant_id,actor=a.account_id;
   let count=1;
+  if("archive" in v&&v.archive){
+   if(!v.id)throw Error("Data tidak ditemukan.");
+   const [result]=await tx.$queryRaw<{photo_key:string|null}[]>`SELECT * FROM remove_catalog_entry(${digest(token!)},${v.kind},${v.id}::uuid)`;
+   removedPhoto=result?.photo_key??null;
+   return;
+  }
   switch(v.kind){
    case "category": {
     if(v.id){const result=await tx.category.updateMany({where:{id:v.id,tenant_id:t},data:{name:v.name,archived_at:v.archive?new Date():null}});count=result.count;}
@@ -64,6 +72,7 @@ export function manage(token:string|undefined,raw:unknown){
    }
    case "cashier":{
     if(!token||(!v.id&&(!v.username||!v.password))||(v.username&&v.username===v.password))throw Error("Kredensial tidak valid.");
+    if(v.id&&v.password){const [existing]=await tx.$queryRaw<{username:string}[]>`SELECT username FROM accounts WHERE tenant_id=${t}::uuid AND id=${v.id}::uuid AND role='CASHIER'`;if(!existing||existing.username===v.password)throw Error("Kredensial tidak valid.");}
     const hash=v.password?await hashPassword(v.password):null;
     await tx.$queryRaw`SELECT manage_cashier(${digest(token)},${v.id??null}::uuid,${v.username??null},${hash},${v.active})`;
     return;
@@ -79,12 +88,14 @@ export function manage(token:string|undefined,raw:unknown){
     count=(await tx.outletSettings.updateMany({where:{tenant_id:t},data:{expiry_minutes:v.expiry,service_bps:v.serviceBps,tax_bps:v.taxBps,tax_base:v.taxBase,paper_width:v.paperWidth}})).count;
     break;
    case "hours":
+    if(!v.closed&&!v.allDay&&v.open===v.close)throw Error("Jam buka dan tutup tidak boleh sama.");
     await tx.openingHours.deleteMany({where:{tenant_id:t,weekday:v.weekday}});
     if(!v.closed)await tx.openingHours.create({data:{tenant_id:t,weekday:v.weekday,open_minute:v.open,close_minute:v.close,all_day:v.allDay}});
     break;
   }
   await changed(tx,count,t,actor,"CATALOG_"+v.kind.toUpperCase());
  });
+ if(removedPhoto)await removePhoto(removedPhoto).catch(()=>{});
 }
 export function management(token:string|undefined){
  return tenantTask(token,{},async(tx,a)=>{

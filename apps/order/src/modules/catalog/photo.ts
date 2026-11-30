@@ -30,7 +30,11 @@ export async function uploadPhoto(token:string|undefined,id:string,bytes:Uint8Ar
    await tx.menuItem.updateMany({where:{tenant_id:a.tenant_id,id},data:{photo_key:staged}});
    await tx.auditEvent.create({data:{tenant_id:a.tenant_id,actor_id:a.account_id,action:"MENU_PHOTO_UPDATED",details:{menuId:id}}});
   });
- }catch(e){if(staged)await removePhoto(staged).catch(()=>{});throw e;}
+ }catch(e){
+  // COMMIT failure can be ambiguous; retain the object if its reference cannot be checked.
+  if(staged){const key=staged;const referenced=await tenantTask(token,{owner:true},async(tx,a)=>Boolean(await tx.menuItem.findFirst({where:{tenant_id:a.tenant_id,photo_key:key},select:{id:true}}))).catch(()=>true);if(!referenced)await removePhoto(key).catch(()=>{});}
+  throw e;
+ }
  if(old&&keyPattern.test(old))await removePhoto(old).catch(()=>{});
 }
 export async function deletePhoto(token:string|undefined,id:string){

@@ -52,7 +52,7 @@ END $$;
 REVOKE ALL ON FUNCTION lock_operational_outlet(uuid),resolve_table(text,text),resolve_receipt(text),manage_cashier(text,uuid,text,text,boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION lock_operational_outlet(uuid),resolve_table(text,text),resolve_receipt(text),manage_cashier(text,uuid,text,text,boolean) TO order_tenant;
 CREATE FUNCTION update_outlet_profile(p_hash text,p_name text,p_address text,p_contact text,p_timezone text) RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE a record;
 BEGIN
  SELECT * INTO a FROM principal(p_hash);
@@ -60,7 +60,7 @@ BEGIN
  IF p_timezone NOT IN ('Asia/Jakarta','Asia/Makassar','Asia/Jayapura') THEN RAISE EXCEPTION 'Invalid timezone'; END IF;
  IF NOT lock_operational_outlet(a.tenant_id) THEN RAISE EXCEPTION 'Inactive outlet'; END IF;
  UPDATE outlets SET name=p_name,address=p_address,contact=p_contact,timezone=p_timezone WHERE id=a.tenant_id;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION update_outlet_profile(text,text,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION update_outlet_profile(text,text,text,text,text) TO order_tenant;
 COMMIT;
