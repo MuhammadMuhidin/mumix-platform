@@ -28,6 +28,7 @@ test('header retains MUMIX branding and footer is copyright-only without duplica
   assert.match(html, /class="mumix-unified-word">MUMIX<\/span>/);
   const footer = html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0];
   assert.ok(footer);
+  assert.match(footer, /class="mumix-ecosystem-footer"/);
   assert.doesNotMatch(footer, /footer-brand|footer-mark|<svg\b|<img\b/);
   assert.match(footer, /^<footer\b[^>]*>\s*<p>© \d{4} MUMIX<\/p>\s*<\/footer>$/);
   assert.doesNotMatch(footer, /<a\b|<nav\b/);

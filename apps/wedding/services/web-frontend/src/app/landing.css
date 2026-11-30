@@ -479,37 +479,6 @@
 .mumix-home-page .mumix-home-final-cta a.button:hover { background: #e8c7a0; border-color: #e8c7a0; }
 .mumix-home-page .mumix-final-secondary { color: #fff4e6; border-bottom: 1px solid currentColor; padding-bottom: .25rem; text-decoration: none; }
 
-.mumix-home-page .mumix-home-footer {
-  background: #f2eee4;
-  border-top: 1px solid #ddd9ce;
-}
-.mumix-home-page .mumix-home-footer-inner {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 2rem 4rem;
-  margin-block: 0;
-  padding-block: 2.5rem 3rem;
-}
-.mumix-home-page .mumix-home-footer-brand strong {
-  color: #12333a;
-  font: 600 1.6rem/1.2 var(--mumix-display);
-}
-.mumix-home-page .mumix-home-footer-brand p { margin: .45rem 0 0; color: #486368; }
-.mumix-home-page .mumix-home-footer nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .9rem 1.6rem;
-  max-width: 35rem;
-}
-.mumix-home-page .mumix-home-footer a {
-  color: #12333a;
-  font-size: .9rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-.mumix-home-page .mumix-home-footer a:hover { text-decoration: underline; text-underline-offset: .3em; }
 
 @keyframes mumix-editorial-orbit {
   from { opacity: .35; transform: rotate(-9deg) scale(.9); }
@@ -608,10 +577,6 @@
     margin-block: 4rem;
   }
   .mumix-home-page .mumix-home-final-cta { margin-bottom: 4rem; }
-  .mumix-home-page .mumix-home-footer-inner {
-    flex-direction: column;
-    padding-bottom: calc(7.5rem + env(safe-area-inset-bottom));
-  }
 }
 @media (max-width:25rem) {
   .mumix-home-page .mumix-hero { padding-inline: 1rem; }

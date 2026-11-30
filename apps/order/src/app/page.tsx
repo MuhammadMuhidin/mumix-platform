@@ -26,5 +26,7 @@ export default async function Home(){
  const href=contact?contact+"?text="+encodeURIComponent(["Halo MUMIX, saya ingin memesan paket Mumix Order.","Paket: "+p.name,"Durasi: "+p.duration_days+" hari","Harga: "+price,...(reference!==null?["Harga normal: "+reference,...(savingLabel?["Hemat: "+savingLabel+"%"]:[])]:[])].join("\n")):null;
  return <SubscriptionCard key={p.id} name={p.name} price={price} duration={p.duration_days+" hari"} reference={reference} savings={savingLabel} monthly={monthly!==null?rupiah(monthly):null} featured={Boolean(p.featured)} description={p.description??null} href={href} details={packageDetails}/>;
  })}</div>:<div className="empty-state">Belum ada paket yang tersedia.</div>}</section>
- <section className="marketing-section"><h2>Pertanyaan umum</h2><div className="faq-list">{faqs.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section></div>;
+ <section className="marketing-section"><h2>Pertanyaan umum</h2><div className="faq-list">{faqs.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
+ <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX">© {new Date().getUTCFullYear()} MUMIX <span aria-hidden="true">↗</span></a></p></footer>
+ </div>;
 }

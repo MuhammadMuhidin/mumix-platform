@@ -7,6 +7,11 @@ test('landing and collections describe the same invitation features and limits',
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Rayakan hari bahagiamu' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Mulai usaha digitalmu' })).toBeVisible();
+    const footer = page.locator('footer.mumix-ecosystem-footer');
+    await expect(footer).toHaveCount(1);
+    await expect(footer.getByRole('link')).toHaveAttribute('href', 'https://www.mumix.biz.id/');
+    await expect(footer.getByRole('link')).toHaveCount(1);
+    await expect(footer.locator('nav')).toHaveCount(0);
     const landing = page.locator('.mumix-home-proof');
     await expect(landing.locator('.mumix-home-proof-card')).toHaveCount(6);
     const labels = await landing.locator('.mumix-home-proof-features li').allTextContents();

@@ -232,21 +232,7 @@ export function HomeLanding({
         </div>
       </section>
 
-      <footer className="mumix-home-footer">
-        <div className="shell mumix-home-footer-inner">
-          <div className="mumix-home-footer-brand">
-            <strong>Mumix Wedding</strong>
-            <p>Undangan pernikahan digital untuk momen istimewa dan kebutuhan usaha.</p>
-          </div>
-          <nav aria-label="Navigasi footer">
-            <Link href="/">Beranda</Link>
-            <Link href="/collections">Koleksi</Link>
-            <Link href="/cart">Keranjang</Link>
-            <Link href="/dashboard">Dashboard</Link>
-            {contactUrl && <a href={contactUrl} target="_blank" rel="noopener noreferrer">Hubungi admin <span aria-hidden="true">↗</span></a>}
-          </nav>
-        </div>
-      </footer>
+      <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX">© {new Date().getUTCFullYear()} MUMIX <span aria-hidden="true">↗</span></a></p></footer>
     </ScrollReveal>
   );
 }
