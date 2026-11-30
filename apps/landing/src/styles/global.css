@@ -131,7 +131,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
 .about-values span { font-size: .72rem; color: #e6c9a2; margin-right: .6rem; }
 .about-values strong { font-weight: 650; }
 .about-values p { margin: .3rem 0 0; }
-.site-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-top: 1px solid var(--line); padding-block: .9rem 1.5rem; font-size: .8rem; color: var(--muted); }
 
 @keyframes enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 .hero-copy { animation: enter .45s ease both; }
@@ -170,7 +169,6 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round
   .feature-copy .button { width: 100%; }
 
   .about-values { gap: .1rem; }
-  .site-footer { flex-wrap: wrap; gap: 0 .75rem; }
 }
 @media (max-width: 360px) {
   .shell { width: calc(100% - 1.5rem); }
@@ -208,7 +206,6 @@ body { background: radial-gradient(ellipse at 90% 0, #e3ebe2 0, transparent 37re
 .cash-card { background: #fdfbf4; }
 .about { position: relative; overflow: hidden; isolation: isolate; box-shadow: 0 16px 42px #12333a14; }
 .about::before { content: ''; position: absolute; inset: -45% -9% auto auto; width: 20rem; aspect-ratio: 1; border: 1px solid #e6c9a24a; border-radius: 50%; z-index: -1; pointer-events: none; }
-.site-footer { border-color: #d6d9cb; }
 @media (hover: hover) and (pointer: fine) {
   .featured:hover { border-color: #b9c9b8; box-shadow: 0 22px 58px #12333a1c; }
 }
@@ -308,15 +305,23 @@ a:focus-visible { outline-color: var(--portal-brand); }
 html { scroll-padding-top: 100px; }
 .site-header.mumix-unified-header[data-product="landing"] {
   top: .65rem; width: min(75rem, calc(100% - 2rem)); margin: .65rem auto 0;
-  border: 1px solid #dce3e9; border-radius: 1rem;
-  box-shadow: 0 8px 28px #25374612; background: #fffffff5;
+  border: 1px solid #42596b; border-radius: 1rem;
+  box-shadow: 0 8px 24px #25374626;
+  background: linear-gradient(120deg, #253746, #304657);
+  --mumix-brand-ink: #fff;
 }
 .site-header.mumix-unified-header[data-product="landing"] .mumix-brand-inner {
-  min-height: 64px; padding: .35rem clamp(.7rem, 2vw, 1.35rem);
+  min-height: 60px; padding: .3rem clamp(.75rem, 2vw, 1.35rem);
 }
+.site-header.mumix-unified-header[data-product="landing"] .mumix-unified-mark {
+  background: transparent; color: #fff;
+  width: 30px; height: 30px; flex-basis: 30px;
+}
+.site-header.mumix-unified-header[data-product="landing"] .mumix-unified-mark svg { width: 26px; height: 26px; }
 .site-header nav { gap: .35rem; font-weight: 650; }
-.site-header nav a { padding-inline: .75rem; color: var(--portal-brand); }
-.site-header nav a:hover { background: #edf1f5; color: var(--portal-brand); }
+.site-header nav a { padding-inline: .75rem; color: #f5f7fa; }
+.site-header nav a:hover { background: #ffffff1c; color: #fff; }
+.site-header.mumix-unified-header[data-product="landing"] a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: .5rem; }
 .hero-art { background: radial-gradient(ellipse at 25% 15%, #fff, transparent 65%), linear-gradient(135deg, #e3e9ef, #f0f3f7); }
 .hero-orbit { border-color: #aebbc9; }
 .hero-tile { background: #fff; border-color: var(--portal-tint); }
@@ -354,11 +359,6 @@ html { scroll-padding-top: 100px; }
 .about h2 em, .about-values span { color: #dce6ef; }
 .about .eyebrow, .about p:not(.eyebrow) { color: #e0e8ef; }
 .about::before { border-color: #ffffff26; }
-.site-footer { border: 1px solid var(--line); background: #fff; border-radius: 1rem; padding: .8rem 1.15rem; margin-bottom: 1rem; gap: .5rem 1rem; }
-.footer-brand { display: inline-flex; align-items: center; gap: .6rem; font: 800 1.18rem/1.15 var(--body); letter-spacing: -.035em; color: var(--portal-brand); }
-.footer-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--portal-brand); color: #fff; }
-.footer-mark svg { width: 21px; height: 21px; stroke-width: 1.7; }
-.site-footer p { font-size: .78rem; }
 @media (hover: hover) and (pointer: fine) {
   .featured[data-product-card]:hover { border-color: var(--portal-accent); }
 }
@@ -367,9 +367,9 @@ html { scroll-padding-top: 100px; }
   .site-header.mumix-unified-header[data-product="landing"] { width: calc(100% - 1.5rem); top: .4rem; margin-top: .4rem; }
   .site-header.mumix-unified-header[data-product="landing"] .mumix-brand-inner { min-height: 54px; }
   .site-header .mumix-unified-brand { gap: .4rem; }
-  .site-header .mumix-unified-mark { width: 34px; height: 34px; flex-basis: 34px; }
+  .site-header.mumix-unified-header[data-product="landing"] .mumix-unified-mark { width: 26px; height: 26px; flex-basis: 26px; }
+  .site-header.mumix-unified-header[data-product="landing"] .mumix-brand-inner { gap: .35rem; }
   .site-header nav a { padding-inline: .45rem; }
   .hero h1 { font-size: clamp(2.1rem, 7.5vw, 3.6rem); }
   .feature-copy h3 { font-size: clamp(1.85rem, 7vw, 2.35rem); }
-  .site-footer { padding: .65rem .75rem; }
 }

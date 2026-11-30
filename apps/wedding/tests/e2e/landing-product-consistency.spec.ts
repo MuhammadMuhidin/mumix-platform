@@ -7,6 +7,11 @@ test('landing and collections describe the same invitation features and limits',
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Rayakan hari bahagiamu' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Mulai usaha digitalmu' })).toBeVisible();
+    const footer = page.locator('footer.mumix-ecosystem-footer');
+    await expect(footer).toHaveCount(1);
+    await expect(footer.getByRole('link')).toHaveAttribute('href', 'https://www.mumix.biz.id/');
+    await expect(footer.getByRole('link')).toHaveCount(1);
+    await expect(footer.locator('nav')).toHaveCount(0);
     const landing = page.locator('.mumix-home-proof');
     await expect(landing.locator('.mumix-home-proof-card')).toHaveCount(6);
     const labels = await landing.locator('.mumix-home-proof-features li').allTextContents();
@@ -60,4 +65,29 @@ test('landing and collections describe the same invitation features and limits',
     await expect(modal).toBeHidden();
     await expect(page.getByRole('heading', { name: 'Spesifikasi produk' })).toHaveCount(0);
   }
+});
+
+test('mobile storefront navigation remains fixed to viewport bottom while scrolling and navigating', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const route of ['/', '/collections', '/cart']) {
+    await page.goto(route);
+    const dock = page.getByRole('navigation', { name: 'Navigasi bawah' });
+    await expect(dock).toBeVisible();
+    const assertDock = async () => {
+      await expect.poll(async () => dock.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return getComputedStyle(el).position === 'fixed' &&
+          rect.top > window.innerHeight / 2 &&
+          window.innerHeight - rect.bottom >= -1 &&
+          window.innerHeight - rect.bottom < 40;
+      })).toBe(true);
+    };
+    await assertDock();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await assertDock();
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByRole('navigation', { name: 'Navigasi bawah', includeHidden: true })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Navigasi utama' })).toBeVisible();
 });
