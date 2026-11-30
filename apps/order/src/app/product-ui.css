@@ -40,3 +40,6 @@ body[data-mumix-product] .mumix-product-landing :is(.icon-tile,.booking-icon){ba
 body[data-mumix-product] .mumix-product-landing :is(.price-featured,.booking-featured){border-color:var(--mumix-product-accent)}
 body[data-mumix-product] .mumix-product-landing :is(.price-featured,.booking-featured) :is(.summary,.booking-plan-title) :is(.badge,.booking-pill){color:var(--mumix-product-accent);background:var(--mumix-product-soft)}
 body[data-mumix-product] .mumix-work-content .mumix-work-hero,body[data-mumix-product] .mumix-order-dashboard .dashboard-hero{background:linear-gradient(125deg,var(--mumix-product-dark),var(--mumix-product-accent))}
+
+/* The root already supplies sticky-header scroll padding; avoid double offsets. */
+body[data-mumix-product="order"] .order-landing #paket{scroll-margin-top:0}
