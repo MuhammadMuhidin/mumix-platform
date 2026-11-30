@@ -1,0 +1,41 @@
+/* Order admin only; shared shell remains the canonical platform navigation. */
+.order-admin{gap:16px;max-width:1200px;margin-inline:auto}
+.order-admin .panel{margin:0;min-width:0}
+.order-admin .page-heading{margin:0!important}
+.order-admin-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.order-admin-stat{display:grid;gap:8px;color:var(--ink);text-decoration:none!important;padding:16px}
+.order-admin-stat:hover{border-color:var(--brand)}
+.order-admin-stat p{color:var(--muted);font-size:.85rem}
+.order-admin-stat strong,.order-admin-revenue>strong,.order-admin-total,.order-admin-price strong{font-size:clamp(1.35rem,3vw,2rem);color:var(--brand);line-height:1.15}
+.order-admin-activation-link{justify-self:start}
+.order-admin-form{max-width:680px;width:100%}
+.order-admin-fieldset{display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;padding:16px;margin:0;min-width:0}
+.order-admin-fieldset legend{padding:0 6px;font-weight:750}
+.order-admin-plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.order-admin-price{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.order-admin-description{white-space:pre-wrap;overflow-wrap:anywhere}
+.order-admin-filter{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:12px}
+.order-admin-row-actions{display:flex;flex-wrap:wrap;gap:8px}
+.order-admin-dialog{position:fixed;inset:0;margin:auto;border:1px solid var(--line);border-radius:16px;background:white;color:var(--ink);width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:0;overflow:auto;overscroll-behavior:contain}
+.order-admin-dialog::backdrop{background:#172b2477}
+.order-admin-dialog-inner{padding:20px;display:grid;gap:16px}
+.order-admin-preview{background:var(--soft);padding:12px;border-radius:10px}
+.order-admin-toast{position:fixed;bottom:16px;right:16px;z-index:100;display:flex;align-items:center;gap:12px;max-width:calc(100vw - 32px);box-shadow:0 8px 26px #172b2422}
+.order-admin-toast button{flex:none}
+.order-admin-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.order-admin-skeleton{min-height:100px;background:#e5ece7;border-radius:12px}
+@media(max-width:44rem){
+ .order-admin-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .order-admin-stat{padding:12px}
+ .order-admin-activation-link{justify-self:stretch}
+ .order-admin-filter{grid-template-columns:minmax(0,1fr)}
+ .order-admin-table,.order-admin-table tbody,.order-admin-table tr,.order-admin-table td{display:block;width:100%}
+ .order-admin-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .order-admin-table tr{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
+ .order-admin-table td{border:0;padding:6px 0}
+ .order-admin-table td:not(:first-child)::before{content:attr(data-label);display:block;font-size:.75rem;color:var(--muted)}
+ .order-admin-row-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+ .order-admin-row-actions button{padding-inline:8px}
+ .order-admin-dialog{inset:auto 0 0;margin:0;width:100%;max-width:none;max-height:92dvh;border-radius:16px 16px 0 0}
+ .order-admin-dialog-inner{padding:16px 16px max(16px,env(safe-area-inset-bottom))}
+}

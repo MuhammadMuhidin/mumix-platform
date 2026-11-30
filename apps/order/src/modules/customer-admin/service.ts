@@ -15,9 +15,15 @@ const customerSchema=z.object({name:z.string().trim().min(1).max(160),slug:z.str
 async function event(tx:Tx,actor:string,action:string,resource:string){
  await tx.platformAudit.create({data:{actor_id:actor,action,resource_id:resource}});
 }
+// Serialize all plan writes before replacing the unique active featured package.
+async function lockPlans(tx:Tx){
+ await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(713296403::bigint)`;
+}
 export function createPlan(token:string|undefined,raw:unknown){
  const input=planSchema.refine(validRegularPrice,{path:["regularPrice"],message:"Harga normal harus lebih besar dari harga jual."}).parse(raw);
  return adminTask(token,async(tx,a)=>{
+  await lockPlans(tx);
+  if(input.featured)await tx.plan.updateMany({where:{featured:true,active:true},data:{featured:false}});
   const plan=await tx.plan.create({data:{name:input.name,description:input.description,duration_days:input.durationDays,price:BigInt(input.price),regular_price:input.regularPrice===null?null:BigInt(input.regularPrice),featured:input.featured}});
   await event(tx,a.account_id,"PLAN_CREATED",plan.id);
  });
@@ -25,6 +31,8 @@ export function createPlan(token:string|undefined,raw:unknown){
 export function updatePlan(token:string|undefined,raw:unknown){
  const input=planSchema.extend({id:z.uuid(),active:z.boolean()}).refine(validRegularPrice,{path:["regularPrice"],message:"Harga normal harus lebih besar dari harga jual."}).parse(raw);
  return adminTask(token,async(tx,a)=>{
+  await lockPlans(tx);
+  if(input.featured&&input.active)await tx.plan.updateMany({where:{featured:true,active:true,id:{not:input.id}},data:{featured:false}});
   await tx.plan.update({where:{id:input.id},data:{name:input.name,description:input.description,duration_days:input.durationDays,price:BigInt(input.price),regular_price:input.regularPrice===null?null:BigInt(input.regularPrice),featured:input.featured&&input.active,active:input.active}});
   await event(tx,a.account_id,"PLAN_UPDATED",input.id);
  });
@@ -69,7 +77,7 @@ export function adminOverview(token:string|undefined,q:unknown="",customerPage=1
   const [customerCount,historyCount]=await Promise.all([tx.outlet.count({where}),tx.subscription.count({where:{tenant:where}})]);
   const customerWindow=pageWindow(customerPage,customerCount),historyWindow=pageWindow(historyPage,historyCount);
   const [plans,outlets,history]=await Promise.all([
-   tx.plan.findMany({orderBy:[{name:"asc"},{id:"asc"}]}),
+   tx.plan.findMany({orderBy:[{price:"asc"},{duration_days:"asc"},{id:"asc"}]}),
    tx.outlet.findMany({where,select:{id:true,name:true,slug:true,enabled:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{username:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:customerWindow.skip,take:customerWindow.take}),
    tx.subscription.findMany({where:{tenant:where},select:{id:true,plan_name:true,price:true,starts_at:true,ends_at:true,tenant:{select:{name:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:historyWindow.skip,take:historyWindow.take}),
   ]);
