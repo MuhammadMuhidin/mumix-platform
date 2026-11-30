@@ -12,7 +12,7 @@ Produk pemesanan melalui QR meja dengan pembayaran langsung ke kasir. Satu outle
 10. Pending kedaluwarsa otomatis, default 30 menit dapat diatur; batal/expired tidak dapat dibayar kembali; simpan histori.
 11. Jadwal mingguan, lintas tengah malam dan 24 jam, penutupan sementara pemilik/kasir; hanya pemilik mengatur jadwal; menu QR masih bisa dilihat ketika tutup, order lama tetap dapat dibayar selama valid.
 12. Ketersediaan menu/variasi/tambahan manual oleh kasir/pemilik; menu habis tetap terlihat; hanya pemilik kelola harga/menu/arsip; validasi saat order dan sebelum pembayaran; tanpa inventaris.
-13. Semua fitur untuk semua paket; admin menentukan harga, durasi dan deskripsi tanpa fallback; pembayaran langganan manual; batas teknis keamanan.
+13. Semua fitur untuk semua paket; admin menentukan harga jual, durasi, deskripsi tanpa fallback, harga normal opsional yang lebih besar dari harga jual, serta maksimal satu paket unggulan aktif. Harga coret, penghematan dan estimasi bulanan hanya presentasi langganan; aktivasi/perpanjangan tetap memakai snapshot harga jual. Pembayaran langganan manual; batas teknis keamanan.
 14. Expired: pemilik akses histori dan ekspor/cetak ulang read-only; kasir dan operasional serta katalog berhenti; pending ditutup, tidak hidup lagi setelah renewal; pengingat H-7/3/1; QR tetap berlaku; pesan publik netral.
 15. Struk dan tiket dapur opsional setelah lunas; tiket tanpa harga; tanpa akun/status dapur.
 16. Laporan transaksi PAID, subtotal/pajak/layanan/total terpisah; periode, kasir, metode; tren, menu terlaris, jam teramai; Excel; kasir hanya histori sendiri; tanpa akuntansi.
