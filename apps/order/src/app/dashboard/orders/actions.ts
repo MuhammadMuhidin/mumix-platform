@@ -10,5 +10,7 @@ export async function checkoutAction(form:FormData){
   await checkOrigin();
   await paymentAction(await sessionToken(),{...Object.fromEntries(form),confirmed:form.get("confirmed")==="on"});
  }catch{result="error";}
+ // Canceled orders are no longer in the cashier\u0027s accessible detail scope.
+ if(form.get("action")==="cancel")redirect("/dashboard/orders?cancel="+result);
  redirect("/dashboard/orders/"+id+"?"+result+"=1");
 }
