@@ -21,8 +21,8 @@ async function issue(tx:Tx,id:string){
 export async function login(input:{username:string;password:string;ip:string;old?:string}){
  const username=usernameSchema.parse(input.username);
  if(input.password.length>128)throw invalid();
- await rateLimit("account:"+username,10);
  await rateLimit("ip:"+input.ip,input.ip==="untrusted"?300:50);
+ await rateLimit("account:"+username,10);
  const account=await db("control").account.findUnique({where:{username},select:{id:true,password_hash:true}});
  if(!(await passwordMatches(account?.password_hash??null,input.password))||!account)throw invalid();
  return db("control").$transaction(async tx=>{
@@ -46,6 +46,7 @@ export async function changePassword(token:string|undefined,current:string,passw
  if(current.length>128||password===current)throw invalid();
  const actor=await db("control").$transaction(tx=>principal(tx,token));
  if(!actor)throw new AccessDenied();
+ await rateLimit("password-change:"+actor.account_id,10);
  const account=await db("control").account.findUnique({where:{id:actor.account_id}});
  if(!account||password===account.username||!(await passwordMatches(account.password_hash,current)))throw invalid();
  const nextHash=await hashPassword(password);

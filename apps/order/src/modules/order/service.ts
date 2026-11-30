@@ -5,6 +5,7 @@ import {digest,tokenPattern} from "@/modules/auth/secrets";
 import {validSlug} from "@/modules/tenant/slug";
 import {isOpen} from "@/modules/tenant/hours";
 import {calculateTotals,type FeePolicy} from "./pricing";
+import {findSnapshot} from "./snapshot";
 import {orderInput,type OrderInput,type Catalog} from "./input";
 import {Prisma} from "@/generated/prisma/client";
 const missing=()=>new Error("Pesanan atau meja tidak tersedia.");
@@ -74,6 +75,7 @@ async function pricedLines(tx:Tx,t:string,input:OrderInput){
  });
 }
 async function create(tx:Tx,t:string,tableId:string|null,source:"QR"|"CASHIER",input:OrderInput,actor?:string){
+ if(input.lines.some(l=>l.lineId))throw Error("Baris lama tidak diizinkan pada pesanan baru.");
  const fingerprint=digest(JSON.stringify({source,tableId,actor:actor??null,lines:input.lines,guestName:input.guestName,expectedTotal:input.expectedTotal}));
  const prior=await tx.order.findFirst({where:{tenant_id:t,request_key:input.requestKey},select:{public_token_hash:true,request_fingerprint:true,id:true}});
  if(prior){
@@ -105,6 +107,7 @@ export async function createPublicOrder(slug:string,token:string,raw:unknown,ip:
  const input=orderInput.parse(raw);
  if(!validSlug(slug)||!tokenPattern.test(token))throw missing();
  await rateLimit("ip",ip);
+ await publicTask(slug,token,false,async()=>undefined);
  await rateLimit("table:"+digest(token),"shared");
  return publicTask(slug,token,true,(tx,s)=>create(tx,s.tenant_id,s.table_id,"QR",input));
 }
@@ -118,13 +121,14 @@ export function editOrder(token:string|undefined,orderId:string,version:number,r
  z.uuid().parse(orderId);
  return tenantTask(token,{write:true},async(tx,a)=>{
   const t=a.tenant_id;
-  const [o]=await tx.$queryRaw<{version:number;status:string;payment_started_at:Date|null;lock_owner:string|null;lock_expires_at:Date|null;expires_at:Date;service_bps:number;tax_bps:number;tax_base:string}[]>`SELECT version,status::text,payment_started_at,lock_owner,lock_expires_at,expires_at,service_bps,tax_bps,tax_base FROM orders WHERE tenant_id=${t}::uuid AND id=${orderId}::uuid FOR UPDATE`;
-  if(!o||o.status!=="PENDING"||o.payment_started_at||o.version!==version||o.expires_at<=new Date()||(o.lock_owner&&o.lock_owner!==a.account_id&&o.lock_expires_at&&o.lock_expires_at>new Date()))throw new AccessDenied();
+  const [o]=await tx.$queryRaw<{version:number;status:string;payment_started_at:Date|null;lock_owner:string|null;lock_token_hash:string|null;lock_expires_at:Date|null;expires_at:Date;service_bps:number;tax_bps:number;tax_base:string}[]>`SELECT version,status::text,payment_started_at,lock_owner,lock_token_hash,lock_expires_at,expires_at,service_bps,tax_bps,tax_base FROM orders WHERE tenant_id=${t}::uuid AND id=${orderId}::uuid FOR UPDATE`;
+  if(!o||o.status!=="PENDING"||o.payment_started_at||o.version!==version||o.expires_at<=new Date()||(o.lock_owner&&(o.lock_owner!==a.account_id||o.lock_token_hash!==digest("order-checkout:"+token+":"+orderId))&&o.lock_expires_at&&o.lock_expires_at>new Date()))throw new AccessDenied();
   const existing=await tx.orderLine.findMany({where:{tenant_id:t,order_id:orderId}});
   const lines=await pricedLines(tx,t,input);
   // Preserve issued price for an unchanged menu/variant/addition selection; new selections use current catalog.
-  for(const line of lines){
-   const old=existing.find(x=>x.menu_id===line.snapshot.menu_id&&x.variant_id===line.snapshot.variant_id&&[...x.option_ids].sort().join()=== [...line.snapshot.option_ids].sort().join());
+  const snapshots=existing.map(l=>({lineId:l.id,menuId:l.menu_id,variantId:l.variant_id,additionIds:l.option_ids,unitPrice:Number(l.unit_price),row:l}));
+  for(const [index,line] of lines.entries()){
+   const old=findSnapshot(input.lines[index],snapshots)?.row;
    if(old){line.unitPrice=Number(old.unit_price);line.additions=[];line.snapshot={...line.snapshot,menu_name:old.menu_name,variant_name:old.variant_name,additions:old.additions as typeof line.snapshot.additions,unit_price:old.unit_price,line_total:old.unit_price*BigInt(line.quantity)};}
   }
   const totals=calculateTotals(lines,{serviceBps:o.service_bps,taxBps:o.tax_bps,taxBase:o.tax_base==="SUBTOTAL_WITH_SERVICE"?"SUBTOTAL_WITH_SERVICE":"SUBTOTAL"});
@@ -132,7 +136,7 @@ export function editOrder(token:string|undefined,orderId:string,version:number,r
   await tx.orderLine.deleteMany({where:{tenant_id:t,order_id:orderId}});
   await tx.orderLine.createMany({data:lines.map(l=>({tenant_id:t,order_id:orderId,...l.snapshot}))});
   await tx.order.updateMany({where:{tenant_id:t,id:orderId},data:{guest_name:input.guestName||null,subtotal:BigInt(totals.subtotal),service_fee:BigInt(totals.serviceFee),tax:BigInt(totals.tax),total:BigInt(totals.total),version:{increment:1}}});
-  await tx.auditEvent.create({data:{tenant_id:t,actor_id:a.account_id,order_id:orderId,action:"ORDER_EDITED",details:{previousVersion:version,previousLines:existing.map(l=>({name:l.menu_name,quantity:l.quantity,price:l.unit_price.toString()}))} as Prisma.InputJsonValue}});
+  await tx.auditEvent.create({data:{tenant_id:t,actor_id:a.account_id,order_id:orderId,action:"ORDER_EDITED",details:{previousVersion:version,previousLines:existing.map(l=>({menuId:l.menu_id,variantId:l.variant_id,optionIds:l.option_ids,name:l.menu_name,quantity:l.quantity,price:l.unit_price.toString(),note:l.note})),nextTotal:totals.total} as Prisma.InputJsonValue}});
  });
 }
 export async function publicReceipt(token:string){
