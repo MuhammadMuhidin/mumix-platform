@@ -1,0 +1,50 @@
+import {adminTask} from "@/modules/auth/guards";
+import {pageWindow} from "@/shared/pagination";
+import {expiryWindow,monthPeriod} from "./reporting";
+const query=(raw:unknown)=>typeof raw==="string"?raw.trim().slice(0,100):"";
+function outletSearch(raw:unknown){
+ const q=query(raw);
+ return q?{OR:[{name:{contains:q,mode:"insensitive" as const}},{slug:{contains:q,mode:"insensitive" as const}},{accounts:{some:{role:"OWNER" as const,username:{contains:q,mode:"insensitive" as const}}}}]}:{};
+}
+const planOrder=[{price:"asc" as const},{duration_days:"asc" as const},{id:"asc" as const}];
+export function adminPlans(token:string|undefined,activeOnly=false){
+ return adminTask(token,tx=>tx.plan.findMany({where:activeOnly?{active:true}:{},orderBy:planOrder}));
+}
+export function adminSummary(token:string|undefined){
+ return adminTask(token,async tx=>{
+  const now=new Date(),soon=expiryWindow(now),period=monthPeriod(undefined,now);
+  const [total,active,expiring,expired,disabled,plans,revenue]=await Promise.all([
+   tx.outlet.count(),tx.outlet.count({where:{enabled:true,subscription_end:{gt:now}}}),
+   tx.outlet.count({where:{enabled:true,subscription_end:{gt:now,lte:soon}}}),
+   tx.outlet.count({where:{enabled:true,subscription_end:{lte:now}}}),
+   tx.outlet.count({where:{enabled:false}}),tx.plan.count({where:{active:true}}),
+   tx.subscription.aggregate({where:{created_at:{gte:period.start,lt:period.end}},_sum:{price:true}})
+  ]);
+  return {total,active,expiring,expired,disabled,plans,revenue:revenue._sum.price??0n,month:period.month};
+ });
+}
+export function adminCustomers(token:string|undefined,q:unknown,status:unknown,page:number){
+ return adminTask(token,async tx=>{
+  const now=new Date(),soon=expiryWindow(now);
+  const filter=status==="aktif"?{enabled:true,subscription_end:{gt:now}}:status==="segera"?{enabled:true,subscription_end:{gt:now,lte:soon}}:status==="kedaluwarsa"?{enabled:true,subscription_end:{lte:now}}:status==="nonaktif"?{enabled:false}:{};
+  const where={...outletSearch(q),...filter};
+  const window=pageWindow(page,await tx.outlet.count({where}));
+  const [outlets,plans]=await Promise.all([
+   tx.outlet.findMany({where,select:{id:true,name:true,slug:true,enabled:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{username:true}},subscriptions:{take:1,orderBy:[{created_at:"desc"},{id:"desc"}],select:{plan_name:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:window.skip,take:window.take}),
+   tx.plan.findMany({where:{active:true},orderBy:planOrder})
+  ]);
+  return {outlets,plans,window};
+ });
+}
+export function adminHistory(token:string|undefined,q:unknown,month:unknown,page:number,exportAll=false){
+ return adminTask(token,async tx=>{
+  const period=monthPeriod(month);
+  const where={tenant:outletSearch(q),created_at:{gte:period.start,lt:period.end}};
+  const totals=await tx.subscription.aggregate({where,_sum:{price:true},_count:{_all:true}});
+  const window=pageWindow(page,totals._count._all);
+  if(exportAll&&window.count>10000)throw new RangeError("Export limit");
+  const rows=await tx.subscription.findMany({where,select:{id:true,plan_name:true,price:true,created_at:true,starts_at:true,ends_at:true,tenant:{select:{name:true,slug:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:exportAll?0:window.skip,take:exportAll?10001:window.take});
+  if(exportAll&&rows.length>10000)throw new RangeError("Export limit");
+  return {rows,window,month:period.month,total:totals._sum.price??0n};
+ });
+}
