@@ -79,4 +79,26 @@ test('owner asset preview rejects foreign QRIS and staff roles',async()=>{
  await assert.rejects(()=>ownerAsset(owner.actor,id),e=>e.status===404);
  await assert.rejects(()=>ownerAsset(staff.actor,id),e=>e.status===403);
 });
+test('QRIS replacement keeps historical image and refuses preview of unreferenced old QRIS',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t);
+ const {catalogCommand}=await import('../../src/server/catalog.mjs');const {ownerAsset}=await import('../../src/server/assets.mjs');
+ const media=await q("INSERT INTO media_assets(tenant_id,purpose,object_key) VALUES($1,'qris',$2),($1,'qris',$3) RETURNING id",[f.t,f.t+'/old.webp',f.t+'/new.webp']);
+ const [old,next]=media.rows.map(r=>r.id);
+ const details=qrAssetId=>({accountName:'Fixture merchant',bank:'',accountNumber:'',qrAssetId});
+ await catalogCommand(owner.actor,{action:'payment_method',data:{kind:'qris',label:'QRIS fixture',details:details(old)}});
+ const method=(await q("SELECT id FROM payment_methods WHERE tenant_id=$1 AND kind='qris'",[f.t])).rows[0].id;
+ await catalogCommand(owner.actor,{action:'payment_method',data:{id:method,kind:'qris',label:'QRIS fixture',details:details(next)}});
+ const row=(await q('SELECT details FROM payment_methods WHERE tenant_id=$1 AND id=$2',[f.t,method])).rows[0];
+ assert.equal(row.details.qrAssetId,next);
+ assert.equal((await q('SELECT active FROM media_assets WHERE tenant_id=$1 AND id=$2',[f.t,old])).rows[0].active,true);
+ await assert.rejects(()=>ownerAsset(owner.actor,old),e=>e.status===404);
+});
+test('weekly schedule calendar scopes overlapping historical records by tenant and validates dates',async()=>{
+ const f=await fixture(),g=await fixture(),owner=await accountFor(f.t);
+ const {catalogCalendar}=await import('../../src/server/catalog.mjs');
+ const start='2026-12-01T15:00:00Z',end='2026-12-01T19:00:00Z';
+ await q("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$3,$4,'Own'),($2,$3,$4,'Foreign')",[f.t,g.t,start,end]);
+ const result=await catalogCalendar(owner.actor,'2026-12-01','blocks');assert.equal(result.entries.length,1);assert.equal(result.entries[0].reason,'Own');
+ await assert.rejects(()=>catalogCalendar(owner.actor,'2026-02-31','blocks'),e=>e.status===400);
+});
 test.after(async()=>{await dbAdmin.end();await db().end();});
