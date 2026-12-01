@@ -274,7 +274,31 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await expect(owner.getByRole('button',{name:'Minggu berikutnya'})).toBeVisible();
   expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
- await owner.goto('/dashboard?bagian=jadwal');await expect(owner.getByRole('heading',{name:'Kalender blok jadwal'})).toBeVisible();await owner.getByRole('button',{name:'Sesi terjadwal',exact:true}).click();await expect(owner.getByRole('heading',{name:'Kalender sesi'})).toBeVisible();
+ await owner.goto('/dashboard?bagian=jadwal');await expect(owner.getByRole('heading',{name:'Kalender operasional'})).toBeVisible();await owner.getByRole('button',{name:'Sesi terjadwal',exact:true}).click();await expect(owner.getByRole('heading',{name:'Kalender operasional'})).toBeVisible();
+ await owner.getByRole('button',{name:'Blok jadwal',exact:true}).click();
+ const blockStart=new Date(Math.ceil((Date.now()+2*86400000)/60000)*60000);
+ const blockEnd=new Date(+blockStart+3600000);
+ const blockFixture=await owner.evaluate(async ({start,end})=>{
+  const r=await fetch('/api/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'block',data:{resourceId:null,start,end,reason:'Uji buka blokir'}})});
+  return {ok:r.ok,body:await r.json()};
+ },{start:blockStart.toISOString(),end:blockEnd.toISOString()});
+ expect(blockFixture.ok).toBe(true);
+ await owner.reload();
+ const blockCard=owner.locator('.booking-work-card').filter({has:owner.getByRole('heading',{name:'Uji buka blokir',exact:true})});
+ for(const width of [320,390,1440]){
+  await owner.setViewportSize({width,height:844});
+  await blockCard.getByRole('button',{name:'Buka blokir',exact:true}).click();
+  const confirm=owner.getByRole('dialog',{name:'Buka blokir jadwal?'});
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByText('Uji buka blokir',{exact:true})).toBeVisible();
+  await expect(confirm.getByText('Seluruh usaha',{exact:true})).toBeVisible();
+  await expect(confirm.getByRole('button',{name:'Batal'})).toBeFocused();
+  await confirm.getByRole('button',{name:'Batal'}).click();
+  await expect(blockCard).toBeVisible();
+ }
+ await blockCard.getByRole('button',{name:'Buka blokir',exact:true}).click();
+ await owner.getByRole('dialog',{name:'Buka blokir jadwal?'}).getByRole('button',{name:'Buka blokir',exact:true}).click();
+ await expect(blockCard).toHaveCount(0);
  await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();await owner.goto('/dashboard');
  await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);
  }finally{await context.close();}

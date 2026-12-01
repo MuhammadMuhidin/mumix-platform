@@ -5,6 +5,8 @@ import {profile,service,resource,method,uuid,name,dateTime} from '../domain/conf
 import {calendarWeek} from '../domain/workspace-dates.mjs';
 import {profileValidationMessage} from '../domain/profile-form.mjs';
 import {expireHolds} from './engine.mjs';
+import {openRange} from '../domain/availability.mjs';
+import {formatScheduleConflict} from '../domain/operating-calendar.mjs';
 import {randomBytes} from 'node:crypto';
 import {hashPassword} from './auth.mjs';
 const validate=(schema,data)=>{const parsed=schema.safeParse(data);if(!parsed.success)throw new HttpError(400,schema===profile?profileValidationMessage(parsed.error.issues[0]):(parsed.error.issues[0]?.message??'Data tidak valid'));return parsed.data;};
@@ -30,8 +32,11 @@ export async function catalogCommand(a,cmd){
   const v=validate(profile,cmd.data);
   if(t.published_at&&t.slug!==v.slug)throw new HttpError(409,'Slug terkunci');
   const {slug,name,timezone,...config}=v;
-  if(t.published_at&&(t.timezone!==timezone||JSON.stringify(t.config.schedule)!==JSON.stringify(config.schedule))){
-   if((await c.query(`SELECT 1 FROM bookings WHERE tenant_id=$1 AND status IN ${activeStatuses} LIMIT 1`,[t.id])).rowCount)throw new HttpError(409,'Selesaikan reservasi aktif sebelum mengubah jam operasional');
+  if(t.timezone!==timezone||JSON.stringify(t.config.schedule)!==JSON.stringify(config.schedule)){
+   if(t.published_at&&(await c.query(`SELECT 1 FROM bookings WHERE tenant_id=$1 AND status IN ${activeStatuses} LIMIT 1`,[t.id])).rowCount)throw new HttpError(409,'Selesaikan reservasi aktif sebelum mengubah jam operasional.');
+   const future=(await c.query('SELECT DISTINCT ss.id,s.name,sr.starts_at,sr.ends_at FROM service_sessions ss JOIN session_resources sr ON sr.tenant_id=ss.tenant_id AND sr.session_id=ss.id JOIN services s ON s.tenant_id=ss.tenant_id AND s.id=ss.service_id WHERE ss.tenant_id=$1 AND ss.active AND ss.ends_at>now() ORDER BY sr.starts_at',[t.id])).rows;
+   const invalid=future.find(x=>!openRange(+new Date(x.starts_at),+new Date(x.ends_at),timezone,config.schedule));
+   if(invalid)throw new HttpError(409,'Jam operasional baru berbenturan dengan sesi '+invalid.name+' ('+formatScheduleConflict(invalid.starts_at,invalid.ends_at,timezone)+'). Nonaktifkan sesi tersebut terlebih dahulu melalui Blok jadwal & sesi.');
   }
   await c.query('UPDATE tenants SET slug=$2,name=$3,timezone=$4,config=$5 WHERE id=$1',[t.id,slug,name,timezone,JSON.stringify(config)]);
  }else if(action==='resource'){
@@ -96,8 +101,10 @@ export async function catalogCommand(a,cmd){
  }else if(action==='block'){
   const v=validate(z.object({resourceId:uuid.nullable(),start:dateTime,end:dateTime,reason:name}).refine(x=>Date.parse(x.end)>Date.parse(x.start)&&Date.parse(x.start)>=Date.now()),cmd.data);
   if(v.resourceId&&!(await c.query('SELECT 1 FROM resources WHERE tenant_id=$1 AND id=$2',[t.id,v.resourceId])).rowCount)throw new HttpError(404,'Sumber daya tidak ditemukan');
-  if((await c.query('SELECT 1 FROM allocations WHERE tenant_id=$1 AND active AND ($2::uuid IS NULL OR resource_id=$2) AND starts_at<$4 AND ends_at>$3 LIMIT 1',[t.id,v.resourceId,v.start,v.end])).rowCount)throw new HttpError(409,'Jadwal berbenturan');
-  if((await c.query('SELECT 1 FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id WHERE sr.tenant_id=$1 AND ss.active AND ($2::uuid IS NULL OR sr.resource_id=$2) AND sr.starts_at<$4 AND sr.ends_at>$3 LIMIT 1',[t.id,v.resourceId,v.start,v.end])).rowCount)throw new HttpError(409,'Sesi berbenturan');
+  const conflict=(await c.query('SELECT starts_at,ends_at FROM allocations WHERE tenant_id=$1 AND active AND ($2::uuid IS NULL OR resource_id=$2) AND starts_at<$4 AND ends_at>$3 ORDER BY starts_at LIMIT 1',[t.id,v.resourceId,v.start,v.end])).rows[0];
+  if(conflict)throw new HttpError(409,'Blokir berbenturan dengan reservasi aktif ('+formatScheduleConflict(conflict.starts_at,conflict.ends_at,t.timezone)+'). Selesaikan reservasi tersebut atau pilih waktu lain.');
+  const sessionConflict=(await c.query('SELECT s.name,sr.starts_at,sr.ends_at FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id JOIN services s ON s.tenant_id=ss.tenant_id AND s.id=ss.service_id WHERE sr.tenant_id=$1 AND ss.active AND ($2::uuid IS NULL OR sr.resource_id=$2) AND sr.starts_at<$4 AND sr.ends_at>$3 ORDER BY sr.starts_at LIMIT 1',[t.id,v.resourceId,v.start,v.end])).rows[0];
+  if(sessionConflict)throw new HttpError(409,'Blokir berbenturan dengan sesi '+sessionConflict.name+' ('+formatScheduleConflict(sessionConflict.starts_at,sessionConflict.ends_at,t.timezone)+'). Nonaktifkan sesi tersebut atau pilih waktu lain.');
   entity=(await c.query('INSERT INTO blocks(tenant_id,resource_id,starts_at,ends_at,reason) VALUES($1,$2,$3,$4,$5) RETURNING id',[t.id,v.resourceId,v.start,v.end,v.reason])).rows[0].id;
  }else if(action==='unblock'){entity=validate(uuid,cmd.id);await c.query('DELETE FROM blocks WHERE tenant_id=$1 AND id=$2',[t.id,entity]);}
  else throw new HttpError(400,'Aksi tidak didukung');

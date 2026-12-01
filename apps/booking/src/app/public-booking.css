@@ -87,3 +87,6 @@ body[data-mumix-product="booking"] .booking-public-month-grid button:disabled{ba
 .booking-public-month-grid{grid-template-rows:auto repeat(6,40px)}
 .booking-public-slots button:has(>small){display:grid;gap:4px;align-content:center}
 .booking-public-slots button:has(>small) small{font-size:.75rem;font-weight:400}
+
+body[data-mumix-product="booking"] .booking-public-month-grid button[data-blocked="true"]:not(:disabled){background:#ffe4e6;color:#9f1239;text-decoration:line-through}
+body[data-mumix-product="booking"] .booking-public-month-grid button[data-blocked="true"][aria-pressed="true"]{border-color:#9f1239;box-shadow:inset 0 0 0 1px #9f1239}

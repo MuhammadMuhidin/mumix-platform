@@ -74,8 +74,9 @@ export async function createSession(a,input){
  const {s,resources,groups}=await serviceData(c,t,x.serviceId),shared=resources.find(r=>r.kind==='shared');
  if(!shared||shared.id!==x.resourceId||x.capacity>shared.capacity)throw new HttpError(400,'Kapasitas sesi tidak valid');
  const time=timing(t,s,{...x,participants:s.min_participants},false);
- if(x.capacity<s.min_participants||await blocked(c,t.id,shared.id,time.from,time.to))throw new HttpError(409,'Sesi tidak tersedia');
- if((await c.query('SELECT 1 FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id WHERE sr.tenant_id=$1 AND sr.resource_id=$2 AND ss.active AND sr.starts_at<$4 AND sr.ends_at>$3',[t.id,shared.id,new Date(time.from),new Date(time.to)])).rowCount)throw new HttpError(409,'Sesi bertabrakan');
+ if(x.capacity<s.min_participants)throw new HttpError(400,'Kapasitas sesi kurang dari minimal '+s.min_participants+' peserta.');
+ if(await blocked(c,t.id,shared.id,time.from,time.to))throw new HttpError(409,'Jadwal sesi atau jeda layanan bertabrakan dengan blokir usaha atau fasilitas. Pilih waktu lain.');
+ if((await c.query('SELECT 1 FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id WHERE sr.tenant_id=$1 AND sr.resource_id=$2 AND ss.active AND sr.starts_at<$4 AND sr.ends_at>$3',[t.id,shared.id,new Date(time.from),new Date(time.to)])).rowCount)throw new HttpError(409,'Jadwal bertabrakan dengan sesi aktif pada fasilitas yang sama. Pilih waktu lain.');
  const picked=await chooseExclusive(c,t,groups,x.selected,time,{sessionCreation:true});
  const ss=(await c.query('INSERT INTO service_sessions(tenant_id,service_id,resource_id,starts_at,ends_at,capacity) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[t.id,s.id,shared.id,x.start,x.end,x.capacity])).rows[0];
  for(const rid of [shared.id,...picked.map(p=>p.resourceId)])await c.query('INSERT INTO session_resources(tenant_id,session_id,resource_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5)',[t.id,ss.id,rid,new Date(time.from),new Date(time.to)]);

@@ -355,3 +355,34 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 .booking-staff-form input[aria-invalid="true"]{border-color:#982424}
 .booking-staff-form button{width:100%}
 @media(max-width:44rem){.booking-service-editor .booking-work-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.booking-integrated-calendar{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))!important}
+.booking-calendar-day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.booking-calendar-status{font-size:.78rem;font-weight:650;color:#17623b}
+.booking-calendar-status[data-status="Tutup"]{color:var(--dashboard-muted)}
+.booking-calendar-status[data-status^="Diblokir"]{color:#9f1239}
+.booking-calendar-event{display:grid;gap:4px;padding:9px;border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.booking-calendar-event[data-kind="block"]{background:#fff0f0;color:#982424}
+.booking-calendar-event[data-kind="session"]{background:#f0eaf9;color:#55378f}
+.booking-calendar-event small,.booking-guided-schedule small{font-size:.82rem;line-height:1.45;font-weight:400}
+.booking-guided-schedule small{color:var(--dashboard-muted)}
+.booking-guided-schedule p{margin:0}
+.booking-guided-schedule button{width:100%}
+
+/* Publication confirmation uses the shared accessible dialog, not a browser popup. */
+.mumix-shared-dashboard .booking-work-modal:has(.booking-publication-confirm){position:fixed;inset:0;margin:auto;width:min(460px,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto}
+.booking-publication-confirm{display:grid;gap:14px;min-width:0}
+.booking-publication-confirm p,.booking-publication-confirm ul{margin:0}
+.booking-publication-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:#f0eaf9;color:#55378f}
+.booking-publication-icon[data-pausing="true"]{background:#fff3df;color:#8a4b08}
+.booking-publication-info{display:grid;gap:8px;padding:12px;border:1px solid var(--dashboard-line);border-radius:12px;background:#f8f7fb}
+.booking-publication-info ul{padding-inline-start:20px;display:grid;gap:6px;font-size:.9rem}
+.booking-publication-confirm>small{color:var(--dashboard-muted);line-height:1.45}
+.booking-publication-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.booking-publication-actions button{min-width:0;min-height:44px;white-space:normal}
+
+/* Unblock confirmation shares the publication modal layout. */
+.booking-unblock-details{display:grid;gap:10px;margin:0;padding:12px;border:1px solid var(--dashboard-line);border-radius:12px;background:#f8f7fb;min-width:0}
+.booking-unblock-details>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px;align-items:start}
+.booking-unblock-details dt{color:var(--dashboard-muted);font-size:.85rem}
+.booking-unblock-details dd{margin:0;text-align:right;font-size:.9rem;font-weight:650;overflow-wrap:anywhere}
