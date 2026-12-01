@@ -1,3 +1,6 @@
+import {QuickTransactions} from "../overview";
+import {customerExperience} from "@/modules/finance/customer-experience";
+import {snapshotLabel} from "@/modules/report/labels";
 import { notFound, redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { SESSION } from "@/modules/auth/secrets";
@@ -96,9 +99,10 @@ export default async function FinancePage(
   if (!validated.success) notFound();
   const query = validated.data,
     { view } = query;
-  const { rows, writable, today, hasNext, retryScope } = await protectedPage((token) =>
+  const { rows, writable, today, hasNext, retryScope, totals } = await protectedPage((token) =>
     listFinance(token, query),
   );
+  const overview = ["ledger","members"].includes(view) ? await protectedPage(token=>customerExperience(token,false)) : null;
   const publication =
     view === "ledger" && writable
       ? (await protectedPage(dashboard)).profile
@@ -137,19 +141,24 @@ export default async function FinancePage(
           Langganan berakhir. Data dapat dibaca dan laporan dapat diunduh.
         </p>
       )}
-      {writable && <CreateCommand view={view} today={today} />}
+      {overview&&view==="ledger"&&<><div className="cash-customer-kpis"><div className="notice"><small>Pemasukan bulan ini</small><strong className="cash-positive">{formatMoney(overview.income)}</strong></div><div className="notice"><small>Pengeluaran bulan ini</small><strong className="cash-negative">{formatMoney(overview.expense)}</strong></div></div>{writable&&<QuickTransactions data={overview}/>}</>}
+      {overview&&view==="members"&&<div className="cash-customer-kpis"><Link href="/dashboard/members?filter=ACTIVE"><span>Anggota aktif</span><strong>{overview.members}</strong></Link><Link href="/dashboard/members?filter=INACTIVE"><span>Nonaktif</span><strong>{overview.inactive}</strong></Link></div>}
+      {writable && <div className="cash-customer-actions"><CreateCommand view={view} today={today} /></div>}
       <section>
-        <FinanceFilter view={view} q={query.q} filter={query.filter} sort={query.sort} period={query.period} limit={query.limit}
+        <FinanceFilter key={[view,query.q,query.filter,query.period,query.sort,query.limit].join(":")} view={view} q={query.q} filter={query.filter} sort={query.sort} period={query.period} limit={query.limit}
           options={filters[view].map((s) => ({ value: s, label: labels[s] }))}
           showPeriod={["rates", "ledger", "invoices", "activity", "bookings"].includes(view)} />
       </section>
+      {["proofs","bookings","invoices"].includes(view)&&<nav className="cash-customer-subnav" aria-label="Status hasil">{[{value:"",label:"Semua"},...filters[view].map(value=>({value,label:(labels[value]??value)+" ("+(totals.find(t=>t.status===value)?.count??0)+")"}))].map(t=><Link key={t.value} href={"/dashboard/"+view+"?"+new URLSearchParams({filter:t.value,period:query.period,sort:query.sort,limit:String(query.limit)})} aria-current={query.filter===t.value?"page":undefined}>{t.label}</Link>)}</nav>}
+      {view==="bookings"&&<p className="notice">Booking belum menjadi pemasukan. Dana diakui setelah pembayaran tercatat.</p>}
       {view === "invoices" && writable && (
         <PayInvoices rows={rows} today={today} />
       )}
       {view === "bookings" && <p><Link href="/dashboard/invoices">Pilih tagihan mendatang untuk booking.</Link> Pembayaran baru dicatat saat dana benar-benar diterima.</p>}
       {view === "bookings" && writable && <PayInvoices today={today} rows={rows.filter(r=>r.status==="BOOKED"&&r.invoiceId).map(r=>({...r,id:r.invoiceId!,status:"UNPAID"}))} />}
+      {view==="payments"&&<div className="cash-customer-kpis">{totals.map(t=><div className="notice" key={t.status}><small>{labels[t.status]??t.status} · {t.count} catatan</small><strong>{formatMoney(t.amount)}</strong><small>Nominal catatan, termasuk yang sudah dibalik</small></div>)}</div>}
       {view === "payments" && (
-        <Link href="/dashboard/invoices">
+        <Link className="button secondary" href="/dashboard/invoices">
           Pilih tagihan untuk mencatat pembayaran
         </Link>
       )}
@@ -196,22 +205,23 @@ export default async function FinancePage(
         </details>
       )}
       {rows.length === 0 && (
-        <p className="empty">Belum ada data yang sesuai dengan filter ini.</p>
+        <div className="cash-customer-empty"><span aria-hidden="true">▤</span><strong>Belum ada data</strong><p>Ubah filter atau tambahkan data untuk memulai.</p></div>
       )}
-      {rows.map((r) => (
-        <article key={r.id}>
+      <div className={view==="activity"?"cash-customer-timeline":"cash-customer-list"}>{rows.map((r) => (
+        <article key={r.id} data-view={view}>
           <div className="row">
             <h2>
               {view === "activity" ? (eventNames[r.label] ?? r.label) : r.label}
             </h2>
-            {r.amount && <strong>{formatMoney(r.amount)}</strong>}
+            {(r.amount||r.currentRate)&&<strong className={view==="ledger"?(r.status==="INCOME"?"cash-positive":"cash-negative"):""}>{view==="ledger"?(r.status==="INCOME"?"+":"−"):""}{formatMoney((r.amount||r.currentRate)!)}</strong>}
           </div>
+          {labels[r.status]&&<span className="cash-customer-status" data-status={r.status}>{labels[r.status]}</span>}
+          {view==="members"&&<><p>Total tunggakan <strong>{formatMoney(r.arrears??"0")}</strong></p><Link className="button secondary" href={"/dashboard/members/"+r.id}>Lihat detail anggota</Link></>}
           <p>
             {[
               labels[r.kind ?? ""],
               r.detail !== r.status && (labels[r.detail] ?? r.detail),
-              labels[r.status],
-              r.day,
+              view==="activity"?snapshotLabel(r.day,"Asia/Jakarta")+" WIB":r.day,
               view === "ledger" && r.day > today && "Terjadwal · belum masuk saldo",
               r.inactive && (r.inactive > today ? "Dijadwalkan nonaktif pada " : "Nonaktif sejak ") + r.inactive,
               r.nextJoin && r.nextJoin !== r.day && "Dijadwalkan bergabung pada " + r.nextJoin,
@@ -258,12 +268,12 @@ export default async function FinancePage(
             </details>
           )}
         </article>
-      ))}
-      <nav className="cash-nav" aria-label="Halaman hasil">
+      ))}</div>
+      {(query.page>1||hasNext)&&<nav className="cash-nav" aria-label="Halaman hasil">
         {query.page > 1 && <Link href={href(query.page - 1)}>Sebelumnya</Link>}
         <span>Halaman {query.page}</span>
         {hasNext && <Link href={href(query.page + 1)}>Berikutnya</Link>}
-      </nav>
+      </nav>}
       </CashWorkspace>
     </FinanceAttemptScope>
   );

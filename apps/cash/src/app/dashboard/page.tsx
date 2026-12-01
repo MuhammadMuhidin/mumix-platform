@@ -18,23 +18,7 @@ export default async function Dashboard() {
           {entitlementLabel[entitlement]}
         </Link>
       </div>
-      {(active || entitlement === "EXPIRED") && <CashOverview />}
-      {active && (
-        <section>
-          <h2>Pintasan bendahara</h2>
-          <div className="actions">
-            <Link className="button" href="/dashboard/ledger">
-              Catat transaksi
-            </Link>
-            <Link className="button secondary" href="/dashboard/invoices">
-              Catat pembayaran
-            </Link>
-            <Link className="button secondary" href="/dashboard/reports">
-              Buka laporan
-            </Link>
-          </div>
-        </section>
-      )}
+      {(active || entitlement === "EXPIRED") && <CashOverview active={active} />}
       {!active && (
         <p className="notice">
           {entitlement === "EXPIRED"

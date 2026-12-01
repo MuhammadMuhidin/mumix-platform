@@ -9,43 +9,50 @@ test("bendahara mencatat kas, melakukan reversal dan menagih dua bulan tanpa pem
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await dashboardLink(page, "Cashflow");
-  await page.locator("summary", { hasText: "Catat saldo awal" }).click();
+  await page.getByRole("button", { name: "Catat saldo awal", exact:true }).click();
   await page.getByLabel("Nominal (rupiah)").fill("10000");
   await page.getByLabel("Keterangan").fill("Pembukaan kas");
-  await page.getByRole("button", { name: "Catat saldo awal" }).click();
+  await page.getByRole("dialog",{name:"Catat saldo awal",exact:true}).getByRole("button", { name: "Catat saldo awal",exact:true }).click();
+  await expect(page.getByRole("dialog",{name:"Catat saldo awal"}).getByRole("status")).toContainText("berhasil");
+  await page.getByRole("dialog",{name:"Catat saldo awal"}).getByRole("button",{name:"Tutup"}).click();
   await expect(
     page.getByRole("heading", { name: "Pembukaan kas" }),
   ).toBeVisible();
-  await page.locator("summary", { hasText: "Balikkan transaksi" }).click();
+  await page.getByRole("button", { name: "Balikkan transaksi", exact:true }).click();
   await page.getByLabel("Alasan koreksi").fill("Koreksi pembukaan");
-  await page.getByRole("button", { name: "Balikkan transaksi" }).click();
+  await page.getByRole("dialog",{name:"Balikkan transaksi",exact:true}).getByRole("button", { name: "Balikkan transaksi",exact:true }).click();
   await page
-    .getByRole("dialog")
+    .getByRole("dialog",{name:/^Konfirmasi/})
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Koreksi pembukaan" }),
   ).toBeVisible();
   await dashboardLink(page, "Anggota");
-  await page.locator("summary", { hasText: "Tambah anggota" }).click();
+  await page.getByRole("button", { name: "Tambah anggota", exact:true }).click();
   await page.getByLabel("Kode anggota").fill("A01");
   await page.getByLabel("Nama", { exact: true }).fill("Anggota sintetis");
   await page.getByLabel("Tanggal bergabung").fill("2024-01-01");
-  await page.getByRole("button", { name: "Tambah anggota" }).click();
+  await page.getByRole("dialog",{name:"Tambah anggota",exact:true}).getByRole("button", { name: "Tambah anggota",exact:true }).click();
+  await expect(page.getByRole("dialog",{name:"Tambah anggota"}).getByRole("status")).toContainText("berhasil");
+  await page.getByRole("dialog",{name:"Tambah anggota"}).getByRole("button",{name:"Tutup"}).click();
   await expect(
     page.getByRole("heading", { name: "Anggota sintetis" }),
   ).toBeVisible();
   await dashboardLink(page, "Iuran");
-  await page.locator("summary", { hasText: "Tambah jenis iuran" }).click();
+  await page.getByRole("button", { name: "Tambah jenis iuran", exact:true }).click();
   await page.getByLabel("Nama", { exact: true }).fill("Kas bulanan");
   await page.getByLabel("Jatuh tempo pertama").fill("2024-01-31");
   await page.getByLabel("Nominal (rupiah)").fill("500");
-  await page.getByRole("button", { name: "Tambah jenis iuran" }).click();
-  await page.locator("summary", { hasText: "Buat tagihan periode" }).click();
+  await page.getByRole("dialog",{name:"Tambah jenis iuran",exact:true}).getByRole("button", { name: "Tambah jenis iuran",exact:true }).click();
+  await expect(page.getByRole("dialog",{name:"Tambah jenis iuran"}).getByRole("status")).toContainText("berhasil");
+  await page.getByRole("dialog",{name:"Tambah jenis iuran"}).getByRole("button",{name:"Tutup"}).click();
+  await page.getByRole("button", { name: "Buat tagihan periode", exact:true }).click();
   await page.getByLabel("Dari bulan").fill("2024-01");
   await page.getByLabel("Sampai bulan", { exact: false }).fill("2024-02");
-  await page.getByRole("button", { name: "Buat tagihan periode" }).click();
+  await page.getByRole("dialog",{name:"Buat tagihan periode",exact:true}).getByRole("button", { name: "Buat tagihan periode",exact:true }).click();
   await expect(page.getByText("2 tagihan baru dibuat.")).toBeVisible();
+  await page.getByRole("dialog",{name:"Buat tagihan periode"}).getByRole("button",{name:"Tutup"}).click();
   await dashboardLink(page, "Tagihan dan tunggakan");
   await expect(page.locator("article")).toHaveCount(2);
   expect(
@@ -55,10 +62,10 @@ test("bendahara mencatat kas, melakukan reversal dan menagih dua bulan tanpa pem
   ).toBe(true);
   await dashboardLink(page, "Ringkasan");
   await expect(
-    page.locator("dt").filter({ hasText: "Saldo kas" }).locator("+ dd"),
+    page.locator(".cash-customer-balance>strong"),
   ).toContainText("0");
   await expect(
-    page.locator("dt").filter({ hasText: "Tunggakan" }).locator("+ dd"),
+    page.locator(".cash-customer-kpis a").filter({ hasText: "Tunggakan" }).locator("strong"),
   ).toContainText("1.000");
   await page.screenshot({
     path: test.info().outputPath("ringkasan-mobile.png"),
@@ -98,12 +105,12 @@ test("retry DIRECT setelah respons hilang dan reload tidak menggandakan ledger; 
   expect(ledger.rows.filter((row: { label: string }) => row.label === "Retry sintetis")).toHaveLength(1);
   expect(category.id).toBeTruthy();
   await page.goto("/dashboard/ledger");
-  await page.getByRole("textbox", { name: "Cari" }).fill("Retry sintetis");
+  await page.getByRole("searchbox", { name: "Cari" }).fill("Retry sintetis");
   await page.getByRole("button", { name: "Terapkan" }).click();
   await expect(page.getByRole("heading", { name: "Retry sintetis" })).toBeVisible();
   await expect(page).not.toHaveURL(/Retry|[?&]q=/);
   await page.getByRole("textbox", { name: "Cari" }).fill("Pencarian berbeda");
   await page.getByRole("button", { name: "Terapkan" }).click();
-  await expect(page.getByText("Belum ada data yang sesuai dengan filter ini.")).toBeVisible();
+  await expect(page.getByText("Belum ada data",{exact:true})).toBeVisible();
   await expect(page).not.toHaveURL(/Pencarian|[?&]q=/);
 });

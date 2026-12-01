@@ -18,7 +18,7 @@ const tabs = {ringkasan:"Ringkasan",pelanggan:"Pelanggan",paket:"Paket Langganan
 type Tab=keyof typeof tabs;
 const states:Record<string,string>={ACTIVE:"Aktif",SUSPENDED:"Ditangguhkan",PENDING:"Menunggu aktivasi",ENDING:"Segera berakhir",EXPIRED:"Kedaluwarsa",REVOKED:"Dicabut",CUSTOMER:"Pelanggan",PLAN:"Paket",SUBSCRIPTION:"Langganan",ADMIN:"Administrator"};
 const actions:Record<string,string>={
-  CUSTOMER_CREATED:"Akun pelanggan dibuat",CUSTOMER_RESET:"Kredensial pelanggan direset",CUSTOMER_SUSPEND:"Akun pelanggan ditangguhkan",CUSTOMER_RESTORE:"Akun pelanggan dipulihkan",
+  CUSTOMER_PASSWORD_CHANGED:"Kata sandi pelanggan diubah",CUSTOMER_CREATED:"Akun pelanggan dibuat",CUSTOMER_RESET:"Kredensial pelanggan direset",CUSTOMER_SUSPEND:"Akun pelanggan ditangguhkan",CUSTOMER_RESTORE:"Akun pelanggan dipulihkan",
   PLAN_CREATED:"Paket dibuat",PLAN_UPDATED:"Paket diperbarui",SUBSCRIPTION_ACTIVATE:"Langganan diaktifkan",SUBSCRIPTION_RENEW:"Langganan diperpanjang",SUBSCRIPTION_REVOKE:"Langganan dicabut",
   ADMIN_BOOTSTRAP:"Akun admin disiapkan",ADMIN_RESET:"Kredensial admin direset",ADMIN_PASSWORD_CHANGED:"Kata sandi admin diubah",
   ACTIVATE:"Aktivasi",RENEW:"Perpanjangan",REVOKE:"Pencabutan",

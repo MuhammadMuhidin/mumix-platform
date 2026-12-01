@@ -191,6 +191,7 @@ for (const size of sizes) {
       await page.goto("/dashboard");
       await capture(page, "customer-ringkasan", "Kas saya");
       await dashboardLink(page, "Transparansi");
+      await page.getByRole("button",{name:"Atur identitas kas"}).click();
       await page.getByLabel("Nama kas untuk publik").fill(name);
       await page.getByLabel("Slug portal").fill(slug);
       await expect(page.getByText("Tersedia saat diperiksa.")).toBeVisible();
@@ -208,6 +209,8 @@ for (const size of sizes) {
       );
       try {
         await page.getByRole("button", { name: "Simpan identitas" }).click();
+        await expect(page.getByRole("dialog",{name:/identitas kas/}).getByRole("status")).toContainText("tersimpan");
+        await page.getByRole("dialog",{name:/identitas kas/}).getByRole("button",{name:"Tutup"}).click();
         await expect(
           page.getByRole("button", { name: "Memproses…" }),
         ).toBeDisabled();
@@ -341,11 +344,9 @@ for (const size of sizes) {
       await capture(page, "customer-verifikasi", "Verifikasi bukti");
       await dashboardLink(page, "Laporan");
       const filters = page.getByRole("region", { name: "Filter laporan" });
-      await filters
-        .getByLabel("Bulan", { exact: true })
-        .fill(today.slice(0, 7));
-      await filters.getByRole("button", { name: "Lihat bulan" }).click();
-      await expect(page).toHaveURL(/[?]month=/);
+      await filters.getByRole("link",{name:"Bulan ini",exact:true}).click();
+      await expect(page).toHaveURL(/[?]preset=this-month/);
+      await filters.getByRole("button",{name:"Kustom"}).click();
       await filters.getByLabel("Dari tanggal").fill(today);
       await filters.getByLabel("Sampai tanggal").fill(today);
       await filters.getByRole("button", { name: "Terapkan periode" }).click();

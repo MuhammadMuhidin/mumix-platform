@@ -90,25 +90,32 @@ export async function redeem(
     return { role: a.role, token: await issue(tx, id) };
   });
 }
-export async function changeAdminPassword(token: string | undefined, current: string, password: string, requestId: string) {
+async function changeOwnPassword(token: string | undefined, current: string, password: string, requestId: string, role: "ADMIN"|"CUSTOMER") {
   const actor = await db("control").$transaction(tx => authenticate(tx, token));
-  if (actor.role !== "ADMIN" || actor.tenant_id !== null) throw denied();
-  await limit("control", "admin-password-change", actor.user_id, 10, 900);
+  if (actor.role !== role || (role === "ADMIN" ? actor.tenant_id !== null : !actor.tenant_id)) throw denied();
+  await limit("control", "self-password-change", actor.user_id, 10, 900);
   const invalidChange = () => new Fault(400, "Kata sandi saat ini salah atau kata sandi baru tidak valid.");
   if (current.length < 1 || current.length > 256 || password.length < 15 || password.length > 256 || current === password) throw invalidChange();
   const account = await db("control").account.findUnique({where:{id:actor.user_id},select:{password_hash:true}});
   if (!account?.password_hash || !await passwordMatches(account.password_hash,current)) throw invalidChange();
   const nextHash = await hashPassword(password);
   return db("control").$transaction(async tx => {
-    const [locked] = await tx.$queryRaw<{id:string}[]>`SELECT id FROM accounts WHERE id=${actor.user_id}::uuid AND role='ADMIN' AND status='ACTIVE' AND password_hash=${account.password_hash} FOR UPDATE`;
+    const [locked] = await tx.$queryRaw<{id:string}[]>`SELECT id FROM accounts WHERE id=${actor.user_id}::uuid AND role::text=${role} AND status='ACTIVE' AND password_hash=${account.password_hash} FOR UPDATE`;
     const freshActor = await authenticate(tx,token);
-    if (!locked || freshActor.user_id !== actor.user_id || freshActor.role !== "ADMIN" || freshActor.tenant_id !== null) throw invalidChange();
+    if (!locked || freshActor.user_id !== actor.user_id || freshActor.role !== role || freshActor.tenant_id !== actor.tenant_id) throw invalidChange();
     await tx.account.update({where:{id:actor.user_id},data:{password_hash:nextHash}});
     await tx.credential.deleteMany({where:{user_id:actor.user_id}});
     await tx.session.updateMany({where:{user_id:actor.user_id,revoked_at:null},data:{revoked_at:new Date()}});
-    await platformEvent(tx,actor.user_id,"ADMIN_PASSWORD_CHANGED",actor.user_id,requestId);
+    await platformEvent(tx,actor.user_id,role+"_PASSWORD_CHANGED",actor.user_id,requestId);
     return issue(tx,actor.user_id);
   });
+}
+
+export function changeAdminPassword(token:string|undefined,current:string,password:string,requestId:string){
+ return changeOwnPassword(token,current,password,requestId,"ADMIN");
+}
+export function changeCustomerPassword(token:string|undefined,current:string,password:string,requestId:string){
+ return changeOwnPassword(token,current,password,requestId,"CUSTOMER");
 }
 
 export async function sessionChange(

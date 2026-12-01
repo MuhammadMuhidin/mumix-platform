@@ -1,80 +1,8 @@
 import Link from "next/link";
-import type { FinanceView } from "@/modules/finance/input";
-
-export const titles: Record<FinanceView, string> = {
-  ledger: "Cashflow",
-  members: "Anggota",
-  categories: "Kategori",
-  contributions: "Jenis iuran",
-  rates: "Riwayat tarif",
-  invoices: "Tagihan dan tunggakan",
-  payments: "Pembayaran",
-  bookings: "Booking pembayaran",
-  proofs: "Verifikasi bukti",
-  activity: "Aktivitas kas",
-};
-type Tab = FinanceView | "reports" | "transparency" | "settings";
-const navigation = [
-  ["", "Ringkasan"],
-  ["ledger", "Cashflow"],
-  ["members", "Anggota"],
-  ["contributions", "Iuran"],
-  ["payments", "Pembayaran"],
-  ["bookings", "Booking"],
-  ["proofs", "Verifikasi"],
-  ["reports", "Laporan"],
-  ["activity", "Aktivitas"],
-  ["transparency", "Transparansi"],
-  ["settings", "Pengaturan"],
-] as const;
-const groups = {
-  ledger: [
-    ["ledger", "Transaksi kas"],
-    ["categories", "Kategori"],
-  ],
-  contributions: [
-    ["contributions", "Jenis iuran"],
-    ["rates", "Riwayat tarif"],
-    ["invoices", "Tagihan dan tunggakan"],
-  ],
-} as const;
-export function CashNav({ current = "" }: { current?: Tab | "" }) {
-  const group =
-    current === "categories"
-      ? "ledger"
-      : current === "rates" || current === "invoices"
-        ? "contributions"
-        : current;
-  const secondary =
-    group === "ledger" || group === "contributions" ? groups[group] : null;
-  return (
-    <>
-      <nav className="tabs" aria-label="Pengelolaan kas">
-        {navigation.map(([key, label]) => (
-          <Link
-            key={key}
-            href={"/dashboard" + (key ? "/" + key : "")}
-            prefetch={false}
-            aria-current={key === group ? "page" : undefined}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-      {secondary && (
-        <nav className="subnav" aria-label="Bagian kas">
-          {secondary.map(([key, label]) => (
-            <Link
-              key={key}
-              href={"/dashboard/" + key}
-              prefetch={false}
-              aria-current={key === current ? "page" : undefined}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-      )}
-    </>
-  );
-}
+import type {FinanceView} from "@/modules/finance/input";
+export const titles:Record<FinanceView,string>={ledger:"Arus Kas",members:"Anggota",categories:"Kategori",contributions:"Jenis iuran",rates:"Riwayat tarif",invoices:"Tagihan dan tunggakan",payments:"Pembayaran",bookings:"Booking pembayaran",proofs:"Verifikasi bukti",activity:"Aktivitas kas"};
+type Tab=FinanceView|"reports"|"transparency"|"settings"|"";
+const groups=[{name:"Ringkasan",items:[["","Ringkasan","M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"]]},{name:"Keuangan",items:[["ledger","Arus Kas","M3 7h18l-4-4M21 17H3l4 4"],["categories","Kategori","M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],["contributions","Iuran & tagihan","M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h8"],["payments","Pembayaran","M3 6h18v14H3zM3 10h18M15 15h6"],["bookings","Booking pembayaran","M3 5h18v16H3zM7 2v6M17 2v6M3 10h18"],["proofs","Verifikasi bukti","M5 3h14v18H5zM8 13l3 3 5-6"]]},{name:"Pengelolaan",items:[["members","Anggota","M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-2a8 8 0 0 1 16 0v2"],["reports","Laporan","M3 3v18h18M7 16v-4m5 4V7m5 9v-7"],["activity","Aktivitas kas","M3 12h4l3-8 4 16 3-8h4"],["transparency","Transparansi","M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M2 12h20M12 2v20"],["settings","Pengaturan","M12 3v3M12 18v3M3 12h3M18 12h3M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10"]]}];
+const group=(current:Tab)=>current==="rates"||current==="invoices"?"contributions":current;
+export function CashNav({current=""}:{current?:Tab}){return <nav className="tabs cash-customer-nav" aria-label="Pengelolaan kas">{groups.map(g=><div className="cash-customer-nav-group" key={g.name}><span className="cash-customer-nav-label">{g.name}</span>{g.items.map(([key,label,icon])=><Link key={key} href={"/dashboard"+(key?"/"+key:"")} prefetch={false} aria-current={key===group(current)?"page":undefined}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon}/></svg>{label}</Link>)}</div>)}</nav>}
+export function CashSubnav({current}:{current:Tab}){if(group(current)!=="contributions")return null;return <nav className="cash-customer-subnav" aria-label="Bagian iuran">{[["contributions","Jenis iuran"],["invoices","Tagihan"],["rates","Riwayat tarif"]].map(([key,label])=><Link key={key} href={"/dashboard/"+key} prefetch={false} aria-current={key===current?"page":undefined}>{label}</Link>)}</nav>}

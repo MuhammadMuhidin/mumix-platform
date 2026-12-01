@@ -1,3 +1,5 @@
+import Onboarding from "../components/onboarding";
+import {bookingOnboarding} from "../../server/onboarding.mjs";
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {currentSession} from '../../server/page-session.mjs';
@@ -17,6 +19,7 @@ export default async function Dashboard({searchParams}){
  const links=a.role==='admin'?adminLinks:[['operasional','Reservasi'],['laporan','Laporan'],...(a.role==='owner'?ownerLinks:[])];
  const {bagian}=await searchParams;
  const panel=links.some(([id])=>id===bagian)?bagian:links[0][0];
+ const setup=panel==="operasional"&&a.role==="owner"?await bookingOnboarding(a):null;
  const label=links.find(([id])=>id===panel)[1];
- return <DashboardShell product="Booking" role={role} navigation={<BookingWorkspaceNav links={links} current={panel}/>} account={<>{a.role==='admin'&&<Link href="/dashboard/change-password">Kata sandi</Link>}<Logout/></>}><div className="mumix-work-content" data-booking-panel={panel}><div className="page-heading"><h1>{label}</h1><p>{role}</p></div><div className="mumix-work-group" key={panel}>{a.role==='admin'?<Admin panel={panel}/>:panel==='operasional'?<Operator/>:panel==='laporan'?<Reports owner={a.role==='owner'}/>:a.role==='owner'?<Owner panel={panel}/>:null}</div></div></DashboardShell>;
+ return <DashboardShell product="Booking" role={role} navigation={<BookingWorkspaceNav links={links} current={panel}/>} account={<>{a.role==='admin'&&<Link href="/dashboard/change-password">Kata sandi</Link>}<Logout/></>}><div className="mumix-work-content" data-booking-panel={panel}><div className="page-heading"><h1>{label}</h1><p>{role}</p></div>{setup&&<Onboarding title="Siapkan layanan reservasi Anda" steps={setup}/>}<div className="mumix-work-group" key={panel}>{a.role==='admin'?<Admin panel={panel}/>:panel==='operasional'?<Operator/>:panel==='laporan'?<Reports owner={a.role==='owner'}/>:a.role==='owner'?<Owner panel={panel}/>:null}</div></div></DashboardShell>;
 }

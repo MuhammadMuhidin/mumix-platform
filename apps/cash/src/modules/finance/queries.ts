@@ -41,6 +41,8 @@ export type ListRow = {
   day: string;
   amount?: string;
   code?: string;
+  arrears?: string;
+  currentRate?: string;
   archived?: boolean;
   reversed?: boolean;
   receipt?: string;
@@ -77,6 +79,7 @@ function projection(view: FinanceView, t: string, today: string, timezone: strin
       FROM ledger_entries e LEFT JOIN categories c ON c.tenant_id=e.tenant_id AND c.id=e.category_id WHERE e.tenant_id=${tenant}`;
     case "members":
       return Prisma.sql`SELECT m.id,m.name AS label,m.code AS detail,m.code,
+      (SELECT coalesce(sum(i.amount),0)::text FROM invoices i WHERE i.tenant_id=m.tenant_id AND i.member_id=m.id AND i.voided_at IS NULL AND i.paid_by IS NULL AND i.due_on<${asOf}) AS arrears,
       CASE WHEN current.joined_on IS NULL THEN 'UPCOMING'
         WHEN current.inactive_on IS NULL OR current.inactive_on>${asOf} THEN 'ACTIVE' ELSE 'INACTIVE' END AS status,
       coalesce(current.joined_on,next.joined_on)::text AS day,
@@ -96,7 +99,8 @@ function projection(view: FinanceView, t: string, today: string, timezone: strin
       return Prisma.sql`SELECT id,name AS label, direction AS detail,CASE WHEN archived THEN 'ARCHIVED' ELSE direction END AS status,
       '' AS day,archived FROM categories WHERE tenant_id=${tenant}`;
     case "contributions":
-      return Prisma.sql`SELECT c.id,c.name AS label,'' AS detail,c.recurrence AS status,c.first_due::text AS day
+      return Prisma.sql`SELECT c.id,c.name AS label,'' AS detail,c.recurrence AS status,c.first_due::text AS day,
+      (SELECT r.amount::text FROM contribution_rates r WHERE r.tenant_id=c.tenant_id AND r.contribution_id=c.id AND r.valid_from<=${asOf} ORDER BY valid_from DESC LIMIT 1) AS "currentRate"
       FROM contribution_types c WHERE c.tenant_id=${tenant}`;
     case "rates":
       return Prisma.sql`SELECT r.id,c.name AS label,'' AS detail,c.recurrence AS status,r.valid_from::text AS day,r.amount::text AS amount
@@ -169,7 +173,9 @@ export function listFinance(token: string | undefined, query: unknown) {
         AND (${params.period}='' OR left(day,7)=${params.period})
         AND strpos(lower(label||' '||detail),lower(${params.q}))>0
       ORDER BY ${sortColumn} ${order},id ${order} LIMIT ${params.limit + 1} OFFSET ${(params.page - 1) * params.limit}`);
+    const totals = ["payments","proofs","bookings","ledger","invoices"].includes(params.view) ? await tx.$queryRaw<{status:string;count:number;amount:string}[]>(Prisma.sql`SELECT status,count(*)::int AS count,coalesce(sum(amount::numeric),0)::text AS amount FROM (${base}) v WHERE (${params.period}='' OR left(day,7)=${params.period}) AND strpos(lower(label||' '||detail),lower(${params.q}))>0 GROUP BY status ORDER BY status`) : [];
     return {
+      totals,
       rows: rows.slice(0, params.limit),
       hasNext: rows.length > params.limit,
       page: params.page,

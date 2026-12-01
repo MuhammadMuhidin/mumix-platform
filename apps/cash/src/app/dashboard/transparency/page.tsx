@@ -1,3 +1,5 @@
+import {CustomerModal} from "../customer-controls";
+import {qrMatrix} from "@/modules/transparency/qr";
 import Link from "next/link";
 import { ActionForm } from "@/app/forms";
 import { dashboard, portalSettings } from "@/modules/tenant/service";
@@ -23,9 +25,12 @@ export default async function Transparency() {
     entitlement === "ACTIVE" && profile?.status === "PUBLISHED"
       ? "/member/" + profile.slug
       : null;
+  const address=publicLink?new URL(publicLink,config().APP_ORIGIN).href:null;
+  let qrPath:string|null=null;
+  if(address){try{qrPath=qrMatrix(address).flatMap((r,y)=>r.flatMap((dark,x)=>dark?[`M${x+4} ${y+4}h1v1h-1z`]:[])).join("");}catch{/* Long custom origins retain the share link. */}}
   const status =
     profile &&
-    { DRAFT: "Draf", PUBLISHED: "Terbit", ARCHIVED: "Diarsipkan" }[
+    { DRAFT: "Draf", PUBLISHED: "Dipublikasikan", ARCHIVED: "Diarsipkan" }[
       profile.status
     ];
   return (
@@ -39,8 +44,9 @@ export default async function Transparency() {
           <h2>Identitas kas</h2>
           {status && <span className="badge">{status}</span>}
         </div>
+        {profile&&<p><strong>{profile.name}</strong></p>}
         {write ? (
-          <ActionForm
+          <CustomerModal label={profile?"Edit identitas kas":"Atur identitas kas"} tone="primary"><ActionForm
             path="/api/customer/portal"
             label="Simpan identitas"
             fixed={
@@ -61,18 +67,19 @@ export default async function Transparency() {
                 readOnly: profile?.locked,
               },
             ]}
-          />
+            successMessage="Identitas kas tersimpan."
+          /></CustomerModal>
         ) : (
           <p>{profile?.name ?? "Identitas kas belum diatur."}</p>
         )}
         {profile?.locked && (
           <p className="muted">Alamat /member/{profile.slug} telah dikunci.</p>
         )}
-        {publicLink && (
-          <div className="portal-share">
-            <ShareLink
-              address={new URL(publicLink, config().APP_ORIGIN).href}
-            />
+        {publicLink && address && (
+          <div className="portal-share cash-customer-portal">
+            <ShareLink address={address}/>
+            {qrPath&&<svg viewBox="0 0 65 65" role="img" aria-label="QR portal transparansi" shapeRendering="crispEdges"><rect width="65" height="65" fill="white"/><path d={qrPath} fill="black"/></svg>}
+            <a className="button" href={"https://wa.me/?text="+encodeURIComponent(address)} target="_blank" rel="noopener noreferrer">Bagikan portal via WhatsApp</a>
             <Link href={publicLink} prefetch={false}>
               Lihat portal publik
             </Link>

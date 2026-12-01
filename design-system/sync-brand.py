@@ -61,3 +61,12 @@ for product in ("cash","order","booking"):
         if not any((page.parent/("loading"+ext)).is_file() for ext in (".tsx",".jsx",".ts",".js")):
             raise SystemExit("Missing page loading boundary: "+str(page.relative_to(ROOT)))
 print("MUMIX route loading coverage: Cash, Order, Booking")
+
+for filename,relative in [("onboarding.css","onboarding.css"),("onboarding.jsx","components/onboarding.jsx")]:
+    source=(ROOT/"design-system"/filename).read_bytes()
+    for product in ("cash","order","booking"):
+        path=ROOT/"apps"/product/"src"/"app"/relative
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Onboarding UI drift: "+str(path.relative_to(ROOT)))
+        else: path.write_bytes(source)
+print("MUMIX onboarding UI: Cash, Order, Booking")

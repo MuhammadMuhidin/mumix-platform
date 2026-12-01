@@ -1,3 +1,4 @@
+import {CustomerModal,ProofPreview} from "./customer-controls";
 import Link from "next/link";
 import { ActionForm, type Field } from "@/app/forms";
 import { formatMoney, type FinanceView } from "@/modules/finance/input";
@@ -24,17 +25,18 @@ function Command({
   confirmText?: string;
 }) {
   return (
-    <details>
-      <summary>{label}</summary>
+    <CustomerModal label={label}>
       <ActionForm
         path="/api/customer/finance"
         label={label}
         fields={fields}
         fixed={id ? { action, id } : { action }}
         confirmText={confirmText}
+        successMessage={label+" berhasil."}
+        danger={["REVERSE","REVERSE_PAYMENT","REJECT_PROOF","VOID_INVOICE","CANCEL_BOOKING","LEAVE"].includes(action)}
         idempotent
       />
-    </details>
+    </CustomerModal>
   );
 }
 export function CreateCommand({
@@ -94,9 +96,7 @@ export function CreateCommand({
     case "ledger":
       return (
         <>
-          <Link className="button" href="/dashboard/categories">
-            Catat transaksi per kategori
-          </Link>
+          
           <Command
             action="OPENING"
             label="Catat saldo awal"
@@ -137,10 +137,7 @@ export function RowActions({
           </p>
         )}
         {write && !r.receipt && (
-          <details>
-            <summary>Tambah lampiran</summary>
-            <Upload entryId={r.id} />
-          </details>
+          <CustomerModal label="Tambah lampiran"><Upload entryId={r.id}/></CustomerModal>
         )}
         {write &&
           !r.reversed &&
@@ -162,6 +159,7 @@ export function RowActions({
   if (view === "proofs")
     return (
       <>
+        <CustomerModal label="Lihat bukti pembayaran"><ProofPreview id={r.id}/></CustomerModal>
         <a href={"/api/customer/proofs?id=" + r.id} download>
           Unduh bukti pembayaran
         </a>
@@ -217,8 +215,7 @@ export function RowActions({
     );
   if (view === "invoices" && r.status === "VOID" && r.reissueRate && r.reissueAmount)
     return (
-      <details>
-        <summary>Terbitkan ulang tagihan</summary>
+      <CustomerModal label="Terbitkan ulang tagihan">
         <ActionForm
           path="/api/customer/finance"
           label="Terbitkan ulang tagihan"
@@ -226,7 +223,7 @@ export function RowActions({
           confirmText={`Terbitkan tagihan pengganti untuk ${r.label} · ${r.detail}, jatuh tempo ${r.day}, sebesar ${formatMoney(r.reissueAmount)}? Tagihan lama tetap tersimpan sebagai riwayat.`}
           idempotent
         />
-      </details>
+      </CustomerModal>
     );
   if (view === "members")
     return (
@@ -263,10 +260,7 @@ export function RowActions({
     return (
       <>
         {!r.archived && (
-          <details>
-            <summary>
-              Catat {r.detail === "INCOME" ? "pemasukan" : "pengeluaran"}
-            </summary>
+          <CustomerModal label={"Catat "+(r.detail==="INCOME"?"pemasukan":"pengeluaran")} tone={r.detail==="INCOME"?"income":"expense"}>
             <ActionForm
               idempotent
               path="/api/customer/finance"
@@ -274,7 +268,7 @@ export function RowActions({
               fixed={{ action: "DIRECT", categoryId: r.id }}
               fields={[amount, date("date", "Tanggal efektif", today), note]}
             />
-          </details>
+          </CustomerModal>
         )}
         <Command
           action="EDIT_CATEGORY"

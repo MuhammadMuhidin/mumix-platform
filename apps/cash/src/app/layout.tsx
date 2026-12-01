@@ -1,3 +1,5 @@
+import "./customer.css";
+import "./onboarding.css";
 import "./skeleton.css";
 import SiteHeader from "./components/site-header";
 import {sessionDashboard} from "@/shared/page-auth";
