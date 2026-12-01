@@ -29,8 +29,8 @@ END $$;
 RESET ROLE;
 UPDATE accounts SET temporary_password_expires_at=now()-interval '1 second' WHERE username='owner-a';
 SET LOCAL ROLE order_tenant;
-DO $ BEGIN
+DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM principal(repeat('a',64))) THEN RAISE EXCEPTION 'Expired temporary password accepted'; END IF;
-END $;
+END $$;
 RESET ROLE;
 ROLLBACK;

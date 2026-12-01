@@ -103,6 +103,18 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     for(const token of [a,b])expect((await app.inject({url:'/auth/session',headers:bearer(token)})).statusCode).toBe(401);
   });
 
+  it('rejects caller-selected temporary credentials and expired password sessions',async()=>{
+    const email=`deadline${domain}`;
+    const override=await app.inject({method:'POST',url:'/users',headers:bearer(adminToken),payload:{email,password}});
+    expect(override.statusCode).toBe(400);
+    const user=await createCustomer(email);
+    const token=await login(email);
+    await prisma.user.update({where:{id:user.id},data:{temporaryPasswordExpiresAt:new Date(Date.now()-1000)}});
+    expect((await app.inject({url:'/auth/password-session',headers:bearer(token)})).statusCode).toBe(401);
+    expect((await app.inject({method:'POST',url:'/auth/customer-password',headers:bearer(token),payload:{current:'',password:newPassword,confirmation:newPassword}})).statusCode).toBe(401);
+    expect((await app.inject({method:'POST',url:'/auth/login',payload:{email,password:user.credential}})).statusCode).toBe(401);
+  });
+
   it('uses a Redis token with a TTL and returns only the session identity', async () => {
     const key = `${namespace}:session:${createHash('sha256').update(adminToken).digest('hex')}`;
     expect(await redis.ttl(key)).toBeGreaterThan(0);

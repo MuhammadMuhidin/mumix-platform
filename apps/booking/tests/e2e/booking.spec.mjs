@@ -181,6 +181,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await expect(page.locator('.mumix-onboarding')).toHaveCount(0);
  const suffix=crypto.randomUUID().slice(0,8),username='setup-'+suffix,origin=process.env.BOOKING_TEST_ORIGIN;
  const send=async data=>{const r=await page.request.post('/api/admin',{headers:{Origin:origin},data});expect(r.ok()).toBe(true);return r.json();};
+ const rejected=await page.request.post('/api/admin',{headers:{Origin:origin},data:{action:'create_owner',name:'Setup '+suffix,username,password:'manual override forbidden'}});expect(rejected.status()).toBe(400);
  const tenant=await send({action:'create_owner',name:'Setup '+suffix,username});const password=tenant.credential;expect(password).toMatch(/^[0-9a-f]{64}$/);
  const plan=await send({action:'create_package',name:'Setup '+suffix,description:'',price:1000,durationDays:30,featured:false});
  await send({action:'activate',tenantId:tenant.id,packageId:plan.id,reference:'setup-'+suffix});
