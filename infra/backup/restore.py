@@ -15,6 +15,7 @@ from pathlib import Path
 
 from adapters import layout, load_object_helper
 from archive import open_verified
+from invariants import fingerprint, references
 
 IMAGE = re.compile(r"sha256:[0-9a-f]{64}")
 CID = re.compile(r"[0-9a-f]{64}")
@@ -101,15 +102,15 @@ def verify_history(product, expected, execute):
         raise ValueError("Restored migration history differs")
 
 
-def restore_standard(product, archive, key, workspace, docker, invariant_check):
+def restore_standard(product, archive, key, workspace, docker, invariant_check=None):
     """Restore authenticated DB and objects and run product-specific invariant callback.
 
     This is not a complete production recovery or a migration rehearsal.
     The callback is mandatory and must validate business data and references.
     Wedding is intentionally unsupported until durable Redis and object sidecar are ready.
     """
-    if product not in {"cash", "order", "booking"} or not callable(invariant_check):
-        raise ValueError("No supported restore adapter or invariant checker")
+    if product not in {"cash", "order", "booking"}:
+        raise ValueError("No supported restore adapter")
     with open_verified(archive, key, workspace, product) as (payload, manifest):
         meta = manifest["metadata"]
         spec = meta["layout"]
@@ -155,7 +156,12 @@ def restore_standard(product, archive, key, workspace, docker, invariant_check):
                 return pg_exec("psql", "-XAt", "-h", "127.0.0.1", "-U", bootstrap, "-d", product,
                                "-v", "ON_ERROR_STOP=1", "-c", sql, text=True,
                                stdout=subprocess.PIPE).stdout.strip()
+            def stream_query(sql, stream):
+                pg_exec("psql", "-XqAt", "-h", "127.0.0.1", "-U", bootstrap, "-d", product,
+                        "-v", "ON_ERROR_STOP=1", "-c", sql, stdout=stream)
             verify_history(product, meta["schema"], query)
+            if fingerprint(query, stream_query, payload) != meta["fingerprint"]:
+                raise ValueError("Restored database fingerprint differs")
             # PostgreSQL is still isolated. MinIO has independent disposable credentials.
             # Both containers coexist; each reserves half of the aggregate job budget.
             storage_env = {"MINIO_ROOT_USER": "restore-" + secrets.token_hex(8),
@@ -177,6 +183,8 @@ def restore_standard(product, archive, key, workspace, docker, invariant_check):
                 actual = helper.restore(object_dc, spec["bucket"], payload / "objects.tar")
                 if actual != meta["objects"]:
                     raise ValueError("Restored object inventory differs")
-                invariant_check(query, actual, meta)
+                references(product, query, actual)
+                if invariant_check is not None:
+                    invariant_check(query, actual, meta)
         return {"product": product, "revision": meta["revision"], "archive": archive.name,
                 "result": "restore-verified"}

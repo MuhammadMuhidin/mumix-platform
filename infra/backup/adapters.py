@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from archive import private_dir, private_file, require_space
+from invariants import fingerprint, references
 
 ROOT = Path(__file__).resolve().parents[2]
 DOMAINS = ("AUTH", "ORDER", "INVITATION", "MEDIA")
@@ -136,6 +137,13 @@ def capture_standard(product, config, release, env, payload, docker):
             raise ValueError("Unexpected object command")
         return docker("exec", "-i", storage, *args[3:], **kwargs)
 
+    def pg_query(db, sql, stream=None):
+        args = ("psql", "-XqAt", "-v", "ON_ERROR_STOP=1", "-U", spec["user"], "-d", db, "-c", sql)
+        if stream is not None:
+            exec_pg(*args, stdout=stream)
+            return None
+        return exec_pg(*args, stdout=subprocess.PIPE, text=True).stdout.strip()
+
     total = 0
     for db in spec["databases"]:
         size = exec_pg("psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", spec["user"], "-d", db,
@@ -161,6 +169,13 @@ def capture_standard(product, config, release, env, payload, docker):
     fd = os.open(objects, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
     os.close(fd)
     inventory = helper.dump(object_dc, spec["bucket"], objects)
+    # Writers remain stopped while measuring the same data captured by pg_dump.
+    db = spec["databases"][0]
+    query = lambda sql: pg_query(db, sql)
+    references(product, query, inventory)
+    data_fingerprint = fingerprint(query, lambda sql, stream: pg_query(db, sql, stream), payload)
+    from restore import verify_history
+    verify_history(product, release["schema"], query)
     write_payload(payload / "configuration.env", config.read_bytes())
     write_payload(payload / "release.json", json.dumps(release, sort_keys=True).encode())
     final = inspect()
@@ -169,5 +184,5 @@ def capture_standard(product, config, release, env, payload, docker):
     return {
         "revision": release["revision"], "layout": spec,
         "images": {s: row["Image"] for s, row in active.items()},
-        "objects": inventory, "schema": release["schema"],
+        "objects": inventory, "schema": release["schema"], "fingerprint": data_fingerprint,
     }
