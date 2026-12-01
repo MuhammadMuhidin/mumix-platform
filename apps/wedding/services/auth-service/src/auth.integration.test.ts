@@ -65,7 +65,7 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     }
   });
 
-  async function login(email: string, candidate = password) {
+  async function login(email: string, candidate = credentials.get(email) ?? password) {
     const response = await app.inject({
       method: 'POST', url: '/auth/login', payload: { email, password: candidate },
     });
@@ -76,16 +76,19 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     return data.sessionToken;
   }
 
+  const credentials = new Map<string,string>();
   async function createCustomer(email: string) {
     const response = await app.inject({
-      method: 'POST', url: '/users', headers: bearer(adminToken), payload: { email, password },
+      method: 'POST', url: '/users', headers: bearer(adminToken), payload: { email },
     });
     expect(response.statusCode, response.body).toBe(201);
     expect(response.json()).toEqual({
       success: true,
-      data: { id: expect.any(String), email: email.trim().toLowerCase(), role: 'CUSTOMER', active: true, version: 1 },
+      data: { id: expect.any(String), email: email.trim().toLowerCase(), role: 'CUSTOMER', active: true, version: 1, credential: expect.stringMatching(/^[0-9a-f]{64}$/) },
     });
-    return response.json<{ data: { id: string; version: number } }>().data;
+    const data=response.json<{data:{id:string;version:number;credential:string}}>().data;
+    credentials.set(email.trim().toLowerCase(),data.credential);
+    return data;
   }
 
   it('forces customer password setup and revokes all restricted sessions', async () => {
@@ -173,7 +176,7 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     const email = `DuPlicate${domain}`;
     const user = await createCustomer(` ${email} `);
     const duplicate = await app.inject({
-      method: 'POST', url: '/users', headers: bearer(adminToken), payload: { email, password },
+      method: 'POST', url: '/users', headers: bearer(adminToken), payload: { email },
     });
     expect(duplicate.statusCode).toBe(409);
     expect(duplicate.json()).toMatchObject({ success: false, error: { code: 'EMAIL_IN_USE' } });
@@ -186,7 +189,7 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     const tokens = await Promise.all([login(email), login(email)]);
     const reset = {
       method: 'POST', url: `/users/${user.id}/reset-password`, headers: bearer(adminToken),
-      payload: { expectedVersion: user.version, password: newPassword },
+      payload: { expectedVersion: user.version },
     } as const;
     const responses = await Promise.all([app.inject(reset), app.inject(reset)]);
     expect(responses.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
@@ -199,9 +202,11 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     for (const token of tokens) {
       expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
     }
-    const oldLogin = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password } });
+    const oldLogin = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password:user.credential } });
     expect(oldLogin.statusCode).toBe(401);
-    await login(email, newPassword);
+    const issued=responses.find(r=>r.statusCode===200)!.json().data.credential;
+    expect(issued).toMatch(/^[0-9a-f]{64}$/);expect(issued).not.toBe(user.credential);
+    await login(email, issued);
   });
 
   it('rejects stale deactivation and revokes sessions after successful deactivation', async () => {
@@ -217,7 +222,7 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     expect(deactivated.json()).toMatchObject({ success: true, data: { id: user.id, active: false, version: 2 } });
     expect((await app.inject({ ...request, payload: { expectedVersion: 2 } })).statusCode).toBe(409);
     expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
-    const attempt = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password } });
+    const attempt = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password:user.credential } });
     expect(attempt.statusCode).toBe(401);
 
     const directory = await app.inject({ url: '/users', headers: bearer(adminToken) });

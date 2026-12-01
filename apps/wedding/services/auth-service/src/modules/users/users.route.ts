@@ -1,12 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { emptyObject, parseRequest } from '@/shared/http';
-import { emailSchema, newPasswordSchema } from '@/shared/identity';
+import { emailSchema } from '@/shared/identity';
 import type { createUsersUseCases } from './users.usecase';
 
 const createRequest = z.object({
   params: emptyObject,
-  body: z.object({ email: emailSchema, password: newPasswordSchema }).strict(),
+  body: z.object({ email: emailSchema }).strict(),
 }).strict();
 
 const userParams = z.object({ id: z.uuid() }).strict();
@@ -19,7 +19,7 @@ const deactivateRequest = z.object({
 
 const resetPasswordRequest = z.object({
   params: userParams,
-  body: z.object({ expectedVersion, password: newPasswordSchema }).strict(),
+  body: z.object({ expectedVersion }).strict(),
 }).strict();
 
 export function registerUsersRoutes(
@@ -41,9 +41,9 @@ export function registerUsersRoutes(
 
   app.post('/users', { onRequest: requireAdmin }, async (request, reply) => {
     const { body } = parseRequest(createRequest, request);
-    const data = await users.create(body.email, body.password);
+    const data = await users.create(body.email);
     request.log.info({ userId: data.id }, 'Customer created');
-    return reply.code(201).send({ success: true, data });
+    return reply.header('cache-control', 'no-store').code(201).send({ success: true, data });
   });
 
   app.patch('/users/:id/deactivate', { onRequest: requireAdmin }, async (request) => {
@@ -53,10 +53,10 @@ export function registerUsersRoutes(
     return { success: true, data };
   });
 
-  app.post('/users/:id/reset-password', { onRequest: requireAdmin }, async (request) => {
+  app.post('/users/:id/reset-password', { onRequest: requireAdmin }, async (request, reply) => {
     const { params, body } = parseRequest(resetPasswordRequest, request);
-    const data = await users.resetPassword(params.id, body.expectedVersion, body.password);
+    const data = await users.resetPassword(params.id, body.expectedVersion);
     request.log.info({ userId: data.id }, 'Customer password reset');
-    return { success: true, data };
+    return reply.header('cache-control', 'no-store').send({ success: true, data });
   });
 }

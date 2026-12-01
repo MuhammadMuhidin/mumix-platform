@@ -26,9 +26,11 @@ function setup() {
 describe('users use cases', () => {
   it('hashes a new password and exposes public state only', async () => {
     const { users, createCustomer } = setup();
-    const password = 'a valid test password';
-    await expect(users.create(customer.email, password)).resolves.toEqual({
-      id: customer.id, email: customer.email, role: 'CUSTOMER', active: true, version: 1,
+    const result = await users.create(customer.email);
+    const password = result.credential;
+    expect(password).toMatch(/^[0-9a-f]{64}$/);
+    expect(result).toEqual({
+      id: customer.id, email: customer.email, role: 'CUSTOMER', active: true, version: 1, credential: password,
     });
     const passwordHash = createCustomer.mock.calls[0]?.[1] ?? '';
     await expect(verify(passwordHash, password)).resolves.toBe(true);

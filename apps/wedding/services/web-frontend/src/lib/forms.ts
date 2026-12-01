@@ -3,6 +3,7 @@ import { BackendError } from './backend';
 export interface FormState {
   error?: string;
   success?: string;
+  credential?: string;
   savedVersion?: number;
   previousVersion?: number;
 }
