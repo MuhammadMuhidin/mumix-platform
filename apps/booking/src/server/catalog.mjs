@@ -20,7 +20,7 @@ export async function catalog(a){if(a.role!=='owner'||!a.tenant_id)throw new Htt
 export async function catalogCommand(a,cmd){
  if(!cmd||typeof cmd.action!=='string')throw new HttpError(400,'Data tidak valid');
  const action=cmd.action;
- const pass=['staff_create','staff_reset'].includes(action)?await hashPassword(validate(z.string().min(12).max(256),cmd.password)):null;
+ const pass=['staff_create','staff_reset'].includes(action)?await hashPassword(validate(z.string().min(15).max(128),cmd.password)):null;
  return tenantWrite(a,'configure',['owner'],async(c,t)=>{
  await expireHolds(c,t.id);let entity=null;
  if(action==='profile'){
@@ -66,10 +66,10 @@ export async function catalogCommand(a,cmd){
   if(!q.rowCount)throw new HttpError(404,'Data tidak ditemukan');entity=q.rows[0].id;
  }else if(action==='staff_create'){
   const username=validate(z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),cmd.username);
-  entity=(await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash) VALUES($1,'staff',$2,$3) RETURNING id",[t.id,username,pass])).rows[0].id;
+  entity=(await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash,must_change_password,temporary_password_expires_at) VALUES($1,'staff',$2,$3,true,now()+interval '24 hours') RETURNING id",[t.id,username,pass])).rows[0].id;
  }else if(action==='staff_reset'){
   entity=validate(uuid,cmd.id);
-  if(!(await c.query("UPDATE accounts SET password_hash=$3 WHERE tenant_id=$1 AND id=$2 AND role='staff'",[t.id,entity,pass])).rowCount)throw new HttpError(404,'Staf tidak ditemukan');
+  if(!(await c.query("UPDATE accounts SET password_hash=$3,must_change_password=true,temporary_password_expires_at=now()+interval '24 hours' WHERE tenant_id=$1 AND id=$2 AND role='staff'",[t.id,entity,pass])).rowCount)throw new HttpError(404,'Staf tidak ditemukan');
   await c.query('DELETE FROM sessions WHERE account_id=$1',[entity]);
  }else if(action==='asset_hide'){
   entity=validate(uuid,cmd.id);

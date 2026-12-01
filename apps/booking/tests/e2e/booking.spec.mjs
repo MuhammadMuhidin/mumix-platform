@@ -185,7 +185,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  const plan=await send({action:'create_package',name:'Setup '+suffix,description:'',price:1000,durationDays:30,featured:false});
  await send({action:'activate',tenantId:tenant.id,packageId:plan.id,reference:'setup-'+suffix});
  const context=await browser.newContext({baseURL:origin});
- try{const owner=await context.newPage();await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(password);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
+ try{const owner=await context.newPage();await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(password);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);await expect(owner.getByLabel('Kata sandi saat ini')).toHaveCount(0);const next='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(next);await owner.getByLabel('Ulangi kata sandi').fill(next);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
  const setup=owner.getByRole('region',{name:'Siapkan layanan reservasi Anda'});await expect(setup).toBeVisible();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Belum selesai');
  await owner.goto('/dashboard?bagian=usaha');
  const profileForm=owner.locator('.booking-profile-form');await expect(profileForm).toBeVisible();

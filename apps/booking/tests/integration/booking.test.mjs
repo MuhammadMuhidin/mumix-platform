@@ -55,6 +55,24 @@ async function accountFor(tenant,role='owner'){
  await q('INSERT INTO accounts(tenant_id,username,password_hash,role) VALUES($1,$2,$3,$4)',[tenant,username,await hashPassword(password),role]);
  const loginResult=await login(username,password);return {username,raw:loginResult.raw,actor:await session(loginResult.raw,[role])};
 }
+test('owner initial credentials are restricted, expire and cannot be reused',async()=>{
+ const f=await fixture();
+ const {login,session,hashPassword,changePassword}=await import('../../src/server/auth.mjs');
+ const username='first-'+randomUUID(),password='temporary-'+randomUUID(),next='permanent-'+randomUUID();
+ const account=(await q("INSERT INTO accounts(tenant_id,username,password_hash,role,must_change_password,temporary_password_expires_at) VALUES($1,$2,$3,'owner',true,now()+interval '24 hours') RETURNING id",[f.t,username,await hashPassword(password)])).rows[0];
+ const first=await login(username,password),second=await login(username,password);
+ await assert.rejects(()=>session(first.raw,['owner']),e=>e.status===403);
+ const actor=await session(first.raw,['owner'],true);assert.equal(actor.must_change_password,true);
+ await assert.rejects(()=>changePassword(first.raw,actor,'',password),e=>e.status===400);
+ const fresh=await changePassword(first.raw,actor,'',next);
+ await session(fresh,['owner']);
+ for(const raw of [first.raw,second.raw])await assert.rejects(()=>session(raw,['owner']),e=>e.status===401);
+ await assert.rejects(()=>login(username,password),e=>e.status===401);
+ const again=await login(username,next);
+ await q("UPDATE accounts SET must_change_password=true,temporary_password_expires_at=now()-interval '1 second' WHERE id=$1",[account.id]);
+ await assert.rejects(()=>session(again.raw,['owner'],true),e=>e.status===401);
+ await assert.rejects(()=>login(username,next),e=>e.status===401);
+});
 test('reservation summary is tenant scoped and independent of page offset',async()=>{
  const f=await fixture(),g=await fixture();await createBooking(f.slug,await request(f));await createBooking(g.slug,await request(g));
  const {actor}=await accountFor(f.t);const {listBookings}=await import('../../src/server/operator.mjs');

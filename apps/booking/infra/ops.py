@@ -112,8 +112,8 @@ def admin(rev=None):
         return
     username = input("Username admin Booking: ").strip()
     require(0<len(username)<=150,"Username tidak valid.")
-    password = getpass.getpass("Password admin (min 12): ")
-    require(12<=len(password)<=256 and password==getpass.getpass("Ulangi password: "), "Password tidak valid.")
+    password = getpass.getpass("Password admin (min 15): ")
+    require(15<=len(password)<=128 and password==getpass.getpass("Ulangi password: "), "Password tidak valid.")
     compose("--profile","provision","run","--rm","-T","--no-deps","migrate","scripts/admin.mjs",username,input=password+"\n",text=True,rev=rev)
 
 def reset_admin_password(rev):
@@ -124,11 +124,11 @@ def reset_admin_password(rev):
         warnings.simplefilter("error", getpass.GetPassWarning)
         try:
             identity = input("Username Admin: ").strip().lower()
-            password = getpass.getpass("Password baru (minimal 12 karakter): ")
+            password = getpass.getpass("Password baru (minimal 15 karakter): ")
             confirm = getpass.getpass("Ulangi password: ")
         except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
             raise SystemExit("Reset dibatalkan.") from None
-    if not identity or not 12 <= len(password) <= 256 or password != confirm:
+    if not identity or not 15 <= len(password) <= 128 or password != confirm:
         raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
     require(len(identity)<=150, "Username tidak valid.")
     compose("--profile","provision","run","--rm","-T","--no-deps","--pull","never","migrate",

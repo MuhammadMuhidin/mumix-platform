@@ -7,7 +7,7 @@ if(reset){
  process.env.DATABASE_URL=url.href;
 }
 const username=process.argv[2]?.trim().toLowerCase();if(!username||username.length>150)throw new Error('Provide admin username; password via stdin');
-const password=(await readFile('/dev/stdin','utf8')).replace(/\r?\n$/,'');if(password.length<12||password.length>256)throw new Error('Password 12–256 characters');
+const password=(await readFile('/dev/stdin','utf8')).replace(/\r?\n$/,'');if(password.length<15||password.length>128)throw new Error('Password 15–128 characters');
 try{await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(78162042)');if(reset){
  const result=await c.query("UPDATE accounts SET password_hash=$2 WHERE username=$1 AND role='admin' AND active RETURNING id",[username,await hashPassword(password)]);
  if(result.rowCount!==1)throw new Error('Admin aktif tidak ditemukan');

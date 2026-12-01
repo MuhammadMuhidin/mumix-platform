@@ -26,4 +26,11 @@ DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM outlet_settings WHERE expiry_minutes=30 AND tax_bps=0 AND service_bps=0) THEN RAISE EXCEPTION 'Outlet defaults missing'; END IF;
  IF NOT EXISTS(SELECT 1 FROM payment_methods WHERE name='Tunai' AND kind='CASH' AND active) THEN RAISE EXCEPTION 'Default payment method missing'; END IF;
 END $$;
+RESET ROLE;
+UPDATE accounts SET temporary_password_expires_at=now()-interval '1 second' WHERE username='owner-a';
+SET LOCAL ROLE order_tenant;
+DO $ BEGIN
+ IF EXISTS(SELECT 1 FROM principal(repeat('a',64))) THEN RAISE EXCEPTION 'Expired temporary password accepted'; END IF;
+END $;
+RESET ROLE;
 ROLLBACK;
