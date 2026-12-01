@@ -76,3 +76,7 @@
 @media(prefers-reduced-motion:no-preference){.cash-admin-metric,.cash-admin-shortcuts a{transition:transform .16s ease,box-shadow .16s ease}.cash-admin-metric:hover,.cash-admin-shortcuts a:hover{transform:translateY(-2px);box-shadow:0 6px 16px #174a981c}.cash-admin-modal[open]{animation:cash-admin-appear .18s ease-out}}
 @keyframes cash-admin-appear{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.cash-admin .skeleton{animation:none}}
+
+.cash-admin-chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.cash-admin-chips a{display:inline-flex;align-items:center;min-height:44px;padding:6px 12px;border:1px solid #c4d0e1;background:#fff;border-radius:9px;text-decoration:none;color:var(--brand);font-size:.85rem;font-weight:650}
+.cash-admin-chips a[aria-current]{background:var(--brand);color:white;border-color:var(--brand)}
