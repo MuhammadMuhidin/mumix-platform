@@ -1,5 +1,6 @@
 'use client';
 import {useRef,useState} from 'react';
+import SecurePasswordField from '../../components/secure-password-field';
 export default function PasswordForm({requiredChange=false}){
  const submitting=useRef(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function submit(e){
@@ -11,5 +12,5 @@ export default function PasswordForm({requiredChange=false}){
   catch{setError('Perubahan belum dapat dikonfirmasi. Coba masuk kembali.');}
   finally{submitting.current=false;setBusy(false);}
  }
- return <form method="post" action="/api/change-password" onSubmit={submit}>{!requiredChange&&<label>Kata sandi saat ini<input type="password" name="current" required maxLength={256} autoComplete="current-password"/></label>}<label>Kata sandi baru<input type="password" name="password" required minLength={15} maxLength={128} autoComplete="new-password"/></label><label>Ulangi kata sandi<input type="password" name="confirmation" required minLength={15} maxLength={128} autoComplete="new-password"/></label>{error&&<p role="alert">{error}</p>}<button disabled={busy}>{busy?'Memproses…':'Simpan kata sandi'}</button></form>;
+ return <form method="post" action="/api/change-password" onSubmit={submit}>{!requiredChange&&<SecurePasswordField label="Kata sandi saat ini" name="current" maxLength={256} autoComplete="current-password"/>}<SecurePasswordField label="Kata sandi baru" name="password" maxLength={128} minLength={15} autoComplete="new-password"/><SecurePasswordField label="Ulangi kata sandi" name="confirmation" maxLength={128} minLength={15} autoComplete="new-password"/>{error&&<p role="alert">{error}</p>}<button disabled={busy}>{busy?'Memproses…':'Simpan kata sandi'}</button></form>;
 }

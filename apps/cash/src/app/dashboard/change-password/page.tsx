@@ -13,7 +13,7 @@ export default async function ChangePasswordPage(){
     {name:"confirmation",label:"Ulangi kata sandi",type:"password",autoComplete:"new-password",minLength:15,maxLength:128},
   ];
   return <div className="mumix-auth-wrap"><section className="mumix-auth-card"><div className="mumix-auth-heading"><h1>Ganti kata sandi</h1><p>{required?"Buat kata sandi baru untuk melanjutkan.":"Sesi lain akan berakhir setelah disimpan."} Gunakan minimal 15 karakter.</p></div>
-    <ActionForm path="/api/auth/customer-password" label="Simpan kata sandi" login fixed={required?{current:""}:{}} fields={fields}/>
+    <ActionForm path="/api/auth/customer-password" label="Simpan kata sandi" login fixed={required?{current:""}:undefined} fields={fields}/>
     {required?<ActionForm path="/api/auth/logout" label="Keluar" logout/>:<Link href="/dashboard">Batal</Link>}
   </section></div>;
 }

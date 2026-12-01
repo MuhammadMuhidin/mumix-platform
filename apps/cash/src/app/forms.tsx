@@ -4,6 +4,7 @@ import { formatMoney } from "@/modules/finance/input";
 import { useRouter } from "next/navigation";
 import { PortalAvailability } from "./dashboard/availability";
 import { submitJson, SubmitError } from "./submit";
+import SecurePasswordField from "./components/secure-password-field";
 import { useFinanceScope, reserveAttempt, clearAttempt } from "./finance-attempt";
 export type Field = {
   name: string;
@@ -195,6 +196,8 @@ export function ActionForm({
                 </label>
               ))}
             </fieldset>
+          ) : f.type === "password" ? (
+            <SecurePasswordField key={f.name} name={f.name} label={f.label} autoComplete={f.autoComplete??"new-password"} minLength={f.minLength} maxLength={f.maxLength??256} required={!f.optional} defaultValue={f.value??""}/>
           ) : (
             <label key={f.name}>
               {f.label}

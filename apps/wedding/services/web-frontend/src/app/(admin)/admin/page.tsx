@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import SecurePasswordField from '@/components/secure-password-field';
 import { ActionForm } from '@/components/action-form';
 import { AdminRefresh } from '@/components/admin-refresh';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
@@ -116,7 +117,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
             <h2>Buat Pelanggan</h2>
             <ActionForm action={createCustomer} label="Buat Pelanggan">
               <label>Email pelanggan<input type="email" name="email" required maxLength={254} /></label>
-              <label>Kata sandi sementara (24 jam)<input type="password" name="password" required minLength={15} maxLength={128} autoComplete="new-password" /></label>
+              <SecurePasswordField label="Kata sandi sementara (24 jam)" name="password" maxLength={128} minLength={15} autoComplete="new-password" temporary/>
             </ActionForm>
           </section>
           <section className="panel" id="pelanggan" data-reveal>
@@ -144,7 +145,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                         <ActionForm action={resetPassword} label="Simpan Kata Sandi"
                           confirmation="Ganti kata sandi dan akhiri sesi pelanggan saat ini?">
                           <VersionFields id={id} version={version} />
-                          <label>Kata sandi sementara (24 jam)<input type="password" name="password" required minLength={15} maxLength={128} autoComplete="new-password" /></label>
+                          <SecurePasswordField label="Kata sandi sementara (24 jam)" name="password" maxLength={128} minLength={15} autoComplete="new-password" temporary/>
                         </ActionForm>
                       </details>}
                       </details></td>

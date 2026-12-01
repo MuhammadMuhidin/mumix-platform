@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import SecurePasswordField from '@/components/secure-password-field';
 import { ActionForm } from '@/components/action-form';
 import { changeCustomerPassword, logout } from '@/lib/auth-actions';
 import { requireSession } from '@/lib/session';
@@ -9,9 +10,9 @@ export default async function ChangePasswordPage() {
   return <div className="mumix-auth-wrap"><section className="mumix-auth-card"><h1>Ganti kata sandi</h1>
     <p>{required?'Buat kata sandi baru untuk melanjutkan.':'Sesi lain akan berakhir setelah disimpan.'} Gunakan minimal 15 karakter.</p>
     <ActionForm action={changeCustomerPassword} label="Simpan kata sandi">
-      {!required && <label>Kata sandi saat ini<input type="password" name="current" required maxLength={128} autoComplete="current-password"/></label>}
-      <label>Kata sandi baru<input type="password" name="password" required minLength={15} maxLength={128} autoComplete="new-password"/></label>
-      <label>Ulangi kata sandi<input type="password" name="confirmation" required minLength={15} maxLength={128} autoComplete="new-password"/></label>
+      {!required && <SecurePasswordField label="Kata sandi saat ini" name="current" maxLength={128} autoComplete="current-password"/>}
+      <SecurePasswordField label="Kata sandi baru" name="password" maxLength={128} minLength={15} autoComplete="new-password"/>
+      <SecurePasswordField label="Ulangi kata sandi" name="confirmation" maxLength={128} minLength={15} autoComplete="new-password"/>
     </ActionForm>{required?<form action={logout}><button type="submit">Keluar</button></form>:<Link href="/dashboard">Batal</Link>}
   </section></div>;
 }

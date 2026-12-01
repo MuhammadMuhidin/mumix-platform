@@ -78,3 +78,11 @@ if args.check:
     if path.read_bytes()!=source: raise SystemExit("Landing media skeleton CSS drift")
 else: path.write_bytes(source)
 print("MUMIX skeleton UI: static landing media")
+
+source=(ROOT/"design-system/secure-password-field.jsx").read_bytes()
+for target in ["apps/booking/src/app/components/secure-password-field.jsx","apps/cash/src/app/components/secure-password-field.jsx","apps/order/src/app/components/secure-password-field.jsx","apps/wedding/services/web-frontend/src/components/secure-password-field.jsx"]:
+    path=ROOT/target
+    if args.check:
+        if path.read_bytes()!=source: raise SystemExit("Password field drift: "+target)
+    else: path.write_bytes(source)
+print("MUMIX password fields: Wedding, Cash, Order, Booking")
