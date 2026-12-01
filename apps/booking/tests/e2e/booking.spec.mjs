@@ -203,6 +203,42 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await owner.reload();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Selesai');
  await owner.goto('/dashboard?bagian=layanan');await owner.getByRole('button',{name:'Tambah',exact:false}).click();
  const wizard=owner.getByRole('dialog',{name:'Tambah layanan'});await expect(wizard).toBeVisible();await wizard.getByLabel('Nama layanan').fill('Studio reguler');await wizard.getByRole('button',{name:'3. Sumber daya'}).click();await wizard.getByLabel('Studio',{exact:true}).check();await wizard.getByRole('button',{name:'7. Ringkasan'}).click();await wizard.getByRole('button',{name:'Simpan layanan'}).click();await expect(wizard).not.toBeVisible();await expect(owner.getByRole('heading',{name:'Studio reguler'})).toBeVisible();
+ for(const width of [320,390,1440]){
+  await owner.setViewportSize({width,height:844});
+  await owner.goto('/dashboard?bagian=pembayaran');
+  const qr=owner.getByRole('link',{name:'Atur QRIS'});
+  await expect(qr).toHaveCSS('color','rgb(120, 86, 184)');
+  await expect(qr).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await owner.goto('/dashboard?bagian=usaha');
+  const addSchedule=owner.getByRole('button',{name:'+ Tambah jadwal',exact:true});
+  await expect(addSchedule).toHaveCSS('color','rgb(120, 86, 184)');
+  await expect(addSchedule).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await owner.goto('/dashboard?bagian=laporan');
+  const filters=owner.locator('.booking-report-filters');
+  await expect(filters).toBeVisible();
+  await expect(filters).toHaveCSS('border-top-width','0px');
+  const reportGrid=filters.locator('.booking-report-grid');
+  const fields=reportGrid.locator('input,select');
+  await expect(fields).toHaveCount(6);
+  const bounds=await fields.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};}));
+  expect(bounds.every(b=>b.height===44&&b.x>=0&&b.x+b.width<=width)).toBe(true);
+  if(width===390){expect(Math.abs(bounds[1].y-bounds[2].y)).toBeLessThan(1);expect(Math.abs(bounds[1].width-bounds[2].width)).toBeLessThan(1);}
+  const exportButtons=owner.locator('.booking-report-exports button');
+  await expect(exportButtons.first()).toBeDisabled();
+  await expect(exportButtons.last()).toBeDisabled();
+  const sizes=await exportButtons.evaluateAll(nodes=>nodes.map(node=>({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height})));
+  expect(Math.abs(sizes[0].width-sizes[1].width)).toBeLessThan(1);
+  expect(Math.abs(sizes[0].height-sizes[1].height)).toBeLessThan(1);
+  await expect(owner.getByRole('button',{name:'Hari ini',exact:true})).toHaveAttribute('aria-pressed','true');
+  await owner.getByRole('button',{name:'Bulan ini',exact:true}).click();
+  await expect(owner.getByRole('button',{name:'Hari ini',exact:true})).toHaveAttribute('aria-pressed','false');
+  await expect(owner.getByRole('button',{name:'Bulan ini',exact:true})).toHaveAttribute('aria-pressed','true');
+  expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await owner.goto('/dashboard?bagian=jadwal');
+  await expect(owner.getByRole('button',{name:'Minggu sebelumnya'})).toBeVisible();
+  await expect(owner.getByRole('button',{name:'Minggu berikutnya'})).toBeVisible();
+  expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ }
  await owner.goto('/dashboard?bagian=jadwal');await expect(owner.getByRole('heading',{name:'Kalender blok jadwal'})).toBeVisible();await owner.getByRole('button',{name:'Sesi terjadwal',exact:true}).click();await expect(owner.getByRole('heading',{name:'Kalender sesi'})).toBeVisible();
  await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();await owner.goto('/dashboard');
  await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);
