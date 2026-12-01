@@ -73,20 +73,20 @@ export function adminMetrics(token: string | undefined) {
 }
 
 const planSelect = { id:true, name:true, description:true, days:true, price:true, available:true } as const;
-async function plans(tx: Tx, page: number, availableOnly: boolean) {
+async function plans(tx: Tx, page: number, availableOnly: boolean, unbounded = false, archived = false) {
   const rows = await tx.plan.findMany({
-    where: availableOnly ? { available:true } : {},
+    where: availableOnly ? { available:true } : archived ? { available:false } : {},
     orderBy: [{price:"asc"},{days:"asc"},{name:"asc"},{id:"asc"}],
-    ...(availableOnly ? {} : { skip:(page-1)*ADMIN_PAGE_SIZE, take:ADMIN_PAGE_SIZE+1 }),
+    ...(unbounded ? {} : { skip:(page-1)*ADMIN_PAGE_SIZE, take:ADMIN_PAGE_SIZE+1 }),
     select:planSelect,
   });
   return rows.map(p=>({...p,price:p.price.toString()}));
 }
-export function adminPlans(token: string | undefined, page: number) {
-  return adminTask(token, async tx=>paginate(await plans(tx,page,false)));
+export function adminPlans(token: string | undefined, page: number, availability = "") {
+  return adminTask(token, async tx=>paginate(await plans(tx,page,availability==="available",false,availability==="archived")));
 }
 export function subscriptionChoices(token: string | undefined) {
-  return adminTask(token, tx=>plans(tx,1,true));
+  return adminTask(token, tx=>plans(tx,1,true,true));
 }
 
 export function adminHistory(token: string | undefined, customerId: string, page: number) {
