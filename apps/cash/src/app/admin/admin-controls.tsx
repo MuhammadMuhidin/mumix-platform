@@ -1,0 +1,43 @@
+"use client";
+
+import { useId, useRef, useState, type ReactNode } from "react";
+import { ActionForm } from "../forms";
+import { formatMoney } from "@/modules/finance/input";
+
+export function AdminModal({label,title,children,secondary=false}:{
+  label:string;title:string;children:ReactNode;secondary?:boolean;
+}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const trigger=useRef<HTMLButtonElement>(null);
+  const id=useId();
+  const [open,setOpen]=useState(false);
+  return <>
+    <button ref={trigger} type="button" className={secondary?"secondary":undefined} onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{label}</button>
+    <dialog ref={dialog} className="cash-admin-modal" aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}}>
+      <div className="cash-admin-toolbar"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={()=>dialog.current?.close()}>Tutup</button></div>
+      {open&&children}
+    </dialog>
+  </>;
+}
+
+type Choice={id:string;name:string;days:number;price:string};
+export function SubscriptionAction({customerId,email,entitlement,endsAt,choices}:{
+  customerId:string;email:string;entitlement:string;endsAt:string|null;choices:Choice[];
+}) {
+  const [choice,setChoice]=useState(choices[0]?.id??"");
+  const selected=choices.find(p=>p.id===choice)??choices[0];
+  const activation=["PENDING","REVOKED"].includes(entitlement);
+  const label=activation?"Aktifkan":"Perpanjang";
+  if(!selected||(!activation&&!endsAt))return null;
+  const base=Math.max(Date.now(),activation?0:Date.parse(endsAt!));
+  const estimate=new Date(base+selected.days*86400000);
+  const date=new Intl.DateTimeFormat("id-ID",{dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(estimate);
+  const confirmation=[email,selected.name+" · "+formatMoney(selected.price)+" · "+selected.days+" hari","Estimasi berakhir: "+date+" WIB","Terapkan masa aktif sesuai paket terpilih?"].join("\n");
+  return <div className="cash-admin-subscription-form">
+    <label>Paket langganan<select value={selected.id} onChange={e=>setChoice(e.target.value)}>{choices.map(p=><option value={p.id} key={p.id}>{p.name} · {formatMoney(p.price)} · {p.days} hari</option>)}</select></label>
+    <p className="cash-admin-preview">Estimasi berakhir: <strong>{date} WIB</strong></p>
+    <ActionForm key={selected.id+":"+endsAt+":"+entitlement} path="/api/admin/subscriptions" label={label}
+      fixed={{customerId,planId:selected.id,action:activation?"ACTIVATE":"RENEW",...(!activation&&endsAt?{expectedEnd:endsAt}:{})}}
+      confirmText={confirmation} successMessage={activation?"Langganan berhasil diaktifkan.":"Langganan berhasil diperpanjang."}/>
+  </div>;
+}
