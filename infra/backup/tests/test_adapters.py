@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from adapters import layout, inspect_services
+from adapters import layout, inspect_services, VOLUMES
 
 
 def service(product, name, running=True):
@@ -11,7 +11,7 @@ def service(product, name, running=True):
             "Config": {"Labels": {"com.docker.compose.project": product, "com.docker.compose.service": name}},
             "State": {"Running": running, "Health": {"Status": "healthy"}},
             "Mounts": [{"Destination": "/var/lib/postgresql/data" if name == "postgres" else "/data",
-                        "Type": "volume", "Name": product + "_" + name}]}
+                        "Type": "volume", "Name": VOLUMES[product].get(name, product + "_" + name)}]}
 
 
 class AdapterTest(unittest.TestCase):

@@ -19,6 +19,12 @@ PG_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 BUCKET = re.compile(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
 CONTAINER_ID = re.compile(r"[0-9a-f]{64}")
 REVISION = re.compile(r"[0-9a-f]{40}")
+VOLUMES = {
+    "cash": {"postgres": "cash_postgres", "minio": "cash_objects"},
+    "order": {"postgres": "order_postgres", "minio": "order_objects"},
+    "booking": {"postgres": "booking_database", "minio": "booking_objects"},
+    "wedding": {"postgres": "wedding_postgres-data", "minio": "wedding_minio-data"},
+}
 SERVICES = {
     "cash": {"postgres", "minio", "scanner"},
     "order": {"postgres", "minio"},
@@ -69,7 +75,7 @@ def inspect_services(product, rows):
         mounts = [m for m in active[service]["Mounts"] if m["Destination"] in ("/var/lib/postgresql/data", "/data")]
         if len(mounts) != 1 or mounts[0]["Type"] != "volume":
             raise ValueError("Missing canonical data volume")
-        if not mounts[0]["Name"].startswith(product + "_"):
+        if mounts[0]["Name"] != VOLUMES[product][service]:
             raise ValueError("Volume belongs to another product")
     return active
 

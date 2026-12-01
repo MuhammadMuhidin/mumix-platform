@@ -20,9 +20,11 @@ IMAGE = re.compile(r"sha256:[0-9a-f]{64}")
 CID = re.compile(r"[0-9a-f]{64}")
 
 
-def budget():
-    cpus = max(0.25, (len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1) * .25)
-    ram = int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") * .10)
+def budget(concurrent=1):
+    if type(concurrent) is not int or concurrent < 1:
+        raise ValueError("Invalid restore concurrency")
+    cpus = (len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1) * .25 / concurrent
+    ram = int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") * .10 / concurrent)
     # Refuse unsupported low-memory restore instead of silently exceeding policy.
     if ram < 256 * 1024 * 1024:
         raise ValueError("Insufficient memory for isolated restore")
@@ -30,10 +32,10 @@ def budget():
 
 
 @contextlib.contextmanager
-def isolated(docker, product, service, image, env, command=()):
+def isolated(docker, product, service, image, env, command=(), concurrent=1):
     if not IMAGE.fullmatch(image):
         raise ValueError("Restore requires exact local image ID")
-    cpu, memory = budget()
+    cpu, memory = budget(concurrent)
     token = secrets.token_hex(16)
     label = "io.mumix.restore-job"
     with tempfile.TemporaryDirectory(prefix="mumix-restore-env-") as tmp:
@@ -129,7 +131,7 @@ def restore_standard(product, archive, key, workspace, docker, invariant_check):
         password = secrets.token_hex(32)
         images = meta["images"]
         pg_env = {"POSTGRES_USER": bootstrap, "POSTGRES_PASSWORD": password, "POSTGRES_DB": "postgres"}
-        with isolated(docker, product, "pg", images["postgres"], pg_env) as pg:
+        with isolated(docker, product, "pg", images["postgres"], pg_env, concurrent=2) as pg:
             def pg_exec(*args, **kwargs):
                 return docker("exec", "-i", pg, "sh", "-ec",
                               'export PGPASSWORD="$POSTGRES_PASSWORD"; exec "$@"',
@@ -155,10 +157,10 @@ def restore_standard(product, archive, key, workspace, docker, invariant_check):
                                stdout=subprocess.PIPE).stdout.strip()
             verify_history(product, meta["schema"], query)
             # PostgreSQL is still isolated. MinIO has independent disposable credentials.
-            # Both containers may coexist; reduce concurrent budget in follow-up hardening.
+            # Both containers coexist; each reserves half of the aggregate job budget.
             storage_env = {"MINIO_ROOT_USER": "restore-" + secrets.token_hex(8),
                            "MINIO_ROOT_PASSWORD": secrets.token_hex(32)}
-            with isolated(docker, product, "minio", images["minio"], storage_env, ("server", "/data")) as storage:
+            with isolated(docker, product, "minio", images["minio"], storage_env, ("server", "/data"), concurrent=2) as storage:
                 def object_dc(*args, **kwargs):
                     if args[:3] != ("exec", "-T", "minio"):
                         raise ValueError("Unexpected restore object command")
