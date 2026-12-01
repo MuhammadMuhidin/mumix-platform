@@ -135,10 +135,11 @@ test("admin modal stays within viewport with a persistent close action",async({p
    const r=el.getBoundingClientRect();
    return Math.max(0,-r.left,-r.top,r.right-window.innerWidth,r.bottom-window.innerHeight);
   })).toBeLessThanOrEqual(1);
-  if(size.width<=704){
-   await expect.poll(()=>dialog.evaluate(el=>Math.abs(el.getBoundingClientRect().width-document.documentElement.clientWidth))).toBeLessThanOrEqual(1);
-   await expect.poll(()=>dialog.evaluate(el=>Math.abs(el.getBoundingClientRect().bottom-window.innerHeight))).toBeLessThanOrEqual(1);
-  }
+  await expect.poll(()=>dialog.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return Math.max(Math.abs(r.left+r.width/2-window.innerWidth/2),Math.abs(r.top+r.height/2-window.innerHeight/2));
+  })).toBeLessThanOrEqual(2);
+  if(size.width<=704)await expect.poll(()=>dialog.evaluate(el=>window.innerWidth-el.getBoundingClientRect().width)).toBeGreaterThanOrEqual(20);
   await expect.poll(()=>body.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
   await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.body).overflowY)).toBe("hidden");
   await body.evaluate(el=>{el.scrollTop=el.scrollHeight;});
@@ -639,6 +640,16 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await account.getByLabel("Reset kata sandi sementara (24 jam)").check();
  await account.getByLabel("Saya mengonfirmasi perubahan akses akun.").check();
  await account.getByRole("button",{name:"Simpan akun"}).click();
+ const resetCredential=account.getByRole("region",{name:"Kata sandi sementara"});
+ await expect(resetCredential).toBeVisible();
+ await expect(page.locator("dialog[open]")).toHaveCount(1);
+ await resetCredential.getByRole("button",{name:"Tampilkan",exact:true}).click();
+ await expect(resetCredential.getByText(/^[0-9a-f]{64}$/)).toBeVisible();
+ await expect(page.locator("dialog[open]")).toHaveCount(1);
+ await resetCredential.getByRole("button",{name:"Sembunyikan",exact:true}).click();
+ await expect(resetCredential.getByText(/^[0-9a-f]{64}$/)).toHaveCount(0);
+ await resetCredential.getByRole("button",{name:"Tutup",exact:true}).click();
+ await expect(resetCredential).toHaveCount(0);
  await expect.poll(async()=>{
   await otherPage.goto("/dashboard");
   return new URL(otherPage.url()).pathname;

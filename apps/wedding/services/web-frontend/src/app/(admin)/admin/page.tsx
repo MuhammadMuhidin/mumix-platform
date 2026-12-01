@@ -140,7 +140,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                         action={changeAccount.bind(null, active ? 'deactivate' : 'activate')}>
                         <VersionFields id={id} version={version} />
                       </ActionForm>
-                      {active && <details><summary>Reset Kata Sandi</summary>
+                      {active && <details className="mumix-customer-reset"><summary>Reset Kata Sandi</summary>
                         <ActionForm action={resetPassword} label="Simpan Kata Sandi"
                           confirmation="Ganti kata sandi dan akhiri sesi pelanggan saat ini?">
                           <VersionFields id={id} version={version} />

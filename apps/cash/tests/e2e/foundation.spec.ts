@@ -216,15 +216,24 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await findAdminRecord(page, email, "Berikutnya");
   await section.getByRole("button", { name: "Lihat detail pelanggan" }).click();
   const details = page.getByRole("dialog", { name: email });
+  const viewportBeforeReset=page.viewportSize();
+  await page.setViewportSize({width:390,height:844});
   await details.getByRole("button", { name: "Reset kata sandi" }).click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Konfirmasi", exact: true })
-    .click();
-  await expect(
-    details.getByRole("region",{name:"Kata sandi sementara"}),
-  ).toBeVisible();
-  await details.getByRole("region",{name:"Kata sandi sementara"}).getByRole("button",{name:"Tutup",exact:true}).click();
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await details.getByRole("button",{name:"Batal",exact:true}).click();
+  await expect(details.getByRole("button",{name:"Reset kata sandi"})).toBeEnabled();
+  await details.getByRole("button",{name:"Reset kata sandi"}).click();
+  await details.getByRole("button",{name:"Konfirmasi",exact:true}).click();
+  const resetCredential=details.getByRole("region",{name:"Kata sandi sementara"});
+  await expect(resetCredential).toBeVisible();
+  await resetCredential.getByRole("button",{name:"Tampilkan",exact:true}).click();
+  await expect(resetCredential.getByText(/^[0-9a-f]{64}$/)).toBeVisible();
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await resetCredential.getByRole("button",{name:"Sembunyikan",exact:true}).click();
+  await expect(resetCredential.getByText(/^[0-9a-f]{64}$/)).toHaveCount(0);
+  await resetCredential.getByRole("button",{name:"Tutup",exact:true}).click();
+  await expect(resetCredential).toHaveCount(0);
+  if(viewportBeforeReset)await page.setViewportSize(viewportBeforeReset);
   expect((await cp.request.get("/api/customer/portal")).status()).toBe(401);
   await cp.goto("/");
   await expect(cp.getByRole("link", { name: "Masuk", exact: true })).toBeVisible();

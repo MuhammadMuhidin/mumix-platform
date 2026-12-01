@@ -1845,3 +1845,17 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
 .mumix-history-export .button { display:inline-flex;align-items:center;gap:.5rem; }
 .mumix-history-export p { overflow-wrap:anywhere; }
 @media(max-width:44rem) { .mumix-history-export .button,.mumix-history-export button { width:100%;justify-content:center; } }
+
+/* Customer actions use the full card width on phones, not a narrow table cell. */
+.mumix-customer-table td:last-child{min-width:0}
+.mumix-customer-table :is(details,form,fieldset){min-width:0}
+@media(max-width:44rem){
+ .mumix-customer-table,.mumix-customer-table tbody{display:block;width:100%}
+ .mumix-customer-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .mumix-customer-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px}
+ .mumix-customer-table tbody th:first-child,.mumix-customer-table tbody td{display:block;width:auto;min-width:0;padding:0;overflow-wrap:anywhere}
+ .mumix-customer-table tbody td:last-child{grid-column:1/-1}
+ .mumix-customer-table tbody td:last-child>details{margin:0}
+ .mumix-customer-table tbody td:last-child :is(form,fieldset){width:100%;max-width:none;box-sizing:border-box}
+ .mumix-customer-table .mumix-dialog{position:fixed;inset:0;margin:auto;width:min(26rem,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto}
+}

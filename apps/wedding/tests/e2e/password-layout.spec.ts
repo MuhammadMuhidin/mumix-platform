@@ -34,3 +34,29 @@ for(const route of ['/admin/login','/dashboard/login']) for(const width of [360,
   await page.reload();
   await expect(field).toHaveAttribute('type','password');
 });
+
+test('customer reset action uses the full mobile card and remains readable',async({page})=>{
+ const email=process.env.E2E_ADMIN_EMAIL,password=process.env.E2E_ADMIN_PASSWORD;
+ test.skip(!email||!password,'Disposable admin fixture required');
+ await page.setViewportSize({width:360,height:800});
+ await page.goto('/admin/login');await page.getByLabel('Email',{exact:true}).fill(email!);await page.getByLabel('Kata sandi',{exact:true}).fill(password!);await page.getByRole('button',{name:'Masuk',exact:true}).click();await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
+ await page.goto('/admin?panel=pelanggan');
+ const customerEmail='reset-layout-'+Date.now()+'@example.invalid';
+ await page.getByLabel('Email pelanggan').fill(customerEmail);
+ await page.getByRole('button',{name:'Buat Pelanggan',exact:true}).click();
+ const issued=page.getByRole('region',{name:'Kata sandi sementara'});
+ await expect(issued).toBeVisible();await issued.getByRole('button',{name:'Tutup',exact:true}).click();
+ const row=page.locator('.mumix-customer-table tr').filter({hasText:customerEmail});
+ await expect(row).toBeVisible();
+ await row.getByLabel('Aksi untuk '+customerEmail).click();
+ await row.getByText('Reset Kata Sandi',{exact:true}).click();
+ const detail=row.locator('.mumix-customer-reset');
+ await expect(detail.getByRole('button',{name:'Simpan Kata Sandi'})).toBeVisible();
+ expect(await detail.evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(200);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+ await detail.getByRole('button',{name:'Simpan Kata Sandi'}).click();
+ const confirm=page.getByRole('dialog',{name:'Konfirmasi tindakan'});
+ await expect(confirm).toBeVisible();
+ await confirm.getByRole('button',{name:'Batal'}).click();
+ await expect(confirm).not.toBeVisible();
+});

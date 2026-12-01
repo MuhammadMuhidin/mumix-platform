@@ -247,3 +247,32 @@ test('account password change has save and cancel without logging out',async({pa
  await page.goto('/login');
  await expect(page).toHaveURL(/\/dashboard$/);
 });
+
+test('admin reset confirmation is centered, cancellable and reveals credentials inline',async({page})=>{
+ const password=process.env.BOOKING_TEST_ADMIN_PASSWORD;
+ test.skip(!password,'Disposable bootstrap fixture required');
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/login');await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByLabel('Kata sandi').fill(password);await page.getByRole('button',{name:'Masuk'}).click();await expect(page).toHaveURL(/\/dashboard$/);
+ const suffix=crypto.randomUUID().slice(0,8);
+ const res=await page.request.post('/api/admin',{headers:{Origin:process.env.BOOKING_TEST_ORIGIN},data:{action:'create_owner',name:'Reset '+suffix,username:'reset-'+suffix}});
+ expect(res.ok()).toBe(true);const tenant=await res.json();
+ await page.goto('/dashboard?bagian=akun');
+ const reset=page.locator('form').filter({has:page.getByRole('heading',{name:'Reset kata sandi pemilik',exact:true})});
+ await reset.getByLabel('Pelanggan').selectOption(tenant.id);
+ const dialog=page.getByRole('dialog',{name:'Konfirmasi reset kata sandi'});
+ await reset.getByRole('button',{name:'Reset dan cabut sesi'}).click();
+ await expect(dialog).toBeVisible();
+ await expect.poll(()=>dialog.evaluate(el=>{const r=el.getBoundingClientRect();return Math.max(Math.abs(r.left+r.width/2-innerWidth/2),Math.abs(r.top+r.height/2-innerHeight/2));})).toBeLessThanOrEqual(2);
+ await dialog.getByRole('button',{name:'Batal',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await reset.getByRole('button',{name:'Reset dan cabut sesi'}).click();
+ await dialog.getByRole('button',{name:'Reset kata sandi',exact:true}).click();
+ const region=page.getByRole('region',{name:'Kata sandi sementara'});
+ await expect(region).toBeVisible();
+ await expect(dialog).toHaveCount(0);
+ await region.getByRole('button',{name:'Tampilkan',exact:true}).click();
+ await expect(region.getByText(/^[0-9a-f]{64}$/)).toBeVisible();
+ await expect(page.locator('dialog[open]')).toHaveCount(0);
+ await region.getByRole('button',{name:'Tutup',exact:true}).click();
+ await expect(region).toHaveCount(0);
+});
