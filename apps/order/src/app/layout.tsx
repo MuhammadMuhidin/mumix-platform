@@ -1,3 +1,4 @@
+import "./skeleton.css";
 import type {Metadata} from "next";
 import SiteHeader from "./components/site-header";
 import {identity} from "@/modules/auth/guards";

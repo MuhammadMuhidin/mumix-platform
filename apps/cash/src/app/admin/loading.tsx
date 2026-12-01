@@ -1,1 +1,2 @@
-export { default } from "../skeleton";
+import PageSkeleton from "../components/page-skeleton";
+export default function Loading(){return <PageSkeleton variant="dashboard"/>;}

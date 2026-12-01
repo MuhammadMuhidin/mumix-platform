@@ -1,3 +1,5 @@
+import {Suspense} from "react";
+import PageSkeleton from "../components/page-skeleton";
 import {randomUUID} from "node:crypto";
 import Link from "next/link";
 import Pagination from "@/app/components/pagination";
@@ -18,7 +20,7 @@ export default async function Admin({searchParams}:{searchParams:Promise<Params>
  const panel=["pelanggan","aktivasi","paket","riwayat"].includes(params.bagian??"")?params.bagian:"ringkasan";
  const heading=panel==="pelanggan"?"Pelanggan":panel==="aktivasi"?"Aktivasi outlet":panel==="paket"?"Paket langganan":panel==="riwayat"?"Riwayat langganan":"Ringkasan";
  const token=await sessionToken();
- return <div className="order-admin stack"><div className="page-heading"><p className="eyebrow">Admin MUMIX</p><h1>{heading}</h1></div>{params.error?<Toast key={params.notice??"error"} error message={params.error==="duplicate"?"Data sudah digunakan. Gunakan nilai yang berbeda.":params.error==="validation"?"Isian tidak valid. Periksa kembali data yang dimasukkan.":params.error==="missing"?"Data tidak ditemukan atau sudah berubah.": "Perubahan tidak tersimpan. Periksa isian, status akun dan paket aktif."}/>:params.success?<Toast key={params.notice??"success"} message="Perubahan tersimpan."/>:null}<div key={panel+":"+(params.notice??"")} className="stack">{panel==="pelanggan"?<Customers token={token} params={params}/>:panel==="aktivasi"?<Activate token={token}/>:panel==="paket"?<Plans token={token}/>:panel==="riwayat"?<History token={token} params={params}/>:<Summary token={token}/>}</div></div>;
+ return <div className="order-admin stack"><div className="page-heading"><p className="eyebrow">Admin MUMIX</p><h1>{heading}</h1></div>{params.error?<Toast key={params.notice??"error"} error message={params.error==="duplicate"?"Data sudah digunakan. Gunakan nilai yang berbeda.":params.error==="validation"?"Isian tidak valid. Periksa kembali data yang dimasukkan.":params.error==="missing"?"Data tidak ditemukan atau sudah berubah.": "Perubahan tidak tersimpan. Periksa isian, status akun dan paket aktif."}/>:params.success?<Toast key={params.notice??"success"} message="Perubahan tersimpan."/>:null}<Suspense key={JSON.stringify(params)} fallback={<PageSkeleton variant={panel==="ringkasan"||panel==="paket"?"dashboard":panel==="aktivasi"?"form":"list"} compact/>}><div key={panel+":"+(params.notice??"")} className="stack">{panel==="pelanggan"?<Customers token={token} params={params}/>:panel==="aktivasi"?<Activate token={token}/>:panel==="paket"?<Plans token={token}/>:panel==="riwayat"?<History token={token} params={params}/>:<Summary token={token}/>}</div></Suspense></div>;
 }
 async function Summary({token}:{token:string|undefined}){
  const s=await adminSummary(token);

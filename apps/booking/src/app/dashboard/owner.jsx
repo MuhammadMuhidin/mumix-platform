@@ -1,4 +1,5 @@
 'use client';
+import PageSkeleton from '../components/page-skeleton';
 import {useEffect,useState} from 'react';
 import Assets from './assets';
 import Sessions from './sessions';
@@ -10,7 +11,7 @@ export default function Owner({panel}){
  useEffect(()=>{fetch('/api/catalog',{cache:'no-store'}).then(async r=>{const j=await r.json();if(!r.ok)throw Error(j.error);setData(j);}).catch(e=>setMessage(e.message));},[]);
  async function send(command){setBusy(true);setMessage('');try{const r=await fetch('/api/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});const j=await r.json();if(!r.ok)throw Error(j.error);await refresh();setMessage('Tersimpan');}catch(e){setMessage(e.message);}finally{setBusy(false);}}
  function submit(e,action,make){e.preventDefault();try{const fields=Object.fromEntries(new FormData(e.currentTarget));send({action,...make(fields)});}catch{setMessage('Format data tidak valid');}}
- if(!data)return <p role="status">{message||'Memuat konfigurasi…'}</p>;
+ if(!data)return message?<p role="alert">{message}</p>:<PageSkeleton variant={panel==='usaha'?'form':'list'} compact/>;
  const t=data.tenant;
  return <><p role="status">{message}</p>
  {panel==='usaha'&&<><form key={JSON.stringify(t.config)+t.slug} onSubmit={e=>submit(e,'profile',f=>({data:{...JSON.parse(f.config),slug:f.slug,name:f.name,timezone:f.timezone}}))}><h2>Profil dan jadwal usaha</h2><label>Slug<input name="slug" defaultValue={t.slug||''} readOnly={!!t.published_at} required/></label><label>Nama<input name="name" defaultValue={t.name} required/></label><label>Zona waktu<select name="timezone" defaultValue={t.timezone}>{['Asia/Jakarta','Asia/Pontianak','Asia/Makassar','Asia/Jayapura'].map(z=><option key={z}>{z}</option>)}</select></label><p>Konfigurasi jadwal menggunakan hari 0=Minggu hingga 6=Sabtu; waktu dalam menit sejak tengah malam. Jam lintas hari memakai end lebih dari 1440.</p><textarea name="config" rows={18} defaultValue={JSON.stringify(Object.keys(t.config).length?t.config:Object.fromEntries(Object.entries(profileExample).filter(([k])=>!['slug','name','timezone'].includes(k))),null,2)} required/><button disabled={busy}>Simpan profil</button></form>

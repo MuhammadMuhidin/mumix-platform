@@ -44,3 +44,20 @@ for filename, targets in {"dashboard-shell.jsx": ["apps/wedding/services/web-fro
             path.parent.mkdir(parents=True,exist_ok=True)
             path.write_bytes(source)
 print("MUMIX shared dashboard: Wedding, Cash, Order, Booking")
+
+for filename,relative in [("skeleton.css","skeleton.css"),("page-skeleton.jsx","components/page-skeleton.jsx")]:
+    source=(ROOT/"design-system"/filename).read_bytes()
+    for product in ("cash","order","booking"):
+        path=ROOT/"apps"/product/"src"/"app"/relative
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Skeleton UI drift: "+str(path.relative_to(ROOT)))
+        else: path.write_bytes(source)
+print("MUMIX skeleton UI: Cash, Order, Booking")
+
+# Catch newly added App Router pages without a local loading boundary.
+for product in ("cash","order","booking"):
+    app=ROOT/"apps"/product/"src"/"app"
+    for page in sorted(p for p in app.rglob("page.*") if p.suffix in (".tsx",".jsx",".ts",".js")):
+        if not any((page.parent/("loading"+ext)).is_file() for ext in (".tsx",".jsx",".ts",".js")):
+            raise SystemExit("Missing page loading boundary: "+str(page.relative_to(ROOT)))
+print("MUMIX route loading coverage: Cash, Order, Booking")

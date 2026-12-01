@@ -1,4 +1,5 @@
 'use client';
+import PageSkeleton from '../components/page-skeleton';
 import {useEffect,useState} from 'react';
 const offsets={'Asia/Jakarta':'+07:00','Asia/Pontianak':'+07:00','Asia/Makassar':'+08:00','Asia/Jayapura':'+09:00'};
 export default function Reports({owner}){const [cat,setCat]=useState(null),[doc,setDoc]=useState(null),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
@@ -9,7 +10,7 @@ export default function Reports({owner}){const [cat,setCat]=useState(null),[doc,
  if(!r.ok)throw Error((await r.json()).error);if(!format){setDoc(await r.json());return;}
  const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download='mumix-booking.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
  }catch(e){setMsg(e.message);}finally{setBusy(false);}}
- if(!cat)return <p role="status">{msg||'Memuat laporan…'}</p>;
+ if(!cat)return msg?<p role="alert">{msg}</p>:<PageSkeleton variant="report" compact/>;
  const resources=[...new Map(cat.services.flatMap(s=>s.groups).map(g=>[g.id,g])).values()];
  return <section><h2>Laporan dan riwayat pelanggan</h2><form onSubmit={run}><div className="filters"><label>Jenis<select name="kind"><option value="operations">Operasional</option><option value="customers">Pelanggan</option>{owner&&<option value="finance">Keuangan</option>}</select></label><label>Mulai<input name="from" type="date" required/></label><label>Sampai (inklusif)<input name="to" type="date" required/></label><label>Layanan<select name="serviceId"><option value="">Semua</option>{cat.services.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>Sumber daya<select name="resourceId"><option value="">Semua</option>{resources.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label><label>Status<select name="status"><option value="">Semua</option>{['held','proof_pending','approval_pending','correction','confirmed','checked_in','completed','cancelled','rejected','expired','no_show'].map(s=><option key={s}>{s}</option>)}</select></label></div><button disabled={busy}>Tampilkan</button> <button value="xlsx" disabled={busy}>Excel</button> <button value="pdf" disabled={busy}>PDF</button><p role="status">{msg}</p></form>{doc&&<><h3>{doc.title}</h3><p>{doc.from} – {doc.to} · {doc.timezone}</p>{doc.summary.map(([k,v])=><p key={k}>{k}: <strong>{v}</strong></p>)}<div className="table"><table><thead><tr>{doc.columns.map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{doc.rows.slice(0,100).map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></div><p>{doc.rows.length} baris (pratinjau maksimal 100; ekspor memakai filter yang sama).</p></>}</section>;
 }

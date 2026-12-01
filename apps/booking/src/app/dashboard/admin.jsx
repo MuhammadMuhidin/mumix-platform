@@ -1,4 +1,5 @@
 'use client';
+import PageSkeleton from '../components/page-skeleton';
 import {useEffect,useRef,useState} from 'react';
 import {savingsTenths} from '../../domain/plan-pricing.mjs';
 const rupiah=value=>'Rp'+BigInt(value).toLocaleString('id-ID');
@@ -9,14 +10,16 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
  async function refresh(){const r=await fetch('/api/admin',{cache:'no-store'});if(!r.ok)throw Error('Gagal memuat data');setData(await r.json());}
  useEffect(()=>{fetch('/api/admin',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Gagal memuat data');return r.json();}).then(setData).catch(e=>{setLoadFailed(true);setMessage(e.message);}).finally(()=>setLoading(false));},[]);
  async function submit(e,action){e.preventDefault();const form=e.currentTarget;const x=Object.fromEntries(new FormData(form));if('price'in x)x.price=Number(x.price);if('durationDays'in x)x.durationDays=Number(x.durationDays);if(action==='create_package'||action==='update_package'){x.regularPrice=x.regularPrice.trim()===''?null:Number(x.regularPrice);x.featured=form.elements.featured.checked;}if(action==='update_package'){x.id=edit.id;x.active=form.elements.active.checked;}setBusy(true);setMessage('');try{const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...x})});const j=await r.json();if(!r.ok)throw Error(j.error);form.reset();setEdit(null);await refresh();setMessage('Tersimpan');}catch(e){setMessage(e.message);}finally{setBusy(false);}}
+ if(loading)return <PageSkeleton variant={panel==='paket'?'dashboard':'list'} compact/>;
+ if(loadFailed)return <p role="alert">{message||'Data belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.'}</p>;
  const tenantOptions=data.tenants.map(t=><option key={t.id} value={t.id}>{t.name} — {t.username}</option>);
  return <><p role="status" className="booking-admin-message">{message}</p>{panel==='pelanggan'&&<><section><h2>Pelanggan</h2><div className="table"><table><thead><tr><th>Usaha</th><th>Slug</th><th>Langganan</th><th>Penangguhan</th></tr></thead><tbody>{data.tenants.map(t=><tr key={t.id}><td>{t.name} ({t.username})</td><td>{t.slug||'Belum ditentukan'}</td><td>{t.expires_at?new Date(t.expires_at).toLocaleString('id-ID'):'Belum aktif'}</td><td>{t.suspension}</td></tr>)}</tbody></table></div></section>
  <form onSubmit={e=>submit(e,'create_owner')}><h2>Tambah pelanggan</h2><label>Nama usaha<input name="name" required maxLength={150}/></label><label>Nama pengguna<input name="username" required autoComplete="off"/></label><label>Kata sandi awal<input name="password" type="password" minLength={12} maxLength={256} required autoComplete="new-password"/></label><button disabled={busy}>Buat akun</button></form>
  </>}
 {panel==='paket'&&<div className="booking-admin-plans">
  <section className="booking-admin-plan-list" aria-labelledby="booking-plan-list-title">
-  <div className="booking-plan-list-heading"><div><h2 id="booking-plan-list-title">Daftar paket</h2><p>Kelola harga, durasi, dan ketersediaan paket.</p></div>{!loading&&!loadFailed&&<span className="booking-plan-count">{data.packages.length} paket</span>}</div>
-  {loading?<p className="booking-plan-empty">Memuat paket…</p>:loadFailed?<p className="booking-plan-empty">Daftar paket belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.</p>:!data.packages.length?<p className="booking-plan-empty">Belum ada paket. Tambahkan paket pertama di bawah.</p>:<div className="booking-admin-plan-grid">{data.packages.map(p=>{
+  <div className="booking-plan-list-heading"><div><h2 id="booking-plan-list-title">Daftar paket</h2><p>Kelola harga, durasi, dan ketersediaan paket.</p></div>{<span className="booking-plan-count">{data.packages.length} paket</span>}</div>
+  {!data.packages.length?<p className="booking-plan-empty">Belum ada paket. Tambahkan paket pertama di bawah.</p>:<div className="booking-admin-plan-grid">{data.packages.map(p=>{
    const saving=savingsTenths(p.price,p.regular_price);
    return <article key={p.id} className="booking-admin-plan-card" data-featured={Boolean(p.featured&&p.active)}>
     <div className="booking-plan-card-heading"><h3>{p.name}</h3><span className="booking-plan-status" data-active={Boolean(p.active)}>{p.active?'Aktif':'Nonaktif'}</span></div>

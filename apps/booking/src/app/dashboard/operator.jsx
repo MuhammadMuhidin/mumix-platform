@@ -1,4 +1,5 @@
 'use client';
+import PageSkeleton from '../components/page-skeleton';
 import {useEffect,useState,useCallback} from 'react';
 import BookingForm from '../components/booking-form';
 import QR from '../components/qr';
@@ -8,11 +9,11 @@ const labels={held:'Menunggu pembayaran',proof_pending:'Verifikasi',approval_pen
 const money=n=>Number(n).toLocaleString('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
 const offset={'Asia/Jakarta':'+07:00','Asia/Pontianak':'+07:00','Asia/Makassar':'+08:00','Asia/Jayapura':'+09:00'};
 export default function Operator(){
- const [catalog,setCatalog]=useState(null),[items,setItems]=useState([]),[more,setMore]=useState(false),[detail,setDetail]=useState(null),[view,setView]=useState('list'),[day,setDay]=useState(''),[span,setSpan]=useState(1),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[serviceId,setServiceId]=useState(''),[resourceId,setResourceId]=useState(''),[page,setPage]=useState(0),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
+ const [catalog,setCatalog]=useState(null),[listReady,setListReady]=useState(false),[items,setItems]=useState([]),[more,setMore]=useState(false),[detail,setDetail]=useState(null),[view,setView]=useState('list'),[day,setDay]=useState(''),[span,setSpan]=useState(1),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[serviceId,setServiceId]=useState(''),[resourceId,setResourceId]=useState(''),[page,setPage]=useState(0),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
  const request=useCallback(async(action,data,path='/api/operator')=>{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(path==='/api/operator'?{action,data}:data)}),j=await r.json();if(!r.ok)throw Error(j.error);return j;},[]);
  useEffect(()=>{let live=true;fetch('/api/operator',{cache:'no-store'}).then(async r=>{const j=await r.json();if(!r.ok)throw Error(j.error);if(live){setCatalog(j);setDay(new Intl.DateTimeFormat('en-CA',{timeZone:j.tenant.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));}}).catch(e=>setMsg(e.message));return()=>{live=false;};},[]);
  const timezone=catalog?.tenant.timezone;
- const refresh=useCallback(async()=>{if(!day||!timezone)return;const from=new Date(day+'T00:00:00'+offset[timezone]),to=new Date(+from+span*86400000);const data=await request('list',{from:from.toISOString(),to:to.toISOString(),search,status,serviceId:serviceId||null,resourceId:resourceId||null,page});setItems(data.items);setMore(data.more);},[day,timezone,span,search,status,serviceId,resourceId,page,request]);
+ const refresh=useCallback(async()=>{if(!day||!timezone)return;const from=new Date(day+'T00:00:00'+offset[timezone]),to=new Date(+from+span*86400000);const data=await request('list',{from:from.toISOString(),to:to.toISOString(),search,status,serviceId:serviceId||null,resourceId:resourceId||null,page});setItems(data.items);setMore(data.more);setListReady(true);},[day,timezone,span,search,status,serviceId,resourceId,page,request]);
  useEffect(()=>{const load=()=>refresh().catch(e=>setMsg(e.message));load();const t=setInterval(load,5000);return()=>clearInterval(t);},[refresh]);
  const detailId=detail?.id;
  const open=useCallback(async id=>{const d=await request('detail',{id});setDetail(d);},[request]);
@@ -21,7 +22,7 @@ export default function Operator(){
  function pay(e,action,extra={}){e.preventDefault();const fd=Object.fromEntries(new FormData(e.currentTarget));act('',{...fd,...extra,action,bookingId:detail.id,...('amount'in fd?{amount:Number(fd.amount)}:{})},'/api/payments');}
  async function late(e){e.preventDefault();setBusy(true);setMsg('');try{const fd=new FormData(e.currentTarget),file=fd.get('evidence'),r=await fetch('/api/payments/evidence/'+detail.id,{method:'POST',headers:{'Content-Type':file.type},body:file}),j=await r.json();if(!r.ok)throw Error(j.error);await request('',{action:'late_receipt',bookingId:detail.id,evidenceId:j.id,amount:Number(fd.get('amount')),method:fd.get('method'),reference:fd.get('reference')},'/api/payments');await open(detail.id);await refresh();setMsg('Dana terlambat tercatat sebagai kewajiban refund');}catch(e){setMsg(e.message);}finally{setBusy(false);}}
  async function refund(e,ob){e.preventDefault();setBusy(true);setMsg('');try{const fd=new FormData(e.currentTarget),file=fd.get('evidence');const r=await fetch('/api/payments/evidence/'+detail.id,{method:'POST',headers:{'Content-Type':file.type},body:file}),j=await r.json();if(!r.ok)throw Error(j.error);await request('',{action:'refund',bookingId:detail.id,obligationId:ob.id,evidenceId:j.id,method:fd.get('method'),reference:fd.get('reference')},'/api/payments');await open(detail.id);await refresh();setMsg('Refund tercatat');}catch(e){setMsg(e.message);}finally{setBusy(false);}}
- if(!catalog)return <p role="status">{msg||'Memuat operasional…'}</p>;
+ if(!catalog||!listReady)return msg?<p role="alert">{msg}</p>:<PageSkeleton variant="list" compact/>;
  const fmt=x=>new Date(x).toLocaleString('id-ID',{timeZone:timezone,dateStyle:'medium',timeStyle:'short'});
  const methods=<select name="method"><option value="cash">Tunai</option><option value="bank">Transfer</option><option value="qris">QRIS</option></select>;
  const resources=[...new Map(catalog.services.flatMap(s=>s.groups).map(g=>[g.id,g])).values()];
