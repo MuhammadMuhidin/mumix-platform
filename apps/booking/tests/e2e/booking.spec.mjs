@@ -397,3 +397,18 @@ test('admin reset confirmation is centered, cancellable and reveals credentials 
  await region.getByRole('button',{name:'Tutup',exact:true}).click();
  await expect(region).toHaveCount(0);
 });
+
+test('private reservation status adapts to mobile and desktop and displays relevant actions',async({page})=>{
+ const token='a'.repeat(43),fixture={id:'1869f307-5927-4124-93bb-ad2dbe4dc76c',tenantName:'Usaha contoh',timezone:'Asia/Jakarta',service:'Full Service',customerName:'Pengunjung contoh',status:'approval_pending',start:'2026-12-02T02:00:00Z',end:'2026-12-02T02:30:00Z',holdUntil:'2026-12-01T16:35:00Z',participants:1,total:15000,upfront:0,received:0,refunded:0,allocations:[{name:'Room VIP 1'}],payments:[],proofs:[],changes:[],cancellations:[],reschedule:{enabled:false}};
+ await page.route('**/api/status/'+token,route=>route.fulfill({json:fixture}));
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:844});await page.goto('/status/'+token);
+  await expect(page.getByRole('heading',{name:'Menunggu persetujuan',exact:true})).toBeVisible();
+  await expect(page.getByText('09:00 – 09:30 WIB')).toBeVisible();
+  await expect(page.getByText('Belum ada dokumen yang tersedia.',{exact:false})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Ajukan pembatalan'})).not.toBeVisible();
+  await page.getByText('Ajukan pembatalan',{exact:true}).first().click();
+  await expect(page.getByLabel('Alasan pembatalan')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ }
+});
