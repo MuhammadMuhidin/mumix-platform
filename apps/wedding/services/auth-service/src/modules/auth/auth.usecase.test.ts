@@ -14,9 +14,10 @@ beforeAll(async () => {
 function setup(role: 'ADMIN' | 'CUSTOMER' = 'CUSTOMER') {
   const user = { id: userId, email, role };
   const repo = {
-    findCredentials: vi.fn(async () => ({ ...user, deletedAt: null as Date | null, version: 2, passwordHash })),
+    findCredentials: vi.fn(async () => ({ ...user, deletedAt: null as Date | null, version: 2, passwordHash, mustChangePassword: false, temporaryPasswordExpiresAt: null as Date | null })),
     changeAdminPassword: vi.fn(async (_id: string, _version: number, _previous: string, _next: string) => true),
-    findActiveUser: vi.fn(async () => user as typeof user | null),
+    changeCustomerPassword: vi.fn(async (_id: string, _version: number, _previous: string, _next: string, _required: boolean) => true),
+    findActiveUser: vi.fn(async () => ({...user,mustChangePassword:false}) as (typeof user & {mustChangePassword:boolean}) | null),
   };
   const sessions = {
     create: vi.fn(async () => ({ sessionToken: 'token', expiresIn: 90 })),
@@ -64,6 +65,17 @@ describe('auth use cases', () => {
     expect(repo.changeAdminPassword).not.toHaveBeenCalled();
   });
 
+  it('requires an authenticated restricted session and rejects reusing a temporary password', async () => {
+    const { auth, repo, sessions, user } = setup();
+    repo.findActiveUser.mockResolvedValue({...user,mustChangePassword:true});
+    repo.findCredentials.mockResolvedValue({...(await repo.findCredentials()),mustChangePassword:true,temporaryPasswordExpiresAt:new Date(Date.now()+60000)});
+    await expect(auth.authenticate('token')).rejects.toMatchObject({statusCode:403});
+    await expect(auth.authenticate('token',true)).resolves.toMatchObject({mustChangePassword:true});
+    await expect(auth.changeCustomerPassword('token','',password,'ip')).rejects.toMatchObject({statusCode:400});
+    await auth.changeCustomerPassword('token','','a new valid password','ip');
+    expect(repo.changeCustomerPassword).toHaveBeenCalledWith(userId,2,passwordHash,expect.any(String),true);
+    expect(sessions.create).toHaveBeenCalledWith(userId,3);
+  });
   it('revokes the exact session on logout', async () => {
     const { auth, sessions } = setup();
     await auth.logout('token');

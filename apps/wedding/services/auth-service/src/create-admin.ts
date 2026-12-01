@@ -18,7 +18,7 @@ async function main() {
   });
 
   if (!config.success) {
-    console.error('Set DATABASE_URL, ADMIN_EMAIL, and ADMIN_PASSWORD (12 to 128 characters).');
+    console.error('Set DATABASE_URL, ADMIN_EMAIL, and ADMIN_PASSWORD (15 to 128 characters).');
     process.exitCode = 1;
     return;
   }

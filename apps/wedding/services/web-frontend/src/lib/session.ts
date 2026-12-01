@@ -14,18 +14,19 @@ export const readSession = cache(async () => {
   if (!token.success) return null;
   const requestId = randomUUID();
   try {
-    return { user: await call('auth', '/auth/session', user, { token: token.data, requestId }), token: token.data, requestId };
+    return { user: await call('auth', '/auth/password-session', user.extend({mustChangePassword:z.boolean()}), { token: token.data, requestId }), token: token.data, requestId };
   } catch (error) {
     if (error instanceof BackendError && error.status === 401) return null;
     throw error;
   }
 });
 
-export async function requireSession(role: Role) {
+export async function requireSession(role: Role, allowPasswordChange = false) {
   const session = await readSession();
   if (!session || session.user.role !== role) {
     redirect(role === 'ADMIN' ? '/admin/login' : '/dashboard/login');
   }
+  if (session.user.mustChangePassword && !allowPasswordChange) redirect('/dashboard/change-password');
   return session;
 }
 

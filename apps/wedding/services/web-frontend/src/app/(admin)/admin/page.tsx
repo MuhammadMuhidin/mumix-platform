@@ -116,7 +116,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
             <h2>Buat Pelanggan</h2>
             <ActionForm action={createCustomer} label="Buat Pelanggan">
               <label>Email pelanggan<input type="email" name="email" required maxLength={254} /></label>
-              <label>Kata sandi awal<input type="password" name="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label>
+              <label>Kata sandi sementara (24 jam)<input type="password" name="password" required minLength={15} maxLength={128} autoComplete="new-password" /></label>
             </ActionForm>
           </section>
           <section className="panel" id="pelanggan" data-reveal>
@@ -144,7 +144,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                         <ActionForm action={resetPassword} label="Simpan Kata Sandi"
                           confirmation="Ganti kata sandi dan akhiri sesi pelanggan saat ini?">
                           <VersionFields id={id} version={version} />
-                          <label>Kata sandi baru<input type="password" name="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label>
+                          <label>Kata sandi sementara (24 jam)<input type="password" name="password" required minLength={15} maxLength={128} autoComplete="new-password" /></label>
                         </ActionForm>
                       </details>}
                       </details></td>

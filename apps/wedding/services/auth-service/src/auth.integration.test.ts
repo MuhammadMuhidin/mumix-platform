@@ -88,6 +88,18 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     return response.json<{ data: { id: string; version: number } }>().data;
   }
 
+  it('forces customer password setup and revokes all restricted sessions', async () => {
+    const email = `first-password${domain}`;
+    await createCustomer(email);
+    const a=await login(email), b=await login(email);
+    expect((await app.inject({url:'/auth/session',headers:bearer(a)})).statusCode).toBe(403);
+    expect((await app.inject({url:'/auth/password-session',headers:bearer(a)})).json().data.mustChangePassword).toBe(true);
+    const result=await app.inject({method:'POST',url:'/auth/customer-password',headers:bearer(a),payload:{current:'',password:newPassword,confirmation:newPassword}});
+    expect(result.statusCode,result.body).toBe(200);
+    expect((await app.inject({url:'/auth/session',headers:bearer(result.json().data.sessionToken)})).statusCode).toBe(200);
+    for(const token of [a,b])expect((await app.inject({url:'/auth/session',headers:bearer(token)})).statusCode).toBe(401);
+  });
+
   it('uses a Redis token with a TTL and returns only the session identity', async () => {
     const key = `${namespace}:session:${createHash('sha256').update(adminToken).digest('hex')}`;
     expect(await redis.ttl(key)).toBeGreaterThan(0);

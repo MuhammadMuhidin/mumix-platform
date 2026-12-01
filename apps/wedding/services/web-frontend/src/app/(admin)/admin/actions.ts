@@ -72,7 +72,7 @@ export async function setThemeAvailability(_state: FormState, data: FormData): P
 export async function createCustomer(_state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('ADMIN');
   const body = credentials.safeParse({ email: data.get('email'), password: data.get('password') });
-  if (!body.success) return { error: 'Gunakan email yang valid dan kata sandi 12–128 karakter.' };
+  if (!body.success) return { error: 'Gunakan email yang valid dan kata sandi 15–128 karakter.' };
   try {
     await call('auth', '/users', customerMutation, { ...session, method: 'POST', body: body.data });
     revalidatePath('/admin');
@@ -100,12 +100,12 @@ export async function changeAccount(operation: string, _state: FormState, data: 
 export async function resetPassword(_state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('ADMIN');
   const body = reset.safeParse({ id: data.get('id'), expectedVersion: data.get('expectedVersion'), password: data.get('password') });
-  if (!body.success) return { error: 'Gunakan kata sandi 12–128 karakter.' };
+  if (!body.success) return { error: 'Gunakan kata sandi 15–128 karakter.' };
   try {
     const { id, ...change } = body.data;
     await call('auth', `/users/${id}/reset-password`, customerMutation, { ...session, method: 'POST', body: change });
     revalidatePath('/admin');
-    return { success: 'Kata sandi diganti.' };
+    return { success: 'Kata sandi sementara diterbitkan (24 jam).' };
   } catch (error) {
     return formError(error);
   }
