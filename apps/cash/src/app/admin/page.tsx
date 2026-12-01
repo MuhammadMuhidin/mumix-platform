@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ActionForm } from "../forms";
-import DashboardShell from "../components/dashboard-shell";
+import {CashAdminWorkspace,tabs,Icon,type Tab} from "./workspace";
 import { AdminModal, SubscriptionAction } from "./admin-controls";
 import {
   adminCustomers, adminMetrics, adminPlans, subscriptionChoices, adminHistory, adminAudit,
@@ -14,8 +14,7 @@ import { Suspense, type ReactNode } from "react";
 import PageSkeleton from "../components/page-skeleton";
 import "./admin.css";
 
-const tabs = {ringkasan:"Ringkasan",pelanggan:"Pelanggan",paket:"Paket Langganan",langganan:"Langganan",monitoring:"Monitoring",pengaturan:"Pengaturan"} as const;
-type Tab=keyof typeof tabs;
+
 const states:Record<string,string>={ACTIVE:"Aktif",SUSPENDED:"Ditangguhkan",PENDING:"Menunggu aktivasi",ENDING:"Segera berakhir",EXPIRED:"Kedaluwarsa",REVOKED:"Dicabut",CUSTOMER:"Pelanggan",PLAN:"Paket",SUBSCRIPTION:"Langganan",ADMIN:"Administrator"};
 const actions:Record<string,string>={
   CUSTOMER_PASSWORD_CHANGED:"Kata sandi pelanggan diubah",CUSTOMER_CREATED:"Akun pelanggan dibuat",CUSTOMER_RESET:"Kredensial pelanggan direset",CUSTOMER_SUSPEND:"Akun pelanggan ditangguhkan",CUSTOMER_RESTORE:"Akun pelanggan dipulihkan",
@@ -23,18 +22,7 @@ const actions:Record<string,string>={
   ADMIN_BOOTSTRAP:"Akun admin disiapkan",ADMIN_RESET:"Kredensial admin direset",ADMIN_PASSWORD_CHANGED:"Kata sandi admin diubah",
   ACTIVATE:"Aktivasi",RENEW:"Perpanjangan",REVOKE:"Pencabutan",
 };
-const icons:Record<string,string>={
-  ringkasan:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
-  pelanggan:"M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M20 21v-2a4 4 0 0 0-3-4M17 3a4 4 0 0 1 0 8",
-  paket:"M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5",
-  langganan:"M3 5h18v16H3zM7 2v6M17 2v6M3 10h18M8 15l3 3 5-5",
-  monitoring:"M3 12h4l3-8 4 16 3-8h4",
-  pengaturan:"M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10",
-  ACTIVE:"M4 12l5 5L20 6",PENDING:"M12 7v5l4 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20",
-  ENDING:"M12 7v5l4 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20",EXPIRED:"M6 6l12 12M18 6 6 18",
-  SUSPENDED:"M8 5v14M16 5v14",REVOKED:"M5 5l14 14M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20",
-};
-function Icon({name}:{name:string}){return <svg className="cash-admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={icons[name]??icons.monitoring}/></svg>}
+
 const planFields=(plan?:{name:string;days:number;price:string;description:string;available:boolean})=>[
   {name:"name",label:"Nama paket",value:plan?.name},
   {name:"days",label:"Durasi (hari)",type:"number" as const,value:plan?.days.toString()},
@@ -93,12 +81,12 @@ export default async function Admin({searchParams}:PageProps<"/admin">){
   const tab:Tab=Object.hasOwn(tabs,selected)?selected as Tab:"ringkasan";
   const page=Math.floor(Math.min(100000,Math.max(1,Number(get("page"))||1)));
   const query:Query={availability:["available","archived"].includes(get("availability"))?get("availability"):undefined,q:get("q").trim().slice(0,254),account:accountFilters.find(x=>x===get("account")),status:subscriptionFilters.find(x=>x===get("status")),category:auditFilters.find(x=>x===get("category")),from:validDate(get("from")),to:validDate(get("to")),history:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(get("history"))?get("history"):undefined};
-  return <DashboardShell product="Cash" role="Administrator" navigation={<nav className="tabs cash-admin-nav" aria-label="Administrasi platform">{Object.entries(tabs).map(([key,label])=><Link key={key} href={href(key as Tab)} prefetch={false} aria-current={tab===key?"page":undefined}><Icon name={key}/>{label}</Link>)}</nav>} account={<><Link href="/admin/change-password">Ganti kata sandi</Link><ActionForm path="/api/auth/logout" label="Keluar" logout/></>}>
+  return <CashAdminWorkspace current={tab}>
     <div className="cash-admin">
       <div className="page-heading"><h1>{tabs[tab]}</h1><p>{({ringkasan:"Pantau perkembangan bisnis Mumix Cash.",pelanggan:"Kelola akun dan akses pelanggan.",paket:"Kelola paket yang tampil di beranda.",langganan:"Kelola masa aktif layanan pelanggan.",monitoring:"Telusuri perubahan administrasi platform.",pengaturan:"Informasi dan keamanan platform."})[tab]}</p></div>
       <Suspense key={href(tab,{...query,page:String(page)})} fallback={<PageSkeleton variant={tab==="ringkasan"||tab==="paket"?"dashboard":tab==="pengaturan"?"form":"list"} compact/>}><AdminContent tab={tab} page={page} query={query}/></Suspense>
     </div>
-  </DashboardShell>
+  </CashAdminWorkspace>
 }
 async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
   if(tab==="ringkasan"){
