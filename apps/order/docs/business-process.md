@@ -30,3 +30,11 @@ Produk pemesanan melalui QR meja dengan pembayaran langsung ke kasir. Satu outle
 28. Keranjang localStorage per outlet/meja, kedaluwarsa 24 jam; validasi server; kosongkan setelah sukses; arahkan langsung ke halaman status/struk bertoken tanpa menyimpan tautan pesanan terakhir atau menampilkannya di katalog QR.
 29. Akun dan langganan dibuat atomik setelah pembayaran langganan; password sementara, wajib diganti saat pertama login; renewal aktif menambah dari akhir sebelumnya, expired dari aktivasi baru; histori permanen; tanpa trial.
 30. Lock pembayaran sementara atomik, hanya pemegang lock dapat konfirmasi; pelepasan hanya sebelum uang diterima, lease terbatas dan pemeriksaan ketika ditinggalkan; idempotent; jangan menerima pembayaran lagi tanpa rekonsiliasi jika koneksi putus.
+
+## Siklus kata sandi akun
+
+- Akun pelanggan/pemilik baru dan akun yang direset menggunakan kata sandi sementara yang berlaku 24 jam. Pada Order, aturan juga berlaku untuk kasir; pada Booking, untuk staf.
+- Login pertama setelah pembuatan/reset membatasi sesi sampai kata sandi pribadi dibuat. Tidak perlu memasukkan ulang kata sandi sementara. Kata sandi baru harus 15–128 karakter, berbeda dari sebelumnya, dan dikonfirmasi.
+- Perubahan mandiri pada akun aktif membutuhkan kata sandi saat ini dan konfirmasi kata sandi baru. Menu Ganti kata sandi tersedia dari akun. Reset/perubahan mencabut sesi lama dan dicatat dalam audit; kredensial tidak dicatat dalam log.
+- Akun aktif lama tidak dipaksa mengganti kata sandi melalui migrasi. Kata sandi disimpan sebagai hash, bukan plaintext. Autentikasi dan data tiap produk tetap independen.
+- Akun yang masih menunggu penggantian kata sandi pada saat migrasi mendapat tenggat 24 jam dari migrasi.

@@ -46,3 +46,10 @@ Semua mutasi menggunakan pemeriksaan versi dan transaksi untuk mencegah benturan
 - Harga tampil di katalog adalah harga all-in untuk seluruh fitur selama masa aktif satu bulan, tanpa biaya tambahan. Pembayaran tetap diverifikasi manual melalui WhatsApp. Perubahan harga tidak menagih ulang pesanan yang sudah ada.
 
 - Setiap acara dapat menyimpan `mapsUrl` opsional berupa tautan HTTPS Google Maps. Undangan DEMO/LIVE merender tombol lokasi per acara hanya jika tautan tersedia; label tombol berasal dari `ThemePresentation.labels.mapsButton`.
+
+## Siklus kata sandi akun
+
+- Akun pelanggan/pemilik baru dan akun yang direset menggunakan kata sandi sementara yang berlaku 24 jam. Pada Order, aturan juga berlaku untuk kasir; pada Booking, untuk staf.
+- Login pertama setelah pembuatan/reset membatasi sesi sampai kata sandi pribadi dibuat. Tidak perlu memasukkan ulang kata sandi sementara. Kata sandi baru harus 15–128 karakter, berbeda dari sebelumnya, dan dikonfirmasi.
+- Perubahan mandiri pada akun aktif membutuhkan kata sandi saat ini dan konfirmasi kata sandi baru. Menu Ganti kata sandi tersedia dari akun. Reset/perubahan mencabut sesi lama dan dicatat dalam audit; kredensial tidak dicatat dalam log.
+- Akun aktif lama tidak dipaksa mengganti kata sandi melalui migrasi. Kata sandi disimpan sebagai hash, bukan plaintext. Autentikasi dan data tiap produk tetap independen.
