@@ -32,3 +32,6 @@ Ten selected local unit tests passed (archive round-trip, symlink rejection, wro
 6. Product-specific business acceptance and security scan. No new timer, database, or production host changes were made by this PR stack.
 
 Full failure matrix: wrong product/key, corrupt/truncated archive, symlinks and traversal, wrong volumes, disk full, failed dump/encryption, failed restore/migration, concurrent update/backup, pending retry, stale release, queue drain/recovery, Telegram failure, reboot catch-up, retention and incompatible rollback.
+
+## Read-only validation from an unmerged checkout
+`make backup-check` runs syntax checks and unit tests with synthetic data; it does not deploy or invoke Docker. `make backup-preflight` measures known active data volume allocation using read-only Docker inspection and `du`, estimates seven daily and one migration copy per product plus peak workspace and a host reserve. It never stops containers or reads `.env` values. Estimates are not guarantees and exclude additional retained manual/migration archives. Run outside peak load. A missing encrypted filesystem is a blocker, not an instruction to modify production disks. Both commands can run in a separate detached Git worktree without merging.

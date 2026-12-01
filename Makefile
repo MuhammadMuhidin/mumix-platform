@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 export PRODUCT
 
-.PHONY: backup-setup backup-keys backup-status backup-telegram backup backup-full restore-test recovery backup-schedule backup-schedule-status backup-schedule-disable help config status verify build deploy update resources restart rollback admin reset-password logs images
+.PHONY: backup-check backup-preflight backup-setup backup-keys backup-status backup-telegram backup backup-full restore-test recovery backup-schedule backup-schedule-status backup-schedule-disable help config status verify build deploy update resources restart rollback admin reset-password logs images
 help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
@@ -22,6 +22,8 @@ help:
 		'  reset-password  Reset password admin existing; cabut sesi lama (terminal interaktif).' \
 		'  logs      Lihat 100 baris log terakhir per service.' \
 		'  images    Lihat daftar tag dan ID image lokal produk.' \
+		'  backup-check: validasi sintaks dan unit test lokal (tanpa Docker).' \
+		'  backup-preflight: inspeksi read-only volume, kapasitas dan enkripsi VPS.' \
 		'  backup-setup, backup-keys, backup-status, backup-telegram: persiapan eksperimen.' \
 		'  backup/backup-full, restore-test, recovery: eksperimen; baca infra/backup/ACCEPTANCE.md.' \
 		'  backup-schedule[-status|-disable]: timer hanya setelah read-only acceptance.' \
@@ -76,3 +78,8 @@ backup-schedule-disable:
 	@python3 infra/backup/operator.py schedule-disable
 recovery:
 	@python3 infra/backup/operator.py recovery
+
+backup-check:
+	@python3 -B infra/backup/check.py
+backup-preflight:
+	@python3 -B infra/backup/preflight.py
