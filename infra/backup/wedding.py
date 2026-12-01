@@ -41,21 +41,17 @@ def read_config(path):
         data[key] = value
     return data
 
-def active_release():
+def active_release(revision=None):
     cfg = APP / ".env"
     values = read_config(cfg)
-    model = json.loads(compose("--profile", "provision", "config", "--format", "json", text=True, stdout=subprocess.PIPE).stdout)
+    from wedding_revision import histories, git
+    revision = revision or git("rev-parse","HEAD")
+    model = json.loads(command("bash","-ec",'source infra/deploy/build-images.sh; prepare_build_tags "$1"; docker compose --profile provision config --format json',"backup",revision,text=True,stdout=subprocess.PIPE).stdout)
     if model["name"] != "wedding":
         raise ValueError("Unexpected Wedding project")
     services = model["services"]
     spec = layout("wedding", values)
-    schemas = {}
-    for domain in DOMAINS:
-        d = domain.lower()
-        schemas[d] = sorted(p.parent.name + ":" + hashlib.sha256(p.read_bytes()).hexdigest()
-                            for p in (APP / ("services/" + d + "-service/prisma/migrations")).glob("*/migration.sql"))
-        if not schemas[d]:
-            raise ValueError("Missing Wedding migration history")
+    schemas = histories(revision)
     ids = docker("ps", "-aq", "--no-trunc", "--filter", "label=com.docker.compose.project=wedding",
                  text=True, stdout=subprocess.PIPE).stdout.splitlines()
     rows = json.loads(docker("inspect", *ids, text=True, stdout=subprocess.PIPE).stdout)
@@ -81,9 +77,14 @@ def active_release():
         for k, v in services[name].get("environment", {}).items():
             if live_env.get(k) != str(v):
                 raise ValueError("Active Wedding environment differs from resolved configuration")
-    for domain in DOMAINS:
-        command("bash", "infra/deploy/database-access.sh", "verify-exact", domain.lower(), stdout=subprocess.DEVNULL)
-    revision = command("git", "rev-parse", "HEAD", text=True, stdout=subprocess.PIPE).stdout.strip()
+    pg = live["postgres"]["Id"]
+    for i, domain in enumerate(DOMAINS):
+        db = spec["databases"][i]
+        def query(sql):
+            return docker("exec","-i",pg,"psql","-XqAt","-v","ON_ERROR_STOP=1",
+                          "-U","wedding_admin","-d",db,"-c",sql,text=True,
+                          stdout=subprocess.PIPE).stdout.strip()
+        verify_history("order",schemas[domain.lower()],query)
     mc_image = docker("image", "inspect", "--format", "{{.Id}}", services["minio-init"]["image"],
                       text=True, stdout=subprocess.PIPE).stdout.strip()
     return cfg, values, {"revision": revision, "schema": schemas, "images": {k:v["Image"] for k,v in live.items()},
@@ -217,7 +218,7 @@ def mc_sidecar(docker, storage, image, values):
                     raise ValueError("Unsafe MC cleanup")
                 docker("rm", "-f", "-v", cid, stdout=subprocess.DEVNULL)
 
-def restore_wedding(archive, key, workspace, docker):
+def restore_wedding(archive, key, workspace, docker, rehearsal=None):
     from adapters import load_object_helper
     import secrets
     with open_verified(archive, key, workspace, "wedding") as (payload, manifest):
@@ -235,7 +236,7 @@ def restore_wedding(archive, key, workspace, docker):
             raise ValueError("Incomplete Wedding snapshot")
         bootstrap = "restore_" + secrets.token_hex(12)
         pg_env = {"POSTGRES_USER": bootstrap, "POSTGRES_PASSWORD": secrets.token_hex(32), "POSTGRES_DB": "postgres"}
-        with isolated(docker, "wedding", "pg", meta["images"]["postgres"], pg_env) as pg:
+        with isolated(docker, "wedding", "pg", meta["images"]["postgres"], pg_env, concurrent=2 if rehearsal else 1) as pg:
             def pg_exec(*args, **kwargs):
                 return docker("exec", "-i", "-e", "PGTZ=UTC", pg, "sh", "-ec",
                               'export PGPASSWORD="$POSTGRES_PASSWORD"; exec "$@"', "restore", *args, **kwargs)
@@ -266,6 +267,8 @@ def restore_wedding(archive, key, workspace, docker):
                     raise ValueError("Wedding restored database differs")
                 if domain == "MEDIA" and media_references(query) != meta["media_references"]:
                     raise ValueError("Wedding media references differ")
+            if rehearsal is not None:
+                rehearsal(pg, pg_exec, bootstrap, spec, values, meta)
         # Data engines restored sequentially, PostgreSQL no longer running.
         minio_env = {k: values[k] for k in ("MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD")}
         with restored_volume(docker, "minio", meta["images"]["minio"], minio_env, payload / "minio.tar",

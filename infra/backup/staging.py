@@ -36,7 +36,7 @@ def encrypted_mount(path, run=subprocess.run):
     # Restrict to single-device, directly inspectable local filesystems.
     if row.get("fstype") not in ("ext4","xfs") or not row.get("source","").startswith("/dev/") or "[" in row["source"]:
         raise ValueError("Staging must be on local dm-crypt ext4/xfs")
-    blocks=json.loads(run(["lsblk","--inverse","--json","--output","PATH,TYPE",row["source"]],
+    blocks=json.loads(run(["lsblk","--inverse","--tree","--json","--output","PATH,TYPE",row["source"]],
                           check=True,text=True,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,timeout=15).stdout)
     if not encrypted_ancestry(blocks.get("blockdevices")):
         raise ValueError("No verified dm-crypt backing for sensitive staging")

@@ -53,7 +53,7 @@ def migration_files(product, app):
         return {p.name: p for p in sorted((app / "db/migrations").glob("*.sql"))}
     return {p.parent.name: p for p in sorted((app / "prisma/migrations").glob("*/migration.sql"))}
 
-def isolated_migrate(docker, product, pg, image, env):
+def isolated_operator(docker, product, pg, image, values):
     if not CID.fullmatch(pg) or not IMAGE.fullmatch(image):
         raise ValueError("Invalid rehearsal identity")
     rows = json.loads(docker("inspect", pg, text=True, stdout=subprocess.PIPE).stdout)
@@ -67,11 +67,6 @@ def isolated_migrate(docker, product, pg, image, env):
             db["HostConfig"]["NetworkMode"] != "none" or
             db["HostConfig"].get("PortBindings")):
         raise ValueError("Refuse migration against non-isolated database")
-    role = product + "_migrator"
-    url = "postgresql://" + role + ":" + quote(env["MIGRATOR_PASSWORD"], safe="") + "@127.0.0.1:5432/" + product
-    values = {"MIGRATION_DATABASE_URL": url}
-    if product == "booking":
-        values["DATABASE_URL"] = "postgresql://booking_runtime:" + quote(env["RUNTIME_PASSWORD"], safe="") + "@127.0.0.1:5432/booking"
     cpu, ram = budget(2)
     token = secrets.token_hex(16)
     label = "io.mumix.rehearsal-job"
@@ -100,6 +95,14 @@ def isolated_migrate(docker, product, pg, image, env):
                 if row["Config"]["Labels"].get(label) != token or row["Config"]["Labels"].get("com.docker.compose.project"):
                     raise ValueError("Unsafe rehearsal cleanup")
                 docker("rm", "-f", "-v", cid, stdout=subprocess.DEVNULL)
+
+def isolated_migrate(docker, product, pg, image, env):
+    role = product + "_migrator"
+    url = "postgresql://" + role + ":" + quote(env["MIGRATOR_PASSWORD"], safe="") + "@127.0.0.1:5432/" + product
+    values = {"MIGRATION_DATABASE_URL": url}
+    if product == "booking":
+        values["DATABASE_URL"] = "postgresql://booking_runtime:" + quote(env["RUNTIME_PASSWORD"], safe="") + "@127.0.0.1:5432/booking"
+    return isolated_operator(docker, product, pg, image, values)
 
 def prepare_migration(product, app, config, active, settings, revision, operator_image,
                       verify, stop, resume, docker=docker_runner, target_engines=None):
