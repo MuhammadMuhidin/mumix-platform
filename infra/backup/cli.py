@@ -7,7 +7,7 @@ if __name__ == "__main__":
         if sys.argv[1:] != ["restore-test"]:
             raise ValueError("Unknown backup action")
         product = os.environ.get("PRODUCT", "")
-        if product not in {"cash", "order", "booking"}:
+        if product not in {"cash", "order", "booking", "wedding"}:
             raise ValueError("Select supported product")
         restore_test(product, os.environ.get("ARCHIVE", ""))
     except (Exception, SystemExit):

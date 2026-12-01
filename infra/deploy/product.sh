@@ -32,7 +32,7 @@ if [[ $action == update && -n ${DEPLOYED_REVISION:-} ]]; then
   fi
 fi
 
-if [[ $action == backup-full && $product != cash && $product != order && $product != booking ]]; then
+if [[ $action == backup-full && $product == landing ]]; then
   echo 'Full backup adapter not yet accepted for this product.' >&2
   exit 2
 fi

@@ -33,7 +33,7 @@ def experimental():
     if os.environ.get("MUMIX_BACKUP_EXPERIMENTAL") != "1":
         raise SystemExit("Backup integration is experimental; Docker acceptance is required before production use.")
 
-def manual_backup(product, config, active, settings, verify, stop, resume, docker=docker_runner):
+def manual_backup(product, config, active, settings, verify, stop, resume, docker=docker_runner, capture=capture_standard):
     experimental()
     if os.environ.get("MUMIX_BACKUP_ALLOW_DOWNTIME") != "1":
         raise SystemExit("Maintenance backup stops writers; explicit downtime approval required.")
@@ -48,7 +48,7 @@ def manual_backup(product, config, active, settings, verify, stop, resume, docke
                 # Always try to resume even if the stop command partially fails.
                 try:
                     stop()
-                    meta = capture_standard(product, config, active, settings, payload, docker)
+                    meta = capture(product, config, active, settings, payload, docker)
                 finally:
                     resume()
                 verify()
@@ -68,7 +68,11 @@ def restore_test(product, archive_name, docker=docker_runner):
         raise ValueError("Select exact archive filename")
     with serial_lock(root / "serial.lock"):
         try:
-            result = restore_standard(product, destination / archive_name, key, destination, docker)
+            if product == "wedding":
+                from wedding import restore_wedding
+                result = restore_wedding(destination / archive_name, key, destination, docker)
+            else:
+                result = restore_standard(product, destination / archive_name, key, destination, docker)
             record(state, event(product, "restore-test", "ok"))
             print("Restore verified:", result["archive"])
             return result

@@ -13,6 +13,12 @@ exec 9>>/run/lock/wedding-deploy.lock
 flock -n 9 || { echo 'Operasi Wedding lain sedang berjalan.' >&2; exit 1; }
 source infra/deploy/build-images.sh
 case "$action" in
+  backup-full)
+    python3 infra/deploy/prepare-secrets.py --validate-only
+    prepare_build_tags
+    verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend
+    python3 ../../infra/backup/wedding.py
+    ;;
   resources)
     python3 infra/deploy/prepare-secrets.py --validate-only
     docker compose config --format json | python3 ../../infra/deploy/resources.py wedding
