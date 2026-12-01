@@ -130,7 +130,7 @@ def capture_standard(product, config, release, env, payload, docker):
                     raise ValueError("Data volume label mismatch")
 
     def exec_pg(*args, **kwargs):
-        return docker("exec", "-i", pg, *args, **kwargs)
+        return docker("exec", "-i", "-e", "PGTZ=UTC", pg, *args, **kwargs)
 
     def object_dc(*args, **kwargs):
         if args[:3] != ("exec", "-T", "minio"):

@@ -219,7 +219,7 @@ def main(action):
             manual_backup("order", ENV, active, values,
                           lambda: verify(active["revision"], active),
                           lambda: compose(active["revision"], "stop", "-t", "45", "frontend"),
-                          lambda: compose(active["revision"], "up", "-d", "--no-deps", "--no-build", "--wait", "frontend"))
+                          lambda: compose(active["revision"], "up", "-d", "--no-deps", "--no-build", "--no-recreate", "--wait", "frontend"))
             return
         if action == "resources":
             if not active or pending:
@@ -269,6 +269,16 @@ def main(action):
             if action == "build":
                 return
             run("docker","network","inspect","proxy",capture=True)
+            if active and active["schema"] != expected_schema() and os.environ.get("MUMIX_BACKUP_EXPERIMENTAL") == "1":
+                if pending:
+                    fail("Experimental protected migration cannot resume a pending rollout; inspect original backup first.")
+                sys.path.insert(0, str(ROOT.parents[1] / "infra/backup"))
+                from migration import prepare_migration
+                operator_image = run("docker", "image", "inspect", "--format", "{{.Id}}", "mumix-order-operator:" + rev, capture=True)
+                prepare_migration("order", ROOT, ENV, active, values, rev, operator_image,
+                                  lambda: verify(active["revision"], active),
+                                  lambda: compose(active["revision"], "stop", "-t", "45", "frontend"),
+                                  lambda: compose(active["revision"], "up", "-d", "--no-deps", "--no-build", "--no-recreate", "--wait", "frontend"))
             atomic(PENDING,json.dumps({"revision":rev,"action":action})+"\n")
             compose(rev,"up","-d","--wait","postgres","minio")
             compose(rev,"--profile","provision","run","--rm","-T","--no-deps","storage-init")

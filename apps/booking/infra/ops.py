@@ -147,7 +147,7 @@ def pending_compatible(pending,rev,action,expected):
     if pending["revision"]!=rev:
         run(["git","merge-base","--is-ancestor",pending["revision"],rev])
 
-def rollout(action, prior, pending, record_path, pending_path):
+def rollout(action, prior, pending, record_path, pending_path, config_path=None):
     clean()
     expected=schema()
     require((action=="deploy" and prior is None) or (action=="update" and prior is not None),"Gunakan deploy untuk instalasi baru dan update untuk existing.")
@@ -164,6 +164,15 @@ def rollout(action, prior, pending, record_path, pending_path):
     build()
     runtime=checked_image(revision)
     run(["docker","network","inspect","proxy"],stdout=subprocess.DEVNULL)
+    if prior and prior["schema"]!=expected and os.environ.get("MUMIX_BACKUP_EXPERIMENTAL")=="1":
+        require(not pending and config_path is not None,"Experimental protected migration requires a fresh rollout and canonical configuration.")
+        sys.path.insert(0,str(ROOT.parents[1]/"infra/backup"))
+        from migration import prepare_migration
+        operator_image=output(["docker","image","inspect","--format","{{.Id}}","mumix-booking-operator:"+revision])
+        prepare_migration("booking",ROOT,config_path,prior,settings,revision,operator_image,
+                          lambda: verify_release(prior),
+                          lambda: compose("stop","-t","45","frontend",rev=prior["revision"]),
+                          lambda: compose("up","-d","--no-deps","--no-build","--no-recreate","--wait","frontend",rev=prior["revision"]))
     write(pending_path,{"revision":revision,"action":action,"schema":expected})
     compose("up","-d","--no-build","--wait","postgres","minio","scanner")
     applied=applied_schema()
@@ -244,7 +253,7 @@ def main():
             from operation import manual_backup
             manual_backup("booking", cfg, prior, settings, lambda: verify_release(prior),
                           lambda: compose("stop","-t","45","frontend",rev=prior["revision"]),
-                          lambda: start(prior))
+                          lambda: compose("up","-d","--no-deps","--no-build","--no-recreate","--wait","frontend",rev=prior["revision"]))
             return
         if action=="resources":
             require(prior and not pending,"Resources memerlukan rilis Booking aktif tanpa rollout pending.")
@@ -263,7 +272,7 @@ def main():
             require(not (prior and prior["revision"]==revision),"Revisi aktif tidak dibangun ulang; gunakan image aktif.")
             build()
         elif action in ("deploy","update"):
-            rollout(action,prior,pending,record,pending_path)
+            rollout(action,prior,pending,record,pending_path,cfg)
         elif action=="rollback":
             require(not pending and prior and prior.get("previous"),"Tidak ada rilis sebelumnya atau rollout masih pending.")
             old=prior["previous"]

@@ -705,7 +705,7 @@ if __name__ == "__main__":
             # Legacy backup/offsite commands and migration protection are untouched.
             manual_backup("cash", config_path, record["current"], settings, verify,
                           lambda: dc("stop", "-t", "45", "frontend"),
-                          lambda: (dc("up", "-d", "--no-deps", "--no-build", "--wait", "frontend"), verify()),
+                          lambda: (dc("up", "-d", "--no-deps", "--no-build", "--no-recreate", "--wait", "frontend"), verify()),
                           docker=lambda *args, **kwargs: run(["docker", *args], timeout=7200, **kwargs))
         elif action == "backup":
             backup()

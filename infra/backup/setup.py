@@ -17,8 +17,11 @@ def main():
     state = private_dir(root / "status")
     if args.action == "initialize-keys":
         for product in sorted(PRODUCTS):
-            key_setup(keys / product)
-            private_dir(root / product)
+            destination = private_dir(root / product)
+            key = keys / product
+            if not key.exists() and not key.is_symlink() and any(destination.iterdir()):
+                raise SystemExit("Backup exists but its encryption key is missing; restore the original key.")
+            key_setup(key)
         print("Key files initialized without rotation. Store recovery copies separately.")
         print("No timer installed. Production integration is not enabled.")
     elif args.action == "configure-telegram":

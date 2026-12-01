@@ -22,6 +22,8 @@ help:
 		'  reset-password  Reset password admin existing; cabut sesi lama (terminal interaktif).' \
 		'  logs      Lihat 100 baris log terakhir per service.' \
 		'  images    Lihat daftar tag dan ID image lokal produk.' \
+		'  backup-keys, backup-status, backup-telegram: persiapan eksperimen (belum aktif produksi).' \
+		'  backup-full, restore-test: eksperimen maintenance; baca infra/backup/ACCEPTANCE.md.' \
 		'' \
 		'Instalasi awal (contoh Wedding):' \
 		'  make config PRODUCT=wedding' \

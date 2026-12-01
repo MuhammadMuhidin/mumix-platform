@@ -134,7 +134,7 @@ def restore_standard(product, archive, key, workspace, docker, invariant_check=N
         pg_env = {"POSTGRES_USER": bootstrap, "POSTGRES_PASSWORD": password, "POSTGRES_DB": "postgres"}
         with isolated(docker, product, "pg", images["postgres"], pg_env, concurrent=2) as pg:
             def pg_exec(*args, **kwargs):
-                return docker("exec", "-i", pg, "sh", "-ec",
+                return docker("exec", "-i", "-e", "PGTZ=UTC", pg, "sh", "-ec",
                               'export PGPASSWORD="$POSTGRES_PASSWORD"; exec "$@"',
                               "restore", *args, **kwargs)
 
