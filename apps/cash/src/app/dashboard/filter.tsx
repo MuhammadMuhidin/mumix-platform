@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useId, type FormEvent } from "react";
+import { useState, useRef, useId, useEffect, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { FinanceView } from "@/modules/finance/input";
 import { submitJson } from "@/app/submit";
@@ -10,10 +10,17 @@ export function FinanceFilter({ view, q, filter, sort, period, limit, options, s
 }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const router = useRouter();
+  const form=useRef<HTMLFormElement>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null),submitting=useRef(false);
+  const compact=view==="invoices";
+  useEffect(()=>()=>{if(timer.current)clearTimeout(timer.current);},[]);
+  function scheduleSearch(){if(!compact)return;if(timer.current)clearTimeout(timer.current);timer.current=setTimeout(()=>form.current?.requestSubmit(),500);}
+
   const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),title=useId();
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if(timer.current)clearTimeout(timer.current);
+    if (submitting.current) return;
+    submitting.current=true;
     const data = new FormData(event.currentTarget);
     setBusy(true);
     setError("");
@@ -26,13 +33,14 @@ export function FinanceFilter({ view, q, filter, sort, period, limit, options, s
     } catch (e) {
       setError(e instanceof Error ? e.message : "Pencarian gagal.");
     } finally {
+      submitting.current=false;
       setBusy(false);
     }
   }
-  return <form method="post" action="/api/customer/search" className="cash-customer-filter-quick" onSubmit={submit} aria-label="Filter hasil" aria-busy={busy}>
-    <label>Cari<input name="q" type="search" placeholder="Cari nama atau keterangan…" defaultValue={q} maxLength={100} /></label>
-    <button type="button" className="secondary" ref={trigger} onClick={()=>dialog.current?.showModal()}>Filter</button>
-    <button disabled={busy}>Terapkan</button>
+  return <form method="post" action="/api/customer/search" ref={form} className={"cash-customer-filter-quick"+(compact?" cash-invoice-filter":"")} onSubmit={submit} aria-label="Filter hasil" aria-busy={busy}>
+    <label><span className={compact?"cash-invoice-sr":undefined}>Cari</span><input name="q" type="search" placeholder={compact?"Cari nama atau kode anggota":"Cari nama atau keterangan…"} defaultValue={q} maxLength={100} onChange={scheduleSearch} readOnly={compact&&busy}/></label>
+    <button type="button" className="secondary" ref={trigger} aria-label="Filter" disabled={busy} onClick={()=>{if(timer.current)clearTimeout(timer.current);dialog.current?.showModal();}}>{compact?<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M6 12h12M9 18h6"/></svg>:"Filter"}</button>
+    <button disabled={busy} className={compact?"cash-invoice-submit":undefined}>Terapkan</button>
     <dialog className="cash-customer-dialog" ref={dialog} aria-labelledby={title} onClose={()=>trigger.current?.focus()}><div className="row"><h2 id={title}>Filter lanjutan</h2><button type="button" className="secondary" onClick={()=>dialog.current?.close()}>Tutup</button></div>
     {options.length > 0 && <label>Status atau jenis<select name="filter" defaultValue={filter}><option value="">Semua</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
     {showPeriod && <label>Bulan<input type="month" name="period" defaultValue={period} /></label>}

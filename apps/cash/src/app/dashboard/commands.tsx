@@ -17,15 +17,19 @@ function Command({
   fields,
   id,
   confirmText,
+  triggerLabel,
+  tone = "secondary",
 }: {
   action: string;
   label: string;
   fields: Field[];
   id?: string;
   confirmText?: string;
+  triggerLabel?: string;
+  tone?: "primary" | "secondary";
 }) {
   return (
-    <CustomerModal label={label}>
+    <CustomerModal label={triggerLabel ?? label} title={label} tone={tone}>
       <ActionForm
         path="/api/customer/finance"
         label={label}
@@ -326,9 +330,13 @@ export function RowActions({
 export function PayInvoices({
   rows,
   today,
+  mode = "all",
+  memberId,
 }: {
   rows: ListRow[];
   today: string;
+  mode?: "all" | "bulk" | "member";
+  memberId?: string;
 }) {
   const groups = new Map<string, ListRow[]>();
   for (const row of rows)
@@ -339,10 +347,11 @@ export function PayInvoices({
     }
   const eligible = [...groups.values()].flat();
   return <>
-    {groups.size > 1 && (
+    {mode !== "member" && groups.size > 1 && (
       <Command
         action="BULK_PAY"
         label="Catat pembayaran massal"
+        triggerLabel={mode === "bulk" ? "Pembayaran massal" : undefined}
         confirmText="Catat dana yang benar-benar diterima untuk seluruh tagihan terpilih. Jika satu tagihan tidak valid, seluruh batch dibatalkan."
         fields={[
           { name: "invoiceIds", type: "checkboxes", label: "Tagihan dari anggota pada halaman ini", options: eligible.map((i) => ({ value: i.id, label: i.label + " · " + i.code + " · " + i.detail + " · " + i.day + " · " + formatMoney(i.amount!), amount: i.amount })) },
@@ -351,11 +360,13 @@ export function PayInvoices({
         ]}
       />
     )}
-    {[...groups.entries()].map(([id, group]) => (
+    {mode !== "bulk" && [...groups.entries()].filter(([id]) => mode !== "member" || id === memberId).map(([id, group]) => (
     <Command
       key={id}
       action="PAY"
       label={"Catat pembayaran · " + group[0].label + " · " + group[0].code}
+      triggerLabel={mode === "member" ? "Catat pembayaran" : undefined}
+      tone={mode === "member" ? "primary" : "secondary"}
       confirmText={
         "Konfirmasi penerimaan dana dari " +
         group[0].label +

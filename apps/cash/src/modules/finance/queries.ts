@@ -169,7 +169,7 @@ export function listFinance(token: string | undefined, query: unknown) {
       ? Prisma.sql`label`
       : Prisma.sql`day`;
     const rows = await tx.$queryRaw<ListRow[]>(Prisma.sql`
-      SELECT * FROM (${base}) v WHERE (${params.filter}='' OR status=${params.filter})
+      SELECT * FROM (${base}) v WHERE (${params.filter}='' OR status=${params.filter} OR (${params.view}='invoices' AND ${params.filter}='OPEN' AND status IN ('UNPAID','OVERDUE')))
         AND (${params.period}='' OR left(day,7)=${params.period})
         AND strpos(lower(label||' '||detail),lower(${params.q}))>0
       ORDER BY ${sortColumn} ${order},id ${order} LIMIT ${params.limit + 1} OFFSET ${(params.page - 1) * params.limit}`);

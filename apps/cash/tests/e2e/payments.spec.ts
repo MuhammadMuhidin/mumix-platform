@@ -68,7 +68,15 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard/invoices");
-  await page.getByRole("button", { name: /Catat pembayaran/ }).click();
+  await expect(page.locator(".cash-invoice-card")).toHaveCount(2);
+  await page.getByRole("link",{name:"Belum lunas 2",exact:true}).click();
+  await expect(page.getByRole("link",{name:"Belum lunas 2",exact:true})).toHaveAttribute("aria-current","page");
+  await expect(page.locator(".cash-invoice-card")).toHaveCount(2);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:test.info().outputPath("tagihan-mobile.png")});
+  await page.getByRole("link",{name:"Semua 2",exact:true}).click();
+  await expect(page.getByRole("link",{name:"Semua 2",exact:true})).toHaveAttribute("aria-current","page");
+  await page.locator("article").first().getByRole("button", { name: "Catat pembayaran", exact:true }).click();
   for (const checkbox of await page.getByRole("checkbox").all())
     await checkbox.check();
   await page.getByLabel("Tanggal dana diterima").fill("2020-01-12");
@@ -156,6 +164,7 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   ).json();
   expect(summary.balance).toBe("500");
   await page.goto("/dashboard/invoices");
+  await page.locator(".cash-invoice-card").filter({hasText:"Belum jatuh tempo"}).locator(".cash-invoice-more>summary").click();
   await page.getByRole("button", { name: /Batalkan tagihan/ }).click();
   await page.getByRole("dialog",{name:"Batalkan tagihan",exact:true}).getByRole("button", { name: "Batalkan tagihan",exact:true }).click();
   await page
@@ -166,6 +175,6 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
     page.locator("article").filter({ hasText: "Dibatalkan" }),
   ).toHaveCount(1);
   await expect(
-    page.getByRole("button",{name:/Catat pembayaran ·/}),
+    page.getByRole("button",{name:"Catat pembayaran",exact:true}),
   ).toHaveCount(0);
 });
