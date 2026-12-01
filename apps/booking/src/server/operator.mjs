@@ -13,14 +13,17 @@ export async function listBookings(a,input){
  return tenantWrite(a,'read',['owner','staff'],async(c,t)=>{
  await expireHolds(c,t.id);
  const pattern='%'+x.search.replace(/[\\%_]/g,'\\$&')+'%';
- const q=await c.query(`SELECT b.id,b.status,b.starts_at,b.ends_at,b.customer_name,b.phone,b.participants,b.total,b.upfront,b.snapshot,b.source,
- coalesce((SELECT sum(CASE WHEN l.kind='receipt' THEN l.amount ELSE -l.amount END) FROM ledger l WHERE l.tenant_id=b.tenant_id AND l.booking_id=b.id),0)::text AS net
- FROM bookings b WHERE b.tenant_id=$1 AND b.starts_at<$3 AND b.ends_at>$2
+ const where=` FROM bookings b WHERE b.tenant_id=$1 AND b.starts_at<$3 AND b.ends_at>$2
  AND ($4='' OR b.customer_name ILIKE $5 OR b.phone ILIKE $5 OR b.id::text ILIKE $5)
  AND ($6='' OR b.status=$6) AND ($7::uuid IS NULL OR b.service_id=$7)
- AND ($8::uuid IS NULL OR EXISTS(SELECT 1 FROM allocations al WHERE al.tenant_id=b.tenant_id AND al.booking_id=b.id AND al.resource_id=$8))
- ORDER BY b.starts_at,b.id LIMIT 51 OFFSET $9`,[t.id,x.from,x.to,x.search,pattern,x.status,x.serviceId,x.resourceId,x.page*50]);
- return {timezone:t.timezone,items:q.rows.slice(0,50).map(b=>({id:b.id,status:b.status,start:b.starts_at,end:b.ends_at,name:b.customer_name,phone:b.phone,participants:b.participants,total:Number(b.total),upfront:Number(b.upfront),net:Number(b.net),service:b.snapshot.serviceName,resources:b.snapshot.allocations.map(a=>a.name),source:b.source})),more:q.rows.length>50};
+ AND ($8::uuid IS NULL OR EXISTS(SELECT 1 FROM allocations al WHERE al.tenant_id=b.tenant_id AND al.booking_id=b.id AND al.resource_id=$8))`;
+ const args=[t.id,x.from,x.to,x.search,pattern,x.status,x.serviceId,x.resourceId];
+ const q=await c.query(`SELECT b.id,b.status,b.starts_at,b.ends_at,b.customer_name,b.phone,b.participants,b.total,b.upfront,b.snapshot,b.source,
+ coalesce((SELECT sum(CASE WHEN l.kind='receipt' THEN l.amount ELSE -l.amount END) FROM ledger l WHERE l.tenant_id=b.tenant_id AND l.booking_id=b.id),0)::text AS net
+ ${where}
+ ORDER BY b.starts_at,b.id LIMIT 51 OFFSET $9`,[...args,x.page*50]);
+ const counts=await c.query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE b.status='approval_pending')::int AS pending,count(*) FILTER (WHERE b.status='confirmed')::int AS confirmed,count(*) FILTER (WHERE b.status='completed')::int AS completed ${where}`,args);
+ return {summary:counts.rows[0],timezone:t.timezone,items:q.rows.slice(0,50).map(b=>({id:b.id,status:b.status,start:b.starts_at,end:b.ends_at,name:b.customer_name,phone:b.phone,participants:b.participants,total:Number(b.total),upfront:Number(b.upfront),net:Number(b.net),service:b.snapshot.serviceName,resources:b.snapshot.allocations.map(a=>a.name),source:b.source})),more:q.rows.length>50};
  });
 }
 export async function operatorDetail(a,id){
