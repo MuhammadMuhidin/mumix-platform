@@ -299,6 +299,32 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await blockCard.getByRole('button',{name:'Buka blokir',exact:true}).click();
  await owner.getByRole('dialog',{name:'Buka blokir jadwal?'}).getByRole('button',{name:'Buka blokir',exact:true}).click();
  await expect(blockCard).toHaveCount(0);
+ await owner.goto('/dashboard?bagian=staf');
+ const staffName='uji-staf-'+Date.now();
+ const staffFixture=await owner.evaluate(async username=>{
+  const r=await fetch('/api/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'staff_create',username})});
+  return r.ok;
+ },staffName);
+ expect(staffFixture).toBe(true);
+ await owner.reload();
+ const staffCard=owner.locator('.booking-work-card').filter({has:owner.getByRole('heading',{name:staffName,exact:true})});
+ for(const width of [320,390,1440]){
+  await owner.setViewportSize({width,height:844});
+  await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
+  const confirm=owner.getByRole('dialog',{name:'Nonaktifkan staf?'});
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByText(staffName,{exact:true})).toBeVisible();
+  await expect(confirm.getByText('Sesi login staf yang sedang berjalan akan dicabut.')).toBeVisible();
+  await expect(confirm.getByRole('button',{name:'Batal'})).toBeFocused();
+  await confirm.getByRole('button',{name:'Batal'}).click();
+  await expect(staffCard.getByRole('button',{name:'Nonaktifkan',exact:true})).toBeVisible();
+ }
+ await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
+ await owner.getByRole('dialog',{name:'Nonaktifkan staf?'}).getByRole('button',{name:'Nonaktifkan staf',exact:true}).click();
+ await expect(staffCard.getByRole('button',{name:'Aktifkan',exact:true})).toBeVisible();
+ await staffCard.getByRole('button',{name:'Aktifkan',exact:true}).click();
+ await owner.getByRole('dialog',{name:'Aktifkan kembali staf?'}).getByRole('button',{name:'Aktifkan staf',exact:true}).click();
+ await expect(staffCard.getByRole('button',{name:'Nonaktifkan',exact:true})).toBeVisible();
  await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();await owner.goto('/dashboard');
  await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);
  }finally{await context.close();}
