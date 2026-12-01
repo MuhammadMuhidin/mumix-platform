@@ -24,6 +24,7 @@ from restore import IMAGE, CID, budget, restore_standard, verify_history
 from staging import staging_for
 from restore_daemon import select_restore_docker
 from restore_images import required_images, prepared_images
+from capacity import pre_snapshot, pre_restore
 
 def normalize(product, schema):
     if product == "booking":
@@ -129,6 +130,7 @@ def prepare_migration(product, app, config, active, settings, revision, operator
     with serial_lock(root / "serial.lock"):
         restore_docker = select_restore_docker(docker) if p.needs_rehearsal else None
         verify()
+        pre_snapshot(product,workspace,destination,docker)
         stopped = False
         try:
             with tempfile.TemporaryDirectory(dir=workspace, prefix=".migration-") as tmp:
@@ -163,6 +165,7 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                     with open_verified(archive,key,workspace,product) as (_, manifest):
                         images=required_images(product,manifest["metadata"],(operator_image,))
                     with prepared_images(docker,restore_docker,images,workspace):
+                        pre_restore(archive,workspace,restore_docker)
                         restore_standard(product, archive, key, workspace, restore_docker, rehearsal=run)
                     return {"product": product, "revision": revision, "schema": desired,
                             "archive_sha256": digest(archive), "result": "rehearsal-verified"}

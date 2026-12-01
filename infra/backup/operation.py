@@ -16,6 +16,7 @@ from catalog import register, cleanup, select, record_restore, stamp
 from staging import staging_for
 from restore_daemon import select_restore_docker
 from restore_images import required_images, prepared_images
+from capacity import pre_snapshot, pre_restore
 
 def root_paths(product):
     if product not in PRODUCTS:
@@ -50,6 +51,7 @@ def manual_backup(product, config, active, settings, verify, stop, resume, docke
     with serial_lock(root / "serial.lock"):
         try:
             verify()
+            pre_snapshot(product,workspace,destination,docker)
             with tempfile.TemporaryDirectory(dir=workspace, prefix=".snapshot-") as tmp:
                 payload = private_dir(Path(tmp) / "payload")
                 # Always try to resume even if the stop command partially fails.
@@ -87,6 +89,7 @@ def restore_test(product, archive_name=None, docker=docker_runner, daily_only=Fa
             with open_verified(archive,key,workspace,product) as (_, manifest):
                 images=required_images(product,manifest["metadata"])
             with prepared_images(docker,restore_docker,images,workspace) as isolated_docker:
+                pre_restore(archive,workspace,isolated_docker)
                 if product == "wedding":
                     from wedding import restore_wedding
                     result = restore_wedding(archive, key, workspace, isolated_docker)

@@ -6,16 +6,15 @@ holds the platform serial lock. Missing images on BOTH daemons fail closed.
 import contextlib
 import json
 import re
-import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
-from archive import private_dir, require_space
+from archive import private_dir
+from capacity import check_space
 from restore_daemon import validate_dedicated, metadata
 
 IMAGE = re.compile(r"sha256:[a-f0-9]{64}")
-RESERVE = 10 * 1024 ** 3
 
 def image_metadata(docker, ident):
     if not isinstance(ident, str) or not IMAGE.fullmatch(ident):
@@ -72,10 +71,7 @@ def prepared_images(production, target, images, workspace):
     # and load/unpack. Both paths may share the VPS root filesystem.
     for ident in missing:
         needed=3*sizes[ident]+64*1024**2
-        require_space(workspace,needed)
-        require_space(root,needed)
-        if workspace.stat().st_dev==root.stat().st_dev:
-            require_space(root,2*needed)
+        check_space(((workspace,needed),(root,needed)),Path("/"))
         with tempfile.TemporaryFile(dir=workspace) as stream:
             production("image","save",ident,stdout=stream,stderr=subprocess.DEVNULL)
             if stream.tell()<=0:

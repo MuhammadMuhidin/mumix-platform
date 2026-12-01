@@ -55,7 +55,7 @@ class RestoreImageTest(unittest.TestCase):
                     loaded.add(A)
                     return SimpleNamespace()
                 raise AssertionError(args)
-            with patch("restore_images.validate_dedicated") as verify,patch("restore_images.metadata",return_value=str(target_root)),patch("restore_images.require_space"):
+            with patch("restore_images.validate_dedicated") as verify,patch("restore_images.metadata",return_value=str(target_root)),patch("restore_images.check_space"):
                 with prepared_images(prod,target,(A,B),root) as result:
                     self.assertIs(result,target)
                 self.assertEqual(verify.call_count,2)

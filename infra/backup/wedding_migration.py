@@ -16,6 +16,7 @@ from restore import IMAGE,verify_history,schema_sql,wait_ready
 from staging import staging_for
 from restore_daemon import select_restore_docker
 from restore_images import required_images, prepared_images
+from capacity import pre_snapshot, pre_restore
 from volume_snapshot import healthy
 from wedding import APP,DOMAINS,WRITERS,active_release,read_config,layout,docker,command,capture_wedding,restore_wedding,media_references
 from wedding_revision import git,histories,find_source
@@ -106,6 +107,7 @@ def prepare():
         _,_,rechecked=active_release(source)
         if rechecked!=release:
             raise ValueError("Wedding active release changed before snapshot")
+        pre_snapshot("wedding",work,dest,docker)
         stopped=False
         try:
             with tempfile.TemporaryDirectory(dir=work,prefix=".wedding-migration-") as tmp:
@@ -140,6 +142,7 @@ def prepare():
                                 raise ValueError("Migration introduced unverified media references")
                     required=required_images("wedding",meta,images.values())
                     with prepared_images(docker,restore_docker,required,work):
+                        pre_restore(archive,work,restore_docker)
                         restore_wedding(archive,key,work,restore_docker,rehearsal=rehearse)
                 if digest(archive)!=sha:
                     raise ValueError("Wedding migration archive changed")
