@@ -101,7 +101,7 @@ def isolated_migrate(docker, product, pg, image, env):
                 docker("rm", "-f", "-v", cid, stdout=subprocess.DEVNULL)
 
 def prepare_migration(product, app, config, active, settings, revision, operator_image,
-                      verify, stop, resume, docker=docker_runner):
+                      verify, stop, resume, docker=docker_runner, target_engines=None):
     """Leave writers stopped only on success. Caller must then enter native rollout.
 
     Call after building target operator image, before changing data services or
@@ -116,6 +116,8 @@ def prepare_migration(product, app, config, active, settings, revision, operator
     p = plan(product, revision, applied, files, reviewed)
     if not p.needs_backup:
         return None
+    if not isinstance(target_engines, dict) or set(target_engines) != {"postgres", "minio"}:
+        raise ValueError("Target engine identities required for migration protection")
     root, key, destination, status = root_paths(product)
     with serial_lock(root / "serial.lock"):
         verify()
@@ -129,6 +131,8 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                     stop()
                     snapshot_at = stamp()
                     meta = capture_standard(product, config, active, settings, payload, docker)
+                    if any(meta["images"][service] != target_engines[service] for service in target_engines):
+                        raise ValueError("Engine upgrade requires separate reviewed restore rehearsal")
                     meta["kind"] = "pre-migration"
                     meta["created_at"] = snapshot_at
                     meta["target_revision"] = revision
@@ -167,3 +171,13 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                 verify()
             notify(root, event(product, "backup", "failed"))
             raise
+
+def target_images(model, docker=docker_runner):
+    result={}
+    for service in ("postgres","minio"):
+        image=model["services"][service]["image"]
+        ident=docker("image","inspect","--format","{{.Id}}",image,text=True,stdout=subprocess.PIPE).stdout.strip()
+        if not IMAGE.fullmatch(ident):
+            raise ValueError("Target engine not available locally")
+        result[service]=ident
+    return result

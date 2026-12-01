@@ -167,12 +167,14 @@ def rollout(action, prior, pending, record_path, pending_path, config_path=None)
     if prior and prior["schema"]!=expected and os.environ.get("MUMIX_BACKUP_EXPERIMENTAL")=="1":
         require(not pending and config_path is not None,"Experimental protected migration requires a fresh rollout and canonical configuration.")
         sys.path.insert(0,str(ROOT.parents[1]/"infra/backup"))
-        from migration import prepare_migration
+        from migration import prepare_migration, target_images
+        engines=target_images(json.loads(capture("config","--format","json")))
         operator_image=output(["docker","image","inspect","--format","{{.Id}}","mumix-booking-operator:"+revision])
         prepare_migration("booking",ROOT,config_path,prior,settings,revision,operator_image,
                           lambda: verify_release(prior),
                           lambda: compose("stop","-t","45","frontend",rev=prior["revision"]),
-                          lambda: compose("up","-d","--no-deps","--no-build","--no-recreate","--wait","frontend",rev=prior["revision"]))
+                          lambda: compose("up","-d","--no-deps","--no-build","--no-recreate","--wait","frontend",rev=prior["revision"]),
+                          target_engines=engines)
     write(pending_path,{"revision":revision,"action":action,"schema":expected})
     compose("up","-d","--no-build","--wait","postgres","minio","scanner")
     applied=applied_schema()

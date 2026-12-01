@@ -498,7 +498,33 @@ def deploy(require_schema_match=False, create_admin=False):
         require(current and current.get("schema") == expected,
                 "Histori rilis Cash existing berbeda atau state rilis sehat tidak tersedia.")
     check_project_identity()
-    backed_up = existing_services(current, expected, require_schema_match)
+    if project == "cash" and current and current["schema"] != expected and os.environ.get("MUMIX_BACKUP_EXPERIMENTAL") == "1":
+        require(not require_schema_match and history() == current["schema"], "Protected migration requires original healthy Cash schema.")
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "infra/backup"))
+        from migration import prepare_migration, target_images
+        docker_call = lambda *args, **kwargs: run(["docker", *args], timeout=7200, **kwargs)
+        engines = target_images(json.loads(dc("config", "--format", "json", text=True, stdout=subprocess.PIPE).stdout), docker_call)
+        operator_image = image_id(env["OPERATOR_IMAGE"], revision)
+        cid = active_frontend()
+        def resume_old():
+            run(["docker", "start", cid], stdout=subprocess.DEVNULL)
+            deadline = time.monotonic() + 180
+            while output(["docker", "inspect", "-f", "{{.State.Health.Status}}", cid]) != "healthy":
+                require(time.monotonic() < deadline, "Cash old frontend failed readiness.")
+                time.sleep(2)
+        prepare_migration("cash", Path(__file__).resolve().parents[1], config_path, current, settings, revision,
+                          operator_image, verify, lambda: dc("stop", "-t", "45", "frontend"), resume_old,
+                          docker=docker_call, target_engines=engines)
+        # Preserve Cash's existing local/offsite backup and ledger validation.
+        # If legacy backup fails before SQL, resume the exact old frontend.
+        try:
+            backed_up = existing_services(current, expected, require_schema_match)
+        except (Exception, SystemExit):
+            resume_old()
+            verify()
+            raise
+    else:
+        backed_up = existing_services(current, expected, require_schema_match)
     if require_schema_match:
         run(["docker", "volume", "inspect", project+"_signatures"], stdout=subprocess.DEVNULL)
         check_data_services_running()
