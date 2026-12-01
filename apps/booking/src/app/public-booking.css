@@ -1,0 +1,69 @@
+/* Public booking flow; operator and authenticated dashboards retain their existing form. */
+.booking-public-flow{--booking-ui:#7856b8;--booking-line:#dce3e9;--booking-muted:#52616e;color:#253746;display:grid;gap:16px;min-width:0;width:100%;max-width:1100px;margin:auto}
+.booking-public-flow :is(section,aside){margin:0;padding:clamp(14px,3vw,24px);border:1px solid var(--booking-line);border-radius:16px;background:white;min-width:0}
+.booking-public-flow :is(h1,h2,p){margin:0;overflow-wrap:anywhere}
+.booking-public-flow h1{font-size:clamp(1.35rem,4vw,2rem);line-height:1.2}
+.booking-public-flow h2{font-size:1.2rem}
+.booking-public-flow .booking-public-hero{display:grid;gap:10px;border-top:3px solid var(--booking-tenant-accent)}
+.booking-public-cover{aspect-ratio:3/1;overflow:hidden;border-radius:12px}
+.booking-public-cover img{display:block;width:100%;height:100%!important;object-fit:cover}
+.booking-public-identity{display:flex;align-items:center;gap:12px;min-width:0}
+.booking-public-identity img{width:64px;height:64px!important;object-fit:cover;flex:none}
+.booking-public-identity small,.booking-public-flow small,.booking-public-aside p{color:var(--booking-muted)}
+.booking-public-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;list-style:none;padding:0;margin:0}
+.booking-public-progress li{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;font-size:.83rem;font-weight:650;color:var(--booking-muted);text-align:center}
+.booking-public-progress li span{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#e8eaf0}
+.booking-public-progress li[aria-current],.booking-public-progress li[data-done="true"]{color:var(--booking-ui)}
+.booking-public-progress li[aria-current] span,.booking-public-progress li[data-done="true"] span{background:var(--booking-ui);color:white}
+.booking-public-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,320px);gap:16px;align-items:start}
+.booking-public-step{scroll-margin-top:88px}
+.booking-public-step form{display:grid;gap:16px;margin:0;padding:0;border:0;box-shadow:none;background:none;min-width:0}
+.booking-public-step fieldset{display:grid;gap:8px;border:0;margin:0;padding:0;min-width:0}
+.booking-public-step legend{font-weight:700;padding:0;margin-bottom:8px}
+.booking-public-step label{display:grid;gap:6px;font-weight:600;font-size:.9rem;margin:0;min-width:0}
+.booking-public-step :is(input:not([type=checkbox]),select,textarea){width:100%;max-width:100%;min-width:0;min-height:44px;color:#253746;background:white;font-size:16px}
+body[data-mumix-product="booking"] .booking-public-flow button{background:var(--booking-ui);color:#fff;min-height:44px;border:1px solid transparent;border-radius:10px;line-height:1.25;font-weight:650}
+body[data-mumix-product="booking"] .booking-public-flow button.booking-public-choice,body[data-mumix-product="booking"] .booking-public-flow button.booking-public-secondary{color:var(--booking-ui);background:white;border:1px solid var(--booking-line)}
+body[data-mumix-product="booking"] .booking-public-flow button.booking-public-choice[aria-pressed="true"]{border-color:var(--booking-ui);background:#f0eaf9;color:#55378f;box-shadow:inset 0 0 0 1px var(--booking-ui)}
+.booking-public-flow button:focus-visible,.booking-public-flow input:focus-visible,.booking-public-flow select:focus-visible{outline:2px solid var(--booking-ui);outline-offset:2px}
+.booking-public-services{display:grid;gap:8px}
+.booking-public-services button{display:flex;align-items:center;text-align:left;gap:10px;padding:12px;min-width:0}
+.booking-public-services button img{width:76px;height:76px!important;flex:none;object-fit:cover}
+.booking-public-services button span{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.booking-public-services button b{font-size:.88rem}
+.booking-public-dates,.booking-public-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr));gap:8px}
+.booking-public-dates button,.booking-public-slots button{padding:8px;overflow-wrap:normal}
+.booking-public-counter{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;max-width:220px}
+.booking-public-counter input{text-align:center}
+.booking-public-counter button{padding:0;font-size:1.2rem}
+.booking-public-checking,.booking-public-error,.booking-public-available{padding:10px 12px;border-radius:10px;font-size:.9rem;overflow-wrap:anywhere}
+.booking-public-checking{background:#f2f4f7;color:var(--booking-muted)}
+.booking-public-error{background:#fff0f0;color:#982424}
+.booking-public-error button{margin-top:8px}
+.booking-public-available{background:#eaf8ee;color:#17623b}
+.booking-public-summary{display:grid;gap:10px;margin:0}
+.booking-public-summary>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;align-items:start}
+.booking-public-summary dt{color:var(--booking-muted);font-size:.88rem}
+.booking-public-summary dd{margin:0;text-align:right;overflow-wrap:anywhere;font-weight:650}
+.booking-public-aside{position:sticky;top:88px;display:grid;gap:14px}
+.booking-public-aside p{font-size:.86rem}
+.booking-public-terms{border:1px solid var(--booking-line);border-radius:10px;padding:12px}
+.booking-public-terms summary{cursor:pointer;font-weight:650}
+.booking-public-terms p{margin-top:10px;font-size:.88rem}
+.booking-public-step .booking-public-consent{display:flex;align-items:flex-start;gap:10px}
+.booking-public-consent input{width:18px;height:18px;flex:none;margin:2px 0 0;accent-color:var(--booking-ui)}
+.booking-public-actions{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--booking-line);padding-top:12px;background:white;min-width:0}
+.booking-public-actions>div:first-child{display:grid;min-width:0}
+.booking-public-actions strong{color:var(--booking-ui);overflow-wrap:anywhere}
+.booking-public-buttons{display:flex;gap:8px;min-width:0}
+.booking-public-success{display:grid;gap:12px;max-width:600px;margin:16px auto;text-align:center}
+.booking-public-success a.button{color:white}
+@media(max-width:760px){
+ .booking-public-grid{grid-template-columns:minmax(0,1fr)}
+ .booking-public-aside{display:none}
+ .booking-public-progress li{flex-direction:column;font-size:.76rem}
+ .booking-public-actions{position:sticky;bottom:0;z-index:5;padding:10px 0 max(10px,env(safe-area-inset-bottom));box-shadow:0 -6px 12px #2537460a}
+ .booking-public-dates,.booking-public-slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .booking-public-buttons button{padding-inline:10px;font-size:.88rem}
+}
+@media(max-width:360px){.booking-public-actions{flex-direction:column;align-items:stretch}.booking-public-buttons>*{flex:1}.booking-public-services button img{width:56px;height:56px!important}}
