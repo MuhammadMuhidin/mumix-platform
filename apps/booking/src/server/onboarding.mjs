@@ -1,7 +1,7 @@
 import {db} from './db.mjs';
 import {profile} from '../domain/config.mjs';
 export async function bookingOnboarding(actor){
- if(actor.role!=='owner'||!actor.tenant_id||actor.suspension!=='none'&&actor.suspension!=='active'&&actor.suspension!=='normal')return null;
+ if(actor.role!=='owner'||!actor.tenant_id||actor.suspension!=='none')return null;
  if(!actor.expires_at||new Date(actor.expires_at)<=new Date())return null;
  const {rows:[t]}=await db().query(`SELECT t.name,t.slug,t.timezone,t.config,t.publication,
  EXISTS(SELECT 1 FROM resources WHERE tenant_id=t.id AND active) AS resource,
