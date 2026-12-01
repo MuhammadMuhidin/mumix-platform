@@ -22,6 +22,7 @@ async function login(page:Page,user:string,pass:string){
 }
 async function change(page:Page,old:string,next:string){
  await expect(page).toHaveURL(/\/change-password/);
+ await expect(page.locator(".mumix-auth-card")).toBeVisible();
  await inspectPage(page,"change-password");
  await expect(page.getByLabel("Kata sandi saat ini",{exact:true})).toHaveCount(0);
  // Reusing the temporary password must still be rejected by the server.
@@ -33,7 +34,9 @@ async function change(page:Page,old:string,next:string){
   const field=page.getByLabel(label,{exact:true});
   await expect(field).toHaveAttribute("type","password");
   await field.fill(value);
+  const before=await field.boundingBox();
   await page.getByRole("button",{name:"Tampilkan "+label.toLowerCase(),exact:true}).click();
+  expect(await field.boundingBox()).toEqual(before);
   await expect(field).toHaveAttribute("type","text");
   await expect(field).toHaveValue(value);
   await expect(page).toHaveURL(/\/change-password/);
