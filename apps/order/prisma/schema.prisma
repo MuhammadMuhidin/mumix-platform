@@ -64,6 +64,7 @@ model Account {
   role AccountRole
   active Boolean @default(true)
   must_change_password Boolean @default(true)
+  temporary_password_expires_at DateTime? @db.Timestamptz(6)
   created_at DateTime @default(now()) @db.Timestamptz(6)
   sessions Session[]
   subscriptions Subscription[]
