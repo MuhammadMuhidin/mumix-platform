@@ -65,7 +65,7 @@ export default async function Home() {
   const wa = config().WHATSAPP_NUMBER;
   return (
     <div className="landing">
-      <section className="hero">
+      <section className="hero" id="beranda">
         <div className="hero-copy">
           <p className="eyebrow">Untuk bendahara kas bersama</p>
           <h1>Catat kas dengan rapi. <em>Bagikan dengan jelas.</em></h1>
