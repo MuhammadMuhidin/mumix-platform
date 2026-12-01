@@ -35,6 +35,9 @@ type Props = {
   login?: boolean;
   logout?: boolean;
   idempotent?: boolean;
+  successMessage?: string;
+  danger?: boolean;
+  resetOnSuccess?: boolean;
 };
 export function ActionForm({
   path,
@@ -45,6 +48,9 @@ export function ActionForm({
   login,
   logout,
   idempotent,
+  successMessage,
+  danger,
+  resetOnSuccess,
 }: Props) {
   const submitting = useRef(false);
   const financeScope = useFinanceScope();
@@ -152,6 +158,7 @@ export function ActionForm({
           if (attempt) clearAttempt(attempt);
           form.reset();
         }
+        if (resetOnSuccess) form.reset();
         window.dispatchEvent(new Event("cash:toast"));
         setResult(
           body.credential
@@ -161,7 +168,7 @@ export function ActionForm({
                 ? body.paymentIds.length + " pembayaran anggota dicatat."
               : typeof body.generated === "number"
                 ? body.generated + " tagihan baru dibuat."
-                : "Perubahan tersimpan.",
+                : (successMessage ?? "Perubahan tersimpan."),
         );
         router.refresh();
       } catch (err) {
@@ -235,11 +242,11 @@ export function ActionForm({
         {fields.some((f) => f.name === "slug" && !f.readOnly) && (
           <PortalAvailability slug={preview} />
         )}
-        <button disabled={busy}>{busy ? "Memproses…" : label}</button>
+        <button className={danger ? "cash-admin-danger" : undefined} disabled={busy}>{busy ? "Memproses…" : label}</button>
         {error && <span role="alert">{error}</span>}
         {reauth && <p><a href="/login" target="_blank" rel="noopener noreferrer">Masuk kembali di tab baru</a>. Setelah berhasil, kembali ke form ini dan kirim ulang tanpa mengubah isian.</p>}
         {result && (
-          <output className={persistentResult ? undefined : "toast"}>
+          <output role="status" className={persistentResult ? undefined : "toast"}>
             {result}
           </output>
         )}
