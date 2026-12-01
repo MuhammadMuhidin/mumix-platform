@@ -108,6 +108,10 @@ build_release_images "$require_schema_match"
 docker compose config --format json | python3 infra/deploy/production-guard.py identity "$mode"
 if [[ $require_schema_match == 1 ]]; then check_existing_schema; fi
 snapshot_dir=
+if [[ $mode == update && $require_schema_match == 0 && ${MUMIX_BACKUP_EXPERIMENTAL:-0} == 1 ]]; then
+  # Native deployment lock is already held. Protection runs before production SQL.
+  python3 ../../infra/backup/wedding_migration.py
+fi
 if [[ $mode == update ]]; then
   # Build before downtime; quiesce all writers before taking the baseline.
   docker compose stop frontend backend core worker
