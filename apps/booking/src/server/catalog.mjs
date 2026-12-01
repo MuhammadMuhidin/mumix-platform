@@ -5,6 +5,7 @@ import {profile,service,resource,method,uuid,name,dateTime} from '../domain/conf
 import {calendarWeek} from '../domain/workspace-dates.mjs';
 import {profileValidationMessage} from '../domain/profile-form.mjs';
 import {expireHolds} from './engine.mjs';
+import {randomBytes} from 'node:crypto';
 import {hashPassword} from './auth.mjs';
 const validate=(schema,data)=>{const parsed=schema.safeParse(data);if(!parsed.success)throw new HttpError(400,schema===profile?profileValidationMessage(parsed.error.issues[0]):(parsed.error.issues[0]?.message??'Data tidak valid'));return parsed.data;};
 const activeStatuses="('held','proof_pending','approval_pending','correction','confirmed','checked_in')";
@@ -20,7 +21,9 @@ export async function catalog(a){if(a.role!=='owner'||!a.tenant_id)throw new Htt
 export async function catalogCommand(a,cmd){
  if(!cmd||typeof cmd.action!=='string')throw new HttpError(400,'Data tidak valid');
  const action=cmd.action;
- const pass=['staff_create','staff_reset'].includes(action)?await hashPassword(validate(z.string().min(15).max(128),cmd.password)):null;
+ if(['staff_create','staff_reset'].includes(action)&&Object.hasOwn(cmd,'password'))throw new HttpError(400,'Kata sandi sementara dibuat oleh sistem');
+ const credential=['staff_create','staff_reset'].includes(action)?randomBytes(32).toString('hex'):null;
+ const pass=credential?await hashPassword(credential):null;
  return tenantWrite(a,'configure',['owner'],async(c,t)=>{
  await expireHolds(c,t.id);let entity=null;
  if(action==='profile'){
@@ -94,7 +97,7 @@ export async function catalogCommand(a,cmd){
   entity=(await c.query('INSERT INTO blocks(tenant_id,resource_id,starts_at,ends_at,reason) VALUES($1,$2,$3,$4,$5) RETURNING id',[t.id,v.resourceId,v.start,v.end,v.reason])).rows[0].id;
  }else if(action==='unblock'){entity=validate(uuid,cmd.id);await c.query('DELETE FROM blocks WHERE tenant_id=$1 AND id=$2',[t.id,entity]);}
  else throw new HttpError(400,'Aksi tidak didukung');
- await audit(c,t.id,a.id,action,entity);return {ok:true,id:entity};
+ await audit(c,t.id,a.id,action,entity);return {ok:true,id:entity,...(credential?{credential}:{})};
  });
 }
 

@@ -84,9 +84,10 @@ test('reservation summary is tenant scoped and independent of page offset',async
 test('owner staff reset revokes sessions and rejects foreign tenant staff',async()=>{
  const f=await fixture(),g=await fixture(),owner=await accountFor(f.t),staff=await accountFor(f.t,'staff'),foreign=await accountFor(g.t,'staff');
  const {catalogCommand}=await import('../../src/server/catalog.mjs');const {session,login}=await import('../../src/server/auth.mjs');
- const password='replacement workspace password';
- await assert.rejects(()=>catalogCommand(owner.actor,{action:'staff_reset',id:foreign.actor.id,password}),e=>e.status===404);
- await catalogCommand(owner.actor,{action:'staff_reset',id:staff.actor.id,password});
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'staff_reset',id:foreign.actor.id}),e=>e.status===404);
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'staff_reset',id:staff.actor.id,password:'manual override forbidden'}),e=>e.status===400);
+ const {credential:password}=await catalogCommand(owner.actor,{action:'staff_reset',id:staff.actor.id});
+ assert.match(password,/^[0-9a-f]{64}$/);
  await assert.rejects(()=>session(staff.raw,['staff']),e=>e.status===401);
  await login(staff.username,password);await session(foreign.raw,['staff']);
 });

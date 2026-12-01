@@ -24,3 +24,5 @@ The Astro landing serves complete HTML; do not obscure its copy, navigation or i
 
 ### Kata sandi
 `secure-password-field.jsx` disinkronkan ke empat produk melalui `sync-brand.py`. Tombol tampil/sembunyi dan generator browser memakai Web Crypto; tidak menyimpan kata sandi di localStorage. Validasi, masa berlaku, hash dan sesi tetap milik backend produk masing-masing.
+
+`issued-credential.jsx` menampilkan kredensial yang baru diterbitkan server, tersamarkan secara default, dapat disalin dan ditutup. Jangan simpan di storage browser, URL atau log.
