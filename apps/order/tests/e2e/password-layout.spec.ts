@@ -65,7 +65,8 @@ for (const width of [360,390,1440]) test('Order change-password uses the same fi
  await page.getByLabel('Buka menu akun').click();
  await page.getByRole('link',{name:'Ganti kata sandi',exact:true}).click();
  await expect(page).toHaveURL(/\/change-password$/);
- await expect(page.locator('.mumix-auth-card')).toBeVisible();
+ await expect(page.locator('.mumix-shared-dashboard .mumix-auth-card')).toBeVisible();
+ await expect(page.getByLabel('Buka menu akun')).toBeVisible();
  for(const label of ['Kata sandi saat ini','Kata sandi baru','Ulangi kata sandi']){
   expect(await readStyle(label)).toEqual(expected);
   const field=page.getByLabel(label,{exact:true});

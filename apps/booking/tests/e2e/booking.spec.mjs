@@ -221,7 +221,8 @@ test('account password change has save and cancel without logging out',async({pa
  await page.getByLabel('Buka menu akun').click();
  await page.getByRole('link',{name:'Ganti kata sandi',exact:true}).click();
  await expect(page).toHaveURL(/\/dashboard\/change-password$/);
- const passwordCard=page.locator('.mumix-auth-card');
+ const passwordCard=page.locator('.mumix-shared-dashboard .mumix-auth-card');
+ await expect(page.getByLabel('Buka menu akun')).toBeVisible();
  await expect(passwordCard.getByRole('button',{name:'Simpan kata sandi',exact:true})).toBeVisible();
  await expect(passwordCard.getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
  await expect(passwordCard.getByRole('link',{name:'Batal',exact:true})).toBeVisible();
