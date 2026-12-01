@@ -19,9 +19,9 @@ for (const viewport of [
       await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
       await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
       await expect(page.getByLabel("Kode sekali pakai")).not.toBeVisible();
-      await page.getByText("Aktivasi atau reset akun",{exact:true}).click();
+      await page.getByText("Gunakan kode aktivasi lama",{exact:true}).click();
       await expect(page.getByLabel("Kode sekali pakai")).toBeVisible();
-      await page.getByText("Aktivasi atau reset akun",{exact:true}).click();
+      await page.getByText("Gunakan kode aktivasi lama",{exact:true}).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath("login.png"), fullPage: true, animations: "disabled" });
     });
