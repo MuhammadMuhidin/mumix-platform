@@ -67,3 +67,19 @@ body[data-mumix-product="booking"] .booking-public-flow button.booking-public-ch
  .booking-public-buttons button{padding-inline:10px;font-size:.88rem}
 }
 @media(max-width:360px){.booking-public-actions{flex-direction:column;align-items:stretch}.booking-public-buttons>*{flex:1}.booking-public-services button img{width:56px;height:56px!important}}
+
+/* Calendar navigation is independent of the selected date. */
+.booking-public-calendar{display:grid;gap:10px;border:1px solid var(--booking-line);border-radius:12px;padding:10px;min-width:0}
+.booking-public-calendar-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;text-align:center}
+.booking-public-calendar-nav button{padding:0;font-size:1.5rem}
+.booking-public-month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;align-items:center}
+.booking-public-weekday{text-align:center;color:var(--booking-muted);font-size:.75rem;font-weight:600;padding:4px 0}
+body[data-mumix-product="booking"] .booking-public-month-grid button{width:100%;min-width:0;min-height:40px;padding:4px 0;font-size:.88rem;border-color:transparent;border-radius:8px}
+body[data-mumix-product="booking"] .booking-public-month-grid button[data-closed="true"]:not(:disabled){text-decoration:line-through;color:#80505a;background:#fff1f2}
+body[data-mumix-product="booking"] .booking-public-month-grid button[aria-pressed="true"]{background:#f0eaf9;color:#55378f;border-color:var(--booking-ui);box-shadow:inset 0 0 0 1px var(--booking-ui)}
+body[data-mumix-product="booking"] .booking-public-month-grid button:disabled{background:#f3f4f6;color:#929aa4;opacity:1;text-decoration:none}
+.booking-public-calendar-caption{font-size:.75rem}
+.booking-public-selected-date,.booking-public-next-hint{color:var(--booking-muted);font-size:.85rem}
+.booking-public-field-error{color:#982424;background:#fff0f0;border-radius:8px;padding:8px 10px;font-size:.85rem;font-weight:500;overflow-wrap:anywhere}
+.booking-public-step [aria-invalid="true"]{border-color:#b42318}
+@media(max-width:360px){.booking-public-calendar{padding:6px}.booking-public-month-grid{gap:2px}.booking-public-weekday{font-size:.67rem}}

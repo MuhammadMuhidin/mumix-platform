@@ -42,3 +42,62 @@ export function suggestedTimes(date,duration,tenant,service,now){
  }
  return [...values].sort();
 }
+
+export function durationError(duration,s){
+ if(!Number.isInteger(duration)||duration<s.min||duration>s.max)return 'Durasi harus antara '+s.min+' dan '+s.max+' menit.';
+ if((duration-s.min)%s.step)return 'Durasi harus mengikuti kelipatan '+s.step+' menit dari '+s.min+' menit. Contoh: '+[s.min,s.min+s.step,s.min+2*s.step].filter(n=>n<=s.max).join(', ')+' menit.';
+ return '';
+}
+export function participantError(n,s){
+ if(!Number.isInteger(n)||n<s.minParticipants)return 'Minimal '+s.minParticipants+' peserta.';
+ if(n>s.maxParticipants)return 'Maksimal '+s.maxParticipants+' peserta.';
+ return '';
+}
+export function isOperatingDate(date,tenant){
+ return intervals(date,tenant.schedule).some(([a,b])=>a<day&&b>0);
+}
+export function dateError(date,tenant,now){
+ if(!date||!Number.isFinite(Date.parse(date+'T00:00:00Z')))return 'Pilih tanggal reservasi.';
+ const first=localDate(now+Math.max(0,tenant.leadMin??0)*minute,tenant.timezone),last=localDate(now+(tenant.leadMax??525600)*minute,tenant.timezone);
+ if(date<first)return 'Tanggal ini sudah lewat atau terlalu dekat dengan waktu sekarang.';
+ if(date>last)return 'Tanggal ini melewati batas pemesanan yang diizinkan.';
+ if(!isOperatingDate(date,tenant))return 'Usaha tutup pada tanggal ini. Pilih tanggal operasional lain.';
+ return '';
+}
+export function timeError(date,time,duration,tenant,s,now){
+ if(!time)return 'Pilih jam reservasi.';
+ const start=localStart(date,time,tenant.timezone),m=timeMinutes(time);
+ if(!Number.isFinite(start)||!Number.isFinite(m))return 'Masukkan jam yang valid (00:00–23:59).';
+ if(start<now+Math.max(0,tenant.leadMin??0)*minute)return 'Jam terlalu dekat atau sudah lewat. Reservasi minimal '+(tenant.leadMin??0)+' menit sebelumnya.';
+ if(start>now+(tenant.leadMax??525600)*minute)return 'Jam melewati batas waktu pemesanan ('+(tenant.leadMax??525600)+' menit ke depan).';
+ const ranges=intervals(date,tenant.schedule);
+ if(!ranges.some(([a,b])=>a<=m&&m<b))return 'Jam mulai di luar jam operasional. Pilih jam yang tercantum.';
+ if(!ranges.some(([a,b])=>a<=m&&m+duration<=b))return 'Durasi ini melewati jam tutup atau jeda operasional. Pilih jam lebih awal atau durasi lebih pendek.';
+ if(!fitsOperatingHours(date,time,duration,tenant,s,now))return 'Jadwal tidak cukup untuk waktu persiapan atau jeda layanan. Pilih jam lain.';
+ return '';
+}
+export function monthCells(month){
+ const first=month+'-01',weekday=(new Date(first+'T00:00:00Z').getUTCDay()+6)%7;
+ return Array.from({length:42},(_,i)=>addDate(first,i-weekday));
+}
+export function moveMonth(month,delta){
+ const d=new Date(month+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()+delta);return d.toISOString().slice(0,7);
+}
+export function bookingError(message){
+ return ({
+ 'INVALID_RANGE':'Durasi atau jumlah peserta tidak sesuai ketentuan layanan. Periksa pilihan Anda.',
+ 'INVALID_DP':'Uang muka layanan tidak dapat dihitung. Hubungi pemilik usaha.',
+ 'PRICE_LIMIT':'Total biaya melebihi batas yang diizinkan. Kurangi durasi atau peserta.',
+ 'Di luar jadwal operasional':'Jadwal berada di luar jam operasional, termasuk waktu persiapan dan jeda layanan. Pilih jam lain.',
+ 'Di luar batas pengajuan':'Jadwal terlalu dekat atau terlalu jauh dari waktu sekarang. Pilih tanggal atau jam lain.',
+ 'Jadwal tidak tersedia':'Jam atau fasilitas yang dipilih sudah tidak tersedia. Pilih jam atau fasilitas lain.',
+ 'Sesi tidak tersedia':'Sesi ini tidak lagi tersedia. Pilih sesi lain.',
+ 'Kapasitas tidak mencukupi':'Kapasitas tersisa tidak cukup untuk jumlah peserta. Kurangi peserta atau pilih sesi lain.',
+ 'Pilihan sumber daya tidak valid':'Pilihan fasilitas tidak valid atau sudah berubah. Pilih kembali fasilitas.',
+ 'Sumber daya tidak tersedia':'Fasilitas layanan sedang tidak tersedia. Pilih layanan lain atau hubungi pemilik usaha.',
+ 'INVALID_PHONE':'Masukkan nomor WhatsApp Indonesia yang valid.',
+ 'REQUIRED_ANSWER':'Lengkapi pertanyaan yang wajib dijawab.',
+ 'INVALID_ANSWER':'Periksa kembali format jawaban.',
+ 'Harga atau ketentuan berubah. Periksa ulang.':'Harga atau ketentuan berubah. Periksa kembali jadwal dan harga sebelum melanjutkan.'
+ })[message]||message||'Permintaan gagal. Coba kembali.';
+}
