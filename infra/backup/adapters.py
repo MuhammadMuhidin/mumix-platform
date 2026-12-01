@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess
+from urllib.parse import urlsplit, unquote
 from pathlib import Path
 
 from archive import private_dir, private_file, require_space
@@ -95,6 +96,58 @@ def write_payload(path, data):
         stream.write(data)
 
 
+def check_standard_config(product, rows, release, env):
+    """Reject backups of an edited config that no longer matches active secrets."""
+    by_service = {}
+    for row in rows:
+        labels = row["Config"]["Labels"]
+        if labels.get("com.docker.compose.project") != product:
+            raise ValueError("Unexpected product config source")
+        service = labels.get("com.docker.compose.service")
+        if service in ("frontend", "postgres", "minio"):
+            if service in by_service:
+                raise ValueError("Duplicate product config source")
+            by_service[service] = row
+    if set(by_service) != {"frontend", "postgres", "minio"}:
+        raise ValueError("Missing active product configuration")
+    if by_service["frontend"]["Image"] != release["image"].split()[0]:
+        raise ValueError("Frontend image does not match active release")
+    live = {s: dict(item.split("=", 1) for item in row["Config"]["Env"] if "=" in item)
+            for s, row in by_service.items()}
+    def equal(service, name, expected):
+        if not expected or live[service].get(name) != expected:
+            raise ValueError("Active product config differs from backup config")
+    db_keys = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD") if product == "booking" else (
+        ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD")
+        if product == "cash" else ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD"))
+    for name in db_keys:
+        equal("postgres", name, env[name])
+    equal("postgres", "POSTGRES_DB", product)
+    equal("minio", "MINIO_ROOT_USER", "booking-root" if product == "booking" else env["MINIO_ROOT_USER"])
+    equal("minio", "MINIO_ROOT_PASSWORD", env["MINIO_ROOT_PASSWORD"])
+    urls = {"DATABASE_URL": "RUNTIME_PASSWORD"} if product == "booking" else {
+        "CONTROL_DATABASE_URL": "CONTROL_PASSWORD", "TENANT_DATABASE_URL": "TENANT_PASSWORD"}
+    if product == "cash":
+        urls["PUBLIC_DATABASE_URL"] = "PUBLIC_PASSWORD"
+    for name, key in urls.items():
+        parsed = urlsplit(live["frontend"].get(name, ""))
+        if parsed.scheme not in ("postgres", "postgresql") or unquote(parsed.password or "") != env[key] or parsed.path != "/" + product:
+            raise ValueError("Active runtime database URL differs")
+        expected_role = product + "_" + key.removesuffix("_PASSWORD").lower()
+        if unquote(parsed.username or "") != expected_role or parsed.hostname != product + "-postgres":
+            raise ValueError("Unexpected runtime database identity")
+    if product == "booking":
+        equal("frontend", "BOOKING_TOKEN_SECRET", env["BOOKING_TOKEN_SECRET"])
+        equal("frontend", "S3_SECRET_KEY", env["STORAGE_PASSWORD"])
+        equal("frontend", "S3_BUCKET", "booking-private")
+        equal("frontend", "S3_ACCESS_KEY", "booking-app")
+    else:
+        for name in ("STORAGE_BUCKET", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY"):
+            equal("frontend", name, env[name])
+        if product == "cash":
+            equal("frontend", "RATE_KEY", env["RATE_KEY"])
+
+
 def capture_standard(product, config, release, env, payload, docker):
     """Collect DB/objects/config for Order, Booking and Cash on stopped writers.
 
@@ -118,7 +171,9 @@ def capture_standard(product, config, release, env, payload, docker):
                      stdout=subprocess.PIPE, text=True).stdout.splitlines()
         if not ids:
             raise ValueError("No product containers")
-        return inspect_services(product, json.loads(docker("inspect", *ids, stdout=subprocess.PIPE, text=True).stdout))
+        rows = json.loads(docker("inspect", *ids, stdout=subprocess.PIPE, text=True).stdout)
+        check_standard_config(product, rows, release, env)
+        return inspect_services(product, rows)
 
     active = inspect()
     pg, storage = active["postgres"]["Id"], active["minio"]["Id"]
@@ -144,8 +199,12 @@ def capture_standard(product, config, release, env, payload, docker):
             return None
         return exec_pg(*args, stdout=subprocess.PIPE, text=True).stdout.strip()
 
+    def check_sessions(db):
+        if pg_query(db, "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type=\x27client backend\x27 AND usename<>current_user") != "0":
+            raise ValueError("Runtime database connections remain after quiesce")
     total = 0
     for db in spec["databases"]:
+        check_sessions(db)
         size = exec_pg("psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", spec["user"], "-d", db,
                        "-c", "SELECT pg_database_size(current_database())", text=True,
                        stdout=subprocess.PIPE).stdout.strip()
@@ -178,6 +237,8 @@ def capture_standard(product, config, release, env, payload, docker):
     verify_history(product, release["schema"], query)
     write_payload(payload / "configuration.env", config.read_bytes())
     write_payload(payload / "release.json", json.dumps(release, sort_keys=True).encode())
+    for db in spec["databases"]:
+        check_sessions(db)
     final = inspect()
     if any(final[s]["Id"] != active[s]["Id"] for s in final):
         raise ValueError("Data service changed during snapshot")

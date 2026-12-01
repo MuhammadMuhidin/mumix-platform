@@ -8,13 +8,15 @@ import tempfile
 from pathlib import Path
 
 from adapters import capture_standard
-from archive import private_dir, private_file, publish, open_verified
+from archive import PRODUCTS, private_dir, private_file, publish, open_verified
 from monitoring import event, record, notify
 from jobs import serial_lock
 from restore import restore_standard
 from catalog import register, cleanup, select, record_restore, stamp
 
 def root_paths(product):
+    if product not in PRODUCTS:
+        raise ValueError("Unknown backup product")
     root = Path.home() / ".mumix-backup"
     # Setup must have been performed explicitly; do not regenerate lost keys.
     if not root.is_dir() or not (root / "keys").is_dir():
@@ -49,12 +51,13 @@ def manual_backup(product, config, active, settings, verify, stop, resume, docke
                 # Always try to resume even if the stop command partially fails.
                 try:
                     stop()
+                    snapshot_at = stamp()
                     meta = capture(product, config, active, settings, payload, docker)
                 finally:
                     resume()
                 verify()
                 meta["kind"] = "manual"
-                meta["created_at"] = stamp()
+                meta["created_at"] = snapshot_at
                 archive = publish(product, payload, meta, key, destination)
                 register(product, key, destination, archive)
                 cleanup(product, key, destination, archive.name)

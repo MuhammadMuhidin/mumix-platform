@@ -127,9 +127,10 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                     nonlocal stopped
                     stopped = True
                     stop()
+                    snapshot_at = stamp()
                     meta = capture_standard(product, config, active, settings, payload, docker)
                     meta["kind"] = "pre-migration"
-                    meta["created_at"] = stamp()
+                    meta["created_at"] = snapshot_at
                     meta["target_revision"] = revision
                     archive = publish(product, payload, meta, key, destination)
                     register(product, key, destination, archive)

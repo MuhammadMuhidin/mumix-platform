@@ -53,10 +53,10 @@ def references(product, query, inventory):
     elif product == "booking":
         # All referenced assets, including inactive/historical QRIS.
         refs = query("SELECT object_key FROM public.payment_proofs UNION SELECT object_key FROM public.operator_evidence UNION SELECT object_key FROM public.media_assets")
-        # Historical records may predate content_sha; compare all known digests.
-        proof = query("SELECT content_sha || '  ' || object_key FROM public.payment_proofs WHERE content_sha IS NOT NULL")
-        if not set(proof.splitlines()) <= {value + "  " + key for key, value in inventory.items()}:
-            raise ValueError("Booking proof checksum mismatch")
+        # Booking content_sha fingerprints the original upload for idempotency.
+        # Stored objects are re-encoded WebP; comparing content_sha to object SHA
+        # would reject valid receipts. The object archive independently hashes
+        # and reads back every stored WebP byte.
     else:
         raise ValueError("No product reference checker")
     if not set(refs.splitlines()) <= set(inventory):

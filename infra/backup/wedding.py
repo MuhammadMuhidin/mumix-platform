@@ -132,6 +132,11 @@ def capture_wedding(product, config, release, settings, payload, docker):
             pg_exec(*args, stdout=stream)
             return
         return pg_exec(*args, text=True, stdout=subprocess.PIPE).stdout.strip()
+    def check_sessions(db):
+        if pg_query(db, "SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND backend_type=\x27client backend\x27 AND usename<>current_user") != "0":
+            raise ValueError("Wedding writer sessions remain after quiesce")
+    for db in spec["databases"]:
+        check_sessions(db)
     total = sum(int(pg_query(db, "SELECT pg_database_size(current_database())")) for db in spec["databases"])
     require_space(payload, total * 3 + 32 * 1024 * 1024)
     fingerprints = {}
@@ -152,6 +157,8 @@ def capture_wedding(product, config, release, settings, payload, docker):
     volumes = {}
     for service, name in (("minio", "wedding_minio-data"), *REDIS_VOLUMES.items()):
         volumes[service] = cold_snapshot(docker, active[service]["Id"], name, payload / (service + ".tar"))
+    for db in spec["databases"]:
+        check_sessions(db)
     write_payload(payload / "redis-runtime.sh", (APP / "infra/redis/runtime.sh").read_bytes())
     write_payload(payload / "configuration.env", config.read_bytes())
     write_payload(payload / "release.json", json.dumps(release, sort_keys=True).encode())

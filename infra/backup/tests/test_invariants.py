@@ -15,10 +15,11 @@ class InvariantsTest(unittest.TestCase):
             references("order", lambda _: "missing", {})
     def test_booking(self):
         def query(sql):
-            return "abc  proof" if "content_sha" in sql else "proof"
-        references("booking", query, {"proof": "abc"})
+            self.assertNotIn("content_sha", sql)
+            return "proof"
+        references("booking", query, {"proof": "webp-digest"})
         with self.assertRaises(ValueError):
-            references("booking", query, {"proof": "wrong"})
+            references("booking", query, {})
     def test_cash(self):
         def query(sql):
             if "to_regclass" in sql:
