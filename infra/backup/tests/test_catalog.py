@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from archive import key_setup
-from catalog import load,save,cleanup,select
+from catalog import load,save,cleanup,select,record_restore
 
 class CatalogTest(unittest.TestCase):
     def test_retention_authentication_and_quarantine(self):
@@ -25,7 +25,9 @@ class CatalogTest(unittest.TestCase):
             pre=entry("pre",29,"pre-migration"); manual=entry("manual",100,"manual")
             pinned=entry("pinned",40,"daily",pinned=True); fresh=entry("fresh",0,"daily")
             save("cash",key,dest,{"version":1,"product":"cash","entries":[old,tested,pre,manual,pinned,fresh]})
+            record_restore("cash",key,dest,tested["archive"],"failed")
             self.assertEqual(cleanup("cash",key,dest,fresh["archive"],now),[old["archive"]])
+            self.assertTrue((dest/tested["archive"]).exists())
             self.assertEqual(select("cash",key,dest).name,fresh["archive"])
             (dest/fresh["archive"]).write_bytes(b"corrupt")
             with self.assertRaises(ValueError):

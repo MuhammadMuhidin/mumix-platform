@@ -102,18 +102,29 @@ def telegram(config_path,row):
 
 def notify(root,row):
     state=private_dir(root/"status")
-    rows=status(state)
-    previous=next((r for r in rows if r["product"]==row["product"] and r["action"]==row["action"]),None)
     record(state,row)
     cfg=root/"telegram.json"
     if not cfg.is_file() or row["action"]=="telegram":
         return
     bad={"failed","deferred","warning"}
-    changed=previous is None or previous["state"]!=row["state"]
-    stale=previous is not None and datetime.datetime.fromisoformat(row["at"])-datetime.datetime.fromisoformat(previous["at"])>=datetime.timedelta(hours=24)
-    if (row["state"] in bad and (changed or stale)) or (row["state"]=="ok" and previous and previous["state"] in bad):
+    # Track actual delivery separately from job state. A failed Telegram request
+    # must not suppress the next retry, and frequent failed jobs must not reset
+    # the 24-hour reminder window.
+    sent_dir=private_dir(root/"telegram-delivered")
+    sent=sent_dir/(row["product"]+"-"+row["action"]+".json")
+    last=None
+    if sent.exists() or sent.is_symlink():
+        private_file(sent)
+        last=validate_event(json.loads(sent.read_text()))
+        if last["product"]!=row["product"] or last["action"]!=row["action"]:
+            raise ValueError("Telegram delivery identity mismatch")
+    changed=last is None or last["state"]!=row["state"]
+    stale=last is not None and datetime.datetime.fromisoformat(row["at"])-datetime.datetime.fromisoformat(last["at"])>=datetime.timedelta(hours=24)
+    should_send=(row["state"] in bad and (changed or stale)) or (row["state"]=="ok" and last and last["state"] in bad)
+    if should_send:
         try:
             telegram(cfg,row if row["state"]!="ok" else event(row["product"],row["action"],"recovered"))
+            atomic_json(sent,row)
         except (Exception,SystemExit):
             record(state,event("platform","telegram","warning"))
 

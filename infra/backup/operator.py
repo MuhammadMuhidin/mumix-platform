@@ -95,8 +95,11 @@ def install_timers(root,products):
     for timer,action in zip(TIMERS,("daily","weekly")):
         service=timer.replace(".timer",".service")
         script=ROOT/"infra/backup/scheduler.py"
+        from restore import budget
+        cpu, memory=budget()
         body=("[Unit]\nDescription=MUMIX "+action+" backup job\n"
               "[Service]\nType=oneshot\nUMask=0077\nNice=15\nIOSchedulingClass=idle\n"
+              "CPUQuota="+str(float(cpu)*100)+"%\nMemoryMax="+memory+"\n"
               "WorkingDirectory="+unit_quote(ROOT)+"\n"
               "Environment=MUMIX_BACKUP_EXPERIMENTAL=1\n"
               "ExecStart="+unit_quote(sys.executable)+" "+unit_quote(script)+" "+action+"\n"

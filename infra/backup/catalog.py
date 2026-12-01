@@ -36,7 +36,8 @@ def validate(product, body):
         raise ValueError("Catalog identity mismatch")
     seen = set()
     for r in body["entries"]:
-        if set(r) != {"archive","created","kind","revision","size","verified","pinned","restore","restore_at"}:
+        required = {"archive","created","kind","revision","size","verified","pinned","restore","restore_at"}
+        if set(r) not in (required, required | {"last_restore_ok_at"}):
             raise ValueError("Invalid catalog record")
         if not NAME.fullmatch(r["archive"]) or r["archive"] in seen or r["kind"] not in {"daily","manual","pre-migration"}:
             raise ValueError("Invalid archive identity")
@@ -50,6 +51,9 @@ def validate(product, body):
             timestamp(r["restore_at"])
         elif r["restore"] != "none":
             raise ValueError("Missing restore timestamp")
+        last_ok = r.get("last_restore_ok_at")
+        if last_ok is not None and (r["restore_at"] is None or timestamp(last_ok) > timestamp(r["restore_at"])):
+            raise ValueError("Invalid successful restore timestamp")
     return body
 
 def load(product,key,destination):
@@ -74,7 +78,7 @@ def register(product,key,destination,archive):
         meta = manifest["metadata"]
         row = {"archive":archive.name,"created":meta["created_at"],"kind":meta["kind"],
                "revision":meta["revision"],"size":archive.stat().st_size,"verified":True,
-               "pinned":False,"restore":"none","restore_at":None}
+               "pinned":False,"restore":"none","restore_at":None,"last_restore_ok_at":None}
         if timestamp(row["created"]) > now():
             raise ValueError("Future archive timestamp")
     body=load(product,key,destination)
@@ -92,8 +96,10 @@ def cleanup(product,key,destination,new_verified,current_time=None):
     private_file(path)
     if digest(path)!=path.stem:
         raise ValueError("New archive changed before retention")
-    restored=[r for r in rows if r["verified"] and r["restore"]=="ok"]
-    last=max(restored,key=lambda r:timestamp(r["restore_at"]))["archive"] if restored else None
+    def last_success(r):
+        return r.get("last_restore_ok_at") or (r["restore_at"] if r["restore"]=="ok" else None)
+    restored=[r for r in rows if r["verified"] and last_success(r)]
+    last=max(restored,key=lambda r:timestamp(last_success(r)))["archive"] if restored else None
     entries=[Entry(r["archive"],timestamp(r["created"]),r["kind"],r["verified"],
                    r["pinned"] or r["archive"]==last) for r in rows]
     removed=[]
@@ -136,5 +142,7 @@ def record_restore(product,key,destination,archive,result):
     row=next((r for r in body["entries"] if r["archive"]==archive),None)
     if row is None:
         raise ValueError("Restore archive not catalogued")
-    row.update(restore=result,restore_at=stamp())
+    old_success = row.get("last_restore_ok_at") or (row["restore_at"] if row["restore"] == "ok" else None)
+    at = stamp()
+    row.update(restore=result,restore_at=at,last_restore_ok_at=at if result == "ok" else old_success)
     save(product,key,destination,body)

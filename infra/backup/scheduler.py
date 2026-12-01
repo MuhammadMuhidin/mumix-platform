@@ -47,7 +47,8 @@ def sunday_backup_ready(product):
     sunday=current.date()-dt.timedelta(days=(current.weekday()+1)%7)
     start=dt.datetime.combine(sunday,dt.time(2),JAKARTA)
     rows=load(product,key,destination)["entries"]
-    eligible=[r for r in rows if r["verified"] and r["kind"]=="daily" and timestamp(r["created"])>=start]
+    end=start+dt.timedelta(days=1)
+    eligible=[r for r in rows if r["verified"] and r["kind"]=="daily" and start<=timestamp(r["created"])<end]
     if not eligible:
         raise Retryable("Weekly restore requires successful Sunday backup")
     return max(eligible,key=lambda r:timestamp(r["created"]))["archive"]
