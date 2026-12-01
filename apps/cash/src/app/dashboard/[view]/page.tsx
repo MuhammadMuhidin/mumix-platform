@@ -1,4 +1,3 @@
-import {CustomerModal} from "../customer-controls";
 import {QuickTransactions} from "../overview";
 import {customerExperience} from "@/modules/finance/customer-experience";
 import {snapshotLabel} from "@/modules/report/labels";
@@ -103,7 +102,7 @@ export default async function FinancePage(
   const { rows, writable, today, hasNext, retryScope, totals } = await protectedPage((token) =>
     listFinance(token, query),
   );
-  const overview = ["ledger","members"].includes(view) ? await protectedPage(customerExperience) : null;
+  const overview = ["ledger","members"].includes(view) ? await protectedPage(token=>customerExperience(token,false)) : null;
   const publication =
     view === "ledger" && writable
       ? (await protectedPage(dashboard)).profile
@@ -157,8 +156,9 @@ export default async function FinancePage(
       )}
       {view === "bookings" && <p><Link href="/dashboard/invoices">Pilih tagihan mendatang untuk booking.</Link> Pembayaran baru dicatat saat dana benar-benar diterima.</p>}
       {view === "bookings" && writable && <PayInvoices today={today} rows={rows.filter(r=>r.status==="BOOKED"&&r.invoiceId).map(r=>({...r,id:r.invoiceId!,status:"UNPAID"}))} />}
+      {view==="payments"&&<div className="cash-customer-kpis">{totals.map(t=><div className="notice" key={t.status}><small>{labels[t.status]??t.status} · {t.count} catatan</small><strong>{formatMoney(t.amount)}</strong><small>Nominal catatan, termasuk yang sudah dibalik</small></div>)}</div>}
       {view === "payments" && (
-        <Link href="/dashboard/invoices">
+        <Link className="button secondary" href="/dashboard/invoices">
           Pilih tagihan untuk mencatat pembayaran
         </Link>
       )}
@@ -208,7 +208,7 @@ export default async function FinancePage(
         <div className="cash-customer-empty"><span aria-hidden="true">▤</span><strong>Belum ada data</strong><p>Ubah filter atau tambahkan data untuk memulai.</p></div>
       )}
       <div className={view==="activity"?"cash-customer-timeline":"cash-customer-list"}>{rows.map((r) => (
-        <article key={r.id}>
+        <article key={r.id} data-view={view}>
           <div className="row">
             <h2>
               {view === "activity" ? (eventNames[r.label] ?? r.label) : r.label}

@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {foundation,uid} from "../fixtures";
+import {customerExperience,memberFinancialDetail,customerSubscription} from "../../src/modules/finance/customer-experience";
+import {changeFinance} from "../../src/modules/finance/service";
+import {changePortal} from "../../src/modules/tenant/service";
+import {changeCustomerPassword,changeAdminPassword,login} from "../../src/modules/auth/service";
+import {opaque} from "../../src/modules/auth/secrets";
+import {privateReport} from "../../src/modules/report/service";
+test("Cash onboarding is derived from actual tenant data, not a manual checklist",async()=>{
+ const f=await foundation(),a=await f.customer(),b=await f.customer();
+ const initial=await customerExperience(a.token);
+ assert.equal(initial.members,0);assert.equal(initial.balance,"0");assert(initial.steps.every(s=>!s.done));
+ await changePortal(a.token,{action:"SAVE",name:"Kas uji",slug:"setup-"+uid().slice(0,12)},uid());
+ const category=await changeFinance(a.token,{action:"CATEGORY",name:"Kategori",direction:"INCOME",key:uid()},uid());
+ const member=await changeFinance(a.token,{action:"MEMBER",name:"Anggota",code:"A01",joinedOn:initial.today,key:uid()},uid());
+ await changeFinance(a.token,{action:"DIRECT",categoryId:category.id,amount:"12345",date:initial.today,note:"Uji",key:uid()},uid());
+ const actual=await customerExperience(a.token);
+ assert.equal(actual.members,1);assert.equal(actual.balance,"12345");assert.equal(actual.recent[0].amount,"12345");
+ assert(actual.steps.filter(s=>!s.optional).every(s=>s.done));
+ assert.equal((await memberFinancialDetail(a.token,member.id))?.member.code,"A01");
+ assert.equal(await memberFinancialDetail(b.token,member.id),null);
+ assert.equal((await customerExperience(b.token)).balance,"0");
+ assert.equal((await customerSubscription(a.token)).email,a.email);
+ await assert.rejects(customerSubscription(f.admin),{status:403});
+ const today=await privateReport(a.token,{},"today");assert.equal(today.from,today.to);
+ const month=await privateReport(a.token,{},"this-month");assert.equal(month.from,initial.today.slice(0,7)+"-01");assert.equal(month.to,initial.today);
+});
+test("customer password rotation revokes old sessions and never grants admin role",async()=>{
+ const f=await foundation(),a=await f.customer(),next=opaque();
+ await assert.rejects(changeCustomerPassword(f.admin,"wrong",next,uid()),{status:403});
+ await assert.rejects(changeAdminPassword(a.token,a.password,next,uid()),{status:403});
+ await assert.rejects(changeCustomerPassword(a.token,"wrong",next,uid()),{status:400});
+ const token=await changeCustomerPassword(a.token,a.password,next,uid());
+ await assert.rejects(customerExperience(a.token),{status:401});
+ assert.equal((await customerSubscription(token)).email,a.email);
+ assert.equal((await login(a.email,next,"test-"+uid())).role,"CUSTOMER");
+});

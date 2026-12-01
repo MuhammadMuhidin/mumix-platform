@@ -19,14 +19,14 @@ test("bendahara menerbitkan tagihan pengganti dengan tarif yang dikonfirmasi", a
 
   await page.goto("/dashboard/invoices");
   const original = page.locator("article").filter({ hasText: "Dibatalkan" });
-  await original.locator("summary", { hasText: "Terbitkan ulang tagihan" }).click();
-  await original.getByRole("button", { name: "Terbitkan ulang tagihan" }).click();
-  const confirmation = page.getByRole("dialog");
+  await original.getByRole("button", { name: /Terbitkan ulang tagihan/ }).click();
+  await page.getByRole("dialog",{name:"Terbitkan ulang tagihan",exact:true}).getByRole("button",{name:"Terbitkan ulang tagihan",exact:true}).click();
+  const confirmation = page.getByRole("dialog",{name:/^Konfirmasi/});
   await expect(confirmation).toContainText("700");
   await confirmation.getByRole("button", { name: "Konfirmasi", exact: true }).click();
   await expect(original).toContainText("500");
   await expect(page.locator("article").filter({ hasText: "Belum jatuh tempo" })).toContainText("700");
-  await expect(original.locator("summary", { hasText: "Terbitkan ulang tagihan" })).toHaveCount(0);
+  await expect(original.getByRole("button",{name:"Terbitkan ulang tagihan"})).toHaveCount(0);
 });
 
 test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi bukti pengunjung", async ({
@@ -68,7 +68,7 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard/invoices");
-  await page.locator("summary", { hasText: "Catat pembayaran" }).click();
+  await page.getByRole("button", { name: /Catat pembayaran/ }).click();
   for (const checkbox of await page.getByRole("checkbox").all())
     await checkbox.check();
   await page.getByLabel("Tanggal dana diterima").fill("2020-01-12");
@@ -80,9 +80,9 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   await page.screenshot({
     path: test.info().outputPath("pembayaran-mobile.png"),
   });
-  await page.getByRole("button", { name: /Catat pembayaran/ }).click();
+  await page.getByRole("dialog",{name:/^Catat pembayaran/}).getByRole("button", { name: /Catat pembayaran/ }).click();
   await page
-    .getByRole("dialog")
+    .getByRole("dialog",{name:/^Konfirmasi/})
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
   await expect(
@@ -95,11 +95,11 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   await expect(page.locator("article")).toContainText("1.000");
   await expect(page.locator("article")).toContainText("2020-01-12");
   await expect(page.getByText("Rekonsiliasi · 0 selisih")).toBeVisible();
-  await page.locator("summary", { hasText: "Balikkan pembayaran" }).click();
+  await page.getByRole("button", { name: /Balikkan pembayaran/ }).click();
   await page.getByLabel("Alasan koreksi").fill("Pengembalian dana");
-  await page.getByRole("button", { name: "Balikkan pembayaran" }).click();
+  await page.getByRole("dialog",{name:"Balikkan pembayaran",exact:true}).getByRole("button", { name: "Balikkan pembayaran",exact:true }).click();
   await page
-    .getByRole("dialog")
+    .getByRole("dialog",{name:/^Konfirmasi/})
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
   await expect(page.locator("article")).toContainText("Sudah dibalik");
@@ -141,13 +141,13 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
     page.getByRole("heading", { level: 1, name: "Verifikasi bukti" }),
   ).toBeVisible();
   await expect(page.locator("article")).toContainText("Menunggu verifikasi");
-  await page.locator("summary", { hasText: "Setujui bukti" }).click();
+  await page.getByRole("button", { name: /Setujui bukti/ }).click();
   await page.screenshot({
     path: test.info().outputPath("verifikasi-desktop.png"),
   });
-  await page.getByRole("button", { name: "Setujui bukti" }).click();
+  await page.getByRole("dialog",{name:"Setujui bukti",exact:true}).getByRole("button", { name: "Setujui bukti",exact:true }).click();
   await page
-    .getByRole("dialog")
+    .getByRole("dialog",{name:/^Konfirmasi/})
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
   await expect(page.locator("article")).toContainText("Disetujui");
@@ -156,16 +156,16 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   ).json();
   expect(summary.balance).toBe("500");
   await page.goto("/dashboard/invoices");
-  await page.locator("summary", { hasText: "Batalkan tagihan" }).click();
-  await page.getByRole("button", { name: "Batalkan tagihan" }).click();
+  await page.getByRole("button", { name: /Batalkan tagihan/ }).click();
+  await page.getByRole("dialog",{name:"Batalkan tagihan",exact:true}).getByRole("button", { name: "Batalkan tagihan",exact:true }).click();
   await page
-    .getByRole("dialog")
+    .getByRole("dialog",{name:/^Konfirmasi/})
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
   await expect(
     page.locator("article").filter({ hasText: "Dibatalkan" }),
   ).toHaveCount(1);
   await expect(
-    page.locator("summary", { hasText: "Catat pembayaran" }),
+    page.getByRole("button",{name:/Catat pembayaran ·/}),
   ).toHaveCount(0);
 });

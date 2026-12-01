@@ -2,8 +2,10 @@ import { financeRead } from "./service";
 import { localDate } from "./queries";
 import { digest } from "@/modules/auth/secrets";
 import { db } from "@/shared/db";
+import { authenticate } from "@/modules/auth/guards";
+import { denied } from "@/shared/errors";
 
-export function customerExperience(token:string|undefined){
+export function customerExperience(token:string|undefined,includeHistory=true){
  return financeRead(token,async(tx,ctx)=>{
   const t=ctx.tenantId;
   const profile=await tx.profile.findUnique({where:{tenant_id:t},select:{timezone:true,status:true}});
@@ -22,11 +24,11 @@ export function customerExperience(token:string|undefined){
     EXISTS(SELECT 1 FROM invoices WHERE tenant_id=${t}::uuid AND voided_at IS NULL) AS "hasInvoice"
    FROM cash_report_totals(${t}::uuid,date_trunc('month',${today}::date)::date,${today}::date,${today}::date) totals`;
   const categories=await tx.categories.findMany({where:{tenant_id:t,archived:false},select:{id:true,name:true,direction:true},orderBy:{name:"asc"}});
-  const recent=await tx.$queryRaw<{id:string;label:string;day:string;direction:string;amount:string}[]>`SELECT id,note AS label,effective_on::text AS day,direction,amount::text FROM ledger_entries WHERE tenant_id=${t}::uuid AND effective_on<=${today}::date ORDER BY effective_on DESC,posted_at DESC,id DESC LIMIT 5`;
-  const monthly=await tx.$queryRaw<{month:string;income:string;expense:string}[]>`
+  const recent=includeHistory?await tx.$queryRaw<{id:string;label:string;day:string;direction:string;amount:string}[]>`SELECT id,note AS label,effective_on::text AS day,direction,amount::text FROM ledger_entries WHERE tenant_id=${t}::uuid AND effective_on<=${today}::date ORDER BY effective_on DESC,posted_at DESC,id DESC LIMIT 5`:[];
+  const monthly=includeHistory?await tx.$queryRaw<{month:string;income:string;expense:string}[]>`
    SELECT to_char(m.day,'YYYY-MM') AS month,r.income,r.expense
    FROM generate_series(date_trunc('month',${today}::date)-interval '5 months',date_trunc('month',${today}::date),interval '1 month') m(day)
-   CROSS JOIN LATERAL cash_report_totals(${t}::uuid,m.day::date,least((m.day+interval '1 month - 1 day')::date,${today}::date),${today}::date) r ORDER BY m.day`;
+   CROSS JOIN LATERAL cash_report_totals(${t}::uuid,m.day::date,least((m.day+interval '1 month - 1 day')::date,${today}::date),${today}::date) r ORDER BY m.day`:[];
   const steps=[
    {id:"profile",label:"Atur identitas kas",href:"/dashboard/transparency",done:!!profile&&profile.status!=="ARCHIVED"},
    {id:"category",label:"Siapkan kategori transaksi",href:"/dashboard/categories",done:categories.length>0},
@@ -58,8 +60,7 @@ export function memberFinancialDetail(token:string|undefined,id:string){
 // Control role is already used for session authentication. This read is bound to the authenticated customer, never a supplied tenant ID.
 export function customerSubscription(token:string|undefined){
  return db("control").$transaction(async tx=>{
-  const {authenticate}=await import("@/modules/auth/guards");
-  const {denied}=await import("@/shared/errors");
+  
   const actor=await authenticate(tx,token);
   if(actor.role!=="CUSTOMER"||!actor.tenant_id)throw denied();
   const [row]=await tx.$queryRaw<{email:string;plan:string|null;endsAt:Date|null;days:number|null}[]>`SELECT a.email,s.plan_name AS plan,s.ends_at AS "endsAt",s.days FROM accounts a JOIN tenants t ON t.owner_id=a.id LEFT JOIN subscriptions s ON s.tenant_id=t.id WHERE a.id=${actor.user_id}::uuid AND t.id=${actor.tenant_id}::uuid`;
