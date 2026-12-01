@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {db,HttpError,audit} from './db.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {profile,service,resource,method,uuid,name,dateTime} from '../domain/config.mjs';
+import {calendarWeek} from '../domain/workspace-dates.mjs';
 import {profileValidationMessage} from '../domain/profile-form.mjs';
 import {expireHolds} from './engine.mjs';
 import {hashPassword} from './auth.mjs';
@@ -94,5 +95,16 @@ export async function catalogCommand(a,cmd){
  }else if(action==='unblock'){entity=validate(uuid,cmd.id);await c.query('DELETE FROM blocks WHERE tenant_id=$1 AND id=$2',[t.id,entity]);}
  else throw new HttpError(400,'Aksi tidak didukung');
  await audit(c,t.id,a.id,action,entity);return {ok:true,id:entity};
+ });
+}
+
+export async function catalogCalendar(a,anchor,kind){
+ if(typeof anchor!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(anchor)||!Number.isFinite(Date.parse(anchor+'T00:00:00Z'))||new Date(anchor+'T00:00:00Z').toISOString().slice(0,10)!==anchor||!['blocks','sessions'].includes(kind))throw new HttpError(400,'Tanggal kalender tidak valid');
+ return tenantWrite(a,'read',['owner'],async(c,t)=>{
+  const offset=({'Asia/Jakarta':'+07:00','Asia/Pontianak':'+07:00','Asia/Makassar':'+08:00','Asia/Jayapura':'+09:00'})[t.timezone];
+  const from=new Date(calendarWeek(anchor)[0]+'T00:00:00'+offset),to=new Date(+from+7*86400000);
+  const sql=kind==='blocks'?'SELECT id,resource_id,starts_at,ends_at,reason FROM blocks WHERE tenant_id=$1 AND starts_at<$3 AND ends_at>$2 ORDER BY starts_at,id LIMIT 1001':'SELECT id,service_id,starts_at,ends_at,capacity,active FROM service_sessions WHERE tenant_id=$1 AND starts_at<$3 AND ends_at>$2 ORDER BY starts_at,id LIMIT 1001';
+  const rows=(await c.query(sql,[t.id,from.toISOString(),to.toISOString()])).rows;
+  return {entries:rows.slice(0,1000),truncated:rows.length>1000};
  });
 }
