@@ -1,1 +1,2 @@
-export default function Loading(){return <div className="order-owner stack" aria-busy="true"><p role="status">Memuat data outlet…</p><div className="owner-kpis" aria-hidden="true">{Array.from({length:4},(_,i)=><div className="owner-loading" key={i}/>)}</div></div>;}
+import PageSkeleton from "../components/page-skeleton";
+export default function Loading(){return <PageSkeleton variant="dashboard"/>;}

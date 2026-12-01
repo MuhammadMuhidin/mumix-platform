@@ -44,3 +44,12 @@ for filename, targets in {"dashboard-shell.jsx": ["apps/wedding/services/web-fro
             path.parent.mkdir(parents=True,exist_ok=True)
             path.write_bytes(source)
 print("MUMIX shared dashboard: Wedding, Cash, Order, Booking")
+
+for filename,relative in [("skeleton.css","skeleton.css"),("page-skeleton.jsx","components/page-skeleton.jsx")]:
+    source=(ROOT/"design-system"/filename).read_bytes()
+    for product in ("cash","order","booking"):
+        path=ROOT/"apps"/product/"src"/"app"/relative
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Skeleton UI drift: "+str(path.relative_to(ROOT)))
+        else: path.write_bytes(source)
+print("MUMIX skeleton UI: Cash, Order, Booking")
