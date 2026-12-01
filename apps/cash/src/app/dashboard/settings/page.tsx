@@ -43,7 +43,7 @@ export default async function Settings() {
       <section>
         <h2>Akun</h2>
         {profile && <p>{profile.name}</p>}
-        <p>{subscription?.email}</p><CustomerModal label="Ganti kata sandi" tone="primary"><p>Gunakan minimal 15 karakter. Sesi lain akan berakhir setelah disimpan.</p><ActionForm path="/api/auth/customer-password" label="Simpan kata sandi" login fields={[{name:"current",label:"Kata sandi saat ini",type:"password",autoComplete:"current-password",maxLength:256},{name:"password",label:"Kata sandi baru",type:"password",autoComplete:"new-password",minLength:15,maxLength:256},{name:"confirmation",label:"Ulangi kata sandi",type:"password",autoComplete:"new-password",minLength:15,maxLength:256}]}/></CustomerModal><p className="muted">Jika kehilangan akses, hubungi admin untuk reset kredensial.</p>
+        <p>{subscription?.email}</p><CustomerModal label="Ganti kata sandi" tone="primary"><p>Gunakan minimal 15 karakter. Sesi lain akan berakhir setelah disimpan.</p><ActionForm path="/api/auth/customer-password" label="Simpan kata sandi" login fields={[{name:"current",label:"Kata sandi saat ini",type:"password",autoComplete:"current-password",maxLength:256},{name:"password",label:"Kata sandi baru",type:"password",autoComplete:"new-password",minLength:15,maxLength:128},{name:"confirmation",label:"Ulangi kata sandi",type:"password",autoComplete:"new-password",minLength:15,maxLength:128}]}/></CustomerModal><p className="muted">Jika kehilangan akses, hubungi admin untuk reset kredensial.</p>
       </section>
     </CashWorkspace>
   );

@@ -66,7 +66,7 @@ export function ActionForm({
   const dialog = useRef<HTMLDialogElement>(null);
   const answer = useRef<((value: boolean) => void) | null>(null);
   const dialogTitle = useId();
-  const persistentResult = /kode privat|Kode sekali pakai/.test(result);
+  const persistentResult = /kode privat|Kode sekali pakai|Kata sandi sementara/.test(result);
   useEffect(() => {
     if (!result || persistentResult) return;
     const timeout = setTimeout(() => setResult(""), 5000);
@@ -150,7 +150,7 @@ export function ActionForm({
         const body = await submitJson(path, payload, attempt && financeScope ? { "X-Cash-Finance-Scope": financeScope } : undefined);
         if (login || logout) {
           window.location.assign(
-            logout ? "/login" : body.role === "ADMIN" ? "/admin" : "/dashboard",
+            logout ? "/login" : body.mustChangePassword ? "/dashboard/change-password" : body.role === "ADMIN" ? "/admin" : "/dashboard",
           );
           return;
         }
@@ -162,7 +162,7 @@ export function ActionForm({
         window.dispatchEvent(new Event("cash:toast"));
         setResult(
           body.credential
-              ? "Kode sekali pakai (30 menit). Serahkan secara privat: " +
+              ? "Kata sandi sementara (24 jam). Serahkan secara privat: " +
                 body.credential
               : Array.isArray(body.paymentIds)
                 ? body.paymentIds.length + " pembayaran anggota dicatat."

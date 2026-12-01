@@ -8,7 +8,7 @@ import {
 } from "../../src/modules/subscription/service";
 import { publicPortal, publicPlans } from "../../src/modules/transparency/service";
 import { changeAccount, adminOverview } from "../../src/modules/customer-admin/service";
-import { login, redeem, changeAdminPassword, sessionChange } from "../../src/modules/auth/service";
+import { login, redeem, changeCustomerPassword, changeAdminPassword, sessionChange } from "../../src/modules/auth/service";
 import { opaque } from "../../src/modules/auth/secrets";
 test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemulihan", async () => {
   const f = await foundation(),
@@ -137,7 +137,12 @@ test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemuliha
     );
     await assert.rejects(dashboard(restored.token), { status: 401 });
     await assert.rejects(login(a.email, a.password, label()), { status: 401 });
-    await redeem(reset.credential!, opaque(), label(), uid());
+    const initial=await login(a.email,reset.credential!,label());
+    assert.equal(initial.mustChangePassword,true);
+    await assert.rejects(dashboard(initial.token),{status:401});
+    const fresh=await changeCustomerPassword(initial.token,"",opaque(),uid());
+    await assert.rejects(dashboard(initial.token),{status:401});
+    assert.equal((await dashboard(fresh)).entitlement,"ACTIVE");
     await assert.rejects(redeem(reset.credential!, opaque(), label(), uid()), {
       status: 401,
     });

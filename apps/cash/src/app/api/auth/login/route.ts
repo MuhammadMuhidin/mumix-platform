@@ -13,6 +13,6 @@ export const POST = mutation(
       clientAddress(req.headers),
       token,
     );
-    return sessionResponse(session.role, session.token);
+    return sessionResponse(session.role, session.token, session.mustChangePassword);
   },
 );

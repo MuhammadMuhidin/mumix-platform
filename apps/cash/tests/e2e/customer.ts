@@ -29,9 +29,8 @@ export async function openCustomer(
     price: "0",
     available: true,
   });
-  const customer = await post(request, "/api/admin/customers", {
-    email: label() + "@example.invalid",
-  });
+  const email=label()+"@example.invalid";
+  const customer = await post(request, "/api/admin/customers", { email });
   await post(request, "/api/admin/subscriptions", {
     action: "ACTIVATE",
     customerId: customer.id,
@@ -40,9 +39,10 @@ export async function openCustomer(
   expect(
     (await request.get("/api/customer/finance?view=ledger")).status(),
   ).toBe(403);
-  await post(customerClient, "/api/auth/redeem", {
-    credential: customer.credential,
-    password: uid(),
-  });
+  const initial=await post(customerClient,"/api/auth/login",{email,password:customer.credential});
+  expect(initial.mustChangePassword).toBe(true);
+  expect((await customerClient.get("/api/customer/finance?view=ledger")).status()).toBe(401);
+  const password=uid();
+  await post(customerClient,"/api/auth/customer-password",{current:"",password,confirmation:password});
   return { customer, plan };
 }
