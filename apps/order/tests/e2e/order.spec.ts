@@ -76,6 +76,41 @@ test("admin content fills shared dashboard at mobile and desktop widths",async({
   }
  }
 });
+test("admin modal stays within viewport with a persistent close action",async({page})=>{
+ test.setTimeout(90000);
+ const admin=process.env.E2E_ADMIN_USERNAME,secret=process.env.E2E_ADMIN_PASSWORD;
+ if(!admin||!secret)throw Error("Run tests/e2e/run.sh on a disposable stack.");
+ await login(page,admin,secret);
+ await expect(page).toHaveURL(/\/admin/);
+ await page.goto("/admin?bagian=paket");
+ const trigger=page.getByRole("button",{name:"+ Buat paket",exact:true});
+ const dialog=page.getByRole("dialog",{name:"Buat paket"});
+ const close=dialog.getByRole("button",{name:"Tutup",exact:true});
+ const body=dialog.locator(".order-admin-dialog-body");
+ for(const size of [{width:320,height:568},{width:390,height:844},{width:667,height:375},{width:1440,height:900}]){
+  await page.setViewportSize(size);
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await expect(close).toBeInViewport();
+  await expect.poll(()=>dialog.evaluate(el=>{
+   const r=el.getBoundingClientRect();
+   return Math.max(0,-r.left,-r.top,r.right-window.innerWidth,r.bottom-window.innerHeight);
+  })).toBeLessThanOrEqual(1);
+  if(size.width<=704){
+   await expect.poll(()=>dialog.evaluate(el=>Math.abs(el.getBoundingClientRect().width-document.documentElement.clientWidth))).toBeLessThanOrEqual(1);
+   await expect.poll(()=>dialog.evaluate(el=>Math.abs(el.getBoundingClientRect().bottom-window.innerHeight))).toBeLessThanOrEqual(1);
+  }
+  await expect.poll(()=>body.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.body).overflowY)).toBe("hidden");
+  await body.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  await expect(dialog.getByRole("button",{name:"Simpan paket",exact:true})).toBeInViewport();
+  await expect(close).toBeInViewport();
+  await close.click();
+  await expect(dialog).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+  await noHorizontalOverflow(page);
+ }
+});
 test("admin activation, owner catalog, guest order, cashier conflict and paid receipt",async({browser,page})=>{
  test.setTimeout(240000);
  const browserErrors:string[]=[];
