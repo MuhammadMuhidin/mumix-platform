@@ -62,9 +62,9 @@ body[data-mumix-product]:has(.mumix-auth-wrap)>.mumix-work-footer{display:none}
 @media(max-width:44rem){
  :is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-wrap,.mumix-auth-wrap.mumix-wedding-auth{min-height:0;padding:16px 0}
  :is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-card{border-radius:15px}
-body[data-mumix-product="cash"]:has(.mumix-auth-wrap)>main{padding-bottom:0}
-body[data-mumix-product="order"]:has(.mumix-auth-wrap)>main{margin-top:0}
-body[data-mumix-product="booking"]:has(.mumix-auth-wrap)>main{min-height:0;padding-top:18px}
+body[data-mumix-product="cash"]>main:has(>.mumix-auth-wrap){padding-bottom:0}
+body[data-mumix-product="order"]>main:has(>.mumix-auth-wrap){margin-top:0}
+body[data-mumix-product="booking"]>main:has(>.mumix-auth-wrap){min-height:0;padding-top:18px}
 }
 
 /* Wedding opts into the shared auth card only, without changing invitation/storefront CSS. */
