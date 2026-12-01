@@ -208,3 +208,26 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);
  }finally{await context.close();}
 });
+
+
+test('account password change has save and cancel without logging out',async({page})=>{
+ const password=process.env.BOOKING_TEST_ADMIN_PASSWORD;
+ test.skip(!password,'Disposable bootstrap fixture required');
+ await page.goto('/login');
+ await page.getByLabel('Nama pengguna').fill('fixture-admin');
+ await page.getByLabel('Kata sandi',{exact:true}).fill(password);
+ await page.getByRole('button',{name:'Masuk',exact:true}).click();
+ await expect(page).toHaveURL(/\/dashboard$/);
+ await page.getByLabel('Buka menu akun').click();
+ await page.getByRole('link',{name:'Ganti kata sandi',exact:true}).click();
+ await expect(page).toHaveURL(/\/dashboard\/change-password$/);
+ const passwordCard=page.locator('.mumix-shared-dashboard .mumix-auth-card');
+ await expect(page.getByLabel('Buka menu akun')).toBeVisible();
+ await expect(passwordCard.getByRole('button',{name:'Simpan kata sandi',exact:true})).toBeVisible();
+ await expect(passwordCard.getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
+ await expect(passwordCard.getByRole('link',{name:'Batal',exact:true})).toBeVisible();
+ await passwordCard.getByRole('link',{name:'Batal',exact:true}).click();
+ await expect(page).toHaveURL(/\/dashboard$/);
+ await page.goto('/login');
+ await expect(page).toHaveURL(/\/dashboard$/);
+});

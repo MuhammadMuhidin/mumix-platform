@@ -22,6 +22,7 @@ async function login(page:Page,user:string,pass:string){
 }
 async function change(page:Page,old:string,next:string){
  await expect(page).toHaveURL(/\/change-password/);
+ await expect(page.locator(".mumix-auth-card")).toBeVisible();
  await inspectPage(page,"change-password");
  await expect(page.getByLabel("Kata sandi saat ini",{exact:true})).toHaveCount(0);
  // Reusing the temporary password must still be rejected by the server.
@@ -33,7 +34,9 @@ async function change(page:Page,old:string,next:string){
   const field=page.getByLabel(label,{exact:true});
   await expect(field).toHaveAttribute("type","password");
   await field.fill(value);
+  const before=await field.boundingBox();
   await page.getByRole("button",{name:"Tampilkan "+label.toLowerCase(),exact:true}).click();
+  expect(await field.boundingBox()).toEqual(before);
   await expect(field).toHaveAttribute("type","text");
   await expect(field).toHaveValue(value);
   await expect(page).toHaveURL(/\/change-password/);
@@ -232,6 +235,15 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  watch(ownerPage);
  await login(ownerPage,owner,ownerTemp);await change(ownerPage,ownerTemp,ownerPass);
  // A normal authenticated session cannot change password without its current password.
+ await ownerPage.getByLabel("Buka menu akun").click();
+ await ownerPage.getByRole("link",{name:"Ganti kata sandi",exact:true}).click();
+ await expect(ownerPage).toHaveURL(/\/change-password$/);
+ const passwordCard=ownerPage.locator('.mumix-auth-card');
+ await expect(passwordCard.getByRole('button',{name:'Simpan kata sandi',exact:true})).toBeVisible();
+ await expect(passwordCard.getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
+ await expect(passwordCard.getByRole('link',{name:'Batal',exact:true})).toBeVisible();
+ await passwordCard.getByRole("link",{name:"Batal",exact:true}).click();
+ await expect(ownerPage).toHaveURL(/\/dashboard$/);
  await ownerPage.goto("/change-password");
  const currentPassword=ownerPage.getByLabel("Kata sandi saat ini",{exact:true});
  await expect(currentPassword).toBeVisible();

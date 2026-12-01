@@ -1114,5 +1114,9 @@ test('admin password change uses shared auth card', async ({page}) => {
   await expect(card).toBeVisible();
   await expect(card.getByRole('heading',{name:'Ganti kata sandi'})).toBeVisible();
   for(const label of ['Kata sandi saat ini','Kata sandi baru','Ulangi kata sandi']) await expect(card.getByLabel(label,{exact:true})).toBeVisible();
+  await expect(card.getByRole('button',{name:'Simpan kata sandi',exact:true})).toBeVisible();
+  await expect(card.getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
   await expect(card.getByRole('link',{name:'Batal'})).toHaveAttribute('href','/admin');
+  await card.getByRole('link',{name:'Batal'}).click();
+  await expect(page).toHaveURL(/\/admin$/);
 });
