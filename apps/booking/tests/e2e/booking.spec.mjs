@@ -274,7 +274,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await expect(owner.getByRole('button',{name:'Minggu berikutnya'})).toBeVisible();
   expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
- await owner.goto('/dashboard?bagian=jadwal');await expect(owner.getByRole('heading',{name:'Kalender blok jadwal'})).toBeVisible();await owner.getByRole('button',{name:'Sesi terjadwal',exact:true}).click();await expect(owner.getByRole('heading',{name:'Kalender sesi'})).toBeVisible();
+ await owner.goto('/dashboard?bagian=jadwal');await expect(owner.getByRole('heading',{name:'Kalender operasional'})).toBeVisible();await owner.getByRole('button',{name:'Sesi terjadwal',exact:true}).click();await expect(owner.getByRole('heading',{name:'Kalender operasional'})).toBeVisible();
  await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();await owner.goto('/dashboard');
  await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);
  }finally{await context.close();}
