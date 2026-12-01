@@ -83,3 +83,7 @@ body[data-mumix-product="booking"] .booking-public-month-grid button:disabled{ba
 .booking-public-field-error{color:#982424;background:#fff0f0;border-radius:8px;padding:8px 10px;font-size:.85rem;font-weight:500;overflow-wrap:anywhere}
 .booking-public-step [aria-invalid="true"]{border-color:#b42318}
 @media(max-width:360px){.booking-public-calendar{padding:6px}.booking-public-month-grid{gap:2px}.booking-public-weekday{font-size:.67rem}}
+
+.booking-public-month-grid{grid-template-rows:auto repeat(6,40px)}
+.booking-public-slots button:has(>small){display:grid;gap:4px;align-content:center}
+.booking-public-slots button:has(>small) small{font-size:.75rem;font-weight:400}

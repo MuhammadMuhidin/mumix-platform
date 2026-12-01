@@ -44,7 +44,7 @@ export function suggestedTimes(date,duration,tenant,service,now){
 }
 
 export function durationError(duration,s){
- if(!Number.isInteger(duration)||duration<s.min||duration>s.max)return 'Durasi harus antara '+s.min+' dan '+s.max+' menit.';
+ if(!Number.isInteger(duration)||duration<s.min||duration>s.max)return s.min===s.max?'Durasi layanan ini harus '+s.min+' menit.':'Durasi harus antara '+s.min+' dan '+s.max+' menit.';
  if((duration-s.min)%s.step)return 'Durasi harus mengikuti kelipatan '+s.step+' menit dari '+s.min+' menit. Contoh: '+[s.min,s.min+s.step,s.min+2*s.step].filter(n=>n<=s.max).join(', ')+' menit.';
  return '';
 }
