@@ -1,7 +1,8 @@
 "use client";
-import {useId,useRef,useState,useTransition,type ReactNode,type FormEvent} from "react";
+import {useActionState,useId,useRef,useState,useTransition,type ReactNode,type FormEvent} from "react";
 import {useRouter} from "next/navigation";
-import {quickOperationalAction} from "./manage/actions";
+import IssuedCredential from "@/app/components/issued-credential";
+import {quickOperationalAction,manageCashierWithResult} from "./manage/actions";
 import {calculateTotals} from "@/modules/order/pricing";
 import {percentageToBps} from "@/modules/tenant/fee-percentage";
 export function OwnerModal({title,label,children,primary=false}:{title:string;label:string;children:ReactNode;primary?:boolean}){
@@ -31,9 +32,10 @@ export function ConfirmForm({children,action,className="stack"}:{children:ReactN
  }
  return <form className={className} action={action} onSubmit={confirm}>{children}</form>;
 }
-export function PasswordField({label,required=true}:{label:string;required?:boolean}){
- const [value,setValue]=useState(""),[show,setShow]=useState(false),[copied,setCopied]=useState("");
- return <div className="stack"><label className="label">{label}<input name="password" type={show?"text":"password"} autoComplete="new-password" required={required} minLength={15} maxLength={128} value={value} onChange={e=>setValue(e.target.value)}/></label><div className="summary"><button type="button" className="secondary" onClick={()=>setShow(v=>!v)}>{show?"Sembunyikan":"Tampilkan"} kata sandi</button><button type="button" className="secondary" onClick={()=>setValue(Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,"0")).join(""))}>Buat otomatis</button><button type="button" className="secondary" disabled={!value} onClick={async()=>{try{await navigator.clipboard.writeText(value);setCopied("Kata sandi disalin.");}catch{setCopied("Gagal menyalin. Tampilkan kata sandi untuk menyalin manual.");}}}>Salin</button></div>{copied?<span role="status">{copied}</span>:null}<small className="muted">Salin dan kirim secara privat sebelum menyimpan.</small></div>;
+export function CashierForm({id,active=true}:{id?:string;active?:boolean}){
+ const router=useRouter(),[state,action,pending]=useActionState(manageCashierWithResult,{ok:false,message:""}),[dismissed,setDismissed]=useState<object|null>(null);
+ const credential=state.credential&&dismissed!==state?state.credential:null;
+ return <><form className="stack" action={action}><fieldset disabled={pending||!!credential||(!id&&state.ok)}>{id?<input type="hidden" name="id" value={id}/>:<label>Username<input name="username" required minLength={3} maxLength={120} autoComplete="off"/></label>}<label><input name="active" type="checkbox" defaultChecked={active}/> Aktif</label>{id?<label><input name="reset" type="checkbox"/> Reset kata sandi sementara (24 jam)</label>:<p>Kata sandi acak dibuat setelah akun tersimpan.</p>}<button type="submit" disabled={pending}>{pending?"Memproses…":id?"Simpan":"Buat kasir"}</button></fieldset></form>{state.message&&<p role={state.ok?"status":"alert"}>{state.message}</p>}{credential?<IssuedCredential credential={credential} onDismiss={()=>{setDismissed(state);router.refresh();}}/>:state.ok&&dismissed!==state?<button type="button" className="secondary" onClick={()=>{setDismissed(state);router.refresh();}}>Perbarui daftar</button>:null}</>;
 }
 export function FeePreview({children,service,tax,base}:{children:ReactNode;service:string;tax:string;base:"SUBTOTAL"|"SUBTOTAL_WITH_SERVICE"}){
  const [s,setS]=useState(service),[t,setT]=useState(tax),[b,setB]=useState(base),[subtotal,setSubtotal]=useState("100000");

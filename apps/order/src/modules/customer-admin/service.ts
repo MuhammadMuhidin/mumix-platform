@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {adminTask} from "@/modules/auth/guards";
-import {usernameSchema,passwordSchema} from "@/modules/auth/service";
-import {hashPassword} from "@/modules/auth/secrets";
+import {usernameSchema} from "@/modules/auth/service";
+import {hashPassword,opaque} from "@/modules/auth/secrets";
 import {validSlug} from "@/modules/tenant/slug";
 import {extendSubscription} from "@/modules/subscription/period";
 import type {Tx} from "@/shared/db";
@@ -11,7 +11,7 @@ const money=requiredNumber.pipe(z.number().min(0).max(1_000_000_000_000));
 const regularPrice=z.preprocess(v=>typeof v==="string"&&v.trim()===""?null:v??null,money.nullable());
 const planSchema=z.object({name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:requiredNumber.pipe(z.number().min(1).max(3660)),price:money,regularPrice,featured:z.boolean().default(false)});
 const validRegularPrice=(v:{regularPrice:number|null;price:number})=>v.regularPrice===null||v.regularPrice>v.price;
-const customerSchema=z.object({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:usernameSchema,password:passwordSchema,planId:z.uuid()});
+const customerSchema=z.strictObject({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:usernameSchema,planId:z.uuid()});
 async function event(tx:Tx,actor:string,action:string,resource:string){
  await tx.platformAudit.create({data:{actor_id:actor,action,resource_id:resource}});
 }
@@ -44,15 +44,16 @@ async function planForActivation(tx:Tx,id:string){
 }
 export async function createCustomer(token:string|undefined,raw:unknown){
  const input=customerSchema.parse(raw);
- if(input.username===input.password)throw Error("Kata sandi tidak valid.");
  return adminTask(token,async(tx,a)=>{
-  const hash=await hashPassword(input.password);
+  const credential=opaque();
+  const hash=await hashPassword(credential);
   const plan=await planForActivation(tx,input.planId);
   const now=new Date(),end=extendSubscription(now,null,plan.duration_days);
   const outlet=await tx.outlet.create({data:{name:input.name,slug:input.slug,subscription_end:end}});
   await tx.account.create({data:{tenant_id:outlet.id,username:input.username,password_hash:hash,role:"OWNER",must_change_password:true}});
   await tx.subscription.create({data:{tenant_id:outlet.id,plan_id:plan.id,plan_name:plan.name,duration_days:plan.duration_days,price:plan.price,starts_at:now,ends_at:end,admin_id:a.account_id}});
   await event(tx,a.account_id,"CUSTOMER_CREATED",outlet.id);
+  return {credential};
  });
 }
 export function renew(token:string|undefined,raw:unknown){
@@ -86,17 +87,18 @@ export function adminOverview(token:string|undefined,q:unknown="",customerPage=1
 }
 
 export function manageCustomer(token:string|undefined,raw:unknown){
- const v=z.object({tenantId:z.uuid(),enabled:z.boolean(),password:passwordSchema.optional()}).parse(raw);
+ const v=z.strictObject({tenantId:z.uuid(),enabled:z.boolean(),reset:z.boolean().default(false)}).parse(raw);
  return adminTask(token,async(tx,a)=>{
   const [outlet]=await tx.$queryRaw<{id:string}[]>`SELECT id FROM outlets WHERE id=${v.tenantId}::uuid FOR UPDATE`;
   if(!outlet)throw Error("Outlet tidak ditemukan.");
   await tx.outlet.update({where:{id:outlet.id},data:{enabled:v.enabled}});
-  if(v.password){
+  const credential=v.reset?opaque():null;
+  if(credential){
    const owner=await tx.account.findFirstOrThrow({where:{tenant_id:outlet.id,role:"OWNER"}});
-   if(owner.username===v.password)throw Error("Kata sandi tidak valid.");
-   await tx.account.update({where:{id:owner.id},data:{password_hash:await hashPassword(v.password),must_change_password:true}});
+   await tx.account.update({where:{id:owner.id},data:{password_hash:await hashPassword(credential),must_change_password:true}});
    await tx.session.deleteMany({where:{account_id:owner.id}});
   }
-  await event(tx,a.account_id,v.password?"OWNER_RESET":"OUTLET_STATUS_CHANGED",outlet.id);
+  await event(tx,a.account_id,credential?"OWNER_RESET":"OUTLET_STATUS_CHANGED",outlet.id);
+  return {credential};
  });
 }

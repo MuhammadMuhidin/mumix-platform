@@ -11,6 +11,7 @@ export async function manageAction(form:FormData){
   const raw:Record<string,unknown>=Object.fromEntries(form);
   for(const key of ["active","archive","rotate","available","paused","allDay","closed"])raw[key]=form.get(key)==="on";
   for(const key of ["id","username","password"])if(!raw[key])delete raw[key];
+  if(raw.kind==="cashier")throw Error("Gunakan formulir akun kasir.");
   if(raw.kind==="settings"){
    raw.serviceBps=percentageToBps(form.get("servicePercent"));
    raw.taxBps=percentageToBps(form.get("taxPercent"));
@@ -33,4 +34,12 @@ export async function quickOperationalAction(raw:{kind:"pause"|"availability";id
   else return {ok:false};
   return {ok:true};
  }catch{return {ok:false};}
+}
+
+export async function manageCashierWithResult(_previous:{ok:boolean;message:string;credential?:string|null},form:FormData):Promise<{ok:boolean;message:string;credential?:string|null}>{
+ try{
+  await checkOrigin();if(form.has("password"))throw Error();
+  const {credential}=await manage(await sessionToken(),{kind:"cashier",id:form.get("id")||undefined,username:form.get("username")||undefined,reset:form.get("reset")==="on",active:form.get("active")==="on"});
+  return {ok:true,message:"Perubahan tersimpan.",credential};
+ }catch{return {ok:false,message:"Perubahan akun kasir gagal."};}
 }
