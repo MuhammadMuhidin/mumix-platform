@@ -7,11 +7,35 @@ import {savingsTenths} from '../../domain/plan-pricing.mjs';
 const rupiah=value=>'Rp'+BigInt(value).toLocaleString('id-ID');
 const empty={packages:[],tenants:[]};
 export default function Admin({panel}){const [data,setData]=useState(empty),[message,setMessage]=useState(''),[issued,setIssued]=useState(''),[busy,setBusy]=useState(false),[edit,setEdit]=useState(null),[loading,setLoading]=useState(true),[loadFailed,setLoadFailed]=useState(false),[modal,setModal]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState(''),[tenantId,setTenantId]=useState(''),[packageId,setPackageId]=useState('');
- const editForm=useRef(null),editTrigger=useRef(null);
+ const editForm=useRef(null),editTrigger=useRef(null),submitLock=useRef(false);
+ const [resetConfirmation,setResetConfirmation]=useState(null);
  useEffect(()=>{if(edit){editForm.current?.querySelector('input[name="name"]')?.focus();}},[edit]);
  async function refresh(){const r=await fetch('/api/admin',{cache:'no-store'});if(!r.ok)throw Error('Gagal memuat data');setData(await r.json());}
  useEffect(()=>{fetch('/api/admin',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Gagal memuat data');return r.json();}).then(setData).catch(e=>{setLoadFailed(true);setMessage(e.message);}).finally(()=>setLoading(false));},[]);
- async function submit(e,action){e.preventDefault();const form=e.currentTarget;const x=Object.fromEntries(new FormData(form));if('price'in x)x.price=Number(x.price);if('durationDays'in x)x.durationDays=Number(x.durationDays);if(action==='create_package'||action==='update_package'){x.regularPrice=x.regularPrice.trim()===''?null:Number(x.regularPrice);x.featured=form.elements.featured.checked;}if(action==='update_package'){x.id=edit.id;x.active=form.elements.active.checked;}if(['reset_owner','suspend','activate'].includes(action)&&!window.confirm('Lanjutkan tindakan ini? Pastikan data sudah benar.'))return;if(busy||issued)return;setBusy(true);setMessage('');try{const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...x})});const j=await r.json();if(!r.ok)throw Error(j.error);if(j.credential)setIssued(j.credential);form.reset();setEdit(null);setModal('');await refresh();setMessage('Tersimpan');}catch(e){setMessage(e.message);}finally{setBusy(false);}}
+ async function submit(e,action){
+  e.preventDefault();
+  if(submitLock.current||busy||issued||resetConfirmation)return;
+  const form=e.currentTarget,x=Object.fromEntries(new FormData(form));
+  if('price'in x)x.price=Number(x.price);
+  if('durationDays'in x)x.durationDays=Number(x.durationDays);
+  if(action==='create_package'||action==='update_package'){x.regularPrice=x.regularPrice.trim()===''?null:Number(x.regularPrice);x.featured=form.elements.featured.checked;}
+  if(action==='update_package'){x.id=edit.id;x.active=form.elements.active.checked;}
+  if(action==='reset_owner'){setMessage('');setResetConfirmation({form,x});setModal('reset');return;}
+  if(['suspend','activate'].includes(action)&&!window.confirm('Lanjutkan tindakan ini? Pastikan data sudah benar.'))return;
+  await execute(form,action,x);
+ }
+ async function execute(form,action,x){
+  if(submitLock.current||issued)return;
+  submitLock.current=true;setBusy(true);setMessage('');
+  try{
+   const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...x})});
+   const j=await r.json();if(!r.ok)throw Error(j.error||'Tindakan gagal.');
+   if(j.credential)setIssued(j.credential);
+   form.reset();setEdit(null);setResetConfirmation(null);setModal('');
+   if(action==='reset_owner'&&!j.credential){setMessage('Reset diproses, tetapi kata sandi sementara tidak diterima. Periksa akun sebelum mengulang.');return;}
+   await refresh();setMessage('Tersimpan');
+  }catch(e){setMessage(e.message||'Tindakan gagal.');}finally{submitLock.current=false;setBusy(false);}
+ }
  if(loading)return <PageSkeleton variant={panel==='paket'?'dashboard':'list'} compact/>;
  if(loadFailed)return <p role="alert">{message||'Data belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.'}</p>;
  const tenantOptions=data.tenants.map(t=><option key={t.id} value={t.id}>{t.name} — {t.username}</option>);
@@ -52,6 +76,6 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
  </div>}
 {panel==='langganan'&&<><form onSubmit={e=>submit(e,'activate')}><h2>Aktivasi / perpanjangan</h2><p>Pastikan pembayaran langganan telah diterima.</p><label>Pelanggan<select name="tenantId" required value={tenantId} onChange={e=>setTenantId(e.target.value)}><option value="">Pilih pelanggan</option>{tenantOptions}</select></label><label>Paket<select name="packageId" required value={packageId} onChange={e=>setPackageId(e.target.value)}><option value="">Pilih paket</option>{data.packages.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} — Rp{Number(p.price).toLocaleString("id-ID")}</option>)}</select></label>{selectedTenant&&selectedPackage&&<Stats items={[['Harga',rupiah(selectedPackage.price)],['Masa aktif sekarang',date(selectedTenant.expires_at)],['Perkiraan masa aktif baru',date(Math.max(Date.now(),Date.parse(selectedTenant.expires_at)||0)+selectedPackage.duration_days*86400000)]]}/>}<label>Referensi pembayaran unik<input name="reference" required/></label><button disabled={busy}>Aktifkan</button></form>
  </>}
-{panel==='akun'&&<><form onSubmit={e=>submit(e,'reset_owner')}><h2>Reset kata sandi pemilik</h2><label>Pelanggan<select name="tenantId" required>{tenantOptions}</select></label><p>Kata sandi acak dibuat oleh sistem setelah berhasil disimpan.</p><button disabled={busy}>Reset dan cabut sesi</button></form>
+{panel==='akun'&&<>{modal==='reset'&&resetConfirmation&&<Modal title="Konfirmasi reset kata sandi" busy={busy} hideClose onClose={()=>{setResetConfirmation(null);setModal('');setMessage('');}}><div className="booking-reset-confirmation"><p>Pelanggan: <strong>{data.tenants.find(t=>t.id===resetConfirmation.x.tenantId)?.name||'Pelanggan terpilih'}</strong></p><p>Seluruh sesi aktif pelanggan akan dicabut. Kata sandi sementara baru berlaku 24 jam dan harus disalin sebelum ditutup.</p>{message&&<p role="alert">{message}</p>}<div className="booking-reset-actions"><button type="button" className="booking-work-secondary" autoFocus disabled={busy} onClick={()=>{setResetConfirmation(null);setModal('');setMessage('');}}>Batal</button><button type="button" disabled={busy} onClick={()=>execute(resetConfirmation.form,'reset_owner',resetConfirmation.x)}>{busy?'Memproses…':'Reset kata sandi'}</button></div></div></Modal>}<form onSubmit={e=>submit(e,'reset_owner')}><h2>Reset kata sandi pemilik</h2><label>Pelanggan<select name="tenantId" required>{tenantOptions}</select></label><p>Kata sandi acak dibuat oleh sistem setelah berhasil disimpan.</p><button disabled={busy||!!issued}>Reset dan cabut sesi</button></form>
  <form onSubmit={e=>submit(e,'suspend')}><h2>Penangguhan</h2><label>Pelanggan<select name="tenantId" required>{tenantOptions}</select></label><label>Status<select name="state"><option value="none">Normal</option><option value="limited">Terbatas</option><option value="blocked">Terblokir</option></select></label><label>Alasan<input name="reason" required/></label><button disabled={busy}>Simpan status</button></form></>}</>;
 }

@@ -80,3 +80,12 @@
 .cash-admin-chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
 .cash-admin-chips a{display:inline-flex;align-items:center;min-height:44px;padding:6px 12px;border:1px solid #c4d0e1;background:#fff;border-radius:9px;text-decoration:none;color:var(--brand);font-size:.85rem;font-weight:650}
 .cash-admin-chips a[aria-current]{background:var(--brand);color:white;border-color:var(--brand)}
+
+.cash-admin-modal[open]{position:fixed;inset:0;margin:auto;max-height:calc(100dvh - 32px);box-sizing:border-box}
+.cash-admin-modal .cash-admin-toolbar h2{overflow-wrap:anywhere}
+.cash-admin-modal .cash-admin-detail-actions>form{margin:0;min-width:0}
+.cash-inline-confirmation{display:grid;gap:12px;padding:14px;background:#fff8f2;border:1px solid #e6c8b7;border-radius:12px;min-width:0}
+.cash-inline-confirmation :is(h3,p){margin:0;overflow-wrap:anywhere}
+.cash-inline-confirmation-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cash-inline-confirmation-actions button{min-width:0;white-space:normal}
+.cash-admin-detail-actions:has(.mumix-issued-credential)>:not(.mumix-issued-credential){display:none}

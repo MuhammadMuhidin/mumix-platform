@@ -34,6 +34,7 @@ type Props = {
   fields?: Field[];
   fixed?: Record<string, string | boolean>;
   confirmText?: string;
+  inlineConfirmation?: boolean;
   login?: boolean;
   logout?: boolean;
   idempotent?: boolean;
@@ -47,6 +48,7 @@ export function ActionForm({
   fields = [],
   fixed = {},
   confirmText,
+  inlineConfirmation = false,
   login,
   logout,
   idempotent,
@@ -83,12 +85,21 @@ export function ActionForm({
     setConfirmation(message);
     return new Promise<boolean>((resolve) => {
       answer.current = resolve;
-      dialog.current?.showModal();
+      if (!inlineConfirmation) {
+        if (!dialog.current) { answer.current = null; resolve(false); return; }
+        dialog.current.showModal();
+      }
     });
   }
   function completeConfirmation() {
     answer.current?.(dialog.current?.returnValue === "confirm");
     answer.current = null;
+  }
+  function completeInline(value: boolean) {
+    const resolve = answer.current;
+    answer.current = null;
+    setConfirmation("");
+    resolve?.(value);
   }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -162,7 +173,12 @@ export function ActionForm({
         }
         if (resetOnSuccess) form.reset();
         window.dispatchEvent(new Event("cash:toast"));
-        if (typeof body.credential === "string" && /^[0-9a-f]{64}$/.test(body.credential)) setIssued(body.credential);
+        const newCredential = typeof body.credential === "string" && /^[0-9a-f]{64}$/.test(body.credential) ? body.credential : "";
+        if (newCredential) setIssued(newCredential);
+        else if (path === "/api/admin/accounts" && fixed.action === "RESET") {
+          setError("Reset diproses, tetapi kata sandi sementara tidak diterima. Jangan ulangi sebelum memeriksa akun.");
+          return;
+        }
         setResult(
           Array.isArray(body.paymentIds)
                 ? body.paymentIds.length + " pembayaran anggota dicatat."
@@ -170,7 +186,7 @@ export function ActionForm({
                 ? body.generated + " tagihan baru dibuat."
                 : (successMessage ?? "Perubahan tersimpan."),
         );
-        router.refresh();
+        if (!newCredential) router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Permintaan gagal.");
         if (err instanceof SubmitError && err.status === 401 && !login && !logout) setReauth(true);
@@ -244,7 +260,7 @@ export function ActionForm({
         {fields.some((f) => f.name === "slug" && !f.readOnly) && (
           <PortalAvailability slug={preview} />
         )}
-        <button className={danger ? "cash-admin-danger" : undefined} disabled={busy||!!issued}>{busy ? "Memproses…" : label}</button>
+        <button className={danger ? "cash-admin-danger" : undefined} disabled={busy||!!issued||(inlineConfirmation&&!!confirmation)}>{busy ? "Memproses…" : label}</button>
         {error && <span role="alert">{error}</span>}
         {reauth && <p><a href="/login" target="_blank" rel="noopener noreferrer">Masuk kembali di tab baru</a>. Setelah berhasil, kembali ke form ini dan kirim ulang tanpa mengubah isian.</p>}
         {result && (
@@ -253,8 +269,18 @@ export function ActionForm({
           </output>
         )}
       </form>
-      {issued&&<IssuedCredential credential={issued} onDismiss={()=>setIssued("")}/>}
-      {(confirmation || confirmText || (fixed.action === "PAY" || fixed.action === "BULK_PAY")) && (
+      {issued&&<IssuedCredential credential={issued} onDismiss={()=>{setIssued("");router.refresh();}}/>}
+      {inlineConfirmation && confirmation && (
+        <section className="cash-inline-confirmation" aria-labelledby={dialogTitle}>
+          <h3 id={dialogTitle}>Konfirmasi {label.toLowerCase()}</h3>
+          <p className="dialog-copy">{confirmation}</p>
+          <div className="cash-inline-confirmation-actions">
+            <button type="button" className="secondary" autoFocus onClick={()=>completeInline(false)}>Batal</button>
+            <button type="button" onClick={()=>completeInline(true)}>Konfirmasi</button>
+          </div>
+        </section>
+      )}
+      {!inlineConfirmation && (confirmation || confirmText || (fixed.action === "PAY" || fixed.action === "BULK_PAY")) && (
         <dialog
           ref={dialog}
           aria-labelledby={dialogTitle}
