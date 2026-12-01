@@ -212,3 +212,14 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 .booking-subscription-actions button{min-width:0;min-height:44px;white-space:normal}
 .booking-subscription-error{color:#9e1b1b}
 @media(max-width:360px){.booking-subscription-summary,.booking-subscription-details{font-size:.85rem}.booking-subscription-summary{padding:10px}.booking-subscription-summary dl>div,.booking-subscription-details>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+/* Per-customer subscription history, paginated on the server. */
+.mumix-shared-dashboard .booking-subscription-history{width:100%;max-width:680px;margin:14px auto 0;padding:clamp(16px,3vw,24px);border:1px solid var(--dashboard-line);border-radius:16px;background:white;min-width:0}
+.booking-subscription-history h2,.booking-subscription-history p{margin:0}
+.booking-subscription-history>p{color:var(--dashboard-muted);margin-top:6px}
+.booking-subscription-history-list{display:grid;gap:10px;margin-top:14px}
+.booking-subscription-history-item{border:1px solid var(--dashboard-line);border-radius:12px;padding:12px;min-width:0}
+.booking-subscription-history-item h3{margin:0 0 8px;font-size:1rem;color:var(--dashboard-accent);overflow-wrap:anywhere}
+.booking-subscription-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap}
+.booking-subscription-pagination button{min-height:44px}
+.booking-subscription-history .booking-subscription-details dd{overflow-wrap:anywhere}
