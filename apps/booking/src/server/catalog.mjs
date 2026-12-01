@@ -13,13 +13,13 @@ async function noActive(c,t,kind,id){
 }
 export async function catalog(a){if(a.role!=='owner'||!a.tenant_id)throw new HttpError(403,'Akses ditolak');
  const id=a.tenant_id;
- const queries=['SELECT id,name,slug,timezone,publication,published_at,expires_at,suspension,config FROM tenants WHERE id=$1','SELECT * FROM services WHERE tenant_id=$1 ORDER BY name LIMIT 500','SELECT * FROM resources WHERE tenant_id=$1 ORDER BY name LIMIT 500','SELECT * FROM service_resources WHERE tenant_id=$1','SELECT * FROM blocks WHERE tenant_id=$1 AND ends_at>now() ORDER BY starts_at LIMIT 500','SELECT * FROM payment_methods WHERE tenant_id=$1 ORDER BY label LIMIT 100',"SELECT id,username,active FROM accounts WHERE tenant_id=$1 AND role='staff' ORDER BY username LIMIT 100",'SELECT * FROM service_sessions WHERE tenant_id=$1 AND ends_at>now() ORDER BY starts_at LIMIT 500'];
- const [t,s,r,g,b,m,a2,ss]=await Promise.all(queries.map(q=>db().query(q,[id])));return {tenant:t.rows[0],services:s.rows,resources:r.rows,groups:g.rows,blocks:b.rows,methods:m.rows,staff:a2.rows,sessions:ss.rows};
+ const queries=['SELECT id,name,slug,timezone,publication,published_at,expires_at,suspension,config FROM tenants WHERE id=$1','SELECT * FROM services WHERE tenant_id=$1 ORDER BY name LIMIT 500','SELECT * FROM resources WHERE tenant_id=$1 ORDER BY name LIMIT 500','SELECT * FROM service_resources WHERE tenant_id=$1','SELECT * FROM blocks WHERE tenant_id=$1 AND ends_at>now() ORDER BY starts_at LIMIT 500','SELECT * FROM payment_methods WHERE tenant_id=$1 ORDER BY label LIMIT 100',"SELECT id,username,active FROM accounts WHERE tenant_id=$1 AND role='staff' ORDER BY username LIMIT 100",'SELECT * FROM service_sessions WHERE tenant_id=$1 AND ends_at>now() ORDER BY starts_at LIMIT 500',"SELECT id,purpose,service_id,resource_id FROM media_assets WHERE tenant_id=$1 AND active AND purpose<>'qris' ORDER BY purpose,id LIMIT 500"];
+ const [t,s,r,g,b,m,a2,ss,media]=await Promise.all(queries.map(q=>db().query(q,[id])));return {tenant:t.rows[0],services:s.rows,resources:r.rows,groups:g.rows,blocks:b.rows,methods:m.rows,staff:a2.rows,sessions:ss.rows,media:media.rows};
 }
 export async function catalogCommand(a,cmd){
  if(!cmd||typeof cmd.action!=='string')throw new HttpError(400,'Data tidak valid');
  const action=cmd.action;
- const pass=action==='staff_create'?await hashPassword(validate(z.string().min(12).max(256),cmd.password)):null;
+ const pass=['staff_create','staff_reset'].includes(action)?await hashPassword(validate(z.string().min(12).max(256),cmd.password)):null;
  return tenantWrite(a,'configure',['owner'],async(c,t)=>{
  await expireHolds(c,t.id);let entity=null;
  if(action==='profile'){
@@ -66,6 +66,13 @@ export async function catalogCommand(a,cmd){
  }else if(action==='staff_create'){
   const username=validate(z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),cmd.username);
   entity=(await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash) VALUES($1,'staff',$2,$3) RETURNING id",[t.id,username,pass])).rows[0].id;
+ }else if(action==='staff_reset'){
+  entity=validate(uuid,cmd.id);
+  if(!(await c.query("UPDATE accounts SET password_hash=$3 WHERE tenant_id=$1 AND id=$2 AND role='staff'",[t.id,entity,pass])).rowCount)throw new HttpError(404,'Staf tidak ditemukan');
+  await c.query('DELETE FROM sessions WHERE account_id=$1',[entity]);
+ }else if(action==='asset_hide'){
+  entity=validate(uuid,cmd.id);
+  if(!(await c.query("UPDATE media_assets SET active=false WHERE tenant_id=$1 AND id=$2 AND purpose<>'qris' AND active",[t.id,entity])).rowCount)throw new HttpError(404,'Gambar tidak ditemukan');
  }else if(action==='staff_state'){
   const v=validate(z.object({id:uuid,active:z.boolean()}),cmd.data);entity=v.id;
   if(!(await c.query("UPDATE accounts SET active=$3 WHERE tenant_id=$1 AND id=$2 AND role='staff'",[t.id,v.id,v.active])).rowCount)throw new HttpError(404,'Staf tidak ditemukan');if(!v.active)await c.query('DELETE FROM sessions WHERE account_id=$1',[v.id]);
