@@ -147,6 +147,10 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await expect(ownerPage.getByRole("alert")).toContainText("Kata sandi tidak valid");
  await ownerPage.goto("/dashboard");
  await inspectPage(ownerPage,"dashboard");
+ const onboarding=ownerPage.getByRole("region",{name:"Siapkan outlet Anda"});
+ await expect(onboarding).toBeVisible();
+ await expect(onboarding.getByText("Buat kategori menu")).toBeVisible();
+ await expect(onboarding.getByRole("progressbar")).toHaveAttribute("max","6");
  await expect(ownerPage.getByText("Total pembayaran hari ini")).toBeVisible();
  await ownerPage.goto("/dashboard/manage");
  await expect(ownerPage.locator(".owner-operational-grid a")).toHaveCount(8);
@@ -156,6 +160,8 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await category.getByRole("button",{name:"+ Tambah kategori",exact:true}).click();
  await category.getByLabel("Nama kategori").fill("Makanan");await category.getByRole("button",{name:"Tambah kategori"}).click();
  await expect(category.getByText("Makanan",{exact:true})).toBeVisible();
+ await ownerPage.goto("/dashboard");
+ await expect(onboarding.locator("li").filter({hasText:"Buat kategori menu"})).toContainText("Selesai");
  await ownerPage.goto("/dashboard/manage?bagian=menu");
  const menu=section(ownerPage,"Menu");
  await menu.getByRole("button",{name:"+ Tambah menu",exact:true}).click();

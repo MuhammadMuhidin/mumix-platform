@@ -172,3 +172,23 @@ for(const width of [320,390,1440])test('authenticated admin sections and account
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  expect(await page.locator('body').evaluate(el=>getComputedStyle(el).paddingBottom)).toBe('0px');
 });
+
+
+test('active owner onboarding reflects saved resources, while admins and inactive owners do not see it',async({page,browser})=>{
+ const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
+ test.skip(!adminPassword,'Disposable bootstrap fixture required');
+ await page.goto('/login');await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByLabel('Kata sandi').fill(adminPassword);await page.getByRole('button',{name:'Masuk'}).click();await expect(page).toHaveURL(/\/dashboard$/);
+ await expect(page.locator('.mumix-onboarding')).toHaveCount(0);
+ const suffix=crypto.randomUUID().slice(0,8),username='setup-'+suffix,password='Setup-'+crypto.randomUUID(),origin=process.env.BOOKING_TEST_ORIGIN;
+ const send=async data=>{const r=await page.request.post('/api/admin',{headers:{Origin:origin},data});expect(r.ok()).toBe(true);return r.json();};
+ const tenant=await send({action:'create_owner',name:'Setup '+suffix,username,password});
+ const plan=await send({action:'create_package',name:'Setup '+suffix,description:'',price:1000,durationDays:30,featured:false});
+ await send({action:'activate',tenantId:tenant.id,packageId:plan.id,reference:'setup-'+suffix});
+ const context=await browser.newContext({baseURL:origin});
+ try{const owner=await context.newPage();await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(password);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
+ const setup=owner.getByRole('region',{name:'Siapkan layanan reservasi Anda'});await expect(setup).toBeVisible();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Belum selesai');
+ const created=await owner.request.post('/api/catalog',{headers:{Origin:origin},data:{action:'resource',data:{name:'Studio',kind:'exclusive',capacity:1}}});expect(created.ok()).toBe(true);
+ await owner.reload();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Selesai');
+ await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);
+ }finally{await context.close();}
+});
