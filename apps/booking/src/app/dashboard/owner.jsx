@@ -1,5 +1,6 @@
 'use client';
 import PageSkeleton from '../components/page-skeleton';
+import IssuedCredential from '../components/issued-credential';
 import {useEffect,useState} from 'react';
 import Assets from './assets';
 import Sessions from './sessions';
@@ -11,12 +12,12 @@ import {profile} from '../../domain/config.mjs';
 const money=n=>'Rp'+Number(n).toLocaleString('id-ID');
 const tzOffset={'Asia/Jakarta':'+07:00','Asia/Pontianak':'+07:00','Asia/Makassar':'+08:00','Asia/Jayapura':'+09:00'};
 export default function Owner({panel}){
- const [data,setData]=useState(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[modal,setModal]=useState(null),[tab,setTab]=useState('blocks'),[kind,setKind]=useState('exclusive');
+ const [data,setData]=useState(null),[message,setMessage]=useState(''),[issued,setIssued]=useState(''),[busy,setBusy]=useState(false),[modal,setModal]=useState(null),[tab,setTab]=useState('blocks'),[kind,setKind]=useState('exclusive');
  async function refresh(){const r=await fetch('/api/catalog',{cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error);setData(j);}
  useEffect(()=>{refresh().catch(e=>setMessage(e.message));},[]);
  async function send(command){
   if(busy)return;
-  setBusy(true);setMessage('');try{const r=await fetch('/api/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});const j=await r.json();if(!r.ok)throw Error(j.error);await refresh();setModal(null);setMessage('Tersimpan');}catch(e){setMessage(e.message);}finally{setBusy(false);}
+  if(busy||issued)return;setBusy(true);setMessage('');try{const r=await fetch('/api/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});const j=await r.json();if(!r.ok)throw Error(j.error);if(j.credential)setIssued(j.credential);setModal(null);await refresh();setMessage('Tersimpan');}catch(e){setMessage(e.message);}finally{setBusy(false);}
  }
  function submit(e,action,make){e.preventDefault();try{const fields=Object.fromEntries(new FormData(e.currentTarget));send({action,...make(fields)});}catch{setMessage('Format data tidak valid');}}
  function open(type,item=null){setMessage('');setModal({type,item});if(type==='resource')setKind(item?.kind||'exclusive');}
@@ -31,7 +32,7 @@ export default function Owner({panel}){
  const ready=profileReady&&resourceReady&&usableServices.length>0&&methodReady;
  const status=r=><Status active={r.active}>{r.active?'Aktif':'Nonaktif'}</Status>;
  const toolbar=(title,label,type)=><div className="booking-work-card-head"><h2>{title}</h2><button type="button" onClick={()=>open(type)}>{label}</button></div>;
- return <><Notice message={!modal?message:''} success={['Tersimpan','Tautan disalin'].includes(message)}/>
+ return <>{issued&&<IssuedCredential credential={issued} onDismiss={()=>setIssued('')}/>}<Notice message={!modal?message:''} success={['Tersimpan','Tautan disalin'].includes(message)}/>
  {panel==='usaha'&&<ProfileForm key={JSON.stringify([t.config,t.slug,t.name,t.timezone])} tenant={t} busy={busy} onSave={send}/>}
  {panel==='sumber-daya'&&<section className="booking-work-panel">{toolbar('Sumber daya','+ Tambah','resource')}{!data.resources.length?<Empty>Tambahkan ruangan, fasilitas atau sumber daya yang dapat dipesan.</Empty>:<div className="booking-work-cards">{data.resources.map(r=><article className="booking-work-card" key={r.id}><div className="booking-work-card-head"><h3>{r.name}</h3>{status(r)}</div><p>{r.kind==='shared'?'Bersama':'Eksklusif'} · {r.capacity} peserta</p><div className="booking-work-actions"><button type="button" onClick={()=>open('resource',r)}>Edit</button><button className="booking-work-secondary" disabled={busy} onClick={()=>toggle('resource',r)}>{r.active?'Nonaktifkan':'Aktifkan'}</button></div></article>)}</div>}</section>}
  {panel==='layanan'&&<section className="booking-work-panel">{toolbar('Layanan','+ Tambah','service')}{!data.services.length?<Empty>Buat layanan pertama agar pengunjung dapat melakukan reservasi.</Empty>:<div className="booking-work-cards">{data.services.map(s=><article className="booking-work-card" key={s.id}><div className="booking-work-card-head"><h3>{s.name}</h3>{status(s)}</div><strong>{money(s.price)} / {s.config?.pricing==='hour'?'jam':'sesi'}</strong><p>{s.duration_min}–{s.duration_max} menit · {s.max_participants} peserta</p><p>{data.groups.filter(g=>g.service_id===s.id).map(g=>data.resources.find(r=>r.id===g.resource_id)?.name).filter(Boolean).join(', ')||'Belum ada sumber daya'}</p><div className="booking-work-actions"><button onClick={()=>open('service',s)}>Edit</button><button className="booking-work-secondary" disabled={busy} onClick={()=>toggle('service',s)}>{s.active?'Nonaktifkan':'Aktifkan'}</button></div></article>)}</div>}</section>}
@@ -44,8 +45,8 @@ export default function Owner({panel}){
  {modal.type==='service'&&<ServiceEditor data={data} existing={item} onSave={send} busy={busy}/>}
  {modal.type==='resource'&&<form onSubmit={e=>submit(e,'resource',f=>({data:{...(item?{id:item.id}:{}),name:f.name,kind,capacity:kind==='exclusive'?1:Number(f.capacity)}}))}><label>Nama<input name="name" defaultValue={item?.name} required/></label><label>Jenis<select value={kind} onChange={e=>setKind(e.target.value)}><option value="exclusive">Eksklusif</option><option value="shared">Bersama</option></select></label><label>Kapasitas<input name="capacity" type="number" min="1" max="1000" value={kind==='exclusive'?1:undefined} defaultValue={kind==='shared'?(item?.capacity||1):undefined} readOnly={kind==='exclusive'} required key={kind}/></label><button disabled={busy}>Simpan</button></form>}
  {['bank','qris'].includes(modal.type)&&<form onSubmit={e=>submit(e,'payment_method',f=>({data:{...(item?{id:item.id}:{}),kind:modal.type,label:f.label,details:modal.type==='bank'?{bank:f.bank,accountName:f.accountName,accountNumber:f.accountNumber}:{...item.details,accountName:f.accountName}}}))}>{(modal.type==='bank'?[['label','Label'],['bank','Bank'],['accountName','Pemilik rekening'],['accountNumber','Nomor rekening']]:[['label','Label'],['accountName','Nama merchant']]).map(([n,l])=><label key={n}>{l}<input name={n} defaultValue={n==='label'?item?.label:item?.details?.[n]} required/></label>)}<button disabled={busy}>Simpan</button></form>}
- {modal.type==='staff'&&<form onSubmit={e=>submit(e,'staff_create',f=>f)}><label>Nama pengguna<input name="username" required/></label><label>Kata sandi<input type="password" name="password" minLength={12} required autoComplete="new-password"/></label><button disabled={busy}>Buat staf</button></form>}
- {modal.type==='staff-reset'&&<form onSubmit={e=>{e.preventDefault();if(window.confirm('Reset kata sandi dan cabut sesi staf ini?'))submit(e,'staff_reset',f=>({id:item.id,password:f.password}));}}><p>{item.username}</p><label>Kata sandi baru<input name="password" type="password" minLength={12} maxLength={256} required autoComplete="new-password"/></label><button disabled={busy}>Reset kata sandi</button></form>}
+ {modal.type==='staff'&&<form onSubmit={e=>submit(e,'staff_create',f=>f)}><label>Nama pengguna<input name="username" required/></label><p>Kata sandi acak dibuat oleh sistem setelah berhasil disimpan.</p><button disabled={busy}>Buat staf</button></form>}
+ {modal.type==='staff-reset'&&<form onSubmit={e=>{e.preventDefault();if(window.confirm('Reset kata sandi dan cabut sesi staf ini?'))submit(e,'staff_reset',()=>({id:item.id}));}}><p>{item.username}</p><p>Kata sandi acak dibuat oleh sistem setelah berhasil disimpan.</p><button disabled={busy}>Reset kata sandi</button></form>}
  {modal.type==='block'&&<form onSubmit={e=>submit(e,'block',f=>({data:{resourceId:f.resourceId||null,start:new Date(f.start+tzOffset[t.timezone]).toISOString(),end:new Date(f.end+tzOffset[t.timezone]).toISOString(),reason:f.reason}}))}><label>Sumber daya<select name="resourceId"><option value="">Seluruh usaha</option>{data.resources.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label><label>Mulai ({t.timezone})<input type="datetime-local" name="start" required/></label><label>Selesai<input type="datetime-local" name="end" required/></label><label>Alasan<input name="reason" required/></label><button disabled={busy}>Blokir</button></form>}
  </Modal>}</>;
 }

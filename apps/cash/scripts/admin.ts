@@ -24,7 +24,7 @@ async function run() {
       z
         .string()
         .min(15)
-        .max(256)
+        .max(128)
         .parse(
           Buffer.concat(chunks)
             .toString()

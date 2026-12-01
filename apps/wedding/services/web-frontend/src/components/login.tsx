@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { login } from '@/lib/auth-actions';
 import { readSession, type Role } from '@/lib/session';
 import { ActionForm } from './action-form';
+import SecurePasswordField from './secure-password-field';
 import { Navigation } from './navigation';
 import { ScrollReveal } from './scroll-reveal';
 import { StorefrontOrnaments } from './storefront-ornaments';
@@ -17,8 +18,7 @@ export async function Login({ role }: { role: Role }) {
     <ActionForm action={login.bind(null, role)} label="Masuk">
       <label>Email<input type="email" name="email" required maxLength={254} autoComplete="username"
         placeholder="Masukkan email" /></label>
-      <label>Kata sandi<input name="password" type="password" required maxLength={128}
-        autoComplete="current-password" placeholder="Masukkan kata sandi" /></label>
+      <SecurePasswordField label="Kata sandi" name="password" maxLength={128} autoComplete="current-password" placeholder="Masukkan kata sandi"/>
       <div hidden><label>Situs web<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
     </ActionForm>
   );

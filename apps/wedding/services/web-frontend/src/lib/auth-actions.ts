@@ -39,11 +39,11 @@ export async function logout() {
 
 export async function changeAdminPassword(_state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('ADMIN');
-  const parsed = z.strictObject({ current: z.string().min(1).max(128), password: z.string().min(12).max(128), confirmation: z.string().min(12).max(128) }).safeParse({
+  const parsed = z.strictObject({ current: z.string().min(1).max(128), password: z.string().min(15).max(128), confirmation: z.string().min(15).max(128) }).safeParse({
     current: data.get('current'), password: data.get('password'), confirmation: data.get('confirmation'),
   });
   if (!parsed.success || parsed.data.password !== parsed.data.confirmation || parsed.data.password === parsed.data.current)
-    return { error: 'Kata sandi baru harus berbeda, minimal 12 karakter, dan konfirmasi harus cocok.' };
+    return { error: 'Kata sandi baru harus berbeda, minimal 15 karakter, dan konfirmasi harus cocok.' };
   try {
     const fresh = await call('auth', '/auth/change-password', loginResult, { method: 'POST', body: parsed.data, token: session.token, clientIp: await trustedClientIp() });
     await setSession(fresh.sessionToken, fresh.expiresIn);
@@ -51,4 +51,18 @@ export async function changeAdminPassword(_state: FormState, data: FormData): Pr
     return formError(error);
   }
   redirect('/admin');
+}
+
+export async function changeCustomerPassword(_state: FormState, data: FormData): Promise<FormState> {
+  const session = await requireSession('CUSTOMER', true);
+  const parsed = z.strictObject({ current: z.string().max(128), password: z.string().min(15).max(128), confirmation: z.string().min(15).max(128) }).safeParse({
+    current: data.get('current') ?? '', password: data.get('password'), confirmation: data.get('confirmation'),
+  });
+  if (!parsed.success || parsed.data.password !== parsed.data.confirmation || (!session.user.mustChangePassword && !parsed.data.current))
+    return { error: 'Kata sandi baru minimal 15 karakter dan konfirmasi harus cocok.' };
+  try {
+    const fresh = await call('auth', '/auth/customer-password', loginResult, { method: 'POST', body: parsed.data, token: session.token, clientIp: await trustedClientIp() });
+    await setSession(fresh.sessionToken, fresh.expiresIn);
+  } catch (error) { return formError(error); }
+  redirect('/dashboard');
 }

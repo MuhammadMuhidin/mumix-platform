@@ -4,6 +4,8 @@ import { formatMoney } from "@/modules/finance/input";
 import { useRouter } from "next/navigation";
 import { PortalAvailability } from "./dashboard/availability";
 import { submitJson, SubmitError } from "./submit";
+import SecurePasswordField from "./components/secure-password-field";
+import IssuedCredential from "./components/issued-credential";
 import { useFinanceScope, reserveAttempt, clearAttempt } from "./finance-attempt";
 export type Field = {
   name: string;
@@ -59,6 +61,7 @@ export function ActionForm({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [result, setResult] = useState(""),
+    [issued, setIssued] = useState(""),
     [preview, setPreview] = useState(
       fields.find((f) => f.name === "slug")?.value ?? "",
     );
@@ -66,9 +69,8 @@ export function ActionForm({
   const dialog = useRef<HTMLDialogElement>(null);
   const answer = useRef<((value: boolean) => void) | null>(null);
   const dialogTitle = useId();
-  const persistentResult = /kode privat|Kode sekali pakai/.test(result);
   useEffect(() => {
-    if (!result || persistentResult) return;
+    if (!result) return;
     const timeout = setTimeout(() => setResult(""), 5000);
     const clear = () => setResult("");
     window.addEventListener("cash:toast", clear);
@@ -76,7 +78,7 @@ export function ActionForm({
       clearTimeout(timeout);
       window.removeEventListener("cash:toast", clear);
     };
-  }, [result, persistentResult]);
+  }, [result]);
   function confirmAction(message: string) {
     setConfirmation(message);
     return new Promise<boolean>((resolve) => {
@@ -91,7 +93,7 @@ export function ActionForm({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    if (submitting.current || answer.current) return;
+    if (submitting.current || answer.current || issued) return;
     submitting.current = true;
     try {
       const data = new FormData(form);
@@ -150,7 +152,7 @@ export function ActionForm({
         const body = await submitJson(path, payload, attempt && financeScope ? { "X-Cash-Finance-Scope": financeScope } : undefined);
         if (login || logout) {
           window.location.assign(
-            logout ? "/login" : body.role === "ADMIN" ? "/admin" : "/dashboard",
+            logout ? "/login" : body.mustChangePassword ? "/dashboard/change-password" : body.role === "ADMIN" ? "/admin" : "/dashboard",
           );
           return;
         }
@@ -160,11 +162,9 @@ export function ActionForm({
         }
         if (resetOnSuccess) form.reset();
         window.dispatchEvent(new Event("cash:toast"));
+        if (typeof body.credential === "string" && /^[0-9a-f]{64}$/.test(body.credential)) setIssued(body.credential);
         setResult(
-          body.credential
-              ? "Kode sekali pakai (30 menit). Serahkan secara privat: " +
-                body.credential
-              : Array.isArray(body.paymentIds)
+          Array.isArray(body.paymentIds)
                 ? body.paymentIds.length + " pembayaran anggota dicatat."
               : typeof body.generated === "number"
                 ? body.generated + " tagihan baru dibuat."
@@ -195,6 +195,8 @@ export function ActionForm({
                 </label>
               ))}
             </fieldset>
+          ) : f.type === "password" ? (
+            <SecurePasswordField key={f.name} name={f.name} label={f.label} autoComplete={f.autoComplete??"new-password"} minLength={f.minLength} maxLength={f.maxLength??256} required={!f.optional} defaultValue={f.value??""}/>
           ) : (
             <label key={f.name}>
               {f.label}
@@ -242,15 +244,16 @@ export function ActionForm({
         {fields.some((f) => f.name === "slug" && !f.readOnly) && (
           <PortalAvailability slug={preview} />
         )}
-        <button className={danger ? "cash-admin-danger" : undefined} disabled={busy}>{busy ? "Memproses…" : label}</button>
+        <button className={danger ? "cash-admin-danger" : undefined} disabled={busy||!!issued}>{busy ? "Memproses…" : label}</button>
         {error && <span role="alert">{error}</span>}
         {reauth && <p><a href="/login" target="_blank" rel="noopener noreferrer">Masuk kembali di tab baru</a>. Setelah berhasil, kembali ke form ini dan kirim ulang tanpa mengubah isian.</p>}
         {result && (
-          <output role="status" className={persistentResult ? undefined : "toast"}>
+          <output role="status" className="toast">
             {result}
           </output>
         )}
       </form>
+      {issued&&<IssuedCredential credential={issued} onDismiss={()=>setIssued("")}/>}
       {(confirmation || confirmText || (fixed.action === "PAY" || fixed.action === "BULK_PAY")) && (
         <dialog
           ref={dialog}

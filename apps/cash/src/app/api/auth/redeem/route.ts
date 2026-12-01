@@ -7,8 +7,9 @@ import { sessionResponse } from "@/modules/auth/response";
 export const POST = mutation(
   z.strictObject({
     credential: z.string().regex(tokenPattern),
-    password: z.string().min(15).max(256),
-  }),
+    password: z.string().min(15).max(128),
+    confirmation: z.string().min(15).max(128),
+  }).refine(i=>i.password===i.confirmation),
   async ({ req, requestId }, i) => {
     const s = await redeem(
       i.credential,

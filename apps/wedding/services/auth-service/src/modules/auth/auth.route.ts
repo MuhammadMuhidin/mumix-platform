@@ -52,6 +52,23 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
     return reply.header('cache-control', 'no-store').send({ success: true, data });
   });
 
+  app.get('/auth/password-session', async (request, reply) => {
+    parseRequest(sessionRequest, request);
+    const token = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? '')?.[1];
+    const user = await auth.authenticate(token, true);
+    return reply.header('cache-control', 'no-store').send({ success: true, data: user });
+  });
+  app.post('/auth/customer-password', async (request, reply) => {
+    const { body } = parseRequest(z.object({ params: emptyObject, body: z.strictObject({
+      current: z.string().max(128), password: newPasswordSchema, confirmation: newPasswordSchema,
+    }) }).strict(), request);
+    if (body.password !== body.confirmation) throw new ApiError(400, 'INVALID_PASSWORD_CHANGE', 'Passwords do not match');
+    const token = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? '')?.[1];
+    const data = await auth.changeCustomerPassword(token, body.current, body.password, request.ip);
+    request.log.info({ userId: data.user.id, event: 'customer_password_changed' }, 'Customer password changed');
+    return reply.header('cache-control', 'no-store').send({ success: true, data });
+  });
+
   app.post('/auth/logout', async (request, reply) => {
     parseRequest(sessionRequest, request);
     const token = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization ?? '')?.[1];

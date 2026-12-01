@@ -1,5 +1,5 @@
 import { opaque } from "../src/modules/auth/secrets";
-import { login, redeem } from "../src/modules/auth/service";
+import { login, changeCustomerPassword } from "../src/modules/auth/service";
 import { createCustomer } from "../src/modules/customer-admin/service";
 import {
   savePlan,
@@ -19,7 +19,8 @@ export async function foundation() {
     const email = label() + "@example.invalid",
       password = opaque();
     const c = await createCustomer(token, { email }, uid());
-    const s = await redeem(c.credential, password, label(), uid());
+    const initial=await login(email,c.credential,label());
+    const s={token:await changeCustomerPassword(initial.token,"",password,uid())};
     if (active)
       await changeSubscription(
         token,

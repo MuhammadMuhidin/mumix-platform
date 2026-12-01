@@ -11,7 +11,7 @@ Hanya ADMIN dan CUSTOMER adalah role akun. Anggota merupakan record bisnis, buka
 
 ## BP-02 Onboarding dan langganan
 Landing -> pilih paket -> pesan WhatsApp admin (nomor konfigurasi) -> verifikasi pembayaran langganan manual -> ADMIN buat akun dan tenant secara atomik, beri akses onboarding aman -> CUSTOMER login -> atur kas -> publikasikan portal.
-Tidak ada self-registration. Tidak kirim password permanen melalui chat; gunakan kredensial sementara/tautan sekali pakai berumur pendek, paksa ganti password, revoke session ketika reset. Bootstrap ADMIN melalui mekanisme one-time terkontrol, tanpa default password.
+Tidak ada self-registration. Tidak kirim password permanen melalui chat; gunakan kata sandi sementara yang dibuat server, paksa ganti password, revoke session ketika reset. Bootstrap ADMIN melalui mekanisme one-time terkontrol, tanpa default password.
 
 Akun: ACTIVE/SUSPENDED; tenant portal: DRAFT/PUBLISHED/ARCHIVED; entitlement: PENDING/ACTIVE/EXPIRED/REVOKED (efektif berdasarkan waktu server). Pisahkan state ini; jangan campur masa aktif dengan slug. Paket/masa aktif ditentukan admin, tanpa harga hardcoded. Catat event aktivasi, perpanjangan, pencabutan dan aktor. Pembayaran langganan MUMIX tidak boleh masuk ledger kas pelanggan.
 - Draft: CUSTOMER aktif boleh konfigurasi dan mencatat transaksi; portal tidak publik.
@@ -55,3 +55,11 @@ Usulan yang dipakai sementara: satu kas per akun, pemesanan WA/aktivasi manual, 
 | Review rilis | Reviewer independen | Pemeriksaan privilege, integritas finansial, restore, rekomendasi ASVS dan persetujuan gate |
 
 Belum ada persetujuan pemilik yang direkam untuk keputusan dalam tabel.
+
+## Siklus kata sandi akun
+
+- Akun pelanggan/pemilik baru dan akun yang direset menggunakan kata sandi sementara yang berlaku 24 jam. Server membuatnya dengan CSPRNG 32 byte (64 karakter hex), hanya mengirim hasil penerbitan setelah transaksi berhasil, dan menyimpan hash Argon2id. Formulir provisioning tidak menerima kata sandi pilihan operator. Admin platform yang dikelola melalui CLI tetap menggunakan jalur bootstrap/reset operator yang terpisah. Pada Order, aturan juga berlaku untuk kasir; pada Booking, untuk staf.
+- Login pertama setelah pembuatan/reset membatasi sesi sampai kata sandi pribadi dibuat. Tidak perlu memasukkan ulang kata sandi sementara. Kata sandi baru harus 15–128 karakter, berbeda dari sebelumnya, dan dikonfirmasi.
+- Perubahan mandiri pada akun aktif membutuhkan kata sandi saat ini dan konfirmasi kata sandi baru. Menu Ganti kata sandi tersedia dari akun. Reset/perubahan mencabut sesi lama dan dicatat dalam audit; kredensial tidak dicatat dalam log.
+- Akun aktif lama tidak dipaksa mengganti kata sandi melalui migrasi. Kata sandi disimpan sebagai hash, bukan plaintext. Autentikasi dan data tiap produk tetap independen.
+- Kode aktivasi lama yang sudah diterbitkan tetap diterima hingga kedaluwarsa; akun baru memakai login dengan kata sandi sementara.

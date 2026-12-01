@@ -3,14 +3,15 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { call } from '@/lib/backend';
-import { customerMutation, email, formVersion, id, invitation, order, password } from '@/lib/contracts';
+import { customerMutation, email, formVersion, id, invitation, order } from '@/lib/contracts';
 import { formError, type FormState } from '@/lib/forms';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
 
-const credentials = z.strictObject({ email, password });
+const credentials = z.strictObject({ email });
 const accountVersion = z.strictObject({ id, expectedVersion: formVersion });
-const reset = accountVersion.extend({ password });
+const reset = accountVersion;
+const issuedCustomer = customerMutation.extend({credential:z.string().regex(/^[0-9a-f]{64}$/)});
 const assignment = z.strictObject({ customerId: id, themeId: z.string().min(1).max(128) });
 const accountStatus = z.enum(['activate', 'deactivate']);
 
@@ -71,12 +72,12 @@ export async function setThemeAvailability(_state: FormState, data: FormData): P
 
 export async function createCustomer(_state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('ADMIN');
-  const body = credentials.safeParse({ email: data.get('email'), password: data.get('password') });
-  if (!body.success) return { error: 'Gunakan email yang valid dan kata sandi 12–128 karakter.' };
+  const body = credentials.safeParse({ email: data.get('email') });
+  if (!body.success) return { error: 'Gunakan email yang valid.' };
   try {
-    await call('auth', '/users', customerMutation, { ...session, method: 'POST', body: body.data });
+    const issued=await call('auth', '/users', issuedCustomer, { ...session, method: 'POST', body: body.data });
     revalidatePath('/admin');
-    return { success: 'Pelanggan dibuat.' };
+    return { success: 'Pelanggan dibuat.', credential:issued.credential };
   } catch (error) {
     return formError(error);
   }
@@ -99,13 +100,13 @@ export async function changeAccount(operation: string, _state: FormState, data: 
 
 export async function resetPassword(_state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('ADMIN');
-  const body = reset.safeParse({ id: data.get('id'), expectedVersion: data.get('expectedVersion'), password: data.get('password') });
-  if (!body.success) return { error: 'Gunakan kata sandi 12–128 karakter.' };
+  const body = reset.safeParse({ id: data.get('id'), expectedVersion: data.get('expectedVersion') });
+  if (!body.success) return { error: 'Data pelanggan tidak valid.' };
   try {
     const { id, ...change } = body.data;
-    await call('auth', `/users/${id}/reset-password`, customerMutation, { ...session, method: 'POST', body: change });
+    const issued=await call('auth', `/users/${id}/reset-password`, issuedCustomer, { ...session, method: 'POST', body: change });
     revalidatePath('/admin');
-    return { success: 'Kata sandi diganti.' };
+    return { success: 'Kata sandi sementara diterbitkan (24 jam).', credential:issued.credential };
   } catch (error) {
     return formError(error);
   }

@@ -7,9 +7,9 @@ import {
   savePlan,
 } from "../../src/modules/subscription/service";
 import { publicPortal, publicPlans } from "../../src/modules/transparency/service";
-import { changeAccount, adminOverview } from "../../src/modules/customer-admin/service";
-import { login, redeem, changeAdminPassword, sessionChange } from "../../src/modules/auth/service";
-import { opaque } from "../../src/modules/auth/secrets";
+import { changeAccount, adminOverview, createCustomer, createCustomerInput } from "../../src/modules/customer-admin/service";
+import { login, redeem, changeCustomerPassword, changeAdminPassword, sessionChange } from "../../src/modules/auth/service";
+import { opaque, digest } from "../../src/modules/auth/secrets";
 test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemulihan", async () => {
   const f = await foundation(),
     a = await f.customer(false),
@@ -137,7 +137,12 @@ test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemuliha
     );
     await assert.rejects(dashboard(restored.token), { status: 401 });
     await assert.rejects(login(a.email, a.password, label()), { status: 401 });
-    await redeem(reset.credential!, opaque(), label(), uid());
+    const initial=await login(a.email,reset.credential!,label());
+    assert.equal(initial.mustChangePassword,true);
+    await assert.rejects(dashboard(initial.token),{status:401});
+    const fresh=await changeCustomerPassword(initial.token,"",opaque(),uid());
+    await assert.rejects(dashboard(initial.token),{status:401});
+    assert.equal((await dashboard(fresh)).entitlement,"ACTIVE");
     await assert.rejects(redeem(reset.credential!, opaque(), label(), uid()), {
       status: 401,
     });
@@ -152,6 +157,27 @@ test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemuliha
   } finally {
     await op.end();
   }
+});
+test("kredensial sementara server kedaluwarsa dan kode legacy tetap sekali pakai",async()=>{
+ const f=await foundation(), email=label()+"@example.invalid";
+ assert.equal(createCustomerInput.safeParse({email,password:"manual override"}).success,false);
+ const account=await createCustomer(f.admin,{email},uid());
+ assert.match(account.credential,/^[0-9a-f]{64}$/);
+ const restricted=await login(email,account.credential,label());
+ const op=operator();
+ try{
+  await op.query("UPDATE accounts SET temporary_password_expires_at=now()-interval '1 second' WHERE id=$1",[account.id]);
+  await assert.rejects(login(email,account.credential,label()),{status:401});
+  await assert.rejects(changeCustomerPassword(restricted.token,"",opaque(),uid()),{status:401});
+  const legacy=opaque(),next=opaque();
+  await op.query("UPDATE accounts SET password_hash=NULL,must_change_password=false,temporary_password_expires_at=NULL WHERE id=$1",[account.id]);
+  await op.query("UPDATE sessions SET revoked_at=now() WHERE user_id=$1",[account.id]);
+  await op.query("INSERT INTO credentials(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[account.id,digest(legacy)]);
+  const redeemed=await redeem(legacy,next,label(),uid());
+  assert.equal((await dashboard(redeemed.token)).entitlement,"PENDING");
+  await assert.rejects(redeem(legacy,opaque(),label(),uid()),{status:401});
+  assert.equal((await login(email,next,label())).mustChangePassword,false);
+ }finally{await op.end();}
 });
 test("slug global bersaing, tombstone draft, publikasi terkunci dan arsip", async () => {
   const f = await foundation(),

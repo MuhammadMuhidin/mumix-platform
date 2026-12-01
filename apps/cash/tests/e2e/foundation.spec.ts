@@ -32,7 +32,7 @@ async function expectDashboardHeader(page: Page, destination: "/admin" | "/dashb
       }
       await account.click();
       const menu = header.locator(".mumix-dashboard-account-popover");
-      await expect(menu.getByRole("link", { name: destination === "/admin" ? "Kata sandi" : "Pengaturan akun", exact: true })).toBeVisible();
+      await expect(menu.getByRole("link", { name: "Ganti kata sandi", exact: true })).toBeVisible();
       await expect(menu.getByRole("button", { name: "Keluar", exact: true })).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(menu).toBeHidden();
@@ -144,10 +144,10 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await page.getByRole("button", { name: "+ Pelanggan", exact: true }).click();
   await page.getByLabel("Email pelanggan").fill(email);
   await page.getByRole("button", { name: "Buat pelanggan" }).click();
-  const code = await page
-    .locator("output")
-    .filter({ hasText: "Kode sekali pakai" })
-    .innerText();
+  const issued=page.getByRole("region",{name:"Kata sandi sementara"});
+  await issued.getByRole("button",{name:"Tampilkan",exact:true}).click();
+  const code=await issued.getByText(/^[0-9a-f]{64}$/).innerText();
+  await issued.getByRole("button",{name:"Tutup",exact:true}).click();
   await page.getByRole("dialog", { name: "Buat akun pelanggan" }).getByRole("button", { name: "Tutup" }).click();
   await findAdminRecord(page, email, "Berikutnya");
   await dashboardLink(page, "Langganan");
@@ -175,10 +175,14 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   });
   const cp = await customer.newPage();
   await cp.goto("/login");
-  await cp.getByText("Aktivasi atau reset akun", {exact:true}).click();
-  await cp.getByLabel("Kode sekali pakai").fill(code.slice(-64));
-  await cp.getByLabel("Kata sandi baru", { exact: false }).fill(pass);
-  await cp.getByRole("button", { name: "Tetapkan kata sandi" }).click();
+  await cp.getByLabel("Email",{exact:true}).fill(email);
+  await cp.getByLabel("Kata sandi",{exact:true}).fill(code);
+  await cp.getByRole("button",{name:"Masuk",exact:true}).click();
+  await expect(cp).toHaveURL(/\/dashboard\/change-password$/);
+  await expect(cp.getByLabel("Kata sandi saat ini",{exact:true})).toHaveCount(0);
+  await cp.getByLabel("Kata sandi baru",{exact:true}).fill(pass);
+  await cp.getByLabel("Ulangi kata sandi",{exact:true}).fill(pass);
+  await cp.getByRole("button",{name:"Simpan kata sandi",exact:true}).click();
   await expect(cp.getByRole("heading", { name: "Kas saya" })).toBeVisible();
   await expectHomeSession(cp, "/dashboard");
   await dashboardLink(cp, "Transparansi");
@@ -212,14 +216,15 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await findAdminRecord(page, email, "Berikutnya");
   await section.getByRole("button", { name: "Lihat detail pelanggan" }).click();
   const details = page.getByRole("dialog", { name: email });
-  await details.getByRole("button", { name: "Reset kredensial" }).click();
+  await details.getByRole("button", { name: "Reset kata sandi" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
   await expect(
-    details.locator("output").filter({ hasText: "Kode sekali pakai" }),
+    details.getByRole("region",{name:"Kata sandi sementara"}),
   ).toBeVisible();
+  await details.getByRole("region",{name:"Kata sandi sementara"}).getByRole("button",{name:"Tutup",exact:true}).click();
   expect((await cp.request.get("/api/customer/portal")).status()).toBe(401);
   await cp.goto("/");
   await expect(cp.getByRole("link", { name: "Masuk", exact: true })).toBeVisible();
@@ -405,7 +410,7 @@ test("admin mengganti kata sandi melalui menu akun",async({page})=>{
   await page.getByRole("button",{name:"Masuk",exact:true}).click();
   await expect(page).toHaveURL(/\/admin$/);
   await page.getByLabel("Buka menu akun").click();
-  await page.getByRole("link",{name:"Kata sandi",exact:true}).click();
+  await page.getByRole("link",{name:"Ganti kata sandi",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Ganti kata sandi"})).toBeVisible();
   await page.getByLabel("Kata sandi saat ini").fill(admin.password);
   await page.getByLabel("Kata sandi baru").fill(next);

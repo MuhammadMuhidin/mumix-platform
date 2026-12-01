@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { hash } from 'argon2';
 import { ApiError } from '@/shared/http';
 import type { createUsersRepo } from './users.repo';
@@ -28,16 +29,19 @@ export function createUsersUseCases(repo: UsersRepo) {
     activate(id: string, expectedVersion: number) {
       return updateCustomer(id, expectedVersion, { deletedAt: null });
     },
-    async create(email: string, password: string) {
-      const user = await repo.createCustomer(email, await hash(password));
+    async create(email: string) {
+      const credential = randomBytes(32).toString('hex');
+      const user = await repo.createCustomer(email, await hash(credential));
       if (!user) throw new ApiError(409, 'EMAIL_IN_USE', 'Email is already in use');
-      return toUser(user);
+      return { ...toUser(user), credential };
     },
     deactivate(id: string, expectedVersion: number) {
       return updateCustomer(id, expectedVersion, { deletedAt: new Date() });
     },
-    async resetPassword(id: string, expectedVersion: number, password: string) {
-      return updateCustomer(id, expectedVersion, { passwordHash: await hash(password) });
+    async resetPassword(id: string, expectedVersion: number) {
+      const credential = randomBytes(32).toString('hex');
+      const result = await updateCustomer(id, expectedVersion, { passwordHash: await hash(credential) });
+      return { ...result, credential };
     },
   };
 }

@@ -1,14 +1,15 @@
 import {z} from 'zod';
 import {tx,db,tenantLock,HttpError,audit} from './db.mjs';
+import {randomBytes} from 'node:crypto';
 import {hashPassword} from './auth.mjs';
-const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),username=z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),password=z.string().min(12).max(256),money=z.number().int().min(0).max(1000000000000);
+const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),username=z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),money=z.number().int().min(0).max(1000000000000);
 const packageData={name,description:z.string().max(3000),price:money,durationDays:z.number().int().min(1).max(3650),regularPrice:money.nullable().optional(),featured:z.boolean().optional()};
 const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('create_package'),...packageData}),
  z.object({action:z.literal('update_package'),id:uuid,...packageData,active:z.boolean()}),
- z.object({action:z.literal('create_owner'),name,username,password}),
+ z.object({action:z.literal('create_owner'),name,username}).strict(),
  z.object({action:z.literal('activate'),tenantId:uuid,packageId:uuid,reference:name}),
- z.object({action:z.literal('reset_owner'),tenantId:uuid,password}),
+ z.object({action:z.literal('reset_owner'),tenantId:uuid}).strict(),
  z.object({action:z.literal('suspend'),tenantId:uuid,state:z.enum(['none','limited','blocked']),reason:name})
 ]);
 export async function adminList(){const [p,t,stats]=await Promise.all([
@@ -20,7 +21,8 @@ export async function adminCommand(actor,input){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
  const parsed=command.safeParse(input);if(!parsed.success)throw new HttpError(400,'Data tidak valid');
  const x=parsed.data;
- const hash=x.password?await hashPassword(x.password):null;
+ const credential=['create_owner','reset_owner'].includes(x.action)?randomBytes(32).toString('hex'):null;
+ const hash=credential?await hashPassword(credential):null;
  return tx(async c=>{
  const valid=await c.query("SELECT 1 FROM accounts a JOIN sessions s ON s.account_id=a.id WHERE a.id=$1 AND a.role='admin' AND a.active AND s.token_hash=$2 AND s.expires_at>now() FOR SHARE OF a",[actor.id,actor.sessionHash]);if(!valid.rowCount)throw new HttpError(403,'Akses ditolak');
  if(x.action==='create_package'||x.action==='update_package'){
@@ -40,8 +42,8 @@ export async function adminCommand(actor,input){
  }
  if(x.action==='create_owner'){
   const tenant=(await c.query('INSERT INTO tenants(name) VALUES($1) RETURNING id',[x.name])).rows[0];
-  await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash) VALUES($1,'owner',$2,$3)",[tenant.id,x.username,hash]);
-  await audit(c,tenant.id,actor.id,x.action,tenant.id);return tenant;
+  await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash,must_change_password,temporary_password_expires_at) VALUES($1,'owner',$2,$3,true,now()+interval '24 hours')",[tenant.id,x.username,hash]);
+  await audit(c,tenant.id,actor.id,x.action,tenant.id);return {...tenant,credential};
  }
  const t=await tenantLock(c,x.tenantId);
  if(x.action==='activate'){
@@ -53,9 +55,9 @@ export async function adminCommand(actor,input){
   await c.query('UPDATE tenants SET expires_at=$2 WHERE id=$1',[t.id,row.end_at]);await audit(c,t.id,actor.id,x.action,row.id);return row;
  }
  if(x.action==='reset_owner'){
-  const a=(await c.query("UPDATE accounts SET password_hash=$2 WHERE tenant_id=$1 AND role='owner' RETURNING id",[t.id,hash])).rows[0];
+  const a=(await c.query("UPDATE accounts SET password_hash=$2,must_change_password=true,temporary_password_expires_at=now()+interval '24 hours' WHERE tenant_id=$1 AND role='owner' RETURNING id",[t.id,hash])).rows[0];
   if(!a)throw new HttpError(404,'Pemilik tidak ditemukan');
-  await c.query('DELETE FROM sessions WHERE account_id=$1',[a.id]);await audit(c,t.id,actor.id,x.action,a.id);return {ok:true};
+  await c.query('DELETE FROM sessions WHERE account_id=$1',[a.id]);await audit(c,t.id,actor.id,x.action,a.id);return {ok:true,credential};
  }
  await c.query('UPDATE tenants SET suspension=$2,suspended_reason=$3 WHERE id=$1',[t.id,x.state,x.reason]);
  if(x.state==='blocked')await c.query('DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE tenant_id=$1)',[t.id]);

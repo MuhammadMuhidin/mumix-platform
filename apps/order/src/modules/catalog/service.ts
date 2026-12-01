@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {tenantTask} from "@/modules/auth/guards";
 import {digest,opaque,hashPassword} from "@/modules/auth/secrets";
-import {usernameSchema,passwordSchema} from "@/modules/auth/service";
+import {usernameSchema} from "@/modules/auth/service";
 import type {Tx} from "@/shared/db";
 import {cleanupPhotos} from "./photo";
 const id=z.uuid();
@@ -13,7 +13,7 @@ const input=z.discriminatedUnion("kind",[
  z.object({kind:z.literal("option"),id:id.optional(),menuId:id,name,price:money,optionKind:z.enum(["VARIANT","ADDITION"]),active:z.boolean(),archive:z.boolean().default(false)}),
  z.object({kind:z.literal("table"),id:id.optional(),name,active:z.boolean(),rotate:z.boolean().default(false),archive:z.boolean().default(false)}),
  z.object({kind:z.literal("method"),id:id.optional(),name,paymentKind:z.enum(["CASH","NON_CASH"]),active:z.boolean(),archive:z.boolean().default(false)}),
- z.object({kind:z.literal("cashier"),id:id.optional(),username:usernameSchema.optional(),password:passwordSchema.optional(),active:z.boolean()}),
+ z.object({kind:z.literal("cashier"),id:id.optional(),username:usernameSchema.optional(),reset:z.boolean().default(false),active:z.boolean()}),
  z.object({kind:z.literal("availability"),id,entity:z.enum(["menu","option"]),available:z.boolean()}),
  z.object({kind:z.literal("pause"),paused:z.boolean()}),
  z.object({kind:z.literal("settings"),name,address:z.string().max(500),contact:z.string().max(100),timezone:z.enum(["Asia/Jakarta","Asia/Makassar","Asia/Jayapura"]),expiry:z.coerce.number().int().min(1).max(1440),serviceBps:z.coerce.number().int().min(0).max(10000),taxBps:z.coerce.number().int().min(0).max(10000),taxBase:z.enum(["SUBTOTAL","SUBTOTAL_WITH_SERVICE"]),paperWidth:z.coerce.number().refine(n=>n===58||n===80)}),
@@ -25,6 +25,8 @@ async function changed(tx:Tx,count:number,tenant:string,actor:string,action:stri
 }
 export async function manage(token:string|undefined,raw:unknown){
  const v=input.parse(raw);
+ if(v.kind==="cashier"&&raw&&typeof raw==="object"&&"password" in raw)throw Error("Kata sandi sementara dibuat sistem.");
+ let issuedCredential:string|null=null;
  let removedPhoto:string|null=null;
  await tenantTask(token,{write:true,owner:v.kind!=="availability"&&v.kind!=="pause"},async(tx,a)=>{
   const t=a.tenant_id,actor=a.account_id;
@@ -71,10 +73,11 @@ export async function manage(token:string|undefined,raw:unknown){
     break;
    }
    case "cashier":{
-    if(!token||(!v.id&&(!v.username||!v.password))||(v.username&&v.username===v.password))throw Error("Kredensial tidak valid.");
-    if(v.id&&v.password){const [existing]=await tx.$queryRaw<{username:string}[]>`SELECT username FROM accounts WHERE tenant_id=${t}::uuid AND id=${v.id}::uuid AND role='CASHIER'`;if(!existing||existing.username===v.password)throw Error("Kredensial tidak valid.");}
-    const hash=v.password?await hashPassword(v.password):null;
+    if(!token||(!v.id&&!v.username))throw Error("Kredensial tidak valid.");
+    const credential=(!v.id||v.reset)?opaque():null;
+    const hash=credential?await hashPassword(credential):null;
     await tx.$queryRaw`SELECT manage_cashier(${digest(token)},${v.id??null}::uuid,${v.username??null},${hash},${v.active})`;
+    issuedCredential=credential;
     return;
    }
    case "availability":
@@ -96,6 +99,7 @@ export async function manage(token:string|undefined,raw:unknown){
   await changed(tx,count,t,actor,"CATALOG_"+v.kind.toUpperCase());
  });
  if(removedPhoto)await cleanupPhotos(token);
+ return {credential:issuedCredential};
 }
 export function management(token:string|undefined,panel?:string){
  return tenantTask(token,{},async(tx,a)=>{

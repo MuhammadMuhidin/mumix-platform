@@ -438,8 +438,8 @@ def admin_credentials():
                     password = getpass.getpass("Kata sandi Admin (minimal 15 karakter): ")
         except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
             sys.exit("Bootstrap admin dibatalkan. Ulangi make deploy PRODUCT=cash atau make admin PRODUCT=cash.")
-    require(email and 15 <= len(password) <= 256,
-            "Email Admin dan kata sandi 15–256 karakter diperlukan.")
+    require(email and 15 <= len(password) <= 128,
+            "Email Admin dan kata sandi 15–128 karakter diperlukan.")
     return email, password
 
 
@@ -474,7 +474,7 @@ def reset_admin_password(release):
             confirm = getpass.getpass("Ulangi password: ")
         except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
             raise SystemExit("Reset dibatalkan.") from None
-    if not identity or not 15 <= len(password) <= 256 or password != confirm:
+    if not identity or not 15 <= len(password) <= 128 or password != confirm:
         raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
     dc("run", "--rm", "-T", "--no-deps", "--pull", "never", "migrate", "node_modules/.bin/tsx",
        "scripts/admin.ts", "reset-password", identity, input=password, text=True)

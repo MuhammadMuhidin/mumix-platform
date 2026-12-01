@@ -14,7 +14,7 @@ export function createUsersRepo(prisma: PrismaClient) {
     async createCustomer(email: string, passwordHash: string) {
       try {
         return await prisma.user.create({
-          data: { email, passwordHash, role: 'CUSTOMER' },
+          data: { email, passwordHash, role: 'CUSTOMER', mustChangePassword: true, temporaryPasswordExpiresAt: new Date(Date.now() + 86400000) },
           select: userFields,
         });
       } catch (error) {
@@ -27,7 +27,7 @@ export function createUsersRepo(prisma: PrismaClient) {
     async updateCustomer(id: string, expectedVersion: number, change: { deletedAt: Date | null } | { passwordHash: string }) {
       return prisma.user.updateManyAndReturn({
         where: { id, role: 'CUSTOMER', deletedAt: 'deletedAt' in change && change.deletedAt === null ? { not: null } : null, version: expectedVersion },
-        data: { ...change, version: { increment: 1 } },
+        data: { ...change, ...('passwordHash' in change ? { mustChangePassword: true, temporaryPasswordExpiresAt: new Date(Date.now() + 86400000) } : {}), version: { increment: 1 } },
         select: userFields,
       });
     },

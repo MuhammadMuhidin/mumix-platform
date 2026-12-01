@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect, forbidden } from "next/navigation";
 import { SESSION, tokenPattern } from "@/modules/auth/secrets";
-import { authenticate } from "@/modules/auth/guards";
+import { passwordIdentity } from "@/modules/auth/guards";
 import { db } from "./db";
 import { Fault } from "./errors";
 export async function protectedPage<T>(
@@ -18,13 +18,13 @@ export async function protectedPage<T>(
 }
 
 /** Resolve only a validated destination; never expose the token or actor to the UI. */
-export async function sessionDashboard(): Promise<"/admin" | "/dashboard" | null> {
+export async function sessionDashboard(): Promise<"/admin" | "/dashboard" | "/dashboard/change-password" | null> {
   const token = (await cookies()).get(SESSION)?.value;
   if (!token || !tokenPattern.test(token)) return null;
   try {
-    const actor = await db("control").$transaction((tx) => authenticate(tx, token));
+    const actor = await db("control").$transaction((tx) => passwordIdentity(tx, token));
     if (actor.role === "ADMIN" && actor.tenant_id === null) return "/admin";
-    if (actor.role === "CUSTOMER" && actor.tenant_id) return "/dashboard";
+    if (actor.role === "CUSTOMER" && actor.tenant_id) return actor.must_change_password?"/dashboard/change-password":"/dashboard";
     return null;
   } catch (e) {
     if (e instanceof Fault && e.status === 401) return null;

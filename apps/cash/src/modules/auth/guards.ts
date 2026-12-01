@@ -15,6 +15,12 @@ export async function authenticate(tx: Tx, token?: string) {
     throw unauthenticated();
   return actor;
 }
+export async function passwordIdentity(tx: Tx, token?: string) {
+  if (!token || !tokenPattern.test(token)) throw unauthenticated();
+  const [actor] = await tx.$queryRaw<(Identity & {must_change_password:boolean})[]>`SELECT * FROM password_principal(${digest(token)})`;
+  if (!actor || !["ADMIN", "CUSTOMER"].includes(actor.role)) throw unauthenticated();
+  return actor;
+}
 export function adminTask<T>(
   token: string | undefined,
   work: (tx: Tx, userId: string) => Promise<T>,

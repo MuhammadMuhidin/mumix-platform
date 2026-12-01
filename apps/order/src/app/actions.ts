@@ -22,7 +22,7 @@ export async function logoutAction(){
  redirect("/login");
 }
 export async function passwordAction(form:FormData){
- let next="/login";
+ let next="/dashboard";
  try{
   await checkOrigin();
   const password=field(form,"password");

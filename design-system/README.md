@@ -21,3 +21,8 @@ Canonical `onboarding.jsx` and `onboarding.css` are synchronized to Cash, Order 
 
 ### Static landing loading
 The Astro landing serves complete HTML; do not obscure its copy, navigation or inline SVG previews with a page-wide loader. The canonical `media-skeleton.css` is synchronized to landing. External image previews with `data-mumix-media` receive a shimmer only while the browser reports a pending image; load or error clears it. Cached images and no-JavaScript clients render normally. No timer or artificial delay, no CSP relaxation.
+
+### Kata sandi
+`secure-password-field.jsx` disinkronkan ke empat produk melalui `sync-brand.py`. Tombol tampil/sembunyi tersedia pada login dan penggantian kata sandi; kredensial sementara dibuat hanya di server dengan CSPRNG 32 byte dan tidak disimpan di localStorage. Validasi, masa berlaku, hash dan sesi tetap milik backend produk masing-masing.
+
+`issued-credential.jsx` menampilkan kredensial yang baru diterbitkan server, tersamarkan secara default, dapat disalin dan ditutup. Jangan simpan di storage browser, URL atau log.
