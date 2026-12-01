@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {durationChoices,basePaymentPreview,serviceStepError} from '../src/domain/service-guidance.mjs';
+const v={name:'Studio',durationMin:30,durationMax:120,durationStep:30,bufferBefore:0,bufferAfter:0,minParticipants:1,maxParticipants:5,price:15000,paymentMode:'deposit',groups:[{resources:['x']}],config:{pricing:'session',perParticipant:true,depositKind:'percent',depositValue:31,rates:[],reschedule:{enabled:false,cutoffMinutes:0,maxChanges:0},refundRules:[],fields:[]}};
+test('duration preview uses configured increments',()=>{assert.deepEqual(durationChoices(v),[30,60,90,120]);assert.deepEqual(durationChoices({...v,durationMax:100}),[]);assert.ok(serviceStepError({...v,durationMax:100},1));});
+test('base payment preview matches domain quote for per participant session and hourly prices',()=>{assert.deepEqual(basePaymentPreview(v,30,2),{total:30000,upfront:9300});assert.deepEqual(basePaymentPreview({...v,config:{...v.config,pricing:'hour'}},30,2),{total:15000,upfront:4650});assert.deepEqual(basePaymentPreview({...v,paymentMode:'onsite'},30,2),{total:30000,upfront:0});assert.deepEqual(basePaymentPreview({...v,paymentMode:'prepaid'},30,2),{total:30000,upfront:30000});});
+test('invalid configuration stays actionable',()=>{assert.ok(serviceStepError({...v,groups:[{resources:['x']},{resources:['x']}]},2));assert.ok(serviceStepError({...v,config:{...v.config,depositValue:100}},3));assert.equal(basePaymentPreview(v,30,6),null);});

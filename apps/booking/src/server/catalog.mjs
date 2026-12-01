@@ -68,8 +68,12 @@ export async function catalogCommand(a,cmd){
   const q=v.id?await c.query('UPDATE payment_methods SET kind=$3,label=$4,details=$5 WHERE tenant_id=$1 AND id=$2 RETURNING id',[t.id,v.id,v.kind,v.label,JSON.stringify(v.details)]):await c.query('INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,$2,$3,$4) RETURNING id',[t.id,v.kind,v.label,JSON.stringify(v.details)]);
   if(!q.rowCount)throw new HttpError(404,'Data tidak ditemukan');entity=q.rows[0].id;
  }else if(action==='staff_create'){
-  const username=validate(z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),cmd.username);
-  entity=(await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash,must_change_password,temporary_password_expires_at) VALUES($1,'staff',$2,$3,true,now()+interval '24 hours') RETURNING id",[t.id,username,pass])).rows[0].id;
+  const parsedUsername=z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/).safeParse(cmd.username);
+  if(!parsedUsername.success)throw new HttpError(400,'Nama pengguna harus 3–150 karakter, menggunakan huruf, angka, titik, garis bawah, @ atau tanda hubung, tanpa spasi.');
+  const username=parsedUsername.data;
+  const created=await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash,must_change_password,temporary_password_expires_at) VALUES($1,'staff',$2,$3,true,now()+interval '24 hours') ON CONFLICT (username) DO NOTHING RETURNING id",[t.id,username,pass]);
+  if(!created.rowCount)throw new HttpError(409,'Nama pengguna sudah digunakan. Silakan pilih nama pengguna lain.');
+  entity=created.rows[0].id;
  }else if(action==='staff_reset'){
   entity=validate(uuid,cmd.id);
   if(!(await c.query("UPDATE accounts SET password_hash=$3,must_change_password=true,temporary_password_expires_at=now()+interval '24 hours' WHERE tenant_id=$1 AND id=$2 AND role='staff'",[t.id,entity,pass])).rowCount)throw new HttpError(404,'Staf tidak ditemukan');

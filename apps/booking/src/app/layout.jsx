@@ -5,6 +5,7 @@ import './brand.css';
 import './dashboard.css';
 import './landing.css';
 import './product-ui.css';
+import './public-booking.css';
 import "./subscription.css";
 import SiteHeader from './components/site-header';
 import {currentSession} from '../server/page-session.mjs';
