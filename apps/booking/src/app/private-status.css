@@ -57,12 +57,12 @@
 .booking-private-security p,.booking-private-feedback{font-size:.85rem;color:var(--private-muted)}
 .booking-private-feedback:empty{display:none}
 .booking-private-status :is(button,a,summary):focus-visible{outline:2px solid var(--private-accent);outline-offset:3px}
-@media(max-width:44rem){.booking-private-grid{grid-template-columns:minmax(0,1fr)}.booking-private-column{display:contents}.booking-private-card:has(.booking-private-total){grid-row:2}.booking-private-card:has(.booking-private-documents),.booking-private-card:has(.booking-private-muted){grid-row:auto}.booking-private-changes{order:2}.booking-private-heading button{font-size:.8rem}.booking-private-security{align-items:stretch;flex-direction:column}.booking-private-security button{width:100%}}
-@media(max-width:360px){.booking-private-heading{align-items:stretch;flex-direction:column}.booking-private-heading button{width:100%}.booking-private-details>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:44rem){.booking-private-grid{grid-template-columns:minmax(0,1fr)}.booking-private-column{display:contents}.booking-private-card:has(.booking-private-total){grid-row:2}.booking-private-card:has(.booking-private-documents),.booking-private-card:has(.booking-private-muted){grid-row:auto}.booking-private-changes{order:2}.booking-private-security{align-items:stretch;flex-direction:column}.booking-private-security button{width:100%}}
+@media(max-width:360px){.booking-private-heading{align-items:stretch;flex-direction:column}.booking-private-details>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 
 @media(max-width:44rem){.booking-private-grid>.booking-private-column:first-child>.booking-private-card:first-child{order:0}.booking-private-card:has(.booking-private-total){grid-row:auto;order:1}.booking-private-checkin{order:2}.booking-private-grid>.booking-private-column:first-child>.booking-private-card:last-child{order:3}.booking-private-changes{order:4}}
 
-/* Visible feedback for explicit refresh and clipboard actions; automatic polling stays silent. */
+/* Clipboard feedback; automatic status polling stays silent. */
 .booking-private-toast{position:fixed;z-index:150;right:16px;bottom:max(16px,env(safe-area-inset-bottom));width:min(380px,calc(100% - 32px));box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid currentColor;border-radius:12px;box-shadow:0 8px 26px #18253526;font-size:.9rem;line-height:1.4}
 .booking-private-toast.is-success{background:#eaf8ee;color:#17623b}
 .booking-private-toast.is-error{background:#fff0f0;color:#982424}
@@ -71,3 +71,10 @@
 body[data-mumix-product="booking"] .booking-private-toast button{flex:none;min-height:36px;width:36px;padding:0;background:transparent;color:inherit;border:0;box-shadow:none;font-size:1.4rem}
 body[data-mumix-product="booking"] .booking-private-toast button:hover{background:#0000000a;color:inherit}
 @media(max-width:44rem){.booking-private-toast{right:8px;width:calc(100% - 16px)}}
+
+.booking-private-heading>.booking-private-sync{flex:0 1 auto;display:grid;gap:4px;justify-items:end;text-align:right;min-width:0}
+.booking-private-sync>span{display:flex;align-items:center;gap:6px;color:#17623b;font-size:.8rem;font-weight:650}
+.booking-private-sync i{width:8px;height:8px;flex:none;border-radius:50%;background:currentColor}
+.booking-private-sync[data-stale="true"]>span{color:#982424}
+.booking-private-sync small{font-size:.75rem;margin:0;overflow-wrap:anywhere}
+@media(max-width:44rem){.booking-private-heading>.booking-private-sync{flex:1 1 100%;justify-items:start;text-align:left}}

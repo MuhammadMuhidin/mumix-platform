@@ -416,9 +416,9 @@ test('private reservation status adapts to mobile and desktop and displays relev
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   const toast=page.locator('.booking-private-toast');
   await expect(toast).toHaveCount(0);
-  await page.getByRole('button',{name:'Perbarui status',exact:true}).click();
-  await expect(toast).toContainText('Status reservasi berhasil diperbarui.');
-  await toast.getByRole('button',{name:'Tutup notifikasi'}).click();
+  await expect(page.getByRole('button',{name:'Perbarui status',exact:true})).toHaveCount(0);
+  await expect(page.getByText('Diperbarui otomatis',{exact:true})).toBeVisible();
+  await expect(page.getByText(/Terakhir diperiksa/)).toBeVisible();
   await page.getByRole('button',{name:'Salin nomor',exact:true}).click();
   await expect(toast).toContainText('Nomor reservasi berhasil disalin.');
   expect(await page.evaluate(()=>window.__copiedValue)).toBe(fixture.id);
@@ -430,14 +430,20 @@ test('private reservation status adapts to mobile and desktop and displays relev
   await page.getByRole('button',{name:'Salin nomor',exact:true}).click();
   await expect(toast).toContainText('Gagal menyalin nomor reservasi.');
   await toast.getByRole('button',{name:'Tutup notifikasi'}).click();
-  failRefresh=true;
-  await page.getByRole('button',{name:'Perbarui status',exact:true}).click();
-  await expect(toast).toContainText('Gagal memperbarui status.');
-  await expect(page.getByRole('heading',{name:'Menunggu persetujuan',exact:true})).toBeVisible();
-  failRefresh=false;
-  await toast.getByRole('button',{name:'Tutup notifikasi'}).click();
+
  }
+ const toast=page.locator('.booking-private-toast');
  const before=requestCount;
- await expect.poll(()=>requestCount,{timeout:10000}).toBeGreaterThan(before);
- await expect(page.locator('.booking-private-toast')).toHaveCount(0);
+ failRefresh=true;
+ await expect(page.getByText('Pembaruan terganggu',{exact:true})).toBeVisible({timeout:10000});
+ await expect(page.getByText(/Sistem akan mencoba kembali secara otomatis/)).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Menunggu persetujuan',exact:true})).toBeVisible();
+ expect(requestCount).toBeGreaterThan(before);
+ await expect(toast).toHaveCount(0);
+ failRefresh=false;
+ fixture.status='confirmed';fixture.confirmedAt='2026-12-01T16:00:00Z';
+ await expect(page.getByRole('heading',{name:'Terkonfirmasi',exact:true})).toBeVisible({timeout:10000});
+ await expect(page.getByText('Diperbarui otomatis',{exact:true})).toBeVisible();
+ await expect(page.getByText(/Sistem akan mencoba kembali secara otomatis/)).toHaveCount(0);
+ await expect(toast).toHaveCount(0);
 });
