@@ -13,7 +13,8 @@ from migration import normalize,isolated_operator
 from monitoring import notify,event
 from operation import root_paths,experimental
 from restore import IMAGE,verify_history,schema_sql,wait_ready
-from staging import staging_for,verify_docker_storage
+from staging import staging_for
+from restore_daemon import select_restore_docker
 from volume_snapshot import healthy
 from wedding import APP,DOMAINS,WRITERS,active_release,read_config,layout,docker,command,capture_wedding,restore_wedding,media_references
 from wedding_revision import git,histories,find_source
@@ -97,11 +98,10 @@ def prepare():
     root,key,dest,_=root_paths("wedding")
     work=staging_for("wedding")
     rehearsal_required=any(p.needs_rehearsal for p in plans.values())
-    if rehearsal_required:
-        verify_docker_storage(docker)
     images={d:target_operator(d) for d,p in plans.items() if p.needs_backup}
     writers=[services[s]["Id"] for s in WRITERS]
     with serial_lock(root/"serial.lock"):
+        restore_docker=select_restore_docker(docker) if rehearsal_required else None
         _,_,rechecked=active_release(source)
         if rechecked!=release:
             raise ValueError("Wedding active release changed before snapshot")
@@ -130,14 +130,14 @@ def prepare():
                                 owner=values[domain+"_DB_USER"]
                                 password=values[domain+"_DB_PASSWORD"]
                                 url="postgresql://"+quote(owner,safe="")+":"+quote(password,safe="")+"@127.0.0.1:5432/"+quote(db,safe="")+"?schema=public"
-                                isolated_operator(docker,"wedding",pg,images[d],{"DATABASE_URL":url})
+                                isolated_operator(restore_docker,"wedding",pg,images[d],{"DATABASE_URL":url})
                             def query(sql):
                                 return pg_exec("psql","-XqAt","-h","127.0.0.1","-U",bootstrap,"-d",db,
                                                "-v","ON_ERROR_STOP=1","-c",sql,text=True,stdout=subprocess.PIPE).stdout.strip()
                             verify_history("order",desired[d],query)
                             if d=="media" and not set(media_references(query))<=set(meta["media_references"]):
                                 raise ValueError("Migration introduced unverified media references")
-                    restore_wedding(archive,key,work,docker,rehearsal=rehearse)
+                    restore_wedding(archive,key,work,restore_docker,rehearsal=rehearse)
                 if digest(archive)!=sha:
                     raise ValueError("Wedding migration archive changed")
                 cleanup("wedding",key,dest,archive.name)

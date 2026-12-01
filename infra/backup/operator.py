@@ -81,6 +81,23 @@ def setup():
                 raise ValueError("Key escrow not confirmed")
             atomic_json(stage_cfg,{"path":str(path),"key_escrow_confirmed":True})
         print("Encrypted staging verified. Docker data root is checked again before every restore.")
+        from operation import docker_runner
+        from staging import verify_docker_storage
+        from restore_daemon import daemon_runner, validate_dedicated, select_restore_docker
+        restore_cfg=root/"restore-daemon.json"
+        if restore_cfg.exists() or restore_cfg.is_symlink():
+            select_restore_docker(docker_runner)
+        else:
+            try:
+                verify_docker_storage(docker_runner)
+            except (ValueError,OSError,subprocess.SubprocessError):
+                print("Docker root tidak terenkripsi. Jangan migrasi disk produksi untuk memenuhi pemeriksaan ini.")
+                socket=input("Socket daemon restore lokal terpisah yang sudah siap (kosong untuk tunda): ").strip()
+                if socket:
+                    validate_dedicated(docker_runner,daemon_runner(socket))
+                    atomic_json(restore_cfg,{"socket":socket})
+                else:
+                    print("Restore/rehearsal tetap diblokir sampai daemon terenkripsi tersedia.")
     telegram(cfg,event("platform","weekly","ok"))
     if set(products)-READ_ONLY_PRODUCTS:
         print("Scheduler belum dapat diaktifkan: read-only maintenance belum lulus acceptance.")

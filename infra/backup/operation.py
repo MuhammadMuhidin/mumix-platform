@@ -13,7 +13,8 @@ from monitoring import event, record, notify
 from jobs import serial_lock
 from restore import restore_standard
 from catalog import register, cleanup, select, record_restore, stamp
-from staging import staging_for, verify_docker_storage
+from staging import staging_for
+from restore_daemon import select_restore_docker
 
 def root_paths(product):
     if product not in PRODUCTS:
@@ -74,19 +75,19 @@ def restore_test(product, archive_name=None, docker=docker_runner, daily_only=Fa
     experimental()
     root, key, destination, state = root_paths(product)
     workspace = staging_for(product)
-    verify_docker_storage(docker)
     import re
     if archive_name is not None and (not isinstance(archive_name, str) or not re.fullmatch(r"[0-9a-f]{64}\.gpg", archive_name)):
         raise ValueError("Select exact archive filename")
     with serial_lock(root / "serial.lock"):
+        restore_docker = select_restore_docker(docker)
         archive = None
         try:
             archive = select(product, key, destination, archive_name, daily_only=daily_only)
             if product == "wedding":
                 from wedding import restore_wedding
-                result = restore_wedding(archive, key, workspace, docker)
+                result = restore_wedding(archive, key, workspace, restore_docker)
             else:
-                result = restore_standard(product, archive, key, workspace, docker)
+                result = restore_standard(product, archive, key, workspace, restore_docker)
             record_restore(product, key, destination, archive.name, "ok")
             notify(root, event(product, "restore-test", "ok"))
             print("Restore verified:", result["archive"])
