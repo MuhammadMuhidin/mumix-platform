@@ -71,8 +71,7 @@ body[data-mumix-product="booking"]:has(.mumix-auth-wrap)>main{min-height:0;paddi
 .mumix-auth-wrap.mumix-wedding-auth{--mumix-product-accent:#9a536c;--mumix-product-dark:#753b50;--mumix-product-soft:#f8eaf0;padding-inline:12px}
 .mumix-wedding-auth .mumix-auth-card fieldset{display:grid;gap:15px;min-width:0;padding:0;margin:0;border:0}
 /* Canonical cancel action for account-initiated password changes. */
-:is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-card > a.mumix-auth-cancel{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;min-height:44px;padding:10px 16px;border:1px solid transparent;border-radius:11px;background:transparent;color:var(--mumix-product-accent);font:700 .95rem/1.35 system-ui,sans-serif;text-decoration:none;box-shadow:none}
-:is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-card > a.mumix-auth-cancel:hover{background:var(--mumix-product-soft);color:var(--mumix-product-dark);border-color:transparent}
+:is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-card > a.mumix-auth-cancel{display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--mumix-product-accent);font-weight:650;text-decoration:none}
 :is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-card > a.mumix-auth-cancel:focus-visible{outline:3px solid var(--mumix-product-accent);outline-offset:3px}
 .mumix-wedding-auth .mumix-auth-card > form:last-child button{background:white;color:var(--mumix-product-accent)}
 .mumix-wedding-auth .mumix-auth-card > form:last-child button:hover:not(:disabled){background:var(--mumix-product-soft);color:var(--mumix-product-dark)}
