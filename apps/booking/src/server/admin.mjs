@@ -11,10 +11,11 @@ const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('reset_owner'),tenantId:uuid,password}),
  z.object({action:z.literal('suspend'),tenantId:uuid,state:z.enum(['none','limited','blocked']),reason:name})
 ]);
-export async function adminList(){const [p,t]=await Promise.all([
+export async function adminList(){const [p,t,stats]=await Promise.all([
  db().query('SELECT id,name,description,price,duration_days,active,regular_price,featured FROM packages ORDER BY name,id LIMIT 500'),
- db().query(`SELECT t.id,t.name,t.slug,t.publication,t.suspension,t.expires_at,a.username FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner' ORDER BY t.name,t.id LIMIT 500`)
-]);return {packages:p.rows,tenants:t.rows};}
+ db().query(`SELECT t.id,t.name,t.slug,t.publication,t.suspension,t.expires_at,a.username FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner' ORDER BY t.name,t.id LIMIT 500`),
+ db().query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE t.suspension='none' AND t.expires_at>now())::int AS active,count(*) FILTER (WHERE t.suspension='none' AND t.expires_at<=now())::int AS expired FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner'`)
+]);return {packages:p.rows,tenants:t.rows,tenantSummary:stats.rows[0]};}
 export async function adminCommand(actor,input){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
  const parsed=command.safeParse(input);if(!parsed.success)throw new HttpError(400,'Data tidak valid');

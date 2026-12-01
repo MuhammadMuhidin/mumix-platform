@@ -22,3 +22,14 @@ export async function publicAsset(slug,id,a=null){
  if(!q.rowCount)throw new HttpError(404,'Gambar tidak ditemukan');return imageResponse(q.rows[0].object_key);
 }
 export async function privateQris(raw){const key=await tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});const method=b.snapshot.method;if(method?.kind!=='qris')throw new HttpError(404,'QRIS tidak tersedia');const row=(await c.query("SELECT object_key FROM media_assets WHERE tenant_id=$1 AND id=$2 AND purpose='qris'",[t.id,method.details.qrAssetId])).rows[0];if(!row)throw new HttpError(404,'QRIS tidak tersedia');return row.object_key;});return imageResponse(key);}
+
+/** Only owners may preview QRIS linked to their own current payment methods. */
+export async function ownerAsset(a,id){
+ if(!uuid.safeParse(id).success)throw new HttpError(404,'Gambar tidak ditemukan');
+ const key=await tenantWrite(a,'read',['owner'],async(c,t)=>{
+  const row=(await c.query(`SELECT m.object_key FROM media_assets m WHERE m.tenant_id=$1 AND m.id=$2 AND m.active
+  AND (m.purpose<>'qris' OR EXISTS(SELECT 1 FROM payment_methods p WHERE p.tenant_id=m.tenant_id AND p.kind='qris' AND p.details->>'qrAssetId'=m.id::text))`,[t.id,id])).rows[0];
+  if(!row)throw new HttpError(404,'Gambar tidak ditemukan');return row.object_key;
+ });
+ const response=await imageResponse(key);response.headers.set('Cache-Control','private, no-store');return response;
+}
