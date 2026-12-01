@@ -49,4 +49,34 @@ test('admin password change revokes old sessions and verifies the old password',
  await assert.rejects(()=>login(username,password),e=>e.status===401);
  await login(username,next);
 });
+async function accountFor(tenant,role='owner'){
+ const {login,session,hashPassword}=await import('../../src/server/auth.mjs');
+ const username='workspace-'+randomUUID(),password='workspace fixture password';
+ await q('INSERT INTO accounts(tenant_id,username,password_hash,role) VALUES($1,$2,$3,$4)',[tenant,username,await hashPassword(password),role]);
+ const loginResult=await login(username,password);return {username,raw:loginResult.raw,actor:await session(loginResult.raw,[role])};
+}
+test('reservation summary is tenant scoped and independent of page offset',async()=>{
+ const f=await fixture(),g=await fixture();await createBooking(f.slug,await request(f));await createBooking(g.slug,await request(g));
+ const {actor}=await accountFor(f.t);const {listBookings}=await import('../../src/server/operator.mjs');
+ const filter={from:f.range.start,to:f.range.end,search:'',status:'',serviceId:null,resourceId:null,page:0};
+ const first=await listBookings(actor,filter),second=await listBookings(actor,{...filter,page:1});
+ assert.equal(first.items.length,1);assert.equal(first.summary.total,1);assert.equal(second.items.length,0);assert.deepEqual(second.summary,first.summary);
+ assert.equal((await listBookings(actor,{...filter,search:'not-found'})).summary.total,0);
+});
+test('owner staff reset revokes sessions and rejects foreign tenant staff',async()=>{
+ const f=await fixture(),g=await fixture(),owner=await accountFor(f.t),staff=await accountFor(f.t,'staff'),foreign=await accountFor(g.t,'staff');
+ const {catalogCommand}=await import('../../src/server/catalog.mjs');const {session,login}=await import('../../src/server/auth.mjs');
+ const password='replacement workspace password';
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'staff_reset',id:foreign.actor.id,password}),e=>e.status===404);
+ await catalogCommand(owner.actor,{action:'staff_reset',id:staff.actor.id,password});
+ await assert.rejects(()=>session(staff.raw,['staff']),e=>e.status===401);
+ await login(staff.username,password);await session(foreign.raw,['staff']);
+});
+test('owner asset preview rejects foreign QRIS and staff roles',async()=>{
+ const f=await fixture(),g=await fixture(),owner=await accountFor(f.t),staff=await accountFor(f.t,'staff');
+ const {ownerAsset}=await import('../../src/server/assets.mjs');
+ const id=(await q("INSERT INTO media_assets(tenant_id,purpose,object_key) VALUES($1,'qris',$2) RETURNING id",[g.t,g.t+'/fixture.webp'])).rows[0].id;
+ await assert.rejects(()=>ownerAsset(owner.actor,id),e=>e.status===404);
+ await assert.rejects(()=>ownerAsset(staff.actor,id),e=>e.status===403);
+});
 test.after(async()=>{await dbAdmin.end();await db().end();});
