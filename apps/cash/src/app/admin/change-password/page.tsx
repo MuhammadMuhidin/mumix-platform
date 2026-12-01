@@ -11,6 +11,6 @@ export default async function ChangePasswordPage(){
       {name:"current",label:"Kata sandi saat ini",type:"password",autoComplete:"current-password",maxLength:256},
       {name:"password",label:"Kata sandi baru",type:"password",autoComplete:"new-password",minLength:15,maxLength:128},
       {name:"confirmation",label:"Ulangi kata sandi",type:"password",autoComplete:"new-password",minLength:15,maxLength:128},
-    ]}/><Link href="/admin">Batal</Link>
+    ]}/><Link className="mumix-auth-cancel" href="/admin">Batal</Link>
   </section></div>;
 }

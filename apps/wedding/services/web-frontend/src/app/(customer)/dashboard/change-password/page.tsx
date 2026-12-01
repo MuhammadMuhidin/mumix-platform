@@ -13,6 +13,6 @@ export default async function ChangePasswordPage() {
       {!required && <SecurePasswordField label="Kata sandi saat ini" name="current" maxLength={128} autoComplete="current-password"/>}
       <SecurePasswordField label="Kata sandi baru" name="password" maxLength={128} minLength={15} autoComplete="new-password"/>
       <SecurePasswordField label="Ulangi kata sandi" name="confirmation" maxLength={128} minLength={15} autoComplete="new-password"/>
-    </ActionForm>{required?<form action={logout}><button type="submit">Keluar</button></form>:<Link href="/dashboard">Batal</Link>}
+    </ActionForm>{required?<div className="mumix-auth-cancel"><form action={logout}><button type="submit">Batal</button></form></div>:<Link className="mumix-auth-cancel" href="/dashboard">Batal</Link>}
   </section></div>;
 }

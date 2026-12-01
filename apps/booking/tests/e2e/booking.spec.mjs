@@ -186,7 +186,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  const plan=await send({action:'create_package',name:'Setup '+suffix,description:'',price:1000,durationDays:30,featured:false});
  await send({action:'activate',tenantId:tenant.id,packageId:plan.id,reference:'setup-'+suffix});
  const context=await browser.newContext({baseURL:origin});
- try{const owner=await context.newPage();await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(password);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);await expect(owner.getByLabel('Kata sandi saat ini')).toHaveCount(0);const next='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(next);await owner.getByLabel('Ulangi kata sandi').fill(next);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
+ try{const owner=await context.newPage();await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(password);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);await expect(owner.locator('.mumix-auth-card').getByRole('button',{name:'Batal',exact:true})).toBeVisible(); await expect(owner.locator('.mumix-auth-card').getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);await owner.locator('.mumix-auth-card').getByRole('button',{name:'Batal',exact:true}).click();await expect(owner).toHaveURL(/\/login$/);await owner.goto('/dashboard');await expect(owner).toHaveURL(/\/login$/);await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(password);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);await expect(owner.getByLabel('Kata sandi saat ini')).toHaveCount(0);const next='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(next);await owner.getByLabel('Ulangi kata sandi').fill(next);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
  const setup=owner.getByRole('region',{name:'Siapkan layanan reservasi Anda'});await expect(setup).toBeVisible();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Belum selesai');
  await owner.goto('/dashboard?bagian=usaha');
  const profileForm=owner.locator('.booking-profile-form');await expect(profileForm).toBeVisible();
@@ -207,4 +207,23 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();await owner.goto('/dashboard');
  await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);
  }finally{await context.close();}
+});
+
+
+test('admin cancel returns to dashboard without logging out',async({page})=>{
+ const password=process.env.BOOKING_TEST_ADMIN_PASSWORD;
+ test.skip(!password,'Disposable bootstrap fixture required');
+ await page.goto('/login');
+ await page.getByLabel('Nama pengguna').fill('fixture-admin');
+ await page.getByLabel('Kata sandi',{exact:true}).fill(password);
+ await page.getByRole('button',{name:'Masuk',exact:true}).click();
+ await expect(page).toHaveURL(/\/dashboard$/);
+ await page.goto('/dashboard/change-password');
+ const card=page.locator('.mumix-auth-card');
+ await expect(card.getByRole('button',{name:'Simpan kata sandi',exact:true})).toBeVisible();
+ await expect(card.getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
+ await card.getByRole('link',{name:'Batal',exact:true}).click();
+ await expect(page).toHaveURL(/\/dashboard$/);
+ await page.goto('/login');
+ await expect(page).toHaveURL(/\/dashboard$/);
 });

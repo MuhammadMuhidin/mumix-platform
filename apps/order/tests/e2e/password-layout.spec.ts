@@ -81,4 +81,9 @@ for (const width of [360,390,1440]) test('Order change-password uses the same fi
  }
  await expect(page).toHaveURL(/\/change-password$/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ await expect(page.locator('.mumix-auth-card').getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
+ await page.locator('.mumix-auth-card').getByRole('link',{name:'Batal',exact:true}).click();
+ await expect(page).toHaveURL(/\/admin$/);
+ await page.goto('/login');
+ await expect(page).toHaveURL(/\/admin$/);
 });

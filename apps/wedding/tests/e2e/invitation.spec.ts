@@ -716,6 +716,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer).toHaveURL(/\/dashboard\/change-password$/);
     await expect(customer.locator('.mumix-wedding-auth .mumix-auth-card')).toBeVisible();
     await expect(customer.locator('.mumix-auth-card h1')).toHaveText('Ganti kata sandi');
+    await expect(customer.locator('.mumix-auth-card').getByRole('button',{name:'Batal',exact:true})).toBeVisible(); await expect(customer.locator('.mumix-auth-card').getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
     await expect(customer.getByLabel('Kata sandi saat ini',{exact:true})).toHaveCount(0);
     await customer.getByLabel('Kata sandi baru',{exact:true}).fill(password);
     await customer.getByLabel('Ulangi kata sandi',{exact:true}).fill(password);
@@ -1115,4 +1116,7 @@ test('admin password change uses shared auth card', async ({page}) => {
   await expect(card.getByRole('heading',{name:'Ganti kata sandi'})).toBeVisible();
   for(const label of ['Kata sandi saat ini','Kata sandi baru','Ulangi kata sandi']) await expect(card.getByLabel(label,{exact:true})).toBeVisible();
   await expect(card.getByRole('link',{name:'Batal'})).toHaveAttribute('href','/admin');
+  await expect(card.getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
+  await card.getByRole('link',{name:'Batal'}).click();
+  await expect(page).toHaveURL(/\/admin$/);
 });

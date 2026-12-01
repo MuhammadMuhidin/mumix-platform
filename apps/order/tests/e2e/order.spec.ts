@@ -24,6 +24,7 @@ async function change(page:Page,old:string,next:string){
  await expect(page).toHaveURL(/\/change-password/);
  await expect(page.locator(".mumix-auth-card")).toBeVisible();
  await inspectPage(page,"change-password");
+ await expect(page.locator('.mumix-auth-card').getByRole('button',{name:'Batal',exact:true})).toBeVisible(); await expect(page.locator('.mumix-auth-card').getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
  await expect(page.getByLabel("Kata sandi saat ini",{exact:true})).toHaveCount(0);
  // Reusing the temporary password must still be rejected by the server.
  await page.getByLabel("Kata sandi baru",{exact:true}).fill(old);
@@ -233,6 +234,11 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  const ownerTemp=await issuedPassword(page);await page.goto("/admin?bagian=pelanggan");await expect(page.getByText(slug+" · "+owner)).toBeVisible();
  const ownerContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),ownerPage=await ownerContext.newPage();
  watch(ownerPage);
+ await login(ownerPage,owner,ownerTemp);
+ await expect(ownerPage).toHaveURL(/\/change-password$/);
+ await ownerPage.locator(".mumix-auth-card").getByRole("button",{name:"Batal",exact:true}).click();
+ await expect(ownerPage).toHaveURL(/\/login$/);
+ await ownerPage.goto("/dashboard");await expect(ownerPage).toHaveURL(/\/login$/);
  await login(ownerPage,owner,ownerTemp);await change(ownerPage,ownerTemp,ownerPass);
  // A normal authenticated session cannot change password without its current password.
  await ownerPage.goto("/change-password");
