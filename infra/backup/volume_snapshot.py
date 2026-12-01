@@ -59,17 +59,17 @@ def healthy(docker, cid):
     state = inspect(docker, cid)["State"]
     return state["Running"] and state.get("Health", {}).get("Status", "healthy") == "healthy"
 
-def cold_snapshot(docker, cid, volume_name, output):
+def cold_snapshot(docker, cid, volume_name, output, product="wedding"):
     row = inspect(docker, cid)
     labels = row["Config"]["Labels"]
-    if labels.get("com.docker.compose.project") != "wedding":
-        raise ValueError("Wrong Wedding volume source")
+    if labels.get("com.docker.compose.project") != product:
+        raise ValueError("Wrong product volume source")
     data = [m for m in row["Mounts"] if m["Destination"] == "/data"]
     if len(data) != 1 or data[0]["Type"] != "volume" or data[0]["Name"] != volume_name:
         raise ValueError("Unexpected persistent volume")
     volume = json.loads(docker("volume", "inspect", volume_name, text=True, stdout=subprocess.PIPE).stdout)
-    if len(volume) != 1 or (volume[0].get("Labels") or {}).get("com.docker.compose.project") != "wedding":
-        raise ValueError("Wrong Wedding volume label")
+    if len(volume) != 1 or (volume[0].get("Labels") or {}).get("com.docker.compose.project") != product:
+        raise ValueError("Wrong product volume label")
     # Estimate before stopping; fail closed on unavailable size.
     size = docker("exec", cid, "du", "-sk", "/data", text=True, stdout=subprocess.PIPE).stdout.split()
     require_space(output.parent, int(size[0]) * 1024 * 2 + 32 * 1024 * 1024)
@@ -88,7 +88,7 @@ def cold_snapshot(docker, cid, volume_name, output):
         wait_ready(lambda: healthy(docker, cid), seconds=180)
 
 @contextlib.contextmanager
-def restored_volume(docker, service, image, env, volume_archive, expected, command, script=None, concurrent=1):
+def restored_volume(docker, service, image, env, volume_archive, expected, command, script=None, concurrent=1, product="wedding"):
     """Create stopped disposable target, copy verified contents, re-export, then start."""
     if not IMAGE.fullmatch(image):
         raise ValueError("Invalid restore image")
@@ -107,7 +107,7 @@ def restored_volume(docker, service, image, env, volume_archive, expected, comma
             # Explicit anonymous volume even for images without a VOLUME instruction.
             cid = docker("create", "--pull=never", "--network", "none", "--restart", "no",
                          "--cpus", cpu, "--memory", ram, "--memory-swap", ram,
-                         "--label", label + "=" + token, "--label", "io.mumix.restore-product=wedding",
+                         "--label", label + "=" + token, "--label", "io.mumix.restore-product=" + product,
                          "--volume", "/data", "--env-file", str(config), image, *command,
                          text=True, stdout=subprocess.PIPE).stdout.strip()
             row = inspect(docker, cid)

@@ -126,7 +126,7 @@ def restore_standard(product, archive, key, workspace, docker, invariant_check=N
         release = json.loads((payload / "release.json").read_text())
         if release["revision"] != meta["revision"] or release["schema"] != meta["schema"]:
             raise ValueError("Restored release metadata differs")
-        if set(manifest["files"]) != {"db-0.dump", "globals.sql", "objects.tar", "configuration.env", "release.json"}:
+        if set(manifest["files"]) != {"db-0.dump", "globals.sql", "storage-volume.tar", "configuration.env", "release.json"}:
             raise ValueError("Incomplete restore payload")
         bootstrap = "restore_" + secrets.token_hex(12)
         password = secrets.token_hex(32)
@@ -162,11 +162,16 @@ def restore_standard(product, archive, key, workspace, docker, invariant_check=N
             verify_history(product, meta["schema"], query)
             if fingerprint(query, stream_query, payload) != meta["fingerprint"]:
                 raise ValueError("Restored database fingerprint differs")
-            # PostgreSQL is still isolated. MinIO has independent disposable credentials.
-            # Both containers coexist; each reserves half of the aggregate job budget.
-            storage_env = {"MINIO_ROOT_USER": "restore-" + secrets.token_hex(8),
-                           "MINIO_ROOT_PASSWORD": secrets.token_hex(32)}
-            with isolated(docker, product, "minio", images["minio"], storage_env, ("server", "/data"), concurrent=2) as storage:
+            # Verify the original database credentials over TCP, not bootstrap trust.
+            from role_proof import verify_runtime_roles
+            verify_runtime_roles(docker, product, pg, env)
+            from volume_snapshot import restored_volume, inspect
+            from storage_proof import object_inventory, verify_runtime
+            storage_env = {"MINIO_ROOT_USER": "booking-root" if product == "booking" else env["MINIO_ROOT_USER"],
+                           "MINIO_ROOT_PASSWORD": env["MINIO_ROOT_PASSWORD"]}
+            with restored_volume(docker, "minio", images["minio"], storage_env,
+                                 payload / "storage-volume.tar", meta["storage_volume"],
+                                 ("server", "/data"), concurrent=2, product=product) as storage:
                 def object_dc(*args, **kwargs):
                     if args[:3] != ("exec", "-T", "minio"):
                         raise ValueError("Unexpected restore object command")
@@ -179,11 +184,11 @@ def restore_standard(product, archive, key, workspace, docker, invariant_check=N
                     except subprocess.CalledProcessError:
                         return False
                 wait_ready(storage_ready)
-                helper.mc(object_dc, "mb", "snapshot/" + spec["bucket"], stdout=subprocess.DEVNULL)
-                actual = helper.restore(object_dc, spec["bucket"], payload / "objects.tar")
+                actual = object_inventory(helper, object_dc, spec["bucket"], payload)
                 if actual != meta["objects"]:
                     raise ValueError("Restored object inventory differs")
                 references(product, query, actual)
+                verify_runtime(docker, product, storage, spec["bucket"], env, inspect)
                 if invariant_check is not None:
                     invariant_check(query, actual, meta)
             if rehearsal is not None:

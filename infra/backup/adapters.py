@@ -223,11 +223,13 @@ def capture_standard(product, config, release, env, payload, docker):
     # Check storage estimate before copying. No size assumptions from db size.
     object_size = sum(int(item["size"]) for item in helper.entries(object_dc, spec["bucket"]))
     require_space(payload, object_size * 3 + 32 * 1024 * 1024)
-    objects = payload / "objects.tar"
-    # Caller uses umask 077; ensure private creation independent of shell umask.
-    fd = os.open(objects, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    os.close(fd)
-    inventory = helper.dump(object_dc, spec["bucket"], objects)
+    # Preserve the exact object-store data, IAM and bucket metadata; a logical
+    # copy alone cannot prove restoration of the original runtime credential.
+    from storage_proof import object_inventory
+    from volume_snapshot import cold_snapshot
+    inventory = object_inventory(helper, object_dc, spec["bucket"], payload)
+    storage_volume = cold_snapshot(docker, storage, VOLUMES[product]["minio"],
+                                   payload / "storage-volume.tar", product=product)
     # Writers remain stopped while measuring the same data captured by pg_dump.
     db = spec["databases"][0]
     query = lambda sql: pg_query(db, sql)
@@ -246,4 +248,5 @@ def capture_standard(product, config, release, env, payload, docker):
         "revision": release["revision"], "layout": spec,
         "images": {s: row["Image"] for s, row in active.items()},
         "objects": inventory, "schema": release["schema"], "fingerprint": data_fingerprint,
+        "storage_volume": storage_volume,
     }
