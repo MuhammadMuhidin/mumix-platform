@@ -242,11 +242,25 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 .booking-report-panel>.booking-work-tabs button,.booking-schedule-panel>.booking-work-tabs button{width:100%;min-width:0;min-height:44px;padding:8px 10px;font-size:.88rem;font-weight:650;text-align:center}
 .mumix-shared-dashboard .booking-report-form{display:grid;gap:14px;min-width:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
 .booking-report-filters{min-width:0;padding:0;margin:0;border:0}
-.booking-report-filters .filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.booking-report-filters label{min-width:0;margin:0;gap:6px;font-size:.88rem;font-weight:600}
+.booking-report-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"kind from to" "service resource status";gap:12px;align-items:end;min-width:0}
+.booking-report-kind{grid-area:kind}
+.booking-report-from{grid-area:from}
+.booking-report-to{grid-area:to}
+.booking-report-service{grid-area:service}
+.booking-report-resource{grid-area:resource}
+.booking-report-status{grid-area:status}
+.booking-report-filters label{display:grid;grid-template-rows:auto 44px;min-width:0;margin:0;gap:6px;font-size:.88rem;font-weight:600}
+.booking-report-filters :is(input,select){height:44px;box-sizing:border-box;padding:8px 10px;line-height:1.25}
+.booking-report-filters input[type="date"]{display:block;min-inline-size:0}
+.booking-report-filters input[type="date"]::-webkit-date-and-time-value{text-align:left}
 .mumix-shared-dashboard .booking-report-filters :is(input,select),.mumix-shared-dashboard .booking-calendar-controls input{width:100%;min-width:0;max-width:100%;background:#fff;color:var(--dashboard-ink);min-height:44px;font-size:16px}
-.booking-report-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
-.booking-report-actions button{width:100%;min-width:0;font-size:.88rem;font-weight:650}
+.booking-report-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}
+.booking-report-actions button,.booking-payment-actions :is(button,a){display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:44px;margin:0;padding:8px 10px;font-size:.88rem;font-weight:650;line-height:1.25;text-align:center}
+.booking-report-actions button:disabled{opacity:1;background:#f3f4f6;color:#68727e;border-color:#dce3e9}
+.booking-report-panel>.booking-work-tabs button,.booking-schedule-panel>.booking-work-tabs button{margin:0;line-height:1.25;overflow-wrap:normal}
+.booking-report-panel .booking-work-stats{min-width:0}
+.booking-report-panel .booking-work-stats article{min-width:0}
+.booking-report-panel .booking-work-stats strong{overflow-wrap:anywhere}
 .booking-report-panel .table{max-width:100%;min-width:0}
 .booking-report-result-heading{border-top:1px solid var(--dashboard-line);padding-top:14px}
 .booking-schedule-panel{display:grid;gap:12px;min-width:0}
@@ -262,7 +276,11 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 .booking-calendar-empty{font-size:.85rem;color:var(--dashboard-muted);padding:6px 0}
 @media(max-width:44rem){
  .booking-report-panel>.booking-work-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
- .booking-report-filters .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .booking-report-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"kind kind" "from to" "service resource" "status status";gap:12px 10px}
  .booking-report-actions,.booking-calendar-controls{grid-template-columns:minmax(0,1fr)}
 }
-@media(max-width:360px){.booking-report-filters .filters{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:375px){
+ .booking-report-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"kind" "from" "to" "service" "resource" "status"}
+ .booking-report-actions button,.booking-payment-actions :is(button,a){padding-inline:6px}
+}
+@media(min-width:44.001rem){.booking-report-panel>.booking-work-tabs{max-width:620px}}
