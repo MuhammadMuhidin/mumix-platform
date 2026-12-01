@@ -112,3 +112,66 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 .mumix-work-group> :is(.booking-profile-error,.booking-profile-success){margin:0 0 12px}
 @media(max-width:44rem){.booking-profile-numbers{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:24rem){.booking-profile-times{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Booking workspace: shared MUMIX geometry, isolated product controls. */
+.mumix-shared-dashboard[data-dashboard-product="booking"] .page-heading{margin:0}
+.mumix-shared-dashboard[data-dashboard-product="booking"] .page-heading :is(h1,p){margin:0}
+.mumix-shared-dashboard[data-dashboard-product="booking"] .page-heading p{margin-top:5px;color:var(--dashboard-muted)}
+.mumix-shared-dashboard[data-dashboard-product="booking"] .mumix-dashboard-account>summary{height:44px;min-height:44px;max-height:44px;box-sizing:border-box}
+.booking-work-panel,.booking-work-card,.booking-work-modal-body{min-width:0;overflow-wrap:anywhere}
+.mumix-shared-dashboard .booking-work-panel{display:grid;gap:14px;margin:0 0 14px;padding:clamp(14px,3vw,24px);border:1px solid var(--dashboard-line);border-radius:16px;box-shadow:none}
+.booking-work-panel :is(h2,h3,p),.booking-work-card :is(h3,p){margin:0}
+.booking-work-card{display:grid;align-content:start;gap:10px;border:1px solid var(--dashboard-line);border-radius:12px;padding:14px;background:#fff}
+.booking-work-cards,.booking-work-stats,.booking-work-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;min-width:0}
+.booking-work-stats{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.booking-work-stats article{display:grid;gap:6px;background:#f7f4fb;border:1px solid #e5dcef;padding:12px;border-radius:12px;min-width:0;overflow-wrap:anywhere}
+.booking-work-stats strong{font-size:1.3rem;color:var(--dashboard-accent)}
+.booking-work-stats small{color:var(--dashboard-muted)}
+.booking-work-card-head,.booking-work-toolbar,.booking-work-actions,.booking-work-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+.booking-work-card-head{justify-content:space-between;align-items:flex-start}
+.booking-work-card-head :is(h2,h3){flex:1;min-width:0}
+.booking-work-toolbar{align-items:end}
+.booking-work-toolbar label{flex:1 1 160px;margin:0}
+.booking-work-actions>*{flex:1 1 auto;text-align:center}
+.booking-work-status{background:#eef0f3;color:#435260;border-radius:999px;padding:4px 9px;font-size:.8rem;font-weight:650;white-space:normal}
+.booking-work-status[data-active="true"]{background:#e8f5ed;color:#17623b}
+.booking-work-empty{display:grid;justify-items:center;gap:8px;text-align:center;padding:24px 12px;color:var(--dashboard-muted);border:1px dashed var(--dashboard-line);border-radius:12px}
+.booking-work-empty span{font-size:2rem;color:var(--dashboard-accent)}
+.booking-work-notice{padding:12px;border-radius:10px;margin:0 0 12px;background:#fff0f0;color:#982424;overflow-wrap:anywhere}
+.booking-work-notice.is-success{background:#eaf8ee;color:#17623b}
+.mumix-shared-dashboard :is(.booking-work-secondary,.booking-work-tabs button){background:#fff;color:var(--dashboard-accent);border:1px solid #d7cbe9;box-shadow:none}
+.mumix-shared-dashboard .booking-work-tabs button[aria-pressed="true"]{background:var(--dashboard-accent);color:#fff;border-color:var(--dashboard-accent)}
+.mumix-shared-dashboard :is(.booking-work-panel,.booking-work-modal) :is(button,.button){min-height:44px;border-radius:9px;white-space:normal}
+.mumix-shared-dashboard :is(.booking-work-panel,.booking-work-modal) :is(input:not([type="checkbox"]),textarea,select){width:100%;min-width:0;min-height:44px;font-size:16px}
+.booking-work-check{display:flex;align-items:center;gap:8px;min-height:44px}
+.booking-work-check input{width:18px;height:18px;accent-color:var(--dashboard-accent)}
+.mumix-shared-dashboard .booking-work-modal{width:min(760px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);margin:auto;padding:0;border:1px solid var(--dashboard-line);border-radius:16px;color:var(--dashboard-ink);background:#fff;overflow:auto;overscroll-behavior:contain}
+.booking-work-modal::backdrop{background:#18253599}
+.booking-work-modal-body{padding:clamp(14px,3vw,24px);display:grid;gap:12px}
+.booking-work-modal-body>header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;background:white;padding:8px 0;border-bottom:1px solid var(--dashboard-line)}
+.booking-work-modal-body>header h2{margin:0}
+.mumix-shared-dashboard .booking-work-modal-body>form,.mumix-shared-dashboard .booking-work-modal-body>section{padding:0;margin:0;border:0;box-shadow:none;min-width:0}
+.booking-work-form{display:grid;gap:12px}
+.booking-work-form fieldset{min-width:0;display:grid;gap:8px;padding:12px;border:1px solid var(--dashboard-line);border-radius:10px}
+.booking-work-form label{margin:0}
+.booking-work-form progress{width:100%;accent-color:var(--dashboard-accent)}
+.booking-work-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:0}
+.booking-work-summary dd{margin:0;font-weight:650}
+.booking-work-checklist{display:grid;gap:8px;padding:0;list-style:none}
+.booking-work-checklist li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--dashboard-line);padding:8px 0}
+.booking-work-url{overflow-wrap:anywhere}
+.booking-work-filter summary,.booking-onboarding-summary{cursor:pointer;font-weight:650;padding:8px 0}
+.booking-mobile-cards{display:none}
+.booking-work-panel .calendar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px}
+.booking-work-panel .calendar article{display:grid;align-content:start;gap:8px;padding:10px;border:1px solid var(--dashboard-line);border-radius:10px}
+.booking-work-panel .calendar button{text-align:left}
+.booking-work-preview{max-width:100%;max-height:240px;object-fit:contain;border:1px solid var(--dashboard-line);border-radius:10px}
+@media(max-width:44rem){
+ .booking-work-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .booking-work-cards,.booking-work-fields{grid-template-columns:minmax(0,1fr)}
+ .booking-mobile-cards{display:grid;gap:10px}
+ .booking-desktop-table{display:none}
+ .booking-work-toolbar>button{width:100%}
+ .mumix-shared-dashboard .booking-work-modal{width:calc(100% - 16px);max-height:calc(100dvh - 16px);border-radius:12px}
+}
