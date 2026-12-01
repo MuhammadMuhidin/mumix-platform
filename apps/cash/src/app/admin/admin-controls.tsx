@@ -29,6 +29,7 @@ export function SubscriptionAction({customerId,email,entitlement,endsAt,choices}
   const activation=["PENDING","REVOKED"].includes(entitlement);
   const label=activation?"Aktifkan":"Perpanjang";
   if(!selected||(!activation&&!endsAt))return null;
+  // This component mounts only after the user opens the modal.
   const base=Math.max(Date.now(),activation?0:Date.parse(endsAt!));
   const estimate=new Date(base+selected.days*86400000);
   const date=new Intl.DateTimeFormat("id-ID",{dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(estimate);
@@ -36,7 +37,7 @@ export function SubscriptionAction({customerId,email,entitlement,endsAt,choices}
   return <div className="cash-admin-subscription-form">
     <label>Paket langganan<select value={selected.id} onChange={e=>setChoice(e.target.value)}>{choices.map(p=><option value={p.id} key={p.id}>{p.name} · {formatMoney(p.price)} · {p.days} hari</option>)}</select></label>
     <p className="cash-admin-preview">Estimasi berakhir: <strong>{date} WIB</strong></p>
-    <ActionForm key={selected.id+":"+endsAt+":"+entitlement} path="/api/admin/subscriptions" label={label}
+    <ActionForm path="/api/admin/subscriptions" label={label}
       fixed={{customerId,planId:selected.id,action:activation?"ACTIVATE":"RENEW",...(!activation&&endsAt?{expectedEnd:endsAt}:{})}}
       confirmText={confirmation} successMessage={activation?"Langganan berhasil diaktifkan.":"Langganan berhasil diperpanjang."}/>
   </div>;
