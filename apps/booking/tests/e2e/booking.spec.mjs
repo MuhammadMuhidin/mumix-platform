@@ -50,7 +50,7 @@ test('admin controls real public package presentation and inactive plans are hid
   await expect(form.getByLabel('Nama',{exact:true})).toHaveValue('Fixture semester');
   await expect(form.getByLabel('Harga jual (rupiah)')).toHaveValue('427200');
   await form.getByRole('button',{name:'Batal'}).click();
-  await expect(form.getByRole('heading',{name:'Tambah paket',exact:true})).toBeVisible();
+  await expect(form).toHaveCount(0);await expect(page.getByRole('button',{name:'Tambah paket'})).toBeVisible();
  }
 
  const duplicate=await page.request.post('/api/admin',{headers:{Origin:origin},data:{...create,name:'Fixture duplicate'}});
@@ -167,7 +167,7 @@ for(const width of [320,390,1440])test('authenticated admin sections and account
  }
  const nav=width<=704?page.getByRole('dialog',{name:'Menu utama'}).getByRole('navigation'):page.locator('.mumix-dashboard-side nav');
  await expect(nav.getByRole('link')).toHaveCount(4);await nav.getByRole('link',{name:'Paket langganan'}).click();
- await expect(page).toHaveURL(/bagian=paket/);await expect(page.getByRole('heading',{name:'Tambah paket'})).toBeVisible();
+ await expect(page).toHaveURL(/bagian=paket/);await expect(page.getByRole('button',{name:'Tambah paket'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Tambah pelanggan'})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  expect(await page.locator('body').evaluate(el=>getComputedStyle(el).paddingBottom)).toBe('0px');
@@ -187,8 +187,23 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  const context=await browser.newContext({baseURL:origin});
  try{const owner=await context.newPage();await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(password);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
  const setup=owner.getByRole('region',{name:'Siapkan layanan reservasi Anda'});await expect(setup).toBeVisible();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Belum selesai');
+ await owner.goto('/dashboard?bagian=usaha');
+ const profileForm=owner.locator('.booking-profile-form');await expect(profileForm).toBeVisible();
+ await profileForm.getByLabel('Alamat reservasi (slug)').fill('setup-'+suffix);
+ await profileForm.getByRole('button',{name:'Simpan profil'}).click();
+ await expect(profileForm.getByRole('alert')).toContainText('Tambahkan minimal satu');
+ await profileForm.getByRole('button',{name:'Tambah jadwal'}).click();
+ const period=profileForm.getByRole('group',{name:'Jadwal 1'});
+ await period.getByLabel('Hari').selectOption('5');await period.getByLabel('Jam buka').fill('22:00');await period.getByLabel('Jam tutup').fill('02:00');await period.getByLabel('Tutup pada hari berikutnya').check();
+ await profileForm.getByRole('button',{name:'Simpan profil'}).click();await expect(owner.getByRole('status')).toContainText('Tersimpan');
+ await owner.reload();await expect(period.getByLabel('Jam tutup')).toHaveValue('02:00');await expect(period.getByLabel('Tutup pada hari berikutnya')).toBeChecked();
+ await owner.goto('/dashboard');await expect(setup.locator('li').filter({hasText:'Lengkapi profil dan jadwal usaha'})).toContainText('Selesai');
  const created=await owner.request.post('/api/catalog',{headers:{Origin:origin},data:{action:'resource',data:{name:'Studio',kind:'exclusive',capacity:1}}});expect(created.ok()).toBe(true);
  await owner.reload();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Selesai');
+ await owner.goto('/dashboard?bagian=layanan');await owner.getByRole('button',{name:'Tambah',exact:false}).click();
+ const wizard=owner.getByRole('dialog',{name:'Tambah layanan'});await expect(wizard).toBeVisible();await wizard.getByLabel('Nama layanan').fill('Studio reguler');await wizard.getByRole('button',{name:'3. Sumber daya'}).click();await wizard.getByLabel('Studio',{exact:true}).check();await wizard.getByRole('button',{name:'7. Ringkasan'}).click();await wizard.getByRole('button',{name:'Simpan layanan'}).click();await expect(wizard).not.toBeVisible();await expect(owner.getByRole('heading',{name:'Studio reguler'})).toBeVisible();
+ await owner.goto('/dashboard?bagian=jadwal');await expect(owner.getByRole('heading',{name:'Kalender blok jadwal'})).toBeVisible();await owner.getByRole('button',{name:'Sesi terjadwal',exact:true}).click();await expect(owner.getByRole('heading',{name:'Kalender sesi'})).toBeVisible();
+ await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();await owner.goto('/dashboard');
  await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);
  }finally{await context.close();}
 });
