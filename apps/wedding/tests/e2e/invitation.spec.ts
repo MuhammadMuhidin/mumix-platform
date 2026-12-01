@@ -714,6 +714,9 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(guest).toHaveURL(/\/admin\/login$/);
     await login(customer, '/dashboard/login', email, temporary);
     await expect(customer).toHaveURL(/\/dashboard\/change-password$/);
+    await expect(customer.locator('.mumix-wedding-auth .mumix-auth-card')).toBeVisible();
+    await expect(customer.locator('.mumix-dashboard-bar')).toHaveCount(0);
+    await expect(customer.locator('.mumix-auth-card h1')).toHaveText('Ganti kata sandi');
     await expect(customer.getByLabel('Kata sandi saat ini',{exact:true})).toHaveCount(0);
     await customer.getByLabel('Kata sandi baru',{exact:true}).fill(password);
     await customer.getByLabel('Ulangi kata sandi',{exact:true}).fill(password);
@@ -735,6 +738,28 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
       await expect(customerMenu).toHaveCount(0);
       await expect(customerAvatar).toBeFocused();
     }
+    // Signed-in account password changes retain the same dashboard header as every other product.
+    await customer.getByLabel('Buka menu akun', { exact: true }).click();
+    await customer.getByRole('link', { name: 'Ganti kata sandi', exact: true }).click();
+    await expect(customer).toHaveURL(/\/dashboard\/change-password$/);
+    const passwordCard = customer.locator('.mumix-shared-dashboard .mumix-auth-card');
+    const passwordHeader = customer.locator('.mumix-dashboard-bar');
+    for (const width of [320, 390, 768, 1440]) {
+      await customer.setViewportSize({ width, height: 844 });
+      await expect(passwordHeader).toBeVisible();
+      await expect.poll(() => passwordHeader.evaluate(el => el.getBoundingClientRect().top)).toBe(0);
+      await expect(customer.getByLabel('Buka menu akun', { exact: true })).toBeVisible();
+      await expect(passwordCard).toBeVisible();
+      await expect(passwordCard.getByRole('button', { name: 'Simpan kata sandi', exact: true })).toBeVisible();
+      await expect(passwordCard.getByRole('link', { name: 'Batal', exact: true })).toBeVisible();
+      await expect(passwordCard.getByRole('button', { name: 'Keluar', exact: true })).toHaveCount(0);
+      await expect(passwordCard.getByLabel('Kata sandi saat ini', { exact: true })).toBeVisible();
+      expect(await customer.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await customer.reload();
+      await expect.poll(() => passwordHeader.evaluate(el => el.getBoundingClientRect().top)).toBe(0);
+    }
+    await passwordCard.getByRole('link', { name: 'Batal', exact: true }).click();
+    await expect(customer).toHaveURL(/\/dashboard$/);
     if (accountViewport) await customer.setViewportSize(accountViewport);
     await customer.emulateMedia({ reducedMotion: null });
     await expect(customer.getByRole('link', { name: 'Buka Undangan' })).toHaveCount(2);
@@ -1100,4 +1125,21 @@ test('guest wish textarea cannot be resized in all six demos on mobile and deskt
       await expect(field).toHaveValue('Selamat berbahagia!');
     }
   }
+});
+
+
+test('admin password change uses shared auth card', async ({page}) => {
+  const email=process.env.E2E_ADMIN_EMAIL,password=process.env.E2E_ADMIN_PASSWORD;
+  test.skip(!email||!password,'Seeded admin required');
+  await login(page,'/admin/login',email!,password!);
+  await page.goto('/admin/change-password');
+  const card=page.locator('.mumix-wedding-auth .mumix-auth-card');
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('heading',{name:'Ganti kata sandi'})).toBeVisible();
+  for(const label of ['Kata sandi saat ini','Kata sandi baru','Ulangi kata sandi']) await expect(card.getByLabel(label,{exact:true})).toBeVisible();
+  await expect(card.getByRole('button',{name:'Simpan kata sandi',exact:true})).toBeVisible();
+  await expect(card.getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
+  await expect(card.getByRole('link',{name:'Batal'})).toHaveAttribute('href','/admin');
+  await card.getByRole('link',{name:'Batal'}).click();
+  await expect(page).toHaveURL(/\/admin$/);
 });
