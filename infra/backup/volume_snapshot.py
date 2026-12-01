@@ -97,7 +97,7 @@ def restored_volume(docker, service, image, env, volume_archive, expected, comma
     cpu, ram = budget(concurrent)
     token = secrets.token_hex(16)
     label = "io.mumix.restore-volume"
-    with tempfile.TemporaryDirectory(prefix="mumix-volume-env-") as tmp:
+    with tempfile.TemporaryDirectory(dir=volume_archive.parent, prefix="mumix-volume-env-") as tmp:
         config = Path(tmp) / "env"
         if any(not re.fullmatch(r"[A-Z_][A-Z0-9_]*", k) or "\n" in v or "\r" in v for k, v in env.items()):
             raise ValueError("Invalid restored environment")

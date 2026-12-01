@@ -155,7 +155,7 @@ def open_verified(archive, key, workspace, product):
         yield target, manifest
 
 
-def publish(product, payload, metadata, key, destination):
+def publish(product, payload, metadata, key, destination, workspace=None):
     """Caller owns product lock and consistent snapshot. No retention here."""
     private_dir(destination)
     private_dir(payload)
@@ -165,8 +165,11 @@ def publish(product, payload, metadata, key, destination):
         files[path.name] = {"size": path.stat().st_size, "sha256": digest(path)}
     manifest = {"version": 1, "product": product, "metadata": metadata, "files": files}
     validate_manifest(manifest, product)
-    require_space(destination, sum(row["size"] for row in files.values()) * 5 + 32 * 1024 * 1024)
-    with tempfile.TemporaryDirectory(dir=destination, prefix=".publish-") as tmp:
+    workspace = private_dir(workspace if workspace is not None else destination)
+    size = sum(row["size"] for row in files.values())
+    require_space(workspace, size * 4 + 32 * 1024 * 1024)
+    require_space(destination, size * 2 + 32 * 1024 * 1024)
+    with tempfile.TemporaryDirectory(dir=workspace, prefix=".publish-") as tmp, tempfile.TemporaryDirectory(dir=destination, prefix=".cipher-") as ciphertext:
         work = Path(tmp)
         header = work / "manifest.json"
         header.write_text(json.dumps(manifest, sort_keys=True, separators=(",", ":")))
@@ -177,9 +180,9 @@ def publish(product, payload, metadata, key, destination):
             for name in files:
                 tar.add(payload / name, arcname=name, recursive=False)
         plain.chmod(0o600)
-        encrypted = work / "encrypted"
+        encrypted = Path(ciphertext) / "encrypted"
         crypt(key, plain, encrypted)
-        candidate = work / (digest(encrypted) + ".gpg")
+        candidate = Path(ciphertext) / (digest(encrypted) + ".gpg")
         encrypted.rename(candidate)
         # Read every payload back and authenticate before publishing.
         with open_verified(candidate, key, work, product) as (_, actual):

@@ -190,7 +190,8 @@ def mc_sidecar(docker, storage, image, values):
     label = "io.mumix.restore-mc"
     # Storage and sidecar share the budget; sidecar is lightweight but bounded.
     cpu, ram = budget(2)
-    with tempfile.TemporaryDirectory(prefix="mumix-mc-") as tmp:
+    from staging import staging_for
+    with tempfile.TemporaryDirectory(dir=staging_for("wedding"), prefix="mumix-mc-") as tmp:
         env = Path(tmp) / "env"
         env.write_text("MINIO_ROOT_USER=" + values["MINIO_ROOT_USER"] + "\nMINIO_ROOT_PASSWORD=" + values["MINIO_ROOT_PASSWORD"] + "\n")
         env.chmod(0o600)

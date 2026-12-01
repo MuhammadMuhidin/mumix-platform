@@ -13,6 +13,7 @@ from monitoring import event, record, notify
 from jobs import serial_lock
 from restore import restore_standard
 from catalog import register, cleanup, select, record_restore, stamp
+from staging import staging_for, verify_docker_storage
 
 def root_paths(product):
     if product not in PRODUCTS:
@@ -41,12 +42,13 @@ def manual_backup(product, config, active, settings, verify, stop, resume, docke
     if os.environ.get("MUMIX_BACKUP_ALLOW_DOWNTIME") != "1":
         raise SystemExit("Maintenance backup stops writers; explicit downtime approval required.")
     root, key, destination, state = root_paths(product)
+    workspace = staging_for(product)
     # Native product lock is already held. Global lock must be nonblocking to
     # avoid cross-product lock cycles. Never let retention run concurrently.
     with serial_lock(root / "serial.lock"):
         try:
             verify()
-            with tempfile.TemporaryDirectory(dir=destination, prefix=".snapshot-") as tmp:
+            with tempfile.TemporaryDirectory(dir=workspace, prefix=".snapshot-") as tmp:
                 payload = private_dir(Path(tmp) / "payload")
                 # Always try to resume even if the stop command partially fails.
                 try:
@@ -58,8 +60,8 @@ def manual_backup(product, config, active, settings, verify, stop, resume, docke
                 verify()
                 meta["kind"] = "manual"
                 meta["created_at"] = snapshot_at
-                archive = publish(product, payload, meta, key, destination)
-                register(product, key, destination, archive)
+                archive = publish(product, payload, meta, key, destination, workspace=workspace)
+                register(product, key, destination, archive, workspace=workspace)
                 cleanup(product, key, destination, archive.name)
                 print("Backup verified:", archive.name)
             notify(root, event(product, "backup", "ok"))
@@ -71,6 +73,8 @@ def manual_backup(product, config, active, settings, verify, stop, resume, docke
 def restore_test(product, archive_name=None, docker=docker_runner, daily_only=False):
     experimental()
     root, key, destination, state = root_paths(product)
+    workspace = staging_for(product)
+    verify_docker_storage(docker)
     import re
     if archive_name is not None and (not isinstance(archive_name, str) or not re.fullmatch(r"[0-9a-f]{64}\.gpg", archive_name)):
         raise ValueError("Select exact archive filename")
@@ -80,9 +84,9 @@ def restore_test(product, archive_name=None, docker=docker_runner, daily_only=Fa
             archive = select(product, key, destination, archive_name, daily_only=daily_only)
             if product == "wedding":
                 from wedding import restore_wedding
-                result = restore_wedding(archive, key, destination, docker)
+                result = restore_wedding(archive, key, workspace, docker)
             else:
-                result = restore_standard(product, archive, key, destination, docker)
+                result = restore_standard(product, archive, key, workspace, docker)
             record_restore(product, key, destination, archive.name, "ok")
             notify(root, event(product, "restore-test", "ok"))
             print("Restore verified:", result["archive"])

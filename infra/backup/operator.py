@@ -33,7 +33,7 @@ def installed_products():
     return result
 
 def setup():
-    for cmd in ("docker","gpg","gpgconf","systemctl","loginctl","make"):
+    for cmd in ("docker","gpg","gpgconf","systemctl","loginctl","make","findmnt","lsblk"):
         if not shutil.which(cmd):
             raise ValueError("Missing required host dependency: "+cmd)
     root=private_dir(Path.home()/".mumix-backup")
@@ -67,7 +67,20 @@ def setup():
             atomic_json(cfg,{"token":token,"chat_id":chat})
         print("Simpan salinan kunci recovery di lokasi aman terpisah:")
         print(keys)
-        print("Backup archive is encrypted; plaintext staging requires encrypted filesystem.")
+        from staging import encrypted_mount
+        stage_cfg=root/"staging.json"
+        if stage_cfg.exists() or stage_cfg.is_symlink():
+            private_file(stage_cfg)
+            stage=json.loads(stage_cfg.read_text())
+            encrypted_mount(Path(stage["path"]))
+        else:
+            path=Path(input("Direktori staging privat pada filesystem dm-crypt yang sudah terpasang: ").strip())
+            encrypted_mount(path)
+            private_dir(path)
+            if input("Salinan kunci recovery seluruh produk sudah disimpan terpisah? Ketik YA: ").strip()!="YA":
+                raise ValueError("Key escrow not confirmed")
+            atomic_json(stage_cfg,{"path":str(path),"key_escrow_confirmed":True})
+        print("Encrypted staging verified. Docker data root is checked again before every restore.")
     telegram(cfg,event("platform","weekly","ok"))
     if set(products)-READ_ONLY_PRODUCTS:
         print("Scheduler belum dapat diaktifkan: read-only maintenance belum lulus acceptance.")

@@ -21,6 +21,7 @@ from jobs import serial_lock
 from monitoring import event, record, notify
 from operation import root_paths, docker_runner, experimental
 from restore import IMAGE, CID, budget, restore_standard, verify_history
+from staging import staging_for, verify_docker_storage
 
 def normalize(product, schema):
     if product == "booking":
@@ -74,7 +75,7 @@ def isolated_migrate(docker, product, pg, image, env):
     cpu, ram = budget(2)
     token = secrets.token_hex(16)
     label = "io.mumix.rehearsal-job"
-    with tempfile.TemporaryDirectory(prefix="mumix-rehearsal-") as tmp:
+    with tempfile.TemporaryDirectory(dir=staging_for(product), prefix="mumix-rehearsal-") as tmp:
         config = Path(tmp) / "env"
         config.write_text("".join(k + "=" + v + "\n" for k, v in values.items()))
         config.chmod(0o600)
@@ -119,11 +120,14 @@ def prepare_migration(product, app, config, active, settings, revision, operator
     if not isinstance(target_engines, dict) or set(target_engines) != {"postgres", "minio"}:
         raise ValueError("Target engine identities required for migration protection")
     root, key, destination, status = root_paths(product)
+    workspace = staging_for(product)
+    if p.needs_rehearsal:
+        verify_docker_storage(docker)
     with serial_lock(root / "serial.lock"):
         verify()
         stopped = False
         try:
-            with tempfile.TemporaryDirectory(dir=destination, prefix=".migration-") as tmp:
+            with tempfile.TemporaryDirectory(dir=workspace, prefix=".migration-") as tmp:
                 payload = private_dir(Path(tmp) / "payload")
                 def backup():
                     nonlocal stopped
@@ -136,11 +140,11 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                     meta["kind"] = "pre-migration"
                     meta["created_at"] = snapshot_at
                     meta["target_revision"] = revision
-                    archive = publish(product, payload, meta, key, destination)
-                    register(product, key, destination, archive)
+                    archive = publish(product, payload, meta, key, destination, workspace=workspace)
+                    register(product, key, destination, archive, workspace=workspace)
                     return archive
                 def validate(archive):
-                    with open_verified(archive, key, destination, product) as (_, manifest):
+                    with open_verified(archive, key, workspace, product) as (_, manifest):
                         meta = manifest["metadata"]
                         if meta.get("kind") != "pre-migration" or meta.get("target_revision") != revision:
                             raise ValueError("Archive target mismatch")
@@ -152,7 +156,7 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                         isolated_migrate(docker, product, pg, operator_image, env)
                         verify_history(product, native_schema(product, desired), query)
                         references(product, query, objects)
-                    restore_standard(product, archive, key, destination, docker, rehearsal=run)
+                    restore_standard(product, archive, key, workspace, docker, rehearsal=run)
                     return {"product": product, "revision": revision, "schema": desired,
                             "archive_sha256": digest(archive), "result": "rehearsal-verified"}
                 archive = protect(p, active["revision"], backup, validate, rehearsal)

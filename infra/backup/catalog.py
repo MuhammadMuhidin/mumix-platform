@@ -71,10 +71,10 @@ def save(product,key,destination,body):
     validate(product,body)
     atomic_json(destination/"catalog.json",{"body":body,"mac":signature(key,body)})
 
-def register(product,key,destination,archive):
+def register(product,key,destination,archive,workspace=None):
     if archive.parent != destination or not NAME.fullmatch(archive.name):
         raise ValueError("Wrong product archive directory")
-    with open_verified(archive,key,destination,product) as (_,manifest):
+    with open_verified(archive,key,workspace if workspace is not None else destination,product) as (_,manifest):
         meta = manifest["metadata"]
         row = {"archive":archive.name,"created":meta["created_at"],"kind":meta["kind"],
                "revision":meta["revision"],"size":archive.stat().st_size,"verified":True,

@@ -39,7 +39,8 @@ def isolated(docker, product, service, image, env, command=(), concurrent=1):
     cpu, memory = budget(concurrent)
     token = secrets.token_hex(16)
     label = "io.mumix.restore-job"
-    with tempfile.TemporaryDirectory(prefix="mumix-restore-env-") as tmp:
+    from staging import staging_for
+    with tempfile.TemporaryDirectory(dir=staging_for(product), prefix="mumix-restore-env-") as tmp:
         config = Path(tmp) / "env"
         config.write_text("".join(k + "=" + v + "\n" for k, v in env.items()))
         config.chmod(0o600)
