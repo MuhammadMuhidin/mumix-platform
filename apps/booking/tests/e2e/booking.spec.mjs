@@ -400,7 +400,11 @@ test('admin reset confirmation is centered, cancellable and reveals credentials 
 
 test('private reservation status adapts to mobile and desktop and displays relevant actions',async({page})=>{
  const token='a'.repeat(43),fixture={id:'1869f307-5927-4124-93bb-ad2dbe4dc76c',tenantName:'Usaha contoh',timezone:'Asia/Jakarta',service:'Full Service',customerName:'Pengunjung contoh',status:'approval_pending',start:'2026-12-02T02:00:00Z',end:'2026-12-02T02:30:00Z',holdUntil:'2026-12-01T16:35:00Z',participants:1,total:15000,upfront:0,received:0,refunded:0,allocations:[{name:'Room VIP 1'}],payments:[],proofs:[],changes:[],cancellations:[],reschedule:{enabled:false}};
- await page.route('**/api/status/'+token,route=>route.fulfill({json:fixture}));
+ let failRefresh=false,requestCount=0;
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{if(window.__rejectCopy)throw Error('Clipboard blocked');window.__copiedValue=value;}}});
+ });
+ await page.route('**/api/status/'+token,route=>{requestCount++;return failRefresh?route.fulfill({status:503,json:{error:'Layanan sementara tidak tersedia'}}):route.fulfill({json:fixture});});
  for(const width of [320,390,1440]){
   await page.setViewportSize({width,height:844});await page.goto('/status/'+token);
   await expect(page.getByRole('heading',{name:'Menunggu persetujuan',exact:true})).toBeVisible();
@@ -410,5 +414,30 @@ test('private reservation status adapts to mobile and desktop and displays relev
   await page.getByText('Ajukan pembatalan',{exact:true}).first().click();
   await expect(page.getByLabel('Alasan pembatalan')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  const toast=page.locator('.booking-private-toast');
+  await expect(toast).toHaveCount(0);
+  await page.getByRole('button',{name:'Perbarui status',exact:true}).click();
+  await expect(toast).toContainText('Status reservasi berhasil diperbarui.');
+  await toast.getByRole('button',{name:'Tutup notifikasi'}).click();
+  await page.getByRole('button',{name:'Salin nomor',exact:true}).click();
+  await expect(toast).toContainText('Nomor reservasi berhasil disalin.');
+  expect(await page.evaluate(()=>window.__copiedValue)).toBe(fixture.id);
+  await toast.getByRole('button',{name:'Tutup notifikasi'}).click();
+  await page.getByRole('button',{name:'Salin tautan privat',exact:true}).click();
+  await expect(toast).toContainText('Tautan privat berhasil disalin.');
+  await toast.getByRole('button',{name:'Tutup notifikasi'}).click();
+  await page.evaluate(()=>{window.__rejectCopy=true;});
+  await page.getByRole('button',{name:'Salin nomor',exact:true}).click();
+  await expect(toast).toContainText('Gagal menyalin nomor reservasi.');
+  await toast.getByRole('button',{name:'Tutup notifikasi'}).click();
+  failRefresh=true;
+  await page.getByRole('button',{name:'Perbarui status',exact:true}).click();
+  await expect(toast).toContainText('Gagal memperbarui status.');
+  await expect(page.getByRole('heading',{name:'Menunggu persetujuan',exact:true})).toBeVisible();
+  failRefresh=false;
+  await toast.getByRole('button',{name:'Tutup notifikasi'}).click();
  }
+ const before=requestCount;
+ await expect.poll(()=>requestCount,{timeout:10000}).toBeGreaterThan(before);
+ await expect(page.locator('.booking-private-toast')).toHaveCount(0);
 });

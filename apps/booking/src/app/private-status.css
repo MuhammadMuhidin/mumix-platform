@@ -61,3 +61,13 @@
 @media(max-width:360px){.booking-private-heading{align-items:stretch;flex-direction:column}.booking-private-heading button{width:100%}.booking-private-details>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 
 @media(max-width:44rem){.booking-private-grid>.booking-private-column:first-child>.booking-private-card:first-child{order:0}.booking-private-card:has(.booking-private-total){grid-row:auto;order:1}.booking-private-checkin{order:2}.booking-private-grid>.booking-private-column:first-child>.booking-private-card:last-child{order:3}.booking-private-changes{order:4}}
+
+/* Visible feedback for explicit refresh and clipboard actions; automatic polling stays silent. */
+.booking-private-toast{position:fixed;z-index:150;right:16px;bottom:max(16px,env(safe-area-inset-bottom));width:min(380px,calc(100% - 32px));box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:12px;border:1px solid currentColor;border-radius:12px;box-shadow:0 8px 26px #18253526;font-size:.9rem;line-height:1.4}
+.booking-private-toast.is-success{background:#eaf8ee;color:#17623b}
+.booking-private-toast.is-error{background:#fff0f0;color:#982424}
+.booking-private-toast>svg{flex:none}
+.booking-private-toast>span{flex:1;min-width:0;overflow-wrap:anywhere}
+body[data-mumix-product="booking"] .booking-private-toast button{flex:none;min-height:36px;width:36px;padding:0;background:transparent;color:inherit;border:0;box-shadow:none;font-size:1.4rem}
+body[data-mumix-product="booking"] .booking-private-toast button:hover{background:#0000000a;color:inherit}
+@media(max-width:44rem){.booking-private-toast{right:8px;width:calc(100% - 16px)}}
