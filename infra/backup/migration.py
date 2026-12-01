@@ -15,6 +15,7 @@ from urllib.parse import quote
 from adapters import capture_standard
 from archive import digest, open_verified, private_dir, publish
 from gate import plan, protect
+from catalog import register, cleanup, stamp
 from invariants import references
 from jobs import serial_lock
 from monitoring import event, record
@@ -128,8 +129,11 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                     stop()
                     meta = capture_standard(product, config, active, settings, payload, docker)
                     meta["kind"] = "pre-migration"
+                    meta["created_at"] = stamp()
                     meta["target_revision"] = revision
-                    return publish(product, payload, meta, key, destination)
+                    archive = publish(product, payload, meta, key, destination)
+                    register(product, key, destination, archive)
+                    return archive
                 def validate(archive):
                     with open_verified(archive, key, destination, product) as (_, manifest):
                         meta = manifest["metadata"]
@@ -152,6 +156,7 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                 missing = set(dict(p.desired)) - set(dict(p.prior)) - set(reviewed)
                 if missing:
                     raise ValueError("Pending migration requires digest-bound risk review")
+                cleanup(product, key, destination, archive.name)
                 record(status, event(product, "backup", "ok"))
                 print("Pre-migration protection verified:", archive.name)
                 return archive

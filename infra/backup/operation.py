@@ -12,6 +12,7 @@ from archive import private_dir, private_file, publish, open_verified
 from monitoring import event, record
 from jobs import serial_lock
 from restore import restore_standard
+from catalog import register, cleanup, select, record_restore, stamp
 
 def root_paths(product):
     root = Path.home() / ".mumix-backup"
@@ -52,7 +53,11 @@ def manual_backup(product, config, active, settings, verify, stop, resume, docke
                 finally:
                     resume()
                 verify()
+                meta["kind"] = "manual"
+                meta["created_at"] = stamp()
                 archive = publish(product, payload, meta, key, destination)
+                register(product, key, destination, archive)
+                cleanup(product, key, destination, archive.name)
                 print("Backup verified:", archive.name)
             record(state, event(product, "backup", "ok"))
             return archive
@@ -60,22 +65,27 @@ def manual_backup(product, config, active, settings, verify, stop, resume, docke
             record(state, event(product, "backup", "failed"))
             raise
 
-def restore_test(product, archive_name, docker=docker_runner):
+def restore_test(product, archive_name=None, docker=docker_runner, daily_only=False):
     experimental()
     root, key, destination, state = root_paths(product)
     import re
-    if not isinstance(archive_name, str) or not re.fullmatch(r"[0-9a-f]{64}\.gpg", archive_name):
+    if archive_name is not None and (not isinstance(archive_name, str) or not re.fullmatch(r"[0-9a-f]{64}\.gpg", archive_name)):
         raise ValueError("Select exact archive filename")
     with serial_lock(root / "serial.lock"):
+        archive = None
         try:
+            archive = select(product, key, destination, archive_name, daily_only=daily_only)
             if product == "wedding":
                 from wedding import restore_wedding
-                result = restore_wedding(destination / archive_name, key, destination, docker)
+                result = restore_wedding(archive, key, destination, docker)
             else:
-                result = restore_standard(product, destination / archive_name, key, destination, docker)
+                result = restore_standard(product, archive, key, destination, docker)
+            record_restore(product, key, destination, archive.name, "ok")
             record(state, event(product, "restore-test", "ok"))
             print("Restore verified:", result["archive"])
             return result
         except (Exception, SystemExit):
+            if archive is not None:
+                record_restore(product, key, destination, archive.name, "failed")
             record(state, event(product, "restore-test", "failed"))
             raise
