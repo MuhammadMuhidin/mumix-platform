@@ -51,6 +51,31 @@ async function inspectPage(page:Page,label:string){
  if(original)await page.setViewportSize(original);
 }
 function section(page:Page,title:string){return page.locator("section").filter({has:page.getByRole("heading",{name:title,exact:true})});}
+test("admin content fills shared dashboard at mobile and desktop widths",async({page})=>{
+ test.setTimeout(90000);
+ const admin=process.env.E2E_ADMIN_USERNAME,secret=process.env.E2E_ADMIN_PASSWORD;
+ if(!admin||!secret)throw Error("Run tests/e2e/run.sh on a disposable stack.");
+ await login(page,admin,secret);
+ await expect(page).toHaveURL(/\/admin/);
+ const sizes=[...viewports,{width:1920,height:1080}];
+ for(const panel of ["ringkasan","pelanggan","aktivasi","paket","riwayat"]){
+  await page.goto("/admin?bagian="+panel);
+  const content=page.locator(".order-admin");
+  await expect(content).toBeVisible();
+  for(const size of sizes){
+   await page.setViewportSize(size);
+   await noHorizontalOverflow(page);
+   await expect.poll(()=>content.evaluate(el=>{
+    const shell=el.closest(".mumix-dashboard-content");
+    if(!shell)throw Error("Missing shared dashboard content");
+    const outer=shell.getBoundingClientRect(),inner=el.getBoundingClientRect(),style=getComputedStyle(shell);
+    const left=outer.left+parseFloat(style.borderLeftWidth)+parseFloat(style.paddingLeft);
+    const right=outer.right-parseFloat(style.borderRightWidth)-parseFloat(style.paddingRight);
+    return Math.max(Math.abs(inner.left-left),Math.abs(inner.right-right));
+   }),{message:panel+" at "+size.width+"px: admin must fill shared content area"}).toBeLessThanOrEqual(1);
+  }
+ }
+});
 test("admin activation, owner catalog, guest order, cashier conflict and paid receipt",async({browser,page})=>{
  test.setTimeout(240000);
  const browserErrors:string[]=[];
