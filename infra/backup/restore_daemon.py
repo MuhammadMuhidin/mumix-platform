@@ -3,7 +3,7 @@
 Never create, mount, format or restart a daemon. Existing production Docker
 remains unchanged. A separately administered empty daemon with encrypted
 data-root can be selected explicitly. Image IDs must already be available
-there; no pull or transfer of production containers/volumes is attempted.
+there or be transferred by restore_images; no pull or transfer of production containers/volumes is attempted.
 """
 import json
 import os
@@ -43,7 +43,7 @@ def daemon_runner(path):
 def validate_dedicated(production,restore):
     endpoint=production("context","inspect","--format","{{.Endpoints.docker.Host}}",
                         text=True,stdout=subprocess.PIPE).stdout.strip()
-    if endpoint!="unix:///var/run/docker.sock" or os.environ.get("DOCKER_HOST","") not in ("","unix:///var/run/docker.sock"):
+    if endpoint!="unix:///var/run/docker.sock" or os.environ.get("DOCKER_HOST","") not in ("","unix:///var/run/docker.sock") or os.environ.get("DOCKER_CONTEXT","") not in ("","default"):
         raise ValueError("Production Docker identity must be local and explicit")
     source_id,target_id=metadata(production,"{{.ID}}"),metadata(restore,"{{.ID}}")
     source_root=Path(metadata(production,"{{.DockerRootDir}}")).resolve(strict=True)

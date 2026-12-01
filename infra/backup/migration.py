@@ -23,6 +23,7 @@ from operation import root_paths, docker_runner, experimental
 from restore import IMAGE, CID, budget, restore_standard, verify_history
 from staging import staging_for
 from restore_daemon import select_restore_docker
+from restore_images import required_images, prepared_images
 
 def normalize(product, schema):
     if product == "booking":
@@ -159,7 +160,10 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                         isolated_migrate(restore_docker, product, pg, operator_image, env)
                         verify_history(product, native_schema(product, desired), query)
                         references(product, query, objects)
-                    restore_standard(product, archive, key, workspace, restore_docker, rehearsal=run)
+                    with open_verified(archive,key,workspace,product) as (_, manifest):
+                        images=required_images(product,manifest["metadata"],(operator_image,))
+                    with prepared_images(docker,restore_docker,images,workspace):
+                        restore_standard(product, archive, key, workspace, restore_docker, rehearsal=run)
                     return {"product": product, "revision": revision, "schema": desired,
                             "archive_sha256": digest(archive), "result": "rehearsal-verified"}
                 archive = protect(p, active["revision"], backup, validate, rehearsal)

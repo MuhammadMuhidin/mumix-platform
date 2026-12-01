@@ -15,6 +15,7 @@ from operation import root_paths,experimental
 from restore import IMAGE,verify_history,schema_sql,wait_ready
 from staging import staging_for
 from restore_daemon import select_restore_docker
+from restore_images import required_images, prepared_images
 from volume_snapshot import healthy
 from wedding import APP,DOMAINS,WRITERS,active_release,read_config,layout,docker,command,capture_wedding,restore_wedding,media_references
 from wedding_revision import git,histories,find_source
@@ -137,7 +138,9 @@ def prepare():
                             verify_history("order",desired[d],query)
                             if d=="media" and not set(media_references(query))<=set(meta["media_references"]):
                                 raise ValueError("Migration introduced unverified media references")
-                    restore_wedding(archive,key,work,restore_docker,rehearsal=rehearse)
+                    required=required_images("wedding",meta,images.values())
+                    with prepared_images(docker,restore_docker,required,work):
+                        restore_wedding(archive,key,work,restore_docker,rehearsal=rehearse)
                 if digest(archive)!=sha:
                     raise ValueError("Wedding migration archive changed")
                 cleanup("wedding",key,dest,archive.name)

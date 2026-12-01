@@ -15,6 +15,7 @@ from restore import restore_standard
 from catalog import register, cleanup, select, record_restore, stamp
 from staging import staging_for
 from restore_daemon import select_restore_docker
+from restore_images import required_images, prepared_images
 
 def root_paths(product):
     if product not in PRODUCTS:
@@ -83,11 +84,14 @@ def restore_test(product, archive_name=None, docker=docker_runner, daily_only=Fa
         archive = None
         try:
             archive = select(product, key, destination, archive_name, daily_only=daily_only)
-            if product == "wedding":
-                from wedding import restore_wedding
-                result = restore_wedding(archive, key, workspace, restore_docker)
-            else:
-                result = restore_standard(product, archive, key, workspace, restore_docker)
+            with open_verified(archive,key,workspace,product) as (_, manifest):
+                images=required_images(product,manifest["metadata"])
+            with prepared_images(docker,restore_docker,images,workspace) as isolated_docker:
+                if product == "wedding":
+                    from wedding import restore_wedding
+                    result = restore_wedding(archive, key, workspace, isolated_docker)
+                else:
+                    result = restore_standard(product, archive, key, workspace, isolated_docker)
             record_restore(product, key, destination, archive.name, "ok")
             notify(root, event(product, "restore-test", "ok"))
             print("Restore verified:", result["archive"])
