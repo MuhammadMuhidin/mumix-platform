@@ -7,8 +7,8 @@ import { requireSession } from '@/lib/session';
 export default async function ChangePasswordPage() {
   const session = await requireSession('CUSTOMER', true);
   const required = session.user.mustChangePassword;
-  return <div className="mumix-auth-wrap"><section className="mumix-auth-card"><h1>Ganti kata sandi</h1>
-    <p>{required?'Buat kata sandi baru untuk melanjutkan.':'Sesi lain akan berakhir setelah disimpan.'} Gunakan minimal 15 karakter.</p>
+  return <div className="mumix-auth-wrap mumix-wedding-auth"><section className="mumix-auth-card"><div className="mumix-auth-heading"><h1>Ganti kata sandi</h1>
+    <p>{required?'Buat kata sandi baru untuk melanjutkan.':'Sesi lain akan berakhir setelah disimpan.'} Gunakan minimal 15 karakter.</p></div>
     <ActionForm action={changeCustomerPassword} label="Simpan kata sandi">
       {!required && <SecurePasswordField label="Kata sandi saat ini" name="current" maxLength={128} autoComplete="current-password"/>}
       <SecurePasswordField label="Kata sandi baru" name="password" maxLength={128} minLength={15} autoComplete="new-password"/>

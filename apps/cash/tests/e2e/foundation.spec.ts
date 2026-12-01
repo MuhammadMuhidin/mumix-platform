@@ -418,3 +418,28 @@ test("admin mengganti kata sandi melalui menu akun",async({page})=>{
   await page.getByRole("button",{name:"Simpan kata sandi"}).click();
   await expect(page).toHaveURL(/\/admin$/);
 });
+
+
+test("password reveal remains stable after real logout", async ({page}) => {
+  const admin=await syntheticAdmin();
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/login");
+  await page.getByLabel("Email",{exact:true}).fill(admin.email);
+  await page.getByLabel("Kata sandi",{exact:true}).fill(admin.password);
+  await page.getByRole("button",{name:"Masuk",exact:true}).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.getByLabel("Buka menu akun",{exact:true}).click();
+  await page.getByRole("button",{name:"Keluar",exact:true}).click();
+  await expect(page).toHaveURL(/\/login$/);
+  const field=page.getByLabel("Kata sandi",{exact:true});
+  await expect(field).toHaveAttribute("type","password");
+  await field.fill("fixture-password-123!");
+  const before=await field.boundingBox();
+  await page.getByRole("button",{name:"Tampilkan kata sandi",exact:true}).click();
+  await expect(field).toHaveAttribute("type","text");
+  await expect(field).toHaveValue("fixture-password-123!");
+  expect(await field.boundingBox()).toEqual(before);
+  await page.getByRole("button",{name:"Sembunyikan kata sandi",exact:true}).click();
+  await expect(field).toHaveAttribute("type","password");
+  expect(await field.boundingBox()).toEqual(before);
+});
