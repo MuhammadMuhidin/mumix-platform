@@ -1,4 +1,4 @@
 import {actor,handler,json,reply} from '../../../server/http.mjs';
-import {adminList,adminCommand} from '../../../server/admin.mjs';
-export const GET=handler(async req=>{await actor(req,['admin']);return reply(await adminList());});
+import {adminList,adminCommand,adminSubscriptionHistory} from '../../../server/admin.mjs';
+export const GET=handler(async req=>{const a=await actor(req,['admin']);const params=new URL(req.url).searchParams;if(params.has('historyTenant'))return reply(await adminSubscriptionHistory(a,params.get('historyTenant'),Number(params.get('page')||1)));return reply(await adminList());});
 export const POST=handler(async req=>{const a=await actor(req,['admin'],true);return reply(await adminCommand(a,await json(req)));});
