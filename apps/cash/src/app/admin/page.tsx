@@ -10,7 +10,8 @@ import { protectedPage } from "@/shared/page-auth";
 import { config } from "@/shared/config";
 import { formatMoney } from "@/modules/finance/input";
 import { snapshotLabel } from "@/modules/report/labels";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import PageSkeleton from "../components/page-skeleton";
 import "./admin.css";
 
 const tabs = {ringkasan:"Ringkasan",pelanggan:"Pelanggan",paket:"Paket Langganan",langganan:"Langganan",monitoring:"Monitoring",pengaturan:"Pengaturan"} as const;
@@ -95,7 +96,7 @@ export default async function Admin({searchParams}:PageProps<"/admin">){
   return <DashboardShell product="Cash" role="Administrator" navigation={<nav className="tabs cash-admin-nav" aria-label="Administrasi platform">{Object.entries(tabs).map(([key,label])=><Link key={key} href={href(key as Tab)} prefetch={false} aria-current={tab===key?"page":undefined}><Icon name={key}/>{label}</Link>)}</nav>} account={<><Link href="/admin/change-password">Kata sandi</Link><ActionForm path="/api/auth/logout" label="Keluar" logout/></>}>
     <div className="cash-admin">
       <div className="page-heading"><h1>{tabs[tab]}</h1><p>{({ringkasan:"Pantau perkembangan bisnis Mumix Cash.",pelanggan:"Kelola akun dan akses pelanggan.",paket:"Kelola paket yang tampil di beranda.",langganan:"Kelola masa aktif layanan pelanggan.",monitoring:"Telusuri perubahan administrasi platform.",pengaturan:"Informasi dan keamanan platform."})[tab]}</p></div>
-      <AdminContent tab={tab} page={page} query={query}/>
+      <Suspense key={href(tab,{...query,page:String(page)})} fallback={<PageSkeleton variant={tab==="ringkasan"||tab==="paket"?"dashboard":tab==="pengaturan"?"form":"list"} compact/>}><AdminContent tab={tab} page={page} query={query}/></Suspense>
     </div>
   </DashboardShell>
 }
