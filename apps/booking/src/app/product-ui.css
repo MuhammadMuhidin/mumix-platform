@@ -294,7 +294,7 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 .booking-checkin-panel :is(button,input){min-width:0;width:100%}
 .booking-checkin-panel .booking-work-tabs button{font-size:.9rem;padding:8px}
 .mumix-shared-dashboard .booking-checkin-manual{margin:0;padding:0;border:0;box-shadow:none}
-.booking-scanner-frame{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;max-height:min(46dvh,300px);aspect-ratio:1;overflow:hidden;border:1px solid var(--dashboard-line);border-radius:14px;background:#17212b}
+.booking-scanner-frame{position:relative;isolation:isolate;display:grid;place-items:center;width:min(100%,300px,46dvh);aspect-ratio:1;margin-inline:auto;overflow:hidden;border:1px solid var(--dashboard-line);border-radius:14px;background:#17212b}
 .booking-scanner-frame video{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;visibility:hidden}
 .booking-scanner-frame[data-running="true"] video{visibility:visible}
 .booking-scanner-placeholder{display:grid;justify-items:center;gap:6px;color:#f0f3f6;font-size:.9rem;text-align:center;padding:12px}
