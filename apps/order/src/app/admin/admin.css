@@ -1,5 +1,5 @@
 /* Order admin only; shared shell remains the canonical platform navigation. */
-.order-admin{gap:16px;max-width:1200px;margin-inline:auto}
+.order-admin{gap:16px;width:100%;max-width:none;min-width:0;margin:0;grid-template-columns:minmax(0,1fr)}
 .order-admin .panel{margin:0;min-width:0}
 .order-admin .page-heading{margin:0!important}
 .order-admin-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
