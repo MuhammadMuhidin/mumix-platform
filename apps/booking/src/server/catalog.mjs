@@ -2,9 +2,10 @@ import {z} from 'zod';
 import {db,HttpError,audit} from './db.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {profile,service,resource,method,uuid,name,dateTime} from '../domain/config.mjs';
+import {profileValidationMessage} from '../domain/profile-form.mjs';
 import {expireHolds} from './engine.mjs';
 import {hashPassword} from './auth.mjs';
-const validate=(schema,data)=>{const parsed=schema.safeParse(data);if(!parsed.success)throw new HttpError(400,parsed.error.issues[0]?.message??'Data tidak valid');return parsed.data;};
+const validate=(schema,data)=>{const parsed=schema.safeParse(data);if(!parsed.success)throw new HttpError(400,schema===profile?profileValidationMessage(parsed.error.issues[0]):(parsed.error.issues[0]?.message??'Data tidak valid'));return parsed.data;};
 const activeStatuses="('held','proof_pending','approval_pending','correction','confirmed','checked_in')";
 async function noActive(c,t,kind,id){
  const sql=kind==='service'?`SELECT 1 FROM bookings WHERE tenant_id=$1 AND service_id=$2 AND status IN ${activeStatuses} LIMIT 1`:`SELECT 1 FROM allocations a JOIN bookings b ON b.tenant_id=a.tenant_id AND b.id=a.booking_id WHERE a.tenant_id=$1 AND a.resource_id=$2 AND a.active AND b.status IN ${activeStatuses} LIMIT 1`;
