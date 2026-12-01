@@ -1,0 +1,11 @@
+[Unit]
+Description=MUMIX weekly restore test (requires approved installed service)
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00 Asia/Jakarta
+Persistent=true
+AccuracySec=1min
+Unit=mumix-restore-test.service
+
+[Install]
+WantedBy=timers.target
