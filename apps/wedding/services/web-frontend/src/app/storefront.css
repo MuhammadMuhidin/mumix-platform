@@ -276,7 +276,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   color: var(--muted);
   line-height: 1.7;
 }
-.mumix-login-content :is(input[type="email"], input[type="password"]) {
+.mumix-login-content :is(input[type="email"], input.mumix-password-input) {
   background: #fffdf8;
   border-radius: .65rem;
   padding: .8rem 1rem;
@@ -1403,8 +1403,8 @@ body:has(.mumix-page) { background: #fbf7f0; }
   }
   .mumix-login-content form,
   .mumix-admin-login form { margin-top: .85rem; }
-  .mumix-login-content :is(input[type="email"], input[type="password"]),
-  .mumix-admin-login :is(input[type="email"], input[type="password"]) {
+  .mumix-login-content :is(input[type="email"], input.mumix-password-input),
+  .mumix-admin-login :is(input[type="email"], input.mumix-password-input) {
     width: 100%;
     min-height: 2.95rem;
     padding: .8rem 1rem;
