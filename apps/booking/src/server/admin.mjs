@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {tx,db,tenantLock,HttpError,audit} from './db.mjs';
 import {hashPassword} from './auth.mjs';
-const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),username=z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),password=z.string().min(12).max(256),money=z.number().int().min(0).max(1000000000000);
+const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),username=z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),password=z.string().min(15).max(128),money=z.number().int().min(0).max(1000000000000);
 const packageData={name,description:z.string().max(3000),price:money,durationDays:z.number().int().min(1).max(3650),regularPrice:money.nullable().optional(),featured:z.boolean().optional()};
 const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('create_package'),...packageData}),
@@ -40,7 +40,7 @@ export async function adminCommand(actor,input){
  }
  if(x.action==='create_owner'){
   const tenant=(await c.query('INSERT INTO tenants(name) VALUES($1) RETURNING id',[x.name])).rows[0];
-  await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash) VALUES($1,'owner',$2,$3)",[tenant.id,x.username,hash]);
+  await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash,must_change_password,temporary_password_expires_at) VALUES($1,'owner',$2,$3,true,now()+interval '24 hours')",[tenant.id,x.username,hash]);
   await audit(c,tenant.id,actor.id,x.action,tenant.id);return tenant;
  }
  const t=await tenantLock(c,x.tenantId);
@@ -53,7 +53,7 @@ export async function adminCommand(actor,input){
   await c.query('UPDATE tenants SET expires_at=$2 WHERE id=$1',[t.id,row.end_at]);await audit(c,t.id,actor.id,x.action,row.id);return row;
  }
  if(x.action==='reset_owner'){
-  const a=(await c.query("UPDATE accounts SET password_hash=$2 WHERE tenant_id=$1 AND role='owner' RETURNING id",[t.id,hash])).rows[0];
+  const a=(await c.query("UPDATE accounts SET password_hash=$2,must_change_password=true,temporary_password_expires_at=now()+interval '24 hours' WHERE tenant_id=$1 AND role='owner' RETURNING id",[t.id,hash])).rows[0];
   if(!a)throw new HttpError(404,'Pemilik tidak ditemukan');
   await c.query('DELETE FROM sessions WHERE account_id=$1',[a.id]);await audit(c,t.id,actor.id,x.action,a.id);return {ok:true};
  }

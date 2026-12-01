@@ -16,35 +16,42 @@ export async function login(username,password){
  const {rows}=await db().query('SELECT a.*,t.suspension FROM accounts a LEFT JOIN tenants t ON t.id=a.tenant_id WHERE username=$1',[username]);
  const a=rows[0];const hash=a?.password_hash??await hashPassword(token());
  const valid=await argon2.verify(hash,password);
- if(!valid||!a?.active||a.suspension==='blocked')throw new HttpError(401,'Nama pengguna atau kata sandi salah');
- const raw=token();return tx(async c=>{if(a.tenant_id){const t=await tenantLock(c,a.tenant_id);if(t.suspension==='blocked')throw new HttpError(401,'Nama pengguna atau kata sandi salah');}const latest=(await c.query('SELECT id,active,password_hash FROM accounts WHERE id=$1 FOR UPDATE',[a.id])).rows[0];if(!latest?.active||latest.password_hash!==a.password_hash)throw new HttpError(401,'Nama pengguna atau kata sandi salah');await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(raw),a.id]);return {raw,role:a.role};});
+ if(!valid||!a?.active||a.suspension==='blocked'||(a.must_change_password&&(!a.temporary_password_expires_at||new Date(a.temporary_password_expires_at)<=new Date())))throw new HttpError(401,'Nama pengguna atau kata sandi salah');
+ const raw=token();return tx(async c=>{if(a.tenant_id){const t=await tenantLock(c,a.tenant_id);if(t.suspension==='blocked')throw new HttpError(401,'Nama pengguna atau kata sandi salah');}const latest=(await c.query('SELECT id,active,password_hash,must_change_password,temporary_password_expires_at FROM accounts WHERE id=$1 FOR UPDATE',[a.id])).rows[0];if(!latest?.active||latest.password_hash!==a.password_hash||(latest.must_change_password&&(!latest.temporary_password_expires_at||new Date(latest.temporary_password_expires_at)<=new Date())))throw new HttpError(401,'Nama pengguna atau kata sandi salah');await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(raw),a.id]);return {raw,role:a.role};});
 }
-export async function session(raw,roles){
+export async function session(raw,roles,allowPasswordChange=false){
  if(typeof raw!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(raw))throw new HttpError(401,'Silakan masuk');
- const {rows}=await db().query(`SELECT a.id,a.role,a.tenant_id,t.suspension,t.publication,t.expires_at
+ const {rows}=await db().query(`SELECT a.id,a.role,a.tenant_id,a.must_change_password,a.temporary_password_expires_at,t.suspension,t.publication,t.expires_at
  FROM sessions s JOIN accounts a ON a.id=s.account_id LEFT JOIN tenants t ON t.id=a.tenant_id
  WHERE s.token_hash=$1 AND s.expires_at>now() AND a.active AND (a.role='admin' OR t.suspension<>'blocked')`,[digest(raw)]);
  const a=rows[0];if(!a)throw new HttpError(401,'Silakan masuk');
+ if(a.must_change_password&&(!a.temporary_password_expires_at||new Date(a.temporary_password_expires_at)<=new Date()))throw new HttpError(401,'Kata sandi sementara kedaluwarsa');
+ if(a.must_change_password&&!allowPasswordChange)throw new HttpError(403,'Ganti kata sandi terlebih dahulu');
  if(!roles.includes(a.role))throw new HttpError(403,'Akses ditolak');return {...a,sessionHash:digest(raw)};
 }
 export async function logout(raw){if(typeof raw==='string'&&raw.length===43)await db().query('DELETE FROM sessions WHERE token_hash=$1',[digest(raw)]);}
 
-export async function changeAdminPassword(raw,actor,current,password){
+export async function changePassword(raw,actor,current,password){
  const invalid=()=>new HttpError(400,'Kata sandi saat ini salah atau kata sandi baru tidak valid');
- if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
- if(typeof current!=='string'||current.length<1||current.length>256||typeof password!=='string'||password.length<12||password.length>256||password===current)throw invalid();
- const account=(await db().query("SELECT password_hash FROM accounts WHERE id=$1 AND role='admin' AND active",[actor.id])).rows[0];
- if(!account||!await argon2.verify(account.password_hash,current))throw invalid();
+ if(typeof current!=='string'||current.length>256||typeof password!=='string'||password.length<15||password.length>128)throw invalid();
+ const account=(await db().query("SELECT password_hash,must_change_password FROM accounts WHERE id=$1 AND active",[actor.id])).rows[0];
+ if(!account||account.must_change_password!==actor.must_change_password||await argon2.verify(account.password_hash,password)||(!account.must_change_password&&!await argon2.verify(account.password_hash,current)))throw invalid();
  const nextHash=await hashPassword(password),fresh=token();
  return tx(async c=>{
-  const locked=(await c.query("SELECT id FROM accounts WHERE id=$1 AND role='admin' AND tenant_id IS NULL AND active AND password_hash=$2 FOR UPDATE",[actor.id,account.password_hash])).rows[0];
+  if(actor.tenant_id){const tenant=await tenantLock(c,actor.tenant_id);if(tenant.suspension==='blocked')throw new HttpError(403,'Akses ditolak');}
+  const locked=(await c.query("SELECT id FROM accounts WHERE id=$1 AND active AND password_hash=$2 AND must_change_password=$3 AND (NOT must_change_password OR temporary_password_expires_at>now()) FOR UPDATE",[actor.id,account.password_hash,account.must_change_password])).rows[0];
   if(!locked)throw invalid();
   const currentSession=(await c.query("SELECT token_hash FROM sessions WHERE token_hash=$1 AND account_id=$2 AND expires_at>now() FOR UPDATE",[digest(raw),actor.id])).rows[0];
   if(!currentSession)throw new HttpError(401,'Silakan masuk');
-  await c.query('UPDATE accounts SET password_hash=$2 WHERE id=$1',[actor.id,nextHash]);
+  await c.query('UPDATE accounts SET password_hash=$2,must_change_password=false,temporary_password_expires_at=NULL WHERE id=$1',[actor.id,nextHash]);
   await c.query('DELETE FROM sessions WHERE account_id=$1',[actor.id]);
   await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(fresh),actor.id]);
-  await audit(c,null,actor.id,'admin_password_changed',actor.id);
+  await audit(c,actor.tenant_id,actor.id,actor.role+'_password_changed',actor.id);
   return fresh;
  });
+}
+// Retain the original admin-only entry point for existing callers.
+export async function changeAdminPassword(raw,actor,current,password){
+ if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
+ return changePassword(raw,actor,current,password);
 }
