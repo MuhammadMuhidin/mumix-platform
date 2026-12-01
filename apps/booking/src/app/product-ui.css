@@ -175,3 +175,9 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
  .booking-work-toolbar>button{width:100%}
  .mumix-shared-dashboard .booking-work-modal{width:calc(100% - 16px);max-height:calc(100dvh - 16px);border-radius:12px}
 }
+
+.booking-work-toast{position:fixed;z-index:150;right:16px;bottom:max(16px,env(safe-area-inset-bottom));width:min(380px,calc(100vw - 32px));display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;box-shadow:0 8px 26px #18253526;border:1px solid currentColor}
+.booking-work-toast span{min-width:0;overflow-wrap:anywhere}
+.mumix-shared-dashboard .booking-work-toast button{flex:none;min-height:36px;width:36px;padding:0;background:transparent;color:inherit;font-size:1.4rem;border:0;box-shadow:none}
+.booking-work-modal .booking-work-toast{position:sticky;bottom:0;right:auto;width:100%;z-index:3}
+@media(max-width:44rem){.booking-work-toast{right:8px;width:calc(100vw - 16px)}}
