@@ -43,3 +43,12 @@ body[data-mumix-product] .mumix-work-content .mumix-work-hero,body[data-mumix-pr
 
 /* The root already supplies sticky-header scroll padding; avoid double offsets. */
 body[data-mumix-product="order"] .order-landing #paket{scroll-margin-top:0}
+
+/* Local landing demo only; native controls are kept for accessibility and fullscreen. */
+.order-landing .order-demo{margin:0 auto;display:grid;gap:12px;width:100%;max-width:440px;min-width:0;padding:clamp(12px,2vw,18px)}
+.order-demo-heading{display:grid;gap:4px;color:var(--store-accent);text-align:center}
+.order-demo-heading strong{font-size:1rem}
+.order-demo-heading span,.order-demo-note{font-size:.8rem;color:var(--muted)}
+.order-demo-video{display:block;width:100%;height:auto;aspect-ratio:9/16;max-width:100%;border-radius:14px;background:#104b39;object-fit:contain}
+.order-demo-note{text-align:center;overflow-wrap:anywhere}
+@media(max-width:480px){.order-landing .order-demo{padding:10px;border-radius:18px}}

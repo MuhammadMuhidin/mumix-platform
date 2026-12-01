@@ -604,3 +604,24 @@ for(const width of [390,1440])test('consistent login card '+width,async({page})=
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  const bounds=await card.boundingBox();expect(bounds?.width??0).toBeLessThanOrEqual(431);
 });
+
+test("landing demo replaces illustration and serves local media",async({page})=>{
+ await page.emulateMedia({reducedMotion:"reduce"});
+ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+  await page.setViewportSize(viewport);await page.goto("/");
+  const video=page.locator("video.order-demo-video");
+  await expect(video).toHaveCount(1);
+  await expect(page.locator(".hero-preview")).toHaveCount(0);
+  await expect(video).toHaveAttribute("src","/demo/order-flow.mp4");
+  await expect(video).toHaveAttribute("poster","/demo/order-flow.jpg");
+  await video.scrollIntoViewIfNeeded();
+  expect(await video.evaluate((el:HTMLVideoElement)=>el.paused&&el.muted&&el.controls&&el.loop&&el.playsInline)).toBe(true);
+  await noHorizontalOverflow(page);
+ }
+ const media=await page.request.get("/demo/order-flow.mp4",{headers:{Range:"bytes=0-31"}});
+ expect(media.status()).toBe(206);
+ expect(media.headers()["content-type"]).toContain("video/mp4");
+ expect((await media.body()).subarray(4,8).toString()).toBe("ftyp");
+ const poster=await page.request.get("/demo/order-flow.jpg");
+ expect(poster.ok()).toBeTruthy();expect(poster.headers()["content-type"]).toContain("image/jpeg");
+});

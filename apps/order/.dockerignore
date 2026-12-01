@@ -13,3 +13,9 @@ src/generated/
 !scripts/bundle-static.mjs
 !next.config.ts
 !tsconfig.json
+
+!public/
+!public/demo/
+!public/demo/order-flow.mp4
+!public/demo/order-flow.jpg
+!public/demo/.gitkeep

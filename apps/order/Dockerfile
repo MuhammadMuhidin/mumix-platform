@@ -21,6 +21,7 @@ CMD ["node_modules/.bin/prisma","migrate","deploy"]
 
 FROM dependencies AS build
 COPY src ./src
+COPY public ./public
 COPY scripts/bundle-static.mjs ./scripts/bundle-static.mjs
 COPY next.config.ts tsconfig.json ./
 RUN npm run build
