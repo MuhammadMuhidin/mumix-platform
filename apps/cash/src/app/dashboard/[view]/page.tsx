@@ -17,6 +17,7 @@ import { ActionForm } from "@/app/forms";
 import { FinanceAttemptScope } from "@/app/finance-attempt";
 import { dashboard } from "@/modules/tenant/service";
 import { CreateCommand, RowActions, PayInvoices } from "../commands";
+import { InvoiceWorkspace } from "../invoices";
 
 const labels: Record<string, string> = {
   PAYMENT: "Pembayaran iuran",
@@ -127,6 +128,7 @@ export default async function FinancePage(
       })
     );
   }
+  if (view === "invoices") return <FinanceAttemptScope scope={retryScope}><CashWorkspace current={view}><InvoiceWorkspace rows={rows} writable={writable} today={today} totals={totals} months={months ?? []} query={query} hasNext={hasNext}/></CashWorkspace></FinanceAttemptScope>;
   return (
     <FinanceAttemptScope scope={retryScope}>
       <CashWorkspace current={view}>
@@ -151,9 +153,6 @@ export default async function FinancePage(
       </section>
       {["proofs","bookings","invoices"].includes(view)&&<nav className="cash-customer-subnav" aria-label="Status hasil">{[{value:"",label:"Semua"},...filters[view].map(value=>({value,label:(labels[value]??value)+" ("+(totals.find(t=>t.status===value)?.count??0)+")"}))].map(t=><Link key={t.value} href={"/dashboard/"+view+"?"+new URLSearchParams({filter:t.value,period:query.period,sort:query.sort,limit:String(query.limit)})} aria-current={query.filter===t.value?"page":undefined}>{t.label}</Link>)}</nav>}
       {view==="bookings"&&<p className="notice">Booking belum menjadi pemasukan. Dana diakui setelah pembayaran tercatat.</p>}
-      {view === "invoices" && writable && (
-        <PayInvoices rows={rows} today={today} />
-      )}
       {view === "bookings" && <p><Link href="/dashboard/invoices">Pilih tagihan mendatang untuk booking.</Link> Pembayaran baru dicatat saat dana benar-benar diterima.</p>}
       {view === "bookings" && writable && <PayInvoices today={today} rows={rows.filter(r=>r.status==="BOOKED"&&r.invoiceId).map(r=>({...r,id:r.invoiceId!,status:"UNPAID"}))} />}
       {view==="payments"&&<div className="cash-customer-kpis">{totals.map(t=><div className="notice" key={t.status}><small>{labels[t.status]??t.status} · {t.count} catatan</small><strong>{formatMoney(t.amount)}</strong><small>Nominal catatan, termasuk yang sudah dibalik</small></div>)}</div>}
@@ -173,35 +172,6 @@ export default async function FinancePage(
           {reconciliation.count > 0 && (
             <a href="/api/customer/reconciliation">Lihat rincian selisih</a>
           )}
-        </details>
-      )}
-      {months && (
-        <details>
-          <summary>
-            Rekap tagihan seluruh kas · {months[0].period.slice(0, 4)}
-          </summary>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Bulan</th>
-                  <th>Tagihan</th>
-                  <th>Nominal</th>
-                  <th>Menunggak per {today}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {months.map((m) => (
-                  <tr key={m.period}>
-                    <th scope="row">{m.period}</th>
-                    <td>{m.count}</td>
-                    <td>{formatMoney(m.amount)}</td>
-                    <td>{formatMoney(m.overdue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
         </details>
       )}
       {rows.length === 0 && (

@@ -68,7 +68,7 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard/invoices");
-  await page.getByRole("button", { name: /Catat pembayaran/ }).click();
+  await page.locator("article").first().getByRole("button", { name: "Catat pembayaran", exact:true }).click();
   for (const checkbox of await page.getByRole("checkbox").all())
     await checkbox.check();
   await page.getByLabel("Tanggal dana diterima").fill("2020-01-12");
@@ -156,6 +156,7 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
   ).json();
   expect(summary.balance).toBe("500");
   await page.goto("/dashboard/invoices");
+  await page.getByRole("button",{name:"Catat pembayaran",exact:true}).locator("..").locator("summary").click();
   await page.getByRole("button", { name: /Batalkan tagihan/ }).click();
   await page.getByRole("dialog",{name:"Batalkan tagihan",exact:true}).getByRole("button", { name: "Batalkan tagihan",exact:true }).click();
   await page
@@ -166,6 +167,6 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
     page.locator("article").filter({ hasText: "Dibatalkan" }),
   ).toHaveCount(1);
   await expect(
-    page.getByRole("button",{name:/Catat pembayaran ·/}),
+    page.getByRole("button",{name:"Catat pembayaran",exact:true}),
   ).toHaveCount(0);
 });
