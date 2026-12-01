@@ -41,7 +41,7 @@ const planFields=(plan?:{name:string;days:number;price:string;description:string
   {name:"description",label:"Deskripsi paket (opsional, tampil di beranda)",type:"textarea" as const,value:plan?.description,optional:true,maxLength:200},
   {name:"available",label:"Ketersediaan",type:"boolean" as const,value:String(plan?.available??true),options:[{value:"true",label:"Tersedia"},{value:"false",label:"Diarsipkan"}]},
 ];
-type Query={q?:string;status?:string;account?:string;from?:string;to?:string;category?:string;history?:string;page?:string};
+type Query={availability?:string;q?:string;status?:string;account?:string;from?:string;to?:string;category?:string;history?:string;page?:string};
 function href(tab:Tab,query:Query={}){
   const p=new URLSearchParams();
   if(tab!=="ringkasan")p.set("bagian",tab);
@@ -69,7 +69,7 @@ function SubscriptionMetrics({metrics,all=false}:{metrics:Awaited<ReturnType<typ
     {label:"Segera berakhir",value:metrics.ending,icon:"ENDING",link:href("langganan",{status:"ENDING"})},
     {label:"Kedaluwarsa",value:metrics.expired,icon:"EXPIRED",link:href("langganan",{status:"EXPIRED"})},
   ];
-  if(all){items.unshift({label:"Total pelanggan",value:metrics.customers,icon:"pelanggan",link:href("pelanggan")});items.push({label:"Akun ditangguhkan",value:metrics.suspended,icon:"SUSPENDED",link:href("pelanggan",{account:"SUSPENDED"})},{label:"Paket tersedia",value:metrics.plans,icon:"paket",link:href("paket")})}
+  if(all){items.unshift({label:"Total pelanggan",value:metrics.customers,icon:"pelanggan",link:href("pelanggan")});items.push({label:"Akun ditangguhkan",value:metrics.suspended,icon:"SUSPENDED",link:href("pelanggan",{account:"SUSPENDED"})},{label:"Paket tersedia",value:metrics.plans,icon:"paket",link:href("paket",{availability:"available"})})}
   return <div className="cash-admin-metrics">{items.map(item=><Metric key={item.label} {...item}/>)}</div>
 }
 function FilterBar({tab,query}:{tab:Tab;query:Query}){
@@ -91,7 +91,7 @@ export default async function Admin({searchParams}:PageProps<"/admin">){
   const selected=get("bagian");
   const tab:Tab=Object.hasOwn(tabs,selected)?selected as Tab:"ringkasan";
   const page=Math.floor(Math.min(100000,Math.max(1,Number(get("page"))||1)));
-  const query:Query={q:get("q").trim().slice(0,254),account:accountFilters.find(x=>x===get("account")),status:subscriptionFilters.find(x=>x===get("status")),category:auditFilters.find(x=>x===get("category")),from:validDate(get("from")),to:validDate(get("to")),history:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(get("history"))?get("history"):undefined};
+  const query:Query={availability:["available","archived"].includes(get("availability"))?get("availability"):undefined,q:get("q").trim().slice(0,254),account:accountFilters.find(x=>x===get("account")),status:subscriptionFilters.find(x=>x===get("status")),category:auditFilters.find(x=>x===get("category")),from:validDate(get("from")),to:validDate(get("to")),history:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(get("history"))?get("history"):undefined};
   return <DashboardShell product="Cash" role="Administrator" navigation={<nav className="tabs cash-admin-nav" aria-label="Administrasi platform">{Object.entries(tabs).map(([key,label])=><Link key={key} href={href(key as Tab)} prefetch={false} aria-current={tab===key?"page":undefined}><Icon name={key}/>{label}</Link>)}</nav>} account={<><Link href="/admin/change-password">Kata sandi</Link><ActionForm path="/api/auth/logout" label="Keluar" logout/></>}>
     <div className="cash-admin">
       <div className="page-heading"><h1>{tabs[tab]}</h1><p>{({ringkasan:"Pantau perkembangan bisnis Mumix Cash.",pelanggan:"Kelola akun dan akses pelanggan.",paket:"Kelola paket yang tampil di beranda.",langganan:"Kelola masa aktif layanan pelanggan.",monitoring:"Telusuri perubahan administrasi platform.",pengaturan:"Informasi dan keamanan platform."})[tab]}</p></div>
@@ -117,11 +117,12 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
     </div>
   }
   if(tab==="paket"){
-    const result=await protectedPage(token=>adminPlans(token,page));
+    const result=await protectedPage(token=>adminPlans(token,page,query.availability));
     return <><div className="cash-admin-toolbar"><h2>Daftar paket</h2><AdminModal label="+ Paket" title="Paket baru"><ActionForm path="/api/admin/plans" label="Simpan paket" fields={planFields()} resetOnSuccess successMessage="Paket berhasil dibuat."/></AdminModal></div>
+      <nav className="cash-admin-chips" aria-label="Filter ketersediaan paket">{[{value:"",label:"Semua"},{value:"available",label:"Tersedia"},{value:"archived",label:"Diarsipkan"}].map(f=><Link key={f.value} href={href(tab,{availability:f.value})} aria-current={(query.availability??"")===f.value?"page":undefined}>{f.label}</Link>)}</nav>
       {!result.rows.length&&<Empty>Belum ada paket pada halaman ini. Tambahkan paket untuk memulai.</Empty>}
       <div className="cash-admin-cards">{result.rows.map(p=><article className="cash-admin-card" key={p.id}><div className="cash-admin-toolbar"><h3>{p.name}</h3><Status value={p.available?"ACTIVE":"SUSPENDED"} label={p.available?"Tersedia":"Diarsipkan"}/></div><p className="cash-admin-price"><strong>{formatMoney(p.price)}</strong> / {p.days} hari</p>{p.description&&<p>{p.description}</p>}<div className="cash-admin-card-actions"><AdminModal label="Edit paket" title={"Edit "+p.name} secondary><ActionForm path="/api/admin/plans" label="Perbarui paket" fixed={{id:p.id}} fields={planFields(p)} successMessage="Paket berhasil diperbarui."/></AdminModal></div></article>)}</div>
-      <Pagination tab={tab} query={{}} page={page} hasNext={result.hasNext} count={result.rows.length}/>
+      <Pagination tab={tab} query={{availability:query.availability}} page={page} hasNext={result.hasNext} count={result.rows.length}/>
     </>
   }
   if(tab==="monitoring"){
@@ -155,7 +156,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
         <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Status langganan</dt><dd><Status value={c.entitlement}/>{c.ending&&<Status value="ENDING"/>}</dd></div><div><dt>Paket</dt><dd>{c.planName??"Belum ada paket"}</dd></div>{subscriptions&&<div><dt>Mulai</dt><dd>{date(c.startsAt)}</dd></div>}<div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div>{subscriptions&&active&&<div><dt>Sisa masa aktif</dt><dd>{remaining} hari</dd></div>}</dl>
         {subscriptions&&active&&<progress className="cash-admin-progress" value={progress} max={100} aria-label="Sisa masa aktif"/>}
         <div className="cash-admin-card-actions">
-          {subscriptions?<>{c.status==="ACTIVE"&&choices.length>0&&<AdminModal label={["PENDING","REVOKED"].includes(c.entitlement)?"Aktifkan":"Perpanjang"} title={"Langganan "+c.email}><SubscriptionAction customerId={c.id} email={c.email} entitlement={c.entitlement} endsAt={c.endsAt?.toISOString()??null} choices={choices}/></AdminModal>}
+          {subscriptions?<>{c.status==="ACTIVE"&&choices.length>0&&<AdminModal label={["PENDING","REVOKED"].includes(c.entitlement)?"Aktifkan":"Perpanjang"} title={"Langganan "+c.email}><SubscriptionAction customerId={c.id} email={c.email} entitlement={c.entitlement} endsAt={c.endsAt?.toISOString()??null} asOf={now.toISOString()} choices={choices}/></AdminModal>}
             <Link className="button secondary" href={href(tab,{...query,history:c.id})}>Riwayat</Link>
             {["ACTIVE","EXPIRED"].includes(c.entitlement)&&<AdminModal label="Kelola akses" title="Cabut langganan" secondary><p>{c.email}</p><ActionForm path="/api/admin/subscriptions" label="Cabut langganan" fixed={{customerId:c.id,action:"REVOKE"}} danger confirmText="Akses kas dan portal publik pelanggan akan ditutup." successMessage="Langganan berhasil dicabut."/></AdminModal>}</>:<AdminModal label="Lihat detail pelanggan" title={c.email} secondary>
               <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Langganan</dt><dd><Status value={c.entitlement}/></dd></div><div><dt>Paket</dt><dd>{c.planName??"—"}</dd></div><div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div></dl>
