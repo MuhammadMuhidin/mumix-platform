@@ -10,28 +10,36 @@ const money=n=>Number(n).toLocaleString('id-ID',{style:'currency',currency:'IDR'
 function Info({label,children}){return <div><dt>{label}</dt><dd>{children}</dd></div>;}
 function Icon({kind}){return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='success'?<path d="m5 12 4 4L19 6"/>:kind==='warning'?<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>:kind==='danger'?<><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></>:<><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8"/></>}</svg>;}
 export default function Status({token}){
- const [data,setData]=useState(null),[error,setError]=useState(''),[copyMessage,setCopyMessage]=useState(''),[loading,setLoading]=useState(false);
+ const [data,setData]=useState(null),[error,setError]=useState(''),[toast,setToast]=useState(null),[lastChecked,setLastChecked]=useState(null);
  const generation=useRef(0),inflight=useRef(null);
+ const notify=useCallback((message,success)=>setToast({message,success}),[]);
+ useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),5000);return()=>clearTimeout(timer);},[toast]);
  const load=useCallback(async()=>{
   if(inflight.current)return;
-  const controller=new AbortController();inflight.current=controller;const id=++generation.current;setLoading(true);
+  const controller=new AbortController(),request={controller};inflight.current=request;const id=++generation.current;
   try{
    const r=await fetch('/api/status/'+token,{cache:'no-store',signal:controller.signal}),j=await r.json();
    if(id!==generation.current||controller.signal.aborted)return;
-   if(!r.ok){if(r.status===404||r.status===401||r.status===403)setData(null);setError(j.error||'Status tidak dapat dimuat.');return;}
-   setData(j);setError('');
-  }catch{if(!controller.signal.aborted&&id===generation.current)setError('Koneksi terganggu. Status akan diperiksa kembali.');}
-  finally{if(inflight.current===controller){inflight.current=null;if(!controller.signal.aborted)setLoading(false);}}
+   if(!r.ok){
+    if(r.status===404||r.status===401||r.status===403){setData(null);setLastChecked(null);}
+    setError(j.error||'Status tidak dapat dimuat.');
+    return;
+   }
+   setData(j);setLastChecked(Date.now());setError('');
+  }catch{
+   if(!controller.signal.aborted&&id===generation.current)setError('Koneksi terganggu.');
+  }finally{if(inflight.current===request)inflight.current=null;}
  },[token]);
- useEffect(()=>{load();const timer=setInterval(load,5000);return()=>{clearInterval(timer);generation.current++;inflight.current?.abort();inflight.current=null;};},[load]);
- async function copy(value,label){try{await navigator.clipboard.writeText(value);setCopyMessage(label+' disalin.');}catch{setCopyMessage('Tidak dapat menyalin. Salin secara manual.');}}
- if(!data)return error?<section className="booking-private-unavailable"><h1>Status tidak dapat dimuat</h1><p role="alert">{error}</p><button type="button" disabled={loading} onClick={load}>Coba lagi</button></section>:<PageSkeleton variant="detail"/>;
+ useEffect(()=>{load();const timer=setInterval(load,5000);return()=>{clearInterval(timer);generation.current++;inflight.current?.controller.abort();inflight.current=null;};},[load]);
+ async function copy(value,label){try{await navigator.clipboard.writeText(value);notify(label+' berhasil disalin.',true);}catch{notify('Gagal menyalin '+label.toLowerCase()+'. Silakan salin secara manual.',false);}}
+ const notification=toast&&<div className={'booking-private-toast '+(toast.success?'is-success':'is-error')}><Icon kind={toast.success?'success':'danger'}/><span role={toast.success?'status':'alert'}>{toast.message}</span><button type="button" aria-label="Tutup notifikasi" onClick={()=>setToast(null)}>×</button></div>;
+ if(!data)return <>{error?<section className="booking-private-unavailable"><h1>Status tidak dapat dimuat</h1><p role="alert">{error}</p><p className="booking-private-muted">Sistem akan mencoba memuat kembali secara otomatis.</p></section>:<PageSkeleton variant="detail"/>}{notification}</>;
  const d=data,[label,tone,description]=statusInfo(d.status),schedule=statusSchedule(d.start,d.end,d.timezone),fmt=x=>new Date(x).toLocaleString('id-ID',{timeZone:d.timezone,dateStyle:'medium',timeStyle:'short'});
  const needsProof=['held','correction'].includes(d.status)&&d.upfront>d.received,showMethod=['held','correction','proof_pending'].includes(d.status),activeDeadline=d.holdUntil&&['held','correction','approval_pending'].includes(d.status);
  const hasDocs=!!d.confirmedAt||d.payments.length>0;
  return <div className="booking-private-status">
- <section className="booking-private-heading"><div><small>Status reservasi privat</small><h1>{d.tenantName}</h1></div><button className="booking-private-secondary" type="button" disabled={loading} onClick={load}>{loading?'Memeriksa…':'Perbarui status'}</button></section>
- {error&&<p className="booking-private-error" role="alert">{error} Data yang ditampilkan mungkin belum terbaru.</p>}
+ <section className="booking-private-heading"><div><small>Status reservasi privat</small><h1>{d.tenantName}</h1></div><div className="booking-private-sync" data-stale={Boolean(error)}><span><i aria-hidden="true"/>{error?'Pembaruan terganggu':'Diperbarui otomatis'}</span>{lastChecked!==null&&<small>Terakhir diperiksa {new Date(lastChecked).toLocaleTimeString('id-ID',{timeZone:d.timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).replaceAll('.',':')} ({({'Asia/Jakarta':'WIB','Asia/Pontianak':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'})[d.timezone]??d.timezone})</small>}</div></section>
+ {error&&<p className="booking-private-error" role="alert">{error} Data yang ditampilkan mungkin belum terbaru. Sistem akan mencoba kembali secara otomatis.</p>}
  <section className="booking-private-banner" data-tone={tone}><span className="booking-private-symbol"><Icon kind={tone}/></span><div><h2>{label}</h2><p>{description}</p>{activeDeadline&&<p className="booking-private-deadline">Batas waktu: <strong>{fmt(d.holdUntil)}</strong></p>}</div></section>
  <div className="booking-private-grid">
  <div className="booking-private-column">
@@ -47,6 +55,6 @@ export default function Status({token}){
  {needsProof&&<Proof token={token} amount={d.upfront-d.received} onSaved={load}/>}</section>
  <Changes token={token} data={d} onSaved={load}/>
  </div></div>
- <section className="booking-private-security"><div><strong>Simpan tautan privat Anda</strong><p>Siapa pun yang memiliki tautan ini dapat melihat reservasi. Jangan bagikan kepada orang lain.</p></div><button type="button" className="booking-private-secondary" onClick={()=>copy(window.location.origin+'/status/'+encodeURIComponent(token),'Tautan privat')}>Salin tautan privat</button></section><p className="booking-private-feedback" role="status">{copyMessage}</p>
+ <section className="booking-private-security"><div><strong>Simpan tautan privat Anda</strong><p>Siapa pun yang memiliki tautan ini dapat melihat reservasi. Jangan bagikan kepada orang lain.</p></div><button type="button" className="booking-private-secondary" onClick={()=>copy(window.location.origin+'/status/'+encodeURIComponent(token),'Tautan privat')}>Salin tautan privat</button></section>{notification}
  </div>;
 }
