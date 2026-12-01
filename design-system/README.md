@@ -15,3 +15,6 @@ The ecosystem landing uses the same canonical header and mobile dock, with the n
 
 ### Skeleton loading
 Canonical `page-skeleton.jsx` and `skeleton.css` are synced to Cash, Order and Booking. Each page segment has a route loading boundary; choose the variant matching its content. Client-fetched views reuse the same placeholder only while waiting for initial data. Skeletons contain no private data or interactive controls, respect reduced motion and never add artificial loading delays. Run `python3 design-system/sync-brand.py --check`.
+
+### Onboarding pelanggan
+Canonical `onboarding.jsx` and `onboarding.css` are synchronized to Cash, Order and Booking. Onboarding is computed from authenticated tenant data, shown only to active customers/owners and automatically hidden when all required steps are complete. Optional steps do not gate progress or any existing business action. No checklist persistence, shared tenant database or new runtime dependency.

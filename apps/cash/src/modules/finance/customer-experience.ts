@@ -15,7 +15,7 @@ export function customerExperience(token:string|undefined,includeHistory=true){
   const [metrics]=await tx.$queryRaw<{balance:string;income:string;expense:string;arrears:string;members:number;inactive:number;paid:number;billed:number;proofs:number;hasOpening:boolean;hasContribution:boolean;hasInvoice:boolean}[]>`
    SELECT totals.closing AS balance,totals.income,totals.expense,totals.arrears,
     (SELECT count(*)::int FROM memberships WHERE tenant_id=${t}::uuid AND joined_on<=${today}::date AND (inactive_on IS NULL OR inactive_on>${today}::date)) AS members,
-    (SELECT count(*)::int FROM members m WHERE m.tenant_id=${t}::uuid AND NOT EXISTS(SELECT 1 FROM memberships h WHERE h.tenant_id=m.tenant_id AND h.member_id=m.id AND (h.inactive_on IS NULL OR h.inactive_on>${today}::date))) AS inactive,
+    (SELECT count(*)::int FROM members m WHERE m.tenant_id=${t}::uuid AND EXISTS(SELECT 1 FROM memberships h WHERE h.tenant_id=m.tenant_id AND h.member_id=m.id AND h.joined_on<=${today}::date AND h.inactive_on<=${today}::date) AND NOT EXISTS(SELECT 1 FROM memberships h WHERE h.tenant_id=m.tenant_id AND h.member_id=m.id AND h.joined_on<=${today}::date AND (h.inactive_on IS NULL OR h.inactive_on>${today}::date))) AS inactive,
     (SELECT count(*)::int FROM invoices WHERE tenant_id=${t}::uuid AND period=date_trunc('month',${today}::date)::date AND voided_at IS NULL AND paid_by IS NOT NULL) AS paid,
     (SELECT count(*)::int FROM invoices WHERE tenant_id=${t}::uuid AND period=date_trunc('month',${today}::date)::date AND voided_at IS NULL) AS billed,
     (SELECT count(*)::int FROM payment_proofs WHERE tenant_id=${t}::uuid AND ready AND status='PENDING') AS proofs,
@@ -26,9 +26,7 @@ export function customerExperience(token:string|undefined,includeHistory=true){
   const categories=await tx.categories.findMany({where:{tenant_id:t,archived:false},select:{id:true,name:true,direction:true},orderBy:{name:"asc"}});
   const recent=includeHistory?await tx.$queryRaw<{id:string;label:string;day:string;direction:string;amount:string}[]>`SELECT id,note AS label,effective_on::text AS day,direction,amount::text FROM ledger_entries WHERE tenant_id=${t}::uuid AND effective_on<=${today}::date ORDER BY effective_on DESC,posted_at DESC,id DESC LIMIT 5`:[];
   const monthly=includeHistory?await tx.$queryRaw<{month:string;income:string;expense:string}[]>`
-   SELECT to_char(m.day,'YYYY-MM') AS month,r.income,r.expense
-   FROM generate_series(date_trunc('month',${today}::date)-interval '5 months',date_trunc('month',${today}::date),interval '1 month') m(day)
-   CROSS JOIN LATERAL cash_report_totals(${t}::uuid,m.day::date,least((m.day+interval '1 month - 1 day')::date,${today}::date),${today}::date) r ORDER BY m.day`:[];
+   WITH monthly AS (SELECT date_trunc('month',effective_on)::date AS month, sum(amount) FILTER(WHERE direction='INCOME') AS income, sum(amount) FILTER(WHERE direction='EXPENSE') AS expense FROM ledger_entries WHERE tenant_id=${t}::uuid AND effective_on BETWEEN (date_trunc('month',${today}::date)-interval '5 months')::date AND ${today}::date GROUP BY 1) SELECT to_char(m.day,'YYYY-MM') AS month,coalesce(r.income,0)::text AS income,coalesce(r.expense,0)::text AS expense FROM generate_series(date_trunc('month',${today}::date)-interval '5 months',date_trunc('month',${today}::date),interval '1 month') m(day) LEFT JOIN monthly r ON r.month=m.day::date ORDER BY m.day`:[];
   const steps=[
    {id:"profile",label:"Atur identitas kas",href:"/dashboard/transparency",done:!!profile&&profile.status!=="ARCHIVED"},
    {id:"category",label:"Siapkan kategori transaksi",href:"/dashboard/categories",done:categories.length>0},

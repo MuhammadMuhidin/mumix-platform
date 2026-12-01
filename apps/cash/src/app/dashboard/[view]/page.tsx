@@ -145,7 +145,7 @@ export default async function FinancePage(
       {overview&&view==="members"&&<div className="cash-customer-kpis"><Link href="/dashboard/members?filter=ACTIVE"><span>Anggota aktif</span><strong>{overview.members}</strong></Link><Link href="/dashboard/members?filter=INACTIVE"><span>Nonaktif</span><strong>{overview.inactive}</strong></Link></div>}
       {writable && <div className="cash-customer-actions"><CreateCommand view={view} today={today} /></div>}
       <section>
-        <FinanceFilter view={view} q={query.q} filter={query.filter} sort={query.sort} period={query.period} limit={query.limit}
+        <FinanceFilter key={[view,query.q,query.filter,query.period,query.sort,query.limit].join(":")} view={view} q={query.q} filter={query.filter} sort={query.sort} period={query.period} limit={query.limit}
           options={filters[view].map((s) => ({ value: s, label: labels[s] }))}
           showPeriod={["rates", "ledger", "invoices", "activity", "bookings"].includes(view)} />
       </section>

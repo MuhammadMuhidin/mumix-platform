@@ -38,7 +38,7 @@ export function FinanceFilter({ view, q, filter, sort, period, limit, options, s
     {showPeriod && <label>Bulan<input type="month" name="period" defaultValue={period} /></label>}
     <label>Urutan<select name="sort" defaultValue={sort}><option value="asc">Menaik</option><option value="desc">Menurun</option></select></label>
     <label>Jumlah per halaman<select name="limit" defaultValue={String(limit)}>{[...new Set([15,30,50,limit])].sort((a,b)=>a-b).map(n=><option key={n} value={n}>{n}</option>)}</select></label>
-    <button disabled={busy}>Terapkan filter</button></dialog>
+    <button disabled={busy}>Terapkan filter</button>{error&&<span role="alert">{error}</span>}</dialog>
     {error && <span role="alert">{error}</span>}
   </form>;
 }

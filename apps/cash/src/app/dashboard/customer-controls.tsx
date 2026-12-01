@@ -9,13 +9,19 @@ export function CustomerModal({label,title,children,tone="secondary"}:{label:str
 export function ProofPreview({id}:{id:string}){
  const [url,setUrl]=useState(""),[error,setError]=useState("");
  useEffect(()=>{
-  const controller=new AbortController();let objectUrl="";
+  const controller=new AbortController();const reader=new FileReader();
   fetch("/api/customer/proofs?id="+encodeURIComponent(id),{cache:"no-store",signal:controller.signal}).then(async r=>{
    if(!r.ok||r.headers.get("content-type")?.split(";")[0]!=="image/jpeg")throw Error("Bukti tidak dapat dimuat.");
-   const blob=await r.blob();if(controller.signal.aborted)return;objectUrl=URL.createObjectURL(blob);setUrl(objectUrl);
+   const blob=await r.blob();if(controller.signal.aborted)return;
+   reader.onload=()=>{if(!controller.signal.aborted&&typeof reader.result==="string")setUrl(reader.result);};
+   reader.onerror=()=>{if(!controller.signal.aborted)setError("Bukti tidak dapat dimuat.");};
+   reader.readAsDataURL(blob);
   }).catch(()=>{if(!controller.signal.aborted)setError("Bukti tidak dapat dimuat. Coba unduh bukti.");});
-  return()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  return()=>{controller.abort();if(reader.readyState===FileReader.LOADING)reader.abort();};
  },[id]);
  // The authenticated endpoint serves sanitized JPEG; no third-party image host is involved.
- return error?<p role="alert">{error}</p>:url? /* eslint-disable-next-line @next/next/no-img-element */ <img src={url} alt="Bukti pembayaran yang diunggah anggota"/>:<p role="status">Memuat bukti pembayaran…</p>;
+ if(error)return <p role="alert">{error}</p>;
+ if(!url)return <p role="status">Memuat bukti pembayaran…</p>;
+ // eslint-disable-next-line @next/next/no-img-element
+ return <img src={url} alt="Bukti pembayaran yang diunggah anggota"/>;
 }
