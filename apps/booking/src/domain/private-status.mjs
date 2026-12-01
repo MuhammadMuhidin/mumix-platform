@@ -1,0 +1,23 @@
+export const statuses={
+ held:['Menunggu pembayaran','warning','Lakukan pembayaran awal dan kirim bukti sebelum batas waktu.'],
+ proof_pending:['Menunggu verifikasi','warning','Bukti pembayaran sedang diperiksa. Pantau halaman ini untuk mengetahui hasilnya.'],
+ approval_pending:['Menunggu persetujuan','warning','Pengajuan Anda sedang menunggu persetujuan pengelola.'],
+ correction:['Perbaiki pembayaran','danger','Periksa catatan pengelola dan kirim kembali bukti pembayaran yang sesuai.'],
+ confirmed:['Terkonfirmasi','success','Reservasi telah dikonfirmasi. Tunjukkan kode check-in saat tiba.'],
+ checked_in:['Hadir','success','Check-in sudah tercatat. Selamat menikmati layanan.'],
+ completed:['Selesai','success','Reservasi telah selesai. Terima kasih.'],
+ cancelled:['Dibatalkan','neutral','Reservasi telah dibatalkan. Periksa informasi pengembalian dana jika ada.'],
+ rejected:['Ditolak','danger','Pengajuan tidak disetujui. Hubungi pengelola jika memerlukan informasi.'],
+ expired:['Kedaluwarsa','neutral','Batas waktu pengajuan telah berakhir.'],
+ no_show:['Tidak hadir','neutral','Reservasi tercatat sebagai tidak hadir.']
+};
+export function statusInfo(status){return statuses[status]??['Status reservasi','neutral','Pantau halaman ini untuk pembaruan.'];}
+export const proofLabels={pending_scan:'Sedang diperiksa',pending:'Menunggu verifikasi',accepted:'Diterima',rejected:'Ditolak'};
+export const changeLabels={pending:'Menunggu persetujuan',approved:'Disetujui',rejected:'Ditolak',expired:'Kedaluwarsa'};
+export function remainingPayment(d){return Math.max(0,Number(d.total)-Number(d.received));}
+export function statusSchedule(start,end,zone){
+ const date=x=>new Date(x).toLocaleDateString('id-ID',{timeZone:zone,weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ const time=x=>new Date(x).toLocaleTimeString('id-ID',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace('.',':');
+ const label={ 'Asia/Jakarta':'WIB','Asia/Pontianak':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'}[zone]??zone;
+ return {date:date(start),time:time(start)+' – '+(date(start)===date(end)?'':date(end)+', ')+time(end)+' '+label};
+}

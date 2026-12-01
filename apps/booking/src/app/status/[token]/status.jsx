@@ -1,15 +1,52 @@
 'use client';
 import PageSkeleton from '../../components/page-skeleton';
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import Proof from './proof';
 import Changes from './changes';
 import QR from '../../components/qr';
 import Asset from '../../components/asset';
-const labels={held:'Menunggu pembayaran',proof_pending:'Menunggu verifikasi',approval_pending:'Menunggu persetujuan',correction:'Perbaiki pembayaran',confirmed:'Terkonfirmasi',checked_in:'Hadir',completed:'Selesai',cancelled:'Dibatalkan',rejected:'Ditolak',expired:'Kedaluwarsa',no_show:'Tidak hadir'};
+import {statusInfo,proofLabels,remainingPayment,statusSchedule} from '../../../domain/private-status.mjs';
 const money=n=>Number(n).toLocaleString('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
-export default function Status({token}){const [data,setData]=useState(null),[error,setError]=useState('');
- useEffect(()=>{let stopped=false;async function load(){try{const r=await fetch('/api/status/'+token,{cache:'no-store'}),j=await r.json();if(stopped)return;if(!r.ok){setData(null);setError(j.error);return;}setData(j);setError('');}catch{if(!stopped)setError('Koneksi terganggu; mencoba lagi');}}load();const id=setInterval(load,5000);return()=>{stopped=true;clearInterval(id);};},[token]);
- if(!data)return error?<section role="status">{error}</section>:<PageSkeleton variant="detail"/>;
- const d=data,fmt=x=>new Date(x).toLocaleString('id-ID',{timeZone:d.timezone,dateStyle:'medium',timeStyle:'short'});
- return <><section><h1>{d.tenantName}</h1><h2>{labels[d.status]}</h2><p>{d.service} · {d.customerName}</p><p>{fmt(d.start)} – {fmt(d.end)} ({d.timezone})</p><p>{d.participants} peserta · {d.allocations.map(x=>x.name).join(', ')}</p><p>Nomor reservasi: {d.id}</p>{d.holdUntil&&['held','correction','approval_pending'].includes(d.status)&&<p>Batas pengajuan: {fmt(d.holdUntil)}</p>}<p>Simpan tautan ini untuk memantau status secara privat.</p></section><section><h2>Pembayaran</h2><p>Total: {money(d.total)}</p><p>DP / pembayaran awal: {money(d.upfront)}</p><p>Dana diterima: {money(d.received)}</p><p>Refund: {money(d.refunded)}</p>{['held','correction','proof_pending'].includes(d.status)&&d.method?.kind==='bank'&&<p>{d.method.label}: {d.method.details.bank} {d.method.details.accountNumber} a.n. {d.method.details.accountName}</p>}{['held','correction','proof_pending'].includes(d.status)&&d.method?.kind==='qris'&&<Asset src={'/api/status/'+token+'/qris'} label="QRIS tujuan pembayaran" width={300} height={300}/>}{d.proofs.map(p=><p key={p.id}>{money(p.amount)} · {p.status} {p.reason||''}</p>)}</section>{['held','correction'].includes(d.status)&&d.upfront>d.received&&<Proof token={token} amount={d.upfront-d.received}/>}{d.checkinCode&&<section><h2>Kode check-in</h2><p>Tunjukkan kepada operator saat datang.</p><QR value={d.checkinCode} label="QR check-in"/><p><code>{d.checkinCode}</code></p></section>}<section><h2>Dokumen</h2>{d.confirmedAt&&<p><a href={'/api/status/'+token+'/document/booking'}>Unduh bukti reservasi (PDF)</a></p>}{d.payments.map(p=><p key={p.id}><a href={'/api/status/'+token+'/document/'+p.id}>Unduh kuitansi {p.kind==='receipt'?'pembayaran':'refund'} · {money(p.amount)}</a></p>)}</section><Changes token={token} data={d}/><p role="status">{error}</p></>;
+function Info({label,children}){return <div><dt>{label}</dt><dd>{children}</dd></div>;}
+function Icon({kind}){return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='success'?<path d="m5 12 4 4L19 6"/>:kind==='warning'?<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>:kind==='danger'?<><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></>:<><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8"/></>}</svg>;}
+export default function Status({token}){
+ const [data,setData]=useState(null),[error,setError]=useState(''),[copyMessage,setCopyMessage]=useState(''),[loading,setLoading]=useState(false);
+ const generation=useRef(0),inflight=useRef(null);
+ const load=useCallback(async()=>{
+  if(inflight.current)return;
+  const controller=new AbortController();inflight.current=controller;const id=++generation.current;setLoading(true);
+  try{
+   const r=await fetch('/api/status/'+token,{cache:'no-store',signal:controller.signal}),j=await r.json();
+   if(id!==generation.current||controller.signal.aborted)return;
+   if(!r.ok){if(r.status===404||r.status===401||r.status===403)setData(null);setError(j.error||'Status tidak dapat dimuat.');return;}
+   setData(j);setError('');
+  }catch{if(!controller.signal.aborted&&id===generation.current)setError('Koneksi terganggu. Status akan diperiksa kembali.');}
+  finally{if(inflight.current===controller){inflight.current=null;if(!controller.signal.aborted)setLoading(false);}}
+ },[token]);
+ useEffect(()=>{load();const timer=setInterval(load,5000);return()=>{clearInterval(timer);generation.current++;inflight.current?.abort();inflight.current=null;};},[load]);
+ async function copy(value,label){try{await navigator.clipboard.writeText(value);setCopyMessage(label+' disalin.');}catch{setCopyMessage('Tidak dapat menyalin. Salin secara manual.');}}
+ if(!data)return error?<section className="booking-private-unavailable"><h1>Status tidak dapat dimuat</h1><p role="alert">{error}</p><button type="button" disabled={loading} onClick={load}>Coba lagi</button></section>:<PageSkeleton variant="detail"/>;
+ const d=data,[label,tone,description]=statusInfo(d.status),schedule=statusSchedule(d.start,d.end,d.timezone),fmt=x=>new Date(x).toLocaleString('id-ID',{timeZone:d.timezone,dateStyle:'medium',timeStyle:'short'});
+ const needsProof=['held','correction'].includes(d.status)&&d.upfront>d.received,showMethod=['held','correction','proof_pending'].includes(d.status),activeDeadline=d.holdUntil&&['held','correction','approval_pending'].includes(d.status);
+ const hasDocs=!!d.confirmedAt||d.payments.length>0;
+ return <div className="booking-private-status">
+ <section className="booking-private-heading"><div><small>Status reservasi privat</small><h1>{d.tenantName}</h1></div><button className="booking-private-secondary" type="button" disabled={loading} onClick={load}>{loading?'Memeriksa…':'Perbarui status'}</button></section>
+ {error&&<p className="booking-private-error" role="alert">{error} Data yang ditampilkan mungkin belum terbaru.</p>}
+ <section className="booking-private-banner" data-tone={tone}><span className="booking-private-symbol"><Icon kind={tone}/></span><div><h2>{label}</h2><p>{description}</p>{activeDeadline&&<p className="booking-private-deadline">Batas waktu: <strong>{fmt(d.holdUntil)}</strong></p>}</div></section>
+ <div className="booking-private-grid">
+ <div className="booking-private-column">
+ <section className="booking-private-card"><h2>Detail reservasi</h2><div className="booking-private-service"><small>Layanan</small><h3>{d.service}</h3></div><div className="booking-private-schedule"><strong>{schedule.date}</strong><span>{schedule.time}</span></div><dl className="booking-private-details"><Info label="Pengunjung">{d.customerName}</Info><Info label="Jumlah peserta">{d.participants} peserta</Info>{d.allocations.length>0&&<Info label="Fasilitas">{d.allocations.map(x=>x.name).join(', ')}</Info>}<Info label="Nomor reservasi"><span className="booking-private-id">{d.id}</span><button type="button" className="booking-private-text-button" onClick={()=>copy(d.id,'Nomor reservasi')}>Salin nomor</button></Info></dl></section>
+ {d.checkinCode&&<section className="booking-private-card booking-private-checkin"><h2>Kode check-in</h2><p>Tunjukkan QR ini kepada petugas saat tiba.</p><div className="booking-private-qr"><QR value={d.checkinCode} label="QR check-in"/></div><details><summary>Gunakan kode manual</summary><code>{d.checkinCode}</code><button type="button" className="booking-private-secondary" onClick={()=>copy(d.checkinCode,'Kode check-in')}>Salin kode</button></details></section>}
+ <section className="booking-private-card"><h2>Dokumen</h2>{hasDocs?<div className="booking-private-documents">{d.confirmedAt&&<a href={'/api/status/'+token+'/document/booking'}>Bukti reservasi <span>PDF · Unduh</span></a>}{d.payments.map(p=><a key={p.id} href={'/api/status/'+token+'/document/'+p.id}>Kuitansi {p.kind==='receipt'?'pembayaran':'pengembalian dana'} · {money(p.amount)} <span>PDF · Unduh</span></a>)}</div>:<p className="booking-private-muted">Belum ada dokumen yang tersedia. Bukti reservasi tersedia setelah konfirmasi.</p>}</section>
+ </div><div className="booking-private-column">
+ <section className="booking-private-card"><h2>Pembayaran</h2><div className="booking-private-total"><small>Total reservasi</small><strong>{money(d.total)}</strong></div><dl className="booking-private-details"><Info label="Pembayaran awal">{money(d.upfront)}</Info><Info label="Dana diterima">{money(d.received)}</Info>{!['cancelled','rejected','expired','no_show'].includes(d.status)&&<Info label="Sisa biaya">{money(remainingPayment(d))}</Info>}<Info label="Pengembalian dana">{money(d.refunded)}</Info></dl>
+ {d.upfront===0&&d.total>0&&<p className="booking-private-note">Tidak ada pembayaran awal. Pembayaran mengikuti ketentuan reservasi.</p>}
+ {showMethod&&d.method?.kind==='bank'&&<div className="booking-private-method"><h3>Transfer bank</h3><dl className="booking-private-details"><Info label="Bank">{d.method.details.bank}</Info><Info label="Nomor rekening">{d.method.details.accountNumber}<button type="button" className="booking-private-text-button" onClick={()=>copy(d.method.details.accountNumber,'Nomor rekening')}>Salin rekening</button></Info><Info label="Atas nama">{d.method.details.accountName}</Info></dl></div>}
+ {showMethod&&d.method?.kind==='qris'&&<div className="booking-private-method"><h3>QRIS pembayaran</h3><div className="booking-private-qr"><Asset src={'/api/status/'+token+'/qris'} label="QRIS tujuan pembayaran" width={300} height={300}/></div></div>}
+ {d.proofs.length>0&&<div className="booking-private-method"><h3>Riwayat bukti pembayaran</h3>{d.proofs.map(p=><div className="booking-private-proof-row" key={p.id}><strong>{money(p.amount)}</strong><span>{proofLabels[p.status]??'Status belum diketahui'}</span>{p.reason&&<small>{p.reason}</small>}</div>)}</div>}
+ {needsProof&&<Proof token={token} amount={d.upfront-d.received} onSaved={load}/>}</section>
+ <Changes token={token} data={d} onSaved={load}/>
+ </div></div>
+ <section className="booking-private-security"><div><strong>Simpan tautan privat Anda</strong><p>Siapa pun yang memiliki tautan ini dapat melihat reservasi. Jangan bagikan kepada orang lain.</p></div><button type="button" className="booking-private-secondary" onClick={()=>copy(window.location.origin+'/status/'+encodeURIComponent(token),'Tautan privat')}>Salin tautan privat</button></section><p className="booking-private-feedback" role="status">{copyMessage}</p>
+ </div>;
 }
