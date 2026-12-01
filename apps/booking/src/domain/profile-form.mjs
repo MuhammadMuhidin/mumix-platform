@@ -12,7 +12,7 @@ export function minuteToTime(minute){
  return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 }
 export function timeToMinute(time){
- if(!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time))return NaN;
+ if(!/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(time))return NaN;
  const [h,m]=time.split(':').map(Number);return h*60+m;
 }
 export function scheduleToForm(schedule){
@@ -22,8 +22,13 @@ export function scheduleFromForm(rows){
  return rows.map(p=>({day:Number(p.day),start:timeToMinute(p.start),end:timeToMinute(p.end)+(p.nextDay?1440:0)}));
 }
 export function profileValidationMessage(issue){
- const [field,index]=issue?.path??[];
- if(field==='schedule')return typeof index==='number'?'Periksa jam operasional jadwal '+(index+1)+'. Durasi harus lebih dari 0 dan maksimal 24 jam.':'Tambahkan minimal satu dan maksimal 28 jadwal operasional.';
+ const [field,index,part]=issue?.path??[];
+ if(field==='schedule'){
+  if(typeof index!=='number')return 'Tambahkan minimal satu dan maksimal 28 jadwal operasional.';
+  const prefix='Periksa jam operasional jadwal '+(index+1)+'. ';
+  if(issue.code==='invalid_type'&&(part==='start'||part==='end'))return prefix+'Jam buka dan tutup harus diisi dengan waktu yang valid.';
+  return prefix+'Durasi harus lebih dari 0 dan maksimal 24 jam. Jika jam tutup pada hari berikutnya, centang opsi tersebut. Untuk 24 jam, samakan jam buka dan tutup lalu centang opsi hari berikutnya.';
+ }
  if(field==='slug')return 'Alamat reservasi harus 3–63 karakter, menggunakan huruf kecil, angka atau tanda hubung.';
  if(field==='name')return 'Nama usaha wajib diisi (maksimal 150 karakter).';
  if(field==='timezone')return 'Pilih zona waktu yang tersedia.';

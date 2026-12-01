@@ -34,7 +34,7 @@ export default function ProfileForm({tenant,busy,onSave}){
   </div>
   <div className="booking-profile-section">
    <h2>Jam operasional</h2>
-   <p>Tambahkan jam buka untuk setiap hari operasional. Hari tanpa jadwal dianggap tutup. Untuk beberapa sesi dalam satu hari, tambahkan jadwal lagi.</p>
+   <p>Tambahkan jam buka untuk setiap hari operasional. Hari tanpa jadwal dianggap tutup. Untuk beberapa sesi dalam satu hari, tambahkan jadwal lagi.</p><p className="mumix-admin-note">Contoh: 09:00–17:00 untuk hari yang sama; 22:00–02:00 dengan opsi hari berikutnya; 00:00–00:00 dengan opsi hari berikutnya untuk buka 24 jam.</p>
    {!rows.length&&<p className="booking-profile-empty">Belum ada jadwal operasional. Tambahkan minimal satu jadwal sebelum menyimpan.</p>}
    {rows.map((row,index)=><fieldset className="booking-profile-period" key={row.id}>
     <legend>Jadwal {index+1}</legend>
