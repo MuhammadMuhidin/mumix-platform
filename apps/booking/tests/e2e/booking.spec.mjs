@@ -234,6 +234,41 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await expect(owner.getByRole('button',{name:'Hari ini',exact:true})).toHaveAttribute('aria-pressed','false');
   await expect(owner.getByRole('button',{name:'Bulan ini',exact:true})).toHaveAttribute('aria-pressed','true');
   expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  const reportFixture={title:'Laporan operasional',from:'1 Des 2026',to:'2 Des 2026',timezone:'Asia/Jakarta',summary:[['Total reservasi',0],['Selesai',0],['Hadir',0],['Tidak hadir',0],['Dibatalkan',0]],columns:['Nomor','Jadwal mulai','Jadwal selesai','Pengunjung','WhatsApp','Layanan','Sumber daya','Peserta','Status','Sumber'],rows:[]};
+  await owner.route('**/api/reports',route=>route.fulfill({json:reportFixture}));
+  await owner.getByRole('button',{name:'Tampilkan laporan'}).click();
+  await expect(owner.getByText('Tidak ada data pada periode ini.')).toBeVisible();
+  await expect(owner.locator('.booking-report-table')).toHaveCount(0);
+  await owner.unroute('**/api/reports');
+  await owner.route('**/api/reports',route=>route.fulfill({json:{...reportFixture,rows:Array.from({length:11},(_,i)=>['Nomor-'+i,'1 Des 2026, 10.00','1 Des 2026, 11.00','Pengunjung contoh','081234567890','Studio','Ruangan',2,'Terkonfirmasi','public'])}}));
+  await owner.getByRole('button',{name:'Tampilkan laporan'}).click();
+  if(width<704){
+   await expect(owner.locator('.booking-report-row')).toHaveCount(10);
+   await expect(owner.locator('.booking-report-row').first()).toBeVisible();
+   await expect(owner.locator('.booking-report-table')).not.toBeVisible();
+  }else{
+   await expect(owner.locator('.booking-report-table')).toBeVisible();
+   await expect(owner.locator('.booking-report-table tbody tr')).toHaveCount(10);
+   await expect(owner.locator('.booking-report-table th').first()).toHaveCSS('white-space','nowrap');
+  }
+  await owner.getByRole('button',{name:'Berikutnya',exact:true}).click();
+  await expect(owner.getByText('11–11 dari 11 baris pratinjau')).toBeVisible();
+  expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await owner.unroute('**/api/reports');
+  await owner.goto('/dashboard?bagian=operasional');
+  await owner.getByRole('button',{name:'Check-in QR',exact:true}).click();
+  const checkin=owner.getByRole('dialog',{name:'Check-in QR'});
+  await expect(checkin).toBeVisible();
+  const camera=checkin.locator('.booking-scanner-frame');
+  await expect(camera).toBeVisible();
+  const frame=await camera.boundingBox();expect(frame.height).toBeLessThanOrEqual(300);
+  await checkin.getByRole('button',{name:'Kode / USB'}).click();
+  await expect(camera).toHaveCount(0);
+  await expect(checkin.getByRole('button',{name:'Validasi kode'})).toBeDisabled();
+  await checkin.getByLabel('Kode QR / scanner USB').fill('a'.repeat(43));
+  await expect(checkin.getByRole('button',{name:'Validasi kode'})).toBeEnabled();
+  await checkin.getByRole('button',{name:'Tutup'}).click();
+  await expect(checkin).toHaveCount(0);
   await owner.goto('/dashboard?bagian=jadwal');
   await expect(owner.getByRole('button',{name:'Minggu sebelumnya'})).toBeVisible();
   await expect(owner.getByRole('button',{name:'Minggu berikutnya'})).toBeVisible();
