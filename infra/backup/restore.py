@@ -1,0 +1,180 @@
+"""Restore primitives for an authenticated standard-product snapshot.
+
+No production cutover. Temporary containers use no network, no published ports,
+no production mounts and verified IDs. Callers must hold the archive pin/lock.
+"""
+import contextlib
+import json
+import os
+import re
+import secrets
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+from adapters import layout, load_object_helper
+from archive import open_verified
+
+IMAGE = re.compile(r"sha256:[0-9a-f]{64}")
+CID = re.compile(r"[0-9a-f]{64}")
+
+
+def budget():
+    cpus = max(0.25, (len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1) * .25)
+    ram = int(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") * .10)
+    # Refuse unsupported low-memory restore instead of silently exceeding policy.
+    if ram < 256 * 1024 * 1024:
+        raise ValueError("Insufficient memory for isolated restore")
+    return str(cpus), str(ram)
+
+
+@contextlib.contextmanager
+def isolated(docker, product, service, image, env, command=()):
+    if not IMAGE.fullmatch(image):
+        raise ValueError("Restore requires exact local image ID")
+    cpu, memory = budget()
+    token = secrets.token_hex(16)
+    label = "io.mumix.restore-job"
+    with tempfile.TemporaryDirectory(prefix="mumix-restore-env-") as tmp:
+        config = Path(tmp) / "env"
+        config.write_text("".join(k + "=" + v + "\n" for k, v in env.items()))
+        config.chmod(0o600)
+        cidfile = Path(tmp) / "cid"
+        try:
+            docker("run", "-d", "--pull=never", "--network", "none", "--restart", "no",
+                   "--cpus", cpu, "--memory", memory, "--memory-swap", memory,
+                   "--label", label + "=" + token,
+                   "--label", "io.mumix.restore-product=" + product,
+                   "--name", "mumix-restore-" + product + "-" + service + "-" + token,
+                   "--cidfile", str(cidfile), "--env-file", str(config), image, *command,
+                   stdout=subprocess.DEVNULL)
+            cid = cidfile.read_text().strip()
+            if not CID.fullmatch(cid):
+                raise ValueError("Invalid restore container ID")
+            yield cid
+        finally:
+            # Docker may have created a container before reporting a failed start.
+            # Search only by the cryptographically random job label; never remove by name.
+            ids = docker("ps", "-aq", "--no-trunc", "--filter", "label=" + label + "=" + token,
+                         text=True, stdout=subprocess.PIPE).stdout.splitlines()
+            for cid in ids:
+                if not CID.fullmatch(cid):
+                    raise ValueError("Invalid cleanup container ID")
+                rows = json.loads(docker("inspect", cid, text=True, stdout=subprocess.PIPE).stdout)
+                if len(rows) != 1 or rows[0]["Config"]["Labels"].get(label) != token:
+                    raise ValueError("Restore cleanup identity mismatch")
+                if rows[0]["Config"]["Labels"].get("com.docker.compose.project"):
+                    raise ValueError("Refuse cleanup of Compose resource")
+                docker("rm", "-f", "-v", cid, stdout=subprocess.DEVNULL)
+
+
+def wait_ready(check, seconds=120):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if check():
+            return
+        time.sleep(2)
+    raise TimeoutError("Isolated restore service not ready")
+
+
+def schema_sql(product):
+    if product == "booking":
+        return "SELECT COALESCE(json_object_agg(name,sha),'{}'::json) FROM public.schema_migrations"
+    if product == "cash":
+        return ("SELECT checksum||'  prisma/migrations/'||migration_name||'/migration.sql' "
+                "FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name")
+    return ("SELECT migration_name||':'||checksum FROM public._prisma_migrations "
+            "WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY 1")
+
+
+def verify_history(product, expected, execute):
+    if product != "booking":
+        failures = execute("SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL")
+        if failures != "0":
+            raise ValueError("Restored failed migration")
+    actual = execute(schema_sql(product))
+    actual = json.loads(actual) if product == "booking" else actual.splitlines()
+    if actual != expected:
+        raise ValueError("Restored migration history differs")
+
+
+def restore_standard(product, archive, key, workspace, docker, invariant_check):
+    """Restore authenticated DB and objects and run product-specific invariant callback.
+
+    This is not a complete production recovery or a migration rehearsal.
+    The callback is mandatory and must validate business data and references.
+    Wedding is intentionally unsupported until durable Redis and object sidecar are ready.
+    """
+    if product not in {"cash", "order", "booking"} or not callable(invariant_check):
+        raise ValueError("No supported restore adapter or invariant checker")
+    with open_verified(archive, key, workspace, product) as (payload, manifest):
+        meta = manifest["metadata"]
+        spec = meta["layout"]
+        env = {}
+        for line in (payload / "configuration.env").read_text().splitlines():
+            if line and not line.startswith("#"):
+                k, sep, v = line.partition("=")
+                if not sep or k in env:
+                    raise ValueError("Invalid restored configuration")
+                env[k] = v
+        if spec != layout(product, env):
+            raise ValueError("Restored configuration does not match manifest")
+        release = json.loads((payload / "release.json").read_text())
+        if release["revision"] != meta["revision"] or release["schema"] != meta["schema"]:
+            raise ValueError("Restored release metadata differs")
+        if set(manifest["files"]) != {"db-0.dump", "globals.sql", "objects.tar", "configuration.env", "release.json"}:
+            raise ValueError("Incomplete restore payload")
+        bootstrap = "restore_" + secrets.token_hex(12)
+        password = secrets.token_hex(32)
+        images = meta["images"]
+        pg_env = {"POSTGRES_USER": bootstrap, "POSTGRES_PASSWORD": password, "POSTGRES_DB": "postgres"}
+        with isolated(docker, product, "pg", images["postgres"], pg_env) as pg:
+            def pg_exec(*args, **kwargs):
+                return docker("exec", "-i", pg, "sh", "-ec",
+                              'export PGPASSWORD="$POSTGRES_PASSWORD"; exec "$@"',
+                              "restore", *args, **kwargs)
+
+            def ready():
+                try:
+                    pg_exec("psql", "-h", "127.0.0.1", "-U", bootstrap, "-d", "postgres", "-c", "SELECT 1",
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    return True
+                except subprocess.CalledProcessError:
+                    return False
+            wait_ready(ready)
+            with (payload / "globals.sql").open("rb") as stream:
+                pg_exec("psql", "-X", "-h", "127.0.0.1", "-U", bootstrap, "-d", "postgres",
+                        "-v", "ON_ERROR_STOP=1", stdin=stream, stdout=subprocess.DEVNULL)
+            with (payload / "db-0.dump").open("rb") as stream:
+                pg_exec("pg_restore", "-h", "127.0.0.1", "-U", bootstrap, "-d", "postgres",
+                        "--create", "--exit-on-error", stdin=stream, stdout=subprocess.DEVNULL)
+            def query(sql):
+                return pg_exec("psql", "-XAt", "-h", "127.0.0.1", "-U", bootstrap, "-d", product,
+                               "-v", "ON_ERROR_STOP=1", "-c", sql, text=True,
+                               stdout=subprocess.PIPE).stdout.strip()
+            verify_history(product, meta["schema"], query)
+            # PostgreSQL is still isolated. MinIO has independent disposable credentials.
+            # Both containers may coexist; reduce concurrent budget in follow-up hardening.
+            storage_env = {"MINIO_ROOT_USER": "restore-" + secrets.token_hex(8),
+                           "MINIO_ROOT_PASSWORD": secrets.token_hex(32)}
+            with isolated(docker, product, "minio", images["minio"], storage_env, ("server", "/data")) as storage:
+                def object_dc(*args, **kwargs):
+                    if args[:3] != ("exec", "-T", "minio"):
+                        raise ValueError("Unexpected restore object command")
+                    return docker("exec", "-i", storage, *args[3:], **kwargs)
+                helper = load_object_helper()
+                def storage_ready():
+                    try:
+                        helper.mc(object_dc, "ready", "snapshot", stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        return True
+                    except subprocess.CalledProcessError:
+                        return False
+                wait_ready(storage_ready)
+                helper.mc(object_dc, "mb", "snapshot/" + spec["bucket"], stdout=subprocess.DEVNULL)
+                actual = helper.restore(object_dc, spec["bucket"], payload / "objects.tar")
+                if actual != meta["objects"]:
+                    raise ValueError("Restored object inventory differs")
+                invariant_check(query, actual, meta)
+        return {"product": product, "revision": meta["revision"], "archive": archive.name,
+                "result": "restore-verified"}
