@@ -9,7 +9,7 @@ from pathlib import Path
 
 from adapters import capture_standard
 from archive import private_dir, private_file, publish, open_verified
-from monitoring import event, record
+from monitoring import event, record, notify
 from jobs import serial_lock
 from restore import restore_standard
 from catalog import register, cleanup, select, record_restore, stamp
@@ -59,10 +59,10 @@ def manual_backup(product, config, active, settings, verify, stop, resume, docke
                 register(product, key, destination, archive)
                 cleanup(product, key, destination, archive.name)
                 print("Backup verified:", archive.name)
-            record(state, event(product, "backup", "ok"))
+            notify(root, event(product, "backup", "ok"))
             return archive
         except (Exception, SystemExit):
-            record(state, event(product, "backup", "failed"))
+            notify(root, event(product, "backup", "failed"))
             raise
 
 def restore_test(product, archive_name=None, docker=docker_runner, daily_only=False):
@@ -81,11 +81,11 @@ def restore_test(product, archive_name=None, docker=docker_runner, daily_only=Fa
             else:
                 result = restore_standard(product, archive, key, destination, docker)
             record_restore(product, key, destination, archive.name, "ok")
-            record(state, event(product, "restore-test", "ok"))
+            notify(root, event(product, "restore-test", "ok"))
             print("Restore verified:", result["archive"])
             return result
         except (Exception, SystemExit):
             if archive is not None:
                 record_restore(product, key, destination, archive.name, "failed")
-            record(state, event(product, "restore-test", "failed"))
+            notify(root, event(product, "restore-test", "failed"))
             raise

@@ -18,7 +18,7 @@ from gate import plan, protect
 from catalog import register, cleanup, stamp
 from invariants import references
 from jobs import serial_lock
-from monitoring import event, record
+from monitoring import event, record, notify
 from operation import root_paths, docker_runner, experimental
 from restore import IMAGE, CID, budget, restore_standard, verify_history
 
@@ -157,12 +157,12 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                 if missing:
                     raise ValueError("Pending migration requires digest-bound risk review")
                 cleanup(product, key, destination, archive.name)
-                record(status, event(product, "backup", "ok"))
+                notify(root, event(product, "backup", "ok"))
                 print("Pre-migration protection verified:", archive.name)
                 return archive
         except (Exception, SystemExit):
             if stopped:
                 resume()
                 verify()
-            record(status, event(product, "backup", "failed"))
+            notify(root, event(product, "backup", "failed"))
             raise

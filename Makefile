@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 export PRODUCT
 
-.PHONY: backup-keys backup-status backup-telegram backup-full restore-test help config status verify build deploy update resources restart rollback admin reset-password logs images
+.PHONY: backup-setup backup-keys backup-status backup-telegram backup backup-full restore-test recovery backup-schedule backup-schedule-status backup-schedule-disable help config status verify build deploy update resources restart rollback admin reset-password logs images
 help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
@@ -22,8 +22,9 @@ help:
 		'  reset-password  Reset password admin existing; cabut sesi lama (terminal interaktif).' \
 		'  logs      Lihat 100 baris log terakhir per service.' \
 		'  images    Lihat daftar tag dan ID image lokal produk.' \
-		'  backup-keys, backup-status, backup-telegram: persiapan eksperimen (belum aktif produksi).' \
-		'  backup-full, restore-test: eksperimen maintenance; baca infra/backup/ACCEPTANCE.md.' \
+		'  backup-setup, backup-keys, backup-status, backup-telegram: persiapan eksperimen.' \
+		'  backup/backup-full, restore-test, recovery: eksperimen; baca infra/backup/ACCEPTANCE.md.' \
+		'  backup-schedule[-status|-disable]: timer hanya setelah read-only acceptance.' \
 		'' \
 		'Instalasi awal (contoh Wedding):' \
 		'  make config PRODUCT=wedding' \
@@ -58,10 +59,20 @@ config status verify build deploy update resources restart rollback admin reset-
 backup-keys:
 	@python3 infra/backup/setup.py initialize-keys
 backup-status:
-	@python3 infra/backup/setup.py status
+	@python3 infra/backup/operator.py status
 backup-telegram:
 	@python3 infra/backup/setup.py configure-telegram
-backup-full:
+backup backup-full:
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" backup-full
 restore-test:
 	@python3 infra/backup/cli.py restore-test
+backup-setup:
+	@python3 infra/backup/operator.py setup
+backup-schedule:
+	@python3 infra/backup/operator.py schedule
+backup-schedule-status:
+	@python3 infra/backup/operator.py schedule-status
+backup-schedule-disable:
+	@python3 infra/backup/operator.py schedule-disable
+recovery:
+	@python3 infra/backup/operator.py recovery

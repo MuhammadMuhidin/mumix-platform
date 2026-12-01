@@ -12,7 +12,7 @@ from pathlib import Path
 from archive import private_dir, private_file, sync_dir
 
 PRODUCTS = {"cash", "wedding", "order", "booking"}
-EVENTS = {"backup", "restore-test", "disk", "recovery", "weekly"}
+EVENTS = {"backup", "restore-test", "disk", "recovery", "weekly", "telegram"}
 STATES = {"ok", "failed", "deferred", "warning", "recovered"}
 TOKEN = re.compile(r"[0-9]{5,20}:[A-Za-z0-9_-]{20,100}")
 CHAT = re.compile(r"-?[0-9]{1,20}")
@@ -76,16 +76,14 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def telegram(config_path, row):
+def telegram_text(config_path, message):
     """No free-text log or secret fields allowed; no redirect/proxy/token output."""
     private_file(config_path)
     config = json.loads(config_path.read_text())
     token, chat = config["token"], config["chat_id"]
     if not TOKEN.fullmatch(token) or not CHAT.fullmatch(chat):
         raise ValueError("Invalid Telegram configuration")
-    row = validate_event(row)
-    body = urllib.parse.urlencode({"chat_id": chat,
-        "text": "MUMIX | " + row["product"] + " | " + row["action"] + " | " + row["state"] + " | " + row["at"]}).encode()
+    body = urllib.parse.urlencode({"chat_id": chat, "text": message}).encode()
     request = urllib.request.Request("https://api.telegram.org/bot" + token + "/sendMessage",
                                      data=body, method="POST")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
@@ -97,3 +95,37 @@ def telegram(config_path, row):
     except (OSError, ValueError, urllib.error.URLError):
         # Request URL includes bot token. Never propagate underlying exception.
         raise RuntimeError("Telegram notification failed") from None
+
+def telegram(config_path,row):
+    row=validate_event(row)
+    telegram_text(config_path,"MUMIX | "+" | ".join(row[k] for k in ("product","action","state","at")))
+
+def notify(root,row):
+    state=private_dir(root/"status")
+    rows=status(state)
+    previous=next((r for r in rows if r["product"]==row["product"] and r["action"]==row["action"]),None)
+    record(state,row)
+    cfg=root/"telegram.json"
+    if not cfg.is_file() or row["action"]=="telegram":
+        return
+    bad={"failed","deferred","warning"}
+    changed=previous is None or previous["state"]!=row["state"]
+    stale=previous is not None and datetime.datetime.fromisoformat(row["at"])-datetime.datetime.fromisoformat(previous["at"])>=datetime.timedelta(hours=24)
+    if (row["state"] in bad and (changed or stale)) or (row["state"]=="ok" and previous and previous["state"] in bad):
+        try:
+            telegram(cfg,row if row["state"]!="ok" else event(row["product"],row["action"],"recovered"))
+        except (Exception,SystemExit):
+            record(state,event("platform","telegram","warning"))
+
+def telegram_summary(root,rows):
+    cfg=root/"telegram.json"
+    if not cfg.is_file():
+        return
+    lines=["MUMIX backup weekly status"]
+    for row in rows:
+        row=validate_event(row)
+        lines.append(" | ".join(row[k] for k in ("product","action","state","at")))
+    try:
+        telegram_text(cfg,"\n".join(lines)[:3500])
+    except (Exception,SystemExit):
+        record(private_dir(root/"status"),event("platform","telegram","warning"))
