@@ -72,7 +72,9 @@ def crypt(key, src, dst, decrypt=False):
     if not SHA.fullmatch(key.read_text().strip()):
         raise ValueError("Invalid backup key")
     # Explicit empty homedir: do not inherit user options or use shared agent cache.
-    with tempfile.TemporaryDirectory(dir=dst.parent, prefix=".gpg-") as home:
+    # Keep the agent socket path short even if the archive directory is deeply nested.
+    # This temporary homedir contains no archive payload and is owned by the operator.
+    with tempfile.TemporaryDirectory(dir="/tmp", prefix="mumix-gpg-") as home:
         args = ["gpg", "--no-options", "--homedir", home, "--batch", "--no-tty",
                 "--pinentry-mode", "loopback", "--no-symkey-cache",
                 "--passphrase-file", str(key), "--output", str(dst)]
@@ -81,8 +83,14 @@ def crypt(key, src, dst, decrypt=False):
         else:
             args += ["--cipher-algo", "AES256", "--compress-algo", "none",
                      "--symmetric", str(src)]
-        subprocess.run(args, check=True, stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, timeout=7200)
+        try:
+            subprocess.run(args, check=True, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=7200)
+        finally:
+            # Kill only this isolated homedir's agent before removing its sockets.
+            subprocess.run(["gpgconf", "--homedir", home, "--kill", "gpg-agent"],
+                           check=True, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=30)
     dst.chmod(0o600)
 
 
