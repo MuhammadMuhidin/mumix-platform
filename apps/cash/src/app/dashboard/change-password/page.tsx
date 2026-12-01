@@ -14,6 +14,6 @@ export default async function ChangePasswordPage(){
   ];
   return <div className="mumix-auth-wrap"><section className="mumix-auth-card"><div className="mumix-auth-heading"><h1>Ganti kata sandi</h1><p>{required?"Buat kata sandi baru untuk melanjutkan.":"Sesi lain akan berakhir setelah disimpan."} Gunakan minimal 15 karakter.</p></div>
     <ActionForm path="/api/auth/customer-password" label="Simpan kata sandi" login fixed={required?{current:""}:undefined} fields={fields}/>
-    {required?<div className="mumix-auth-cancel"><ActionForm path="/api/auth/logout" label="Batal" logout/></div>:<Link className="mumix-auth-cancel" href="/dashboard">Batal</Link>}
+    {required?<ActionForm path="/api/auth/logout" label="Keluar" logout/>:<Link className="mumix-auth-cancel" href="/dashboard">Batal</Link>}
   </section></div>;
 }

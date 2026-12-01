@@ -62,7 +62,9 @@ for (const width of [360,390,1440]) test('Order change-password uses the same fi
  await page.getByLabel('Kata sandi',{exact:true}).fill(secret!);
  await page.getByRole('button',{name:'Masuk',exact:true}).click();
  await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
- await page.goto('/change-password');
+ await page.getByLabel('Buka menu akun').click();
+ await page.getByRole('link',{name:'Ganti kata sandi',exact:true}).click();
+ await expect(page).toHaveURL(/\/change-password$/);
  await expect(page.locator('.mumix-auth-card')).toBeVisible();
  for(const label of ['Kata sandi saat ini','Kata sandi baru','Ulangi kata sandi']){
   expect(await readStyle(label)).toEqual(expected);
@@ -81,8 +83,11 @@ for (const width of [360,390,1440]) test('Order change-password uses the same fi
  }
  await expect(page).toHaveURL(/\/change-password$/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
- await expect(page.locator('.mumix-auth-card').getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
- await page.locator('.mumix-auth-card').getByRole('link',{name:'Batal',exact:true}).click();
+ const passwordCard=page.locator('.mumix-auth-card');
+ await expect(passwordCard.getByRole('button',{name:'Simpan kata sandi',exact:true})).toBeVisible();
+ await expect(passwordCard.getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
+ await expect(passwordCard.getByRole('link',{name:'Batal',exact:true})).toBeVisible();
+ await passwordCard.getByRole('link',{name:'Batal',exact:true}).click();
  await expect(page).toHaveURL(/\/admin$/);
  await page.goto('/login');
  await expect(page).toHaveURL(/\/admin$/);

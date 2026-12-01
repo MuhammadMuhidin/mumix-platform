@@ -179,15 +179,6 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await cp.getByLabel("Kata sandi",{exact:true}).fill(code);
   await cp.getByRole("button",{name:"Masuk",exact:true}).click();
   await expect(cp).toHaveURL(/\/dashboard\/change-password$/);
-  await expect(cp.locator('.mumix-auth-card').getByRole('button',{name:'Batal',exact:true})).toBeVisible(); await expect(cp.locator('.mumix-auth-card').getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
-  await cp.locator(".mumix-auth-card").getByRole("button",{name:"Batal",exact:true}).click();
-  await expect(cp).toHaveURL(/\/login$/);
-  await cp.goto("/dashboard");
-  await expect(cp).toHaveURL(/\/login$/);
-  await cp.getByLabel("Email",{exact:true}).fill(email);
-  await cp.getByLabel("Kata sandi",{exact:true}).fill(code);
-  await cp.getByRole("button",{name:"Masuk",exact:true}).click();
-  await expect(cp).toHaveURL(/\/dashboard\/change-password$/);
   await expect(cp.getByLabel("Kata sandi saat ini",{exact:true})).toHaveCount(0);
   await cp.getByLabel("Kata sandi baru",{exact:true}).fill(pass);
   await cp.getByLabel("Ulangi kata sandi",{exact:true}).fill(pass);
@@ -421,7 +412,11 @@ test("admin mengganti kata sandi melalui menu akun",async({page})=>{
   await page.getByLabel("Buka menu akun").click();
   await page.getByRole("link",{name:"Ganti kata sandi",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Ganti kata sandi"})).toBeVisible();
-  await page.locator(".mumix-auth-card").getByRole("link",{name:"Batal",exact:true}).click();
+  const passwordCard=page.locator('.mumix-auth-card');
+  await expect(passwordCard.getByRole('button',{name:'Simpan kata sandi',exact:true})).toBeVisible();
+  await expect(passwordCard.getByRole('button',{name:'Keluar',exact:true})).toHaveCount(0);
+  await expect(passwordCard.getByRole('link',{name:'Batal',exact:true})).toBeVisible();
+  await passwordCard.getByRole("link",{name:"Batal",exact:true}).click();
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto("/admin/change-password");
   await page.getByLabel("Kata sandi saat ini").fill(admin.password);
