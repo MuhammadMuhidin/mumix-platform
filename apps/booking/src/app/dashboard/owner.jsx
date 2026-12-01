@@ -3,7 +3,7 @@ import PageSkeleton from '../components/page-skeleton';
 import {useEffect,useState} from 'react';
 import Assets from './assets';
 import Sessions from './sessions';
-const profileExample={slug:'',name:'',timezone:'Asia/Jakarta',description:'',address:'',contact:'',maps:'',accent:'#14544b',schedule:[],leadMin:30,leadMax:43200,holdMinutes:15,retryMinutes:15,maxRetries:2,lateMinutes:15};
+import ProfileForm from './profile-form';
 const policyExample={pricing:'session',perParticipant:false,rates:[],depositKind:'percent',depositValue:50,settleBefore:'complete',refundRules:[],reschedule:{enabled:false,cutoffMinutes:0,maxChanges:0,confirmation:'manual'},fields:[],description:''};
 export default function Owner({panel}){
  const [data,setData]=useState(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
@@ -13,9 +13,8 @@ export default function Owner({panel}){
  function submit(e,action,make){e.preventDefault();try{const fields=Object.fromEntries(new FormData(e.currentTarget));send({action,...make(fields)});}catch{setMessage('Format data tidak valid');}}
  if(!data)return message?<p role="alert">{message}</p>:<PageSkeleton variant={panel==='usaha'?'form':'list'} compact/>;
  const t=data.tenant;
- return <><p role="status">{message}</p>
- {panel==='usaha'&&<><form key={JSON.stringify(t.config)+t.slug} onSubmit={e=>submit(e,'profile',f=>({data:{...JSON.parse(f.config),slug:f.slug,name:f.name,timezone:f.timezone}}))}><h2>Profil dan jadwal usaha</h2><label>Slug<input name="slug" defaultValue={t.slug||''} readOnly={!!t.published_at} required/></label><label>Nama<input name="name" defaultValue={t.name} required/></label><label>Zona waktu<select name="timezone" defaultValue={t.timezone}>{['Asia/Jakarta','Asia/Pontianak','Asia/Makassar','Asia/Jayapura'].map(z=><option key={z}>{z}</option>)}</select></label><p>Konfigurasi jadwal menggunakan hari 0=Minggu hingga 6=Sabtu; waktu dalam menit sejak tengah malam. Jam lintas hari memakai end lebih dari 1440.</p><textarea name="config" rows={18} defaultValue={JSON.stringify(Object.keys(t.config).length?t.config:Object.fromEntries(Object.entries(profileExample).filter(([k])=>!['slug','name','timezone'].includes(k))),null,2)} required/><button disabled={busy}>Simpan profil</button></form>
- </>}
+ return <>{message&&<p role={message==='Tersimpan'?'status':'alert'} className={message==='Tersimpan'?'booking-profile-success':'booking-profile-error'}>{message}</p>}
+ {panel==='usaha'&&<ProfileForm key={JSON.stringify([t.config,t.slug,t.name,t.timezone])} tenant={t} busy={busy} onSave={send}/>}
 {panel==='sumber-daya'&&<><section><h2>Sumber daya</h2>{data.resources.map(r=><p key={r.id}>{r.name} · {r.kind} · {r.capacity} · ID: <code>{r.id}</code> <button disabled={busy} onClick={()=>send({action:'master_state',data:{kind:'resource',id:r.id,operation:r.active?'deactivate':'activate'}})}>{r.active?'Nonaktifkan':'Aktifkan'}</button></p>)}</section>
  <form onSubmit={e=>submit(e,'resource',f=>({data:{name:f.name,kind:f.kind,capacity:Number(f.capacity)}}))}><h3>Tambah sumber daya</h3><label>Nama<input name="name" required/></label><label>Jenis<select name="kind"><option value="exclusive">Eksklusif</option><option value="shared">Bersama</option></select></label><label>Kapasitas<input name="capacity" type="number" min="1" defaultValue="1" required/></label><button disabled={busy}>Simpan</button></form>
  </>}
