@@ -55,6 +55,38 @@ async function accountFor(tenant,role='owner'){
  await q('INSERT INTO accounts(tenant_id,username,password_hash,role) VALUES($1,$2,$3,$4)',[tenant,username,await hashPassword(password),role]);
  const loginResult=await login(username,password);return {username,raw:loginResult.raw,actor:await session(loginResult.raw,[role])};
 }
+test('profile changes cannot invalidate an active scheduled session',async()=>{
+ const f=await fixture('shared'),owner=await accountFor(f.t);
+ const {catalogCommand}=await import('../../src/server/catalog.mjs');
+ const {deactivateSession}=await import('../../src/server/engine.mjs');
+ const {localParts}=await import('../../src/domain/availability.mjs');
+ const local=localParts(Date.parse(f.range.start),'Asia/Jakarta');
+ const next={...config,slug:f.slug,name:'Fixture',timezone:'Asia/Jakarta',description:'',address:'',contact:'',maps:'',accent:'#7856b8',schedule:[{day:(local.day+3)%7,start:540,end:600}]};
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'profile',data:next}),e=>e.status===409&&/berbenturan dengan sesi/.test(e.message));
+ await deactivateSession(owner.actor,f.range.sessionId);
+ await catalogCommand(owner.actor,{action:'profile',data:next});
+ assert.deepEqual((await q('SELECT config FROM tenants WHERE id=$1',[f.t])).rows[0].config.schedule,next.schedule);
+});
+test('public catalog exposes only business closure intervals and blocks booking',async()=>{
+ const f=await fixture(),g=await fixture(),owner=await accountFor(f.t);
+ const {catalogCommand}=await import('../../src/server/catalog.mjs');
+ const {publicCatalog}=await import('../../src/server/public.mjs');
+ const {isClosedDate}=await import('../../src/domain/public-booking-slots.mjs');
+ const {allDayRange}=await import('../../src/domain/operating-calendar.mjs');
+ const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(Date.now()+2*86400000);
+ const closure=allDayRange(date,'Asia/Jakarta');
+ await catalogCommand(owner.actor,{action:'block',data:{resourceId:null,...closure,reason:'Private reason'}});
+ await q("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$2,$3,'Foreign private')",[g.t,closure.start,closure.end]);
+ const r=(await q('SELECT id FROM resources WHERE tenant_id=$1 LIMIT 1',[f.t])).rows[0];
+ await catalogCommand(owner.actor,{action:'block',data:{resourceId:r.id,start:f.range.start,end:f.range.end,reason:'Facility private'}});
+ const data=await publicCatalog(f.slug);
+ assert.equal(data.tenant.closures.length,1);
+ assert.deepEqual(Object.keys(data.tenant.closures[0]).sort(),['ends_at','starts_at']);
+ assert.ok(isClosedDate(date,data.tenant));
+ await assert.rejects(()=>availability(f.slug,{...f.range,start:new Date(Date.parse(closure.start)+3600000).toISOString(),end:new Date(Date.parse(closure.start)+7200000).toISOString()}),e=>e.status===409);
+ await catalogCommand(owner.actor,{action:'publication',state:'paused'});
+ assert.equal((await publicCatalog(f.slug)).accepting,false);
+});
 test('owner initial credentials are restricted, expire and cannot be reused',async()=>{
  const f=await fixture();
  const {login,session,hashPassword,changePassword}=await import('../../src/server/auth.mjs');
