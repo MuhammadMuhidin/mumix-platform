@@ -72,7 +72,7 @@ export function VisibilityForm({
       <h2>Visibilitas publik</h2>
       <p>
         Siapa saja yang memiliki tautan dapat melihat data terpilih. Untuk
-        riwayat transaksi, pilih setiap entri dari halaman Cashflow. Aktifkan pengiriman bukti hanya jika anggota boleh mencari tagihan menggunakan kode anggota. Portal lama yang belum menyetujui pencarian tagihan perlu mengaktifkan pengaturan ini. Aktifkan detail anggota hanya setelah memperoleh persetujuan publikasi nama, status dan kuitansi.
+        riwayat transaksi, pilih setiap entri dari halaman Arus Kas. Aktifkan pengiriman bukti hanya jika anggota boleh mencari tagihan menggunakan kode anggota. Portal lama yang belum menyetujui pencarian tagihan perlu mengaktifkan pengaturan ini. Aktifkan detail anggota hanya setelah memperoleh persetujuan publikasi nama, status dan kuitansi.
       </p>
       <form method="post" action="/api/customer/portal" onSubmit={submit} aria-busy={busy} autoComplete="off">
         <fieldset disabled={busy || stale}>
