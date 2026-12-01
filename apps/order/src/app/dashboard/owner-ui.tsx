@@ -5,9 +5,9 @@ import IssuedCredential from "@/app/components/issued-credential";
 import {quickOperationalAction,manageCashierWithResult} from "./manage/actions";
 import {calculateTotals} from "@/modules/order/pricing";
 import {percentageToBps} from "@/modules/tenant/fee-percentage";
-export function OwnerModal({title,label,children,primary=false}:{title:string;label:string;children:ReactNode;primary?:boolean}){
- const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId();
- return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>dialog.current?.showModal()}>{label}</button><dialog ref={dialog} className="owner-dialog" aria-labelledby={id} onClose={()=>trigger.current?.focus()} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close();}}><div className="owner-dialog-inner"><div className="summary"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={()=>dialog.current?.close()}>Tutup</button></div>{children}</div></dialog></>;
+export function OwnerModal({title,label,children,primary=false,resetOnClose=false}:{title:string;label:string;children:ReactNode;primary?:boolean;resetOnClose?:boolean}){
+ const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId(),[open,setOpen]=useState(false);
+ return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{label}</button><dialog ref={dialog} className="owner-dialog" aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close();}}><div className="owner-dialog-inner"><div className="summary"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={()=>dialog.current?.close()}>Tutup</button></div>{(!resetOnClose||open)&&children}</div></dialog></>;
 }
 export function OperationalToggle({kind,id,entity,value,label}:{kind:"pause"|"availability";id?:string;entity?:"menu"|"option";value:boolean;label:string}){
  const router=useRouter(),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[failed,setFailed]=useState(false),[refreshing,startTransition]=useTransition();

@@ -693,9 +693,12 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(admin.locator('.mumix-dashboard-reveal')).toBeVisible();
     await admin.getByRole('link', { name: 'Data Pelanggan', exact: true }).click();
     await admin.getByLabel('Email pelanggan').fill(email);
-    await admin.getByLabel('Kata sandi awal').fill(password);
     await admin.getByRole('button', { name: 'Buat Pelanggan' }).click();
     await expect(admin.getByText('Pelanggan dibuat.', { exact: true })).toBeVisible();
+    const issued=admin.getByRole('region',{name:'Kata sandi sementara'});
+    await issued.getByRole('button',{name:'Tampilkan',exact:true}).click();
+    const temporary=await issued.getByText(/^[0-9a-f]{64}$/).innerText();
+    await issued.getByRole('button',{name:'Tutup',exact:true}).click();
 
     await admin.getByRole('link', { name: 'Penetapan Tema', exact: true }).click();
     const pending = admin.getByRole('region', { name: 'Menunggu publikasi' });
@@ -709,7 +712,12 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
 
     await guest.goto('/admin');
     await expect(guest).toHaveURL(/\/admin\/login$/);
-    await login(customer, '/dashboard/login', email, password);
+    await login(customer, '/dashboard/login', email, temporary);
+    await expect(customer).toHaveURL(/\/dashboard\/change-password$/);
+    await expect(customer.getByLabel('Kata sandi saat ini',{exact:true})).toHaveCount(0);
+    await customer.getByLabel('Kata sandi baru',{exact:true}).fill(password);
+    await customer.getByLabel('Ulangi kata sandi',{exact:true}).fill(password);
+    await customer.getByRole('button',{name:'Simpan kata sandi',exact:true}).click();
     await expect(customer.locator('.mumix-dashboard-reveal')).toBeVisible();
     const accountViewport = customer.viewportSize();
     await customer.emulateMedia({ reducedMotion: 'reduce' });

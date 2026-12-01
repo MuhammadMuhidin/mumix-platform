@@ -13,11 +13,11 @@ const money=n=>'Rp'+Number(n).toLocaleString('id-ID');
 const tzOffset={'Asia/Jakarta':'+07:00','Asia/Pontianak':'+07:00','Asia/Makassar':'+08:00','Asia/Jayapura':'+09:00'};
 export default function Owner({panel}){
  const [data,setData]=useState(null),[message,setMessage]=useState(''),[issued,setIssued]=useState(''),[busy,setBusy]=useState(false),[modal,setModal]=useState(null),[tab,setTab]=useState('blocks'),[kind,setKind]=useState('exclusive');
- async function refresh(){const r=await fetch('/api/catalog',{cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error);if(j.credential)setIssued(j.credential);setData(j);}
+ async function refresh(){const r=await fetch('/api/catalog',{cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error);setData(j);}
  useEffect(()=>{refresh().catch(e=>setMessage(e.message));},[]);
  async function send(command){
   if(busy)return;
-  if(busy||issued)return;setBusy(true);setMessage('');try{const r=await fetch('/api/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});const j=await r.json();if(!r.ok)throw Error(j.error);await refresh();setModal(null);setMessage('Tersimpan');}catch(e){setMessage(e.message);}finally{setBusy(false);}
+  if(busy||issued)return;setBusy(true);setMessage('');try{const r=await fetch('/api/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});const j=await r.json();if(!r.ok)throw Error(j.error);if(j.credential)setIssued(j.credential);setModal(null);await refresh();setMessage('Tersimpan');}catch(e){setMessage(e.message);}finally{setBusy(false);}
  }
  function submit(e,action,make){e.preventDefault();try{const fields=Object.fromEntries(new FormData(e.currentTarget));send({action,...make(fields)});}catch{setMessage('Format data tidak valid');}}
  function open(type,item=null){setMessage('');setModal({type,item});if(type==='resource')setKind(item?.kind||'exclusive');}

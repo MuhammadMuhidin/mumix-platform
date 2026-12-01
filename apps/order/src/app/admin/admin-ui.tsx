@@ -7,9 +7,9 @@ import {useRouter} from "next/navigation";
 import {activateWithResult,manageCustomerWithResult} from "./actions";
 export type Choice={id:string;name:string;price:string;duration:number};
 const rupiah=(n:string)=>"Rp"+BigInt(n).toLocaleString("id-ID");
-export function AdminModal({title,label,children,primary=false}:{title:string;label:string;children:ReactNode;primary?:boolean}){
- const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId();
- return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>dialog.current?.showModal()}>{label}</button><dialog ref={dialog} className="order-admin-dialog" aria-labelledby={id} onClose={()=>trigger.current?.focus()} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close();}}><div className="order-admin-dialog-inner"><div className="order-admin-dialog-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={()=>dialog.current?.close()}>Tutup</button></div><div className="order-admin-dialog-body">{children}</div></div></dialog></>;
+export function AdminModal({title,label,children,primary=false,resetOnClose=false}:{title:string;label:string;children:ReactNode;primary?:boolean;resetOnClose?:boolean}){
+ const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId(),[open,setOpen]=useState(false);
+ return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{label}</button><dialog ref={dialog} className="order-admin-dialog" aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close();}}><div className="order-admin-dialog-inner"><div className="order-admin-dialog-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={()=>dialog.current?.close()}>Tutup</button></div><div className="order-admin-dialog-body">{(!resetOnClose||open)&&children}</div></div></dialog></>;
 }
 export function Toast({message,error=false}:{message:string;error?:boolean}){
  const [visible,setVisible]=useState(true);
