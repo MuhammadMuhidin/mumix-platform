@@ -102,11 +102,11 @@ def verify_history(product, expected, execute):
         raise ValueError("Restored migration history differs")
 
 
-def restore_standard(product, archive, key, workspace, docker, invariant_check=None):
+def restore_standard(product, archive, key, workspace, docker, invariant_check=None, rehearsal=None):
     """Restore authenticated DB and objects and run product-specific invariant callback.
 
-    This is not a complete production recovery or a migration rehearsal.
-    The callback is mandatory and must validate business data and references.
+    This restores only into disposable containers. The optional rehearsal uses
+    the already verified isolated PostgreSQL after MinIO has been checked.
     Wedding is intentionally unsupported until durable Redis and object sidecar are ready.
     """
     if product not in {"cash", "order", "booking"}:
@@ -186,5 +186,7 @@ def restore_standard(product, archive, key, workspace, docker, invariant_check=N
                 references(product, query, actual)
                 if invariant_check is not None:
                     invariant_check(query, actual, meta)
+            if rehearsal is not None:
+                rehearsal(pg, query, env, meta, actual)
         return {"product": product, "revision": meta["revision"], "archive": archive.name,
                 "result": "restore-verified"}
