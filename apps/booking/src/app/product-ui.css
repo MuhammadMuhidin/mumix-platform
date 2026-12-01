@@ -223,3 +223,46 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 .booking-subscription-pagination{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap}
 .booking-subscription-pagination button{min-height:44px}
 .booking-subscription-history .booking-subscription-details dd{overflow-wrap:anywhere}
+
+
+/* Keep product fallback colors lower priority than semantic action variants. */
+.mumix-shared-dashboard .booking-work-panel a.button{display:inline-flex;align-items:center;justify-content:center;text-align:center;color:#fff}
+.mumix-shared-dashboard :is(.booking-work-secondary,.booking-profile-secondary,.booking-plan-cancel){background:#fff;color:var(--dashboard-accent);border:1px solid #d7cbe9}
+.mumix-shared-dashboard .booking-work-panel a.button.booking-work-secondary{background:#fff;color:var(--dashboard-accent)}
+.mumix-shared-dashboard :is(.booking-work-secondary,.booking-profile-secondary,.booking-plan-cancel):hover:not(:disabled){background:#f0eaf9;color:#55378f}
+.mumix-shared-dashboard .booking-work-panel a.button.booking-work-secondary:hover{background:#f0eaf9;color:#55378f}
+.mumix-shared-dashboard .booking-work-tabs button[aria-pressed="false"]:hover:not(:disabled){background:#f0eaf9;color:#55378f}
+.mumix-shared-dashboard .booking-work-tabs button[aria-pressed="true"]:hover:not(:disabled){background:#6543a5;color:white}
+.mumix-shared-dashboard .booking-work-panel :is(button,.button):disabled{cursor:not-allowed}
+.booking-payment-actions,.booking-report-exports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.booking-payment-actions>*{min-width:0;width:100%}
+.booking-report-heading,.booking-report-result-heading{display:grid;gap:6px}
+.booking-report-heading p,.booking-report-result-heading p,.booking-calendar-zone{color:var(--dashboard-muted);font-size:.88rem}
+.booking-report-panel>.booking-work-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.booking-report-panel>.booking-work-tabs button,.booking-schedule-panel>.booking-work-tabs button{width:100%;min-width:0;min-height:44px;padding:8px 10px;font-size:.88rem;font-weight:650;text-align:center}
+.mumix-shared-dashboard .booking-report-form{display:grid;gap:14px;min-width:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.booking-report-filters{min-width:0;padding:0;margin:0;border:0}
+.booking-report-filters .filters{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.booking-report-filters label{min-width:0;margin:0;gap:6px;font-size:.88rem;font-weight:600}
+.mumix-shared-dashboard .booking-report-filters :is(input,select),.mumix-shared-dashboard .booking-calendar-controls input{width:100%;min-width:0;max-width:100%;background:#fff;color:var(--dashboard-ink);min-height:44px;font-size:16px}
+.booking-report-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+.booking-report-actions button{width:100%;min-width:0;font-size:.88rem;font-weight:650}
+.booking-report-panel .table{max-width:100%;min-width:0}
+.booking-report-result-heading{border-top:1px solid var(--dashboard-line);padding-top:14px}
+.booking-schedule-panel{display:grid;gap:12px;min-width:0}
+.booking-schedule-panel>.booking-work-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mumix-shared-dashboard .booking-schedule-panel>.booking-work-panel{margin:0}
+.booking-calendar-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:12px}
+.booking-calendar-controls label{margin:0;min-width:0;font-size:.88rem;font-weight:600}
+.booking-calendar-navigation{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;text-align:center}
+.booking-calendar-navigation button{padding:0;width:44px;height:44px;font-size:1.4rem;line-height:1}
+.booking-calendar-navigation strong{font-size:.88rem;overflow-wrap:normal}
+.booking-schedule-calendar .calendar article{min-height:0}
+.booking-schedule-calendar .calendar article[data-selected="true"]{border-color:var(--dashboard-accent);background:#f7f4fb}
+.booking-calendar-empty{font-size:.85rem;color:var(--dashboard-muted);padding:6px 0}
+@media(max-width:44rem){
+ .booking-report-panel>.booking-work-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .booking-report-filters .filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .booking-report-actions,.booking-calendar-controls{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:360px){.booking-report-filters .filters{grid-template-columns:minmax(0,1fr)}}

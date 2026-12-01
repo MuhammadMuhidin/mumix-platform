@@ -203,6 +203,30 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await owner.reload();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Selesai');
  await owner.goto('/dashboard?bagian=layanan');await owner.getByRole('button',{name:'Tambah',exact:false}).click();
  const wizard=owner.getByRole('dialog',{name:'Tambah layanan'});await expect(wizard).toBeVisible();await wizard.getByLabel('Nama layanan').fill('Studio reguler');await wizard.getByRole('button',{name:'3. Sumber daya'}).click();await wizard.getByLabel('Studio',{exact:true}).check();await wizard.getByRole('button',{name:'7. Ringkasan'}).click();await wizard.getByRole('button',{name:'Simpan layanan'}).click();await expect(wizard).not.toBeVisible();await expect(owner.getByRole('heading',{name:'Studio reguler'})).toBeVisible();
+ for(const width of [320,390,1440]){
+  await owner.setViewportSize({width,height:844});
+  await owner.goto('/dashboard?bagian=pembayaran');
+  const qr=owner.getByRole('link',{name:'Atur QRIS'});
+  await expect(qr).toHaveCSS('color','rgb(120, 86, 184)');
+  await expect(qr).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await owner.goto('/dashboard?bagian=usaha');
+  const addSchedule=owner.getByRole('button',{name:'+ Tambah jadwal',exact:true});
+  await expect(addSchedule).toHaveCSS('color','rgb(120, 86, 184)');
+  await expect(addSchedule).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await owner.goto('/dashboard?bagian=laporan');
+  const filters=owner.locator('.booking-report-filters');
+  await expect(filters).toBeVisible();
+  await expect(filters).toHaveCSS('border-top-width','0px');
+  await expect(owner.getByRole('button',{name:'Hari ini',exact:true})).toHaveAttribute('aria-pressed','true');
+  await owner.getByRole('button',{name:'Bulan ini',exact:true}).click();
+  await expect(owner.getByRole('button',{name:'Hari ini',exact:true})).toHaveAttribute('aria-pressed','false');
+  await expect(owner.getByRole('button',{name:'Bulan ini',exact:true})).toHaveAttribute('aria-pressed','true');
+  expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await owner.goto('/dashboard?bagian=jadwal');
+  await expect(owner.getByRole('button',{name:'Minggu sebelumnya'})).toBeVisible();
+  await expect(owner.getByRole('button',{name:'Minggu berikutnya'})).toBeVisible();
+  expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ }
  await owner.goto('/dashboard?bagian=jadwal');await expect(owner.getByRole('heading',{name:'Kalender blok jadwal'})).toBeVisible();await owner.getByRole('button',{name:'Sesi terjadwal',exact:true}).click();await expect(owner.getByRole('heading',{name:'Kalender sesi'})).toBeVisible();
  await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();await owner.goto('/dashboard');
  await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);

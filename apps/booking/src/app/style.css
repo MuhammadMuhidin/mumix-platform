@@ -3,6 +3,6 @@
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}.calendar{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px}.calendar article{border:1px solid #c5d8d1;border-radius:8px;padding:8px;min-height:100px}.calendar button{display:block;width:100%;margin:4px 0;font-size:13px;text-align:left}.filters input,.filters select{min-width:0;width:100%}
 
 /* Purple for product actions; status styles keep their independent semantic colors. */
-body[data-mumix-product="booking"] :is(button,.button):where(:not(.mumix-subscription-card *, .mumix-dashboard-menu-trigger, .mumix-dashboard-drawer-heading button, .mumix-dashboard-account-actions button)){background:var(--mumix-product-accent)}
-body[data-mumix-product="booking"] :is(button,.button):where(:not(.mumix-subscription-card *, .mumix-dashboard-menu-trigger, .mumix-dashboard-drawer-heading button, .mumix-dashboard-account-actions button)):hover:not(:disabled){background:var(--mumix-product-dark)}
-body[data-mumix-product="booking"] a{color:var(--mumix-product-accent)}
+ :where(body[data-mumix-product="booking"]) :is(button,.button):where(:not(.mumix-subscription-card *, .mumix-dashboard-menu-trigger, .mumix-dashboard-drawer-heading button, .mumix-dashboard-account-actions button)){background:var(--mumix-product-accent)}
+ :where(body[data-mumix-product="booking"]) :is(button,.button):where(:not(.mumix-subscription-card *, .mumix-dashboard-menu-trigger, .mumix-dashboard-drawer-heading button, .mumix-dashboard-account-actions button)):where(:hover:not(:disabled)){background:var(--mumix-product-dark)}
+:where(body[data-mumix-product="booking"]) a{color:var(--mumix-product-accent)}
