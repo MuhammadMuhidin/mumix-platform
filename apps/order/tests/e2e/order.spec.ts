@@ -51,6 +51,36 @@ async function inspectPage(page:Page,label:string){
  if(original)await page.setViewportSize(original);
 }
 function section(page:Page,title:string){return page.locator("section").filter({has:page.getByRole("heading",{name:title,exact:true})});}
+test("account menu does not shift the dashboard header when opened or closed",async({page})=>{
+ const admin=process.env.E2E_ADMIN_USERNAME,secret=process.env.E2E_ADMIN_PASSWORD;
+ if(!admin||!secret)throw Error("Run tests/e2e/run.sh on a disposable stack.");
+ await login(page,admin,secret);
+ await expect(page).toHaveURL(/\/admin/);
+ const trigger=page.getByLabel("Buka menu akun");
+ const popover=page.locator(".mumix-dashboard-account-popover");
+ const geometry=()=>page.locator(".mumix-dashboard-bar").evaluate(el=>{
+  const parts=[el,el.querySelector(".mumix-dashboard-brand"),el.querySelector(".mumix-dashboard-account>summary"),document.querySelector(".mumix-dashboard-grid")];
+  return parts.flatMap(part=>{
+   if(!part)throw Error("Missing dashboard layout element");
+   const {x,y,width,height}=part.getBoundingClientRect();
+   return [x,y,width,height];
+  });
+ });
+ for(const size of viewports){
+  await page.setViewportSize(size);
+  await expect(trigger).toBeVisible();
+  const before=await geometry();
+  const shift=async()=>Math.max(...(await geometry()).map((value,i)=>Math.abs(value-before[i])));
+  await trigger.click();
+  await expect(popover).toBeVisible();
+  await expect(popover.getByRole("button",{name:"Keluar"})).toBeVisible();
+  await expect.poll(shift).toBeLessThanOrEqual(1);
+  await page.keyboard.press("Escape");
+  await expect(popover).not.toBeVisible();
+  await expect.poll(shift).toBeLessThanOrEqual(1);
+  await noHorizontalOverflow(page);
+ }
+});
 test("admin content fills shared dashboard at mobile and desktop widths",async({page})=>{
  test.setTimeout(90000);
  const admin=process.env.E2E_ADMIN_USERNAME,secret=process.env.E2E_ADMIN_PASSWORD;
