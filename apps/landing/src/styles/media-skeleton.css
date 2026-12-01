@@ -1,0 +1,17 @@
+/* Static storefront: keep content available, indicate only pending artwork. */
+img[data-mumix-media][data-mumix-media-state="loading"] {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--portal-accent, #64748b) 10%, #e7edf2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  img[data-mumix-media][data-mumix-media-state="loading"] {
+    background-image: linear-gradient(90deg, transparent, #ffffffa6, transparent);
+    background-size: 200% 100%;
+    background-repeat: no-repeat;
+    animation: mumix-media-shimmer 1.4s ease-in-out infinite;
+  }
+}
+@keyframes mumix-media-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media print {
+  img[data-mumix-media][data-mumix-media-state="loading"] { animation: none; background: none; }
+}

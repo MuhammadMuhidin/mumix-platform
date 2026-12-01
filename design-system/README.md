@@ -18,3 +18,6 @@ Canonical `page-skeleton.jsx` and `skeleton.css` are synced to Cash, Order and B
 
 ### Onboarding pelanggan
 Canonical `onboarding.jsx` and `onboarding.css` are synchronized to Cash, Order and Booking. Onboarding is computed from authenticated tenant data, shown only to active customers/owners and automatically hidden when all required steps are complete. Optional steps do not gate progress or any existing business action. No checklist persistence, shared tenant database or new runtime dependency.
+
+### Static landing loading
+The Astro landing serves complete HTML; do not obscure its copy, navigation or inline SVG previews with a page-wide loader. The canonical `media-skeleton.css` is synchronized to landing. External image previews with `data-mumix-media` receive a shimmer only while the browser reports a pending image; load or error clears it. Cached images and no-JavaScript clients render normally. No timer or artificial delay, no CSP relaxation.

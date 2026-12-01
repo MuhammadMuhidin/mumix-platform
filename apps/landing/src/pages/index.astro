@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import '../styles/brand.css';
+import '../styles/media-skeleton.css';
 import ProductPreview from '../components/ProductPreview.astro';
 const wedding = { type: 'Undangan digital', href: 'https://wedding.mumix.biz.id/', description: 'Buat undangan pernikahan digital yang elegan. Pilih desain, lengkapi detail, dan bagikan kepada orang terkasih.', features: ['Desain pilihan', 'RSVP & ucapan', 'Galeri & video'], icon: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z' };
 const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', description: 'Catat kas masuk, kas keluar, saldo, dan laporan keuangan dengan lebih teratur.', features: ['Kas masuk & keluar', 'Saldo', 'Laporan'], icon: 'M3 6h18v13H3z M3 9h18 M15 13h6 M16 15h.01' };
@@ -30,7 +31,7 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
       <div class="hero-orbit"></div>
       <div class="hero-tile hero-tile-wedding">
         <span>Undangan digital</span>
-        <img src="/assets/wedding-illustration.svg" alt="" width="480" height="520" />
+        <img data-mumix-media src="/assets/wedding-illustration.svg" alt="" width="480" height="520" />
         <strong>Wedding</strong>
       </div>
       <div class="hero-tile hero-tile-cash">
@@ -53,7 +54,7 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
       <div class="featured-art">
         <img class="feature-floral" src="/assets/blossom.svg" alt="" width="320" height="300" />
         <div class="wedding-preview">
-          <img class="phone" src="/assets/wedding-illustration.svg" alt="" width="480" height="520" loading="lazy" />
+          <img class="phone" data-mumix-media src="/assets/wedding-illustration.svg" alt="" width="480" height="520" loading="lazy" />
           <svg class="preview-svg" viewBox="0 0 164 162" role="img" aria-label="Pilih tema, isi data mempelai dan acara, bagikan undangan lewat WhatsApp, lalu terima konfirmasi Hadir dari tamu.">
             <path class="preview-connector" d="M18 20v117" />
             <g class="preview-step">
@@ -184,5 +185,6 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
 </main>
 <footer class="mumix-ecosystem-footer"><p>© {new Date().getUTCFullYear()} MUMIX</p></footer>
 <script is:inline type="module" src="/assets/landing-navigation.js?v=2"></script>
+<script is:inline type="module" src="/assets/landing-media.js?v=1"></script>
 </body>
 </html>
