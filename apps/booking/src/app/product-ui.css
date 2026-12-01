@@ -332,3 +332,26 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
  .booking-report-row dd{margin:0;text-align:right;font-size:.88rem;overflow-wrap:anywhere;min-width:0}
  .booking-report-pagination button{flex:1 1 90px;padding-inline:6px}
 }
+
+/* Guided service configuration and inline staff errors. */
+.booking-service-editor{gap:16px}
+.booking-service-heading{display:grid;gap:4px}
+.booking-service-heading :is(h3,p),.booking-service-preview p,.booking-staff-form p{margin:0}
+.booking-service-heading small,.booking-service-hint,.booking-staff-form small{color:var(--dashboard-muted);font-size:.82rem;line-height:1.45;font-weight:400}
+.booking-service-editor label{gap:5px;font-size:.9rem;font-weight:650}
+.booking-service-editor .booking-work-check>span{display:grid;gap:3px}
+.booking-service-editor .booking-work-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.booking-service-editor .booking-work-tabs button{font-size:.8rem;padding:6px;min-width:0;overflow-wrap:normal}
+.booking-service-preview,.booking-service-details{display:grid;gap:10px;padding:12px;border:1px solid var(--dashboard-line);border-radius:12px;background:#f8f7fb;min-width:0}
+.booking-service-details summary{cursor:pointer;font-weight:650}
+.booking-service-details[open] summary{margin-bottom:12px}
+.booking-service-chips{display:flex;flex-wrap:wrap;gap:6px}
+.booking-service-chips span{padding:5px 9px;background:white;border:1px solid #d7cbe9;border-radius:8px;color:var(--dashboard-accent);font-size:.82rem}
+.booking-service-error{padding:10px 12px;margin:0;border:1px solid #f0c9c9;background:#fff0f0;color:#982424;border-radius:9px;font-size:.88rem;overflow-wrap:anywhere}
+.booking-service-error button{margin-top:8px}
+.booking-service-editor .booking-work-summary dd{overflow-wrap:anywhere}
+.booking-staff-form{display:grid;gap:10px}
+.booking-staff-form label{margin:0}
+.booking-staff-form input[aria-invalid="true"]{border-color:#982424}
+.booking-staff-form button{width:100%}
+@media(max-width:44rem){.booking-service-editor .booking-work-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
