@@ -1,15 +1,33 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {Notice} from './work-ui';
 import {calendarWeek,overlapsDay} from '../../domain/workspace-dates.mjs';
-export default function ScheduleCalendar({data,kind}){
- const zone=data.tenant.timezone, [anchor,setAnchor]=useState(()=>new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+import {calendarDay} from '../../domain/operating-calendar.mjs';
+export default function ScheduleCalendar({data}){
+ const zone=data.tenant.timezone,[anchor,setAnchor]=useState(()=>new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
  const days=calendarWeek(anchor),[result,setResult]=useState(null),[error,setError]=useState('');
- const refreshKey=JSON.stringify(kind==='sessions'?data.sessions:data.blocks);
- useEffect(()=>{const controller=new AbortController();const load=async()=>{try{const r=await fetch('/api/catalog?calendar='+encodeURIComponent(anchor)+'&kind='+kind,{cache:'no-store',signal:controller.signal}),j=await r.json();if(!r.ok)throw Error(j.error);if(!controller.signal.aborted){setResult({anchor,kind,refreshKey,...j});setError('');}}catch(e){if(!controller.signal.aborted)setError(e.message);}};load();return()=>controller.abort();},[anchor,kind,refreshKey]);
- const current=result?.anchor===anchor&&result.kind===kind&&result.refreshKey===refreshKey,entries=current?result.entries:[];
- const title=item=>kind==='sessions'?(data.services.find(s=>s.id===item.service_id)?.name||'Sesi'):(item.reason||'Blok jadwal');
+ const refreshKey=JSON.stringify([data.sessions,data.blocks,data.tenant.config.schedule,zone]);
+ useEffect(()=>{
+  const controller=new AbortController();
+  async function load(){
+   try{
+    const [blocks,sessions]=await Promise.all(['blocks','sessions'].map(async kind=>{const r=await fetch('/api/catalog?calendar='+encodeURIComponent(anchor)+'&kind='+kind,{cache:'no-store',signal:controller.signal});const j=await r.json();if(!r.ok)throw Error(j.error);return j;}));
+    if(!controller.signal.aborted){setResult({anchor,refreshKey,blocks:blocks.entries,sessions:sessions.entries,truncated:blocks.truncated||sessions.truncated});setError('');}
+   }catch(e){if(!controller.signal.aborted)setError(e.message);}
+  }load();return()=>controller.abort();
+ },[anchor,refreshKey]);
+ const current=result?.anchor===anchor&&result.refreshKey===refreshKey;
  const move=n=>{const d=new Date(anchor+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n*7);setError('');setAnchor(d.toISOString().slice(0,10));};
+ const dateLabel=d=>new Date(d+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',weekday:'long',day:'numeric',month:'short'});
  const fmt=x=>new Date(x).toLocaleString('id-ID',{timeZone:zone,dateStyle:'short',timeStyle:'short'});
- return <section className="booking-work-panel booking-schedule-calendar"><h2>Kalender {kind==='sessions'?'sesi':'blok jadwal'}</h2><div className="booking-calendar-controls"><label>Pilih tanggal<input type="date" value={anchor} onChange={e=>{if(e.target.value){setError('');setAnchor(e.target.value);}}}/></label><div className="booking-calendar-navigation"><button type="button" className="booking-work-secondary" aria-label="Minggu sebelumnya" onClick={()=>move(-1)}><span aria-hidden="true">‹</span></button><strong>{new Date(days[0]+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'short'})} – {new Date(days[days.length-1]+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'})}</strong><button type="button" className="booking-work-secondary" aria-label="Minggu berikutnya" onClick={()=>move(1)}><span aria-hidden="true">›</span></button></div></div><p className="booking-calendar-zone">Zona waktu: {zone}</p><Notice message={error}/>{current&&result.truncated&&<p>Lebih dari 1.000 jadwal. Hanya 1.000 jadwal pertama ditampilkan.</p>}{!current&&!error&&<p role="status">Memuat kalender…</p>}{current&&<div className="calendar">{days.map(day=>{const items=entries.filter(x=>overlapsDay(x.starts_at,x.ends_at,day,zone));return <article key={day} data-selected={day===anchor}><strong>{new Date(day+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',weekday:'long',day:'numeric',month:'short'})}</strong>{!items.length?<p className="booking-calendar-empty">Tidak ada jadwal</p>:items.map(x=><div className="booking-work-card" key={x.id}><strong>{title(x)}</strong><small>{fmt(x.starts_at)} – {fmt(x.ends_at)}</small>{kind==='sessions'&&<small>{x.capacity} peserta · {x.active?'Aktif':'Nonaktif'}</small>}</div>)}</article>;})}</div>}</section>;
+ const hour=x=>new Date(x).toLocaleTimeString('id-ID',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace('.',':');
+ return <section className="booking-work-panel booking-schedule-calendar"><h2>Kalender operasional</h2><p className="booking-calendar-zone">Jam usaha, blokir, dan sesi dalam satu kalender. <a href="/dashboard?bagian=usaha">Atur jam operasional</a>.</p>
+ <div className="booking-calendar-controls"><label>Pilih tanggal<input type="date" value={anchor} onChange={e=>{if(e.target.value){setError('');setAnchor(e.target.value);}}}/></label><div className="booking-calendar-navigation"><button type="button" className="booking-work-secondary" aria-label="Minggu sebelumnya" onClick={()=>move(-1)}>‹</button><strong>{days[0].split('-').reverse().join('/')} – {days[6].split('-').reverse().join('/')}</strong><button type="button" className="booking-work-secondary" aria-label="Minggu berikutnya" onClick={()=>move(1)}>›</button></div></div><p className="booking-calendar-zone">Zona waktu: {zone}</p>
+ {error&&<p className="booking-service-error" role="alert">{error}</p>}{!current&&!error&&<p role="status">Memuat kalender…</p>}{current&&<>{result.truncated&&<p role="status">Kalender hanya menampilkan 1.000 entri pertama per jenis; status hari mungkin belum lengkap.</p>}<div className="calendar booking-integrated-calendar">{days.map(day=>{
+ const blocks=result.blocks.filter(x=>overlapsDay(x.starts_at,x.ends_at,day,zone)),sessions=result.sessions.filter(x=>overlapsDay(x.starts_at,x.ends_at,day,zone));
+ const {windows,status}=calendarDay(day,data.tenant,blocks);
+ return <article key={day} data-selected={day===anchor}><div className="booking-calendar-day-head"><strong>{dateLabel(day)}</strong><span className="booking-calendar-status" data-status={status}>{status}</span></div><small>{windows.length?windows.map(([a,b])=>hour(a)+'–'+(hour(b)==='00:00'?'24:00':hour(b))).join(' · '):'Tidak beroperasi'}</small>
+ {blocks.map(x=><div className="booking-calendar-event" data-kind="block" key={'b'+x.id}><strong>{x.reason||'Blok jadwal'}</strong><small>{x.resource_id?(data.resources.find(r=>r.id===x.resource_id)?.name||'Fasilitas tertentu'):'Seluruh usaha'}</small><small>{fmt(x.starts_at)} – {fmt(x.ends_at)}</small></div>)}
+ {sessions.map(x=><div className="booking-calendar-event" data-kind="session" key={'s'+x.id}><strong>{data.services.find(s=>s.id===x.service_id)?.name||'Sesi'}</strong><small>{fmt(x.starts_at)} – {fmt(x.ends_at)}</small><small>{x.capacity} peserta · {x.active?'Aktif':'Nonaktif'}</small></div>)}
+ {!blocks.length&&!sessions.length&&<p className="booking-calendar-empty">Tidak ada blokir atau sesi.</p>}</article>;
+ })}</div></>}</section>;
 }

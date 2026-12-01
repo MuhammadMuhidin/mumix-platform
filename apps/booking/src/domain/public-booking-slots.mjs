@@ -15,7 +15,7 @@ export function localStart(date,time,timezone){
  if(!offsets[timezone]||!Number.isFinite(timeMinutes(time)))return NaN;
  return Date.parse(date+'T'+time+':00'+offsets[timezone]);
 }
-function intervals(date,schedule){
+export function intervals(date,schedule){
  const weekday=new Date(date+'T00:00:00Z').getUTCDay(),ranges=[];
  for(let shift=-2;shift<=3;shift++)for(const p of schedule??[]){
   if(p.day===(weekday+shift+7)%7)ranges.push([p.start+shift*day,p.end+shift*day]);
@@ -29,7 +29,7 @@ export function fitsOperatingHours(date,time,duration,tenant,service,now){
  if(!Number.isFinite(start)||!Number.isFinite(m)||!Number.isInteger(duration)||duration<service.min||duration>service.max||(duration-service.min)%service.step)return false;
  if(start<now+Math.max(0,tenant.leadMin??0)*minute||start>now+(tenant.leadMax??525600)*minute)return false;
  const from=m-(service.bufferBefore??0),to=m+duration+(service.bufferAfter??0);
- return intervals(date,tenant.schedule).some(([a,b])=>a<=from&&to<=b);
+ return intervals(date,tenant.schedule).some(([a,b])=>a<=from&&to<=b)&&!overlapsClosure(start-(service.bufferBefore??0)*minute,start+(duration+(service.bufferAfter??0))*minute,tenant.closures);
 }
 export function suggestedTimes(date,duration,tenant,service,now){
  const values=new Set();
@@ -62,6 +62,7 @@ export function dateError(date,tenant,now){
  if(date<first)return 'Tanggal ini sudah lewat atau terlalu dekat dengan waktu sekarang.';
  if(date>last)return 'Tanggal ini melewati batas pemesanan yang diizinkan.';
  if(!isOperatingDate(date,tenant))return 'Usaha tutup pada tanggal ini. Pilih tanggal operasional lain.';
+ if(isClosedDate(date,tenant))return 'Reservasi ditutup pada tanggal ini. Pilih tanggal lain.';
  return '';
 }
 export function timeError(date,time,duration,tenant,s,now){
@@ -73,6 +74,7 @@ export function timeError(date,time,duration,tenant,s,now){
  const ranges=intervals(date,tenant.schedule);
  if(!ranges.some(([a,b])=>a<=m&&m<b))return 'Jam mulai di luar jam operasional. Pilih jam yang tercantum.';
  if(!ranges.some(([a,b])=>a<=m&&m+duration<=b))return 'Durasi ini melewati jam tutup atau jeda operasional. Pilih jam lebih awal atau durasi lebih pendek.';
+ if(overlapsClosure(start-(s.bufferBefore??0)*minute,start+(duration+(s.bufferAfter??0))*minute,tenant.closures))return 'Jadwal ini diblokir sementara oleh usaha. Pilih jam lain.';
  if(!fitsOperatingHours(date,time,duration,tenant,s,now))return 'Jadwal tidak cukup untuk waktu persiapan atau jeda layanan. Pilih jam lain.';
  return '';
 }
@@ -100,4 +102,26 @@ export function bookingError(message){
  'INVALID_ANSWER':'Periksa kembali format jawaban.',
  'Harga atau ketentuan berubah. Periksa ulang.':'Harga atau ketentuan berubah. Periksa kembali jadwal dan harga sebelum melanjutkan.'
  })[message]||message||'Permintaan gagal. Coba kembali.';
+}
+
+export function overlapsClosure(start,end,closures=[]){
+ return closures.some(x=>Date.parse(x.starts_at)<end&&Date.parse(x.ends_at)>start);
+}
+export function operatingWindows(date,tenant){
+ const base=localStart(date,'00:00',tenant.timezone);
+ return intervals(date,tenant.schedule).filter(([a,b])=>a<day&&b>0).map(([a,b])=>[base+Math.max(0,a)*minute,base+Math.min(day,b)*minute]);
+}
+export function fullyCovered(start,end,closures=[]){
+ if(end<=start)return false;
+ let cursor=start;
+ for(const [a,b] of closures.map(x=>[Date.parse(x.starts_at),Date.parse(x.ends_at)]).filter(([a,b])=>Number.isFinite(a)&&Number.isFinite(b)&&b>a).sort((x,y)=>x[0]-y[0])){
+  if(a>cursor)break;
+  if(b>cursor)cursor=b;
+  if(cursor>=end)return true;
+ }
+ return false;
+}
+export function isClosedDate(date,tenant){
+ const windows=operatingWindows(date,tenant);
+ return windows.length>0&&windows.every(([a,b])=>fullyCovered(a,b,tenant.closures));
 }

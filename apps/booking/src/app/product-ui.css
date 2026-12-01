@@ -355,3 +355,16 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 .booking-staff-form input[aria-invalid="true"]{border-color:#982424}
 .booking-staff-form button{width:100%}
 @media(max-width:44rem){.booking-service-editor .booking-work-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.booking-integrated-calendar{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))!important}
+.booking-calendar-day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.booking-calendar-status{font-size:.78rem;font-weight:650;color:#17623b}
+.booking-calendar-status[data-status="Tutup"]{color:var(--dashboard-muted)}
+.booking-calendar-status[data-status^="Diblokir"]{color:#9f1239}
+.booking-calendar-event{display:grid;gap:4px;padding:9px;border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.booking-calendar-event[data-kind="block"]{background:#fff0f0;color:#982424}
+.booking-calendar-event[data-kind="session"]{background:#f0eaf9;color:#55378f}
+.booking-calendar-event small,.booking-guided-schedule small{font-size:.82rem;line-height:1.45;font-weight:400}
+.booking-guided-schedule small{color:var(--dashboard-muted)}
+.booking-guided-schedule p{margin:0}
+.booking-guided-schedule button{width:100%}
