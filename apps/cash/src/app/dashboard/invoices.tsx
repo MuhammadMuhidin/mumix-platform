@@ -30,7 +30,7 @@ export function InvoiceWorkspace({rows,writable,today,totals,months,query,hasNex
       <Link className="button cash-invoice-create" href="/dashboard/contributions">+ Buat tagihan</Link>
       <PayInvoices rows={rows} today={today} mode="bulk"/>
     </div>}
-    <FinanceFilter key={[query.q,query.filter,query.period,query.sort,query.limit].join(":")} view="invoices" q={query.q} filter={query.filter} sort={query.sort} period={query.period} limit={query.limit} options={statuses.filter(s=>s.value)} showPeriod/>
+    <FinanceFilter key={[query.filter,query.period,query.sort,query.limit].join(":")} view="invoices" q={query.q} filter={query.filter} sort={query.sort} period={query.period} limit={query.limit} options={statuses.filter(s=>s.value)} showPeriod/>
     <nav className="cash-invoice-status-tabs" aria-label="Status hasil">{statuses.map(s=><Link key={s.value} href={href(s.value)} aria-current={query.filter===s.value?"page":undefined}>{s.label} <span>{count(s.value)}</span></Link>)}</nav>
     <div className="cash-invoice-list-heading"><h2>Daftar tagihan</h2><small>{count(query.filter)} tagihan</small></div>
     {!rows.length?<div className="cash-customer-empty"><span aria-hidden="true">▤</span><strong>Belum ada tagihan</strong><p>Ubah filter atau buat tagihan dari jenis iuran.</p></div>:<div className="cash-invoice-list">

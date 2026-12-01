@@ -4,6 +4,8 @@ import { SelfServiceProof } from "./self-service";
 import { submitJson } from "@/app/submit";
 import { formatMoney } from "@/modules/finance/input";
 import type { MemberInvoice } from "@/modules/transparency/members";
+const monthFormat=new Intl.DateTimeFormat("id-ID",{month:"long",year:"numeric",timeZone:"UTC"});
+function displayPeriod(period:string){const date=new Date(period.slice(0,7)+"-01T00:00:00Z");return Number.isNaN(date.getTime())?period:monthFormat.format(date);}
 const labels: Record<string,string>={PAID:"Lunas",PENDING:"Menunggu verifikasi",OVERDUE:"Menunggak",UNPAID:"Belum lunas"};
 export function MemberDirectory({slug, selfService=false}: {slug:string;selfService?:boolean}) {
   const [month,setMonth]=useState(""),[q,setQ]=useState(""),[overdue,setOverdue]=useState(false);
@@ -34,7 +36,7 @@ export function MemberDirectory({slug, selfService=false}: {slug:string;selfServ
       {!rows.length&&<p>Tidak ada tagihan pada pencarian ini.</p>}
       <ul className="cash-public-list">{rows.map(row=><li key={row.id} className="cash-public-card">
         <div className="cash-invoice-person"><span className="cash-invoice-avatar" aria-hidden="true">{row.member_name.trim().slice(0,2).toUpperCase()||"?"}</span><div><strong>{row.member_name}</strong><small>{row.member_code} · {row.contribution}</small></div></div><strong className="cash-invoice-amount">{formatMoney(row.amount)}</strong>
-        <small>Periode: {new Intl.DateTimeFormat("id-ID",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(row.period+"-01T00:00:00Z"))}</small><span className="cash-customer-status" data-status={row.status}>{labels[row.status]}</span>
+        <small>Periode: {displayPeriod(row.period)}</small><span className="cash-customer-status" data-status={row.status}>{labels[row.status]}</span>
         {row.status==="PAID"&&<a className="button secondary cash-public-card-action" href={"/api/public/"+slug+"/receipt?invoice="+row.id}>Unduh kuitansi PDF</a>}
         {selfService&&["UNPAID","OVERDUE"].includes(row.status)&&<button type="button" className="cash-public-card-action" onClick={()=>setSelected(row)}>Kirim bukti</button>}</li>)}</ul>
       {(page>1||hasNext)&&<nav className="cash-public-pagination" aria-label="Halaman tagihan"><button type="button" className="secondary" disabled={busy||page<=1} onClick={()=>void load(page-1)}>Sebelumnya</button><span>Halaman {page}</span><button type="button" className="secondary" disabled={busy||!hasNext} onClick={()=>void load(page+1)}>Berikutnya</button></nav>}

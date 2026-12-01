@@ -120,3 +120,9 @@
 .cash-public-pagination button{font-size:.8rem}
 @media(min-width:48rem){.cash-public-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:36rem){.cash-public-members .cash-public-search{grid-template-columns:1fr}.cash-public-card .cash-invoice-amount{text-align:right}}
+
+.cash-invoice-loading{display:grid;gap:12px}.cash-invoice-loading-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.cash-invoice-loading .cash-invoice-kpis>div{gap:8px}
+.cash-customer .cash-invoice-card,.cash-public-card{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+.cash-invoice-menu .cash-customer-action{white-space:normal}
+.cash-invoice-filter>label{position:relative}.cash-invoice-filter>label:before{content:"";position:absolute;top:50%;left:13px;width:13px;height:13px;border:1.7px solid #667585;border-radius:50%;transform:translateY(-65%);pointer-events:none}.cash-invoice-filter>label:after{content:"";position:absolute;top:calc(50% + 4px);left:24px;width:7px;height:2px;background:#667585;transform:rotate(45deg);pointer-events:none}.cash-invoice-filter>label>input{padding-left:37px}
+@media(min-width:60rem){.cash-invoice-loading-tabs{max-width:28rem}.cash-customer .cash-invoice-card{grid-template-columns:minmax(0,1.4fr) minmax(0,.75fr) minmax(0,.8fr) minmax(0,.85fr) minmax(0,1.2fr)}}

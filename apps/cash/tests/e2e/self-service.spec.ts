@@ -30,7 +30,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await expect(visitor.getByLabel("Kode unggah")).toHaveCount(0);
       await visitor.goto("/member/" + slug + "/anggota");
       await visitor.getByRole("button", { name: "Tampilkan", exact: true }).click();
-      await expect(visitor.getByText("Anggota Mandiri · MANDIRI-UJI")).toBeVisible();
+      await expect(visitor.locator(".cash-public-card").getByText("Anggota Mandiri", {exact:true})).toBeVisible();
+      await expect(visitor.locator(".cash-public-card")).toContainText("MANDIRI-UJI");
+      expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await visitor.screenshot({path:test.info().outputPath("anggota-publik-"+viewport.width+".png")});
       await visitor.getByRole("button", { name: "Kirim bukti", exact: true }).click();
       await expect(visitor.getByLabel("Kode anggota", { exact: true })).toHaveValue("MANDIRI-UJI");
       await visitor.getByRole("button", { name: "Cari tagihan", exact: true }).click();
