@@ -189,7 +189,7 @@ def main():
     os.chdir(ROOT)
     require(len(sys.argv)==2,"Satu target diperlukan.")
     action=sys.argv[1]
-    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","reset-password","logs","images"},"Target tidak dikenal.")
+    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","reset-password","logs","images","backup-full"},"Target tidak dikenal.")
     require(not any(k.startswith("COMPOSE_") for k in os.environ), "Hapus override COMPOSE_*.")
     revision=output(["git","rev-parse","HEAD"])
     require(os.environ.get("VERIFY_PUBLIC","0") in ("0","1"),"VERIFY_PUBLIC harus 0 atau 1.")
@@ -238,6 +238,14 @@ def main():
         prior=read_record(record)
         pending_path=STATE/"pending.json"
         pending=read_record(pending_path)
+        if action=="backup-full":
+            require(prior and not pending,"Backup memerlukan rilis Booking sehat tanpa rollout pending.")
+            sys.path.insert(0, str(ROOT.parents[1] / "infra/backup"))
+            from operation import manual_backup
+            manual_backup("booking", cfg, prior, settings, lambda: verify_release(prior),
+                          lambda: compose("stop","-t","45","frontend",rev=prior["revision"]),
+                          lambda: start(prior))
+            return
         if action=="resources":
             require(prior and not pending,"Resources memerlukan rilis Booking aktif tanpa rollout pending.")
             verify_release(prior)

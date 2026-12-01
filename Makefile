@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 export PRODUCT
 
-.PHONY: help config status verify build deploy update resources restart rollback admin reset-password logs images
+.PHONY: backup-keys backup-status backup-telegram backup-full restore-test help config status verify build deploy update resources restart rollback admin reset-password logs images
 help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
@@ -51,3 +51,15 @@ help:
 
 config status verify build deploy update resources restart rollback admin reset-password logs images:
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
+
+# Experimental maintenance-only commands; no automatic production activation.
+backup-keys:
+	@python3 infra/backup/setup.py initialize-keys
+backup-status:
+	@python3 infra/backup/setup.py status
+backup-telegram:
+	@python3 infra/backup/setup.py configure-telegram
+backup-full:
+	@bash infra/deploy/product.sh "$${PRODUCT:-}" backup-full
+restore-test:
+	@python3 infra/backup/cli.py restore-test

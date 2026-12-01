@@ -211,6 +211,16 @@ def main(action):
         if PENDING.exists() and (PENDING.is_symlink() or not PENDING.is_file() or PENDING.stat().st_mode & 0o077):
             fail("Pending release state tidak aman.")
         pending = json.loads(PENDING.read_text()) if PENDING.exists() else None
+        if action == "backup-full":
+            if not active or pending:
+                fail("Backup requires a healthy active release without pending rollout.")
+            sys.path.insert(0, str(ROOT.parents[1] / "infra/backup"))
+            from operation import manual_backup
+            manual_backup("order", ENV, active, values,
+                          lambda: verify(active["revision"], active),
+                          lambda: compose(active["revision"], "stop", "-t", "45", "frontend"),
+                          lambda: compose(active["revision"], "up", "-d", "--no-deps", "--no-build", "--wait", "frontend"))
+            return
         if action == "resources":
             if not active or pending:
                 fail("Resources memerlukan rilis Order aktif tanpa rollout pending.")

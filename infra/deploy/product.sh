@@ -10,7 +10,7 @@ case "$product" in
   booking) project=booking ;;
   *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, PRODUCT=order, atau PRODUCT=booking.' >&2; exit 2 ;;
 esac
-case "$action" in config|status|verify|build|deploy|update|resources|restart|rollback|admin|reset-password|logs|images) ;; *) exit 2 ;; esac
+case "$action" in config|status|verify|build|deploy|update|resources|restart|rollback|admin|reset-password|logs|images|backup-full) ;; *) exit 2 ;; esac
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 
@@ -32,6 +32,10 @@ if [[ $action == update && -n ${DEPLOYED_REVISION:-} ]]; then
   fi
 fi
 
+if [[ $action == backup-full && $product != cash && $product != order && $product != booking ]]; then
+  echo 'Full backup adapter not yet accepted for this product.' >&2
+  exit 2
+fi
 cd "$root/apps/$product"
 if [[ $product == order || $product == booking ]]; then exec python3 infra/ops.py "$action"; fi
 if [[ $product != cash ]]; then

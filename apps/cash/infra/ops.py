@@ -698,6 +698,15 @@ if __name__ == "__main__":
             rollback()
         elif action == "restart":
             restart()
+        elif action == "backup-full":
+            require(project == "cash" and record.get("current"), "Full backup memerlukan rilis produksi Cash.")
+            sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "infra/backup"))
+            from operation import manual_backup
+            # Legacy backup/offsite commands and migration protection are untouched.
+            manual_backup("cash", config_path, record["current"], settings, verify,
+                          lambda: dc("stop", "-t", "45", "frontend"),
+                          lambda: (dc("up", "-d", "--no-deps", "--no-build", "--wait", "frontend"), verify()),
+                          docker=lambda *args, **kwargs: run(["docker", *args], timeout=7200, **kwargs))
         elif action == "backup":
             backup()
         elif action == "restore":
