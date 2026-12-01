@@ -21,16 +21,15 @@ export function AdminModal({label,title,children,secondary=false}:{
 }
 
 type Choice={id:string;name:string;days:number;price:string};
-export function SubscriptionAction({customerId,email,entitlement,endsAt,choices}:{
-  customerId:string;email:string;entitlement:string;endsAt:string|null;choices:Choice[];
+export function SubscriptionAction({customerId,email,entitlement,endsAt,asOf,choices}:{
+  customerId:string;email:string;entitlement:string;endsAt:string|null;asOf:string;choices:Choice[];
 }) {
   const [choice,setChoice]=useState(choices[0]?.id??"");
   const selected=choices.find(p=>p.id===choice)??choices[0];
   const activation=["PENDING","REVOKED"].includes(entitlement);
   const label=activation?"Aktifkan":"Perpanjang";
   if(!selected||(!activation&&!endsAt))return null;
-  // This component mounts only after the user opens the modal.
-  const base=Math.max(Date.now(),activation?0:Date.parse(endsAt!));
+  const base=Math.max(Date.parse(asOf),activation?0:Date.parse(endsAt!));
   const estimate=new Date(base+selected.days*86400000);
   const date=new Intl.DateTimeFormat("id-ID",{dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(estimate);
   const confirmation=[email,selected.name+" · "+formatMoney(selected.price)+" · "+selected.days+" hari","Estimasi berakhir: "+date+" WIB","Terapkan masa aktif sesuai paket terpilih?"].join("\n");
