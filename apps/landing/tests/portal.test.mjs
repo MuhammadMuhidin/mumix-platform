@@ -91,8 +91,8 @@ test('scroll navigation is loaded externally and all anchors resolve', () => {
 
 
 test('static landing progressively enhances pending image previews without hiding content', () => {
-  assert.equal((html.match(/<img\\b[^>]*data-mumix-media(?=[\\s=>])/g) ?? []).length, 2);
-  assert.match(html, /<script\\b[^>]*src="\\/assets\\/landing-media\\.js\\?v=1"/);
+  assert.equal((html.match(/<img\b[^>]*data-mumix-media(?=[\s=>])/g) ?? []).length, 2);
+  assert.match(html, /<script\b[^>]*src="\/assets\/landing-media\.js\?v=1"/);
   assert.doesNotMatch(html, /data-mumix-media-state="loading"/);
   assert.ok(readFileSync(new URL('../dist/assets/landing-media.js', import.meta.url)).length > 0);
 });
