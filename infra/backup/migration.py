@@ -130,6 +130,12 @@ def prepare_migration(product, app, config, active, settings, revision, operator
     with serial_lock(root / "serial.lock"):
         restore_docker = select_restore_docker(docker) if p.needs_rehearsal else None
         verify()
+        if p.needs_rehearsal:
+            # Stage exact target images before any writer is stopped. The later
+            # authenticated manifest must still match these engine identities.
+            required=required_images(product,{"images":target_engines},(operator_image,))
+            with prepared_images(docker,restore_docker,required,workspace):
+                pass
         pre_snapshot(product,workspace,destination,docker)
         stopped = False
         try:
@@ -162,6 +168,7 @@ def prepare_migration(product, app, config, active, settings, revision, operator
                         isolated_migrate(restore_docker, product, pg, operator_image, env)
                         verify_history(product, native_schema(product, desired), query)
                         references(product, query, objects)
+                    pre_restore(archive,workspace,restore_docker)
                     with open_verified(archive,key,workspace,product) as (_, manifest):
                         images=required_images(product,manifest["metadata"],(operator_image,))
                     with prepared_images(docker,restore_docker,images,workspace):

@@ -24,6 +24,7 @@ def check_space(requirements, host_path, usage=shutil.disk_usage, device=None):
         if key not in groups:
             groups[key]=[path,0]
         groups[key][1]+=required
+    groups.setdefault(device(host),[host,0])
     for key,(path,required) in groups.items():
         disk=usage(path)
         reserve=max(10*GIB,(disk.total+9)//10) if key==device(host) else max(128*MIB,(disk.total+19)//20)

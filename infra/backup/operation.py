@@ -86,6 +86,7 @@ def restore_test(product, archive_name=None, docker=docker_runner, daily_only=Fa
         archive = None
         try:
             archive = select(product, key, destination, archive_name, daily_only=daily_only)
+            pre_restore(archive,workspace,restore_docker)
             with open_verified(archive,key,workspace,product) as (_, manifest):
                 images=required_images(product,manifest["metadata"])
             with prepared_images(docker,restore_docker,images,workspace) as isolated_docker:

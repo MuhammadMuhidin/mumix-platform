@@ -27,3 +27,9 @@ class CapacityTest(unittest.TestCase):
             req,_=check.call_args.args
             self.assertEqual(req[0][1],5*(5*GIB//4+64*MIB))
             self.assertEqual(req[1][1],2*(5*GIB//4+64*MIB))
+    def test_host_reserve_even_on_separate_filesystems(self):
+        device=lambda p:1 if p==Path("/") else 2
+        def usage(p):
+            return SimpleNamespace(total=116*GIB,free=5*GIB) if p==Path("/") else SimpleNamespace(total=16*GIB,free=14*GIB)
+        with self.assertRaises(OSError):
+            check_space((("/workspace",GIB),("/archive",GIB)),"/",usage,device)

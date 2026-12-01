@@ -107,6 +107,10 @@ def prepare():
         _,_,rechecked=active_release(source)
         if rechecked!=release:
             raise ValueError("Wedding active release changed before snapshot")
+        if rehearsal_required:
+            required=required_images("wedding",release,images.values())
+            with prepared_images(docker,restore_docker,required,work):
+                pass
         pre_snapshot("wedding",work,dest,docker)
         stopped=False
         try:
