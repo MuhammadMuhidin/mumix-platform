@@ -1,3 +1,4 @@
+import "./onboarding.css";
 import "./skeleton.css";
 import './style.css';
 import './brand.css';

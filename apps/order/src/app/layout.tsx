@@ -1,3 +1,4 @@
+import "./onboarding.css";
 import "./skeleton.css";
 import type {Metadata} from "next";
 import SiteHeader from "./components/site-header";
