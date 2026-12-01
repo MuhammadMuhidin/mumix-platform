@@ -187,3 +187,28 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 .booking-reset-confirmation p{margin:0}
 .booking-reset-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .booking-reset-actions button{min-width:0;white-space:normal}
+
+
+/* Booking subscription administration: one summary, a centered confirmation, and no overflowing fields. */
+.mumix-shared-dashboard .booking-subscription-form{display:grid;gap:16px;max-width:680px;width:100%;margin:0 auto;padding:clamp(16px,3vw,24px);border:1px solid var(--dashboard-line);border-radius:16px;background:white;box-shadow:none;min-width:0}
+.booking-subscription-heading{display:grid;gap:6px}
+.booking-subscription-heading h2,.booking-subscription-heading p,.booking-subscription-confirmation p{margin:0}
+.booking-subscription-heading p,.booking-subscription-note,.booking-subscription-form label small{color:var(--dashboard-muted)}
+.booking-subscription-form label{display:grid;gap:6px;margin:0;min-width:0;font-weight:650;font-size:.9rem}
+.booking-subscription-form label small{font-weight:400;line-height:1.45}
+.mumix-shared-dashboard .booking-subscription-form :is(input,select){width:100%;min-width:0;min-height:44px;font-size:16px;background:white;color:var(--dashboard-ink)}
+.booking-subscription-summary{display:grid;gap:12px;padding:14px;border:1px solid #e2d9f1;border-radius:12px;background:#f7f4fb;min-width:0}
+.booking-subscription-summary dl,.booking-subscription-details{display:grid;gap:10px;margin:0}
+.booking-subscription-summary dl>div,.booking-subscription-details>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:baseline;gap:8px}
+.booking-subscription-summary dt,.booking-subscription-details dt{color:var(--dashboard-muted);font-size:.86rem}
+.booking-subscription-summary dd,.booking-subscription-details dd{margin:0;text-align:right;font-size:.9rem;font-weight:650;overflow-wrap:anywhere;min-width:0}
+.booking-subscription-total{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid #e2d9f1;padding-top:12px;font-weight:650}
+.booking-subscription-total strong{font-size:clamp(1.2rem,4vw,1.55rem);color:var(--dashboard-accent);overflow-wrap:anywhere}
+.booking-subscription-note{margin:0;font-size:.85rem}
+.mumix-shared-dashboard .booking-subscription-submit{width:100%;min-height:44px;background:var(--dashboard-accent);border-radius:9px;color:white;font-weight:650}
+.mumix-shared-dashboard .booking-work-modal:has(.booking-subscription-confirmation){position:fixed;inset:0;margin:auto;width:min(480px,calc(100% - 24px));max-height:calc(100dvh - 32px)}
+.booking-subscription-confirmation{display:grid;gap:14px;min-width:0;overflow-wrap:anywhere}
+.booking-subscription-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.booking-subscription-actions button{min-width:0;min-height:44px;white-space:normal}
+.booking-subscription-error{color:#9e1b1b}
+@media(max-width:360px){.booking-subscription-summary,.booking-subscription-details{font-size:.85rem}.booking-subscription-summary{padding:10px}.booking-subscription-summary dl>div,.booking-subscription-details>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}

@@ -4,24 +4,43 @@ import IssuedCredential from '../components/issued-credential';
 import {Modal,Empty,Notice,Status,Stats} from './work-ui';
 import {useEffect,useRef,useState} from 'react';
 import {savingsTenths} from '../../domain/plan-pricing.mjs';
+import {subscriptionPreview,formatSubscriptionDate} from '../../domain/subscription-preview.mjs';
 const rupiah=value=>'Rp'+BigInt(value).toLocaleString('id-ID');
 const empty={packages:[],tenants:[]};
+function SubscriptionSummary({tenant,plan,preview}){
+ const status=tenant.suspension==='blocked'?'Terblokir':tenant.suspension==='limited'?'Terbatas':preview.status;
+ return <div className="booking-subscription-summary">
+  <dl>
+   <div><dt>Status pelanggan</dt><dd><Status active={status==='Aktif'}>{status}</Status></dd></div>
+   <div><dt>Masa aktif sekarang</dt><dd>{formatSubscriptionDate(tenant.expires_at)}</dd></div>
+   <div><dt>Tambahan masa aktif</dt><dd>{plan.duration_days} hari</dd></div>
+   <div><dt>Perkiraan masa aktif baru</dt><dd>{formatSubscriptionDate(preview.end)}</dd></div>
+  </dl>
+  <div className="booking-subscription-total"><span>Total pembayaran</span><strong>{rupiah(plan.price)}</strong></div>
+ </div>;
+}
 export default function Admin({panel}){const [data,setData]=useState(empty),[message,setMessage]=useState(''),[issued,setIssued]=useState(''),[busy,setBusy]=useState(false),[edit,setEdit]=useState(null),[loading,setLoading]=useState(true),[loadFailed,setLoadFailed]=useState(false),[modal,setModal]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState(''),[tenantId,setTenantId]=useState(''),[packageId,setPackageId]=useState('');
  const editForm=useRef(null),editTrigger=useRef(null),submitLock=useRef(false);
- const [resetConfirmation,setResetConfirmation]=useState(null);
+ const [resetConfirmation,setResetConfirmation]=useState(null),[activationConfirmation,setActivationConfirmation]=useState(null);
  useEffect(()=>{if(edit){editForm.current?.querySelector('input[name="name"]')?.focus();}},[edit]);
  async function refresh(){const r=await fetch('/api/admin',{cache:'no-store'});if(!r.ok)throw Error('Gagal memuat data');setData(await r.json());}
  useEffect(()=>{fetch('/api/admin',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Gagal memuat data');return r.json();}).then(setData).catch(e=>{setLoadFailed(true);setMessage(e.message);}).finally(()=>setLoading(false));},[]);
  async function submit(e,action){
   e.preventDefault();
-  if(submitLock.current||busy||issued||resetConfirmation)return;
+  if(submitLock.current||busy||issued||resetConfirmation||activationConfirmation)return;
   const form=e.currentTarget,x=Object.fromEntries(new FormData(form));
   if('price'in x)x.price=Number(x.price);
   if('durationDays'in x)x.durationDays=Number(x.durationDays);
   if(action==='create_package'||action==='update_package'){x.regularPrice=x.regularPrice.trim()===''?null:Number(x.regularPrice);x.featured=form.elements.featured.checked;}
   if(action==='update_package'){x.id=edit.id;x.active=form.elements.active.checked;}
   if(action==='reset_owner'){setMessage('');setResetConfirmation({form,x});setModal('reset');return;}
-  if(['suspend','activate'].includes(action)&&!window.confirm('Lanjutkan tindakan ini? Pastikan data sudah benar.'))return;
+  if(action==='activate'){
+   const tenant=data.tenants.find(t=>t.id===x.tenantId),plan=data.packages.find(p=>p.id===x.packageId&&p.active);
+   x.reference=x.reference.trim();
+   if(!tenant||!plan||!x.reference){setMessage('Pilih pelanggan, paket aktif, dan isi referensi pembayaran.');return;}
+   setMessage('');setActivationConfirmation({form,x,tenant,plan,preview:subscriptionPreview(tenant.expires_at,plan.duration_days,Date.now())});setModal('activate');return;
+  }
+  if(action==='suspend'&&!window.confirm('Lanjutkan tindakan ini? Pastikan data sudah benar.'))return;
   await execute(form,action,x);
  }
  async function execute(form,action,x){
@@ -31,7 +50,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
    const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...x})});
    const j=await r.json();if(!r.ok)throw Error(j.error||'Tindakan gagal.');
    if(j.credential)setIssued(j.credential);
-   form.reset();setEdit(null);setResetConfirmation(null);setModal('');
+   form.reset();setEdit(null);setResetConfirmation(null);setActivationConfirmation(null);setModal('');
    if(action==='reset_owner'&&!j.credential){setMessage('Reset diproses, tetapi kata sandi sementara tidak diterima. Periksa akun sebelum mengulang.');return;}
    await refresh();setMessage('Tersimpan');
   }catch(e){setMessage(e.message||'Tindakan gagal.');}finally{submitLock.current=false;setBusy(false);}
@@ -41,7 +60,9 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
  const tenantOptions=data.tenants.map(t=><option key={t.id} value={t.id}>{t.name} — {t.username}</option>);
  const state=t=>t.suspension==='blocked'?'Terblokir':t.suspension==='limited'?'Terbatas':!t.expires_at?'Belum aktif':Date.parse(t.expires_at)<=Date.now()?'Kedaluwarsa':'Aktif';
  const filtered=data.tenants.filter(t=>(!filter||state(t)===filter)&&[t.name,t.username,t.slug].some(v=>String(v||'').toLowerCase().includes(query.toLowerCase())));
- const selectedTenant=data.tenants.find(t=>t.id===tenantId),selectedPackage=data.packages.find(p=>p.id===packageId);
+ const selectedTenant=data.tenants.find(t=>t.id===tenantId),selectedPackage=data.packages.find(p=>p.id===packageId&&p.active);
+ const preview=selectedTenant&&selectedPackage?subscriptionPreview(selectedTenant.expires_at,selectedPackage.duration_days,Date.now()):null;
+ const activationLabel=preview?.active?'Perpanjang langganan':'Aktifkan langganan';
  const date=x=>x?new Date(x).toLocaleString('id-ID'):'Belum aktif';
  return <>{issued&&<IssuedCredential credential={issued} onDismiss={()=>setIssued('')}/>}<Notice message={modal?'':message} success={message==='Tersimpan'}/>{panel==='pelanggan'&&<section className="booking-work-panel">
  <Stats items={[['Total pelanggan',data.tenantSummary?.total??data.tenants.length],['Aktif',data.tenantSummary?.active??data.tenants.filter(t=>state(t)==='Aktif').length],['Kedaluwarsa',data.tenantSummary?.expired??data.tenants.filter(t=>state(t)==='Kedaluwarsa').length]]}/>
@@ -74,7 +95,24 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   <div className="booking-plan-actions">{edit&&<button className="booking-plan-cancel" type="button" disabled={busy} onClick={()=>{setEdit(null);setModal('');editTrigger.current?.focus();}}>Batal</button>}<button disabled={busy}>{busy?'Menyimpan…':'Simpan paket'}</button></div>
  </form></Modal>}
  </div>}
-{panel==='langganan'&&<><form onSubmit={e=>submit(e,'activate')}><h2>Aktivasi / perpanjangan</h2><p>Pastikan pembayaran langganan telah diterima.</p><label>Pelanggan<select name="tenantId" required value={tenantId} onChange={e=>setTenantId(e.target.value)}><option value="">Pilih pelanggan</option>{tenantOptions}</select></label><label>Paket<select name="packageId" required value={packageId} onChange={e=>setPackageId(e.target.value)}><option value="">Pilih paket</option>{data.packages.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} — Rp{Number(p.price).toLocaleString("id-ID")}</option>)}</select></label>{selectedTenant&&selectedPackage&&<Stats items={[['Harga',rupiah(selectedPackage.price)],['Masa aktif sekarang',date(selectedTenant.expires_at)],['Perkiraan masa aktif baru',date(Math.max(Date.now(),Date.parse(selectedTenant.expires_at)||0)+selectedPackage.duration_days*86400000)]]}/>}<label>Referensi pembayaran unik<input name="reference" required/></label><button disabled={busy}>Aktifkan</button></form>
+{panel==='langganan'&&<>
+ <form className="booking-subscription-form" onSubmit={e=>submit(e,'activate')}>
+  <div className="booking-subscription-heading"><h2>{preview?(preview.active?'Perpanjangan langganan':'Aktivasi langganan'):'Aktivasi / perpanjangan'}</h2><p>Pastikan pembayaran langganan telah diterima.</p></div>
+  <label>Pelanggan<select name="tenantId" required value={tenantId} disabled={busy} onChange={e=>setTenantId(e.target.value)}><option value="">Pilih pelanggan</option>{tenantOptions}</select></label>
+  <label>Paket langganan<select name="packageId" required value={packageId} disabled={busy} onChange={e=>setPackageId(e.target.value)}><option value="">Pilih paket</option>{data.packages.filter(p=>p.active).map(p=><option key={p.id} value={p.id}>{p.name} — {p.duration_days} hari — {rupiah(p.price)}</option>)}</select></label>
+  {preview&&<><SubscriptionSummary tenant={selectedTenant} plan={selectedPackage} preview={preview}/><p className="booking-subscription-note">{preview.active?'Sisa masa aktif sebelumnya tetap dipertahankan.':'Masa aktif dimulai saat aktivasi berhasil.'}</p></>}
+  <label>Referensi pembayaran<input name="reference" required maxLength={150} disabled={busy} placeholder="Nomor referensi transaksi" aria-describedby="booking-subscription-reference-help"/><small id="booking-subscription-reference-help">Gunakan nomor transaksi pembayaran yang unik untuk pelanggan ini. Jangan gunakan ulang untuk pembayaran baru.</small></label>
+  <button className="booking-subscription-submit" disabled={busy||!preview||!!activationConfirmation}>{busy?'Memproses…':activationLabel}</button>
+ </form>
+ {modal==='activate'&&activationConfirmation&&<Modal title={activationConfirmation.preview.active?'Konfirmasi perpanjangan':'Konfirmasi aktivasi'} busy={busy} hideClose onClose={()=>{setActivationConfirmation(null);setModal('');setMessage('');}}>
+  <div className="booking-subscription-confirmation">
+   <p>Pastikan pembayaran telah diterima dan data berikut sudah benar.</p>
+   <dl className="booking-subscription-details"><div><dt>Pelanggan</dt><dd>{activationConfirmation.tenant.name} — {activationConfirmation.tenant.username}</dd></div><div><dt>Paket</dt><dd>{activationConfirmation.plan.name}</dd></div><div><dt>Referensi pembayaran</dt><dd>{activationConfirmation.x.reference}</dd></div></dl>
+   <SubscriptionSummary tenant={activationConfirmation.tenant} plan={activationConfirmation.plan} preview={activationConfirmation.preview}/>
+   {message&&<p className="booking-subscription-error" role="alert">{message}</p>}
+   <div className="booking-subscription-actions"><button type="button" className="booking-work-secondary" autoFocus disabled={busy} onClick={()=>{setActivationConfirmation(null);setModal('');setMessage('');}}>Batal</button><button type="button" disabled={busy} onClick={()=>execute(activationConfirmation.form,'activate',activationConfirmation.x)}>{busy?'Memproses…':activationConfirmation.preview.active?'Perpanjang':'Aktifkan'}</button></div>
+  </div>
+ </Modal>}
  </>}
 {panel==='akun'&&<>{modal==='reset'&&resetConfirmation&&<Modal title="Konfirmasi reset kata sandi" busy={busy} hideClose onClose={()=>{setResetConfirmation(null);setModal('');setMessage('');}}><div className="booking-reset-confirmation"><p>Pelanggan: <strong>{data.tenants.find(t=>t.id===resetConfirmation.x.tenantId)?.name||'Pelanggan terpilih'}</strong></p><p>Seluruh sesi aktif pelanggan akan dicabut. Kata sandi sementara baru berlaku 24 jam dan harus disalin sebelum ditutup.</p>{message&&<p role="alert">{message}</p>}<div className="booking-reset-actions"><button type="button" className="booking-work-secondary" autoFocus disabled={busy} onClick={()=>{setResetConfirmation(null);setModal('');setMessage('');}}>Batal</button><button type="button" disabled={busy} onClick={()=>execute(resetConfirmation.form,'reset_owner',resetConfirmation.x)}>{busy?'Memproses…':'Reset kata sandi'}</button></div></div></Modal>}<form onSubmit={e=>submit(e,'reset_owner')}><h2>Reset kata sandi pemilik</h2><label>Pelanggan<select name="tenantId" required>{tenantOptions}</select></label><p>Kata sandi acak dibuat oleh sistem setelah berhasil disimpan.</p><button disabled={busy||!!issued}>Reset dan cabut sesi</button></form>
  <form onSubmit={e=>submit(e,'suspend')}><h2>Penangguhan</h2><label>Pelanggan<select name="tenantId" required>{tenantOptions}</select></label><label>Status<select name="state"><option value="none">Normal</option><option value="limited">Terbatas</option><option value="blocked">Terblokir</option></select></label><label>Alasan<input name="reason" required/></label><button disabled={busy}>Simpan status</button></form></>}</>;
