@@ -100,7 +100,7 @@ export default async function FinancePage(
   if (!validated.success) notFound();
   const query = validated.data,
     { view } = query;
-  const { rows, writable, today, hasNext, retryScope } = await protectedPage((token) =>
+  const { rows, writable, today, hasNext, retryScope, totals } = await protectedPage((token) =>
     listFinance(token, query),
   );
   const overview = ["ledger","members"].includes(view) ? await protectedPage(customerExperience) : null;
@@ -150,6 +150,8 @@ export default async function FinancePage(
           options={filters[view].map((s) => ({ value: s, label: labels[s] }))}
           showPeriod={["rates", "ledger", "invoices", "activity", "bookings"].includes(view)} />
       </section>
+      {["proofs","bookings","invoices"].includes(view)&&<nav className="cash-customer-subnav" aria-label="Status hasil">{[{value:"",label:"Semua"},...filters[view].map(value=>({value,label:(labels[value]??value)+" ("+(totals.find(t=>t.status===value)?.count??0)+")"}))].map(t=><Link key={t.value} href={"/dashboard/"+view+"?"+new URLSearchParams({filter:t.value,period:query.period,sort:query.sort,limit:String(query.limit)})} aria-current={query.filter===t.value?"page":undefined}>{t.label}</Link>)}</nav>}
+      {view==="bookings"&&<p className="notice">Booking belum menjadi pemasukan. Dana diakui setelah pembayaran tercatat.</p>}
       {view === "invoices" && writable && (
         <PayInvoices rows={rows} today={today} />
       )}

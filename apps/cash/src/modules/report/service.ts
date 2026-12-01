@@ -95,6 +95,7 @@ async function reportSnapshot(
 export function privateReport(
   token: string | undefined,
   query: PeriodQuery,
+  preset?: "today"|"this-month"|"last-month",
 ): Promise<PrivateReport> {
   return financeRead(token, async (tx, ctx) => {
     const profile = await tx.profile.findUnique({
@@ -106,7 +107,10 @@ export function privateReport(
       { asOf: Date }[]
     >`SELECT clock_timestamp() AS "asOf"`;
     const today = localDate(asOf, timezone);
-    const period = resolvePeriod(query, today);
+    const previous=new Date(today.slice(0,7)+"-01T00:00:00Z");
+    previous.setUTCMonth(previous.getUTCMonth()-1);
+    const chosen=preset==="today"?{from:today,to:today}:preset==="this-month"?{month:today.slice(0,7)}:preset==="last-month"?{month:previous.toISOString().slice(0,7)}:query;
+    const period = resolvePeriod(chosen, today);
     return {
       ...period,
       timezone,

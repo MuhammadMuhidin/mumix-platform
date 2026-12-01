@@ -173,7 +173,9 @@ export function listFinance(token: string | undefined, query: unknown) {
         AND (${params.period}='' OR left(day,7)=${params.period})
         AND strpos(lower(label||' '||detail),lower(${params.q}))>0
       ORDER BY ${sortColumn} ${order},id ${order} LIMIT ${params.limit + 1} OFFSET ${(params.page - 1) * params.limit}`);
+    const totals = ["payments","proofs","bookings","ledger","invoices"].includes(params.view) ? await tx.$queryRaw<{status:string;count:number;amount:string}[]>(Prisma.sql`SELECT status,count(*)::int AS count,coalesce(sum(amount::numeric),0)::text AS amount FROM (${base}) v WHERE (${params.period}='' OR left(day,7)=${params.period}) AND strpos(lower(label||' '||detail),lower(${params.q}))>0 GROUP BY status ORDER BY status`) : [];
     return {
+      totals,
       rows: rows.slice(0, params.limit),
       hasNext: rows.length > params.limit,
       page: params.page,

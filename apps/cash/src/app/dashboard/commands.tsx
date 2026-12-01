@@ -1,4 +1,4 @@
-import {CustomerModal} from "./customer-controls";
+import {CustomerModal,ProofPreview} from "./customer-controls";
 import Link from "next/link";
 import { ActionForm, type Field } from "@/app/forms";
 import { formatMoney, type FinanceView } from "@/modules/finance/input";
@@ -159,6 +159,7 @@ export function RowActions({
   if (view === "proofs")
     return (
       <>
+        <CustomerModal label="Lihat bukti pembayaran"><ProofPreview id={r.id}/></CustomerModal>
         <a href={"/api/customer/proofs?id=" + r.id} download>
           Unduh bukti pembayaran
         </a>
