@@ -1,5 +1,5 @@
 "use client";
-import {useActionState,useId,useRef,useState,type ReactNode} from "react";
+import {useActionState,useId,useRef,useState,type ReactNode,type FormEvent} from "react";
 import Link from "next/link";
 import SubmitButton from "@/app/components/submit-button";
 import IssuedCredential from "@/app/components/issued-credential";
@@ -9,7 +9,9 @@ export type Choice={id:string;name:string;price:string;duration:number};
 const rupiah=(n:string)=>"Rp"+BigInt(n).toLocaleString("id-ID");
 export function AdminModal({title,label,children,primary=false,resetOnClose=false}:{title:string;label:string;children:ReactNode;primary?:boolean;resetOnClose?:boolean}){
  const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId(),[open,setOpen]=useState(false);
- return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{label}</button><dialog ref={dialog} className="order-admin-dialog" aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close();}}><div className="order-admin-dialog-inner"><div className="order-admin-dialog-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={()=>dialog.current?.close()}>Tutup</button></div><div className="order-admin-dialog-body">{(!resetOnClose||open)&&children}</div></div></dialog></>;
+ const saving=()=>!!dialog.current?.querySelector(".order-admin-account-flow[aria-busy=true]");
+ function close(){if(!saving())dialog.current?.close();}
+ return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{label}</button><dialog ref={dialog} className="order-admin-dialog" aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}} onCancel={e=>{if(saving())e.preventDefault();}} onClick={e=>{if(e.target===e.currentTarget)close();}}><div className="order-admin-dialog-inner"><div className="order-admin-dialog-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={close}>Tutup</button></div><div className="order-admin-dialog-body">{(!resetOnClose||open)&&children}</div></div></dialog></>;
 }
 export function Toast({message,error=false}:{message:string;error?:boolean}){
  const [visible,setVisible]=useState(true);
@@ -22,10 +24,44 @@ export function RenewalFields({plans,end,now}:{plans:Choice[];end:string;now:num
  return <><label className="label">Paket perpanjangan<select name="planId" value={selected} onChange={e=>setSelected(e.target.value)}>{plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{plan&&expiry?<div className="order-admin-preview"><strong>{rupiah(plan.price)}</strong><p>Estimasi masa berlaku baru: {expiry.toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})} WIB</p></div>:null}<label><input type="checkbox" name="paid" required/> Pembayaran diterima</label><SubmitButton>Perpanjang</SubmitButton></>;
 }
 export function AccountFields({enabled,tenantId}:{enabled:boolean;tenantId:string}){
- const router=useRouter(),[active,setActive]=useState(enabled),[reset,setReset]=useState(false),[dismissed,setDismissed]=useState<object|null>(null);
- const [state,action,pending]=useActionState(manageCustomerWithResult,{ok:false,message:""});
- const credential=state.credential&&dismissed!==state?state.credential:null;
- return <><form className="stack order-admin-account-form" action={action} hidden={!!credential}><input type="hidden" name="tenantId" value={tenantId}/><fieldset className="order-admin-account-fields" disabled={pending||!!credential}><label><input type="checkbox" name="enabled" checked={active} onChange={e=>setActive(e.target.checked)}/> Outlet aktif</label><label><input type="checkbox" name="reset" checked={reset} onChange={e=>setReset(e.target.checked)}/> Reset kata sandi sementara (24 jam)</label>{active!==enabled||reset?<label><input type="checkbox" required/> Saya mengonfirmasi perubahan akses akun.</label>:null}<SubmitButton>Simpan akun</SubmitButton></fieldset></form>{state.message&&<p className={state.ok?"success-message":"error"} role={state.ok?"status":"alert"}>{state.message}</p>}{credential?<IssuedCredential credential={credential} onDismiss={()=>{setDismissed(state);setReset(false);router.refresh();}}/>:state.ok&&dismissed!==state?<button type="button" className="secondary" onClick={()=>{setDismissed(state);router.refresh();}}>Perbarui daftar</button>:null}</>;
+ const router=useRouter(),root=useRef<HTMLDivElement>(null),inFlight=useRef(false);
+ const [active,setActive]=useState(enabled),[reset,setReset]=useState(false),[pending,setPending]=useState(false);
+ const [result,setResult]=useState<Awaited<ReturnType<typeof manageCustomerWithResult>>|null>(null);
+ async function submit(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();
+  // Acquire the lock synchronously, before any React render or server request.
+  if(inFlight.current||result?.ok)return;
+  const data=new FormData(e.currentTarget);
+  inFlight.current=true;setPending(true);setResult(null);
+  try{
+   // A single imperative server-action call; do not mix a form action/reset
+   // with a conditional credential panel in a server-rendered dialog.
+   const next=await manageCustomerWithResult({ok:false,message:""},data);
+   setResult(next);
+  }catch{
+   setResult({ok:false,message:"Perubahan akun belum dapat dikonfirmasi. Periksa akun sebelum mencoba kembali."});
+  }finally{inFlight.current=false;setPending(false);}
+ }
+ function finish(){
+  setResult(null);setReset(false);
+  root.current?.closest("dialog")?.close();
+  router.refresh();
+ }
+ return <div ref={root} className="order-admin-account-flow" aria-busy={pending}>
+  {result?.ok ? <div key="result" className="order-admin-account-result">
+   <p className="success-message" role="status">{result.message}</p>
+   {result.credential?<IssuedCredential credential={result.credential} onDismiss={finish}/>:<button type="button" className="secondary" onClick={finish}>Tutup</button>}
+  </div>:<form key="edit" className="stack order-admin-account-form" onSubmit={submit} aria-busy={pending}>
+   <input type="hidden" name="tenantId" value={tenantId}/>
+   <fieldset className="order-admin-account-fields" disabled={pending}>
+    <label><input type="checkbox" name="enabled" checked={active} onChange={e=>setActive(e.target.checked)}/> Outlet aktif</label>
+    <label><input type="checkbox" name="reset" checked={reset} onChange={e=>setReset(e.target.checked)}/> Reset kata sandi sementara (24 jam)</label>
+    {active!==enabled||reset?<label><input type="checkbox" required/> Saya mengonfirmasi perubahan akses akun.</label>:null}
+    <button type="submit" disabled={pending}>{pending?"Menyimpan…":"Simpan akun"}</button>
+   </fieldset>
+   {result&&!result.ok&&<p className="error" role="alert">{result.message}</p>}
+  </form>}
+ </div>;
 }
 
 export function PlanFields({plan}:{plan?:{name:string;description:string;duration:number;price:string;regular:string;featured:boolean;active:boolean}}){
