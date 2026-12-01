@@ -68,7 +68,7 @@ async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard
 async function findAdminRecord(page: Page, text: string, nextLabel: string) {
   // Read the committed list after submission. Repeated suites can fill several pages.
   await page.reload();
-  const summary = page.locator("summary").filter({ hasText: text });
+  const summary = page.locator(".cash-admin-card").filter({ has: page.getByRole("heading", { name: text, exact: true }) });
   const next = page.getByRole("link", { name: nextLabel, exact: true });
   const records = page.getByRole("heading", {
     name: /^(Daftar paket|Daftar pelanggan|Masa aktif pelanggan)$/,
@@ -98,23 +98,25 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await page.getByLabel("Kata sandi", { exact: true }).fill(admin.password);
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Administrasi" }),
+    page.getByRole("heading", { name: "Ringkasan" }),
   ).toBeVisible();
   await expectHomeSession(page, "/admin");
   await dashboardLink(page, "Paket Langganan");
-  const form = page
-    .locator("section")
-    .filter({ has: page.getByRole("heading", { name: "Paket baru" }) });
+  await page.getByRole("button", { name: "+ Paket", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "Paket baru" });
   await form.getByLabel("Nama paket").fill(plan);
   await form.getByLabel("Durasi (hari)").fill("7");
   await form.getByLabel("Harga (rupiah)").fill("100");
   await form.getByLabel("Deskripsi paket", { exact: false }).fill("Paket untuk kas uji.");
   await page.getByRole("button", { name: "Simpan paket" }).click();
-  await expect(form.locator("output")).toHaveText("Perubahan tersimpan.");
+  await expect(form.locator("output")).toHaveText("Paket berhasil dibuat.");
+  await form.getByRole("button", { name: "Tutup", exact: true }).click();
   await findAdminRecord(page, plan, "Berikutnya");
-  const planRecord = page.locator("details").filter({ has: page.locator("summary").filter({ hasText: plan }) });
-  await planRecord.locator("summary").click();
-  await expect(planRecord.getByLabel("Deskripsi paket", { exact: false })).toHaveValue("Paket untuk kas uji.");
+  const planRecord = page.locator(".cash-admin-card").filter({ has: page.getByRole("heading", { name: plan, exact: true }) });
+  await planRecord.getByRole("button", { name: "Edit paket" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit " + plan });
+  await expect(edit.getByLabel("Deskripsi paket", { exact: false })).toHaveValue("Paket untuk kas uji.");
+  await edit.getByRole("button", { name: "Tutup", exact: true }).click();
   const storefront = await page.context().newPage();
   try {
     for (const width of [390, 1440]) {
@@ -139,27 +141,34 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   }
   await dashboardLink(page, "Pelanggan");
   await expect(page).toHaveURL(/[?]bagian=pelanggan$/);
+  await page.getByRole("button", { name: "+ Pelanggan", exact: true }).click();
   await page.getByLabel("Email pelanggan").fill(email);
   await page.getByRole("button", { name: "Buat pelanggan" }).click();
   const code = await page
     .locator("output")
     .filter({ hasText: "Kode sekali pakai" })
     .innerText();
+  await page.getByRole("dialog", { name: "Buat akun pelanggan" }).getByRole("button", { name: "Tutup" }).click();
   await findAdminRecord(page, email, "Berikutnya");
   await dashboardLink(page, "Langganan");
   await expect(page).toHaveURL(/[?]bagian=langganan$/);
   await findAdminRecord(page, email, "Berikutnya");
-  const section = page
-    .locator("details")
-    .filter({ has: page.locator("summary").filter({ hasText: email }) });
-  await section.locator("summary").click();
-  await section.getByLabel("Paket langganan").selectOption({ label: plan });
+  const section = page.locator(".cash-admin-card").filter({ has: page.getByRole("heading", { name: email, exact: true }) });
   await section.getByRole("button", { name: "Aktifkan", exact: true }).click();
+  const subscription = page.getByRole("dialog", { name: "Langganan " + email });
+  const option = subscription.getByLabel("Paket langganan").locator("option").filter({ hasText: plan });
+  await subscription.getByLabel("Paket langganan").selectOption(await option.getAttribute("value") ?? "");
+  await subscription.getByRole("button", { name: "Aktifkan", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
-  await expect(section.locator("summary")).toContainText("Aktif");
+  await expect(section.getByRole("button", { name: "Perpanjang", exact: true }).first()).toBeAttached();
+  await subscription.getByRole("button", { name: "Tutup", exact: true }).click();
+  await expect(section.locator(".cash-admin-data")).toContainText("Aktif");
+  await section.getByRole("link", { name: "Riwayat" }).click();
+  await expect(page.getByRole("heading", { name: "Riwayat langganan" })).toBeVisible();
+  await expect(page.getByText("Aktivasi", { exact: true })).toBeVisible();
   const customer = await browser.newContext({
     baseURL: process.env.APP_ORIGIN,
     viewport: { width: 390, height: 844 },
@@ -198,38 +207,40 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await dashboardLink(page, "Pelanggan");
   await expect(page).toHaveURL(/[?]bagian=pelanggan$/);
   await findAdminRecord(page, email, "Berikutnya");
-  await section.locator("summary").click();
-  await section.getByRole("button", { name: "Reset kredensial" }).click();
+  await section.getByRole("button", { name: "Lihat detail pelanggan" }).click();
+  const details = page.getByRole("dialog", { name: email });
+  await details.getByRole("button", { name: "Reset kredensial" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
   await expect(
-    section.locator("output").filter({ hasText: "Kode sekali pakai" }),
+    details.locator("output").filter({ hasText: "Kode sekali pakai" }),
   ).toBeVisible();
   expect((await cp.request.get("/api/customer/portal")).status()).toBe(401);
   await cp.goto("/");
   await expect(cp.getByRole("link", { name: "Masuk", exact: true })).toBeVisible();
   await cp.goto("/login");
   await expect(cp.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
-  await section.getByRole("button", { name: "Tangguhkan akun" }).click();
+  await details.getByRole("button", { name: "Tangguhkan akun" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
-  await expect(section.locator("summary")).toContainText("Ditangguhkan");
+  await expect(section.locator(".cash-admin-data").first()).toContainText("Ditangguhkan");
   expect((await portal.request.get("/api/public/" + slug)).status()).toBe(404);
-  await section.getByRole("button", { name: "Pulihkan akun" }).click();
+  await details.getByRole("button", { name: "Pulihkan akun" }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Konfirmasi", exact: true })
     .click();
-  await expect(section.locator("summary")).toContainText("Aktif");
+  await expect(section.locator(".cash-admin-data").first()).toContainText("Aktif");
   await expect
     .poll(async () =>
       (await portal.request.get("/api/public/" + slug)).status(),
     )
     .toBe(200);
+  await details.getByRole("button", { name: "Tutup", exact: true }).click();
   await dashboardLink(page, "Pengaturan");
   await page.getByLabel("Buka menu akun", { exact: true }).click();
   await page.getByRole("button", { name: "Keluar" }).click();
