@@ -99,7 +99,7 @@ export async function resolveSlug(c,slug){const t=(await c.query('SELECT id FROM
 function quoteHash(t,p){return digest(JSON.stringify([t.timezone,t.config,p.s.id,p.s.name,p.s.config,p.s.payment_mode,p.s.confirmation,p.s.buffer_before,p.s.buffer_after,p.time.start,p.time.end,p.time.total,p.time.upfront]));}
 export async function availability(slug,input,a=null){
  const x=parse(range,input);
- return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),policy:policyView(p.s.config),available:true};});
+ return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),policy:policyView(p.s.config),confirmation:p.s.confirmation,settleBefore:p.s.config.settleBefore,available:true};});
 }
 // Bounded previews use the same tenant lock, access rules and planner as final booking.
 async function previewAccess(slug,a,run){
@@ -113,7 +113,7 @@ async function slotPreview(slug,input,a){
  return previewAccess(slug,a,async(c,t)=>{
   await expireHolds(c,t.id);const results=[];
   for(const x of candidates){
-   try{const p=await plan(c,t,x);results.push(a?{available:true,total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p)}:{available:true});}
+   try{const p=await plan(c,t,x);results.push(a?{available:true,total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),policy:policyView(p.s.config)}:{available:true});}
    catch(e){if(!(e instanceof HttpError)||![400,404,409].includes(e.status))throw e;results.push(a?{available:false,error:e.message}:{available:false});}
   }
   return results;
@@ -178,7 +178,7 @@ export async function createBooking(slug,input,a=null){
  const id=randomUUID(),raw=bookingToken(id,'private'),checkin=bookingToken(id,'checkin');
  const status=time.upfront>0?'held':s.confirmation==='auto'?'confirmed':'approval_pending';
  const hold=status==='confirmed'?null:new Date(Math.min(Date.now()+t.config.holdMinutes*MINUTE,time.start));
- const snapshot={serviceName:s.name,policy:{...s.config,cancellationEnabled:s.config.cancellationEnabled!==false,refundEnabled:s.config.refundEnabled??s.config.refundRules.some(r=>r.percent>0)},termsAccepted:!a&&x.consent===true,confirmation:s.confirmation,paymentMode:s.payment_mode,method,allocations,timezone:t.timezone,lateMinutes:t.config.lateMinutes,earlyMinutes:t.config.earlyMinutes??15,verificationMinutes:t.config.verificationMinutes??60,approvalMinutes:t.config.approvalMinutes??60,retryMinutes:t.config.retryMinutes,maxRetries:t.config.maxRetries,holdMinutes:t.config.holdMinutes,bufferBefore:s.buffer_before,bufferAfter:s.buffer_after};
+ const snapshot={serviceName:s.name,policy:{...s.config,cancellationEnabled:s.config.cancellationEnabled!==false,refundEnabled:s.config.refundEnabled??s.config.refundRules.some(r=>r.percent>0)},termsAccepted:x.consent===true,confirmation:s.confirmation,paymentMode:s.payment_mode,method,allocations,timezone:t.timezone,lateMinutes:t.config.lateMinutes,earlyMinutes:t.config.earlyMinutes??15,verificationMinutes:t.config.verificationMinutes??60,approvalMinutes:t.config.approvalMinutes??60,retryMinutes:t.config.retryMinutes,maxRetries:t.config.maxRetries,holdMinutes:t.config.holdMinutes,bufferBefore:s.buffer_before,bufferAfter:s.buffer_after};
  await c.query(`INSERT INTO bookings(tenant_id,id,service_id,status,starts_at,ends_at,hold_until,participants,total,upfront,snapshot,customer_name,phone,answers,source,operator_id,private_token_hash,checkin_token_hash)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,[t.id,id,s.id,status,x.start,x.end,hold,x.participants,time.total,time.upfront,JSON.stringify(snapshot),x.customerName,phone,JSON.stringify(answers),a?'manual':'public',a?.id??null,digest(raw),digest(checkin)]);
  for(const p of allocations)await c.query('INSERT INTO allocations(tenant_id,booking_id,resource_id,session_id,starts_at,ends_at,quantity) VALUES($1,$2,$3,$4,$5,$6,$7)',[t.id,id,p.resourceId,p.sessionId,new Date(time.from),new Date(time.to),p.quantity]);

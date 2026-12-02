@@ -136,6 +136,7 @@ export async function lifecycleCommand(a,input){
  return endBooking(c,t,b,a.id,x.action==='reject'?'rejected':'cancelled',x.reason,x.action==='reject'||x.business);
  }
  if(x.action==='no_show'){
+ if((await c.query("SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rowCount)throw new HttpError(409,'Selesaikan pengajuan pembatalan terlebih dahulu');
  if(b.status==='no_show')return {id:b.id,status:b.status};
  if(b.status!=='confirmed'||Date.now()<Math.min(+b.ends_at,+b.starts_at+b.snapshot.lateMinutes*60000))throw new HttpError(409,'Belum dapat menandai tidak hadir');
  return endBooking(c,t,b,a.id,'no_show',x.reason);
@@ -147,6 +148,7 @@ export async function lifecycleCommand(a,input){
  if(x.action==='approve_change'&&row.state==='approved')return {id:row.id,status:'approved'};
  if(row.state!=='pending'||+row.hold_until<=Date.now()||b.status!=='confirmed')throw new HttpError(409,'Pengajuan tidak aktif');
  if(x.action==='reject_change'){await clearChange(c,t,b.id);await audit(c,t.id,a.id,x.action,b.id,{reason:x.reason});return {ok:true};}
+ if((await c.query("SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rowCount)throw new HttpError(409,'Selesaikan pengajuan pembatalan terlebih dahulu');
  if(x.amount!==row.snapshot.extra)throw new HttpError(409,'Verifikasi selisih pembayaran sesuai nominal');
  const bal=await balances(c,t.id,b.id);
  if(bal.net+x.amount>Number(row.total)&&Number(row.total)>=Number(b.total))throw new HttpError(409,'Kelebihan pembayaran');

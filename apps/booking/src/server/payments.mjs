@@ -97,6 +97,7 @@ export async function paymentCommand(a,input){
  if(!(await c.query('SELECT 1 FROM operator_evidence WHERE tenant_id=$1 AND booking_id=$2 AND id=$3',[t.id,b.id,x.evidenceId])).rowCount)throw new HttpError(400,'Bukti refund wajib diunggah');
  ledgerId=(await c.query("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,evidence_id,reference,operator_id) VALUES($1,$2,'refund',$3,$4,$5,$6,$7) RETURNING id",[t.id,b.id,ob.amount,x.method,x.evidenceId,x.reference,a.id])).rows[0].id;
  await c.query("UPDATE refund_obligations SET state='paid',ledger_id=$3 WHERE tenant_id=$1 AND id=$2",[t.id,ob.id,ledgerId]);
+  await c.query("UPDATE bookings SET snapshot=snapshot-'refundDestination' WHERE tenant_id=$1 AND id=$2 AND NOT EXISTS(SELECT 1 FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2 AND state='due')",[t.id,b.id]);
  }
  const result={ok:true,ledgerId};await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,action,x.reference,fp,JSON.stringify(result)]);await audit(c,t.id,a.id,action,b.id,x.action==='late_receipt'?{issue:x.issue??'late',ledgerId}:{});return result;
  });

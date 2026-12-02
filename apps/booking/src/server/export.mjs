@@ -6,7 +6,7 @@ async function renderPdfSafely(doc){
  catch(error){
   // Never log the request URL, private token, document contents or customer identifiers.
   const code=['ENOENT','EACCES','EISDIR','EMFILE','ENOMEM'].includes(error?.code)?error.code:'PDF_RENDER_FAILED';
-  console.error('booking_pdf_render_failed',{kind:['booking','receipt','refund'].includes(doc.documentKind)?doc.documentKind:'report',code});
+  console.error('booking_pdf_render_failed',{kind:['booking','receipt','refund','additional'].includes(doc.documentKind)?doc.documentKind:'report',code});
   throw error;
  }
 }

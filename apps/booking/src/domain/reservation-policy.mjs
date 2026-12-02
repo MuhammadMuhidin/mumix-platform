@@ -10,9 +10,9 @@ export function reservationTerms(p,total){
  ['Perubahan jadwal',rescheduleAllowed(v)?'Maksimal '+v.reschedule.maxChanges+' kali, paling lambat '+durationText(v.reschedule.cutoffMinutes)+' sebelum jadwal.':'Jadwal reservasi tidak dapat diubah oleh pengunjung.',!rescheduleAllowed(v)]];
  if(Number(total)>0){
   const positive=v.refundRules.some(r=>r.percent>0),rules=[...v.refundRules].sort((a,b)=>b.minMinutes-a.minMinutes);
-  rows.push(['Pengembalian dana',!v.cancellationEnabled?'Pengembalian karena pembatalan oleh pengunjung tidak tersedia.':positive?rules.map(r=>(r.minMinutes?'Minimal '+durationText(r.minMinutes)+' sebelum jadwal':'Hingga atau setelah jadwal')+': '+r.percent+'%').join('; ')+(rules.some(r=>r.minMinutes===0)?'.':'; di bawah batas terakhir: 0%.'):'Dana tidak dapat dikembalikan atas pembatalan oleh pengunjung.',!v.cancellationEnabled||!positive]);
+  rows.push(['Pengembalian dana',!v.cancellationEnabled?'Dana tidak dapat dikembalikan atas pembatalan oleh pengunjung.':positive?rules.map(r=>(r.minMinutes?'Minimal '+durationText(r.minMinutes)+' sebelum jadwal':'Tanpa batas minimum waktu')+': '+r.percent+'%').join('; ')+(rules.some(r=>r.minMinutes===0)?'.':'; di bawah batas terakhir: 0%.'):'Dana tidak dapat dikembalikan atas pembatalan oleh pengunjung.',!v.cancellationEnabled||!positive]);
   if(v.noShowRefundPercent!==null)rows.push(['Tidak hadir','Pengembalian jika tidak hadir: '+v.noShowRefundPercent+'% dari dana bersih terverifikasi.',v.noShowRefundPercent===0]);
-  else rows.push(['Tidak hadir','Pengembalian mengikuti aturan waktu pembatalan.',false]);
+  else rows.push(['Tidak hadir',positive?'Pengembalian mengikuti aturan waktu pembatalan.':'Tidak ada pengembalian jika tidak hadir.',!positive]);
  }
  return rows;
 }
