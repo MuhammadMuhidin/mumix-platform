@@ -93,7 +93,7 @@ export default function ProfileForm({tenant,busy,onSave}){
     </div>;
    })}</div>
    <div className="booking-week-bottom-actions">
-    <button type="button" className="booking-profile-secondary" disabled={busy||rows.length>=28} onClick={()=>openSchedule()}><WorkIcon name="plus"/>Tambah jadwal</button>
+    <button type="button" className="booking-profile-secondary" disabled={busy||rows.length>=28} onClick={()=>openSchedule()} aria-label="+ Tambah jadwal"><WorkIcon name="plus"/>Tambah jadwal</button>
     <button type="button" className="booking-profile-secondary" disabled={busy||rows.length>=28} onClick={()=>openSchedule(1,null,true)}>Atur beberapa hari sekaligus</button>
    </div>
   </div>
