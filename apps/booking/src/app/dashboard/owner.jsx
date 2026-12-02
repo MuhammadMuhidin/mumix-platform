@@ -1,5 +1,5 @@
 'use client';
-import {friendlyError} from '../../domain/visible-polling.mjs';
+import {friendlyError,mutationError,responseJson} from '../../domain/visible-polling.mjs';
 import PageSkeleton from '../components/page-skeleton';
 import IssuedCredential from '../components/issued-credential';
 import {useEffect,useState} from 'react';
@@ -18,12 +18,12 @@ export default function Owner({panel}){
  useEffect(()=>{refresh().catch(e=>setMessage(friendlyError(e)));},[]);
  async function send(command){
   if(busy)return;
-  if(busy||issued)return;setBusy(true);setMessage('');try{const r=await fetch('/api/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});const j=await r.json();if(!r.ok)throw Error(j.error);if(j.credential)setIssued(j.credential);setModal(null);await refresh();setMessage('Tersimpan');}catch(e){setMessage(friendlyError(e));}finally{setBusy(false);}
+  if(busy||issued)return;setBusy(true);setMessage('');try{const r=await fetch('/api/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});const j=await responseJson(r);if(j.credential)setIssued(j.credential);setModal(null);try{await refresh();setMessage('Tersimpan');}catch{setMessage('Perubahan tersimpan, tetapi data belum dapat diperbarui. Muat ulang halaman.');}}catch(e){setMessage(mutationError(e));}finally{setBusy(false);}
  }
  function submit(e,action,make){e.preventDefault();try{const fields=Object.fromEntries(new FormData(e.currentTarget));send({action,...make(fields)});}catch{setMessage('Format data tidak valid');}}
  function open(type,item=null){setMessage('');setModal({type,item});if(type==='resource')setKind(item?.kind||'exclusive');}
  function toggle(type,r){if(window.confirm((r.active?'Nonaktifkan':'Aktifkan')+' '+(r.name||r.label)+'?'))send({action:'master_state',data:{kind:type,id:r.id,operation:r.active?'deactivate':'activate'}});}
- if(!data)return message?<Notice message={message} onDismiss={()=>setMessage('')}/>:<PageSkeleton variant={panel==='usaha'?'form':'list'} compact/>;
+ if(!data)return message?<section className="booking-work-panel"><p role="alert">{message}</p><button type="button" onClick={()=>{setMessage('');refresh().catch(e=>setMessage(friendlyError(e)));}}>Coba lagi</button></section>:<PageSkeleton variant={panel==='usaha'?'form':'list'} compact/>;
  const t=data.tenant,item=modal?.item,format=x=>new Date(x).toLocaleString('id-ID',{timeZone:t.timezone});
  const profileReady=profile.safeParse({slug:t.slug,name:t.name,timezone:t.timezone,...t.config}).success;
  const resourceReady=data.resources.some(r=>r.active);

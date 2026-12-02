@@ -1,5 +1,5 @@
 'use client';
-import {friendlyError} from '../../domain/visible-polling.mjs';
+import {friendlyError,mutationError,responseJson} from '../../domain/visible-polling.mjs';
 import PageSkeleton from '../components/page-skeleton';
 import SubscriptionHistory from './subscription-history';
 import IssuedCredential from '../components/issued-credential';
@@ -51,12 +51,12 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   submitLock.current=true;setBusy(true);setMessage('');
   try{
    const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...x})});
-   const j=await r.json();if(!r.ok)throw Error(j.error||'Tindakan gagal.');
+   const j=await responseJson(r);
    if(j.credential)setIssued(j.credential);
    form.reset();setEdit(null);setResetConfirmation(null);setActivationConfirmation(null);setModal('');
    if(action==='reset_owner'&&!j.credential){setMessage('Reset diproses, tetapi kata sandi sementara tidak diterima. Periksa akun sebelum mengulang.');return;}
-   await refresh();setMessage('Tersimpan');
-  }catch(e){setMessage(friendlyError(e));}finally{submitLock.current=false;setBusy(false);}
+   try{await refresh();setMessage('Tersimpan');}catch{setMessage('Perubahan tersimpan, tetapi data belum dapat diperbarui. Muat ulang halaman.');}
+  }catch(e){setMessage(mutationError(e));}finally{submitLock.current=false;setBusy(false);}
  }
  if(loading)return <PageSkeleton variant={panel==='paket'?'dashboard':'list'} compact/>;
  if(loadFailed)return <p role="alert">{message||'Data belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.'}</p>;

@@ -28,3 +28,10 @@ test('read errors are friendly and uncertain mutation results are never describe
  await assert.rejects(responseJson(new Response(JSON.stringify({error:'Jadwal tidak tersedia'}),{status:409})),e=>e.status===409&&mutationError(e)==='Jadwal tidak tersedia');
  await assert.rejects(responseJson(new Response('bad gateway',{status:502})),e=>e.status===502&&/belum dapat dipastikan/.test(mutationError(e)));
 });
+
+test('pagehide pauses even when visibility is still visible; pageshow resumes',async()=>{
+ const {doc,win,tick}=fixture();let calls=0;
+ const stop=visiblePolling({document:doc,window:win,run:async()=>{calls++;}});
+ await settle();win.dispatchEvent(new Event('pagehide'));tick();await settle();assert.equal(calls,1);
+ win.dispatchEvent(new Event('pageshow'));await settle();assert.equal(calls,2);stop();
+});

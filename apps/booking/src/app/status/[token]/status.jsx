@@ -2,7 +2,7 @@
 import PageSkeleton from '../../components/page-skeleton';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Proof from './proof';
-import {visiblePolling,activeRead} from '../../../domain/visible-polling.mjs';
+import {visiblePolling,activeRead,readSignal,friendlyError} from '../../../domain/visible-polling.mjs';
 import Changes from './changes';
 import QR from '../../components/qr';
 import Asset from '../../components/asset';
@@ -19,7 +19,7 @@ export default function Status({token}){
   if(inflight.current||!activeRead())return;
   const controller=new AbortController(),request={controller};inflight.current=request;const id=++generation.current;
   try{
-   const r=await fetch('/api/status/'+token,{cache:'no-store',signal:controller.signal}),j=await r.json();
+   const r=await fetch('/api/status/'+token,{cache:'no-store',signal:readSignal(controller)}),j=await r.json();
    if(id!==generation.current||controller.signal.aborted)return;
    if(!r.ok){
     if(r.status===404||r.status===401||r.status===403){setData(null);setLastChecked(null);}
@@ -27,8 +27,8 @@ export default function Status({token}){
     return;
    }
    setData(j);setLastChecked(Date.now());setError('');
-  }catch{
-   if(!controller.signal.aborted&&id===generation.current)setError('Koneksi terganggu.');
+  }catch(e){
+   if(!controller.signal.aborted&&id===generation.current)setError(friendlyError(e,'Status tidak dapat dimuat.'));
   }finally{if(inflight.current===request)inflight.current=null;}
  },[token]);
  useEffect(()=>visiblePolling({run:load,cancel:()=>{generation.current++;inflight.current?.controller.abort();inflight.current=null;},document,window}),[load]);

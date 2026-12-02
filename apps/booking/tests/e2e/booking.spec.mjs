@@ -447,3 +447,58 @@ test('private reservation status adapts to mobile and desktop and displays relev
  await expect(page.getByText(/Sistem akan mencoba kembali secara otomatis/)).toHaveCount(0);
  await expect(toast).toHaveCount(0);
 });
+
+test('operator detail polling recovers without leaking modal errors or disturbing the list',async({page,browser})=>{
+ const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
+ test.skip(!adminPassword,'Disposable bootstrap fixture required');
+ const origin=process.env.BOOKING_TEST_ORIGIN,suffix=crypto.randomUUID().slice(0,8),username='poll-'+suffix;
+ await page.goto('/login');await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByLabel('Kata sandi').fill(adminPassword);await page.getByRole('button',{name:'Masuk'}).click();await expect(page).toHaveURL(/\/dashboard$/);
+ const send=async data=>{const r=await page.request.post('/api/admin',{headers:{Origin:origin},data});expect(r.ok()).toBe(true);return r.json();};
+ const tenant=await send({action:'create_owner',name:'Polling '+suffix,username});
+ const plan=await send({action:'create_package',name:'Polling '+suffix,description:'',price:1000,durationDays:30,featured:false});
+ await send({action:'activate',tenantId:tenant.id,packageId:plan.id,reference:'poll-'+suffix});
+ const context=await browser.newContext({baseURL:origin,viewport:{width:390,height:844}});
+ try{
+  const owner=await context.newPage();
+  await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(tenant.credential);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);
+  const password='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(password);await owner.getByLabel('Ulangi kata sandi').fill(password);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
+  const id=crypto.randomUUID(),start='2026-12-02T02:00:00Z',end='2026-12-02T02:30:00Z';
+  const item={id,name:'Pengunjung polling',status:'approval_pending',start,end,service:'Layanan polling',resources:[],total:10000,net:0};
+  const detail={id,serviceId:'s',participants:1,status:item.status,customer:item.name,phone:'081234567890',service:item.service,timezone:'Asia/Jakarta',start,end,total:10000,upfront:0,balance:{received:0,refunded:0,net:0},proofs:[],refunds:[],changes:[],cancellations:[],privateToken:'a'.repeat(43),policy:{reschedule:{enabled:false}}};
+  let fail=false,reads=0,listReads=0;
+  await owner.addInitScript(()=>{window.__bookingHidden=false;Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>window.__bookingHidden?'hidden':'visible'});});
+  await owner.route('**/api/operator',async route=>{
+   if(route.request().method()==='GET')return route.fulfill({json:{tenant:{timezone:'Asia/Jakarta'},services:[],accepting:false}});
+   const {action}=route.request().postDataJSON();
+   if(action==='list'){listReads++;return route.fulfill({json:{items:[item],summary:{total:1,pending:1,confirmed:0,completed:0},more:false}});}
+   if(action==='detail'){reads++;return fail?route.abort('failed'):route.fulfill({json:detail});}
+   if(action==='attendance')return route.fulfill({status:409,json:{error:'Reservasi tidak dapat dikonfirmasi.'}});
+   return route.fulfill({status:400,json:{error:'Aksi tidak didukung'}});
+  });
+  await owner.reload();
+  await owner.getByRole('button',{name:'Detail reservasi',exact:true}).click();
+  const modal=owner.locator('dialog[open]');
+  await expect(modal.getByText('Pengunjung polling — Layanan polling')).toBeVisible();
+  fail=true;
+  await expect(modal.getByText(/Koneksi terganggu/)).toBeVisible({timeout:12000});
+  await expect(modal.getByText(/fetch failed|failed to fetch/i)).toHaveCount(0);
+  await expect(modal.getByText(/081234567890/)).toBeVisible();
+  fail=false;
+  await expect(modal.getByText(/Koneksi terganggu/)).toHaveCount(0,{timeout:12000});
+  await modal.getByRole('button',{name:'Konfirmasi',exact:true}).click();
+  await expect(modal.getByRole('alert')).toContainText('Reservasi tidak dapat dikonfirmasi.');
+  await modal.getByRole('button',{name:'Tutup notifikasi'}).click();
+  await expect(modal.getByRole('alert')).toHaveCount(0);
+  await modal.getByRole('button',{name:'Konfirmasi',exact:true}).click();
+  await expect(modal.getByRole('alert')).toContainText('Reservasi tidak dapat dikonfirmasi.');
+  await modal.getByRole('button',{name:'Tutup',exact:true}).click();
+  await expect(owner.getByText('Reservasi tidak dapat dikonfirmasi.')).toHaveCount(0);
+  await expect(owner.getByText(/Koneksi terganggu/)).toHaveCount(0);
+  await owner.evaluate(()=>{window.__bookingHidden=true;document.dispatchEvent(new Event('visibilitychange'));});
+  const before=listReads;
+  await owner.waitForTimeout(5500);expect(listReads).toBe(before);
+  await owner.evaluate(()=>{window.__bookingHidden=false;document.dispatchEvent(new Event('visibilitychange'));});
+  await expect.poll(()=>listReads,{timeout:3000}).toBeGreaterThan(before);
+  expect(reads).toBeGreaterThan(1);
+ }finally{await context.close();}
+});
