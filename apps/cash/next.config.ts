@@ -21,7 +21,7 @@ const config: NextConfig = {
       "./node_modules/@noble/{ciphers,hashes}/**/*",
       "./node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff",
       "./node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff",
-    ]]))),
+    ]])),
   experimental: { cpus: 2, authInterrupts: true },
 };
 export default config;
