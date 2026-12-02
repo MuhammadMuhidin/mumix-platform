@@ -455,6 +455,8 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  const submit=visitor.getByRole('button',{name:'Ajukan reservasi',exact:true});
  const publicTerms=visitor.getByRole('dialog',{name:'Syarat dan ketentuan'});
  await expect(publicConsent).not.toBeChecked();await expect(submit).toBeDisabled();
+ await expect(visitor.locator('.booking-reservation-consent label')).toHaveText('Saya menyetujui syarat dan ketentuan.');
+ await expect(visitor.locator('.booking-reservation-consent .booking-consent-link')).toHaveCount(0);
  let failQuote=true;
  await visitor.route('**/api/public/setup-'+suffix,async route=>{
   if(failQuote&&route.request().method()==='POST'&&route.request().postDataJSON().action==='quote'){
