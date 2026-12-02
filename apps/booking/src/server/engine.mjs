@@ -183,7 +183,7 @@ export async function createBooking(slug,input,a=null){
  const action=a?'manual_book:'+a.id:'public_book',fingerprint=digest(JSON.stringify(x));
  const prior=(await c.query('SELECT request_hash,result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3',[t.id,action,x.key])).rows[0];
  if(prior){if(prior.request_hash!==fingerprint)throw new HttpError(409,'Permintaan berbeda');return {...prior.result,token:bookingToken(prior.result.id,'private')};}
- if(!a&&x.consent!==true)throw new HttpError(400,'Setujui ketentuan reservasi terlebih dahulu');
+ if(x.consent!==true)throw new HttpError(400,'Setujui ketentuan reservasi terlebih dahulu');
  await expireHolds(c,t.id);const planned=await plan(c,t,x),{s,time,allocations}=planned;if(x.quoteHash!==quoteHash(t,planned))throw new HttpError(409,'Harga atau ketentuan berubah. Periksa ulang.');
  const phone=domain(()=>normalizePhone(x.phone)),answers={};
  let method=null;

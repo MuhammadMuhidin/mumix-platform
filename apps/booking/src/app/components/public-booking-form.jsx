@@ -48,7 +48,7 @@ export default function PublicBookingForm({data,endpoint,preview=false}){
   return()=>{clearTimeout(id);controller.abort();};
  },[endpoint,rangeKey,retry,preview,accepting]);
  const assetUrl=id=>preview?'/api/assets?id='+id:'/api/public/'+encodeURIComponent(tenant.slug)+'/asset/'+id;
- function go(next){if(next===1)setAvailabilityRetry(v=>v+1);setStep(next);setMsg('');requestAnimationFrame(()=>heading.current?.scrollIntoView({behavior:'auto',block:'start'}));}
+ function go(next){if(next===1){setVisitor(v=>({...v,consent:false}));setAvailabilityRetry(v=>v+1);}setStep(next);setMsg('');requestAnimationFrame(()=>heading.current?.scrollIntoView({behavior:'auto',block:'start'}));}
  function update(patch){if('duration' in patch||'participants' in patch||'selected' in patch){patch={...patch,time:'',sessionId:''};setSlotPage(0);}if('date' in patch&&patch.date!==date){setSlotPage(0);setCustom('');}if(Object.entries(patch).every(([k,v])=>JSON.stringify(selection[k])===JSON.stringify(v)))return;setSelection(old=>({...old,...patch}));setQuote(null);setRetry(v=>v+1);setMsg('');setVisitor(old=>({...old,methodId:'',consent:false}));attempt.current=null;}
  function service(id){if(id===selection.serviceId)return;setSelection(initial(services.find(x=>x.id===id)));setQuote(null);setRetry(v=>v+1);setVisitor(blank);setMsg('');setCalendarMonth('');setCustom('');setSlotPage(0);setAttempted(false);attempt.current=null;}
  function editVisitor(patch){setVisitor(old=>({...old,...patch,consent:false}));setMsg('');}
