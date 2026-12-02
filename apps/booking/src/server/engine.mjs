@@ -98,6 +98,18 @@ export async function availability(slug,input,a=null){
  const x=parse(range,input);
  return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),available:true};});
 }
+// Bounded, authenticated operator-only slot preview; the final booking still rechecks under the tenant lock.
+export async function manualSlots(a,input){
+ const candidates=parse(z.array(range).min(1).max(12),input);
+ return tenantWrite(a,'manual_book',['owner','staff'],async(c,t)=>{
+  await expireHolds(c,t.id);const results=[];
+  for(const x of candidates){
+   try{const p=await plan(c,t,x);results.push({available:true,total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p)});}
+   catch(e){if(!(e instanceof HttpError)||![400,404,409].includes(e.status))throw e;results.push({available:false,error:e.message});}
+  }
+  return results;
+ });
+}
 export async function createBooking(slug,input,a=null){
  const x=parse(request,input);
  const run=async(c,t)=>{
