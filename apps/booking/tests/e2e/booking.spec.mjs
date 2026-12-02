@@ -252,6 +252,34 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   const addSchedule=owner.getByRole('button',{name:'+ Tambah jadwal',exact:true});
   await expect(addSchedule).toHaveCSS('color','rgb(120, 86, 184)');
   await expect(addSchedule).toHaveCSS('background-color','rgb(255, 255, 255)');
+  // Geometry regression: centered day/add controls, and equal-height paired rule inputs.
+  const scheduleGeometry=await owner.locator('.booking-week-row').evaluateAll(rows=>rows.map(row=>{
+   const rect=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,cx:r.x+r.width/2,cy:r.y+r.height/2};};
+   const button=row.querySelector('.booking-week-add'),closed=row.querySelector('.booking-week-closed');
+   return {button:rect(button),icon:rect(button.querySelector('svg')),day:rect(row.querySelector('.booking-week-day')),closed:closed?rect(closed):null,actions:[...row.querySelectorAll('.booking-week-actions button')].map(rect)};
+  }));
+  expect(scheduleGeometry).toHaveLength(7);
+  expect(scheduleGeometry.some(r=>r.closed)).toBe(true);
+  for(const r of scheduleGeometry){
+   expect(Math.abs(r.button.cx-r.icon.cx)).toBeLessThanOrEqual(1);
+   expect(Math.abs(r.button.cy-r.icon.cy)).toBeLessThanOrEqual(1);
+   expect(Math.abs(r.button.cy-r.day.cy)).toBeLessThanOrEqual(1);
+   expect(Math.abs(r.button.w-r.button.h)).toBeLessThanOrEqual(1);
+   if(r.closed)expect(Math.abs(r.closed.cy-r.day.cy)).toBeLessThanOrEqual(1);
+   expect(r.actions.every(a=>a.h>=44)).toBe(true);
+  }
+  await owner.getByRole('button',{name:'Aturan',exact:true}).click();
+  const ruleGeometry=await owner.locator('.booking-profile-lead .booking-profile-times').evaluateAll(rows=>rows.map(row=>[...row.querySelectorAll('input,select')].map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})));
+  expect(ruleGeometry).toHaveLength(2);
+  for(const [a,b] of ruleGeometry){
+   expect(Math.abs(a.y-b.y)).toBeLessThanOrEqual(1);
+   expect(Math.abs(a.h-b.h)).toBeLessThanOrEqual(1);
+   expect(a.h).toBeGreaterThanOrEqual(44);
+   expect(b.x+b.w).toBeLessThanOrEqual(width);
+  }
+  expect(await owner.locator('.booking-profile-footer').evaluate(n=>getComputedStyle(n).position)).toBe('static');
+  expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
   await owner.goto('/dashboard?bagian=laporan');
   const reportFixture={title:'Laporan operasional',from:'1 Des 2026',to:'2 Des 2026',timezone:'Asia/Jakarta',summary:[['Total reservasi',0],['Selesai',0],['Hadir',0],['Tidak hadir',0],['Dibatalkan',0]],columns:['Nomor','Jadwal mulai','Jadwal selesai','Pengunjung','WhatsApp','Layanan','Sumber daya','Peserta','Status','Sumber'],rows:[]};
   await owner.route('**/api/reports',route=>route.fulfill({json:reportFixture}));

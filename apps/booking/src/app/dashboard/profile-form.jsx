@@ -3,6 +3,9 @@ import {useState} from 'react';
 import {profile} from '../../domain/config.mjs';
 import {Modal,Tabs,WorkIcon} from './work-ui';
 import {profileDefaults,profileNumbers,profileValidationMessage,scheduleToForm,scheduleFromForm,scheduleDays,scheduleRow,scheduleSummary,updateScheduleRow,leadTimeUnits,leadUnitLabels,leadTimeInput,leadTimeMinutes,leadTimeDescription} from '../../domain/profile-form.mjs';
+function ScheduleActionIcon({name}){
+ return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={name==='edit'?'M12 20h9M16 4l4 4M4 16l-1 5 5-1L21 7l-4-4L4 16z':'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6'}/></svg>;
+}
 export default function ProfileForm({tenant,busy,onSave}){
  const config={...profileDefaults,...tenant.config};
  const [rows,setRows]=useState(()=>scheduleToForm(config.schedule??[]).map((row,id)=>({...row,id})));
@@ -71,16 +74,35 @@ export default function ProfileForm({tenant,busy,onSave}){
    <div className="booking-work-card-head"><h2>Jam operasional</h2><button type="button" className="booking-profile-secondary booking-inline-action" disabled={busy||!rows.length} onClick={openCopy}><WorkIcon name="copy"/> Salin jadwal</button></div>
    <p>Hari tanpa jadwal dianggap tutup, kecuali ada lanjutan dari hari sebelumnya.</p>
    {!rows.length&&<p className="booking-profile-empty">Belum ada jadwal operasional. Tambahkan minimal satu jadwal sebelum menyimpan.</p>}
-   <div className="booking-week-list">{[1,2,3,4,5,6,0].map(day=>{const periods=rows.filter(row=>row.day===day),overnight=rows.filter(row=>row.day===(day+6)%7&&scheduleRow(row).end>1440);return <div key={day} className="booking-week-row"><strong>{scheduleDays[day]}</strong><div>{overnight.map(row=><small key={row.id}>00:00 – {row.end} (lanjutan {scheduleDays[row.day]})</small>)}{!periods.length&&!overnight.length&&<p className="mumix-admin-note">Tutup</p>}{periods.map(row=><div className="booking-week-period" key={row.id}><span>{scheduleSummary(row)}</span><button type="button" className="booking-work-secondary" onClick={()=>openSchedule(day,row)} aria-label={'Edit jadwal '+scheduleDays[day]+' '+row.start}>Edit</button><button type="button" className="booking-work-secondary" disabled={busy} onClick={()=>setRows(previous=>previous.filter(p=>p.id!==row.id))} aria-label={'Hapus jadwal '+scheduleDays[day]+' '+row.start}>Hapus</button></div>)}</div><button type="button" className="booking-work-secondary" disabled={busy||rows.length>=28} onClick={()=>openSchedule(day)} aria-label={'Tambah jadwal '+scheduleDays[day]}><WorkIcon name="plus"/></button></div>;})}</div>
-   <button type="button" className="booking-profile-secondary" disabled={busy||rows.length>=28} onClick={()=>openSchedule()}>+ Tambah jadwal</button>
-   <button type="button" className="booking-profile-secondary" disabled={busy||rows.length>=28} onClick={()=>openSchedule(1,null,true)}>Atur beberapa hari sekaligus</button>
+   <div className="booking-week-list">{[1,2,3,4,5,6,0].map(day=>{
+    const periods=rows.filter(row=>row.day===day),overnight=rows.filter(row=>row.day===(day+6)%7&&scheduleRow(row).end>1440);
+    return <div key={day} className="booking-week-row" data-closed={!periods.length&&!overnight.length}>
+     <strong className="booking-week-day">{scheduleDays[day]}</strong>
+     <div className="booking-week-content">
+      {overnight.map(row=><small className="booking-week-overnight" key={row.id}>00:00 – {row.end} (lanjutan {scheduleDays[row.day]})</small>)}
+      {!periods.length&&!overnight.length&&<p className="booking-week-closed">Tutup</p>}
+      {periods.map(row=><div className="booking-week-period" key={row.id}>
+       <span className="booking-week-time">{scheduleSummary(row)}</span>
+       <div className="booking-week-actions">
+        <button type="button" className="booking-work-secondary" disabled={busy} onClick={()=>openSchedule(day,row)} aria-label={'Edit jadwal '+scheduleDays[day]+' '+row.start}><ScheduleActionIcon name="edit"/>Edit</button>
+        <button type="button" className="booking-work-secondary" disabled={busy} onClick={()=>setRows(previous=>previous.filter(p=>p.id!==row.id))} aria-label={'Hapus jadwal '+scheduleDays[day]+' '+row.start}><ScheduleActionIcon name="delete"/>Hapus</button>
+       </div>
+      </div>)}
+     </div>
+     <button type="button" className="booking-work-secondary booking-week-add" disabled={busy||rows.length>=28} onClick={()=>openSchedule(day)} aria-label={'Tambah jadwal '+scheduleDays[day]}><WorkIcon name="plus"/></button>
+    </div>;
+   })}</div>
+   <div className="booking-week-bottom-actions">
+    <button type="button" className="booking-profile-secondary" disabled={busy||rows.length>=28} onClick={()=>openSchedule()} aria-label="+ Tambah jadwal"><WorkIcon name="plus"/>Tambah jadwal</button>
+    <button type="button" className="booking-profile-secondary" disabled={busy||rows.length>=28} onClick={()=>openSchedule(1,null,true)}>Atur beberapa hari sekaligus</button>
+   </div>
   </div>
   <div className="booking-profile-section" data-profile-tab="rules" hidden={tab!=='rules'}>
    <h2>Aturan reservasi</h2>
    <div className="booking-profile-numbers">{profileNumbers.map(([key,label,min,max])=>{
     if(!leadTimeUnits[key])return <label key={key}>{key==='maxRetries'?label+' (kali)':label}<input name={key} type="number" min={min} max={max} step={1} defaultValue={config[key]} required/></label>;
     const title=label.replace(' (menit)',''),field=leads[key],description=leadTimeDescription(leadTimeMinutes(key,field.value,field.unit));
-    return <div key={key}><div className="booking-profile-times"><label>{title}<input name={key} type="number" min="0" step="any" value={field.value} onChange={e=>changeLead(key,e.target.value)} required/></label><label>Satuan<select aria-label={'Satuan '+title.toLowerCase()} value={field.unit} onChange={e=>changeUnit(key,e.target.value)}>{leadTimeUnits[key].map(unit=><option key={unit} value={unit}>{leadUnitLabels[unit]}</option>)}</select></label></div><p className="mumix-admin-note">{description!==null?(key==='leadMin'?'Jarak minimal: ':'Batas pemesanan: ')+description+(key==='leadMax'?' ke depan.':'.'):(key==='leadMin'?'Rentang 0–7 hari.':'Rentang 1 menit–365 hari.')}</p></div>;
+    return <div className="booking-profile-lead" key={key}><div className="booking-profile-times"><label><span>{title}</span><input name={key} type="number" min="0" step="any" value={field.value} onChange={e=>changeLead(key,e.target.value)} required/></label><label><span>Satuan</span><select aria-label={'Satuan '+title.toLowerCase()} value={field.unit} onChange={e=>changeUnit(key,e.target.value)}>{leadTimeUnits[key].map(unit=><option key={unit} value={unit}>{leadUnitLabels[unit]}</option>)}</select></label></div><p className="mumix-admin-note booking-profile-hint">{description!==null?(key==='leadMin'?'Jarak minimal: ':'Batas pemesanan: ')+description+(key==='leadMax'?' ke depan.':'.'):(key==='leadMin'?'Rentang 0–7 hari.':'Rentang 1 menit–365 hari.')}</p></div>;
    })}</div>
   </div>
   {error&&<p className="booking-profile-error" role="alert">{error}</p>}
