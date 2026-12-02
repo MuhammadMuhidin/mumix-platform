@@ -3,7 +3,7 @@ import {tx,HttpError,audit} from './db.mjs';
 import {tenantWrite,assertAccess} from './tenant.mjs';
 import {privateBooking,publicCatalog} from './public.mjs';
 import {loadBooking,balances} from './payments.mjs';
-import {plan,expireHolds} from './engine.mjs';
+import {plan,expireHolds,bookingDatesLocked,changeSlotsLocked} from './engine.mjs';
 import {refundAmount} from '../domain/refund.mjs';
 import {uuid,dateTime,name,money} from '../domain/config.mjs';
 import {digest} from './auth.mjs';
@@ -85,7 +85,18 @@ async function requestChange(c,t,b,x,actor){
  await audit(c,t.id,actor,'reschedule_requested',b.id,{rescheduleId:row.id});return result;
 }
 export async function publicChange(raw,input){const x=parse(change,input);return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});return requestChange(c,t,b,x,null);});}
-export async function changeOptions(raw){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');const cat=await publicCatalog(null,{tenant_id:t.id},c);return {tenant:cat.tenant,service:cat.services.find(s=>s.id===b.service_id),participants:b.participants};});}
+export async function changePreview(raw,action,input){return tx(async c=>{
+ const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');
+ const policy=b.snapshot.policy.reschedule,now=Date.now();
+ if(b.status!=='confirmed'||!policy.enabled||+b.starts_at<=now||+b.starts_at-now<policy.cutoffMinutes*60000)throw new HttpError(409,'Perubahan jadwal tidak tersedia');
+ const prior=(await c.query("SELECT count(*) FILTER(WHERE state='approved')::int AS approved,count(*) FILTER(WHERE state='pending')::int AS pending FROM reschedules WHERE tenant_id=$1 AND booking_id=$2",[t.id,b.id])).rows[0];
+ if(prior.approved>=policy.maxChanges||prior.pending)throw new HttpError(409,'Batas perubahan jadwal tercapai');
+ if((await c.query("SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rowCount)throw new HttpError(409,'Pembatalan sedang diproses');
+ if(action==='slots')return changeSlotsLocked(c,t,b,input);
+ const x=parse(z.object({month:z.string(),duration:z.number().int(),selected:z.record(z.string(),uuid)}).strict(),input);
+ return bookingDatesLocked(c,t,{...x,serviceId:b.service_id,participants:b.participants},{ignoreBooking:b.id,previous:{start:b.starts_at,end:b.ends_at}});
+ });}
+export async function changeOptions(raw){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');const cat=await publicCatalog(null,{tenant_id:t.id},c);return {tenant:cat.tenant,service:cat.services.find(s=>s.id===b.service_id),participants:b.participants,current:{start:b.starts_at,end:b.ends_at}};});}
 const operator=z.discriminatedUnion('action',[
  z.object({action:z.literal('cancel'),bookingId:uuid,reason,business:z.boolean()}),
  z.object({action:z.literal('reject'),bookingId:uuid,reason}),
