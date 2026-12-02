@@ -10,7 +10,7 @@ import RefundStatus from './refund-status';
 import QR from '../../components/qr';
 import Asset from '../../components/asset';
 import {operationState} from '../../../domain/lifecycle-clock.mjs';
-import {statusInfo,proofLabels,remainingPayment,statusSchedule} from '../../../domain/private-status.mjs';
+import {statusInfo,proofLabels,remainingPayment,statusSchedule,initialPaymentDue} from '../../../domain/private-status.mjs';
 const money=n=>Number(n).toLocaleString('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
 function Info({label,children}){return <div><dt>{label}</dt><dd>{children}</dd></div>;}
 function Icon({kind}){return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='success'?<path d="m5 12 4 4L19 6"/>:kind==='warning'?<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>:kind==='danger'?<><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></>:<><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8"/></>}</svg>;}
@@ -40,7 +40,7 @@ export default function Status({token}){
  const notification=toast&&<div className={'booking-private-toast '+(toast.success?'is-success':'is-error')}><Icon kind={toast.success?'success':'danger'}/><span role={toast.success?'status':'alert'}>{toast.message}</span><button type="button" aria-label="Tutup notifikasi" onClick={()=>setToast(null)}>×</button></div>;
  if(!data)return <>{error?<section className="booking-private-unavailable"><h1>Status tidak dapat dimuat</h1><p role="alert">{error}</p><p className="booking-private-muted">Sistem akan mencoba memuat kembali secara otomatis.</p></section>:<PageSkeleton variant="detail"/>}{notification}</>;
  const d=data,[label,tone,description]=statusInfo(d.status),schedule=statusSchedule(d.start,d.end,d.timezone),fmt=x=>new Date(x).toLocaleString('id-ID',{timeZone:d.timezone,dateStyle:'medium',timeStyle:'short'});
- const needsProof=['held','correction'].includes(d.status)&&d.upfront>d.received,showMethod=['held','correction','proof_pending'].includes(d.status),activeDeadline=d.holdUntil&&['held','correction','approval_pending'].includes(d.status);
+ const needsProof=['held','correction'].includes(d.status)&&initialPaymentDue(d.upfront,d.received-d.refunded)>0,showMethod=['held','correction','proof_pending'].includes(d.status),activeDeadline=d.holdUntil&&['held','correction','approval_pending'].includes(d.status);
  const hasDocs=!!d.confirmedAt||d.payments.length>0;
  return <div className="booking-private-status">
  <section className="booking-private-heading"><div><small>Status reservasi privat</small><h1>{d.tenantName}</h1></div><div className="booking-private-sync" data-stale={Boolean(error)}><span><i aria-hidden="true"/>{error?'Pembaruan terganggu':'Diperbarui otomatis'}</span>{lastChecked!==null&&<small>Terakhir diperiksa {new Date(lastChecked).toLocaleTimeString('id-ID',{timeZone:d.timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).replaceAll('.',':')} ({({'Asia/Jakarta':'WIB','Asia/Pontianak':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'})[d.timezone]??d.timezone})</small>}</div></section>
@@ -57,7 +57,7 @@ export default function Status({token}){
  {showMethod&&d.method?.kind==='bank'&&<div className="booking-private-method"><h3>Transfer bank</h3><dl className="booking-private-details"><Info label="Bank">{d.method.details.bank}</Info><Info label="Nomor rekening">{d.method.details.accountNumber}<button type="button" className="booking-private-text-button" onClick={()=>copy(d.method.details.accountNumber,'Nomor rekening')}>Salin rekening</button></Info><Info label="Atas nama">{d.method.details.accountName}</Info></dl></div>}
  {showMethod&&d.method?.kind==='qris'&&<div className="booking-private-method"><h3>QRIS pembayaran</h3><div className="booking-private-qr"><Asset src={'/api/status/'+token+'/qris'} label="QRIS tujuan pembayaran" width={300} height={300}/></div></div>}
  {d.proofs.length>0&&<div className="booking-private-method"><h3>Riwayat bukti pembayaran</h3>{d.proofs.map(p=><div className="booking-private-proof-row" key={p.id}><strong>{money(p.amount)}</strong><span>{proofLabels[p.status]??'Status belum diketahui'}</span>{p.reason&&<small>{p.reason}</small>}</div>)}</div>}
- {needsProof&&<Proof token={token} amount={d.upfront-d.received} onSaved={load}/>}</section>
+ {needsProof&&<Proof key={d.id+':'+initialPaymentDue(d.upfront,d.received-d.refunded)} token={token} amount={initialPaymentDue(d.upfront,d.received-d.refunded)} onSaved={load}/>}</section>
  <Changes token={token} data={d} onSaved={load}/><RefundStatus token={token} data={d} onSaved={load}/><section className="booking-private-card"><ReservationTerms policy={d} total={d.total}/></section>
  </div></div>
  <section className="booking-private-security"><div><strong>Simpan tautan privat Anda</strong><p>Siapa pun yang memiliki tautan ini dapat melihat reservasi. Jangan bagikan kepada orang lain.</p></div><button type="button" className="booking-private-secondary" onClick={()=>copy(window.location.origin+'/status/'+encodeURIComponent(token),'Tautan privat')}>Salin tautan privat</button></section>{notification}

@@ -317,3 +317,14 @@ test('automatic payment references, exceptional receipts and refund settlement a
  assert.equal(after.payments.find(l=>l.id===extra.ledgerId).documentKind,'additional');
  assert.equal((await receipt(b.token,extra.ledgerId)).title,'Bukti penerimaan dana tambahan');
 });
+
+test('public proof rejects a changed amount before accepting image data',async()=>{
+ const f=await fixture();
+ const b=await createBooking(f.slug,await request(f));
+ await q("UPDATE bookings SET status='held',upfront=5000,hold_until=now()+interval '20 minutes' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
+ const {uploadProof}=await import('../../src/server/payments.mjs');
+ for(const amount of [1,4999,5001]){
+  const req=new Request('http://localhost/proof',{method:'POST',headers:{'x-payment-amount':String(amount),'x-request-key':randomBytes(32).toString('hex')},body:'not an image'});
+  await assert.rejects(()=>uploadProof(b.token,req),e=>e.status===409&&/Nominal pembayaran berubah/.test(e.message));
+ }
+});

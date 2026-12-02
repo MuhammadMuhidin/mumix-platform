@@ -4,6 +4,7 @@ import {privateBooking} from './public.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {expireHolds} from './engine.mjs';
 import {uuid,name,money} from '../domain/config.mjs';
+import {initialPaymentDue} from '../domain/private-status.mjs';
 import {paymentIssueLabels} from '../domain/reservation-policy.mjs';
 import {digest} from './auth.mjs';
 import {prepareImage,putImage,imageResponse} from './media.mjs';
@@ -23,7 +24,7 @@ async function checkProof(c,t,b,amount,uploadKey,sha=null){
  if(existing){if(Number(existing.amount)!==amount||sha&&existing.content_sha!==sha)throw new HttpError(409,'Permintaan berbeda');return existing;}
  if(!proofAllowed(b))throw new HttpError(409,'Pengiriman bukti tidak tersedia');
  const bal=await balances(c,t.id,b.id);
- if(amount>Number(b.upfront)-bal.net||amount<=0)throw new HttpError(400,'Nominal melebihi pembayaran awal');
+ if(amount!==initialPaymentDue(b.upfront,bal.net)||amount<=0)throw new HttpError(409,'Nominal pembayaran berubah. Periksa kembali tagihan dan transfer sesuai nominal yang tertera.');
  const counts=(await c.query("SELECT count(*)::int AS n,count(*) FILTER(WHERE status IN ('pending','pending_scan'))::int AS pending FROM payment_proofs WHERE tenant_id=$1 AND booking_id=$2",[t.id,b.id])).rows[0];
  if(counts.pending||counts.n>=1+b.snapshot.maxRetries)throw new HttpError(409,'Batas pengiriman bukti tercapai');return null;
 }
@@ -52,14 +53,14 @@ export async function getEvidence(a,id,kind){
 }
 const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('verify'),bookingId:uuid,proofId:uuid,amount:money,reason:z.string().trim().max(500),reference:name.optional()}),
- z.object({action:z.literal('onsite'),bookingId:uuid,amount:positive,method:z.enum(['cash','bank','qris']),reference:name.optional()}),
+ z.object({action:z.literal('onsite'),bookingId:uuid,amount:positive,method:z.enum(['cash','bank','qris']),operationKey:key.optional(),reference:name.optional()}),
  z.object({action:z.literal('late_receipt'),bookingId:uuid,amount:positive,evidenceId:uuid,method:z.enum(['cash','bank','qris']),issue:z.enum(['late','duplicate','wrong']).optional(),reference:name.optional()}),
  z.object({action:z.literal('refund'),bookingId:uuid,obligationId:uuid,evidenceId:uuid,method:z.enum(['cash','bank','qris']),reference:name.optional()})
 ]);
 export async function paymentCommand(a,input){
  const parsed=parse(command,input),{reference:ignored,...payload}=parsed;
  // Stable identities are assigned by the server; retries use the same ledger reference.
- const identity=payload.proofId??payload.obligationId??payload.evidenceId??payload.bookingId;
+ const identity=payload.proofId??payload.obligationId??payload.evidenceId??(payload.operationKey?payload.bookingId+'-'+payload.operationKey:payload.bookingId);
  const x={...payload,reference:'BOOKING-'+payload.action.toUpperCase()+'-'+identity};
  return tenantWrite(a,'settle',['owner','staff'],async(c,t)=>{
  const b=await loadBooking(c,t,x.bookingId),action='payment:'+x.action,fp=digest(JSON.stringify(x)),prior=(await c.query('SELECT request_hash,result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3',[t.id,action,x.reference])).rows[0];

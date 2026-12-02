@@ -29,3 +29,5 @@ export function cancellationActions(data,{operator=false}={}){
  const active=['held','proof_pending','approval_pending','correction','confirmed'].includes(data.status);
  return {pending,canCancel:active&&!pending&&(operator||cancellationAllowed(data.policy??data)),canChange:data.status==='confirmed'&&!pending&&rescheduleAllowed(data.policy??data)};
 }
+
+export function initialPaymentDue(upfront,net){return Math.max(0,Number(upfront)-Number(net));}

@@ -23,3 +23,6 @@ test('pending cancellation hides repeat cancellation and rescheduling actions',(
  for(const status of ['held','proof_pending','approval_pending','correction'])assert.equal(cancellationActions({status,cancellations:[request]}).canCancel,false);
  assert.equal(cancellationActions({...base,status:'cancelled'}).canCancel,false);
 });
+
+import {initialPaymentDue} from '../src/domain/private-status.mjs';
+test('payment amount is fixed to the remaining initial payment',()=>{assert.equal(initialPaymentDue(12500,0),12500);assert.equal(initialPaymentDue(12500,2500),10000);assert.equal(initialPaymentDue(12500,12500),0);assert.equal(initialPaymentDue(12500,13000),0);});
