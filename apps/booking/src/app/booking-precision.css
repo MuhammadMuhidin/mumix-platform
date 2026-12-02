@@ -328,3 +328,8 @@ body[data-mumix-product="booking"] .booking-precision-private-actions>button{min
 [data-dashboard-product="booking"] .booking-reservation-detail .booking-refund-form{border:0;padding:0;background:transparent}
 .booking-refund-steps{display:grid;gap:8px;margin:0;padding-left:1.25rem;font-size:.9rem;line-height:1.5}
 .booking-private-card .booking-refund-card form{border-top:1px solid #e9dfc5;padding-top:12px}
+
+/* Keep account form action separated from the last field on mobile and desktop. */
+[data-dashboard-product="booking"] .booking-work-modal .booking-bank-form{display:grid;gap:12px;margin:0}
+[data-dashboard-product="booking"] .booking-bank-form>.booking-precision-form-actions{margin-top:4px;padding-top:4px}
+[data-dashboard-product="booking"] .booking-bank-form>.booking-precision-form-actions>button{min-height:44px;width:100%;margin:0}
