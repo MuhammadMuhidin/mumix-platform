@@ -737,7 +737,7 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
   await expect(owner.getByRole('dialog',{name:'Buang perubahan?'})).toBeVisible();
   await owner.getByRole('button',{name:'Batal',exact:true}).click();
   await expect(modal.getByLabel('Nama pengunjung')).toHaveValue('Pengunjung manual');
-  await modal.getByLabel('Pengunjung menyetujui ketentuan reservasi.').check();
+  const consent=modal.getByLabel('Pengunjung menyetujui syarat dan ketentuan');await expect(consent).not.toBeChecked();await modal.getByRole('button',{name:'syarat dan ketentuan',exact:true}).click();const terms=page.getByRole('dialog',{name:'Syarat dan ketentuan'});await expect(terms).toBeVisible();await expect(terms.getByText('Pembatalan',{exact:true})).toBeVisible();await expect(terms.getByText('Ubah jadwal',{exact:true})).toBeVisible();await terms.getByRole('button',{name:'Tutup',exact:true}).click();await expect(consent).not.toBeChecked();await consent.check();await expect(terms).not.toBeVisible();
   await modal.getByRole('button',{name:'Buat reservasi',exact:true}).click();
   await expect(modal.getByRole('button',{name:'Coba lagi',exact:true})).toBeVisible();
   await modal.getByRole('button',{name:'Coba lagi',exact:true}).click();

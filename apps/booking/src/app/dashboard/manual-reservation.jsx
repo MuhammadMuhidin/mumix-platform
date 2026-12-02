@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Modal,Confirmation,WorkIcon} from './work-ui';
-import ReservationTerms from '../components/reservation-terms';
+import ReservationConsent from '../components/reservation-consent';
 import {BookingDateCalendar,useAvailabilityPreview} from '../components/booking-availability';
 import {bookingError,dateError,timeError,participantError,localDate} from '../../domain/public-booking-slots.mjs';
 import {normalizePhone} from '../../domain/availability.mjs';
@@ -88,8 +88,8 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
     {step===2&&<><div className="booking-manual-review">{summary}</div>
      <p className="booking-manual-hint">{slot.quote.upfront>0?'Reservasi dikonfirmasi setelah pembayaran diterima.':s.confirmation==='manual'?'Reservasi menunggu persetujuan operator.':'Reservasi dikonfirmasi otomatis.'} {slot.quote.total===0?'Gratis.':s.paymentMode==='onsite'?'Bayar di tempat.':s.paymentMode==='deposit'?'Pembayaran uang muka.':'Bayar penuh di muka.'}</p>
      {slot.quote.upfront>0&&<fieldset><legend>Metode pembayaran</legend><div className="booking-manual-options">{catalog.methods.map(m=><button type="button" key={m.id} disabled={busy||uncertain} className="booking-manual-choice" aria-pressed={visitor.methodId===m.id} onClick={()=>editVisitor({methodId:m.id})}>{m.label}</button>)}</div>{!catalog.methods.length&&<p role="alert">Belum ada metode pembayaran aktif.</p>}</fieldset>}
-     <ReservationTerms policy={slot?.quote.policy??s} total={slot?.quote.total??s.price} review/>
-     <label className="booking-manual-consent"><input type="checkbox" checked={visitor.consent} disabled={busy||uncertain} required onChange={e=>setVisitor(v=>({...v,consent:e.target.checked}))}/> Pengunjung menyetujui ketentuan reservasi.</label>
+     
+     <ReservationConsent checked={visitor.consent} disabled={busy||uncertain||!slot} onChange={checked=>{setDirty(true);setVisitor(v=>({...v,consent:checked}));}} service={s} tenant={tenant} quote={slot.quote} internal refresh={signal=>request('quote',slot.range,signal)} onQuote={q=>{if(q.quoteHash!==slot.quote.quoteHash){setVisitor(v=>({...v,consent:false}));attempt.current=null;setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setSlot(old=>({...old,quote:q}));}}/>
     </>}
     {msg&&<p role="alert" className="booking-manual-error">{msg}</p>}
     </fieldset>

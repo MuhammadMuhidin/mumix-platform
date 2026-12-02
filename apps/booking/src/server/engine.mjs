@@ -112,7 +112,7 @@ export async function resolveSlug(c,slug){const t=(await c.query('SELECT id FROM
 function quoteHash(t,p){return digest(JSON.stringify([t.timezone,t.config,p.s.id,p.s.name,p.s.config,p.s.payment_mode,p.s.confirmation,p.s.buffer_before,p.s.buffer_after,p.time.start,p.time.end,p.time.total,p.time.upfront]));}
 export async function availability(slug,input,a=null){
  const x=parse(range,input);
- return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),policy:policyView(p.s.config),confirmation:p.s.confirmation,settleBefore:p.s.config.settleBefore,available:true};});
+ return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),policy:policyView(p.s.config),confirmation:p.s.confirmation,settleBefore:p.s.config.settleBefore,paymentMode:p.s.payment_mode,autoComplete:p.s.config.autoComplete===true,rules:{holdMinutes:t.config.holdMinutes,earlyMinutes:t.config.earlyMinutes??15,lateMinutes:t.config.lateMinutes??15,leadMin:t.config.leadMin,leadMax:t.config.leadMax},available:true};});
 }
 // Bounded previews use the same tenant lock, access rules and planner as final booking.
 async function previewAccess(slug,a,run){
