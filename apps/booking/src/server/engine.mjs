@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {sessionImpact,enforceImpact} from './action-guard.mjs';
 import {z} from 'zod';
 import {tx,tenantLock,HttpError,audit} from './db.mjs';
 import {tenantWrite,assertAccess} from './tenant.mjs';
@@ -83,9 +84,10 @@ export async function createSession(a,input){
  await audit(c,t.id,a.id,'session_create',ss.id);return ss;
  });
 }
-export async function deactivateSession(a,id){
+export async function deactivateSession(a,id,preview=false){
  parse(uuid,id);return tenantWrite(a,'configure',['owner'],async(c,t)=>{
  await expireHolds(c,t.id);
+ const impact=await sessionImpact(c,t,id);if(preview)return impact;enforceImpact(impact);
  if((await c.query('SELECT 1 FROM allocations WHERE tenant_id=$1 AND session_id=$2 AND active',[t.id,id])).rowCount)throw new HttpError(409,'Sesi memiliki reservasi aktif');
  if(!(await c.query('UPDATE service_sessions SET active=false WHERE tenant_id=$1 AND id=$2',[t.id,id])).rowCount)throw new HttpError(404,'Sesi tidak ditemukan');await audit(c,t.id,a.id,'session_deactivate',id);return {ok:true};
  });

@@ -1,4 +1,6 @@
 import {z} from 'zod';
+import {adminImpact,enforceImpact} from './action-guard.mjs';
+import {expireHolds} from './engine.mjs';
 import {tx,db,tenantLock,HttpError,audit} from './db.mjs';
 import {randomBytes} from 'node:crypto';
 import {hashPassword} from './auth.mjs';
@@ -40,7 +42,7 @@ export async function adminSubscriptionHistory(actor,tenantId,page){
  FROM history ORDER BY start_at DESC,end_at DESC,id DESC LIMIT $2 OFFSET $3`,[tenantId,size+1,(page-1)*size]);
  return {items:rows.slice(0,size),hasMore:rows.length>size};
 }
-export async function adminCommand(actor,input){
+export async function adminCommand(actor,input,preview=false){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
  const parsed=command.safeParse(input);if(!parsed.success)throw new HttpError(400,'Data tidak valid');
  const x=parsed.data;
@@ -53,6 +55,7 @@ export async function adminCommand(actor,input){
   await c.query('SELECT pg_advisory_xact_lock(78162043)');
   const old=x.action==='update_package'?(await c.query('SELECT regular_price,featured FROM packages WHERE id=$1 FOR UPDATE',[x.id])).rows[0]:null;
   if(x.action==='update_package'&&!old)throw new HttpError(404,'Paket tidak ditemukan');
+  const impact=await adminImpact(c,x);if(preview)return impact;enforceImpact(impact);
   const regular=x.regularPrice===undefined?(old?.regular_price??null):x.regularPrice;
   if(regular!==null&&BigInt(regular)<=BigInt(x.price))throw new HttpError(400,'Harga normal harus lebih besar dari harga jual');
   const active=x.action==='create_package'||x.active;
@@ -64,11 +67,14 @@ export async function adminCommand(actor,input){
   await audit(c,null,actor.id,x.action,q.rows[0].id);return q.rows[0];
  }
  if(x.action==='create_owner'){
+  if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
   const tenant=(await c.query('INSERT INTO tenants(name) VALUES($1) RETURNING id',[x.name])).rows[0];
   await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash,must_change_password,temporary_password_expires_at) VALUES($1,'owner',$2,$3,true,now()+interval '24 hours')",[tenant.id,x.username,hash]);
   await audit(c,tenant.id,actor.id,x.action,tenant.id);return {...tenant,credential};
  }
  const t=await tenantLock(c,x.tenantId);
+ if(x.action==='suspend'){await expireHolds(c,t.id);const impact=await adminImpact(c,x,t);if(preview)return impact;enforceImpact(impact);}
+ else if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
  if(x.action==='activate'){
   const p=(await c.query('SELECT id,name,description,price,duration_days FROM packages WHERE id=$1 AND active FOR SHARE',[x.packageId])).rows[0];if(!p)throw new HttpError(404,'Paket tidak aktif');
   const existing=(await c.query('SELECT id,package_id,end_at FROM subscriptions WHERE tenant_id=$1 AND reference=$2',[t.id,x.reference])).rows[0];

@@ -24,18 +24,18 @@ function SubscriptionSummary({tenant,plan,preview}){
 }
 export default function Admin({panel}){const [data,setData]=useState(empty),[message,setMessage]=useState(''),[issued,setIssued]=useState(''),[busy,setBusy]=useState(false),[edit,setEdit]=useState(null),[loading,setLoading]=useState(true),[loadFailed,setLoadFailed]=useState(false),[modal,setModal]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState(''),[tenantId,setTenantId]=useState(''),[packageId,setPackageId]=useState('');
  const editForm=useRef(null),editTrigger=useRef(null),submitLock=useRef(false);
- const [resetConfirmation,setResetConfirmation]=useState(null),[activationConfirmation,setActivationConfirmation]=useState(null),[suspendConfirmation,setSuspendConfirmation]=useState(null);
+ const [resetConfirmation,setResetConfirmation]=useState(null),[activationConfirmation,setActivationConfirmation]=useState(null),[suspendConfirmation,setSuspendConfirmation]=useState(null),[packageConfirmation,setPackageConfirmation]=useState(null);
  useEffect(()=>{if(edit){editForm.current?.querySelector('input[name="name"]')?.focus();}},[edit]);
  async function refresh(){const r=await fetch('/api/admin',{cache:'no-store'});if(!r.ok)throw Error('Gagal memuat data');setData(await r.json());}
  useEffect(()=>{fetch('/api/admin',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Gagal memuat data');return r.json();}).then(setData).catch(e=>{setLoadFailed(true);setMessage(friendlyError(e));}).finally(()=>setLoading(false));},[]);
  async function submit(e,action){
   e.preventDefault();
-  if(submitLock.current||busy||issued||resetConfirmation||activationConfirmation||suspendConfirmation)return;
+  if(submitLock.current||busy||issued||resetConfirmation||activationConfirmation||suspendConfirmation||packageConfirmation)return;
   const form=e.currentTarget,x=Object.fromEntries(new FormData(form));
   if('price'in x)x.price=Number(x.price);
   if('durationDays'in x)x.durationDays=Number(x.durationDays);
   if(action==='create_package'||action==='update_package'){x.regularPrice=x.regularPrice.trim()===''?null:Number(x.regularPrice);x.featured=form.elements.featured.checked;}
-  if(action==='update_package'){x.id=edit.id;x.active=form.elements.active.checked;}
+  if(action==='update_package'){x.id=edit.id;x.active=form.elements.active.checked;if(edit.active&&!x.active){setMessage('');setPackageConfirmation({form,x});return;}}
   if(action==='reset_owner'){setMessage('');setResetConfirmation({form,x});setModal('reset');return;}
   if(action==='activate'){
    const tenant=data.tenants.find(t=>t.id===x.tenantId),plan=data.packages.find(p=>p.id===x.packageId&&p.active);
@@ -48,7 +48,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
    if(!tenant){setMessage('Pilih pelanggan.');return;}
    const states={none:'Normal',limited:'Terbatas',blocked:'Terblokir'},label={none:'Pulihkan akses',limited:'Batasi akses',blocked:'Blokir pelanggan'}[x.state];
    const description={none:'Pembatasan dicabut. Akses tetap mengikuti masa aktif langganan dan aturan publikasi.',limited:'Pelanggan tidak dapat membuat reservasi baru atau mengubah konfigurasi. Pembacaan dan penyelesaian transaksi tetap tersedia.',blocked:'Akses pelanggan dihentikan dan seluruh sesi akun dalam usaha ini dicabut.'}[x.state];
-   setMessage('');setSuspendConfirmation({form,x,intent:{title:label+'?',label,danger:x.state!=='none',icon:'users',description,rows:[['Pelanggan',tenant.name+' — '+tenant.username],['Status saat ini',states[tenant.suspension]],['Status baru',states[x.state]],['Alasan',x.reason]]}});setModal('suspend');return;
+   setMessage('');setSuspendConfirmation({form,x,intent:{impact:{endpoint:'/api/admin',body:{action:'suspend',...x}},title:label+'?',label,danger:x.state!=='none',icon:'users',description,rows:[['Pelanggan',tenant.name+' — '+tenant.username],['Status saat ini',states[tenant.suspension]],['Status baru',states[x.state]],['Alasan',x.reason]]}});setModal('suspend');return;
   }
   await execute(form,action,x);
  }
@@ -59,7 +59,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
    const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...x})});
    const j=await responseJson(r);
    if(j.credential)setIssued(j.credential);
-   form.reset();setEdit(null);setResetConfirmation(null);setActivationConfirmation(null);setSuspendConfirmation(null);setModal('');
+   form.reset();setEdit(null);setResetConfirmation(null);setActivationConfirmation(null);setSuspendConfirmation(null);setPackageConfirmation(null);setModal('');
    if(action==='reset_owner'&&!j.credential){setMessage('Reset diproses, tetapi kata sandi sementara tidak diterima. Periksa akun sebelum mengulang.');return;}
    try{await refresh();setMessage('Tersimpan');}catch{setMessage('Perubahan tersimpan, tetapi data belum dapat diperbarui. Muat ulang halaman.');}
   }catch(e){setMessage(mutationError(e));}finally{submitLock.current=false;setBusy(false);}
@@ -93,7 +93,8 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
    </article>;
   })}</div>}
  </section>
- {modal==='package'&&<Modal title={edit?'Edit paket':'Tambah paket'} busy={busy} onClose={()=>{setModal('');setEdit(null);setMessage('');}}><Notice message={message} onDismiss={()=>setMessage('')}/><form className="booking-admin-plan-form" ref={editForm} key={edit?.id||'new'} onSubmit={e=>submit(e,edit?'update_package':'create_package')}>
+ {modal==='package'&&packageConfirmation&&<ConfirmDialog intent={{title:'Nonaktifkan paket?',label:'Nonaktifkan paket',danger:true,icon:'wallet',description:'Periksa dampak pada pelanggan yang sudah berlangganan.',rows:[['Paket',edit.name]],impact:{endpoint:'/api/admin',body:{action:'update_package',...packageConfirmation.x}}}} busy={busy} error={message} onCancel={()=>{setPackageConfirmation(null);setMessage('');}} onConfirm={()=>execute(packageConfirmation.form,'update_package',packageConfirmation.x)}/>} 
+ {modal==='package'&&!packageConfirmation&&<Modal title={edit?'Edit paket':'Tambah paket'} busy={busy} onClose={()=>{setModal('');setEdit(null);setMessage('');}}><Notice message={message} onDismiss={()=>setMessage('')}/><form className="booking-admin-plan-form" ref={editForm} key={edit?.id||'new'} onSubmit={e=>submit(e,edit?'update_package':'create_package')}>
   <div className="booking-plan-form-heading"><h2>{edit?'Edit paket':'Tambah paket'}</h2><p>{edit?'Perbarui informasi paket '+edit.name+'.':'Tentukan informasi paket yang akan ditampilkan di beranda.'}</p></div>
   <div className="booking-plan-fields"><label>Nama<input name="name" defaultValue={edit?.name} required/></label><label>Durasi (hari)<input name="durationDays" type="number" min="1" max="3650" defaultValue={edit?.duration_days} required/></label>
   <label>Harga jual (rupiah)<input name="price" type="number" min="0" max="1000000000000" step="1" defaultValue={edit?.price} required/></label>

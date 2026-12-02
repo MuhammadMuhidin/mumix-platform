@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {catalogImpact,enforceImpact} from './action-guard.mjs';
 import {db,HttpError,audit} from './db.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {profile,service,resource,method,uuid,name,dateTime} from '../domain/config.mjs';
@@ -20,7 +21,7 @@ export async function catalog(a){if(a.role!=='owner'||!a.tenant_id)throw new Htt
  const queries=['SELECT id,name,slug,timezone,publication,published_at,expires_at,suspension,config FROM tenants WHERE id=$1','SELECT * FROM services WHERE tenant_id=$1 ORDER BY name LIMIT 500','SELECT * FROM resources WHERE tenant_id=$1 ORDER BY name LIMIT 500','SELECT * FROM service_resources WHERE tenant_id=$1','SELECT * FROM blocks WHERE tenant_id=$1 AND ends_at>now() ORDER BY starts_at LIMIT 500','SELECT * FROM payment_methods WHERE tenant_id=$1 ORDER BY label LIMIT 100',"SELECT id,username,active FROM accounts WHERE tenant_id=$1 AND role='staff' ORDER BY username LIMIT 100",'SELECT * FROM service_sessions WHERE tenant_id=$1 AND ends_at>now() ORDER BY starts_at LIMIT 500',"SELECT id,purpose,service_id,resource_id FROM media_assets WHERE tenant_id=$1 AND active AND purpose<>'qris' ORDER BY purpose,id LIMIT 500"];
  const [t,s,r,g,b,m,a2,ss,media]=await Promise.all(queries.map(q=>db().query(q,[id])));return {tenant:t.rows[0],services:s.rows,resources:r.rows,groups:g.rows,blocks:b.rows,methods:m.rows,staff:a2.rows,sessions:ss.rows,media:media.rows};
 }
-export async function catalogCommand(a,cmd){
+export async function catalogCommand(a,cmd,preview=false){
  if(!cmd||typeof cmd.action!=='string')throw new HttpError(400,'Data tidak valid');
  const action=cmd.action;
  if(['staff_create','staff_reset'].includes(action)&&Object.hasOwn(cmd,'password'))throw new HttpError(400,'Kata sandi sementara dibuat oleh sistem');
@@ -28,6 +29,17 @@ export async function catalogCommand(a,cmd){
  const pass=credential?await hashPassword(credential):null;
  return tenantWrite(a,'configure',['owner'],async(c,t)=>{
  await expireHolds(c,t.id);let entity=null;
+  // Both preview and mutation use the tenant lock and identical guard rules.
+  let guarded=null;
+  if(action==='master_state')guarded={action,data:validate(z.object({kind:z.enum(['service','resource','method']),id:uuid,operation:z.enum(['activate','deactivate','delete'])}),cmd.data)};
+  else if(action==='staff_state')guarded={action,data:validate(z.object({id:uuid,active:z.boolean()}),cmd.data)};
+  else if(action==='publication')guarded={action,state:validate(z.enum(['live','paused']),cmd.state)};
+  else if(['unblock','asset_hide'].includes(action))guarded={action,id:validate(uuid,cmd.id)};
+  else if(action==='resource')guarded={action,data:validate(resource,cmd.data)};
+  else if(action==='service')guarded={action,data:validate(service,cmd.data)};
+  else if(action==='payment_method')guarded={action,data:validate(method,cmd.data)};
+  if(guarded){const impact=await catalogImpact(c,t,guarded);if(preview)return impact;enforceImpact(impact);}
+  else if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
  if(action==='profile'){
   const v=validate(profile,cmd.data);
   if(t.published_at&&t.slug!==v.slug)throw new HttpError(409,'Slug terkunci');
