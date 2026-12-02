@@ -5,7 +5,7 @@ const fonts=path.join(process.cwd(),'node_modules/@fontsource/noto-sans/files');
 export function printable(value){return String(value??'').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,1500);}
 export function documentFilename(doc){
  const names={booking:'bukti-reservasi',receipt:'kuitansi-pembayaran',additional:'bukti-penerimaan-dana-tambahan',refund:'kuitansi-pengembalian-dana'};
- return names[doc.documentKind]||({'Laporan operasional':'laporan-operasional','Laporan keuangan':'laporan-keuangan','Riwayat pelanggan':'riwayat-pelanggan'}[doc.title])||'mumix-booking';
+ return names[doc.documentKind]||({'Laporan operasional':'laporan-operasional','Laporan keuangan':'laporan-keuangan','Laporan pembayaran':'laporan-pembayaran','Riwayat pelanggan':'riwayat-pelanggan'}[doc.title])||'mumix-booking';
 }
 const currencyLabel=label=>/rupiah|\(Rp\)/i.test(label);
 const financeSummary=new Set(['Penerimaan bruto','Refund dibayar','Penerimaan bersih (bukan laba)','Sisa tagihan reservasi aktif (jadwal dalam periode)']);
