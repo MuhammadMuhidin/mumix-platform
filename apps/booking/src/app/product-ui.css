@@ -386,3 +386,6 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 .booking-unblock-details>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:8px;align-items:start}
 .booking-unblock-details dt{color:var(--dashboard-muted);font-size:.85rem}
 .booking-unblock-details dd{margin:0;text-align:right;font-size:.9rem;font-weight:650;overflow-wrap:anywhere}
+
+/* Read recovery is a persistent status, not an action toast. */
+.booking-sync-warning{margin:0 0 12px;padding:12px 14px;border:1px solid #b7791f;border-radius:12px;background:#fff7e3;color:#744a09;overflow-wrap:anywhere}

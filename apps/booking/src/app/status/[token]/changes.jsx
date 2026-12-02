@@ -1,4 +1,5 @@
 'use client';
+import {friendlyError} from '../../../domain/visible-polling.mjs';
 import {useRef,useState} from 'react';
 import ChangeForm from '../../components/change-form';
 import {changeLabels} from '../../../domain/private-status.mjs';
@@ -6,8 +7,8 @@ export default function Changes({token,data,onSaved}){
  const [options,setOptions]=useState(null),[message,setMessage]=useState(''),[failed,setFailed]=useState(false),[busy,setBusy]=useState(false);const lock=useRef(false);
  const path='/api/status/'+token+'/change';
  async function send(action,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,data:body})}),j=await r.json();if(!r.ok)throw Error(j.error);return j;}
- async function cancel(e){e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setFailed(false);setMessage('');try{const r=await send('cancel',{reason:new FormData(e.currentTarget).get('reason')});setMessage(r.status==='pending'?'Permintaan menunggu persetujuan pengelola.':'Reservasi dibatalkan.');onSaved?.();}catch(e){setFailed(true);setMessage(e.message);}finally{lock.current=false;setBusy(false);}}
- async function load(){if(lock.current)return;lock.current=true;setBusy(true);setFailed(false);setMessage('');try{const r=await fetch(path,{cache:'no-store'}),j=await r.json();if(!r.ok)throw Error(j.error);setOptions(j);}catch(e){setFailed(true);setMessage(e.message);}finally{lock.current=false;setBusy(false);}}
+ async function cancel(e){e.preventDefault();if(lock.current)return;lock.current=true;setBusy(true);setFailed(false);setMessage('');try{const r=await send('cancel',{reason:new FormData(e.currentTarget).get('reason')});setMessage(r.status==='pending'?'Permintaan menunggu persetujuan pengelola.':'Reservasi dibatalkan.');onSaved?.();}catch(e){setFailed(true);setMessage(friendlyError(e));}finally{lock.current=false;setBusy(false);}}
+ async function load(){if(lock.current)return;lock.current=true;setBusy(true);setFailed(false);setMessage('');try{const r=await fetch(path,{cache:'no-store'}),j=await r.json();if(!r.ok)throw Error(j.error);setOptions(j);}catch(e){setFailed(true);setMessage(friendlyError(e));}finally{lock.current=false;setBusy(false);}}
  const canCancel=['held','proof_pending','approval_pending','correction','confirmed'].includes(data.status),canChange=data.status==='confirmed'&&data.reschedule.enabled;
  const hasHistory=data.cancellations?.length||data.changes?.length;
  if(!canCancel&&!canChange&&!hasHistory&&!message)return null;
