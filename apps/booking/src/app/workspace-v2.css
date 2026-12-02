@@ -62,11 +62,6 @@
 .booking-master-meta,.booking-master-payment{display:flex;align-items:center;flex-wrap:wrap;gap:6px;color:var(--dashboard-muted);font-size:.88rem}
 .booking-master-actions{display:flex;align-items:flex-start;gap:8px;padding-top:10px;border-top:1px solid var(--dashboard-line)}
 .booking-master-actions>button{flex:1}
-.booking-action-menu{position:relative;min-width:44px}
-.booking-action-menu>summary{display:grid;place-items:center;min-height:44px;cursor:pointer;border:1px solid var(--dashboard-line);border-radius:9px;list-style:none;font-weight:700}
-.booking-action-menu>summary::-webkit-details-marker{display:none}
-.booking-action-menu[open]{min-width:100px}
-.booking-action-menu>div{display:grid;gap:6px;margin-top:6px}
 .booking-calendar-strip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 [data-dashboard-product="booking"] .booking-calendar-strip button{display:grid;justify-items:center;align-content:center;gap:4px;min-width:0;padding:8px 2px;background:#f7f7fb;color:var(--dashboard-ink);border:1px solid var(--dashboard-line);box-shadow:none}
 [data-dashboard-product="booking"] .booking-calendar-strip button[aria-pressed="true"]{background:#7856b8;color:white}
@@ -95,3 +90,44 @@
 [data-dashboard-product="booking"] .booking-work-modal-body>header{padding:12px 0}
 [data-dashboard-product="booking"] .booking-work-modal .booking-work-toast{position:fixed;bottom:16px;right:16px;width:min(380px,calc(100vw - 32px));margin:0}
 [data-dashboard-product="booking"] .booking-report-panel>.booking-work-tabs:first-of-type{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+
+/* Booking confirmation: compact, contextual, no browser dialogs or single-action overflow. */
+[data-dashboard-product="booking"] .booking-master-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px}
+[data-dashboard-product="booking"] .booking-master-actions>button{width:100%;min-width:0;min-height:44px;padding:9px 6px;line-height:1.3;white-space:normal}
+[data-dashboard-product="booking"] .booking-danger-secondary{color:#991b1b;border-color:#e6b8b8;background:#fff}
+[data-dashboard-product="booking"] .booking-danger-secondary:hover:not(:disabled){color:#991b1b;background:#fff1f2}
+.booking-confirm-modal{position:fixed;inset:0;margin:auto;width:min(480px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);padding:0;border:1px solid #e5e1eb;border-radius:16px;background:#fff;color:#1e293b;overflow:auto;box-sizing:border-box}
+[data-dashboard-product="booking"] .booking-confirm-modal{width:min(480px,calc(100% - 24px))}
+.booking-confirm-modal::backdrop{background:#18253599}
+.booking-confirm-modal .booking-work-modal-body{padding:18px}
+.booking-confirm-modal .booking-work-modal-body>header{position:static;border:0;padding:0;text-align:center;justify-content:center}
+.booking-confirm-modal header h2{font-size:1.2rem}
+.booking-confirmation{display:grid;gap:14px;min-width:0;color:#1e293b}
+.booking-confirmation-heading{display:grid;justify-items:center;gap:8px;text-align:center}
+.booking-confirmation-heading :is(h3,p){margin:0}
+.booking-confirmation-heading p{color:#52616e;font-size:.92rem}
+.booking-confirmation-icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#ede9fe;color:#5b3e96}
+.booking-confirmation-icon svg{width:23px;height:23px}
+.booking-confirmation[data-danger="true"] .booking-confirmation-icon{background:#fee2e2;color:#991b1b}
+.booking-confirmation-facts{margin:0;padding:12px;background:#f7f7fb;border-radius:10px;display:grid;gap:10px}
+.booking-confirmation-facts>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);align-items:start;gap:8px}
+.booking-confirmation-facts dt{font-size:.85rem;color:#52616e}
+.booking-confirmation-facts dd{margin:0;text-align:right;overflow-wrap:anywhere;font-weight:600}
+.booking-confirmation-note,.booking-confirmation-error{margin:0;padding:10px 12px;border-radius:9px;background:#f7f7fb;font-size:.88rem}
+.booking-confirmation-error{background:#fff1f2;color:#991b1b}
+.booking-confirmation-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.booking-confirmation .booking-confirmation-actions button{min-width:0;min-height:44px;margin:0;padding:9px 6px;white-space:normal;border-radius:9px;box-shadow:none}
+.booking-confirmation .booking-confirmation-actions .booking-work-secondary{color:#5b3e96;background:#fff;border:1px solid #d7cbe9}
+.booking-confirmation .booking-confirmation-actions .booking-confirm-submit{color:white;background:#7856b8;border:1px solid #7856b8}
+.booking-confirmation[data-danger="true"] .booking-confirmation-actions .booking-confirm-submit{background:#b91c1c;border-color:#b91c1c}
+.booking-confirmation-actions button:disabled{opacity:.6;cursor:not-allowed}
+.booking-confirmation [hidden],.booking-confirm-content[hidden]{display:none!important}
+
+/* Inline review is used inside an already-open detail modal and the private status page. */
+.booking-reservation-detail.booking-confirm-content[hidden],.booking-private-form.booking-confirm-content[hidden],form.booking-confirm-content[hidden]{display:none!important}
+.booking-private-changes .booking-confirmation,.booking-reservation-detail .booking-confirmation{border:1px solid #e5e1eb;border-radius:12px;padding:14px;margin:10px 0;background:#fff}
+
+/* Preserve the existing modern confirmation layouts, with a distinct destructive action. */
+[data-dashboard-product="booking"] .booking-staff-state-confirm:has([data-pausing="true"]) .booking-publication-actions>button:last-child,
+[data-dashboard-product="booking"] .booking-publication-confirm:has([data-pausing="true"]) .booking-publication-actions>button:last-child,
+[data-dashboard-product="booking"] .booking-reset-confirmation .booking-reset-actions>button:last-child{background:#b91c1c;border-color:#b91c1c;color:#fff}

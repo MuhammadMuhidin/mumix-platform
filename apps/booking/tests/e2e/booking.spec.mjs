@@ -221,6 +221,28 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  const wizard=owner.getByRole('dialog',{name:'Tambah layanan'});await expect(wizard).toBeVisible();await wizard.getByLabel('Nama layanan').fill('Studio reguler');await wizard.getByRole('button',{name:'3. Sumber daya'}).click();await wizard.getByLabel('Studio',{exact:true}).check();await wizard.getByRole('button',{name:'7. Ringkasan'}).click();await wizard.getByRole('button',{name:'Simpan layanan'}).click();await expect(wizard).not.toBeVisible();await expect(owner.getByRole('heading',{name:'Studio reguler'})).toBeVisible();
  for(const width of [320,390,1440]){
   await owner.setViewportSize({width,height:844});
+  await owner.goto('/dashboard?bagian=sumber-daya');
+  const resourceCard=owner.locator('.booking-work-card').filter({has:owner.getByRole('heading',{name:'Studio',exact:true})});
+  await expect(resourceCard.locator('.booking-action-menu')).toHaveCount(0);
+  const resourceActions=resourceCard.locator('.booking-master-actions button');
+  await expect(resourceActions).toHaveCount(2);
+  const geometry=await resourceActions.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {width:r.width,height:r.height,y:r.y};}));
+  expect(Math.abs(geometry[0].width-geometry[1].width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(geometry[0].height-geometry[1].height)).toBeLessThanOrEqual(1);
+  expect(Math.abs(geometry[0].y-geometry[1].y)).toBeLessThanOrEqual(1);
+  await resourceCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
+  const resourceConfirm=owner.getByRole('dialog',{name:'Nonaktifkan sumber daya?'});
+  await expect(resourceConfirm).toBeVisible();await expect(resourceConfirm.getByText('Studio',{exact:true})).toBeVisible();
+  await resourceConfirm.getByRole('button',{name:'Batal',exact:true}).click();
+  await expect(resourceCard.locator('.booking-work-status')).toHaveText('Aktif');
+  await owner.goto('/dashboard?bagian=layanan');
+  const serviceCard=owner.locator('.booking-work-card').filter({has:owner.getByRole('heading',{name:'Studio reguler',exact:true})});
+  await expect(serviceCard.locator('.booking-action-menu')).toHaveCount(0);
+  await serviceCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
+  const serviceConfirm=owner.getByRole('dialog',{name:'Nonaktifkan layanan?'});
+  await expect(serviceConfirm.getByText('Studio reguler',{exact:true})).toBeVisible();
+  await serviceConfirm.getByRole('button',{name:'Batal',exact:true}).click();
+  await expect(serviceCard.locator('.booking-work-status')).toHaveText('Aktif');
   await owner.goto('/dashboard?bagian=pembayaran');
   const qr=owner.getByRole('link',{name:'Atur QRIS'});
   await expect(qr).toHaveCSS('color','rgb(120, 86, 184)');
@@ -319,7 +341,13 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  const staffCard=owner.locator('.booking-work-card').filter({has:owner.getByRole('heading',{name:staffName,exact:true})});
  for(const width of [320,390,1440]){
   await owner.setViewportSize({width,height:844});
-  if(await staffCard.locator('details:not([open]) summary').count())await staffCard.locator('summary').click();await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
+  await expect(staffCard.locator('.booking-action-menu')).toHaveCount(0);
+  await expect(staffCard.locator('.booking-master-actions button')).toHaveCount(2);
+  await staffCard.getByRole('button',{name:'Reset kata sandi',exact:true}).click();
+  const resetStaff=owner.getByRole('dialog',{name:'Reset kata sandi staf',exact:true});
+  await expect(resetStaff.getByText(staffName,{exact:true})).toBeVisible();
+  await resetStaff.getByRole('button',{name:'Batal',exact:true}).click();
+  await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
   const confirm=owner.getByRole('dialog',{name:'Nonaktifkan staf?'});
   await expect(confirm).toBeVisible();
   await expect(confirm.getByText(staffName,{exact:true})).toBeVisible();
@@ -328,10 +356,10 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await confirm.getByRole('button',{name:'Batal'}).click();
   await expect(staffCard.locator('.booking-work-status')).toHaveText('Aktif');
  }
- if(await staffCard.locator('details:not([open]) summary').count())await staffCard.locator('summary').click();await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
+ await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
  await owner.getByRole('dialog',{name:'Nonaktifkan staf?'}).getByRole('button',{name:'Nonaktifkan staf',exact:true}).click();
  await expect(staffCard.locator('.booking-work-status')).toHaveText('Nonaktif');
- if(await staffCard.locator('details:not([open]) summary').count())await staffCard.locator('summary').click();await staffCard.getByRole('button',{name:'Aktifkan',exact:true}).click();
+ await staffCard.getByRole('button',{name:'Aktifkan kembali',exact:true}).click();
  await owner.getByRole('dialog',{name:'Aktifkan kembali staf?'}).getByRole('button',{name:'Aktifkan staf',exact:true}).click();
  await expect(staffCard.locator('.booking-work-status')).toHaveText('Aktif');
  await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();await owner.goto('/dashboard');
@@ -422,6 +450,13 @@ test('private reservation status adapts to mobile and desktop and displays relev
   await expect(page.getByRole('button',{name:'Ajukan pembatalan'})).not.toBeVisible();
   await page.getByText('Ajukan pembatalan',{exact:true}).first().click();
   await expect(page.getByLabel('Alasan pembatalan')).toBeVisible();
+  await page.getByLabel('Alasan pembatalan').fill('Rencana berubah');
+  await page.getByRole('button',{name:'Ajukan pembatalan',exact:true}).click();
+  const cancellationReview=page.locator('.booking-confirmation');
+  await expect(cancellationReview.getByRole('heading',{name:'Ajukan pembatalan?'})).toBeVisible();
+  await expect(cancellationReview.getByText('Rencana berubah',{exact:true})).toBeVisible();
+  await cancellationReview.getByRole('button',{name:'Batal',exact:true}).click();
+  await expect(page.getByLabel('Alasan pembatalan')).toHaveValue('Rencana berubah');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   const toast=page.locator('.booking-private-toast');
   await expect(toast).toHaveCount(0);
@@ -474,7 +509,8 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   const id=crypto.randomUUID(),start='2026-12-02T02:00:00Z',end='2026-12-02T02:30:00Z';
   const item={id,name:'Pengunjung polling',status:'approval_pending',start,end,service:'Layanan polling',resources:[],total:10000,net:0};
   const detail={id,serviceId:'s',participants:1,status:item.status,customer:item.name,phone:'081234567890',service:item.service,timezone:'Asia/Jakarta',start,end,total:10000,upfront:0,balance:{received:0,refunded:0,net:0},proofs:[],refunds:[],changes:[],cancellations:[],privateToken:'a'.repeat(43),policy:{reschedule:{enabled:false}}};
-  let fail=false,reads=0,listReads=0;
+  let fail=false,reads=0,listReads=0,mutations=0;
+  await owner.route('**/api/lifecycle',route=>{mutations++;return route.fulfill({status:409,json:{error:'Reservasi tidak dapat dibatalkan.'}});});
   await owner.addInitScript(()=>{window.__bookingHidden=false;Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>window.__bookingHidden?'hidden':'visible'});});
   await owner.route('**/api/operator',async route=>{
    if(route.request().method()==='GET')return route.fulfill({json:{tenant:{timezone:'Asia/Jakarta'},services:[],accepting:false}});
@@ -500,6 +536,21 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   await expect(modal.getByRole('alert')).toHaveCount(0);
   await modal.getByRole('button',{name:'Konfirmasi',exact:true}).click();
   await expect(modal.getByRole('alert')).toContainText('Reservasi tidak dapat dikonfirmasi.');
+  await modal.getByRole('button',{name:'Tutup notifikasi'}).click();
+  await modal.getByText('Pembatalan dan perubahan jadwal',{exact:true}).click();
+  const cancelForm=modal.locator('form').filter({has:owner.getByRole('button',{name:'Proses pembatalan',exact:true})});
+  await cancelForm.getByLabel('Alasan',{exact:true}).fill('Uji pembatalan');
+  await cancelForm.getByRole('button',{name:'Proses pembatalan',exact:true}).click();
+  await expect(modal.getByRole('heading',{name:'Batalkan reservasi?'})).toBeVisible();
+  await expect(owner.locator('dialog[open]')).toHaveCount(1);
+  expect(mutations).toBe(0);
+  await modal.getByRole('button',{name:'Batal',exact:true}).click();
+  await expect(cancelForm.getByLabel('Alasan',{exact:true})).toHaveValue('Uji pembatalan');
+  expect(mutations).toBe(0);
+  await cancelForm.getByRole('button',{name:'Proses pembatalan',exact:true}).click();
+  await modal.getByRole('button',{name:'Batalkan reservasi',exact:true}).click();
+  await expect(modal.getByRole('alert')).toContainText('Reservasi tidak dapat dibatalkan.');
+  expect(mutations).toBe(1);
   await modal.getByRole('button',{name:'Tutup',exact:true}).click();
   await expect(owner.getByText('Reservasi tidak dapat dikonfirmasi.')).toHaveCount(0);
   await expect(owner.getByText(/Koneksi terganggu/)).toHaveCount(0);
