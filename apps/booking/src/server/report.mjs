@@ -20,7 +20,7 @@ export async function report(a,raw){
  const t=await scope(c,a,x.kind);await expireHolds(c,t.id);const args=[t.id,x.from,x.to,x.serviceId,x.resourceId,x.status,maxRows+1];
  const filter="b.tenant_id=$1 AND ($4::uuid IS NULL OR b.service_id=$4) AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(b.snapshot->'allocations') al WHERE al->>'resourceId'=$5::text)) AND ($6='' OR b.status=$6)";
  const date=v=>new Date(v).toLocaleString('id-ID',{timeZone:t.timezone,dateStyle:'medium',timeStyle:'short'});
- let columns,rows,summary;
+ let columns,rows,summary,resourceUsage;
  if(x.kind==='finance'){
  const ledger=bounded((await c.query(`SELECT l.kind,l.amount,l.created_at,l.reference,l.method,b.id,b.snapshot->>'serviceName' AS service FROM ledger l JOIN bookings b ON b.tenant_id=l.tenant_id AND b.id=l.booking_id WHERE ${filter} AND l.created_at>=$2 AND l.created_at<$3 ORDER BY l.created_at,l.id LIMIT $7`,args)).rows);
  const receipts=ledger.filter(l=>l.kind==='receipt').reduce((n,l)=>n+BigInt(l.amount),0n),refunds=ledger.filter(l=>l.kind==='refund').reduce((n,l)=>n+BigInt(l.amount),0n);
@@ -43,12 +43,13 @@ export async function report(a,raw){
  const byService=new Map(),byResource=new Map();
  for(const v of b){if(!['confirmed','checked_in','completed'].includes(v.status))continue;const s=v.snapshot.serviceName;byService.set(s,(byService.get(s)??0)+1);
  for(const al of v.snapshot.allocations){const k=al.name,entry=byResource.get(k)??{count:0,minutes:0};entry.count++;entry.minutes+=(+v.ends_at-+v.starts_at)/60000;byResource.set(k,entry);}}
- summary=[['Total reservasi',b.length],['Selesai',b.filter(x=>x.status==='completed').length],['Hadir',b.filter(x=>['completed','checked_in'].includes(x.status)).length],['Tidak hadir',b.filter(x=>x.status==='no_show').length],['Dibatalkan',b.filter(x=>x.status==='cancelled').length],...([...byService.entries()].sort((a,b)=>b[1]-a[1]).slice(0,20).map(([k,n])=>['Layanan: '+k,n])),...([...byResource.entries()].slice(0,20).map(([k,v])=>['Penggunaan: '+k,v.count+' reservasi · '+v.minutes+' menit-reservasi']))];
+ resourceUsage=[...byResource.entries()].slice(0,20).map(([name,v])=>({name,reservationCount:v.count,durationMinutes:v.minutes}));
+ summary=[['Total reservasi',b.length],['Selesai',b.filter(x=>x.status==='completed').length],['Hadir',b.filter(x=>['completed','checked_in'].includes(x.status)).length],['Tidak hadir',b.filter(x=>x.status==='no_show').length],['Dibatalkan',b.filter(x=>x.status==='cancelled').length],...([...byService.entries()].sort((a,b)=>b[1]-a[1]).slice(0,20).map(([k,n])=>['Layanan: '+k,n])),...resourceUsage.map(v=>['Penggunaan: '+v.name,v.reservationCount+' reservasi · '+v.durationMinutes+' menit-reservasi'])];
  columns=['Nomor','Jadwal mulai','Jadwal selesai','Pengunjung','WhatsApp','Layanan','Sumber daya','Peserta','Status','Sumber'];
  rows=b.map(v=>[v.id,date(v.starts_at),date(v.ends_at),v.customer_name,v.phone,v.snapshot.serviceName,v.snapshot.allocations.map(al=>al.name).join(', '),v.participants,labels[v.status]??v.status,v.source]);
  }
  }
- return {title:x.kind==='finance'?'Laporan keuangan':x.kind==='customers'?'Riwayat pelanggan':'Laporan operasional',tenant:t.name,timezone:t.timezone,from:date(x.from),to:date(x.to),asOf:new Date().toISOString(),summary,columns,rows};
+ return {title:x.kind==='finance'?'Laporan keuangan':x.kind==='customers'?'Riwayat pelanggan':'Laporan operasional',tenant:t.name,timezone:t.timezone,from:date(x.from),to:date(x.to),asOf:new Date().toISOString(),summary,columns,rows,...(resourceUsage?{resourceUsage}:{})};
  });
 }
 export async function receipt(raw,id){

@@ -262,3 +262,21 @@ body[data-mumix-product="booking"] .booking-precision-private-actions>button{min
 [data-dashboard-product="booking"] .booking-operating-error{display:grid;gap:8px}
 [data-dashboard-product="booking"] .booking-operating-settings{justify-self:end;font-size:.85rem;font-weight:600}
 @media(max-width:360px){[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-days{gap:2px}[data-dashboard-product="booking"] .booking-operating-heading h2{font-size:1rem}[data-dashboard-product="booking"] .booking-operating-today{padding-inline:8px}}
+
+/* Resource editor and operations-report usage; no shared-product overrides. */
+[data-dashboard-product="booking"] .booking-work-modal .booking-resource-form{
+ display:grid;gap:12px;min-width:0
+}
+[data-dashboard-product="booking"] .booking-resource-form>.booking-precision-form-actions{margin-top:4px}
+[data-dashboard-product="booking"] .booking-report-resource-usage{display:grid;gap:8px;min-width:0}
+[data-dashboard-product="booking"] .booking-report-resource-usage>h3,
+[data-dashboard-product="booking"] .booking-report-resource-usage>p{margin:0}
+[data-dashboard-product="booking"] .booking-report-resource-usage>p{color:var(--dashboard-muted);font-size:.85rem;line-height:1.45}
+[data-dashboard-product="booking"] .booking-report-resource-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:8px;min-width:0}
+[data-dashboard-product="booking"] .booking-report-resource-item{display:grid;gap:10px;min-width:0;padding:12px;border:1px solid var(--dashboard-line);border-radius:10px;background:#fff}
+[data-dashboard-product="booking"] .booking-report-resource-item>h4{margin:0;line-height:1.4;overflow-wrap:anywhere;font-size:1rem;color:var(--dashboard-ink)}
+[data-dashboard-product="booking"] .booking-report-resource-item>dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+[data-dashboard-product="booking"] .booking-report-resource-item>dl>div{display:grid;align-content:start;gap:4px;min-width:0}
+[data-dashboard-product="booking"] .booking-report-resource-item dt{color:var(--dashboard-muted);font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
+[data-dashboard-product="booking"] .booking-report-resource-item dd{margin:0;min-width:0;font-size:1.05rem;font-weight:650;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media(max-width:44rem){[data-dashboard-product="booking"] .booking-report-resource-list{grid-template-columns:minmax(0,1fr)}}
