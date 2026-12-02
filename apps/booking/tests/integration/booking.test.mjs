@@ -264,3 +264,22 @@ test('automatic completion requires snapshot opt-in, check-in and actual settlem
   assert.equal((await q('SELECT status FROM bookings WHERE tenant_id=$1 AND id=$2',[fixtureData.t,b.id])).rows[0].status,price?'checked_in':'completed');
  }
 });
+
+test('pending cancellation cannot be replaced, bypassed, or resolved by a stale request',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));
+ const {publicCancel,lifecycleCommand}=await import('../../src/server/lifecycle.mjs');
+ const seed=async reason=>(await q("INSERT INTO cancellation_requests(tenant_id,booking_id,reason,state) VALUES($1,$2,$3,'pending') RETURNING id",[f.t,b.id,reason])).rows[0].id;
+ const first=await seed('Alasan awal');
+ const repeats=await Promise.all([publicCancel(b.token,{reason:'Ulang 1'}),publicCancel(b.token,{reason:'Ulang 2'})]);
+ for(const result of repeats)assert.deepEqual(result,{id:first,status:'pending',reason:'Alasan awal'});
+ assert.equal((await status(b.token)).cancellations.length,1);
+ await assert.rejects(()=>lifecycleCommand(owner.actor,{action:'cancel',bookingId:b.id,reason:'Lewati pengajuan',business:false}),e=>e.status===409);
+ await lifecycleCommand(owner.actor,{action:'reject_cancel',bookingId:b.id,cancellationId:first,reason:'Ditolak'});
+ const second=await seed('Pengajuan baru');
+ await assert.rejects(()=>lifecycleCommand(owner.actor,{action:'approve_cancel',bookingId:b.id,cancellationId:first}),e=>e.status===409);
+ await assert.rejects(()=>lifecycleCommand(owner.actor,{action:'reject_cancel',bookingId:b.id,cancellationId:first,reason:'Lama'}),e=>e.status===409);
+ const result=await lifecycleCommand(owner.actor,{action:'approve_cancel',bookingId:b.id,cancellationId:second});
+ assert.equal(result.status,'cancelled');
+ const current=await status(b.token);
+ assert.equal(current.status,'cancelled');assert.equal(current.cancellations.find(c=>c.id===first).state,'rejected');assert.equal(current.cancellations.find(c=>c.id===second).state,'approved');
+});

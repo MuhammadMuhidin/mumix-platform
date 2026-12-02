@@ -7,6 +7,7 @@ import QR from '../components/qr';
 import CheckinPanel from './checkin-panel';
 import {operationState} from '../../domain/lifecycle-clock.mjs';
 import Lifecycle from './lifecycle';
+import {proofLabels} from '../../domain/private-status.mjs';
 import {isTerminal} from '../../domain/state.mjs';
 import {paymentPresentation} from '../../domain/payment-presentation.mjs';
 import {visiblePolling,beginRead,cancelRead,currentRead,finishRead,activeRead,readSignal,friendlyError,mutationError,responseJson} from '../../domain/visible-polling.mjs';
@@ -64,6 +65,7 @@ export default function Operator(){
    cancel:['Batalkan reservasi?','Batalkan reservasi','Reservasi akan dibatalkan jika memenuhi ketentuan. Sistem menghitung kewajiban pengembalian dana sesuai aturan.',true],
    reconcile_unfulfilled:['Rekonsiliasi reservasi gagal?','Catat kewajiban refund','Reservasi dibatalkan karena layanan tidak dapat dipenuhi. Seluruh dana terverifikasi yang belum dikembalikan menjadi kewajiban refund. Sistem tidak melakukan transfer otomatis.',true],
    reject:['Tolak reservasi?','Tolak reservasi','Reservasi ditolak dan slot dilepas. Dana yang telah diterima akan direkonsiliasi sesuai ketentuan.',true],
+   approve_cancel:['Setujui pembatalan?','Setujui pembatalan','Reservasi dibatalkan atas permintaan pengunjung. Slot dilepas dan kewajiban pengembalian dana dihitung sesuai kebijakan. Sistem tidak melakukan transfer otomatis.',true],
    reject_cancel:['Tolak permintaan pembatalan?','Tolak permintaan','Permintaan pembatalan ditolak. Status reservasi mengikuti ketentuan yang berlaku.',true],
    no_show:['Tandai tidak hadir?','Tandai tidak hadir','Status tidak hadir hanya dapat dicatat setelah toleransi keterlambatan terlewati. Ketentuan pengembalian dana tetap berlaku.',true],
    approve_change:['Setujui perubahan jadwal?','Setujui perubahan','Jadwal berubah hanya jika seluruh syarat terpenuhi. Pastikan selisih yang dicatat benar-benar diterima.',false],
@@ -74,7 +76,9 @@ export default function Operator(){
   if(!item)return act(action,data,path);
   const [title,label,description,danger]=item,rows=customerRows();
   if(data.action==='cancel')rows.push(['Pihak yang membatalkan',data.business?'Usaha':'Pengunjung']);
-  if(data.reason)rows.push(['Alasan',data.reason]);
+  const cancellation=detail.cancellations?.find(c=>c.id===data.cancellationId);
+  if(cancellation)rows.push(['Alasan pengunjung',cancellation.reason]);
+  if(data.reason)rows.push([data.action==='reject_cancel'?'Alasan penolakan':'Alasan',data.reason]);
   const change=detail.changes?.find(c=>c.id===data.rescheduleId);
   if(change)rows.push(['Jadwal baru',fmt(change.starts_at)+' – '+fmt(change.ends_at)]);
   if(data.action==='approve_change')rows.push(['Selisih diterima',money(data.amount)],['Metode',methodLabel(data.method)],['Referensi',data.reference]);
@@ -122,8 +126,8 @@ export default function Operator(){
  {detail.status==='approval_pending'&&<p className="mumix-admin-note">Target persetujuan: {fmt(new Date(Math.min(Date.parse(detail.start),Date.parse(detail.updatedAt)+detail.approvalMinutes*60000,detail.holdUntil?Date.parse(detail.holdUntil):Infinity)))}</p>}
  <div className="booking-detail-links"><div><a href={'/status/'+detail.privateToken}><WorkIcon name="link"/> Tautan privat dan dokumen pengunjung</a><button type="button" className="booking-work-secondary" aria-label="Salin tautan privat" onClick={()=>copy(location.origin+'/status/'+detail.privateToken,'Tautan privat disalin')}><WorkIcon name="copy"/></button></div><details className="booking-work-filter"><summary>Tampilkan QR reservasi</summary><QR value={(typeof location!=='undefined'?location.origin:'')+'/status/'+detail.privateToken} label="QR tautan reservasi"/></details><details className="booking-work-filter"><summary>Nomor reservasi</summary><p>{detail.id}</p><button type="button" className="booking-work-secondary" onClick={()=>copy(detail.id,'Nomor reservasi disalin')}>Salin nomor</button></details></div>
  {['approval_pending','confirmed','checked_in'].includes(detail.status)&&<div className="booking-work-actions booking-detail-primary">{detail.status==='approval_pending'&&Date.parse(detail.start)>Date.now()&&<button disabled={busy} onClick={()=>act('attendance',{action:'confirm',id:detail.id})}>Konfirmasi</button>}{detail.status==='confirmed'&&detail.cancellations?.some(c=>c.state==='pending')&&<p role="status">Selesaikan permintaan pembatalan sebelum check-in.</p>}{detail.status==='confirmed'&&!detail.cancellations?.some(c=>c.state==='pending')&&!detail.changes?.some(c=>c.state==='pending')&&operationState(detail).canCheckin&&<button disabled={busy} onClick={()=>act('attendance',{action:'checkin',id:detail.id})}>Check-in</button>}{detail.status==='checked_in'&&<button disabled={busy} onClick={()=>reviewAction('attendance',{action:'complete',id:detail.id,earlyConfirmed:Date.parse(detail.end)>Date.now()})}>Selesaikan</button>}</div>}
- {detail.proofs.map(p=><div key={p.id}><p><a href={'/api/payments/evidence/'+p.id+'?kind=proof'} target="_blank" rel="noreferrer">Bukti pembayaran</a> {money(p.amount)} · {p.status} {p.reason}</p>{p.status==='pending'&&<form onSubmit={e=>pay(e,'verify',{proofId:p.id})}><label>Dana diterima (0 untuk tolak)<input type="number" name="amount" min="0" defaultValue={p.amount} required/></label><label>Alasan jika ditolak / berbeda<input name="reason" maxLength={500}/></label><label>Referensi unik<input name="reference" required/></label><button disabled={busy}>Verifikasi dana</button></form>}</div>)}
+ {detail.proofs.map(p=><div key={p.id}><p><a href={'/api/payments/evidence/'+p.id+'?kind=proof'} target="_blank" rel="noreferrer">Bukti pembayaran</a> {money(p.amount)} · {proofLabels[p.status]??'Status belum diketahui'} {p.reason}</p>{p.status==='pending'&&<form onSubmit={e=>pay(e,'verify',{proofId:p.id})}><label>Dana diterima (0 untuk tolak)<input type="number" name="amount" min="0" defaultValue={p.amount} required/></label><label>Alasan jika ditolak / berbeda<input name="reason" maxLength={500}/></label><label>Referensi unik<input name="reference" required/></label><button disabled={busy}>Verifikasi dana</button></form>}</div>)}
  {['confirmed','checked_in'].includes(detail.status)&&detail.total>detail.balance.net&&<form onSubmit={e=>pay(e,'onsite')}><h3>Pelunasan di tempat</h3><label>Nominal<input name="amount" type="number" readOnly value={detail.total-detail.balance.net}/></label><label>Metode{methods}</label><label>Referensi unik<input name="reference" required/></label><button disabled={busy}>Catat pembayaran</button></form>}
  {payment.reconciliation==='primary'?<section className="booking-work-panel" key={detail.id+'-late'}>{lateForm}</section>:payment.reconciliation==='exception'?<details className="booking-work-filter" key={detail.id+'-exception'}><summary>Rekonsiliasi khusus (dana salah transfer atau duplikat)</summary>{lateForm}</details>:null}{detail.refunds.filter(o=>o.state==='due').map(o=><form key={o.id} onSubmit={e=>refund(e,o)}><h3>Refund {money(o.amount)}</h3><label>Metode{methods}</label><label>Referensi unik<input name="reference" required/></label><label>Bukti pengembalian<input type="file" name="evidence" accept="image/jpeg,image/png,image/webp" required/></label><button disabled={busy}>Catat refund yang telah dilakukan</button></form>)}
- <Lifecycle detail={detail} catalog={catalog} act={reviewAction} busy={busy}/></section></Modal>}</>;
+ <Lifecycle key={detail.id} detail={detail} catalog={catalog} act={reviewAction} busy={busy}/></section></Modal>}</>;
 }

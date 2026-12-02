@@ -280,3 +280,28 @@ body[data-mumix-product="booking"] .booking-precision-private-actions>button{min
 [data-dashboard-product="booking"] .booking-report-resource-item dt{color:var(--dashboard-muted);font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
 [data-dashboard-product="booking"] .booking-report-resource-item dd{margin:0;min-width:0;font-size:1.05rem;font-weight:650;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 @media(max-width:44rem){[data-dashboard-product="booking"] .booking-report-resource-list{grid-template-columns:minmax(0,1fr)}}
+
+/* Cancellation UI: scoped to Booking private status and reservation details. */
+.booking-private-changes .booking-cancel-panel,.booking-reservation-detail .booking-cancel-panel{display:grid;gap:12px;min-width:0}
+.booking-reservation-detail .booking-lifecycle{padding-top:16px;border-top:1px solid #e0e4eb}
+.booking-private-changes .booking-cancel-current,.booking-reservation-detail .booking-cancel-current{display:grid;gap:12px;padding:14px;border:1px solid #e9dfc5;border-radius:12px;background:#fffaf0;color:#493919;min-width:0}
+.booking-cancel-heading{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.booking-cancel-heading>svg{width:22px;height:22px;flex:none;color:#8a601c}
+.booking-cancel-heading>div{display:grid;gap:6px;justify-items:start;min-width:0}
+.booking-cancel-status{display:inline-block;width:fit-content;max-width:100%;padding:4px 8px;border-radius:6px;background:#f1f3f5;color:#46515e;font-size:.78rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
+.booking-cancel-status[data-state="pending"]{background:#f5e7c4;color:#79500f}
+.booking-cancel-status[data-state="approved"]{background:#e5f4e9;color:#17623b}
+.booking-cancel-status[data-state="rejected"]{background:#fbeaec;color:#982424}
+.booking-cancel-reason{display:grid;gap:4px;padding-top:10px;border-top:1px solid #e9dfc5}
+.booking-cancel-reason small{font-size:.8rem;color:#6a5835}
+.booking-private-changes .booking-cancel-current p,.booking-reservation-detail .booking-cancel-current p,.booking-cancel-history-row p{margin:0;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
+.booking-cancel-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:8px;align-items:stretch}
+.booking-private-changes .booking-cancel-actions>button,.booking-reservation-detail .booking-cancel-actions>button{min-height:44px;min-width:0;width:100%;margin:0;white-space:normal;line-height:1.3;padding:10px 8px;font-size:.85rem}
+[data-dashboard-product="booking"] .booking-reservation-detail button.booking-cancel-danger{background:#a12d3c;color:white;border:1px solid #a12d3c}
+[data-dashboard-product="booking"] .booking-reservation-detail button.booking-cancel-reject{background:white;color:#982424;border:1px solid #e8bfc4}
+.booking-reservation-detail .booking-cancel-current form.booking-cancel-decision{padding:0;border:0;background:transparent;box-shadow:none}
+.booking-cancel-history{min-width:0;border:1px solid #e0e4eb;border-radius:10px;padding:12px}
+.booking-cancel-history summary{cursor:pointer;font-size:.88rem;font-weight:650}
+.booking-cancel-history-row{display:grid;justify-items:start;gap:6px;padding:10px 0;border-top:1px solid #e0e4eb;min-width:0}
+.booking-cancel-history-row:first-of-type{margin-top:8px}
+@media(max-width:340px){.booking-cancel-actions{grid-template-columns:minmax(0,1fr)}}
