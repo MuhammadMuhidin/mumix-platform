@@ -1,4 +1,4 @@
-export const profileDefaults={description:'',address:'',contact:'',maps:'',accent:'#14544b',schedule:[],leadMin:30,leadMax:43200,holdMinutes:15,retryMinutes:15,maxRetries:2,lateMinutes:15,earlyMinutes:15};
+export const profileDefaults={description:'',address:'',contact:'',maps:'',accent:'#14544b',schedule:[],leadMin:30,leadMax:43200,holdMinutes:15,retryMinutes:15,maxRetries:2,lateMinutes:15,earlyMinutes:15,verificationMinutes:60,approvalMinutes:60};
 export const profileNumbers=[
  ['leadMin','Minimal waktu sebelum reservasi (menit)',0,10080],
  ['leadMax','Maksimal waktu sebelum reservasi (menit)',1,525600],
@@ -6,7 +6,9 @@ export const profileNumbers=[
  ['retryMinutes','Batas waktu perbaikan pembayaran (menit)',1,1440],
  ['maxRetries','Maksimal percobaan perbaikan',1,5],
  ['lateMinutes','Toleransi keterlambatan (menit)',0,180],
- ['earlyMinutes','Check-in sebelum jadwal (menit)',0,180]
+ ['earlyMinutes','Check-in sebelum jadwal (menit)',0,180],
+ ['verificationMinutes','Target verifikasi pembayaran (menit)',1,1440],
+ ['approvalMinutes','Target persetujuan reservasi (menit)',1,1440]
 ];
 const minuteFactors={minute:1,hour:60,day:1440};
 export const leadTimeUnits={leadMin:['minute','hour','day'],leadMax:['hour','day']};

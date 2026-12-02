@@ -83,12 +83,13 @@ export async function catalogImpact(c,t,cmd){
   const v=cmd.data,blocks=[],facts=[];
   if(t.published_at&&t.slug!==v.slug)blocks.push('Slug terkunci.');
   if(t.timezone!==v.timezone||JSON.stringify(t.config.schedule)!==JSON.stringify(v.schedule)){
-   const b=await count(c,'SELECT count(*)::int n FROM bookings WHERE tenant_id=$1 AND status IN '+active,[t.id]);
+   const reservations=await rows(c,`SELECT DISTINCT b.id,a.starts_at,a.ends_at FROM bookings b JOIN allocations a ON a.tenant_id=b.tenant_id AND a.booking_id=b.id WHERE b.tenant_id=$1 AND b.status IN ${active} AND a.active AND a.ends_at>now()`,[t.id]);
+   const b=new Set(reservations.filter(x=>t.timezone!==v.timezone||!openRange(+new Date(x.starts_at),+new Date(x.ends_at),v.timezone,v.schedule)).map(x=>x.id)).size;
    const sessions=await rows(c,'SELECT DISTINCT ss.id,s.name,sr.starts_at,sr.ends_at FROM service_sessions ss JOIN session_resources sr ON sr.tenant_id=ss.tenant_id AND sr.session_id=ss.id JOIN services s ON s.tenant_id=ss.tenant_id AND s.id=ss.service_id WHERE ss.tenant_id=$1 AND ss.active AND ss.ends_at>now() ORDER BY sr.starts_at',[t.id]);
    const conflicts=sessions.filter(x=>!openRange(+new Date(x.starts_at),+new Date(x.ends_at),v.timezone,v.schedule));
    const unique=[...new Map(conflicts.map(x=>[x.id,x])).values()];
    facts.push(fact('Reservasi aktif',b),fact('Sesi berbenturan',unique.length,unique.map(x=>x.name)));
-   if(t.published_at&&b)blocks.push('Selesaikan '+b+' reservasi aktif sebelum mengubah jam operasional.');
+   if(t.published_at&&b)blocks.push('Jam operasional atau zona waktu baru berdampak pada '+b+' reservasi aktif. Selesaikan atau ubah jadwal terkait terlebih dahulu.');
    if(unique.length){const x=unique[0];blocks.push('Jam operasional baru berbenturan dengan sesi '+x.name+' ('+formatScheduleConflict(x.starts_at,x.ends_at,v.timezone)+'). Nonaktifkan sesi tersebut terlebih dahulu.');}
   }
   return result(blocks,[],facts);

@@ -16,7 +16,7 @@ function ResourceUsage({items}){
  return <section className="booking-report-resource-usage" aria-label="Penggunaan sumber daya">
   <h3>Penggunaan sumber daya</h3>
   <p>Jumlah dan total durasi reservasi terkonfirmasi, hadir, atau selesai.</p>
-  <div className="booking-report-resource-list">{items.map(item=><article key={item.name} className="booking-report-resource-item"><h4>{item.name}</h4><dl><div><dt>Jumlah reservasi</dt><dd>{numberFormat.format(item.reservationCount)}</dd></div><div><dt>Total durasi reservasi</dt><dd>{reportDuration(item.durationMinutes)}</dd></div></dl></article>)}</div>
+  <div className="booking-report-resource-list">{items.map(item=><article key={item.name} className="booking-report-resource-item"><h4>{item.name}</h4><dl><div><dt>Reservasi terjadwal</dt><dd>{numberFormat.format(item.reservationCount)}</dd></div><div><dt>Durasi terjadwal</dt><dd>{reportDuration(item.durationMinutes)}</dd></div><div><dt>Hadir</dt><dd>{numberFormat.format(item.attendedCount??0)}</dd></div><div><dt>Durasi kehadiran tercatat</dt><dd>{reportDuration(item.attendanceMinutes??0)}</dd></div></dl></article>)}</div>
  </section>;
 }
 function ReportRows({doc,page,onPage}){

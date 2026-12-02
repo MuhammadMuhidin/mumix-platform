@@ -3,7 +3,7 @@ import {tx,HttpError,tenantLock} from './db.mjs';
 import {assertAccess} from './tenant.mjs';
 import {uuid,dateTime} from '../domain/config.mjs';
 import {privateBooking} from './public.mjs';
-import {expireHolds} from './engine.mjs';
+import {reconcileTenant} from './reconcile.mjs';
 const maxRows=4800;
 const input=z.object({from:dateTime,to:dateTime,serviceId:uuid.nullable(),resourceId:uuid.nullable(),status:z.enum(['','held','proof_pending','approval_pending','correction','confirmed','checked_in','completed','cancelled','rejected','expired','no_show']),kind:z.enum(['operations','finance','customers'])}).strict().refine(x=>Date.parse(x.to)>Date.parse(x.from)&&Date.parse(x.to)-Date.parse(x.from)<=366*86400000);
 const money=n=>BigInt(n).toLocaleString('id-ID');
@@ -17,7 +17,7 @@ async function scope(c,a,kind){
 export async function report(a,raw){
  const p=input.safeParse(raw);if(!p.success)throw new HttpError(400,'Filter laporan tidak valid');const x=p.data;
  return tx(async c=>{
- const t=await scope(c,a,x.kind);await expireHolds(c,t.id);const args=[t.id,x.from,x.to,x.serviceId,x.resourceId,x.status,maxRows+1];
+ const t=await scope(c,a,x.kind);await reconcileTenant(c,t);const args=[t.id,x.from,x.to,x.serviceId,x.resourceId,x.status,maxRows+1];
  const filter="b.tenant_id=$1 AND ($4::uuid IS NULL OR b.service_id=$4) AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(b.snapshot->'allocations') al WHERE al->>'resourceId'=$5::text)) AND ($6='' OR b.status=$6)";
  const date=v=>new Date(v).toLocaleString('id-ID',{timeZone:t.timezone,dateStyle:'medium',timeStyle:'short'});
  let columns,rows,summary,resourceUsage;
@@ -28,7 +28,7 @@ export async function report(a,raw){
  summary=[['Penerimaan bruto',money(receipts)],['Refund dibayar',money(refunds)],['Penerimaan bersih (bukan laba)',money(receipts-refunds)],['Sisa tagihan reservasi aktif (jadwal dalam periode)',money(outstanding)]];
  columns=['Waktu transaksi','Reservasi','Layanan','Jenis','Metode','Referensi','Rupiah'];rows=ledger.map(l=>[date(l.created_at),l.id,l.service,l.kind==='receipt'?'Penerimaan':'Refund',l.method,l.reference,Number(l.amount)]);
  }else{
- const b=bounded((await c.query(`SELECT b.id,b.status,b.starts_at,b.ends_at,b.customer_name,b.phone,b.participants,b.snapshot,b.service_id,b.source FROM bookings b WHERE ${filter} AND b.starts_at>=$2 AND b.starts_at<$3 ORDER BY b.starts_at,b.id LIMIT $7`,args)).rows);
+ const b=bounded((await c.query(`SELECT b.id,b.status,b.starts_at,b.ends_at,b.customer_name,b.phone,b.participants,b.snapshot,b.service_id,b.source,b.checked_in_at,b.completed_at FROM bookings b WHERE ${filter} AND b.starts_at>=$2 AND b.starts_at<$3 ORDER BY b.starts_at,b.id LIMIT $7`,args)).rows);
  if(x.kind==='customers'){
  const by=new Map();for(const v of b){const k=v.phone,z=by.get(k)??{name:v.customer_name,phone:k,count:0,completed:0,noShow:0,last:v.starts_at};z.name=v.customer_name;z.count++;z.completed+=Number(v.status==='completed');z.noShow+=Number(v.status==='no_show');z.last=v.starts_at;by.set(k,z);}
  const groups=[...by.values()].sort((a,b)=>b.count-a.count||a.phone.localeCompare(b.phone));
@@ -42,9 +42,9 @@ export async function report(a,raw){
  }else{
  const byService=new Map(),byResource=new Map();
  for(const v of b){if(!['confirmed','checked_in','completed'].includes(v.status))continue;const s=v.snapshot.serviceName;byService.set(s,(byService.get(s)??0)+1);
- for(const al of v.snapshot.allocations){const k=al.name,entry=byResource.get(k)??{count:0,minutes:0};entry.count++;entry.minutes+=(+v.ends_at-+v.starts_at)/60000;byResource.set(k,entry);}}
- resourceUsage=[...byResource.entries()].slice(0,20).map(([name,v])=>({name,reservationCount:v.count,durationMinutes:v.minutes}));
- summary=[['Total reservasi',b.length],['Selesai',b.filter(x=>x.status==='completed').length],['Hadir',b.filter(x=>['completed','checked_in'].includes(x.status)).length],['Tidak hadir',b.filter(x=>x.status==='no_show').length],['Jadwal berakhir belum selesai',b.filter(x=>['confirmed','checked_in','approval_pending','proof_pending','correction'].includes(x.status)&&+x.ends_at<=Date.now()).length],['Dibatalkan',b.filter(x=>x.status==='cancelled').length],...([...byService.entries()].sort((a,b)=>b[1]-a[1]).slice(0,20).map(([k,n])=>['Layanan: '+k,n])),...resourceUsage.map(v=>['Penggunaan: '+v.name,v.reservationCount+' reservasi · '+v.durationMinutes+' menit-reservasi'])];
+ for(const al of v.snapshot.allocations){const k=al.name,entry=byResource.get(k)??{count:0,minutes:0,attended:0,attendanceMinutes:0};entry.count++;entry.minutes+=(+v.ends_at-+v.starts_at)/60000;if(v.checked_in_at&&['checked_in','completed'].includes(v.status)){entry.attended++;entry.attendanceMinutes+=Math.max(0,Math.min(+v.ends_at,v.completed_at?+v.completed_at:Date.now())-Math.max(+v.starts_at,+v.checked_in_at))/60000;}byResource.set(k,entry);}}
+ resourceUsage=[...byResource.entries()].slice(0,20).map(([name,v])=>({name,reservationCount:v.count,durationMinutes:v.minutes,attendedCount:v.attended,attendanceMinutes:Math.round(v.attendanceMinutes)}));
+ summary=[['Total reservasi',b.length],['Selesai',b.filter(x=>x.status==='completed').length],['Hadir',b.filter(x=>['completed','checked_in'].includes(x.status)).length],['Tidak hadir',b.filter(x=>x.status==='no_show').length],['Jadwal berakhir belum selesai',b.filter(x=>['confirmed','checked_in','approval_pending','proof_pending','correction'].includes(x.status)&&+x.ends_at<=Date.now()).length],['Dibatalkan',b.filter(x=>x.status==='cancelled').length],...([...byService.entries()].sort((a,b)=>b[1]-a[1]).slice(0,20).map(([k,n])=>['Layanan: '+k,n])),...resourceUsage.map(v=>['Penggunaan: '+v.name,v.reservationCount+' terjadwal ('+v.durationMinutes+' menit), '+v.attendedCount+' hadir ('+v.attendanceMinutes+' menit tercatat)'])];
  columns=['Nomor','Jadwal mulai','Jadwal selesai','Pengunjung','WhatsApp','Layanan','Sumber daya','Peserta','Status','Sumber'];
  rows=b.map(v=>[v.id,date(v.starts_at),date(v.ends_at),v.customer_name,v.phone,v.snapshot.serviceName,v.snapshot.allocations.map(al=>al.name).join(', '),v.participants,labels[v.status]??v.status,v.source]);
  }
