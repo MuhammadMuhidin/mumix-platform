@@ -50,7 +50,7 @@ export async function renderBookingPdf(doc){
   while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(measure(chars.slice(0,mid).join(''),w,size,bold)<=h)lo=mid;else hi=mid-1;}
   return [chars.slice(0,lo).join(''),chars.slice(lo).join('')];
  }
- function section(title){ensure(42);write(title,margin,y,width(),11,true,accent);y+=measure(title,width(),11,true)+9;}
+ function section(title){ensure(75);write(title,margin,y,width(),11,true,accent);y+=measure(title,width(),11,true)+9;}
  function field(label,value,{highlight=false}={}){
   const text=formatDocumentValue(label,value),w=width(),left=receipt?135:Math.min(270,w*.38),right=w-left-24;
   let rest=text,first=true;
@@ -59,7 +59,7 @@ export async function renderBookingPdf(doc){
    const size=highlight?15:10,bold=highlight;
    const display=first?printable(label):'Lanjutan';
    const lh=measure(display,left-10,9,true);
-   const max=bottom()-y-18;
+   const max=bottom()-y-22;
    if(lh>max){newPage();continue;}
    const [part,tail]=fitting(rest,right,max,size,bold);
    const h=Math.max(lh,measure(part,right,size,bold))+18;
