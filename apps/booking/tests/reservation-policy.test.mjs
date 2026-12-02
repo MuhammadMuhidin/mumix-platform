@@ -13,7 +13,7 @@ test('compact terms retain refund thresholds, no-show basis, and free booking ru
  assert.equal(rows['Pengembalian dana'],'≥ 1 hari sebelum jadwal: 100%; ≥ 6 jam sebelum jadwal: 50%; kurang dari 6 jam sebelum jadwal: 0%.');
  assert.match(rows['Tidak hadir'],/25% dari dana bersih terverifikasi/);
  const zero=reservationTerms({...policy,refundRules:[{minMinutes:0,percent:50}]},12500);
- assert.match(zero[2][1],/Tanpa batas minimum waktu: 50%/);
+ assert.match(zero[2][1],/50%/);
  assert.doesNotMatch(zero[2][1],/kurang dari/);
  assert.equal(reservationTerms(policy,0).length,2);
  assert.match(reservationTerms({...policy,cancellationEnabled:false},12500)[2][1],/Tidak ada pengembalian jika pengunjung membatalkan/);

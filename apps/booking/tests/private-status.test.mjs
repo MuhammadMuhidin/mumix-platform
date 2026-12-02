@@ -42,3 +42,10 @@ test('change visibility enforces snapshot, cutoff, approved count, and pending r
  assert.equal(cancellationActions(base,{now}).canChange,true);
  assert.equal(cancellationActions(base,{now:now+61*60000}).canChange,false);
 });
+
+test('booking-first groups internal waiting states while preserving useful instructions and legacy labels',()=>{
+ for(const s of ['held','proof_pending','approval_pending','correction']){assert.equal(statusInfo(s,2)[0],'Menunggu konfirmasi');assert.ok(statusInfo(s,2)[2]);}
+ assert.equal(statusInfo('checked_in',2)[0],'Berlangsung');
+ assert.equal(statusInfo('checked_in',1)[0],'Hadir');
+ assert.equal(statusInfo('completed',2)[0],'Selesai');
+});

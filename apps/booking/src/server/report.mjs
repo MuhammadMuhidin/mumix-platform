@@ -6,9 +6,9 @@ import {uuid,dateTime} from '../domain/config.mjs';
 import {privateBooking} from './public.mjs';
 import {reconcileTenant} from './reconcile.mjs';
 const maxRows=4800;
-const input=z.object({from:dateTime,to:dateTime,serviceId:uuid.nullable(),resourceId:uuid.nullable(),status:z.enum(['','held','proof_pending','approval_pending','correction','confirmed','checked_in','completed','cancelled','rejected','expired','no_show']),kind:z.enum(['operations','finance','customers'])}).strict().refine(x=>Date.parse(x.to)>Date.parse(x.from)&&Date.parse(x.to)-Date.parse(x.from)<=366*86400000);
+const input=z.object({from:dateTime,to:dateTime,serviceId:uuid.nullable(),resourceId:uuid.nullable(),status:z.enum(['','waiting','held','proof_pending','approval_pending','correction','confirmed','checked_in','completed','cancelled','rejected','expired','no_show']),kind:z.enum(['operations','finance','customers'])}).strict().refine(x=>Date.parse(x.to)>Date.parse(x.from)&&Date.parse(x.to)-Date.parse(x.from)<=366*86400000);
 const money=n=>BigInt(n).toLocaleString('id-ID');
-const labels={held:'Menunggu pembayaran',proof_pending:'Menunggu verifikasi',approval_pending:'Menunggu persetujuan',correction:'Perbaikan pembayaran',confirmed:'Terkonfirmasi',checked_in:'Hadir',completed:'Selesai',cancelled:'Dibatalkan',rejected:'Ditolak',expired:'Kedaluwarsa',no_show:'Tidak hadir'};
+const labels={held:'Menunggu konfirmasi',proof_pending:'Menunggu konfirmasi',approval_pending:'Menunggu konfirmasi',correction:'Menunggu konfirmasi',confirmed:'Terkonfirmasi',checked_in:'Berlangsung',completed:'Selesai',cancelled:'Dibatalkan',rejected:'Ditolak',expired:'Kedaluwarsa',no_show:'Tidak hadir'};
 function bounded(rows){if(rows.length>maxRows)throw new HttpError(422,'Data melebihi batas laporan; perkecil periode atau gunakan filter');return rows;}
 async function scope(c,a,kind){
  if(!a.tenant_id||!['owner','staff'].includes(a.role)||kind==='finance'&&a.role!=='owner')throw new HttpError(403,'Akses ditolak');
@@ -19,15 +19,15 @@ export async function report(a,raw){
  const p=input.safeParse(raw);if(!p.success)throw new HttpError(400,'Filter laporan tidak valid');const x=p.data;
  return tx(async c=>{
  const t=await scope(c,a,x.kind);await reconcileTenant(c,t);const args=[t.id,x.from,x.to,x.serviceId,x.resourceId,x.status,maxRows+1];
- const filter="b.tenant_id=$1 AND ($4::uuid IS NULL OR b.service_id=$4) AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(b.snapshot->'allocations') al WHERE al->>'resourceId'=$5::text)) AND ($6='' OR b.status=$6)";
+ const filter="b.tenant_id=$1 AND ($4::uuid IS NULL OR b.service_id=$4) AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(b.snapshot->'allocations') al WHERE al->>'resourceId'=$5::text)) AND ($6='' OR b.status=$6 OR ($6='waiting' AND b.status IN ('held','proof_pending','approval_pending','correction')))";
  const date=v=>new Date(v).toLocaleString('id-ID',{timeZone:t.timezone,dateStyle:'medium',timeStyle:'short'});
  let columns,rows,summary,resourceUsage;
  if(x.kind==='finance'){
  const ledger=bounded((await c.query(`SELECT l.kind,l.amount,l.created_at,l.reference,l.method,b.id,b.snapshot->>'serviceName' AS service FROM ledger l JOIN bookings b ON b.tenant_id=l.tenant_id AND b.id=l.booking_id WHERE ${filter} AND l.created_at>=$2 AND l.created_at<$3 ORDER BY l.created_at,l.id LIMIT $7`,args)).rows);
  const receipts=ledger.filter(l=>l.kind==='receipt').reduce((n,l)=>n+BigInt(l.amount),0n),refunds=ledger.filter(l=>l.kind==='refund').reduce((n,l)=>n+BigInt(l.amount),0n);
  const outstanding=(await c.query(`SELECT coalesce(sum(greatest(0,b.total-coalesce((SELECT sum(CASE WHEN l.kind='receipt' THEN l.amount ELSE -l.amount END) FROM ledger l WHERE l.tenant_id=b.tenant_id AND l.booking_id=b.id),0))),0)::text AS n FROM bookings b WHERE ${filter} AND b.starts_at>=$2 AND b.starts_at<$3 AND b.status IN ('confirmed','checked_in','held','approval_pending','proof_pending','correction')`,args.slice(0,6))).rows[0].n;
- summary=[['Penerimaan bruto',money(receipts)],['Refund dibayar',money(refunds)],['Penerimaan bersih (bukan laba)',money(receipts-refunds)],['Sisa tagihan reservasi aktif (jadwal dalam periode)',money(outstanding)]];
- columns=['Waktu transaksi','Reservasi','Layanan','Jenis','Metode','Referensi','Rupiah'];rows=ledger.map(l=>[date(l.created_at),l.id,l.service,l.kind==='receipt'?'Penerimaan':'Refund',l.method,l.reference,Number(l.amount)]);
+ summary=[['Pembayaran diterima (Rp)',money(receipts)],['Dana dikembalikan (Rp)',money(refunds)],['Sisa pembayaran reservasi aktif (Rp)',money(outstanding)]];
+ columns=['Waktu transaksi','Reservasi','Layanan','Jenis','Metode','Rupiah'];rows=ledger.map(l=>[date(l.created_at),l.id,l.service,l.kind==='receipt'?'Pembayaran':'Pengembalian',({manual:'Dicatat pengelola',cash:'Tunai',bank:'Transfer',qris:'QRIS'})[l.method]??l.method,Number(l.amount)]);
  }else{
  const b=bounded((await c.query(`SELECT b.id,b.status,b.starts_at,b.ends_at,b.customer_name,b.phone,b.participants,b.snapshot,b.service_id,b.source,b.checked_in_at,b.completed_at FROM bookings b WHERE ${filter} AND b.starts_at>=$2 AND b.starts_at<$3 ORDER BY b.starts_at,b.id LIMIT $7`,args)).rows);
  if(x.kind==='customers'){
@@ -50,7 +50,7 @@ export async function report(a,raw){
  rows=b.map(v=>[v.id,date(v.starts_at),date(v.ends_at),v.customer_name,v.phone,v.snapshot.serviceName,v.snapshot.allocations.map(al=>al.name).join(', '),v.participants,labels[v.status]??v.status,v.source]);
  }
  }
- return {title:x.kind==='finance'?'Laporan keuangan':x.kind==='customers'?'Riwayat pelanggan':'Laporan operasional',tenant:t.name,timezone:t.timezone,from:date(x.from),to:date(x.to),asOf:new Date().toISOString(),summary,columns,rows,...(resourceUsage?{resourceUsage}:{})};
+ return {title:x.kind==='finance'?'Laporan pembayaran':x.kind==='customers'?'Riwayat pelanggan':'Laporan operasional',tenant:t.name,timezone:t.timezone,from:date(x.from),to:date(x.to),asOf:new Date().toISOString(),summary,columns,rows,...(resourceUsage?{resourceUsage}:{})};
  });
 }
 export async function receipt(raw,id){
@@ -63,6 +63,6 @@ export async function receipt(raw,id){
  if(!uuid.safeParse(id).success)throw new HttpError(404,'Kuitansi tidak ditemukan');
  const l=(await c.query('SELECT id,kind,amount,method,created_at,reference,evidence_id FROM ledger WHERE tenant_id=$1 AND booking_id=$2 AND id=$3',[t.id,b.id,id])).rows[0];if(!l)throw new HttpError(404,'Kuitansi tidak ditemukan');
  const kind=ledgerDocumentKind(l);
- return {title:ledgerDocumentTitle[kind],tenant:t.name,timezone:b.snapshot.timezone,from:date(l.created_at),to:date(l.created_at),asOf:new Date().toISOString(),documentKind:kind,summary:[...summary,['Nomor kuitansi',l.id],['Waktu transaksi',date(l.created_at)],['Nominal (Rp)',l.amount],['Metode',l.method]],columns:[],rows:[]};
+ return {title:ledgerDocumentTitle[kind],tenant:t.name,timezone:b.snapshot.timezone,from:date(l.created_at),to:date(l.created_at),asOf:new Date().toISOString(),documentKind:kind,summary:[...summary,['Nomor kuitansi',l.id],['Waktu transaksi',date(l.created_at)],['Nominal (Rp)',l.amount],['Metode',({manual:'Dicatat pengelola',cash:'Tunai',bank:'Transfer',qris:'QRIS'})[l.method]??l.method]],columns:[],rows:[]};
  });
 }

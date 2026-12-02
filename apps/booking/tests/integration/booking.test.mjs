@@ -288,6 +288,7 @@ test('public consent and cancellation policy are enforced using the booking snap
 
 test('automatic payment references, historical exceptional receipts and refund settlement are replay safe',async()=>{
  const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));
+ await q("UPDATE bookings SET snapshot=snapshot-'flowVersion' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
  const {paymentCommand}=await import('../../src/server/payments.mjs');
  const {lifecycleCommand}=await import('../../src/server/lifecycle.mjs');
  const {receipt}=await import('../../src/server/report.mjs');
@@ -348,4 +349,56 @@ test('operator detail uses original profile rules even after the tenant configur
  assert.equal(first.reservationRules.leadMin,0);assert.equal(first.reservationRules.leadMax,43200);assert.equal(first.reservationRules.holdMinutes,30);assert.equal(first.reservationRules.maxRetries,2);assert.equal(first.reservationRules.lateMinutes,15);assert.equal(first.termsAccepted,true);
  await q("UPDATE bookings SET snapshot=snapshot-'leadMin'-'leadMax' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
  const historical=await operatorDetail(owner.actor,b.id);assert.equal(historical.reservationRules.leadMin,null);assert.equal(historical.reservationRules.leadMax,null);
+});
+
+async function paidBookingFixture(){
+ const f=await fixture(),owner=await accountFor(f.t);
+ await q("UPDATE services SET payment_mode='prepaid',confirmation='manual' WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);
+ const methodId=(await q("INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,'bank','Bank',$2) RETURNING id",[f.t,JSON.stringify({bank:'Bank Uji',accountName:'Fixture',accountNumber:'123'})])).rows[0].id;
+ const b=await createBooking(f.slug,{...await request(f),methodId});
+ const proofId=(await q("INSERT INTO payment_proofs(tenant_id,booking_id,object_key,amount,status) VALUES($1,$2,$3,10000,'pending') RETURNING id",[f.t,b.id,f.t+'/'+randomUUID()+'.webp'])).rows[0].id;
+ await q("UPDATE bookings SET status='proof_pending',hold_until=NULL WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
+ return {f,owner,b,proofId};
+}
+test('booking-first exact payment acceptance confirms in one idempotent operation',async()=>{
+ const {f,owner,b,proofId}=await paidBookingFixture();
+ const {paymentCommand}=await import('../../src/server/payments.mjs');
+ const cmd={action:'verify_exact',bookingId:b.id,proofId,accept:true};
+ const accepted=await Promise.all([paymentCommand(owner.actor,cmd),paymentCommand(owner.actor,cmd)]);
+ assert.ok(accepted[0].ledgerId);assert.equal(accepted[0].ledgerId,accepted[1].ledgerId);
+ const current=await status(b.token);
+ assert.equal(current.status,'confirmed');assert.equal(current.received,10000);
+ assert.equal((await q("SELECT count(*)::int n FROM ledger WHERE tenant_id=$1 AND booking_id=$2 AND kind='receipt'",[f.t,b.id])).rows[0].n,1);
+});
+test('booking-first proof rejection requires a reason and does not record funds',async()=>{
+ const {owner,b,proofId}=await paidBookingFixture();
+ const {paymentCommand}=await import('../../src/server/payments.mjs');
+ const cmd={action:'verify_exact',bookingId:b.id,proofId,accept:false};
+ await assert.rejects(()=>paymentCommand(owner.actor,cmd),e=>e.status===400);
+ await paymentCommand(owner.actor,{...cmd,reason:'Dana belum diterima'});
+ const current=await status(b.token);
+ assert.equal(current.status,'correction');assert.equal(current.received,0);
+});
+test('booking-first expiry releases the slot while pending proof and refund remain actionable',async()=>{
+ const {f,owner,b,proofId}=await paidBookingFixture();
+ const {paymentCommand}=await import('../../src/server/payments.mjs');
+ const {saveRefundDestination}=await import('../../src/server/refund-destination.mjs');
+ await q("UPDATE bookings SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
+ await q("UPDATE allocations SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND booking_id=$2",[f.t,b.id]);
+ assert.equal((await status(b.token)).status,'expired');
+ assert.equal((await q('SELECT status FROM payment_proofs WHERE tenant_id=$1 AND id=$2',[f.t,proofId])).rows[0].status,'pending');
+ assert.equal((await q('SELECT count(*)::int n FROM allocations WHERE tenant_id=$1 AND booking_id=$2 AND active',[f.t,b.id])).rows[0].n,0);
+ const cmd={action:'verify_exact',bookingId:b.id,proofId,accept:true};
+ const accepted=await paymentCommand(owner.actor,cmd);
+ assert.equal((await paymentCommand(owner.actor,cmd)).ledgerId,accepted.ledgerId);
+ const closed=await status(b.token),ob=closed.refunds.find(o=>o.state==='due');
+ assert.equal(closed.status,'expired');assert.equal(Number(ob.amount),10000);
+ await assert.rejects(()=>saveRefundDestination(b.token,{bank:'Bank Uji',accountNumber:'1234567890',accountName:'Fixture'}),e=>e.status===410);
+ const refund={action:'refund_simple',bookingId:b.id,obligationId:ob.id};
+ const results=await Promise.all([paymentCommand(owner.actor,refund),paymentCommand(owner.actor,refund)]);
+ assert.ok(results[0].ledgerId);assert.equal(results[0].ledgerId,results[1].ledgerId);
+ const ledger=(await q('SELECT method,evidence_id FROM ledger WHERE tenant_id=$1 AND id=$2',[f.t,results[0].ledgerId])).rows[0];
+ assert.equal(ledger.method,'manual');assert.equal(ledger.evidence_id,null);
+ const settled=await status(b.token);
+ assert.equal(settled.status,'expired');assert.equal(settled.refunded,10000);
 });

@@ -240,7 +240,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  const created=await owner.request.post('/api/catalog',{headers:{Origin:origin},data:{action:'resource',data:{name:'Studio',kind:'exclusive',capacity:1}}});expect(created.ok()).toBe(true);
  await owner.reload();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Selesai');
  await owner.goto('/dashboard?bagian=layanan');await owner.getByRole('button',{name:'Tambah',exact:false}).click();
- const wizard=owner.getByRole('dialog',{name:'Tambah layanan'});await expect(wizard).toBeVisible();await wizard.getByLabel('Nama layanan').fill('Studio reguler');await wizard.getByRole('button',{name:'3. Sumber daya'}).click();await wizard.getByLabel('Studio',{exact:true}).check();await wizard.getByRole('button',{name:'7. Ringkasan'}).click();await wizard.getByRole('button',{name:'Simpan layanan'}).click();await expect(wizard).not.toBeVisible();await expect(owner.getByRole('heading',{name:'Studio reguler'})).toBeVisible();
+ const wizard=owner.getByRole('dialog',{name:'Tambah layanan'});await expect(wizard).toBeVisible();await wizard.getByLabel('Nama layanan').fill('Studio reguler');await wizard.getByRole('button',{name:'2. Ketersediaan'}).click();await wizard.getByLabel('Studio',{exact:true}).check();await wizard.getByRole('button',{name:'4. Aturan reservasi'}).click();await wizard.getByRole('button',{name:'Simpan layanan'}).click();await expect(wizard).not.toBeVisible();await expect(owner.getByRole('heading',{name:'Studio reguler'})).toBeVisible();
  for(const width of [320,390,1440]){
   await owner.setViewportSize({width,height:844});
   await owner.goto('/dashboard?bagian=sumber-daya');
@@ -737,7 +737,6 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
   await expect(owner.getByRole('dialog',{name:'Buang perubahan?'})).toBeVisible();
   await owner.getByRole('button',{name:'Batal',exact:true}).click();
   await expect(modal.getByLabel('Nama pengunjung')).toHaveValue('Pengunjung manual');
-  await modal.getByRole('button',{name:'Lanjutkan',exact:true}).click();
   await modal.getByLabel('Pengunjung menyetujui ketentuan reservasi.').check();
   await modal.getByRole('button',{name:'Buat reservasi',exact:true}).click();
   await expect(modal.getByRole('button',{name:'Coba lagi',exact:true})).toBeVisible();
