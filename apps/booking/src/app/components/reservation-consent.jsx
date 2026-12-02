@@ -3,7 +3,7 @@ import {useEffect,useId,useRef,useState} from 'react';
 import {PolicyRows} from './reservation-terms';
 import {durationText,reservationTerms} from '../../domain/reservation-policy.mjs';
 
-function TermsDialog({service,tenant,quote,preview,refresh,onQuote,onClose,accent}){
+function TermsDialog({service,tenant,quote,preview,refresh,onQuote,onClose,onAccept,accent}){
  const dialog=useRef(null),id=useId(),[state,setState]=useState(()=>({data:preview?quote??{}:null,error:'',loading:!preview})),[retry,setRetry]=useState(0);
  const loaders=useRef({refresh,onQuote});
  useEffect(()=>{loaders.current={refresh,onQuote};},[refresh,onQuote]);
@@ -24,10 +24,10 @@ function TermsDialog({service,tenant,quote,preview,refresh,onQuote,onClose,accen
  return <dialog ref={dialog} className="booking-consent-dialog" style={accent?{'--booking-consent-accent':accent}:undefined} aria-labelledby={id} onCancel={e=>{e.preventDefault();e.stopPropagation();onClose();}}>
   <header><h2 id={id}>Syarat dan ketentuan</h2><p>{service.name}</p></header>
   <div className="booking-consent-dialog-content">{state.loading?<p role="status">Memuat ketentuan terbaru…</p>:state.error?<><p role="alert">{state.error}</p><button type="button" className="booking-consent-secondary" onClick={()=>{setState({data:null,error:'',loading:true});setRetry(n=>n+1);}}>Coba lagi</button></>:<PolicyRows rows={rows}/>}</div>
-  <footer><button type="button" onClick={onClose}>Tutup</button></footer>
+  <footer data-approval={Boolean(onAccept)}><button type="button" onClick={onClose}>Tutup</button>{onAccept&&<button type="button" disabled={state.loading||Boolean(state.error)||!q} onClick={onAccept}>Setuju</button>}</footer>
  </dialog>;
 }
 export default function ReservationConsent({checked,disabled,onChange,service,tenant,quote,preview=false,internal=false,accent,refresh,onQuote}){
  const [open,setOpen]=useState(false),id=useId();
- return <div className="booking-reservation-consent"><input id={id} type="checkbox" required checked={checked} disabled={disabled} onChange={e=>onChange(e.target.checked)} aria-label={internal?'Pengunjung menyetujui syarat dan ketentuan':'Saya menyetujui syarat dan ketentuan'}/><span><label htmlFor={id}>{internal?'Pengunjung menyetujui':'Saya menyetujui'}</label>{' '}<button type="button" className="booking-consent-link" disabled={disabled} onClick={()=>setOpen(true)}>syarat dan ketentuan</button>.</span>{open&&<TermsDialog service={service} tenant={tenant} quote={quote} preview={preview} accent={accent} refresh={refresh} onQuote={onQuote} onClose={()=>setOpen(false)}/>}</div>;
+ return <div className="booking-reservation-consent"><input id={id} type="checkbox" required checked={checked} disabled={disabled} onChange={e=>{if(internal||!e.target.checked)onChange(e.target.checked);else setOpen(true);}} aria-label={internal?'Pengunjung menyetujui syarat dan ketentuan':'Saya menyetujui syarat dan ketentuan'}/><span><label htmlFor={id}>{internal?'Pengunjung menyetujui':'Saya menyetujui'}</label>{' '}{internal?<button type="button" className="booking-consent-link" disabled={disabled} onClick={()=>setOpen(true)}>syarat dan ketentuan</button>:<label htmlFor={id} className="booking-consent-link">syarat dan ketentuan</label>}.</span>{open&&<TermsDialog service={service} tenant={tenant} quote={quote} preview={preview} accent={accent} refresh={refresh} onQuote={onQuote} onClose={()=>setOpen(false)} onAccept={internal?undefined:()=>{onChange(true);setOpen(false);}}/>}</div>;
 }
