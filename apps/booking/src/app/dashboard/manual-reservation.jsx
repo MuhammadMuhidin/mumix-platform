@@ -38,27 +38,27 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  function go(next){setStep(next);setMsg('');if(next===1){setRetry(x=>x+1);setChecks(null);}requestAnimationFrame(()=>heading.current?.focus());}
  function close(){if(lock.current||uncertain)return;if(dirty)setDiscard(true);else onClose();}
  function selectSlot(candidate,quote){if(!quote?.available)return;setDirty(true);setSlot({...candidate,quote});setVisitor(v=>({...v,methodId:'',consent:false}));setMsg('');attempt.current=null;}
- function next(e){e.preventDefault();if(step===1){if(!slot||!candidates.some(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range))){setMsg('Pilih jadwal yang tersedia terlebih dahulu.');return;}go(2);return;}
-  try{normalizePhone(visitor.phone);validateAnswers(s.fields,visitor.answers);if(!visitor.name.trim())throw Error('Nama pengunjung wajib diisi.');go(3);}catch(e){setMsg(bookingError(e.message));}}
+ async function next(e){e.preventDefault();if(lock.current)return;if(step===1){if(!slot||!candidates.some(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range))){setMsg('Pilih jadwal yang tersedia terlebih dahulu.');return;}lock.current=true;setBusy(true);setMsg('');try{const q=await request('quote',slot.range);setSlot({...slot,quote:q});go(2);}catch(e){setSlot(null);setChecks(null);setRetry(x=>x+1);setMsg(bookingError(friendlyError(e)));}finally{lock.current=false;setBusy(false);}return;}
+  try{normalizePhone(visitor.phone);validateAnswers(s.fields,Object.fromEntries(Object.entries(visitor.answers).filter(([,value])=>value!=='')));if(!visitor.name.trim())throw Error('Nama pengunjung wajib diisi.');go(3);}catch(e){setMsg(bookingError(e.message));}}
  async function book(e){e.preventDefault();if(lock.current||!visitor.consent||!slot)return;if(!uncertain&&slot.quote.upfront>0&&!catalog.methods.some(m=>m.id===visitor.methodId)){setMsg('Pilih metode pembayaran.');return;}
-  const payload=uncertain?attempt.current?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:visitor.answers,methodId:slot.quote.upfront>0?visitor.methodId:null};
+  const payload=uncertain?attempt.current?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:Object.fromEntries(Object.entries(visitor.answers).filter(([,value])=>value!=='')),methodId:slot.quote.upfront>0?visitor.methodId:null};
   if(!payload)return;const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,payload,key:secureKey()};
   lock.current=true;setBusy(true);setMsg('');
-  try{const b=await request('book',{...attempt.current.payload,key:attempt.current.key});await onCreated(b);}
+  try{const b=await request('book',{...attempt.current.payload,key:attempt.current.key});setUncertain(false);void onCreated(b);}
   catch(e){if(e.status&&e.status<500&&!uncertain){setMsg(bookingError(e.message));if(e.status===409){setSlot(null);setStep(1);setChecks(null);setRetry(x=>x+1);attempt.current=null;}}else{setUncertain(true);setMsg('Hasil pengajuan belum dapat dipastikan. Gunakan Coba lagi untuk memeriksa pengajuan yang sama.');}}
   finally{lock.current=false;setBusy(false);}
  }
  const summary=slot&&s?<dl className="booking-manual-facts"><div><dt>Layanan</dt><dd>{s.name}</dd></div><div><dt>Jadwal</dt><dd>{dateLabel(slot.range.start,tenant.timezone)}<small>{clock(slot.range.start,tenant.timezone)} – {clock(slot.range.end,tenant.timezone)}{localDate(Date.parse(slot.range.start),tenant.timezone)!==localDate(Date.parse(slot.range.end),tenant.timezone)?' (hari berikutnya)':''}</small></dd></div><div><dt>Durasi</dt><dd>{durationLabel((Date.parse(slot.range.end)-Date.parse(slot.range.start))/minute)}</dd></div><div><dt>Peserta</dt><dd>{slot.range.participants}</dd></div>{Object.entries(slot.range.selected).map(([k,id])=><div key={k}><dt>{k}</dt><dd>{s.groups.find(g=>g.id===id)?.name}</dd></div>)}<div><dt>Pembayaran awal</dt><dd>{money(slot.quote.upfront)}</dd></div><div><dt>Sisa pembayaran</dt><dd>{money(slot.quote.total-slot.quote.upfront)}</dd></div></dl>:null;
  const dateProblem=s&&!shared?dateError(selection.date,tenant,now):'';
- const resourceMissing=groups.some(([k,choices])=>choices[0].selection==='manual'&&!selection?.selected[k]);
+ const resourceMissing=!shared&&groups.some(([k,choices])=>choices[0].selection==='manual'&&!selection?.selected[k]);
  const peopleProblem=s?participantError(selection.participants,s):'';
- return <Modal title={discard?'Buang perubahan?':'Reservasi baru'} className="booking-manual-modal" hideClose busy={busy||uncertain} onClose={discard?()=>setDiscard(false):close}>
+ return <Modal title={discard?'Buang perubahan?':'Reservasi baru'} className="booking-manual-modal" hideClose={discard} busy={busy||uncertain} onClose={discard?()=>setDiscard(false):close}>
   {discard&&<Confirmation heading={false} intent={{title:'Buang perubahan?',label:'Buang perubahan',danger:true,icon:'calendar',description:'Reservasi belum dibuat. Data yang sudah diisi akan hilang.'}} onCancel={()=>setDiscard(false)} onConfirm={onClose}/>}
   <div hidden={discard} className="booking-manual-content">
   {!catalog||!selection?<div className="booking-manual-empty">{loadError?<><p role="alert">{loadError}</p><button type="button" onClick={()=>{setLoadError('');setLoadRetry(x=>x+1);}}>Coba lagi</button></>:<p role="status">Memuat layanan dan jadwal…</p>}<button type="button" className="booking-work-secondary" onClick={close}>Tutup</button></div>:!catalog.accepting||!catalog.services.length?<div className="booking-manual-empty"><p>{!catalog.accepting?'Reservasi baru sementara tidak tersedia.':'Belum ada layanan yang dapat dipesan.'}</p><button type="button" className="booking-work-secondary" onClick={close}>Tutup</button></div>:<>
    <ol className="booking-manual-progress" aria-label="Tahapan reservasi">{['Jadwal','Pengunjung','Konfirmasi'].map((label,i)=><li key={label} aria-current={step===i+1?'step':undefined} data-done={step>=i+1}><span>{step>i+1?'✓':i+1}</span>{label}</li>)}</ol>
    <form className="booking-manual-form" onSubmit={step===3?book:next}>
-    <div className="booking-manual-stage">
+    <fieldset className="booking-manual-stage" disabled={busy||uncertain}>
     <h3 ref={heading} tabIndex={-1}>{['Pilih layanan dan jadwal','Data pengunjung','Periksa reservasi'][step-1]}</h3>
     {step===1&&<>
      <fieldset><legend>Layanan</legend><div className="booking-manual-services">{catalog.services.map(item=><button type="button" key={item.id} className="booking-manual-choice" aria-pressed={s?.id===item.id} onClick={()=>chooseService(item)}><span className="booking-manual-icon"><WorkIcon name="calendar"/></span><span><strong>{item.name}</strong><small>{money(item.price)} / {item.pricing==='hour'?'jam':'sesi'}{item.perParticipant?' / peserta':''}</small></span><span aria-hidden="true" className="booking-manual-dot"/></button>)}</div></fieldset>
@@ -85,8 +85,8 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
      <label className="booking-manual-consent"><input type="checkbox" checked={visitor.consent} disabled={busy||uncertain} required onChange={e=>setVisitor(v=>({...v,consent:e.target.checked}))}/> Pengunjung menyetujui ketentuan reservasi.</label>
     </>}
     {msg&&<p role="alert" className="booking-manual-error">{msg}</p>}
-    </div>
-    <footer className="booking-manual-footer"><div><small>Total biaya</small><strong>{slot?money(slot.quote.total):'—'}</strong></div><div className="booking-manual-buttons"><button type="button" className="booking-work-secondary" disabled={busy||uncertain} onClick={step===1?close:()=>go(step-1)}>{step===1?'Batal':'Kembali'}</button><button type="submit" disabled={busy||(step===1&&!slot)||(step===3&&(!visitor.consent||(!uncertain&&slot.quote.upfront>0&&!visitor.methodId)))}>{busy?'Memproses…':step===3?(uncertain?'Coba lagi':'Buat reservasi'):'Lanjutkan'}</button></div></footer>
+    </fieldset>
+    <div className="booking-manual-footer"><div><small>Total biaya</small><strong>{slot?money(slot.quote.total):'—'}</strong></div><div className="booking-manual-buttons"><button type="button" className="booking-work-secondary" disabled={busy||uncertain} onClick={step===1?close:()=>go(step-1)}>{step===1?'Batal':'Kembali'}</button><button type="submit" disabled={busy||(step===1&&!slot)||(step===3&&(!visitor.consent||(!uncertain&&slot.quote.upfront>0&&!visitor.methodId)))}>{busy?'Memproses…':step===3?(uncertain?'Coba lagi':'Buat reservasi'):'Lanjutkan'}</button></div></div>
    </form>
   </>}
   </div>
