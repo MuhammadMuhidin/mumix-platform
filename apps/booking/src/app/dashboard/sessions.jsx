@@ -8,7 +8,7 @@ export default function Sessions({data,onSaved}){const [serviceId,setServiceId]=
  const t=data.tenant,services=data.services.filter(s=>s.active&&data.groups.some(g=>g.service_id===s.id&&data.resources.some(r=>r.id===g.resource_id&&r.kind==='shared'&&r.active)));
  const service=services.find(s=>s.id===serviceId);
  const g=data.groups.filter(x=>x.service_id===serviceId),groups=Object.entries(Object.groupBy(g,x=>x.group_key)),shared=service&&g.find(x=>data.resources.some(r=>r.id===x.resource_id&&r.kind==='shared'&&r.active));
- async function send(body){if(lock.current)return;lock.current=true;setBusy(true);setMsg('');try{const r=await fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json();if(!r.ok)throw Error(j.error);await onSaved();setMsg('Sesi tersimpan');setPending(null);}catch(e){setMsg(friendlyError(e));}finally{lock.current=false;setBusy(false);}}
+ async function send(body){if(lock.current)return;lock.current=true;setBusy(true);setMsg('');try{const r=await fetch('/api/sessions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json();if(!r.ok)throw Error(j.error);setPending(null);try{await onSaved();setMsg('Sesi tersimpan');}catch{setMsg('Sesi tersimpan, tetapi data belum dapat diperbarui. Muat ulang halaman.');}}catch(e){setMsg(friendlyError(e));}finally{lock.current=false;setBusy(false);}}
  function submit(e){
   e.preventDefault();if(busy)return;if(!service||!shared){setMsg('Pilih layanan bersama terlebih dahulu.');return;}const f=new FormData(e.currentTarget);
   try{

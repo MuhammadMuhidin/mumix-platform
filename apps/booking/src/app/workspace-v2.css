@@ -126,3 +126,8 @@
 /* Inline review is used inside an already-open detail modal and the private status page. */
 .booking-reservation-detail.booking-confirm-content[hidden],.booking-private-form.booking-confirm-content[hidden],form.booking-confirm-content[hidden]{display:none!important}
 .booking-private-changes .booking-confirmation,.booking-reservation-detail .booking-confirmation{border:1px solid #e5e1eb;border-radius:12px;padding:14px;margin:10px 0;background:#fff}
+
+/* Preserve the existing modern confirmation layouts, with a distinct destructive action. */
+[data-dashboard-product="booking"] .booking-staff-state-confirm:has([data-pausing="true"]) .booking-publication-actions>button:last-child,
+[data-dashboard-product="booking"] .booking-publication-confirm:has([data-pausing="true"]) .booking-publication-actions>button:last-child,
+[data-dashboard-product="booking"] .booking-reset-confirmation .booking-reset-actions>button:last-child{background:#b91c1c;border-color:#b91c1c;color:#fff}

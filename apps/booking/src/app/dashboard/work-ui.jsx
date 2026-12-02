@@ -23,7 +23,7 @@ export function CreateModal({title,label,children,busy=false}){const [open,setOp
 export function Confirmation({intent,busy=false,error='',onCancel,onConfirm,heading=true}){
  const cancel=useRef(null);
  useEffect(()=>{cancel.current?.focus();},[intent.title]);
- return <div className="booking-confirmation" data-danger={Boolean(intent.danger)}>
+ return <div className="booking-confirmation" data-danger={Boolean(intent.danger)} aria-busy={busy}>
   <div className="booking-confirmation-heading"><span className="booking-confirmation-icon"><WorkIcon name={intent.icon||'check'}/></span>{heading&&<h3>{intent.title}</h3>}<p>{intent.description}</p></div>
   {intent.rows?.length>0&&<dl className="booking-confirmation-facts">{intent.rows.map(([label,value],i)=><div key={i}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
   {intent.note&&<p className="booking-confirmation-note">{intent.note}</p>}
