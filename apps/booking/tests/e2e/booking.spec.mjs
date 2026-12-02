@@ -600,6 +600,22 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   await owner.getByRole('button',{name:'Detail reservasi Pengunjung polling',exact:true}).click();
   const modal=owner.locator('dialog[open]');
   await expect(modal.getByRole('heading',{name:'Pengunjung polling',exact:true})).toBeVisible();await expect(modal.getByText('Layanan polling',{exact:true})).toBeVisible();await expect(modal.getByRole('button',{name:'Check-in',exact:true})).toHaveCount(0);await expect(modal.getByRole('button',{name:'Selesaikan',exact:true})).toHaveCount(0);
+  const terms=modal.locator('.booking-policy-detail');
+  await terms.locator('summary').click();
+  await expect(terms.getByText('Aturan saat reservasi dibuat, bukan pengaturan terbaru.')).toBeVisible();
+  for(const width of [320,360,390,430,1440]){
+   await owner.setViewportSize({width,height:844});
+   const facts=await terms.locator('dt').evaluateAll(nodes=>nodes.map(n=>{
+    const range=document.createRange();range.selectNodeContents(n);
+    const rect=range.getBoundingClientRect(),row=n.parentElement.getBoundingClientRect();
+    return {lines:range.getClientRects().length,inside:rect.left>=row.left-1&&rect.right<=row.right+1,nowrap:getComputedStyle(n).whiteSpace,fit:n.scrollWidth<=n.clientWidth+1};
+   }));
+   expect(facts.length).toBeGreaterThan(10);
+   for(const fact of facts){expect(fact.lines).toBe(1);expect(fact.inside).toBe(true);expect(fact.nowrap).toBe('nowrap');expect(fact.fit).toBe(true);}
+   expect(await terms.evaluate(n=>n.scrollWidth<=n.clientWidth+1)).toBe(true);
+  }
+  await owner.setViewportSize({width:390,height:844});
+  await terms.locator('summary').click();
   fail=true;
   await expect(modal.getByText(/Koneksi terganggu/)).toBeVisible({timeout:12000});
   await expect(modal.getByText(/fetch failed|failed to fetch/i)).toHaveCount(0);
