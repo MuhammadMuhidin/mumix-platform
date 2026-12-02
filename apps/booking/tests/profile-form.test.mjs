@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {profile} from '../src/domain/config.mjs';
-import {profileDefaults,scheduleFromForm,scheduleToForm,profileValidationMessage,timeToMinute,scheduleSummary,updateScheduleRow,leadTimeInput,leadTimeMinutes,leadTimeUnits,leadTimeDescription} from '../src/domain/profile-form.mjs';
+import {profileDefaults,scheduleFromForm,scheduleToForm,profileValidationMessage,timeToMinute,scheduleSummary,updateScheduleRow,leadTimeInput,leadTimeMinutes,leadTimeUnits,leadTimeDescription,ruleGroups,ruleValues,ruleSimulation,snapshotRules,snapshotRuleRows} from '../src/domain/profile-form.mjs';
 const base={...profileDefaults,slug:'studio-test',name:'Studio',timezone:'Asia/Jakarta'};
 test('empty schedule is rejected with Indonesian guidance',()=>{
  const parsed=profile.safeParse(base);
@@ -66,7 +66,7 @@ test('saved 24-hour schedules remain confirmed, but changing day or times invali
 });
 
 test('lead time unit choices and stored defaults are contextual',()=>{
- assert.deepEqual(leadTimeUnits,{leadMin:['minute','hour','day'],leadMax:['hour','day']});
+ assert.deepEqual(leadTimeUnits.leadMin,['minute','hour','day']);assert.deepEqual(leadTimeUnits.leadMax,['minute','hour','day']);assert.equal(Object.keys(leadTimeUnits).length,8);
  assert.deepEqual(leadTimeInput('leadMin',30),{unit:'minute',value:'30'});
  assert.deepEqual(leadTimeInput('leadMax',43200),{unit:'day',value:'30'});
  assert.deepEqual(leadTimeInput('leadMax',120),{unit:'hour',value:'2'});
@@ -85,8 +85,29 @@ test('legacy minute values round-trip exactly with permitted units, including fr
  assert.equal(leadTimeDescription(0),'0 menit');
 });
 test('invalid unit and out-of-range inputs do not reach the profile payload',()=>{
- for(const [key,value,unit] of [['leadMax','30','minute'],['leadMax','0','day'],['leadMax','366','day'],['leadMin','8','day'],['leadMin','-1','minute'],['leadMax','','hour'],['leadMax','Infinity','hour'],['leadMax','0.001','hour']])
+ for(const [key,value,unit] of [['leadMax','30','invalid'],['leadMax','0','day'],['leadMax','366','day'],['leadMin','8','day'],['leadMin','-1','minute'],['leadMax','','hour'],['leadMax','Infinity','hour'],['leadMax','0.001','hour']])
   assert.ok(Number.isNaN(leadTimeMinutes(key,value,unit)));
  const config={...base,schedule:[{day:1,start:540,end:1020}],leadMin:leadTimeMinutes('leadMin','2','day'),leadMax:leadTimeMinutes('leadMax','1','day')};
  assert.equal(profile.safeParse(config).success,false);
+});
+
+test('all rule controls preserve stored minutes across allowed units and include all nine rules',()=>{
+ assert.equal(new Set(ruleGroups.flatMap(g=>g.keys)).size,9);
+ for(const key of Object.keys(leadTimeUnits)){
+  const mins=profileDefaults[key];
+  for(const unit of leadTimeUnits[key]){const v=leadTimeInput(key,mins,unit);assert.equal(leadTimeMinutes(key,v.value,unit),mins);}
+ }
+ const inputs=Object.fromEntries(Object.keys(leadTimeUnits).map(k=>[k,leadTimeInput(k,profileDefaults[k])]));
+ const values=ruleValues(inputs,'2');for(const k of Object.keys(values))assert.equal(values[k],profileDefaults[k]);
+ const sim=ruleSimulation(values);assert.equal(sim.bookingDeadline,'13.30');assert.equal(sim.earliestCheckin,'13.45');assert.equal(sim.lateUntil,'14.15');assert.equal(sim.totalUploads,3);assert.equal(sim.bookingHorizon,'30 hari');
+ const previous=ruleSimulation({...values,leadMin:2880,lateMinutes:180});assert.equal(previous.bookingDeadline,'2 hari sebelumnya, 14.00');assert.equal(previous.lateUntil,'15.00');
+ assert.equal(ruleSimulation({...values,leadMin:60,leadMax:30}),null);
+});
+test('historical rule detail never borrows current tenant settings',()=>{
+ const old=snapshotRules({holdMinutes:30,retryMinutes:10,maxRetries:3,lateMinutes:0});
+ assert.equal(old.leadMin,null);assert.equal(old.leadMax,null);assert.equal(old.holdMinutes,30);assert.equal(old.earlyMinutes,15);
+ const rows=snapshotRuleRows(old).flatMap(g=>g.rows);
+ assert.equal(rows.find(r=>r.key==='leadMin').value,'Tidak tercatat');assert.equal(rows.find(r=>r.key==='lateMinutes').value,'0 menit');
+ const fresh=snapshotRules({...old,leadMin:60,leadMax:1440});
+ assert.equal(snapshotRuleRows(fresh)[0].rows[0].value,'1 jam sebelum jadwal');
 });

@@ -6,3 +6,5 @@
 - Antrean Perlu tindakan lintas tanggal menampilkan 50 terawal per kategori. Kalender mengambil maksimal 2.000; filter bila lebih banyak.
 - Durasi kehadiran tercatat dihitung dari check-in hingga selesai/waktu saat ini, dibatasi interval jadwal; bukan sensor penggunaan fasilitas.
 - Jalankan build, lint, unit, database integration, E2E, restart dan recovery sebelum deploy. Periksa log booking_reconcile_success dan alarm operasional jika tidak ada keberhasilan dalam beberapa siklus.
+
+- Booking tidak lagi mencatat penerimaan transfer terlambat, ganda, atau salah transfer sebagai transaksi baru setelah reservasi berstatus akhir. Dana di luar tagihan diselesaikan langsung oleh pengelola di luar Booking. Riwayat penerimaan tambahan, dokumen, laporan dan kewajiban pengembalian yang sudah tercatat tetap tersedia; retry idempoten lama tetap dapat dibaca tanpa menciptakan transaksi baru. Rekonsiliasi siklus reservasi (no-show, kedaluwarsa, selesai) tetap berjalan.
