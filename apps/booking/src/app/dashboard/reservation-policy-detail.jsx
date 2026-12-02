@@ -1,12 +1,29 @@
 import {reservationTerms} from '../../domain/reservation-policy.mjs';
 import {snapshotRuleRows} from '../../domain/profile-form.mjs';
-import {WorkIcon} from './work-ui';
+import {PolicyRows} from '../components/reservation-terms';
 const modeLabels={onsite:'Bayar di tempat',deposit:'Uang muka',prepaid:'Bayar penuh di muka'};
+const compactLabels={leadMin:'Paling lambat',leadMax:'Paling jauh',holdMinutes:'Batas pembayaran',retryMinutes:'Perbaikan bukti',maxRetries:'Kirim ulang bukti',verificationMinutes:'Target verifikasi',approvalMinutes:'Target persetujuan',earlyMinutes:'Check-in paling awal',lateMinutes:'Toleransi terlambat'};
+
 export default function ReservationPolicyDetail({detail:d}){
  const policy=d.policy??{},terms=reservationTerms(policy,d.total),groups=snapshotRuleRows(d.reservationRules??{});
- return <details className="booking-cancel-history booking-policy-detail"><summary>Ketentuan saat reservasi dibuat</summary><div className="booking-policy-detail-body"><p className="booking-policy-origin"><WorkIcon name="info"/> Ketentuan ini mengikuti konfigurasi ketika reservasi dibuat, bukan konfigurasi terbaru.</p>
- <section><h3>Kebijakan layanan</h3><dl>{terms.map(([label,value,restricted])=><div key={label} data-restricted={restricted}><dt>{label}</dt><dd>{value}</dd></div>)}<div><dt>Metode pembayaran</dt><dd>{modeLabels[d.paymentMode]??'Tidak tercatat'}</dd></div><div><dt>Konfirmasi</dt><dd>{d.confirmation==='auto'?'Otomatis':d.confirmation==='manual'?'Persetujuan pengelola':'Tidak tercatat'}</dd></div>{policy.settleBefore&&<div><dt>Pelunasan</dt><dd>{policy.settleBefore==='checkin'?'Sebelum check-in':'Sebelum selesai'}</dd></div>}<div><dt>Persetujuan ketentuan</dt><dd>{d.termsAccepted===true?'Tercatat':'Tidak tercatat'}</dd></div></dl></section>
- {groups.map(group=><section key={group.title}><h3>{group.title}</h3><dl>{group.rows.map(row=><div key={row.key}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl></section>)}
- {groups.some(group=>group.rows.some(row=>row.value==='Tidak tercatat'))&&<p className="booking-profile-hint">Sebagian aturan historis belum disimpan pada versi sebelumnya, sehingga tidak diisi dari pengaturan usaha saat ini.</p>}
- <p className="booking-profile-hint">Target verifikasi dan persetujuan adalah target pelayanan, bukan jaminan persetujuan otomatis.</p></div></details>;
+ const paymentRows=[
+  ['Pembayaran',modeLabels[d.paymentMode]??'Tidak tercatat'],
+  ['Konfirmasi',d.confirmation==='auto'?'Otomatis':d.confirmation==='manual'?'Persetujuan pengelola':'Tidak tercatat'],
+  ...(groups.find(g=>g.keys.includes('holdMinutes'))?.rows??[]).map(row=>[compactLabels[row.key],row.key==='maxRetries'&&row.value!=='Tidak tercatat'?'Maks. '+row.value:row.value]),
+  ...(policy.settleBefore?[['Pelunasan',policy.settleBefore==='checkin'?'Sebelum check-in':'Sebelum selesai']]:[])
+ ];
+ return <details className="booking-cancel-history booking-policy-detail">
+  <summary>Ketentuan reservasi</summary>
+  <div className="booking-policy-detail-body">
+   <p className="booking-policy-origin">Aturan saat reservasi dibuat, bukan pengaturan terbaru.</p>
+   <section><h3>Kebijakan layanan</h3><PolicyRows rows={terms}/></section>
+   {groups.map(group=><section key={group.title}>
+    <h3>{group.keys.includes('earlyMinutes')?'Kedatangan':group.title}</h3>
+    <PolicyRows rows={group.keys.includes('holdMinutes')?paymentRows:group.rows.map(row=>[compactLabels[row.key],row.value])}/>
+   </section>)}
+   <section><PolicyRows rows={[[ 'Ketentuan disetujui',d.termsAccepted===true?'Tercatat':'Tidak tercatat']]}/></section>
+   {groups.some(group=>group.rows.some(row=>row.value==='Tidak tercatat'))&&<p className="booking-profile-hint">Aturan historis yang tidak tersimpan tidak diambil dari pengaturan terbaru.</p>}
+   <p className="booking-profile-hint">Target pelayanan bukan jaminan persetujuan otomatis.</p>
+  </div>
+ </details>;
 }
