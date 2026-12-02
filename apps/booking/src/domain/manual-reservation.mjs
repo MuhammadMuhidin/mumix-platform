@@ -8,7 +8,7 @@ export function slotCandidates(s,t,v,now,customTime=''){
  if(!s||participantError(v.participants,s))return [];
  const shared=s.groups.some(r=>r.kind==='shared');
  const base={serviceId:s.id,participants:v.participants,selected:shared?{}:v.selected};
- if(shared)return s.sessions.filter(ss=>localDate(Date.parse(ss.starts_at),t.timezone)===v.date&&Date.parse(ss.starts_at)>=now+(t.leadMin??0)*minute&&Date.parse(ss.starts_at)<=now+(t.leadMax??525600)*minute&&Number(ss.capacity)>=v.participants).map(ss=>({key:ss.id,range:{...base,start:new Date(ss.starts_at).toISOString(),end:new Date(ss.ends_at).toISOString(),sessionId:ss.id}}));
+ if(shared)return s.sessions.filter(ss=>localDate(Date.parse(ss.starts_at),t.timezone)===v.date&&Date.parse(ss.starts_at)>=now+(t.leadMin??0)*minute&&Date.parse(ss.starts_at)<=now+(t.leadMax??525600)*minute).map(ss=>({key:ss.id,range:{...base,start:new Date(ss.starts_at).toISOString(),end:new Date(ss.ends_at).toISOString(),sessionId:ss.id}}));
  if(durationError(v.duration,s)||dateError(v.date,t,now)||s.groups.some(g=>g.selection==='manual'&&!v.selected[g.key]))return [];
  const times=suggestedTimes(v.date,v.duration,t,s,now);
  if(customTime&&!timeError(v.date,customTime,v.duration,t,s,now)&&!times.includes(customTime))times.push(customTime);
