@@ -5,7 +5,7 @@ export function Modal({title,children,onClose,busy=false,hideClose=false}){
  useEffect(()=>{const d=dialog.current,previous=document.activeElement;d.showModal();return()=>{if(d.open)d.close();if(previous instanceof HTMLElement&&previous.isConnected)previous.focus();};},[]);
  return <dialog ref={dialog} className="booking-work-modal" aria-labelledby={id} onCancel={e=>{e.preventDefault();if(!busy)onClose();}}><div className="booking-work-modal-body"><header><h2 id={id}>{title}</h2>{!hideClose&&<button type="button" className="booking-work-secondary" disabled={busy} onClick={onClose}>Tutup</button>}</header>{children}</div></dialog>;
 }
-export function Empty({children}){return <div className="booking-work-empty"><span aria-hidden="true">◇</span><p>{children}</p></div>;}
+export function Empty({children}){return <div className="booking-work-empty"><span aria-hidden="true"><WorkIcon name="calendar"/></span><p>{children}</p></div>;}
 export function Notice({message,success=false,onDismiss}){
  const dismiss=useRef(onDismiss);
  useEffect(()=>{dismiss.current=onDismiss;},[onDismiss]);

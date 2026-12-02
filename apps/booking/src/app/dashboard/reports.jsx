@@ -16,23 +16,22 @@ function ReportRows({doc,page,onPage}){
   {pages>1&&<div className="booking-report-pagination"><button type="button" className="booking-work-secondary" disabled={safePage===0} onClick={()=>onPage(safePage-1)}>Sebelumnya</button><span>Halaman {safePage+1} / {pages}</span><button type="button" className="booking-work-secondary" disabled={safePage+1>=pages} onClick={()=>onPage(safePage+1)}>Berikutnya</button></div>}
  </div>;
 }
+function reportFilter(c,zone){const offset=offsets[zone],from=new Date(c.from+'T00:00:00'+offset),to=new Date(Date.parse(c.to+'T00:00:00'+offset)+86400000);
+  if(!Number.isFinite(+from)||!Number.isFinite(+to)||to<=from)throw Error('Rentang tanggal tidak valid');
+  return {...c,from:from.toISOString(),to:to.toISOString(),serviceId:c.serviceId||null,resourceId:c.resourceId||null};
+ }
+
 export default function Reports({owner}){
  const [cat,setCat]=useState(null),[doc,setDoc]=useState(null),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[period,setPeriod]=useState('today'),[criteria,setCriteria]=useState(null),[draft,setDraft]=useState(null),[resultPage,setResultPage]=useState(0);
  const lock=useRef(false);
  useEffect(()=>{const controller=new AbortController();fetch('/api/operator',{signal:controller.signal}).then(async r=>{const j=await r.json();if(!r.ok)throw Error(j.error);const today=new Intl.DateTimeFormat('en-CA',{timeZone:j.tenant.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());setCat(j);setCriteria({from:today,to:today,kind:'operations',serviceId:'',resourceId:'',status:''});}).catch(e=>{if(!controller.signal.aborted)setMsg(friendlyError(e));});return()=>controller.abort();},[]);
- function filterFor(c){const offset=offsets[cat.tenant.timezone],from=new Date(c.from+'T00:00:00'+offset),to=new Date(Date.parse(c.to+'T00:00:00'+offset)+86400000);
-  if(!Number.isFinite(+from)||!Number.isFinite(+to)||to<=from)throw Error('Rentang tanggal tidak valid');
-  return {...c,from:from.toISOString(),to:to.toISOString(),serviceId:c.serviceId||null,resourceId:c.resourceId||null};
- }
  useEffect(()=>{if(!cat||!criteria)return;const controller=new AbortController();
-  async function load(){try{const offset=offsets[cat.tenant.timezone],from=new Date(criteria.from+'T00:00:00'+offset),to=new Date(Date.parse(criteria.to+'T00:00:00'+offset)+86400000);
-   if(!Number.isFinite(+from)||!Number.isFinite(+to)||to<=from)throw Error('Rentang tanggal tidak valid');
-   const filter={...criteria,from:from.toISOString(),to:to.toISOString(),serviceId:criteria.serviceId||null,resourceId:criteria.resourceId||null};
+  async function load(){try{const filter=reportFilter(criteria,cat.tenant.timezone);
    const r=await fetch('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify({filter,format:null})});const j=await r.json();if(!r.ok)throw Error(j.error);if(!controller.signal.aborted)setDoc({data:j,criteria});
   }catch(e){if(!controller.signal.aborted)setMsg(friendlyError(e));}}
   load();return()=>controller.abort();
  },[cat,criteria]);
- async function download(format){if(lock.current||!doc||doc.criteria!==criteria)return;lock.current=true;setBusy(true);setMsg('');try{const r=await fetch('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filter:filterFor(criteria),format})});if(!r.ok)throw Error((await r.json()).error);const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download='mumix-booking.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){setMsg(friendlyError(e));}finally{lock.current=false;setBusy(false);}}
+ async function download(format){if(lock.current||!doc||doc.criteria!==criteria)return;lock.current=true;setBusy(true);setMsg('');try{const r=await fetch('/api/reports',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filter:reportFilter(criteria,cat.tenant.timezone),format})});if(!r.ok)throw Error((await r.json()).error);const url=URL.createObjectURL(await r.blob()),a=document.createElement('a');a.href=url;a.download='mumix-booking.'+format;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}catch(e){setMsg(friendlyError(e));}finally{lock.current=false;setBusy(false);}}
  function update(next){setMsg('');setResultPage(0);setCriteria(next);}
  if(!cat||!criteria)return msg?<p role="alert">{msg}</p>:<PageSkeleton variant="report" compact/>;
  const resources=[...new Map(cat.services.flatMap(s=>s.groups).map(g=>[g.id,g])).values()],result=doc?.criteria===criteria?doc.data:null;

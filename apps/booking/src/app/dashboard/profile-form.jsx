@@ -23,11 +23,11 @@ export default function ProfileForm({tenant,busy,onSave}){
   }
   const parsed=scheduleRow(editor);
   if(!parsed.valid||parsed.duration<=0){setEditorError(parsed.fullDay?'Konfirmasi buka 24 jam.':'Isi jam buka dan tutup yang valid.');return;}
-  if(editor.mode==='edit'){const {mode,...row}=editor;setRows(previous=>previous.map(p=>p.id===row.id?row:p));setEditor(null);return;}
+  if(editor.mode==='edit'){const row={id:editor.id,day:editor.day,start:editor.start,end:editor.end,fullDayConfirmed:editor.fullDayConfirmed};setRows(previous=>previous.map(p=>p.id===row.id?row:p));setEditor(null);return;}
   const targets=editor.mode==='bulk'?bulkDays:[editor.day];
   if(!targets.length){setEditorError('Pilih minimal satu hari.');return;}
   if(rows.length+targets.length>28){setEditorError('Maksimal 28 jadwal operasional.');return;}
-  const {mode,...row}=editor;setRows(previous=>[...previous,...targets.map((day,i)=>({...row,day,id:nextId+i}))]);setNextId(id=>id+targets.length);setEditor(null);
+  const row={start:editor.start,end:editor.end,fullDayConfirmed:editor.fullDayConfirmed};setRows(previous=>[...previous,...targets.map((day,i)=>({...row,day,id:nextId+i}))]);setNextId(id=>id+targets.length);setEditor(null);
  }
  const [error,setError]=useState('');
  const [leads,setLeads]=useState(()=>Object.fromEntries(Object.keys(leadTimeUnits).map(key=>[key,leadTimeInput(key,config[key])])));
@@ -46,7 +46,7 @@ export default function ProfileForm({tenant,busy,onSave}){
   for(const [key,label] of profileNumbers){
    if(leadTimeUnits[key]){
     data[key]=leadTimeMinutes(key,fields[key],leads[key].unit);
-    if(!Number.isFinite(data[key])){setError(label.replace(' (menit)','')+' tidak valid. '+(key==='leadMin'?'Gunakan 0 hingga 7 hari.':'Gunakan minimal 1 menit (dalam jam/hari) hingga 365 hari.'));return;}
+    if(!Number.isFinite(data[key])){setTab('rules');setError(label.replace(' (menit)','')+' tidak valid. '+(key==='leadMin'?'Gunakan 0 hingga 7 hari.':'Gunakan minimal 1 menit (dalam jam/hari) hingga 365 hari.'));return;}
    }else data[key]=Number(fields[key]);
   }
   const parsed=profile.safeParse(data);

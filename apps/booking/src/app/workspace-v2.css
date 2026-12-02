@@ -90,3 +90,8 @@
 @media(min-width:44.001rem){[data-dashboard-product="booking"] .booking-nav-label{display:none}}
 @media(max-width:44rem){.booking-report-filter-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"from" "to" "service" "resource" "status"}.booking-master-head,.booking-publication-hero{grid-template-columns:auto minmax(0,1fr)}.booking-master-head>.booking-work-status,.booking-publication-hero>.booking-work-status{grid-column:2;justify-self:start}.booking-week-row{grid-template-columns:56px minmax(0,1fr) 44px}}
 @media(prefers-reduced-motion:no-preference){[data-dashboard-product="booking"] :is(.booking-reservation-card,.booking-work-card,.booking-calendar-strip button){transition:border-color .15s,background-color .15s}}
+
+[data-dashboard-product="booking"] .booking-work-modal{position:fixed;inset:0;margin:auto}
+[data-dashboard-product="booking"] .booking-work-modal-body>header{padding:12px 0}
+[data-dashboard-product="booking"] .booking-work-modal .booking-work-toast{position:fixed;bottom:16px;right:16px;width:min(380px,calc(100vw - 32px));margin:0}
+[data-dashboard-product="booking"] .booking-report-panel>.booking-work-tabs:first-of-type{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
