@@ -71,6 +71,5 @@ export default function ScheduleCalendar({data}){
     {!selected.blocks.length&&!selected.sessions.length&&<p className="booking-calendar-empty">{current.truncated?'Tidak ada entri pada data yang dimuat.':'Tidak ada blokir atau sesi.'}</p>}
    </article></div>
   </>}
-  <a className="booking-operating-settings" href="/dashboard?bagian=usaha">Atur jam operasional</a>
  </section>;
 }
