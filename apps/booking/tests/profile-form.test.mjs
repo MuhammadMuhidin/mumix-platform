@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {profile} from '../src/domain/config.mjs';
-import {profileDefaults,scheduleFromForm,scheduleToForm,profileValidationMessage,timeToMinute,scheduleSummary,updateScheduleRow} from '../src/domain/profile-form.mjs';
+import {profileDefaults,scheduleFromForm,scheduleToForm,profileValidationMessage,timeToMinute,scheduleSummary,updateScheduleRow,leadTimeInput,leadTimeMinutes,leadTimeUnits,leadTimeDescription} from '../src/domain/profile-form.mjs';
 const base={...profileDefaults,slug:'studio-test',name:'Studio',timezone:'Asia/Jakarta'};
 test('empty schedule is rejected with Indonesian guidance',()=>{
  const parsed=profile.safeParse(base);
@@ -63,4 +63,30 @@ test('saved 24-hour schedules remain confirmed, but changing day or times invali
  const changed=updateScheduleRow(saved,'day',2);
  assert.match(scheduleSummary(changed),/Konfirmasi/);
  assert.equal(scheduleFromForm([changed])[0].end,540);
+});
+
+test('lead time unit choices and stored defaults are contextual',()=>{
+ assert.deepEqual(leadTimeUnits,{leadMin:['minute','hour','day'],leadMax:['hour','day']});
+ assert.deepEqual(leadTimeInput('leadMin',30),{unit:'minute',value:'30'});
+ assert.deepEqual(leadTimeInput('leadMax',43200),{unit:'day',value:'30'});
+ assert.deepEqual(leadTimeInput('leadMax',120),{unit:'hour',value:'2'});
+ assert.equal(leadTimeMinutes('leadMin','2','hour'),120);
+ assert.equal(leadTimeMinutes('leadMax','90','day'),129600);
+ assert.equal(leadTimeMinutes('leadMax','1.5','hour'),90);
+});
+test('legacy minute values round-trip exactly with permitted units, including fractional hours and days',()=>{
+ for(const [key,values] of [['leadMin',[0,1,59,61,1439,10080]],['leadMax',[1,15,59,61,1441,43201,525599,525600]]]){
+  for(const minutes of values)for(const unit of leadTimeUnits[key]){
+   const input=leadTimeInput(key,minutes,unit);
+   assert.equal(leadTimeMinutes(key,input.value,input.unit),minutes);
+  }
+ }
+ assert.equal(leadTimeDescription(1501),'1 hari 1 jam 1 menit');
+ assert.equal(leadTimeDescription(0),'0 menit');
+});
+test('invalid unit and out-of-range inputs do not reach the profile payload',()=>{
+ for(const [key,value,unit] of [['leadMax','30','minute'],['leadMax','0','day'],['leadMax','366','day'],['leadMin','8','day'],['leadMin','-1','minute'],['leadMax','','hour'],['leadMax','Infinity','hour'],['leadMax','0.001','hour']])
+  assert.ok(Number.isNaN(leadTimeMinutes(key,value,unit)));
+ const config={...base,schedule:[{day:1,start:540,end:1020}],leadMin:leadTimeMinutes('leadMin','2','day'),leadMax:leadTimeMinutes('leadMax','1','day')};
+ assert.equal(profile.safeParse(config).success,false);
 });

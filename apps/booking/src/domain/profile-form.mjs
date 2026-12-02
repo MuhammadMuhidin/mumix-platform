@@ -7,6 +7,28 @@ export const profileNumbers=[
  ['maxRetries','Maksimal percobaan perbaikan',1,5],
  ['lateMinutes','Toleransi keterlambatan (menit)',0,180]
 ];
+const minuteFactors={minute:1,hour:60,day:1440};
+export const leadTimeUnits={leadMin:['minute','hour','day'],leadMax:['hour','day']};
+export const leadUnitLabels={minute:'Menit',hour:'Jam',day:'Hari'};
+export function leadTimeInput(key,minutes,preferredUnit){
+ const units=leadTimeUnits[key];
+ const unit=units.includes(preferredUnit)?preferredUnit:minutes>0&&minutes%1440===0?'day':minutes>0&&minutes%60===0?'hour':units[0];
+ // Eight decimal places are sufficient to round back to the exact stored minute, even in days.
+ return {unit,value:String(Number((minutes/minuteFactors[unit]).toFixed(8)))};
+}
+export function leadTimeMinutes(key,value,unit){
+ if(!leadTimeUnits[key]?.includes(unit)||typeof value!=='string'||!value.trim())return NaN;
+ const n=Number(value);
+ if(!Number.isFinite(n)||n<0)return NaN;
+ const minutes=Math.round(n*minuteFactors[unit]);
+ const [, ,min,max]=profileNumbers.find(([field])=>field===key);
+ return Number.isSafeInteger(minutes)&&minutes>=min&&minutes<=max?minutes:NaN;
+}
+export function leadTimeDescription(minutes){
+ if(!Number.isSafeInteger(minutes)||minutes<0)return null;
+ const parts=[[Math.floor(minutes/1440),'hari'],[Math.floor(minutes%1440/60),'jam'],[minutes%60,'menit']];
+ return parts.filter(([n])=>n>0).map(([n,label])=>n+' '+label).join(' ')||'0 menit';
+}
 export function minuteToTime(minute){
  const m=minute%1440;
  return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');

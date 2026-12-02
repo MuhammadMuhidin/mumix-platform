@@ -191,6 +191,13 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await owner.goto('/dashboard?bagian=usaha');
  const profileForm=owner.locator('.booking-profile-form');await expect(profileForm).toBeVisible();
  await profileForm.getByLabel('Alamat reservasi (slug)').fill('setup-'+suffix);
+ const minUnit=profileForm.getByLabel('Satuan minimal waktu sebelum reservasi',{exact:true}),maxUnit=profileForm.getByLabel('Satuan maksimal waktu sebelum reservasi',{exact:true});
+ await expect(minUnit).toHaveValue('minute');await expect(maxUnit).toHaveValue('day');
+ await expect(maxUnit.locator('option')).toHaveCount(2);await expect(minUnit.locator('option')).toHaveCount(3);
+ await expect(profileForm.locator('input[name="leadMax"]')).toHaveValue('30');
+ await maxUnit.selectOption('hour');await expect(profileForm.locator('input[name="leadMax"]')).toHaveValue('720');
+ await maxUnit.selectOption('day');await profileForm.locator('input[name="leadMax"]').fill('45');
+ await minUnit.selectOption('hour');await profileForm.locator('input[name="leadMin"]').fill('2');
  await profileForm.getByRole('button',{name:'Simpan profil'}).click();
  await expect(profileForm.getByRole('alert')).toContainText('Tambahkan minimal satu');
  await profileForm.getByRole('button',{name:'Tambah jadwal'}).click();
@@ -201,7 +208,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await period.getByLabel('Konfirmasi buka 24 jam').check();await expect(period.getByText('Jumat, 22:00 – Sabtu, 22:00 · 24 jam (buka 24 jam)',{exact:true})).toBeVisible();
  await period.getByLabel('Jam tutup').fill('02:00');await expect(period.getByLabel('Konfirmasi buka 24 jam')).toHaveCount(0);await expect(period.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();
  await profileForm.getByRole('button',{name:'Simpan profil'}).click();await expect(owner.getByRole('status')).toContainText('Tersimpan');
- await owner.reload();await expect(period.getByLabel('Jam tutup')).toHaveValue('02:00');await expect(period.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();await expect(period.getByLabel('Tutup pada hari berikutnya')).toHaveCount(0);
+ await owner.reload();await expect(maxUnit).toHaveValue('day');await expect(profileForm.locator('input[name="leadMax"]')).toHaveValue('45');await expect(minUnit).toHaveValue('hour');await expect(profileForm.locator('input[name="leadMin"]')).toHaveValue('2');await expect(period.getByLabel('Jam tutup')).toHaveValue('02:00');await expect(period.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();await expect(period.getByLabel('Tutup pada hari berikutnya')).toHaveCount(0);
  await owner.goto('/dashboard');await expect(setup.locator('li').filter({hasText:'Lengkapi profil dan jadwal usaha'})).toContainText('Selesai');
  const created=await owner.request.post('/api/catalog',{headers:{Origin:origin},data:{action:'resource',data:{name:'Studio',kind:'exclusive',capacity:1}}});expect(created.ok()).toBe(true);
  await owner.reload();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Selesai');
