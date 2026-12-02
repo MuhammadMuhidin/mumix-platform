@@ -9,7 +9,7 @@ export default function ReservationPolicyDetail({detail:d}){
  const paymentRows=[
   ['Pembayaran',modeLabels[d.paymentMode]??'Tidak tercatat'],
   ['Konfirmasi',d.confirmation==='auto'?'Otomatis':d.confirmation==='manual'?'Persetujuan pengelola':'Tidak tercatat'],
-  ...(groups.find(g=>g.keys.includes('holdMinutes'))?.rows??[]).map(row=>[compactLabels[row.key],row.key==='maxRetries'&&row.value!=='Tidak tercatat'?'Maks. '+row.value:row.value]),
+  ...(groups.find(g=>g.keys.includes('holdMinutes'))?.rows??[]).filter(row=>d.flowVersion!==2||row.key==='holdMinutes').map(row=>[compactLabels[row.key],row.key==='maxRetries'&&row.value!=='Tidak tercatat'?'Maks. '+row.value:row.value]),
   ...(policy.settleBefore?[['Pelunasan',policy.settleBefore==='checkin'?'Sebelum check-in':'Sebelum selesai']]:[])
  ];
  return <details className="booking-cancel-history booking-policy-detail">
@@ -23,7 +23,7 @@ export default function ReservationPolicyDetail({detail:d}){
    </section>)}
    <section><PolicyRows rows={[[ 'Ketentuan disetujui',d.termsAccepted===true?'Tercatat':'Tidak tercatat']]}/></section>
    {groups.some(group=>group.rows.some(row=>row.value==='Tidak tercatat'))&&<p className="booking-profile-hint">Aturan historis yang tidak tersimpan tidak diambil dari pengaturan terbaru.</p>}
-   <p className="booking-profile-hint">Target pelayanan bukan jaminan persetujuan otomatis.</p>
+   {d.flowVersion!==2&&<p className="booking-profile-hint">Target pelayanan bukan jaminan persetujuan otomatis.</p>}
   </div>
  </details>;
 }

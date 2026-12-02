@@ -12,7 +12,7 @@ export const profileNumbers=[
 ];
 export const ruleGroups=[
  {title:'Pemesanan',icon:'calendar',description:'Batas waktu pemesanan.',keys:['leadMin','leadMax']},
- {title:'Pembayaran & konfirmasi',icon:'wallet',description:'Batas pembayaran dan target pelayanan.',keys:['holdMinutes','retryMinutes','maxRetries','verificationMinutes','approvalMinutes']},
+ {title:'Pembayaran & konfirmasi',icon:'wallet',description:'Batas waktu pembayaran awal.',keys:['holdMinutes','retryMinutes','maxRetries','verificationMinutes','approvalMinutes']},
  {title:'Kedatangan',icon:'clock',description:'Waktu check-in dan toleransi terlambat.',keys:['earlyMinutes','lateMinutes']}
 ];
 export const ruleLabels={
