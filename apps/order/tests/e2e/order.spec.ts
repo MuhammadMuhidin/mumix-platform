@@ -508,7 +508,11 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
   await cashierPage.goto(detail+"/print?kind=receipt");await cashierPage.emulateMedia({media:"print"});
   const receipt=cashierPage.locator(".receipt");
   await expect(receipt).toBeVisible();
-  expect((await receipt.boundingBox())!.width).toBeCloseTo(width*96/25.4,0);
+  expect((await receipt.boundingBox())!.width).toBeCloseTo((width-4)*96/25.4,0);
+   // Stress the actual print layout with long unbroken values and a large amount.
+   await receipt.locator(".order-receipt-item").first().evaluate(el=>{el.textContent="Menu".repeat(80);});
+   await receipt.locator(".order-receipt-amount").first().evaluate(el=>{el.textContent="Rp9.223.372.036.854.775.807";});
+   await expect.poll(()=>receipt.evaluate(el=>Math.max(0,...[el,...el.querySelectorAll<HTMLElement>(".order-receipt-item,.order-receipt-amount,dd")].map(node=>node.scrollWidth-node.clientWidth)))).toBeLessThanOrEqual(1);
   await receipt.screenshot({path:test.info().outputPath("thermal-"+width+".png")});
  }
  await cashierPage.emulateMedia({media:"screen"});

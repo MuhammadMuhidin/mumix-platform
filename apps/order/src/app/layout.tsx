@@ -9,6 +9,7 @@ import "./brand.css";
 import './dashboard.css';
 import "./product-ui.css";
 import "./subscription.css";
+import "./receipt.css";
 export const metadata:Metadata={title:{default:"Mumix Order",template:"%s | Mumix Order"},description:"Pemesanan digital untuk usaha kuliner.",robots:{index:false,follow:false}};
 export default async function RootLayout({children}:{children:React.ReactNode}){
  const token=await sessionToken(),actor=token?await identity(token):null;
