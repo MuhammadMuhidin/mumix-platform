@@ -1,9 +1,9 @@
 'use client';
 import {useEffect,useId,useRef,useState} from 'react';
-export function Modal({title,children,onClose,busy=false,hideClose=false}){
+export function Modal({title,children,onClose,busy=false,hideClose=false,className=''}){
  const dialog=useRef(null),id=useId();
  useEffect(()=>{const d=dialog.current,previous=document.activeElement;d.showModal();return()=>{if(d.open)d.close();if(previous instanceof HTMLElement&&previous.isConnected)previous.focus();};},[]);
- return <dialog ref={dialog} className="booking-work-modal" aria-labelledby={id} onCancel={e=>{e.preventDefault();if(!busy)onClose();}}><div className="booking-work-modal-body"><header><h2 id={id}>{title}</h2>{!hideClose&&<button type="button" className="booking-work-secondary" disabled={busy} onClick={onClose}>Tutup</button>}</header>{children}</div></dialog>;
+ return <dialog ref={dialog} className={'booking-work-modal '+className} aria-labelledby={id} onCancel={e=>{e.preventDefault();if(!busy)onClose();}}><div className="booking-work-modal-body"><header><h2 id={id}>{title}</h2>{!hideClose&&<button type="button" className="booking-work-secondary" disabled={busy} onClick={onClose}>Tutup</button>}</header>{children}</div></dialog>;
 }
 export function Empty({children}){return <div className="booking-work-empty"><span aria-hidden="true"><WorkIcon name="calendar"/></span><p>{children}</p></div>;}
 export function Notice({message,success=false,onDismiss}){
@@ -18,3 +18,21 @@ export function Status({children,active,status}){return <span className="booking
 export function Stats({items}){return <div className="booking-work-stats">{items.map(([label,value,icon,tone])=><article key={label} data-tone={tone}>{icon&&<span className="booking-stat-icon"><WorkIcon name={icon}/></span>}<strong>{value}</strong><small>{label}</small></article>)}</div>;}
 export function Tabs({items,value,onChange}){return <div className="booking-work-tabs" role="group" aria-label="Pilihan tampilan">{items.map(([key,label])=><button type="button" key={key} aria-pressed={value===key} onClick={()=>onChange(key)}>{label}</button>)}</div>;}
 export function CreateModal({title,label,children,busy=false}){const [open,setOpen]=useState(false);return <><button type="button" onClick={()=>setOpen(true)}>{label}</button>{open&&<Modal title={title} busy={busy} onClose={()=>setOpen(false)}>{children}</Modal>}</>;}
+
+/** Booking-local confirmation content, also usable inside an existing detail dialog. */
+export function Confirmation({intent,busy=false,error='',onCancel,onConfirm,heading=true}){
+ const cancel=useRef(null);
+ useEffect(()=>{cancel.current?.focus();},[intent]);
+ return <div className="booking-confirmation" data-danger={Boolean(intent.danger)}>
+  <div className="booking-confirmation-heading"><span className="booking-confirmation-icon"><WorkIcon name={intent.icon||'check'}/></span>{heading&&<h3>{intent.title}</h3>}<p>{intent.description}</p></div>
+  {intent.rows?.length>0&&<dl className="booking-confirmation-facts">{intent.rows.map(([label,value],i)=><div key={i}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+  {intent.note&&<p className="booking-confirmation-note">{intent.note}</p>}
+  {error&&<p role="alert" className="booking-confirmation-error">{error}</p>}
+  <div className="booking-confirmation-actions"><button ref={cancel} type="button" className="booking-work-secondary" disabled={busy} onClick={onCancel}>Batal</button><button type="button" className="booking-confirm-submit" disabled={busy} onClick={onConfirm}>{busy?'Memproses…':intent.label}</button></div>
+ </div>;
+}
+export function ConfirmDialog({intent,busy,error,onCancel,onConfirm}){return <Modal title={intent.title} className="booking-confirm-modal" hideClose busy={busy} onClose={onCancel}><Confirmation intent={intent} busy={busy} error={error} onCancel={onCancel} onConfirm={onConfirm} heading={false}/></Modal>;}
+export function masterConfirmation(kind,item){
+ const type={resource:'sumber daya',service:'layanan',method:'metode pembayaran'}[kind],label=item.active?'Nonaktifkan':'Aktifkan kembali';
+ return {title:label+' '+type+'?',label:label+' '+type,danger:item.active,icon:kind==='method'?'wallet':kind==='resource'?'room':'calendar',description:item.active?'Data tidak dihapus. '+(kind==='method'?'Metode tidak ditawarkan pada reservasi baru.':'Item tidak tersedia untuk reservasi baru.'):'Item akan kembali tersedia jika seluruh ketentuan usaha terpenuhi.',rows:[[type[0].toUpperCase()+type.slice(1),item.name||item.label],['Status saat ini',item.active?'Aktif':'Nonaktif'],['Status baru',item.active?'Nonaktif':'Aktif']],note:item.active&&kind!=='method'?'Sistem menolak penonaktifan jika masih ada reservasi atau sesi aktif yang terkait.':undefined};
+}
