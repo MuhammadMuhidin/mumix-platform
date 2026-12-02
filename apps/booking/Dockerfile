@@ -6,6 +6,15 @@ FROM deps AS build
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build && mkdir -p .next/standalone/.next && cp -r .next/static .next/standalone/.next/static
+# PDFKit resolves these font files at runtime; retain them explicitly even if tracing changes.
+RUN mkdir -p .next/standalone/node_modules/@fontsource/noto-sans/files && \
+    cp node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff .next/standalone/node_modules/@fontsource/noto-sans/files/
+# Test actual PDF rendering against the production dependency tree, not the full dev node_modules.
+RUN mkdir -p .next/standalone/.pdf-smoke/src/server .next/standalone/.pdf-smoke/tests && \
+    cp src/server/pdf-document.mjs .next/standalone/.pdf-smoke/src/server/ && \
+    cp tests/pdf-document.test.mjs .next/standalone/.pdf-smoke/tests/ && \
+    (cd .next/standalone && node --test .pdf-smoke/tests/pdf-document.test.mjs) && \
+    rm -rf .next/standalone/.pdf-smoke
 FROM deps AS operator
 ARG BOOKING_REVISION
 LABEL org.opencontainers.image.revision=$BOOKING_REVISION
