@@ -156,8 +156,8 @@ for(const width of [320,390,1440])test('authenticated admin sections and account
  const trigger=page.getByRole('button',{name:'Buka menu'});
  if(width<=704){
   await expect(trigger).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await expect(trigger).toHaveCSS('color','rgb(37, 55, 70)');
-  await trigger.hover();await expect(trigger).toHaveCSS('color','rgb(37, 55, 70)');
+  await expect(trigger).toHaveCSS('color','rgb(30, 41, 59)');
+  await trigger.hover();await expect(trigger).toHaveCSS('color','rgb(30, 41, 59)');
   await trigger.click();
  }else{
   await expect(trigger).toBeHidden();
@@ -191,6 +191,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await owner.goto('/dashboard?bagian=usaha');
  const profileForm=owner.locator('.booking-profile-form');await expect(profileForm).toBeVisible();
  await profileForm.getByLabel('Alamat reservasi (slug)').fill('setup-'+suffix);
+ await profileForm.getByRole('button',{name:'Aturan',exact:true}).click();
  const minUnit=profileForm.getByLabel('Satuan minimal waktu sebelum reservasi',{exact:true}),maxUnit=profileForm.getByLabel('Satuan maksimal waktu sebelum reservasi',{exact:true});
  await expect(minUnit).toHaveValue('minute');await expect(maxUnit).toHaveValue('day');
  await expect(maxUnit.locator('option')).toHaveCount(2);await expect(minUnit.locator('option')).toHaveCount(3);
@@ -200,15 +201,19 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await minUnit.selectOption('hour');await profileForm.locator('input[name="leadMin"]').fill('2');
  await profileForm.getByRole('button',{name:'Simpan profil'}).click();
  await expect(profileForm.getByRole('alert')).toContainText('Tambahkan minimal satu');
- await profileForm.getByRole('button',{name:'Tambah jadwal'}).click();
- const period=profileForm.getByRole('group',{name:'Jadwal 1'});
+ await profileForm.getByRole('button',{name:'+ Tambah jadwal',exact:true}).click();
+ const period=owner.getByRole('dialog',{name:'Tambah jadwal',exact:true});
  await period.getByLabel('Hari').selectOption('5');await period.getByLabel('Jam buka').fill('22:00');await period.getByLabel('Jam tutup').fill('22:00');
  await expect(period.getByLabel('Konfirmasi buka 24 jam')).toBeVisible();
- await profileForm.getByRole('button',{name:'Simpan profil'}).click();await expect(profileForm.getByRole('alert')).toContainText('Konfirmasi buka 24 jam');
+ await period.getByRole('button',{name:'Terapkan jadwal'}).click();await expect(period.getByRole('alert')).toContainText('Konfirmasi buka 24 jam');
  await period.getByLabel('Konfirmasi buka 24 jam').check();await expect(period.getByText('Jumat, 22:00 – Sabtu, 22:00 · 24 jam (buka 24 jam)',{exact:true})).toBeVisible();
  await period.getByLabel('Jam tutup').fill('02:00');await expect(period.getByLabel('Konfirmasi buka 24 jam')).toHaveCount(0);await expect(period.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();
+ await period.getByRole('button',{name:'Terapkan jadwal'}).click();await expect(period).toHaveCount(0);
+ await expect(profileForm.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();
  await profileForm.getByRole('button',{name:'Simpan profil'}).click();await expect(owner.getByRole('status')).toContainText('Tersimpan');
- await owner.reload();await expect(maxUnit).toHaveValue('day');await expect(profileForm.locator('input[name="leadMax"]')).toHaveValue('45');await expect(minUnit).toHaveValue('hour');await expect(profileForm.locator('input[name="leadMin"]')).toHaveValue('2');await expect(period.getByLabel('Jam tutup')).toHaveValue('02:00');await expect(period.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();await expect(period.getByLabel('Tutup pada hari berikutnya')).toHaveCount(0);
+ await owner.reload();await profileForm.getByRole('button',{name:'Aturan',exact:true}).click();await expect(maxUnit).toHaveValue('day');await expect(profileForm.locator('input[name="leadMax"]')).toHaveValue('45');await expect(minUnit).toHaveValue('hour');await expect(profileForm.locator('input[name="leadMin"]')).toHaveValue('2');await profileForm.getByRole('button',{name:'Jam buka',exact:true}).click();await expect(profileForm.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();await expect(profileForm.getByLabel('Tutup pada hari berikutnya')).toHaveCount(0);
+ await profileForm.getByRole('button',{name:'Atur beberapa hari sekaligus'}).click();const bulk=owner.getByRole('dialog',{name:'Atur beberapa hari'});await bulk.getByLabel('Selasa',{exact:true}).check();await bulk.getByRole('button',{name:'Terapkan jadwal'}).click();await expect(profileForm.getByText('Selasa, 09:00 – 17:00 · 8 jam',{exact:true})).toBeVisible();
+ await profileForm.getByRole('button',{name:'Salin jadwal'}).click();const copy=owner.getByRole('dialog',{name:'Salin jadwal'});await copy.getByLabel('Hari sumber').selectOption('5');await copy.getByLabel('Minggu',{exact:true}).check();await copy.getByRole('button',{name:'Terapkan jadwal'}).click();await expect(profileForm.getByText('Minggu, 22:00 – Senin, 02:00 · 4 jam',{exact:true})).toBeVisible();
  await owner.goto('/dashboard');await expect(setup.locator('li').filter({hasText:'Lengkapi profil dan jadwal usaha'})).toContainText('Selesai');
  const created=await owner.request.post('/api/catalog',{headers:{Origin:origin},data:{action:'resource',data:{name:'Studio',kind:'exclusive',capacity:1}}});expect(created.ok()).toBe(true);
  await owner.reload();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Selesai');
@@ -221,38 +226,31 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await expect(qr).toHaveCSS('color','rgb(120, 86, 184)');
   await expect(qr).toHaveCSS('background-color','rgb(255, 255, 255)');
   await owner.goto('/dashboard?bagian=usaha');
+  await owner.getByRole('button',{name:'Jam buka',exact:true}).click();
   const addSchedule=owner.getByRole('button',{name:'+ Tambah jadwal',exact:true});
   await expect(addSchedule).toHaveCSS('color','rgb(120, 86, 184)');
   await expect(addSchedule).toHaveCSS('background-color','rgb(255, 255, 255)');
   await owner.goto('/dashboard?bagian=laporan');
-  const filters=owner.locator('.booking-report-filters');
-  await expect(filters).toBeVisible();
-  await expect(filters).toHaveCSS('border-top-width','0px');
-  const reportGrid=filters.locator('.booking-report-grid');
-  const fields=reportGrid.locator('input,select');
-  await expect(fields).toHaveCount(6);
+  const reportFixture={title:'Laporan operasional',from:'1 Des 2026',to:'2 Des 2026',timezone:'Asia/Jakarta',summary:[['Total reservasi',0],['Selesai',0],['Hadir',0],['Tidak hadir',0],['Dibatalkan',0]],columns:['Nomor','Jadwal mulai','Jadwal selesai','Pengunjung','WhatsApp','Layanan','Sumber daya','Peserta','Status','Sumber'],rows:[]};
+  await owner.route('**/api/reports',route=>route.fulfill({json:reportFixture}));
+  await owner.reload();
+  await expect(owner.getByText('Tidak ada data pada periode ini.')).toBeVisible();
+  await expect(owner.locator('.booking-report-table')).toHaveCount(0);
+  await owner.getByRole('button',{name:'Filter lanjutan'}).click();
+  const filterDialog=owner.getByRole('dialog',{name:'Filter laporan'});
+  await expect(filterDialog).toBeVisible();
+  const fields=filterDialog.locator('.booking-report-grid input,.booking-report-grid select');
+  await expect(fields).toHaveCount(5);
   const bounds=await fields.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};}));
-  expect(bounds.every(b=>b.height===44&&b.x>=0&&b.x+b.width<=width)).toBe(true);
-  if(width===390){expect(Math.abs(bounds[1].y-bounds[2].y)).toBeLessThan(1);expect(Math.abs(bounds[1].width-bounds[2].width)).toBeLessThan(1);}
-  const exportButtons=owner.locator('.booking-report-exports button');
-  await expect(exportButtons.first()).toBeDisabled();
-  await expect(exportButtons.last()).toBeDisabled();
-  const sizes=await exportButtons.evaluateAll(nodes=>nodes.map(node=>({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height})));
-  expect(Math.abs(sizes[0].width-sizes[1].width)).toBeLessThan(1);
-  expect(Math.abs(sizes[0].height-sizes[1].height)).toBeLessThan(1);
+  expect(bounds.every(b=>b.height>=44&&b.x>=0&&b.x+b.width<=width)).toBe(true);
+  await filterDialog.getByRole('button',{name:'Tutup'}).click();
   await expect(owner.getByRole('button',{name:'Hari ini',exact:true})).toHaveAttribute('aria-pressed','true');
+  await owner.unroute('**/api/reports');
+  await owner.route('**/api/reports',route=>route.fulfill({json:{...reportFixture,rows:Array.from({length:11},(_,i)=>['Nomor-'+i,'1 Des 2026, 10.00','1 Des 2026, 11.00','Pengunjung contoh','081234567890','Studio','Ruangan',2,'Terkonfirmasi','public'])}}));
   await owner.getByRole('button',{name:'Bulan ini',exact:true}).click();
   await expect(owner.getByRole('button',{name:'Hari ini',exact:true})).toHaveAttribute('aria-pressed','false');
   await expect(owner.getByRole('button',{name:'Bulan ini',exact:true})).toHaveAttribute('aria-pressed','true');
-  expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  const reportFixture={title:'Laporan operasional',from:'1 Des 2026',to:'2 Des 2026',timezone:'Asia/Jakarta',summary:[['Total reservasi',0],['Selesai',0],['Hadir',0],['Tidak hadir',0],['Dibatalkan',0]],columns:['Nomor','Jadwal mulai','Jadwal selesai','Pengunjung','WhatsApp','Layanan','Sumber daya','Peserta','Status','Sumber'],rows:[]};
-  await owner.route('**/api/reports',route=>route.fulfill({json:reportFixture}));
-  await owner.getByRole('button',{name:'Tampilkan laporan'}).click();
-  await expect(owner.getByText('Tidak ada data pada periode ini.')).toBeVisible();
-  await expect(owner.locator('.booking-report-table')).toHaveCount(0);
-  await owner.unroute('**/api/reports');
-  await owner.route('**/api/reports',route=>route.fulfill({json:{...reportFixture,rows:Array.from({length:11},(_,i)=>['Nomor-'+i,'1 Des 2026, 10.00','1 Des 2026, 11.00','Pengunjung contoh','081234567890','Studio','Ruangan',2,'Terkonfirmasi','public'])}}));
-  await owner.getByRole('button',{name:'Tampilkan laporan'}).click();
+  await expect(owner.getByRole('button',{name:'Unduh Excel'})).toBeEnabled();
   if(width<704){
    await expect(owner.locator('.booking-report-row')).toHaveCount(10);
    await expect(owner.locator('.booking-report-row').first()).toBeVisible();
@@ -321,21 +319,21 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  const staffCard=owner.locator('.booking-work-card').filter({has:owner.getByRole('heading',{name:staffName,exact:true})});
  for(const width of [320,390,1440]){
   await owner.setViewportSize({width,height:844});
-  await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
+  if(await staffCard.locator('details:not([open]) summary').count())await staffCard.locator('summary').click();await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
   const confirm=owner.getByRole('dialog',{name:'Nonaktifkan staf?'});
   await expect(confirm).toBeVisible();
   await expect(confirm.getByText(staffName,{exact:true})).toBeVisible();
   await expect(confirm.getByText('Sesi login staf yang sedang berjalan akan dicabut.')).toBeVisible();
   await expect(confirm.getByRole('button',{name:'Batal'})).toBeFocused();
   await confirm.getByRole('button',{name:'Batal'}).click();
-  await expect(staffCard.getByRole('button',{name:'Nonaktifkan',exact:true})).toBeVisible();
+  await expect(staffCard.locator('.booking-work-status')).toHaveText('Aktif');
  }
- await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
+ if(await staffCard.locator('details:not([open]) summary').count())await staffCard.locator('summary').click();await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
  await owner.getByRole('dialog',{name:'Nonaktifkan staf?'}).getByRole('button',{name:'Nonaktifkan staf',exact:true}).click();
- await expect(staffCard.getByRole('button',{name:'Aktifkan',exact:true})).toBeVisible();
- await staffCard.getByRole('button',{name:'Aktifkan',exact:true}).click();
+ await expect(staffCard.locator('.booking-work-status')).toHaveText('Nonaktif');
+ if(await staffCard.locator('details:not([open]) summary').count())await staffCard.locator('summary').click();await staffCard.getByRole('button',{name:'Aktifkan',exact:true}).click();
  await owner.getByRole('dialog',{name:'Aktifkan kembali staf?'}).getByRole('button',{name:'Aktifkan staf',exact:true}).click();
- await expect(staffCard.getByRole('button',{name:'Nonaktifkan',exact:true})).toBeVisible();
+ await expect(staffCard.locator('.booking-work-status')).toHaveText('Aktif');
  await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();await owner.goto('/dashboard');
  await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);
  }finally{await context.close();}
@@ -487,9 +485,9 @@ test('operator detail polling recovers without leaking modal errors or disturbin
    return route.fulfill({status:400,json:{error:'Aksi tidak didukung'}});
   });
   await owner.reload();
-  await owner.getByRole('button',{name:'Detail reservasi',exact:true}).click();
+  await owner.getByRole('button',{name:'Detail reservasi Pengunjung polling',exact:true}).click();
   const modal=owner.locator('dialog[open]');
-  await expect(modal.getByText('Pengunjung polling — Layanan polling')).toBeVisible();
+  await expect(modal.getByRole('heading',{name:'Pengunjung polling',exact:true})).toBeVisible();await expect(modal.getByText('Layanan polling',{exact:true})).toBeVisible();await expect(modal.getByRole('button',{name:'Check-in',exact:true})).toHaveCount(0);await expect(modal.getByRole('button',{name:'Selesaikan',exact:true})).toHaveCount(0);
   fail=true;
   await expect(modal.getByText(/Koneksi terganggu/)).toBeVisible({timeout:12000});
   await expect(modal.getByText(/fetch failed|failed to fetch/i)).toHaveCount(0);

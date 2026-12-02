@@ -37,7 +37,7 @@ export async function operatorDetail(a,id){
  c.query('SELECT id,state,starts_at,ends_at,total,hold_until,snapshot FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 ORDER BY starts_at',[t.id,id]),
  c.query('SELECT id,state,reason FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,id])
  ]);
- return {id,serviceId:b.service_id,participants:b.participants,changes:changes.rows,cancellations:cancellations.rows,status:b.status,customer:b.customer_name,phone:b.phone,answers:b.answers,service:b.snapshot.serviceName,timezone:b.snapshot.timezone,start:b.starts_at,end:b.ends_at,total:Number(b.total),upfront:Number(b.upfront),paymentMode:b.snapshot.paymentMode??null,policy:b.snapshot.policy,holdUntil:b.hold_until,balance:bal,proofs:p.rows,ledger:l.rows,refunds:ob.rows,privateToken:bookingToken(b.id,'private')};
+ return {id,serviceId:b.service_id,participants:b.participants,changes:changes.rows,cancellations:cancellations.rows,status:b.status,customer:b.customer_name,phone:b.phone,answers:b.answers,service:b.snapshot.serviceName,resources:b.snapshot.allocations.map(a=>a.name),timezone:b.snapshot.timezone,start:b.starts_at,end:b.ends_at,total:Number(b.total),upfront:Number(b.upfront),paymentMode:b.snapshot.paymentMode??null,policy:b.snapshot.policy,holdUntil:b.hold_until,balance:bal,proofs:p.rows,ledger:l.rows,refunds:ob.rows,privateToken:bookingToken(b.id,'private')};
  });
 }
 const command=z.discriminatedUnion('action',[
