@@ -12,17 +12,17 @@ export default function ReservationPolicyDetail({detail:d}){
   ...(groups.find(g=>g.keys.includes('holdMinutes'))?.rows??[]).filter(row=>d.flowVersion!==2||row.key==='holdMinutes').map(row=>[compactLabels[row.key],row.key==='maxRetries'&&row.value!=='Tidak tercatat'?'Maks. '+row.value:row.value]),
   ...(policy.settleBefore?[['Pelunasan',policy.settleBefore==='checkin'?'Sebelum check-in':'Sebelum selesai']]:[])
  ];
+ const visibleGroups=groups.map(group=>({...group,visibleRows:(group.keys.includes('holdMinutes')?paymentRows:group.rows.map(row=>[compactLabels[row.key],row.value])).filter(([,value])=>value!=='Tidak tercatat')})).filter(group=>group.visibleRows.length>0);
  return <details className="booking-cancel-history booking-policy-detail">
   <summary>Aturan saat dibuat</summary>
   <div className="booking-policy-detail-body">
    <p className="booking-policy-origin">Aturan saat reservasi dibuat, bukan pengaturan terbaru.</p>
    <section><h3>Kebijakan layanan</h3><PolicyRows rows={terms}/></section>
-   {groups.map(group=><section key={group.title}>
+   {visibleGroups.map(group=><section key={group.title}>
     <h3>{group.keys.includes('earlyMinutes')?'Kedatangan':group.title}</h3>
-    <PolicyRows rows={group.keys.includes('holdMinutes')?paymentRows:group.rows.map(row=>[compactLabels[row.key],row.value])}/>
+    <PolicyRows rows={group.visibleRows}/>
    </section>)}
-   <section><PolicyRows rows={[[ 'Ketentuan disetujui',d.termsAccepted===true?'Tercatat':'Tidak tercatat']]}/></section>
-   {groups.some(group=>group.rows.some(row=>row.value==='Tidak tercatat'))&&<p className="booking-profile-hint">Aturan historis yang tidak tersimpan tidak diambil dari pengaturan terbaru.</p>}
+   {typeof d.termsAccepted==='boolean'&&<section><PolicyRows rows={[[ 'Ketentuan disetujui',d.termsAccepted?'Disetujui':'Tidak disetujui']]}/></section>}
    {d.flowVersion!==2&&<p className="booking-profile-hint">Target pelayanan bukan jaminan persetujuan otomatis.</p>}
   </div>
  </details>;
