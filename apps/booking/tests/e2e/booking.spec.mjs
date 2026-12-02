@@ -193,6 +193,27 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await profileForm.getByLabel('Alamat reservasi (slug)').fill('setup-'+suffix);
  await profileForm.getByRole('button',{name:'Aturan',exact:true}).click();
  const minUnit=profileForm.getByLabel('Satuan pemesanan paling lambat',{exact:true}),maxUnit=profileForm.getByLabel('Satuan pemesanan paling jauh',{exact:true});
+ const originalRulesViewport=owner.viewportSize();
+ for(const width of [320,360,390,430,768,1440]){
+  await owner.setViewportSize({width,height:844});
+  const panel=profileForm.locator('[data-profile-tab="rules"]');
+  await expect(panel.locator('.booking-rule-field')).toHaveCount(9);
+  const geometry=await panel.evaluate(el=>{
+   const nodes=[...el.querySelectorAll('.booking-rule-field>label,.booking-rule-heading h3,.booking-rule-heading p,.booking-profile-hint,.booking-rule-timeline strong,.booking-rule-timeline span,.booking-rule-sim-facts dt,.booking-rule-sim-facts dd')];
+   const textFits=nodes.every(n=>{
+    const range=document.createRange();range.selectNodeContents(n);const box=n.getBoundingClientRect();
+    return [...range.getClientRects()].every(r=>r.left>=box.left-1&&r.right<=box.right+1);
+   });
+   const controls=[...el.querySelectorAll('.booking-rule-field input,.booking-rule-field select')].every(n=>{
+    const r=n.getBoundingClientRect(),parent=n.parentElement.getBoundingClientRect();
+    return r.width>0&&r.height>=44&&r.left>=parent.left-1&&r.right<=parent.right+1;
+   });
+   return {textFits,controls,fit:el.scrollWidth<=el.clientWidth+1};
+  });
+  expect(geometry).toEqual({textFits:true,controls:true,fit:true});
+  expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+ }
+ if(originalRulesViewport)await owner.setViewportSize(originalRulesViewport);
  await expect(minUnit).toHaveValue('minute');await expect(maxUnit).toHaveValue('day');
  await expect(maxUnit.locator('option')).toHaveCount(3);await expect(minUnit.locator('option')).toHaveCount(3);
  await expect(profileForm.locator('input[name="leadMax"]')).toHaveValue('30');
