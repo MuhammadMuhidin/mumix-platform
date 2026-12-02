@@ -562,3 +562,65 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   expect(reads).toBeGreaterThan(1);
  }finally{await context.close();}
 });
+
+test('manual reservation uses a centered wizard, verified slots and stable retry key',async({page,browser})=>{
+ const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
+ test.skip(!adminPassword,'Disposable bootstrap fixture required');
+ const origin=process.env.BOOKING_TEST_ORIGIN,suffix=crypto.randomUUID().slice(0,8),username='manual-'+suffix;
+ await page.goto('/login');await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByLabel('Kata sandi').fill(adminPassword);await page.getByRole('button',{name:'Masuk'}).click();await expect(page).toHaveURL(/\/dashboard$/);
+ const send=async data=>{const r=await page.request.post('/api/admin',{headers:{Origin:origin},data});expect(r.ok()).toBe(true);return r.json();};
+ const tenant=await send({action:'create_owner',name:'Manual '+suffix,username});
+ const plan=await send({action:'create_package',name:'Manual '+suffix,description:'',price:1000,durationDays:30});
+ await send({action:'activate',tenantId:tenant.id,packageId:plan.id,reference:'manual-'+suffix});
+ const context=await browser.newContext({baseURL:origin,viewport:{width:390,height:844}});
+ try{
+  const owner=await context.newPage();
+  await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(tenant.credential);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);
+  await owner.getByLabel('Kata sandi baru',{exact:true}).fill('Permanent-'+suffix+'-password');await owner.getByLabel('Ulangi kata sandi').fill('Permanent-'+suffix+'-password');await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
+  const serviceId=crypto.randomUUID(),resourceId=crypto.randomUUID(),id=crypto.randomUUID(),keys=[];
+  let created=null;
+  const service={id:serviceId,name:'Ruang rapat',price:75000,pricing:'hour',perParticipant:false,confirmation:'auto',paymentMode:'onsite',min:30,max:120,step:30,minParticipants:1,maxParticipants:1,bufferBefore:0,bufferAfter:0,groups:[{id:resourceId,key:'ruang',name:'Ruang A',selection:'auto',kind:'exclusive'}],sessions:[],fields:[],refundRules:[],reschedule:{enabled:false},settleBefore:'complete'};
+  const data={tenant:{timezone:'Asia/Jakarta',leadMin:0,leadMax:10080,schedule:Array.from({length:7},(_,day)=>({day,start:0,end:1440})),closures:[]},services:[service],methods:[],accepting:true};
+  const quote={available:true,total:75000,upfront:0,quoteHash:'a'.repeat(64)};
+  await owner.route('**/api/operator',async route=>{
+   if(route.request().method()==='GET')return route.fulfill({json:data});
+   const {action,data:body}=route.request().postDataJSON();
+   if(action==='list')return route.fulfill({json:{items:[],summary:{total:0,pending:0,confirmed:0,completed:0},more:false}});
+   if(action==='slots')return route.fulfill({json:body.map((_,i)=>i===0?{available:false,error:'Jadwal tidak tersedia'}:quote)});
+   if(action==='quote')return route.fulfill({json:quote});
+   if(action==='book'){keys.push(body.key);created=body;return keys.length===1?route.abort('failed'):route.fulfill({status:201,json:{id,token:'a'.repeat(43)}});}
+   if(action==='detail')return route.fulfill({json:{id,serviceId,participants:1,status:'confirmed',customer:created.customerName,phone:created.phone,service:service.name,timezone:'Asia/Jakarta',start:created.start,end:created.end,total:75000,upfront:0,balance:{received:0,refunded:0,net:0,refundDue:0},proofs:[],refunds:[],changes:[],cancellations:[],privateToken:'a'.repeat(43),policy:{reschedule:{enabled:false}}}});
+   return route.fulfill({status:400,json:{error:'Aksi tidak didukung'}});
+  });
+  await owner.reload();
+  await owner.getByRole('button',{name:'Kalender',exact:true}).click();
+  await owner.getByRole('button',{name:'Reservasi',exact:true}).click();
+  const modal=owner.getByRole('dialog',{name:'Reservasi baru',exact:true});
+  await expect(modal).toBeVisible();
+  for(const width of [320,390,1440]){
+   await owner.setViewportSize({width,height:844});
+   const box=await modal.boundingBox();expect(Math.abs(box.x+box.width/2-width/2)).toBeLessThan(3);expect(box.width).toBeLessThanOrEqual(width);
+  }
+  const tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
+  await modal.getByLabel('Tanggal reservasi').fill(tomorrow);
+  await expect(modal.getByRole('button',{name:/Tidak tersedia/}).first()).toBeDisabled();
+  await modal.getByRole('button',{name:/Tersedia/}).filter({hasNotText:'Tidak tersedia'}).first().click();
+  await modal.getByRole('button',{name:'Lanjutkan',exact:true}).click();
+  await modal.getByLabel('Nama pengunjung').fill('Pengunjung manual');
+  await modal.getByLabel('Nomor WhatsApp').fill('081234567890');
+  await modal.getByRole('button',{name:'Tutup',exact:true}).click();
+  await expect(owner.getByRole('dialog',{name:'Buang perubahan?'})).toBeVisible();
+  await owner.getByRole('button',{name:'Batal',exact:true}).click();
+  await expect(modal.getByLabel('Nama pengunjung')).toHaveValue('Pengunjung manual');
+  await modal.getByRole('button',{name:'Lanjutkan',exact:true}).click();
+  await modal.getByLabel('Pengunjung menyetujui ketentuan reservasi.').check();
+  await modal.getByRole('button',{name:'Buat reservasi',exact:true}).click();
+  await expect(modal.getByRole('button',{name:'Coba lagi',exact:true})).toBeVisible();
+  await modal.getByRole('button',{name:'Coba lagi',exact:true}).click();
+  await expect(owner.getByRole('dialog',{name:'Detail reservasi',exact:true})).toBeVisible();
+  expect(keys).toHaveLength(2);expect(keys[0]).toBe(keys[1]);
+  await expect(owner.getByText('Reservasi berhasil dibuat',{exact:true})).toBeVisible();
+  await owner.getByRole('dialog',{name:'Detail reservasi',exact:true}).getByRole('button',{name:'Tutup',exact:true}).click();
+  await expect(owner.getByRole('button',{name:'Kalender',exact:true})).toHaveAttribute('aria-pressed','true');
+ }finally{await context.close();}
+});

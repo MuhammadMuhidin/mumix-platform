@@ -225,3 +225,12 @@ test('package retirement reports current subscription count without removing ent
  await adminCommand(admin.actor,cmd);
  assert.deepEqual((await q('SELECT expires_at FROM tenants WHERE id=$1',[f.t])).rows[0].expires_at,before);
 });
+
+test('manual slot previews are scoped and report actual allocation conflicts',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t),foreign=await fixture();
+ const {manualSlots}=await import('../../src/server/engine.mjs');
+ const [before]=await manualSlots(owner.actor,[f.range]);assert.equal(before.available,true);assert.ok(before.quoteHash);
+ await createBooking(f.slug,await request(f));
+ const [after,other]=await manualSlots(owner.actor,[f.range,foreign.range]);assert.equal(after.available,false);assert.equal(other.available,false);
+ await assert.rejects(()=>manualSlots(owner.actor,Array(13).fill(f.range)),e=>e.status===400);
+});
