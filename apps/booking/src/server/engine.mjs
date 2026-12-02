@@ -5,7 +5,7 @@ import {z} from 'zod';
 import {tx,tenantLock,HttpError,audit} from './db.mjs';
 import {tenantWrite,assertAccess} from './tenant.mjs';
 import {uuid,dateTime,name,int} from '../domain/config.mjs';
-import {MINUTE,openRange,quote,normalizePhone,validateAnswers} from '../domain/availability.mjs';
+import {MINUTE,openRange,quote,normalizePhone} from '../domain/availability.mjs';
 import {digest} from './auth.mjs';
 import {bookingToken} from './booking-token.mjs';
 import {calendarDates,exclusiveDateAvailable} from '../domain/date-availability.mjs';
@@ -112,7 +112,7 @@ export async function resolveSlug(c,slug){const t=(await c.query('SELECT id FROM
 function quoteHash(t,p){return digest(JSON.stringify([t.timezone,t.config,p.s.id,p.s.name,p.s.config,p.s.payment_mode,p.s.confirmation,p.s.buffer_before,p.s.buffer_after,p.time.start,p.time.end,p.time.total,p.time.upfront]));}
 export async function availability(slug,input,a=null){
  const x=parse(range,input);
- return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),policy:policyView(p.s.config),confirmation:p.s.confirmation,settleBefore:p.s.config.settleBefore,available:true};});
+ return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),policy:policyView(p.s.config),confirmation:p.s.confirmation,settleBefore:p.s.config.settleBefore,paymentMode:p.s.payment_mode,autoComplete:p.s.config.autoComplete===true,rules:{holdMinutes:t.config.holdMinutes,earlyMinutes:t.config.earlyMinutes??15,lateMinutes:t.config.lateMinutes??15,leadMin:t.config.leadMin,leadMax:t.config.leadMax},available:true};});
 }
 // Bounded previews use the same tenant lock, access rules and planner as final booking.
 async function previewAccess(slug,a,run){
@@ -183,15 +183,15 @@ export async function createBooking(slug,input,a=null){
  const action=a?'manual_book:'+a.id:'public_book',fingerprint=digest(JSON.stringify(x));
  const prior=(await c.query('SELECT request_hash,result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3',[t.id,action,x.key])).rows[0];
  if(prior){if(prior.request_hash!==fingerprint)throw new HttpError(409,'Permintaan berbeda');return {...prior.result,token:bookingToken(prior.result.id,'private')};}
- if(!a&&x.consent!==true)throw new HttpError(400,'Setujui ketentuan reservasi terlebih dahulu');
+ if(x.consent!==true)throw new HttpError(400,'Setujui ketentuan reservasi terlebih dahulu');
  await expireHolds(c,t.id);const planned=await plan(c,t,x),{s,time,allocations}=planned;if(x.quoteHash!==quoteHash(t,planned))throw new HttpError(409,'Harga atau ketentuan berubah. Periksa ulang.');
- const phone=domain(()=>normalizePhone(x.phone)),answers=domain(()=>validateAnswers(s.config.fields,x.answers));
+ const phone=domain(()=>normalizePhone(x.phone)),answers={};
  let method=null;
  if(time.upfront>0){method=(await c.query('SELECT id,kind,label,details FROM payment_methods WHERE tenant_id=$1 AND id=$2 AND active',[t.id,x.methodId])).rows[0];if(!method)throw new HttpError(400,'Pilih metode pembayaran');}
  const id=randomUUID(),raw=bookingToken(id,'private'),checkin=bookingToken(id,'checkin');
  const status=time.upfront>0?'held':s.confirmation==='auto'?'confirmed':'approval_pending';
  const hold=status==='confirmed'?null:new Date(Math.min(Date.now()+t.config.holdMinutes*MINUTE,time.start));
- const snapshot={flowVersion:2,serviceName:s.name,policy:{...s.config,cancellationEnabled:s.config.cancellationEnabled!==false,refundEnabled:s.config.refundEnabled??s.config.refundRules.some(r=>r.percent>0)},termsAccepted:x.consent===true,confirmation:s.confirmation,paymentMode:s.payment_mode,method,allocations,timezone:t.timezone,leadMin:t.config.leadMin,leadMax:t.config.leadMax,lateMinutes:t.config.lateMinutes,earlyMinutes:t.config.earlyMinutes??15,verificationMinutes:t.config.verificationMinutes??60,approvalMinutes:t.config.approvalMinutes??60,retryMinutes:t.config.holdMinutes,maxRetries:2,holdMinutes:t.config.holdMinutes,bufferBefore:s.buffer_before,bufferAfter:s.buffer_after};
+ const snapshot={flowVersion:2,serviceName:s.name,policy:{...s.config,fields:[],cancellationEnabled:s.config.cancellationEnabled!==false,refundEnabled:s.config.refundEnabled??s.config.refundRules.some(r=>r.percent>0)},termsAccepted:x.consent===true,confirmation:s.confirmation,paymentMode:s.payment_mode,method,allocations,timezone:t.timezone,leadMin:t.config.leadMin,leadMax:t.config.leadMax,lateMinutes:t.config.lateMinutes,earlyMinutes:t.config.earlyMinutes??15,verificationMinutes:t.config.verificationMinutes??60,approvalMinutes:t.config.approvalMinutes??60,retryMinutes:t.config.holdMinutes,maxRetries:2,holdMinutes:t.config.holdMinutes,bufferBefore:s.buffer_before,bufferAfter:s.buffer_after};
  await c.query(`INSERT INTO bookings(tenant_id,id,service_id,status,starts_at,ends_at,hold_until,participants,total,upfront,snapshot,customer_name,phone,answers,source,operator_id,private_token_hash,checkin_token_hash)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,[t.id,id,s.id,status,x.start,x.end,hold,x.participants,time.total,time.upfront,JSON.stringify(snapshot),x.customerName,phone,JSON.stringify(answers),a?'manual':'public',a?.id??null,digest(raw),digest(checkin)]);
  for(const p of allocations)await c.query('INSERT INTO allocations(tenant_id,booking_id,resource_id,session_id,starts_at,ends_at,quantity) VALUES($1,$2,$3,$4,$5,$6,$7)',[t.id,id,p.resourceId,p.sessionId,new Date(time.from),new Date(time.to),p.quantity]);

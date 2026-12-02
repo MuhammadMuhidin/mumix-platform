@@ -13,7 +13,7 @@ export default function ReservationPolicyDetail({detail:d}){
   ...(policy.settleBefore?[['Pelunasan',policy.settleBefore==='checkin'?'Sebelum check-in':'Sebelum selesai']]:[])
  ];
  return <details className="booking-cancel-history booking-policy-detail">
-  <summary>Ketentuan reservasi</summary>
+  <summary>Aturan saat dibuat</summary>
   <div className="booking-policy-detail-body">
    <p className="booking-policy-origin">Aturan saat reservasi dibuat, bukan pengaturan terbaru.</p>
    <section><h3>Kebijakan layanan</h3><PolicyRows rows={terms}/></section>

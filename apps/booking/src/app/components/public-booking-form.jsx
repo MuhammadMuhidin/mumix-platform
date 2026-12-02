@@ -1,16 +1,16 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import Asset from './asset';
-import ReservationTerms from './reservation-terms';
+import ReservationConsent from './reservation-consent';
 import {localDate,localStart,durationError,participantError,dateError,timeError,bookingError} from '../../domain/public-booking-slots.mjs';
-import {normalizePhone,validateAnswers} from '../../domain/availability.mjs';
+import {normalizePhone} from '../../domain/availability.mjs';
 import {durationLabel,durationOptions,slotCandidates} from '../../domain/manual-reservation.mjs';
 import {BookingDateCalendar,useAvailabilityPreview} from './booking-availability';
 const rupiah=n=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(n);
 const fmt=(x,tz)=>new Date(x).toLocaleString('id-ID',{timeZone:tz,dateStyle:'medium',timeStyle:'short'});
 const dayLabel=date=>new Date(date+'T12:00:00Z').toLocaleDateString('id-ID',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'});
 const minute=60000;
-const blank={name:'',phone:'',answers:{},methodId:'',consent:false};
+const blank={name:'',phone:'',methodId:'',consent:false};
 function secureKey(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');}
 function initial(s){return {serviceId:s?.id??'',date:'',time:'',duration:s?.min??1,participants:s?.minParticipants??1,sessionId:'',selected:{}};}
 async function call(endpoint,action,data,signal){
@@ -48,7 +48,7 @@ export default function PublicBookingForm({data,endpoint,preview=false}){
   return()=>{clearTimeout(id);controller.abort();};
  },[endpoint,rangeKey,retry,preview,accepting]);
  const assetUrl=id=>preview?'/api/assets?id='+id:'/api/public/'+encodeURIComponent(tenant.slug)+'/asset/'+id;
- function go(next){if(next===1)setAvailabilityRetry(v=>v+1);setStep(next);setMsg('');requestAnimationFrame(()=>heading.current?.scrollIntoView({behavior:'auto',block:'start'}));}
+ function go(next){if(next===1){setVisitor(v=>({...v,consent:false}));setAvailabilityRetry(v=>v+1);}setStep(next);setMsg('');requestAnimationFrame(()=>heading.current?.scrollIntoView({behavior:'auto',block:'start'}));}
  function update(patch){if('duration' in patch||'participants' in patch||'selected' in patch){patch={...patch,time:'',sessionId:''};setSlotPage(0);}if('date' in patch&&patch.date!==date){setSlotPage(0);setCustom('');}if(Object.entries(patch).every(([k,v])=>JSON.stringify(selection[k])===JSON.stringify(v)))return;setSelection(old=>({...old,...patch}));setQuote(null);setRetry(v=>v+1);setMsg('');setVisitor(old=>({...old,methodId:'',consent:false}));attempt.current=null;}
  function service(id){if(id===selection.serviceId)return;setSelection(initial(services.find(x=>x.id===id)));setQuote(null);setRetry(v=>v+1);setVisitor(blank);setMsg('');setCalendarMonth('');setCustom('');setSlotPage(0);setAttempted(false);attempt.current=null;}
  function editVisitor(patch){setVisitor(old=>({...old,...patch,consent:false}));setMsg('');}
@@ -57,9 +57,9 @@ export default function PublicBookingForm({data,endpoint,preview=false}){
  async function submit(e){
   e.preventDefault();if(preview||lock.current||!visitor.consent)return;
   if(!uncertain&&(!range||!estimate)){setMsg('Periksa ulang jadwal dan harga.');return;}
-  if(!uncertain){try{normalizePhone(visitor.phone);validateAnswers(s.fields,visitor.answers);if(!visitor.name.trim())throw Error('Nama wajib diisi');}catch(e){setMsg(e.message==='INVALID_PHONE'?'Masukkan nomor WhatsApp Indonesia yang valid.':e.message==='REQUIRED_ANSWER'||e.message==='INVALID_ANSWER'?'Periksa kembali data tambahan yang wajib diisi.':e.message);return;}}
+  if(!uncertain){try{normalizePhone(visitor.phone);if(!visitor.name.trim())throw Error('Nama wajib diisi');}catch(e){setMsg(e.message==='INVALID_PHONE'?'Masukkan nomor WhatsApp Indonesia yang valid.':e.message);return;}}
   if(!uncertain&&estimate.upfront>0&&!methods.some(m=>m.id===visitor.methodId)){setMsg('Pilih metode pembayaran.');return;}
-  const payload=uncertain?attempt.current?.payload:{...range,quoteHash:estimate.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:visitor.answers,methodId:estimate.upfront>0?visitor.methodId:null,consent:true};
+  const payload=uncertain?attempt.current?.payload:{...range,quoteHash:estimate.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:{},methodId:estimate.upfront>0?visitor.methodId:null,consent:true};
   if(!payload)return;
   const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,payload,key:secureKey()};
   lock.current=true;setBusy(true);setMsg('');
@@ -102,10 +102,10 @@ export default function PublicBookingForm({data,endpoint,preview=false}){
     {clockError&&(selection.time||attempted)&&<p className="booking-public-field-error" role="alert">{clockError}</p>}{sessionError&&(attempted||selection.sessionId)&&<p className="booking-public-field-error" role="alert">{sessionError}</p>}</fieldset>
     {checking&&<p className="booking-public-checking" role="status">Memeriksa ketersediaan dan harga…</p>}{quoteError&&<div className="booking-public-error" role="alert"><p>{quoteError}</p><button type="button" className="booking-public-secondary" onClick={()=>{setQuote(null);setRetry(v=>v+1);}}>Periksa ulang</button></div>}{estimate&&<p className="booking-public-available" role="status">Jadwal tersedia. Harga telah diperiksa.</p>}{preview&&<p>Pratinjau: tidak memeriksa ketersediaan atau membuat reservasi nyata.</p>}
     </>}
-    {step===2&&<><h2>Data pengunjung</h2><label>Nama<input disabled={busy||uncertain} autoComplete="name" value={visitor.name} maxLength={150} required onChange={e=>editVisitor({name:e.target.value})}/></label><label>Nomor WhatsApp<input disabled={busy||uncertain} type="tel" autoComplete="tel" inputMode="tel" maxLength={40} value={visitor.phone} required onChange={e=>editVisitor({phone:e.target.value})}/></label>{s.fields.map(f=><label key={f.key}>{f.label}{f.type==='choice'?<select disabled={busy||uncertain} value={visitor.answers[f.key]??''} required={f.required} onChange={e=>editVisitor({answers:{...visitor.answers,[f.key]:e.target.value}})}><option value="">Pilih</option>{f.options.map(o=><option key={o}>{o}</option>)}</select>:f.type==='long_text'?<textarea disabled={busy||uncertain} value={visitor.answers[f.key]??''} maxLength={2000} required={f.required} onChange={e=>editVisitor({answers:{...visitor.answers,[f.key]:e.target.value}})}/>:<input disabled={busy||uncertain} value={visitor.answers[f.key]??''} type={f.type==='number'?'number':'text'} maxLength={300} required={f.required} onChange={e=>editVisitor({answers:{...visitor.answers,[f.key]:f.type==='number'&&e.target.value!==''?Number(e.target.value):e.target.value}})}/>}</label>)}</>}
+    {step===2&&<><h2>Data pengunjung</h2><label>Nama<input disabled={busy||uncertain} autoComplete="name" value={visitor.name} maxLength={150} required onChange={e=>editVisitor({name:e.target.value})}/></label><label>Nomor WhatsApp<input disabled={busy||uncertain} type="tel" autoComplete="tel" inputMode="tel" maxLength={40} value={visitor.phone} required onChange={e=>editVisitor({phone:e.target.value})}/></label></>}
     {step===2&&<><h2>Periksa reservasi</h2>{summary}
     {estimate?.upfront>0&&<label>Metode pembayaran<select value={visitor.methodId} required disabled={busy||uncertain} onChange={e=>editVisitor({methodId:e.target.value})}><option value="">Pilih metode</option>{methods.map(m=><option key={m.id} value={m.id}>{m.label}</option>)}</select></label>}
-    <ReservationTerms policy={estimate?.policy??s} total={estimate?.total??s.price} review/><p className="booking-public-next-hint">{estimate?.upfront>0?'Reservasi dikonfirmasi setelah bukti pembayaran diterima.':(estimate?.confirmation??s.confirmation)==='manual'?'Reservasi menunggu persetujuan pengelola.':'Reservasi dikonfirmasi otomatis.'} {estimate?.total>estimate?.upfront?'Pelunasan '+((estimate?.settleBefore??s.settleBefore)==='checkin'?'sebelum check-in.':'sebelum selesai.'):''}</p><label className="booking-public-consent"><input type="checkbox" checked={visitor.consent} required disabled={busy||uncertain} onChange={e=>setVisitor(old=>({...old,consent:e.target.checked}))}/>Saya telah memeriksa detail reservasi dan menyetujui seluruh ketentuan.</label></>}
+    <p className="booking-public-next-hint">{estimate?.upfront>0?'Reservasi dikonfirmasi setelah bukti pembayaran diterima.':(estimate?.confirmation??s.confirmation)==='manual'?'Reservasi menunggu persetujuan pengelola.':'Reservasi dikonfirmasi otomatis.'} {estimate?.total>estimate?.upfront?'Pelunasan '+((estimate?.settleBefore??s.settleBefore)==='checkin'?'sebelum check-in.':'sebelum selesai.'):''}</p><ReservationConsent checked={visitor.consent} disabled={busy||uncertain||(!preview&&!estimate)} onChange={checked=>setVisitor(old=>({...old,consent:checked}))} service={s} tenant={tenant} quote={estimate} preview={preview} accent={accent} refresh={signal=>call(endpoint,'quote',range,signal)} onQuote={q=>{if(q.quoteHash!==estimate?.quoteHash){setVisitor(old=>({...old,consent:false}));attempt.current=null;setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setQuote({key:rangeKey,retry,data:q});}}/></>}
     {step>1&&!uncertain&&(!range||(!preview&&!estimate))&&<p className="booking-public-error" role="alert">Jadwal atau harga perlu diperiksa kembali. Kembali ke tahap jadwal.</p>}{step===1&&firstError&&!msg&&<p className="booking-public-next-hint">{firstError}</p>}{msg&&<p className="booking-public-error" role="alert">{msg}</p>}
     <div className="booking-public-actions"><div><small>{estimate?'Total biaya':'Harga final'}</small><strong>{estimate?rupiah(estimate.total):'—'}</strong></div><div className="booking-public-buttons">{step>1&&<button type="button" className="booking-public-secondary" disabled={busy||uncertain} onClick={()=>go(step-1)}>Kembali</button>}<button type="submit" disabled={busy||(step===1&&checking)||(step===2&&(preview||!visitor.consent||(!uncertain&&(!range||!estimate))))}>{busy?'Memproses…':step===2?(uncertain?'Coba lagi':'Ajukan reservasi'):'Lanjutkan'}</button></div></div>
    </form>

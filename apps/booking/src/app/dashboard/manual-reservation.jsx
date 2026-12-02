@@ -1,13 +1,13 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Modal,Confirmation,WorkIcon} from './work-ui';
-import ReservationTerms from '../components/reservation-terms';
+import ReservationConsent from '../components/reservation-consent';
 import {BookingDateCalendar,useAvailabilityPreview} from '../components/booking-availability';
 import {bookingError,dateError,timeError,participantError,localDate} from '../../domain/public-booking-slots.mjs';
-import {normalizePhone,validateAnswers} from '../../domain/availability.mjs';
+import {normalizePhone} from '../../domain/availability.mjs';
 import {durationLabel,durationOptions,initialSelection,dateBounds,slotCandidates,minute} from '../../domain/manual-reservation.mjs';
 import {friendlyError,responseJson} from '../../domain/visible-polling.mjs';
-const blank={name:'',phone:'',answers:{},methodId:'',consent:false};
+const blank={name:'',phone:'',methodId:'',consent:false};
 const money=n=>Number(n).toLocaleString('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
 const clock=(v,tz)=>new Date(v).toLocaleTimeString('id-ID',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const dateLabel=(v,tz)=>new Date(v).toLocaleDateString('id-ID',{timeZone:tz,weekday:'long',day:'numeric',month:'short',year:'numeric'});
@@ -42,17 +42,17 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  function chooseService(next){if(next.id===s?.id)return;setDirty(true);setSelection(initialSelection(next,selection.date));setVisitor(blank);setCustom('');resetSlot();}
  function changeDate(date){setCustom('');update({date});}
  function editVisitor(patch){setDirty(true);setVisitor(v=>({...v,...patch,consent:false}));setMsg('');}
- function go(next){setStep(next);setMsg('');if(next===1){setRetry(x=>x+1);setChecks(null);}requestAnimationFrame(()=>heading.current?.focus());}
+ function go(next){setStep(next);setMsg('');if(next===1){setVisitor(v=>({...v,consent:false}));setRetry(x=>x+1);setChecks(null);}requestAnimationFrame(()=>heading.current?.focus());}
  function close(){if(lock.current||uncertain)return;if(dirty)setDiscard(true);else onClose();}
  function selectSlot(candidate,quote){if(!quote?.available)return;setDirty(true);setSlot({...candidate,quote});setVisitor(v=>({...v,methodId:'',consent:false}));setMsg('');attempt.current=null;}
  async function next(e){e.preventDefault();if(lock.current)return;if(step===1){if(!slot||!candidates.some(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range))){setMsg('Pilih jadwal yang tersedia terlebih dahulu.');return;}lock.current=true;setBusy(true);setMsg('');try{const q=await request('quote',slot.range);setSlot({...slot,quote:q});go(2);}catch(e){setSlot(null);setChecks(null);setRetry(x=>x+1);setMsg(bookingError(friendlyError(e)));}finally{lock.current=false;setBusy(false);}return;}
  }
- async function book(e){e.preventDefault();if(lock.current||!visitor.consent||!slot)return;if(!uncertain){try{normalizePhone(visitor.phone);validateAnswers(s.fields,Object.fromEntries(Object.entries(visitor.answers).filter(([,value])=>value!=='')));if(!visitor.name.trim())throw Error('Nama pengunjung wajib diisi.');}catch(e){setMsg(bookingError(e.message));return;}}if(!uncertain&&slot.quote.upfront>0&&!catalog.methods.some(m=>m.id===visitor.methodId)){setMsg('Pilih metode pembayaran.');return;}
-  const payload=uncertain?attempt.current?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:Object.fromEntries(Object.entries(visitor.answers).filter(([,value])=>value!=='')),methodId:slot.quote.upfront>0?visitor.methodId:null,consent:true};
+ async function book(e){e.preventDefault();if(lock.current||!visitor.consent||!slot)return;if(!uncertain){try{normalizePhone(visitor.phone);if(!visitor.name.trim())throw Error('Nama pengunjung wajib diisi.');}catch(e){setMsg(bookingError(e.message));return;}}if(!uncertain&&slot.quote.upfront>0&&!catalog.methods.some(m=>m.id===visitor.methodId)){setMsg('Pilih metode pembayaran.');return;}
+  const payload=uncertain?attempt.current?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:{},methodId:slot.quote.upfront>0?visitor.methodId:null,consent:true};
   if(!payload)return;const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,payload,key:secureKey()};
   lock.current=true;setBusy(true);setMsg('');
   try{const b=await request('book',{...attempt.current.payload,key:attempt.current.key});setUncertain(false);void onCreated(b);}
-  catch(e){if(e.status&&e.status<500&&!uncertain){setMsg(bookingError(e.message));if(e.status===409){setSlot(null);setStep(1);setChecks(null);setRetry(x=>x+1);attempt.current=null;}}else{setUncertain(true);setMsg('Hasil pengajuan belum dapat dipastikan. Gunakan Coba lagi untuk memeriksa pengajuan yang sama.');}}
+  catch(e){if(e.status&&e.status<500&&!uncertain){setMsg(bookingError(e.message));if(e.status===409){setVisitor(v=>({...v,consent:false}));setSlot(null);setStep(1);setChecks(null);setRetry(x=>x+1);attempt.current=null;}}else{setUncertain(true);setMsg('Hasil pengajuan belum dapat dipastikan. Gunakan Coba lagi untuk memeriksa pengajuan yang sama.');}}
   finally{lock.current=false;setBusy(false);}
  }
  const summary=slot&&s?<dl className="booking-manual-facts"><div><dt>Layanan</dt><dd>{s.name}</dd></div><div><dt>Jadwal</dt><dd>{dateLabel(slot.range.start,tenant.timezone)}<small>{clock(slot.range.start,tenant.timezone)} – {clock(slot.range.end,tenant.timezone)}{localDate(Date.parse(slot.range.start),tenant.timezone)!==localDate(Date.parse(slot.range.end),tenant.timezone)?' (hari berikutnya)':''}</small></dd></div><div><dt>Durasi</dt><dd>{durationLabel((Date.parse(slot.range.end)-Date.parse(slot.range.start))/minute)}</dd></div><div><dt>Peserta</dt><dd>{slot.range.participants}</dd></div>{Object.entries(slot.range.selected).map(([k,id])=><div key={k}><dt>{k}</dt><dd>{s.groups.find(g=>g.id===id)?.name}</dd></div>)}<div><dt>Pembayaran awal</dt><dd>{money(slot.quote.upfront)}</dd></div><div><dt>Sisa pembayaran</dt><dd>{money(slot.quote.total-slot.quote.upfront)}</dd></div></dl>:null;
@@ -84,12 +84,12 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
      </>}</fieldset>
      </>}
     </>}
-    {step===2&&<><label>Nama pengunjung<input autoComplete="name" maxLength={150} value={visitor.name} required onChange={e=>editVisitor({name:e.target.value})}/></label><label>Nomor WhatsApp<input type="tel" autoComplete="tel" inputMode="tel" maxLength={40} value={visitor.phone} required onChange={e=>editVisitor({phone:e.target.value})}/></label>{s.fields.map(f=><label key={f.key}>{f.label}{f.type==='choice'?<select required={f.required} value={visitor.answers[f.key]??''} onChange={e=>editVisitor({answers:{...visitor.answers,[f.key]:e.target.value}})}><option value="">Pilih</option>{f.options.map(o=><option key={o}>{o}</option>)}</select>:f.type==='long_text'?<textarea required={f.required} maxLength={2000} value={visitor.answers[f.key]??''} onChange={e=>editVisitor({answers:{...visitor.answers,[f.key]:e.target.value}})}/>:<input type={f.type==='number'?'number':'text'} required={f.required} maxLength={300} value={visitor.answers[f.key]??''} onChange={e=>editVisitor({answers:{...visitor.answers,[f.key]:f.type==='number'&&e.target.value!==''?Number(e.target.value):e.target.value}})}/>}</label>)}</>}
+    {step===2&&<><label>Nama pengunjung<input autoComplete="name" maxLength={150} value={visitor.name} required onChange={e=>editVisitor({name:e.target.value})}/></label><label>Nomor WhatsApp<input type="tel" autoComplete="tel" inputMode="tel" maxLength={40} value={visitor.phone} required onChange={e=>editVisitor({phone:e.target.value})}/></label></>}
     {step===2&&<><div className="booking-manual-review">{summary}</div>
-     <p className="booking-manual-hint">{slot.quote.upfront>0?'Reservasi dikonfirmasi setelah pembayaran diterima.':s.confirmation==='manual'?'Reservasi menunggu persetujuan operator.':'Reservasi dikonfirmasi otomatis.'} {slot.quote.total===0?'Gratis.':s.paymentMode==='onsite'?'Bayar di tempat.':s.paymentMode==='deposit'?'Pembayaran uang muka.':'Bayar penuh di muka.'}</p>
+     <p className="booking-manual-hint">{slot.quote.upfront>0?'Reservasi dikonfirmasi setelah pembayaran diterima.':(slot.quote.confirmation??s.confirmation)==='manual'?'Reservasi menunggu persetujuan operator.':'Reservasi dikonfirmasi otomatis.'} {slot.quote.total===0?'Gratis.':(slot.quote.paymentMode??s.paymentMode)==='onsite'?'Bayar di tempat.':(slot.quote.paymentMode??s.paymentMode)==='deposit'?'Pembayaran uang muka.':'Bayar penuh di muka.'}</p>
      {slot.quote.upfront>0&&<fieldset><legend>Metode pembayaran</legend><div className="booking-manual-options">{catalog.methods.map(m=><button type="button" key={m.id} disabled={busy||uncertain} className="booking-manual-choice" aria-pressed={visitor.methodId===m.id} onClick={()=>editVisitor({methodId:m.id})}>{m.label}</button>)}</div>{!catalog.methods.length&&<p role="alert">Belum ada metode pembayaran aktif.</p>}</fieldset>}
-     <ReservationTerms policy={slot?.quote.policy??s} total={slot?.quote.total??s.price} review/>
-     <label className="booking-manual-consent"><input type="checkbox" checked={visitor.consent} disabled={busy||uncertain} required onChange={e=>setVisitor(v=>({...v,consent:e.target.checked}))}/> Pengunjung menyetujui ketentuan reservasi.</label>
+     
+     <ReservationConsent checked={visitor.consent} disabled={busy||uncertain||!slot} onChange={checked=>{setDirty(true);setVisitor(v=>({...v,consent:checked}));}} service={s} tenant={tenant} quote={slot.quote} internal refresh={signal=>request('quote',slot.range,signal)} onQuote={q=>{if(q.quoteHash!==slot.quote.quoteHash){setVisitor(v=>({...v,consent:false}));attempt.current=null;setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setSlot(old=>({...old,quote:q}));}}/>
     </>}
     {msg&&<p role="alert" className="booking-manual-error">{msg}</p>}
     </fieldset>
