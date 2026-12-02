@@ -18,7 +18,7 @@ export default function Assets({data,onSaved}){
   const existing=methods.find(m=>m.id===method);
   if(purpose==='qris'&&method&&!existing){setSuccess(false);setMsg('Metode pembayaran tidak ditemukan');return;}
   const draft={purpose,target,label,merchant,file,existing};
-  if(purpose==='qris'&&existing){setMsg('');setSuccess(false);setPending({draft,intent:{impact:{endpoint:'/api/catalog',body:{action:'payment_method',data:{id:existing.id,kind:'qris',label,details:{...existing.details,accountName:merchant}}}},title:'Ganti gambar QRIS?',label:'Ganti QRIS',icon:'qr',description:'QRIS baru digunakan untuk reservasi baru. Reservasi lama tetap memakai QRIS sebelumnya.',rows:[['Metode',existing.label],['Nama merchant',merchant],['File baru',file.name]]}});return;}
+  if(purpose==='qris'&&existing){setMsg('');setSuccess(false);setPending({draft,intent:{impact:{endpoint:'/api/catalog',body:{action:'payment_method',data:{id:existing.id,kind:'qris',label,details:{...existing.details,accountName:merchant}}}},title:'Ganti gambar QRIS?',label:'Ganti QRIS',icon:'qr',description:'QRIS baru digunakan untuk reservasi baru. Reservasi lama tetap memakai QRIS sebelumnya.',note:'Pastikan QRIS lama tetap dapat menerima pembayaran sampai transaksi terkait selesai.',rows:[['Metode',existing.label],['Nama merchant',merchant],['File baru',file.name]]}});return;}
   saveImage(draft);
  }
  async function saveImage({purpose,target,label,merchant,file,existing}){if(lock.current||busy)return;lock.current=true;setBusy(true);setMsg('');setSuccess(false);try{

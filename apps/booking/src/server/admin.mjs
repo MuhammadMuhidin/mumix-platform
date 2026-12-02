@@ -46,7 +46,7 @@ export async function adminCommand(actor,input,preview=false){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
  const parsed=command.safeParse(input);if(!parsed.success)throw new HttpError(400,'Data tidak valid');
  const x=parsed.data;
- const credential=['create_owner','reset_owner'].includes(x.action)?randomBytes(32).toString('hex'):null;
+ const credential=!preview&&['create_owner','reset_owner'].includes(x.action)?randomBytes(32).toString('hex'):null;
  const hash=credential?await hashPassword(credential):null;
  return tx(async c=>{
  const valid=await c.query("SELECT 1 FROM accounts a JOIN sessions s ON s.account_id=a.id WHERE a.id=$1 AND a.role='admin' AND a.active AND s.token_hash=$2 AND s.expires_at>now() FOR SHARE OF a",[actor.id,actor.sessionHash]);if(!valid.rowCount)throw new HttpError(403,'Akses ditolak');
@@ -73,7 +73,7 @@ export async function adminCommand(actor,input,preview=false){
   await audit(c,tenant.id,actor.id,x.action,tenant.id);return {...tenant,credential};
  }
  const t=await tenantLock(c,x.tenantId);
- if(x.action==='suspend'){await expireHolds(c,t.id);const impact=await adminImpact(c,x,t);if(preview)return impact;enforceImpact(impact);}
+ if(['suspend','reset_owner'].includes(x.action)){if(x.action==='suspend')await expireHolds(c,t.id);const impact=await adminImpact(c,x,t);if(preview)return impact;enforceImpact(impact);}
  else if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
  if(x.action==='activate'){
   const p=(await c.query('SELECT id,name,description,price,duration_days FROM packages WHERE id=$1 AND active FOR SHARE',[x.packageId])).rows[0];if(!p)throw new HttpError(404,'Paket tidak aktif');

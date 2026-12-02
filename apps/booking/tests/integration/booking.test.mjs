@@ -188,3 +188,16 @@ test('admin cannot block tenant with active booking; limited remains available',
  await adminCommand(admin.actor,{...cmd,state:'limited'});
  assert.equal((await status(b.token)).id,b.id);
 });
+
+test('guard previews schedule conflicts and prevents the last live service from being disabled',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));const {catalogCommand}=await import('../../src/server/catalog.mjs');
+ const cmd={action:'block',data:{resourceId:null,start:f.range.start,end:f.range.end,reason:'Conflict'}};
+ const impact=await catalogCommand(owner.actor,cmd,true);assert.equal(impact.decision,'BLOCK');assert.equal(impact.facts.find(x=>x.label==='Reservasi berbenturan').count,1);
+ await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
+ const g=await fixture(),other=await accountFor(g.t);
+ const service={action:'master_state',data:{kind:'service',id:g.s,operation:'deactivate'}};
+ assert.equal((await catalogCommand(other.actor,service,true)).decision,'BLOCK');
+ await catalogCommand(other.actor,{action:'publication',state:'paused'});
+ assert.equal((await catalogCommand(other.actor,service,true)).decision,'ALLOW');
+ assert.ok(b.id);
+});

@@ -1,4 +1,7 @@
 import {HttpError} from './db.mjs';
+import {openRange} from '../domain/availability.mjs';
+import {formatScheduleConflict} from '../domain/operating-calendar.mjs';
+import {profile} from '../domain/config.mjs';
 const active="('held','proof_pending','approval_pending','correction','confirmed','checked_in')";
 const rows=async(c,sql,args)=>(await c.query(sql,args)).rows;
 const count=async(c,sql,args)=>Number((await rows(c,sql,args))[0].n);
@@ -70,11 +73,37 @@ async function masterImpact(c,t,v){
  return result(blocks,warnings,facts);
 }
 export async function sessionImpact(c,t,id){
- await requireRow(c,'service_sessions',t.id,id);const b=await bookings(c,t.id,'session',id);
+ await requireRow(c,'service_sessions',t.id,id);const b=await count(c,'SELECT count(DISTINCT booking_id)::int n FROM allocations WHERE tenant_id=$1 AND session_id=$2 AND active',[t.id,id]);
  return result(b?[b+' reservasi aktif masih menggunakan sesi. Selesaikan terlebih dahulu.']:[],[],[fact('Reservasi aktif',b)]);
 }
 export async function catalogImpact(c,t,cmd){
  if(cmd.action==='master_state')return masterImpact(c,t,cmd.data);
+ if(cmd.action==='profile'){
+  const v=cmd.data,blocks=[],facts=[];
+  if(t.published_at&&t.slug!==v.slug)blocks.push('Slug terkunci.');
+  if(t.timezone!==v.timezone||JSON.stringify(t.config.schedule)!==JSON.stringify(v.schedule)){
+   const b=await count(c,'SELECT count(*)::int n FROM bookings WHERE tenant_id=$1 AND status IN '+active,[t.id]);
+   const sessions=await rows(c,'SELECT DISTINCT ss.id,s.name,sr.starts_at,sr.ends_at FROM service_sessions ss JOIN session_resources sr ON sr.tenant_id=ss.tenant_id AND sr.session_id=ss.id JOIN services s ON s.tenant_id=ss.tenant_id AND s.id=ss.service_id WHERE ss.tenant_id=$1 AND ss.active AND ss.ends_at>now() ORDER BY sr.starts_at',[t.id]);
+   const conflicts=sessions.filter(x=>!openRange(+new Date(x.starts_at),+new Date(x.ends_at),v.timezone,v.schedule));
+   const unique=[...new Map(conflicts.map(x=>[x.id,x])).values()];
+   facts.push(fact('Reservasi aktif',b),fact('Sesi berbenturan',unique.length,unique.map(x=>x.name)));
+   if(t.published_at&&b)blocks.push('Selesaikan '+b+' reservasi aktif sebelum mengubah jam operasional.');
+   if(unique.length){const x=unique[0];blocks.push('Jam operasional baru berbenturan dengan sesi '+x.name+' ('+formatScheduleConflict(x.starts_at,x.ends_at,v.timezone)+'). Nonaktifkan sesi tersebut terlebih dahulu.');}
+  }
+  return result(blocks,[],facts);
+ }
+ if(cmd.action==='block'){
+  const v=cmd.data;if(v.resourceId)await requireRow(c,'resources',t.id,v.resourceId);
+  const args=[t.id,v.resourceId,v.start,v.end];
+  const b=await count(c,'SELECT count(DISTINCT booking_id)::int n FROM allocations WHERE tenant_id=$1 AND active AND ($2::uuid IS NULL OR resource_id=$2) AND starts_at<$4 AND ends_at>$3',args);
+  const s=await rows(c,'SELECT DISTINCT ss.id,s.name FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id JOIN services s ON s.tenant_id=ss.tenant_id AND s.id=ss.service_id WHERE sr.tenant_id=$1 AND ss.active AND ($2::uuid IS NULL OR sr.resource_id=$2) AND sr.starts_at<$4 AND sr.ends_at>$3 ORDER BY s.name',args);
+  return result([...(b?[b+' reservasi aktif berbenturan dengan blokir. Selesaikan reservasi atau pilih waktu lain.']:[]),...(s.length?['Blokir berbenturan dengan '+s.length+' sesi: '+names(s)+'. Nonaktifkan sesi atau pilih waktu lain.']:[])],[],[fact('Reservasi berbenturan',b),fact('Sesi berbenturan',s.length,s.map(x=>x.name))]);
+ }
+ if(cmd.action==='staff_reset'){
+  await requireRow(c,'accounts',t.id,cmd.id,"AND role='staff'");
+  const sessions=await count(c,'SELECT count(*)::int n FROM sessions WHERE account_id=$1 AND expires_at>now()',[cmd.id]);
+  return result([],['Sesi login staf akan dicabut.'],[fact('Sesi login aktif',sessions)]);
+ }
  if(cmd.action==='staff_state'){
   const v=cmd.data;await requireRow(c,'accounts',t.id,v.id,"AND role='staff'");
   const staff=await count(c,"SELECT count(*)::int n FROM accounts WHERE tenant_id=$1 AND role='staff' AND active AND id<>$2",[t.id,v.id]);
@@ -83,7 +112,15 @@ export async function catalogImpact(c,t,cmd){
  }
  if(cmd.action==='publication'){
   const b=await count(c,'SELECT count(*)::int n FROM bookings WHERE tenant_id=$1 AND status IN '+active,[t.id]);
-  return result([],cmd.state==='paused'?['Reservasi publik baru dihentikan; reservasi lama tetap berjalan.']:[],[fact('Reservasi aktif',b)]);
+  const blocks=[];
+  if(cmd.state==='paused'&&!t.published_at)blocks.push('Belum dipublikasikan.');
+  if(cmd.state==='live'){
+   if(!profile.safeParse({slug:t.slug,name:t.name,timezone:t.timezone,...t.config}).success)blocks.push('Lengkapi profil.');
+   const usable=await count(c,`SELECT count(*)::int n FROM services s WHERE s.tenant_id=$1 AND s.active AND EXISTS(SELECT 1 FROM service_resources g WHERE g.tenant_id=s.tenant_id AND g.service_id=s.id) AND NOT EXISTS(SELECT 1 FROM service_resources g JOIN resources r ON r.tenant_id=g.tenant_id AND r.id=g.resource_id WHERE g.tenant_id=s.tenant_id AND g.service_id=s.id GROUP BY g.group_key HAVING count(*) FILTER(WHERE r.active)=0)`,[t.id]);
+   if(!usable)blocks.push('Belum ada layanan dengan sumber daya aktif.');
+   if((await paymentServices(c,t.id)).length&&!await count(c,'SELECT count(*)::int n FROM payment_methods WHERE tenant_id=$1 AND active',[t.id]))blocks.push('Lengkapi metode pembayaran.');
+  }
+  return result(blocks,cmd.state==='paused'?['Reservasi publik baru dihentikan; reservasi lama tetap berjalan.']:[],[fact('Reservasi aktif',b)]);
  }
  if(cmd.action==='unblock'){await requireRow(c,'blocks',t.id,cmd.id);return result([],['Waktu dapat kembali tersedia mengikuti aturan jadwal dan kapasitas.']);}
  if(cmd.action==='asset_hide'){await requireRow(c,'media_assets',t.id,cmd.id,"AND purpose<>'qris' AND active");return result();}
@@ -111,7 +148,13 @@ export async function catalogImpact(c,t,cmd){
 export async function adminImpact(c,x,t=null){
  if(x.action==='update_package'&&!x.active){
   const customers=await count(c,`SELECT count(DISTINCT s.tenant_id)::int n FROM subscriptions s JOIN tenants t ON t.id=s.tenant_id WHERE s.package_id=$1 AND s.end_at>now() AND t.expires_at>now() AND t.suspension<>'blocked'`,[x.id]);
-  return result([],['Paket tidak dapat dibeli atau diperpanjang. Langganan yang sudah dibayar tetap berlaku.'],[fact('Pelanggan dengan langganan berjalan atau terjadwal',customers)]);
+  const other=await count(c,'SELECT count(*)::int n FROM packages WHERE active AND id<>$1',[x.id]);
+  return result([],['Paket tidak dapat dibeli atau diperpanjang. Langganan yang sudah dibayar tetap berlaku.',...(!other?['Tidak ada paket aktif lain; pembelian paket baru tidak tersedia.']:[])],[fact('Pelanggan dengan langganan berjalan atau terjadwal',customers),fact('Paket aktif lain',other)]);
+ }
+ if(x.action==='reset_owner'){
+  const owner=(await rows(c,"SELECT id FROM accounts WHERE tenant_id=$1 AND role='owner'",[t.id]))[0];if(!owner)throw new HttpError(404,'Pemilik tidak ditemukan');
+  const sessions=await count(c,'SELECT count(*)::int n FROM sessions WHERE account_id=$1 AND expires_at>now()',[owner.id]);
+  return result([],['Sesi login pemilik akan dicabut.'],[fact('Sesi login aktif',sessions)]);
  }
  if(x.action==='suspend'){
   const b=await count(c,'SELECT count(*)::int n FROM bookings WHERE tenant_id=$1 AND status IN '+active,[t.id]);

@@ -25,7 +25,7 @@ export async function catalogCommand(a,cmd,preview=false){
  if(!cmd||typeof cmd.action!=='string')throw new HttpError(400,'Data tidak valid');
  const action=cmd.action;
  if(['staff_create','staff_reset'].includes(action)&&Object.hasOwn(cmd,'password'))throw new HttpError(400,'Kata sandi sementara dibuat oleh sistem');
- const credential=['staff_create','staff_reset'].includes(action)?randomBytes(32).toString('hex'):null;
+ const credential=!preview&&['staff_create','staff_reset'].includes(action)?randomBytes(32).toString('hex'):null;
  const pass=credential?await hashPassword(credential):null;
  return tenantWrite(a,'configure',['owner'],async(c,t)=>{
  await expireHolds(c,t.id);let entity=null;
@@ -34,7 +34,9 @@ export async function catalogCommand(a,cmd,preview=false){
   if(action==='master_state')guarded={action,data:validate(z.object({kind:z.enum(['service','resource','method']),id:uuid,operation:z.enum(['activate','deactivate','delete'])}),cmd.data)};
   else if(action==='staff_state')guarded={action,data:validate(z.object({id:uuid,active:z.boolean()}),cmd.data)};
   else if(action==='publication')guarded={action,state:validate(z.enum(['live','paused']),cmd.state)};
-  else if(['unblock','asset_hide'].includes(action))guarded={action,id:validate(uuid,cmd.id)};
+  else if(['unblock','asset_hide','staff_reset'].includes(action))guarded={action,id:validate(uuid,cmd.id)};
+  else if(action==='profile')guarded={action,data:validate(profile,cmd.data)};
+  else if(action==='block')guarded={action,data:validate(z.object({resourceId:uuid.nullable(),start:dateTime,end:dateTime,reason:name}).refine(x=>Date.parse(x.end)>Date.parse(x.start)&&Date.parse(x.start)>=Date.now()),cmd.data)};
   else if(action==='resource')guarded={action,data:validate(resource,cmd.data)};
   else if(action==='service')guarded={action,data:validate(service,cmd.data)};
   else if(action==='payment_method')guarded={action,data:validate(method,cmd.data)};
