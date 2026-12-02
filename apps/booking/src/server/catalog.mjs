@@ -6,6 +6,7 @@ import {profile,service,resource,method,uuid,name,dateTime} from '../domain/conf
 import {calendarRange} from '../domain/workspace-dates.mjs';
 import {profileValidationMessage} from '../domain/profile-form.mjs';
 import {expireHolds} from './engine.mjs';
+import {reconcileTenant} from './reconcile.mjs';
 import {openRange} from '../domain/availability.mjs';
 import {formatScheduleConflict} from '../domain/operating-calendar.mjs';
 import {randomBytes} from 'node:crypto';
@@ -28,7 +29,7 @@ export async function catalogCommand(a,cmd,preview=false){
  const credential=!preview&&['staff_create','staff_reset'].includes(action)?randomBytes(32).toString('hex'):null;
  const pass=credential?await hashPassword(credential):null;
  return tenantWrite(a,'configure',['owner'],async(c,t)=>{
- await expireHolds(c,t.id);let entity=null;
+ await reconcileTenant(c,t);let entity=null;
   // Both preview and mutation use the tenant lock and identical guard rules.
   let guarded=null;
   if(action==='master_state')guarded={action,data:validate(z.object({kind:z.enum(['service','resource','method']),id:uuid,operation:z.enum(['activate','deactivate','delete'])}),cmd.data)};

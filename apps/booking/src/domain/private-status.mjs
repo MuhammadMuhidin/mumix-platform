@@ -14,7 +14,7 @@ export const statuses={
 export function statusInfo(status){return statuses[status]??['Status reservasi','neutral','Pantau halaman ini untuk pembaruan.'];}
 export const proofLabels={pending_scan:'Sedang diperiksa',pending:'Menunggu verifikasi',accepted:'Diterima',rejected:'Ditolak'};
 export const changeLabels={pending:'Menunggu persetujuan',approved:'Disetujui',rejected:'Ditolak',expired:'Kedaluwarsa'};
-export function remainingPayment(d){return Math.max(0,Number(d.total)-Number(d.received));}
+export function remainingPayment(d){return Math.max(0,Number(d.total)-Number(d.received)+Number(d.refunded??0));}
 export function statusSchedule(start,end,zone){
  const date=x=>new Date(x).toLocaleDateString('id-ID',{timeZone:zone,weekday:'long',day:'numeric',month:'long',year:'numeric'});
  const time=x=>new Date(x).toLocaleTimeString('id-ID',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).replace('.',':');

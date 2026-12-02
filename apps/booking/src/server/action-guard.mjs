@@ -74,7 +74,7 @@ async function masterImpact(c,t,v){
  return {...result(blocks,warnings,facts),requiresPaymentContinuity:v.kind==='method'&&b>0&&v.operation==='deactivate'};
 }
 export async function sessionImpact(c,t,id){
- await requireRow(c,'service_sessions',t.id,id);const b=await count(c,'SELECT count(DISTINCT booking_id)::int n FROM allocations WHERE tenant_id=$1 AND session_id=$2 AND active',[t.id,id]);
+ await requireRow(c,'service_sessions',t.id,id);const b=await count(c,'SELECT count(DISTINCT booking_id)::int n FROM allocations WHERE tenant_id=$1 AND session_id=$2 AND active AND ends_at>now()',[t.id,id]);
  return result(b?[b+' reservasi aktif masih menggunakan sesi. Selesaikan terlebih dahulu.']:[],[],[fact('Reservasi aktif',b)]);
 }
 export async function catalogImpact(c,t,cmd){
