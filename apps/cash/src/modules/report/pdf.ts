@@ -99,9 +99,9 @@ export async function renderPdf(report: ReportDocument): Promise<Uint8Array<Arra
     const weights = section.columns.map((col, i) => {
       if (monetary[i]) {
         // Keep even full-width signed bigint amounts intact whenever possible.
-        return Math.min(width * .45, Math.max(105, ...section.rows.map(row => pdf.widthOfString(valueOf(row[i] ?? "")) + 2 * pad)));
+        return Math.min(width * .45, section.rows.reduce((max, row) => Math.max(max, pdf.widthOfString(valueOf(row[i] ?? "")) + 2 * pad), 105));
       }
-      if (count === 2) return 180;
+      if (count === 2) return i === 0 ? 110 : 260;
       if (/keterangan|anggota|jenis iuran|referensi/i.test(col)) return 155;
       if (/status|jenis/i.test(col)) return 112;
       return 84;
