@@ -25,3 +25,19 @@ test('long reports paginate without losing valid PDF structure',async()=>{
  assertPdf(bytes);
  assert.ok((bytes.toString('latin1').match(/\/Type \/Page\b/g)||[]).length>1);
 });
+
+test('operational report reserves space for complete status and phone values',()=>{
+ const columns=['Nomor','Jadwal mulai','Jadwal selesai','Pengunjung','WhatsApp','Layanan','Sumber daya','Peserta','Status','Sumber'];
+ const widths=columnWidths(columns,841.89-84);
+ assert.ok(widths[8]>=90);
+ assert.ok(widths[4]>=70);
+ assert.ok(Math.abs(widths.reduce((a,b)=>a+b,0)-(841.89-84))<.001);
+});
+test('short operational report keeps summary and details on one page',async()=>{
+ const columns=['Nomor','Jadwal mulai','Jadwal selesai','Pengunjung','WhatsApp','Layanan','Sumber daya','Peserta','Status','Sumber'];
+ const summary=[['Total reservasi',2],['Selesai',0],['Hadir',0],['Tidak hadir',0],['Dibatalkan',0],['Layanan: Full Service',1],['Penggunaan: Room VIP 1','1 reservasi · 30 menit-reservasi']];
+ const row=['123e4567-e89b-12d3-a456-426614174000',base.from,base.to,'Pengunjung','+62812345678901','Full Service','Room VIP 1',1,'Terkonfirmasi','manual'];
+ const bytes=await renderBookingPdf({...base,title:'Laporan operasional',summary,columns,rows:[row,[...row.slice(0,8),'Kedaluwarsa','public']]});
+ assertPdf(bytes);
+ assert.equal((bytes.toString('latin1').match(/\/Type \/Page\b/g)||[]).length,1);
+});
