@@ -7,6 +7,8 @@ import {uuid,dateTime,name,int} from '../domain/config.mjs';
 import {MINUTE,openRange,quote,normalizePhone,validateAnswers} from '../domain/availability.mjs';
 import {digest} from './auth.mjs';
 import {bookingToken} from './booking-token.mjs';
+import {calendarDates,exclusiveDateAvailable} from '../domain/date-availability.mjs';
+import {localDate,localStart,addDate,moveMonth} from '../domain/public-booking-slots.mjs';
 const range=z.object({serviceId:uuid,start:dateTime,end:dateTime,participants:int(1,1000),selected:z.record(z.string(),uuid),sessionId:uuid.nullable()}).strict();
 const request=range.extend({customerName:name,phone:z.string().max(40),answers:z.record(z.string(),z.unknown()),methodId:uuid.nullable(),quoteHash:z.string().regex(/^[a-f0-9]{64}$/),key:z.string().regex(/^[a-zA-Z0-9_-]{32,100}$/)}).strict();
 const sessionSchema=z.object({serviceId:uuid,resourceId:uuid,start:dateTime,end:dateTime,capacity:int(1,1000),selected:z.record(z.string(),uuid)}).strict();
@@ -98,16 +100,56 @@ export async function availability(slug,input,a=null){
  const x=parse(range,input);
  return tx(async c=>{const id=a?.tenant_id??await resolveSlug(c,slug),t=await tenantLock(c,id);assertAccess(t,a?'manual_book':'public_book');await expireHolds(c,id);const p=await plan(c,t,x);return {total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p),available:true};});
 }
-// Bounded, authenticated operator-only slot preview; the final booking still rechecks under the tenant lock.
-export async function manualSlots(a,input){
+// Bounded previews use the same tenant lock, access rules and planner as final booking.
+async function previewAccess(slug,a,run){
+ if(a)return tenantWrite(a,'manual_book',['owner','staff'],run);
+ return tx(async c=>{const t=await tenantLock(c,await resolveSlug(c,slug));assertAccess(t,'public_book');return run(c,t);});
+}
+export async function manualSlots(a,input){return slotPreview(null,input,a);}
+export async function publicSlots(slug,input){return slotPreview(slug,input,null);}
+async function slotPreview(slug,input,a){
  const candidates=parse(z.array(range).min(1).max(12),input);
- return tenantWrite(a,'manual_book',['owner','staff'],async(c,t)=>{
+ return previewAccess(slug,a,async(c,t)=>{
   await expireHolds(c,t.id);const results=[];
   for(const x of candidates){
-   try{const p=await plan(c,t,x);results.push({available:true,total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p)});}
-   catch(e){if(!(e instanceof HttpError)||![400,404,409].includes(e.status))throw e;results.push({available:false,error:e.message});}
+   try{const p=await plan(c,t,x);results.push(a?{available:true,total:p.time.total,upfront:p.time.upfront,quoteHash:quoteHash(t,p)}:{available:true});}
+   catch(e){if(!(e instanceof HttpError)||![400,404,409].includes(e.status))throw e;results.push(a?{available:false,error:e.message}:{available:false});}
   }
   return results;
+ });
+}
+const datePreviewSchema=z.object({serviceId:uuid,month:z.string().regex(/^20[0-9]{2}-(0[1-9]|1[0-2])$/),duration:int(1,1440),participants:int(1,1000),selected:z.record(z.string(),uuid)}).strict();
+export async function bookingDates(slug,input,a=null){
+ const x=parse(datePreviewSchema,input),first=x.month+'-01',next=moveMonth(x.month,1)+'-01',dates=calendarDates(first,addDate(next,-1));
+ return previewAccess(slug,a,async(c,t)=>{
+  await expireHolds(c,t.id);const now=Date.now(),tenant={timezone:t.timezone,schedule:t.config.schedule,leadMin:t.config.leadMin,leadMax:t.config.leadMax};
+  const result=Object.fromEntries(dates.map(d=>[d,false]));
+  if(next<=localDate(now+tenant.leadMin*MINUTE,t.timezone)||first>localDate(now+tenant.leadMax*MINUTE,t.timezone))return result;
+  let data;try{data=await serviceData(c,t,x.serviceId);}catch(e){if(e instanceof HttpError&&[404,409].includes(e.status))return result;throw e;}
+  const {s,resources,groups}=data,shared=resources.find(r=>r.kind==='shared');
+  if(x.participants<s.min_participants||x.participants>s.max_participants)return result;
+  if(!shared&&(x.duration<s.duration_min||x.duration>s.duration_max||(x.duration-s.duration_min)%s.duration_step))return result;
+  if(shared?Object.keys(x.selected).length:Object.keys(x.selected).some(k=>!Object.hasOwn(groups,k)))return result;
+  if(!shared&&Object.entries(groups).some(([k,choices])=>(choices[0].selection==='manual'&&!x.selected[k])||(choices[0].selection==='auto'&&x.selected[k])||(x.selected[k]&&!choices.some(r=>r.id===x.selected[k]))))return result;
+  const ids=resources.map(r=>r.id),from=new Date(localStart(addDate(first,-1),'00:00',t.timezone)),to=new Date(localStart(addDate(next,2),'00:00',t.timezone));
+  const args=[t.id,ids,from,to];
+  const blocks=(await c.query('SELECT resource_id,starts_at,ends_at FROM blocks WHERE tenant_id=$1 AND (resource_id IS NULL OR resource_id=ANY($2::uuid[])) AND starts_at<$4 AND ends_at>$3',args)).rows;
+  if(shared){
+   const sessions=(await c.query(`SELECT ss.*,coalesce((SELECT sum(a.quantity) FROM allocations a WHERE a.tenant_id=ss.tenant_id AND a.session_id=ss.id AND a.active),0)::int AS used FROM service_sessions ss WHERE ss.tenant_id=$1 AND ss.service_id=$2 AND ss.resource_id=$3 AND ss.active AND ss.starts_at>=$4 AND ss.starts_at<$5`,[t.id,s.id,shared.id,new Date(localStart(first,'00:00',t.timezone)),new Date(localStart(next,'00:00',t.timezone))])).rows;
+   for(const ss of sessions){
+    const d=localDate(+ss.starts_at,t.timezone);if(result[d]||Number(ss.used)+x.participants>Math.min(ss.capacity,shared.capacity))continue;
+    let time;try{time=timing(t,s,{start:ss.starts_at.toISOString(),end:ss.ends_at.toISOString(),participants:x.participants});}catch(e){if(e instanceof HttpError&&[400,409].includes(e.status))continue;throw e;}
+    if(!blocks.some(b=>(b.resource_id===null||b.resource_id===shared.id)&&+b.starts_at<time.to&&+b.ends_at>time.from))result[d]=true;
+   }
+   return result;
+  }
+  // Fetch all occupied intervals once for this bounded month. No booking identity leaves the server.
+  const occupied=(await c.query(`SELECT resource_id,starts_at,ends_at FROM allocations WHERE tenant_id=$1 AND resource_id=ANY($2::uuid[]) AND active AND starts_at<$4 AND ends_at>$3
+   UNION ALL SELECT sr.resource_id,sr.starts_at,sr.ends_at FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id WHERE sr.tenant_id=$1 AND sr.resource_id=ANY($2::uuid[]) AND ss.active AND sr.starts_at<$4 AND sr.ends_at>$3`,args)).rows;
+  const busy=new Map(ids.map(id=>[id,[]]));
+  for(const b of [...blocks,...occupied]){const interval=[+b.starts_at,+b.ends_at];if(b.resource_id===null){for(const list of busy.values())list.push(interval);}else busy.get(b.resource_id)?.push(interval);}
+  for(const d of dates)result[d]=exclusiveDateAvailable(d,tenant,s,groups,busy,x.selected,x.duration,now);
+  return result;
  });
 }
 export async function createBooking(slug,input,a=null){
