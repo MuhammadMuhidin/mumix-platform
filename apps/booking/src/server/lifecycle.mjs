@@ -87,7 +87,7 @@ async function requestChange(c,t,b,x,actor){
  const p=await plan(c,t,{...x,serviceId:b.service_id,participants:b.participants},{ignoreBooking:b.id});
  const extra=b.snapshot.flowVersion===2&&b.snapshot.paymentMode!=='prepaid'?0:Math.max(0,p.time.total-Number(b.total)),hold=new Date(Math.min(now+b.snapshot.holdMinutes*60000,+b.starts_at,p.time.start));
  if(+hold<=now)throw new HttpError(409,'Jadwal tidak tersedia');
- const snap={allocations:p.allocations,upfront:p.time.upfront,extra,previousStart:b.starts_at,previousEnd:b.ends_at,previousTotal:Number(b.total)};
+ const snap={allocations:p.allocations,upfront:b.snapshot.flowVersion===2&&b.snapshot.paymentMode!=='prepaid'?Math.min(Number(b.upfront),p.time.total):p.time.upfront,extra,previousStart:b.starts_at,previousEnd:b.ends_at,previousTotal:Number(b.total)};
  const row=(await c.query("INSERT INTO reschedules(tenant_id,booking_id,starts_at,ends_at,total,hold_until,state,snapshot) VALUES($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING *",[t.id,b.id,x.start,x.end,p.time.total,hold,JSON.stringify(snap)])).rows[0];
  for(const p2 of p.allocations)await c.query('INSERT INTO allocations(tenant_id,booking_id,resource_id,session_id,reschedule_id,starts_at,ends_at,quantity) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[t.id,b.id,p2.resourceId,p2.sessionId,row.id,new Date(p.time.from),new Date(p.time.to),p2.quantity]);
  const result=policy.confirmation==='auto'&&extra===0?await swap(c,t,b,row,actor):{id:row.id,status:'pending',extra,holdUntil:hold.toISOString()};

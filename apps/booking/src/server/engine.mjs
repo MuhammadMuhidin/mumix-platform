@@ -20,8 +20,8 @@ export async function expireHolds(c,id){
  for(const x of expiredChanges.rows){await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND reschedule_id=$2',[id,x.id]);await audit(c,id,null,'reschedule_expired',x.booking_id);}
  const q=await c.query(`UPDATE bookings b SET status='expired',updated_at=now() WHERE tenant_id=$1 AND status IN ('held','approval_pending','correction') AND hold_until<=now()
  AND NOT EXISTS(SELECT 1 FROM ledger l WHERE l.tenant_id=b.tenant_id AND l.booking_id=b.id AND l.kind='receipt')
- AND NOT EXISTS(SELECT 1 FROM payment_proofs p WHERE p.tenant_id=b.tenant_id AND p.booking_id=b.id AND p.status IN ('pending_scan','pending')) RETURNING id`,[id]);
- for(const x of q.rows){await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND booking_id=$2',[id,x.id]);await audit(c,id,null,'expired',x.id);}
+ AND NOT EXISTS(SELECT 1 FROM payment_proofs p WHERE p.tenant_id=b.tenant_id AND p.booking_id=b.id AND p.status IN ('pending_scan','pending')) RETURNING id,snapshot`,[id]);
+ for(const x of q.rows){await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND booking_id=$2',[id,x.id]);if(x.snapshot.flowVersion===2)await c.query("UPDATE cancellation_requests SET state='rejected',resolved_at=now() WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[id,x.id]);await audit(c,id,null,'expired',x.id);}
  // Close missed appointments independently of payment review. Never discard the evidence.
  const missed=(await c.query(`UPDATE bookings b SET status='expired',hold_until=NULL,updated_at=now()
  WHERE tenant_id=$1 AND snapshot->>'flowVersion'='2' AND status IN ('held','correction','proof_pending','approval_pending')

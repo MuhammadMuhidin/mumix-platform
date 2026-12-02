@@ -3,7 +3,7 @@ export const statuses={
  held:['Menunggu pembayaran','warning','Lakukan pembayaran awal dan kirim bukti sebelum batas waktu.'],
  proof_pending:['Menunggu verifikasi','warning','Bukti pembayaran sedang diperiksa. Pantau halaman ini untuk mengetahui hasilnya.'],
  approval_pending:['Menunggu persetujuan','warning','Pengajuan Anda sedang menunggu persetujuan pengelola.'],
- correction:['Perbaiki pembayaran','danger','Periksa catatan pengelola dan kirim kembali bukti pembayaran yang sesuai.'],
+ correction:['Perbaiki pembayaran','danger','Periksa catatan pengelola. Jangan transfer ulang sebelum pembayaran sebelumnya dipastikan.'],
  confirmed:['Terkonfirmasi','success','Reservasi telah dikonfirmasi. Tunjukkan kode check-in saat tiba.'],
  checked_in:['Hadir','success','Check-in sudah tercatat. Selamat menikmati layanan.'],
  completed:['Selesai','success','Reservasi telah selesai. Terima kasih.'],
