@@ -131,3 +131,60 @@
 [data-dashboard-product="booking"] .booking-staff-state-confirm:has([data-pausing="true"]) .booking-publication-actions>button:last-child,
 [data-dashboard-product="booking"] .booking-publication-confirm:has([data-pausing="true"]) .booking-publication-actions>button:last-child,
 [data-dashboard-product="booking"] .booking-reset-confirmation .booking-reset-actions>button:last-child{background:#b91c1c;border-color:#b91c1c;color:#fff}
+
+
+/* Booking-local, compact confirmation layout. The content scrolls, never the actions. */
+.booking-work-modal[data-hide-close="true"]:has(> .booking-work-modal-body > .booking-confirmation){
+ position:fixed;inset:0;margin:auto;width:min(460px,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);height:auto;overflow:hidden;padding:0;box-sizing:border-box
+}
+.booking-work-modal[data-hide-close="true"]:has(> .booking-work-modal-body > .booking-confirmation)>.booking-work-modal-body{
+ display:flex;flex-direction:column;min-height:0;max-height:calc(100dvh - 26px);padding:0;overflow:hidden;gap:0
+}
+.booking-work-modal[data-hide-close="true"]:has(> .booking-work-modal-body > .booking-confirmation)>.booking-work-modal-body>header{
+ position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;padding:0!important;border:0!important
+}
+.booking-work-modal[data-hide-close="true"]>.booking-work-modal-body>.booking-confirmation{
+ display:flex;flex-direction:column;min-height:0;overflow:hidden;gap:0;padding:0;border:0;margin:0
+}
+.booking-confirmation-main{display:grid;align-content:start;gap:14px;min-width:0}
+.booking-work-modal[data-hide-close="true"]>.booking-work-modal-body>.booking-confirmation>.booking-confirmation-main{
+ min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px 18px 16px
+}
+.booking-confirmation-heading{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:12px}
+.booking-confirmation-heading>div{flex:1;min-width:0}
+.booking-confirmation-heading h3{font-size:1.15rem;line-height:1.35;overflow-wrap:anywhere;margin:0;color:#1e293b}
+.booking-confirmation-heading h3[data-inline-heading="false"]{display:none}
+.booking-work-modal[data-hide-close="true"]>.booking-work-modal-body>.booking-confirmation .booking-confirmation-heading h3{display:block}
+.booking-confirmation-icon{flex:0 0 40px;width:40px;height:40px;border-radius:10px}
+.booking-confirmation[data-decision="WARN"] .booking-confirmation-icon{background:#fff4df;color:#92400e}
+.booking-confirmation[data-decision="BLOCK"] .booking-confirmation-icon{background:#fee2e2;color:#991b1b}
+.booking-confirmation-heading .booking-confirmation-subject{margin-top:3px;font-size:.9rem;overflow-wrap:anywhere}
+.booking-confirmation-description,.booking-confirmation-loading{margin:0;color:#52616e;font-size:.92rem;line-height:1.5}
+.booking-confirmation-facts{background:#f7f7fb;padding:10px 12px;gap:8px}
+.booking-confirmation-facts>div{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.booking-confirmation-facts dt,.booking-confirmation-facts dd{overflow-wrap:anywhere;font-size:.88rem}
+.booking-impact-block,.booking-impact-warning{display:grid;gap:8px;min-width:0;font-size:.9rem;line-height:1.5}
+.booking-impact-block>strong{color:#991b1b}
+.booking-impact-warning{border-left:3px solid #d97706;padding:8px 12px;background:#fffbeb;border-radius:6px;color:#78350f}
+.booking-impact-block p,.booking-impact-warning p{margin:0;overflow-wrap:anywhere}
+.booking-impact-facts{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.booking-impact-facts li{padding:10px 12px;border:1px solid #e5e1eb;border-radius:8px;min-width:0}
+.booking-impact-facts li>div{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.booking-impact-facts li span{min-width:0;overflow-wrap:anywhere;color:#52616e;font-size:.86rem}
+.booking-impact-facts li p{font-weight:600;color:#1e293b;font-size:.92rem;margin:4px 0 0;overflow-wrap:anywhere}
+.booking-impact-details{min-width:0;font-size:.88rem}
+.booking-impact-details summary{color:#5b3e96;cursor:pointer;font-weight:600;padding:4px 0;min-height:30px}
+.booking-impact-details[open]>:not(summary){margin-top:8px}
+.booking-confirmation-actions{align-items:stretch}
+.booking-work-modal[data-hide-close="true"]>.booking-work-modal-body>.booking-confirmation>.booking-confirmation-actions{
+ flex:0 0 auto;padding:12px 18px 16px;border-top:1px solid #e5e1eb;background:#fff
+}
+.booking-confirmation-actions[data-blocked="true"]{grid-template-columns:minmax(0,1fr)}
+.booking-impact-links{display:grid;gap:8px;max-height:24dvh;overflow:auto;overscroll-behavior:contain}
+.booking-impact-link{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 12px;border-radius:9px;background:#7856b8;color:#fff!important;font-weight:600;text-align:center;text-decoration:none}
+.booking-impact-link svg{width:16px;height:16px;flex:none}
+.booking-impact-link:focus-visible,.booking-impact-details summary:focus-visible{outline:2px solid #5b3e96;outline-offset:2px}
+@media(max-width:360px){
+ .booking-work-modal[data-hide-close="true"]>.booking-work-modal-body>.booking-confirmation>.booking-confirmation-main{padding:16px 14px 12px}
+ .booking-work-modal[data-hide-close="true"]>.booking-work-modal-body>.booking-confirmation>.booking-confirmation-actions{padding:10px 14px 12px}
+}
