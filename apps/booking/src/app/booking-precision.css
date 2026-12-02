@@ -333,3 +333,24 @@ body[data-mumix-product="booking"] .booking-precision-private-actions>button{min
 [data-dashboard-product="booking"] .booking-work-modal .booking-bank-form{display:grid;gap:12px;margin:0}
 [data-dashboard-product="booking"] .booking-bank-form>.booking-precision-form-actions{margin-top:4px;padding-top:4px}
 [data-dashboard-product="booking"] .booking-bank-form>.booking-precision-form-actions>button{min-height:44px;width:100%;margin:0}
+
+/* Compact policy facts: labels remain intact; only values may wrap. */
+.booking-policy-notice,.booking-policy-detail-body{container-type:inline-size}
+.booking-policy-notice{gap:8px;padding:12px}
+[data-dashboard-product="booking"] .booking-policy-detail-body{gap:12px;padding-top:10px}
+[data-dashboard-product="booking"] .booking-policy-detail-body>section{gap:8px;padding-top:10px}
+.booking-policy-notice .booking-compact-policy-rows,
+[data-dashboard-product="booking"] .booking-policy-detail-body .booking-compact-policy-rows{display:grid;gap:8px;margin:0;min-width:0}
+.booking-policy-notice .booking-compact-policy-rows>div,
+[data-dashboard-product="booking"] .booking-policy-detail-body .booking-compact-policy-rows>div{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px;align-items:start;min-width:0}
+.booking-policy-notice .booking-compact-policy-rows dt,
+[data-dashboard-product="booking"] .booking-policy-detail-body .booking-compact-policy-rows dt{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:.8125rem;line-height:1.5;min-width:0}
+.booking-policy-notice .booking-compact-policy-rows dd,
+[data-dashboard-product="booking"] .booking-policy-detail-body .booking-compact-policy-rows dd{min-width:0;margin:0;text-align:right;white-space:normal;overflow-wrap:break-word;word-break:normal;font-size:.875rem;line-height:1.5;font-weight:600}
+.booking-compact-policy-rows dd>span{display:block}
+@container (max-width: 270px){
+ .booking-policy-notice .booking-compact-policy-rows>div,
+ [data-dashboard-product="booking"] .booking-policy-detail-body .booking-compact-policy-rows>div{grid-template-columns:minmax(0,1fr);gap:2px}
+ .booking-policy-notice .booking-compact-policy-rows dd,
+ [data-dashboard-product="booking"] .booking-policy-detail-body .booking-compact-policy-rows dd{text-align:left}
+}

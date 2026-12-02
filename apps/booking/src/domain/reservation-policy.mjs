@@ -6,13 +6,13 @@ export function policyView(p){return {cancellationEnabled:cancellationAllowed(p)
 export function durationText(minutes){const d=Math.floor(minutes/1440),h=Math.floor(minutes%1440/60),m=minutes%60;return [d&&d+' hari',h&&h+' jam',m&&m+' menit'].filter(Boolean).join(' ')||'0 menit';}
 export function reservationTerms(p,total){
  const v=policyView(p),rows=[
- ['Pembatalan',v.cancellationEnabled?'Pengunjung dapat mengajukan pembatalan sesuai status reservasi.':'Reservasi tidak dapat dibatalkan oleh pengunjung.',!v.cancellationEnabled],
- ['Perubahan jadwal',rescheduleAllowed(v)?'Maksimal '+v.reschedule.maxChanges+' kali, paling lambat '+durationText(v.reschedule.cutoffMinutes)+' sebelum jadwal.':'Jadwal reservasi tidak dapat diubah oleh pengunjung.',!rescheduleAllowed(v)]];
+ ['Pembatalan',v.cancellationEnabled?'Pengunjung dapat mengajukan sesuai status.':'Pengunjung tidak dapat membatalkan.',!v.cancellationEnabled],
+ ['Ubah jadwal',rescheduleAllowed(v)?'Maks. '+v.reschedule.maxChanges+' kali; paling lambat '+durationText(v.reschedule.cutoffMinutes)+' sebelum jadwal.':'Pengunjung tidak dapat mengubah jadwal.',!rescheduleAllowed(v)]];
  if(Number(total)>0){
   const positive=v.refundRules.some(r=>r.percent>0),rules=[...v.refundRules].sort((a,b)=>b.minMinutes-a.minMinutes);
-  rows.push(['Pengembalian dana',!v.cancellationEnabled?'Dana tidak dapat dikembalikan atas pembatalan oleh pengunjung.':positive?rules.map(r=>(r.minMinutes?'Minimal '+durationText(r.minMinutes)+' sebelum jadwal':'Tanpa batas minimum waktu')+': '+r.percent+'%').join('; ')+(rules.some(r=>r.minMinutes===0)?'.':'; di bawah batas terakhir: 0%.'):'Dana tidak dapat dikembalikan atas pembatalan oleh pengunjung.',!v.cancellationEnabled||!positive]);
-  if(v.noShowRefundPercent!==null)rows.push(['Tidak hadir','Pengembalian jika tidak hadir: '+v.noShowRefundPercent+'% dari dana bersih terverifikasi.',v.noShowRefundPercent===0]);
-  else rows.push(['Tidak hadir',positive?'Pengembalian mengikuti aturan waktu pembatalan.':'Tidak ada pengembalian jika tidak hadir.',!positive]);
+  rows.push(['Pengembalian dana',!v.cancellationEnabled?'Tidak ada pengembalian jika pengunjung membatalkan.':positive?rules.map(r=>(r.minMinutes?'≥ '+durationText(r.minMinutes)+' sebelum jadwal':'Tanpa batas minimum waktu')+': '+r.percent+'%').join('; ')+(rules.some(r=>r.minMinutes===0)?'.':'; kurang dari '+durationText(rules.at(-1).minMinutes)+' sebelum jadwal: 0%.'):'Tidak ada pengembalian jika pengunjung membatalkan.',!v.cancellationEnabled||!positive]);
+  if(v.noShowRefundPercent!==null)rows.push(['Tidak hadir',v.noShowRefundPercent+'% dari dana bersih terverifikasi dikembalikan.',v.noShowRefundPercent===0]);
+  else rows.push(['Tidak hadir',positive?'Pengembalian sesuai waktu pembatalan.':'Tidak ada pengembalian dana.',!positive]);
  }
  return rows;
 }
