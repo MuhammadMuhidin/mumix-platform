@@ -90,3 +90,20 @@ body[data-mumix-product="booking"] .booking-public-month-grid button:disabled{ba
 
 body[data-mumix-product="booking"] .booking-public-month-grid button[data-blocked="true"]:not(:disabled){background:#ffe4e6;color:#9f1239;text-decoration:line-through}
 body[data-mumix-product="booking"] .booking-public-month-grid button[data-blocked="true"][aria-pressed="true"]{border-color:#9f1239;box-shadow:inset 0 0 0 1px #9f1239}
+
+/* Booking public and internal date picker: disabled is a real button state, not just a colour. */
+.booking-availability-calendar{display:grid;gap:10px;width:100%;min-width:0;max-width:420px;border:1px solid #e2e4e9;border-radius:12px;padding:10px;box-sizing:border-box}
+.booking-availability-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;text-align:center}
+.booking-availability-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;align-items:center}
+.booking-availability-days>span{text-align:center;font-size:.72rem;color:#64748b;min-width:0}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) .booking-availability-calendar button{min-width:0;width:100%;padding:0;min-height:40px;margin:0;box-shadow:none;border:1px solid #e2e4e9;background:white;color:#334155;border-radius:8px;font-size:.86rem;font-weight:600}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) .booking-availability-calendar button[aria-pressed="true"]:not(:disabled){background:#7856b8;border-color:#7856b8;color:#fff}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) .booking-availability-calendar button:disabled{background:#f2f3f5;border-color:#eceef1;color:#9298a2;opacity:1;cursor:not-allowed}
+body[data-mumix-product="booking"] .booking-public-flow .booking-live-slots button{display:grid;justify-items:center;align-content:center;gap:4px;min-height:64px;text-align:center;padding:8px 4px}
+.booking-live-slots button strong{font-size:.9rem;font-variant-numeric:tabular-nums}
+body[data-mumix-product="booking"] .booking-public-flow .booking-live-slots button:disabled{background:#f2f3f5;border-color:#eceef1;color:#858b95;opacity:1;box-shadow:none;cursor:not-allowed}
+.booking-live-slots button:disabled small,.booking-manual-slots button:disabled small{color:inherit}
+.booking-public-fixed-duration{padding:12px;border:1px solid #e2e4e9;border-radius:9px;font-weight:650;background:#f7f7fb}
+.booking-availability-pages{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.booking-availability-calendar button:focus-visible{outline:2px solid #7856b8;outline-offset:2px}
+@media(max-width:360px){.booking-availability-calendar{padding:6px}.booking-availability-days{gap:2px}}
