@@ -8,7 +8,6 @@ import CheckinPanel from './checkin-panel';
 import {operationState} from '../../domain/lifecycle-clock.mjs';
 import Lifecycle from './lifecycle';
 import ReservationPolicyDetail from './reservation-policy-detail';
-import {paymentIssueLabels} from '../../domain/reservation-policy.mjs';
 import {cancellationRefund} from '../../domain/refund.mjs';
 import {proofLabels} from '../../domain/private-status.mjs';
 import {isTerminal} from '../../domain/state.mjs';
