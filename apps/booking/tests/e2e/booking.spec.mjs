@@ -316,6 +316,11 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await owner.unroute('**/api/reports');
   await owner.goto('/dashboard?bagian=operasional');
+  const operationalActions=await owner.locator('.booking-precision-reservation-actions button').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {w:r.width,h:r.height,y:r.y};}));
+  expect(operationalActions).toHaveLength(2);
+  expect(Math.abs(operationalActions[0].w-operationalActions[1].w)).toBeLessThanOrEqual(1);
+  expect(Math.abs(operationalActions[0].h-operationalActions[1].h)).toBeLessThanOrEqual(1);
+  expect(Math.abs(operationalActions[0].y-operationalActions[1].y)).toBeLessThanOrEqual(1);
   await owner.getByRole('button',{name:'Check-in QR',exact:true}).click();
   const checkin=owner.getByRole('dialog',{name:'Check-in QR'});
   await expect(checkin).toBeVisible();
@@ -332,6 +337,22 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await owner.goto('/dashboard?bagian=jadwal');
   await expect(owner.getByRole('button',{name:'Minggu sebelumnya'})).toBeVisible();
   await expect(owner.getByRole('button',{name:'Minggu berikutnya'})).toBeVisible();
+  await owner.getByRole('button',{name:'Sesi terjadwal',exact:true}).click();
+  await owner.getByRole('button',{name:'Buat sesi',exact:true}).click();
+  const sessionModal=owner.getByRole('dialog',{name:'Buat sesi',exact:true});
+  await expect(sessionModal).toBeVisible();
+  await expect(sessionModal.locator('select').first()).toHaveCSS('height','48px');
+  await sessionModal.getByRole('button',{name:'Batal',exact:true}).click();
+  await expect(sessionModal).toHaveCount(0);
+  await owner.goto('/dashboard?bagian=media');
+  await owner.getByRole('button',{name:'Unggah gambar',exact:true}).click();
+  const uploadModal=owner.getByRole('dialog',{name:'Unggah gambar',exact:true});
+  await expect(uploadModal).toBeVisible();
+  await expect(uploadModal.locator('input[type=file]')).toBeVisible();
+  await expect(uploadModal.locator('select').first()).toHaveCSS('height','48px');
+  await uploadModal.getByRole('button',{name:'Batal',exact:true}).click();
+  await expect(uploadModal).toHaveCount(0);
+
   expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
  await owner.goto('/dashboard?bagian=jadwal');await expect(owner.getByRole('heading',{name:'Kalender operasional'})).toBeVisible();await owner.getByRole('button',{name:'Sesi terjadwal',exact:true}).click();await expect(owner.getByRole('heading',{name:'Kalender operasional'})).toBeVisible();
