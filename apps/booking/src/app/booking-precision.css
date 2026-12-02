@@ -305,3 +305,31 @@ body[data-mumix-product="booking"] .booking-precision-private-actions>button{min
 .booking-cancel-history-row{display:grid;justify-items:start;gap:6px;padding:10px 0;border-top:1px solid #e0e4eb;min-width:0}
 .booking-cancel-history-row:first-of-type{margin-top:8px}
 @media(max-width:340px){.booking-cancel-actions{grid-template-columns:minmax(0,1fr)}}
+
+/* Booking-only policy and refund layout. */
+.booking-policy-notice{display:grid;gap:12px;padding:14px;border:1px solid #dcd4e9;border-radius:12px;background:#faf8fd;color:#283442;min-width:0}
+.booking-policy-notice[data-restricted="true"]{background:#fffaf0;border-color:#e9dfc5}
+.booking-policy-notice h3,.booking-policy-notice p,.booking-policy-notice dl{margin:0;line-height:1.5}
+.booking-policy-notice dl{display:grid;gap:10px}
+.booking-policy-notice dl>div{display:grid;gap:3px;padding:0;min-width:0}
+.booking-policy-notice dt{font-size:.85rem;font-weight:700}
+.booking-policy-notice dd{margin:0;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
+.booking-policy-notice dl>div[data-restricted="true"] dd{color:#87303a;font-weight:600}
+.booking-refund-panel,.booking-refund-card{display:grid;gap:12px;min-width:0}
+.booking-refund-card{padding:14px;border:1px solid #e9dfc5;border-radius:12px;background:#fffaf0;color:#283442}
+.booking-refund-card[data-state="paid"]{border-color:#cce9d7;background:#f4fbf6}
+.booking-refund-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.booking-refund-head>strong{font-size:1.3rem;overflow-wrap:anywhere}
+.booking-refund-card p{margin:0;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
+.booking-refund-facts{display:grid;gap:8px;margin:0}
+.booking-refund-facts>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.booking-refund-facts dt{font-size:.85rem;color:#56636e}
+.booking-refund-facts dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere}
+[data-dashboard-product="booking"] .booking-reservation-detail .booking-refund-form{border:0;padding:0;background:transparent}
+.booking-refund-steps{display:grid;gap:8px;margin:0;padding-left:1.25rem;font-size:.9rem;line-height:1.5}
+.booking-private-card .booking-refund-card form{border-top:1px solid #e9dfc5;padding-top:12px}
+
+/* Keep account form action separated from the last field on mobile and desktop. */
+[data-dashboard-product="booking"] .booking-work-modal .booking-bank-form{display:grid;gap:12px;margin:0}
+[data-dashboard-product="booking"] .booking-bank-form>.booking-precision-form-actions{margin-top:4px;padding-top:4px}
+[data-dashboard-product="booking"] .booking-bank-form>.booking-precision-form-actions>button{min-height:44px;width:100%;margin:0}

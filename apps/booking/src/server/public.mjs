@@ -3,6 +3,7 @@ import {digest} from './auth.mjs';
 import {expireHolds} from './engine.mjs';
 import {assertAccess} from './tenant.mjs';
 import {access} from '../domain/state.mjs';
+import {policyView,ledgerDocumentKind} from '../domain/reservation-policy.mjs';
 import {bookingToken} from './booking-token.mjs';
 export async function publicCatalog(slug,a=null,connection=null){
  if(!connection)return tx(async c=>{await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');return publicCatalog(slug,a,c);});
@@ -18,7 +19,7 @@ export async function publicCatalog(slug,a=null,connection=null){
  connection.query("SELECT lower(period) AS starts_at,upper(period) AS ends_at FROM unnest((SELECT range_agg(tstzrange(starts_at,ends_at,'[)')) FROM blocks WHERE tenant_id=$1 AND resource_id IS NULL AND ends_at>now()-interval '1 day' AND starts_at<now()+($2::int+2880)*interval '1 minute')) AS merged(period) ORDER BY starts_at",[t.id,t.config.leadMax??525600])
  ]);
  return {tenant:{name:t.name,slug:t.slug,assets:assets.rows.filter(x=>['logo','cover'].includes(x.purpose)),timezone:t.timezone,description:t.config.description,address:t.config.address,contact:t.config.contact,maps:t.config.maps,accent:t.config.accent,schedule:t.config.schedule,leadMin:t.config.leadMin,leadMax:t.config.leadMax,lateMinutes:t.config.lateMinutes??15,earlyMinutes:t.config.earlyMinutes??15,closures:closures.rows},accepting:access({suspension:t.suspension,expiresAt:t.expires_at?.toISOString(),publication:t.publication},a?'manual_book':'public_book',Date.now()),
- services:s.rows.map(x=>({id:x.id,name:x.name,assetId:assets.rows.find(a=>a.service_id===x.id)?.id??null,confirmation:x.confirmation,paymentMode:x.payment_mode,min:x.duration_min,max:x.duration_max,step:x.duration_step,bufferBefore:x.buffer_before,bufferAfter:x.buffer_after,minParticipants:x.min_participants,maxParticipants:x.max_participants,price:x.price,pricing:x.config.pricing,perParticipant:x.config.perParticipant,fields:x.config.fields,description:x.config.description,refundRules:x.config.refundRules,noShowRefundPercent:x.config.noShowRefundPercent??null,reschedule:x.config.reschedule,settleBefore:x.config.settleBefore,groups:g.rows.filter(y=>y.service_id===x.id).map(y=>({key:y.group_key,selection:y.selection,id:y.id,name:y.name,kind:y.kind,assetId:assets.rows.find(a=>a.resource_id===y.id)?.id??null})),sessions:ss.rows.filter(y=>y.service_id===x.id)})),methods:m.rows};
+ services:s.rows.map(x=>({id:x.id,name:x.name,assetId:assets.rows.find(a=>a.service_id===x.id)?.id??null,confirmation:x.confirmation,paymentMode:x.payment_mode,min:x.duration_min,max:x.duration_max,step:x.duration_step,bufferBefore:x.buffer_before,bufferAfter:x.buffer_after,minParticipants:x.min_participants,maxParticipants:x.max_participants,price:x.price,pricing:x.config.pricing,perParticipant:x.config.perParticipant,fields:x.config.fields,description:x.config.description,...policyView(x.config),settleBefore:x.config.settleBefore,groups:g.rows.filter(y=>y.service_id===x.id).map(y=>({key:y.group_key,selection:y.selection,id:y.id,name:y.name,kind:y.kind,assetId:assets.rows.find(a=>a.resource_id===y.id)?.id??null})),sessions:ss.rows.filter(y=>y.service_id===x.id)})),methods:m.rows};
 }
 export async function privateBooking(c,raw,{lock=false}={}){
  if(typeof raw!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(raw))throw new HttpError(404,'Reservasi tidak ditemukan');
@@ -33,13 +34,13 @@ export async function privateBooking(c,raw,{lock=false}={}){
 export async function status(raw){
  return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});
  const [l,p,refunds,changes,cancellations]=await Promise.all([
- c.query('SELECT id,kind,amount,method,created_at FROM ledger WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at,id',[t.id,b.id]),
+ c.query("SELECT id,kind,amount,method,created_at,(kind='receipt' AND evidence_id IS NOT NULL) AS additional FROM ledger WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at,id",[t.id,b.id]),
  c.query('SELECT id,amount,status,reason,created_at FROM payment_proofs WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at,id',[t.id,b.id]),
  c.query('SELECT id,amount,state,reason FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2',[t.id,b.id]),
  c.query('SELECT id,state,starts_at,ends_at,total,hold_until FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 ORDER BY starts_at',[t.id,b.id]),
- c.query('SELECT id,state,reason FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,b.id])
+ c.query('SELECT id,state,reason,created_at FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,b.id])
  ]);
  const received=l.rows.filter(x=>x.kind==='receipt').reduce((n,x)=>n+Number(x.amount),0),refunded=l.rows.filter(x=>x.kind==='refund').reduce((n,x)=>n+Number(x.amount),0);
- return {id:b.id,confirmedAt:b.confirmed_at,tenantName:t.name,timezone:b.snapshot.timezone,service:b.snapshot.serviceName,customerName:b.customer_name,status:b.status,start:b.starts_at,end:b.ends_at,holdUntil:b.hold_until,participants:b.participants,total:Number(b.total),upfront:Number(b.upfront),received,refunded,method:b.snapshot.method,confirmation:b.snapshot.confirmation,settleBefore:b.snapshot.policy.settleBefore,refundRules:b.snapshot.policy.refundRules,reschedule:b.snapshot.policy.reschedule,allocations:b.snapshot.allocations.map(x=>({name:x.name})),payments:l.rows,proofs:p.rows,refunds:refunds.rows,changes:changes.rows,cancellations:cancellations.rows,lateMinutes:b.snapshot.lateMinutes,earlyMinutes:b.snapshot.earlyMinutes??15,checkinCode:b.status==='confirmed'&&Date.now()<+b.ends_at?bookingToken(b.id,'checkin'):null};
+ return {id:b.id,confirmedAt:b.confirmed_at,tenantName:t.name,timezone:b.snapshot.timezone,service:b.snapshot.serviceName,customerName:b.customer_name,status:b.status,start:b.starts_at,end:b.ends_at,holdUntil:b.hold_until,participants:b.participants,total:Number(b.total),upfront:Number(b.upfront),received,refunded,method:b.snapshot.method,confirmation:b.snapshot.confirmation,settleBefore:b.snapshot.policy.settleBefore,...policyView(b.snapshot.policy),refundDestination:refunds.rows.some(r=>r.state==='due')?b.snapshot.refundDestination??null:null,allocations:b.snapshot.allocations.map(x=>({name:x.name})),payments:l.rows.map(row=>({...row,documentKind:ledgerDocumentKind(row)})),proofs:p.rows,refunds:refunds.rows,changes:changes.rows,cancellations:cancellations.rows,lateMinutes:b.snapshot.lateMinutes,earlyMinutes:b.snapshot.earlyMinutes??15,checkinCode:b.status==='confirmed'&&Date.now()<+b.ends_at?bookingToken(b.id,'checkin'):null};
  });
 }

@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Modal,Confirmation,WorkIcon} from './work-ui';
+import ReservationTerms from '../components/reservation-terms';
 import {BookingDateCalendar,useAvailabilityPreview} from '../components/booking-availability';
 import {bookingError,dateError,timeError,participantError,localDate} from '../../domain/public-booking-slots.mjs';
 import {normalizePhone,validateAnswers} from '../../domain/availability.mjs';
@@ -47,7 +48,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  async function next(e){e.preventDefault();if(lock.current)return;if(step===1){if(!slot||!candidates.some(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range))){setMsg('Pilih jadwal yang tersedia terlebih dahulu.');return;}lock.current=true;setBusy(true);setMsg('');try{const q=await request('quote',slot.range);setSlot({...slot,quote:q});go(2);}catch(e){setSlot(null);setChecks(null);setRetry(x=>x+1);setMsg(bookingError(friendlyError(e)));}finally{lock.current=false;setBusy(false);}return;}
   try{normalizePhone(visitor.phone);validateAnswers(s.fields,Object.fromEntries(Object.entries(visitor.answers).filter(([,value])=>value!=='')));if(!visitor.name.trim())throw Error('Nama pengunjung wajib diisi.');go(3);}catch(e){setMsg(bookingError(e.message));}}
  async function book(e){e.preventDefault();if(lock.current||!visitor.consent||!slot)return;if(!uncertain&&slot.quote.upfront>0&&!catalog.methods.some(m=>m.id===visitor.methodId)){setMsg('Pilih metode pembayaran.');return;}
-  const payload=uncertain?attempt.current?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:Object.fromEntries(Object.entries(visitor.answers).filter(([,value])=>value!=='')),methodId:slot.quote.upfront>0?visitor.methodId:null};
+  const payload=uncertain?attempt.current?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:Object.fromEntries(Object.entries(visitor.answers).filter(([,value])=>value!=='')),methodId:slot.quote.upfront>0?visitor.methodId:null,consent:true};
   if(!payload)return;const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,payload,key:secureKey()};
   lock.current=true;setBusy(true);setMsg('');
   try{const b=await request('book',{...attempt.current.payload,key:attempt.current.key});setUncertain(false);void onCreated(b);}
@@ -87,7 +88,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
     {step===3&&<><div className="booking-manual-review">{summary}<dl className="booking-manual-facts"><div><dt>Pengunjung</dt><dd>{visitor.name}</dd></div><div><dt>WhatsApp</dt><dd>{visitor.phone}</dd></div>{s.fields.filter(f=>visitor.answers[f.key]!==undefined&&visitor.answers[f.key]!=='').map(f=><div key={f.key}><dt>{f.label}</dt><dd>{String(visitor.answers[f.key])}</dd></div>)}</dl></div>
      <p className="booking-manual-hint">{s.confirmation==='auto'?'Konfirmasi otomatis setelah syarat pembayaran terpenuhi.':'Reservasi menunggu persetujuan operator.'} {s.paymentMode==='onsite'?'Bayar di tempat.':s.paymentMode==='deposit'?'Pembayaran uang muka.':'Bayar penuh di muka.'}</p>
      {slot.quote.upfront>0&&<fieldset><legend>Metode pembayaran</legend><div className="booking-manual-options">{catalog.methods.map(m=><button type="button" key={m.id} disabled={busy||uncertain} className="booking-manual-choice" aria-pressed={visitor.methodId===m.id} onClick={()=>editVisitor({methodId:m.id})}>{m.label}</button>)}</div>{!catalog.methods.length&&<p role="alert">Belum ada metode pembayaran aktif.</p>}</fieldset>}
-     <details className="booking-manual-custom"><summary>Ketentuan reservasi</summary><p>Pelunasan sebelum {s.settleBefore==='checkin'?'check-in':'reservasi selesai'}. {s.refundRules.length?s.refundRules.map(r=>durationLabel(r.minMinutes)+' sebelumnya: '+r.percent+'%').join('; '):'Tidak ada refund.'} {s.reschedule.enabled?'Perubahan jadwal maksimal '+s.reschedule.maxChanges+' kali, paling lambat '+durationLabel(s.reschedule.cutoffMinutes)+' sebelum jadwal.':'Perubahan jadwal tidak tersedia.'}</p></details>
+     <ReservationTerms policy={slot?.quote.policy??s} total={slot?.quote.total??s.price} review/>
      <label className="booking-manual-consent"><input type="checkbox" checked={visitor.consent} disabled={busy||uncertain} required onChange={e=>setVisitor(v=>({...v,consent:e.target.checked}))}/> Pengunjung menyetujui ketentuan reservasi.</label>
     </>}
     {msg&&<p role="alert" className="booking-manual-error">{msg}</p>}

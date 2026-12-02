@@ -1,3 +1,4 @@
+import {cancellationAllowed,rescheduleAllowed} from './reservation-policy.mjs';
 export const statuses={
  held:['Menunggu pembayaran','warning','Lakukan pembayaran awal dan kirim bukti sebelum batas waktu.'],
  proof_pending:['Menunggu verifikasi','warning','Bukti pembayaran sedang diperiksa. Pantau halaman ini untuk mengetahui hasilnya.'],
@@ -23,8 +24,10 @@ export function statusSchedule(start,end,zone){
 }
 
 // A pending cancellation is an active request, not another available action.
-export function cancellationActions(data){
+export function cancellationActions(data,{operator=false}={}){
  const pending=data.cancellations?.find(c=>c.state==='pending')??null;
  const active=['held','proof_pending','approval_pending','correction','confirmed'].includes(data.status);
- return {pending,canCancel:active&&!pending,canChange:data.status==='confirmed'&&!pending&&Boolean(data.reschedule?.enabled)};
+ return {pending,canCancel:active&&!pending&&(operator||cancellationAllowed(data.policy??data)),canChange:data.status==='confirmed'&&!pending&&rescheduleAllowed(data.policy??data)};
 }
+
+export function initialPaymentDue(upfront,net){return Math.max(0,Number(upfront)-Number(net));}

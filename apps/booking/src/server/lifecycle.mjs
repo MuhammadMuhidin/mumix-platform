@@ -5,6 +5,7 @@ import {privateBooking,publicCatalog} from './public.mjs';
 import {loadBooking,balances} from './payments.mjs';
 import {plan,expireHolds,bookingDatesLocked,changeSlotsLocked} from './engine.mjs';
 import {refundAmount} from '../domain/refund.mjs';
+import {cancellationAllowed,refundRulesFor,rescheduleAllowed} from '../domain/reservation-policy.mjs';
 import {uuid,dateTime,name,money} from '../domain/config.mjs';
 import {digest} from './auth.mjs';
 const parse=(s,v)=>{const x=s.safeParse(v);if(!x.success)throw new HttpError(400,'Data tidak valid');return x.data;};
@@ -23,11 +24,11 @@ async function clearChange(c,t,id,state='rejected'){
  const q=await c.query("UPDATE reschedules SET state=$3,resolved_at=now() WHERE tenant_id=$1 AND booking_id=$2 AND state='pending' RETURNING id",[t.id,id,state]);
  for(const x of q.rows)await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND reschedule_id=$2',[t.id,x.id]);
 }
-export async function endBooking(c,t,b,actor,status,why,business=false){
+export async function endBooking(c,t,b,actor,status,why,business=false,refundAt=Date.now()){
  if(await pendingProof(c,t.id,b.id))throw new HttpError(409,'Verifikasi bukti pembayaran terlebih dahulu');
  const bal=await balances(c,t.id,b.id);
- const rules=status==='no_show'&&Number.isInteger(b.snapshot.policy.noShowRefundPercent)?[{minMinutes:0,percent:b.snapshot.policy.noShowRefundPercent}]:b.snapshot.policy.refundRules;
- const amount=business?bal.net-bal.refundDue:refundAmount(rules,+b.starts_at,Date.now(),bal.net,bal.refundDue);
+ const rules=status==='no_show'&&Number.isInteger(b.snapshot.policy.noShowRefundPercent)?[{minMinutes:0,percent:b.snapshot.policy.noShowRefundPercent}]:refundRulesFor(b.snapshot.policy);
+ const amount=business?bal.net-bal.refundDue:refundAmount(rules,+b.starts_at,refundAt,bal.net,bal.refundDue);
  await clearChange(c,t,b.id);
  await c.query('UPDATE bookings SET status=$3,hold_until=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2',[t.id,b.id,status]);
  await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND booking_id=$2',[t.id,b.id]);
@@ -43,6 +44,7 @@ export async function publicCancel(raw,input){
  // Check the existing request before any direct cancellation or refund path.
  const existing=(await c.query("SELECT id,reason FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rows[0];
  if(existing)return {id:existing.id,status:'pending',reason:existing.reason};
+ if(!cancellationAllowed(b.snapshot.policy))throw new HttpError(409,'Reservasi tidak dapat dibatalkan oleh pengunjung');
  const bal=await balances(c,t.id,b.id);
  if(bal.received===0&&!await pendingProof(c,t.id,b.id))return endBooking(c,t,b,null,'cancelled',why);
  const row=(await c.query("INSERT INTO cancellation_requests(tenant_id,booking_id,reason,state) VALUES($1,$2,$3,'pending') RETURNING id",[t.id,b.id,why])).rows[0];
@@ -62,7 +64,7 @@ async function swap(c,t,b,row,actor,receipt=null){
  const bal=await balances(c,t.id,b.id);
  // A lower price returns at most the overpayment, using the original refund policy.
  const over=Math.max(0,bal.net-Number(row.total));
- const allowed=refundAmount(b.snapshot.policy.refundRules,+b.starts_at,Date.now(),bal.net,bal.refundDue);
+ const allowed=refundAmount(refundRulesFor(b.snapshot.policy),+b.starts_at,Date.now(),bal.net,bal.refundDue);
  if(Number(row.total)<Number(b.total))await addRefund(c,t,b,Math.min(over,allowed),'Selisih perubahan jadwal');
  await audit(c,t.id,actor,'reschedule_approved',b.id,{previousStart:b.starts_at,previousEnd:b.ends_at,previousTotal:b.total,rescheduleId:row.id});
  return {id:row.id,status:'approved'};
@@ -71,7 +73,7 @@ async function requestChange(c,t,b,x,actor){
  assertAccess(t,'reschedule');await expireChanges(c,t.id);
  const fp=digest(JSON.stringify(x)),old=(await c.query("SELECT request_hash,result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3",[t.id,'reschedule:'+b.id,x.key])).rows[0];if(old){if(old.request_hash!==fp)throw new HttpError(409,'Permintaan berbeda');return old.result;}
  const policy=b.snapshot.policy.reschedule,now=Date.now();
- if(b.status!=='confirmed'||!policy.enabled||+b.starts_at-now<policy.cutoffMinutes*60000||+b.starts_at<=now||Date.parse(x.start)===+b.starts_at&&Date.parse(x.end)===+b.ends_at)throw new HttpError(409,'Perubahan jadwal tidak tersedia');
+ if(b.status!=='confirmed'||!rescheduleAllowed(b.snapshot.policy)||+b.starts_at-now<policy.cutoffMinutes*60000||+b.starts_at<=now||Date.parse(x.start)===+b.starts_at&&Date.parse(x.end)===+b.ends_at)throw new HttpError(409,'Perubahan jadwal tidak tersedia');
  const prior=await c.query("SELECT count(*) FILTER(WHERE state='approved')::int AS approved,count(*) FILTER(WHERE state='pending')::int AS pending FROM reschedules WHERE tenant_id=$1 AND booking_id=$2",[t.id,b.id]);
  if(prior.rows[0].approved>=policy.maxChanges||prior.rows[0].pending)throw new HttpError(409,'Batas perubahan jadwal tercapai');
  if((await c.query("SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rowCount)throw new HttpError(409,'Pembatalan sedang diproses');
@@ -90,7 +92,7 @@ export async function publicChange(raw,input){const x=parse(change,input);return
 export async function changePreview(raw,action,input){return tx(async c=>{
  const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');
  const policy=b.snapshot.policy.reschedule,now=Date.now();
- if(b.status!=='confirmed'||!policy.enabled||+b.starts_at<=now||+b.starts_at-now<policy.cutoffMinutes*60000)throw new HttpError(409,'Perubahan jadwal tidak tersedia');
+ if(b.status!=='confirmed'||!rescheduleAllowed(b.snapshot.policy)||+b.starts_at<=now||+b.starts_at-now<policy.cutoffMinutes*60000)throw new HttpError(409,'Perubahan jadwal tidak tersedia');
  const prior=(await c.query("SELECT count(*) FILTER(WHERE state='approved')::int AS approved,count(*) FILTER(WHERE state='pending')::int AS pending FROM reschedules WHERE tenant_id=$1 AND booking_id=$2",[t.id,b.id])).rows[0];
  if(prior.approved>=policy.maxChanges||prior.pending)throw new HttpError(409,'Batas perubahan jadwal tercapai');
  if((await c.query("SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rowCount)throw new HttpError(409,'Pembatalan sedang diproses');
@@ -98,7 +100,7 @@ export async function changePreview(raw,action,input){return tx(async c=>{
  const x=parse(z.object({month:z.string(),duration:z.number().int(),selected:z.record(z.string(),uuid)}).strict(),input);
  return bookingDatesLocked(c,t,{...x,serviceId:b.service_id,participants:b.participants},{ignoreBooking:b.id,previous:{start:b.starts_at,end:b.ends_at}});
  });}
-export async function changeOptions(raw){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');const cat=await publicCatalog(null,{tenant_id:t.id},c);return {tenant:cat.tenant,service:cat.services.find(s=>s.id===b.service_id),participants:b.participants,current:{start:b.starts_at,end:b.ends_at}};});}
+export async function changeOptions(raw){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');if(b.status!=='confirmed'||!rescheduleAllowed(b.snapshot.policy)||+b.starts_at<=Date.now()||+b.starts_at-Date.now()<b.snapshot.policy.reschedule.cutoffMinutes*60000)throw new HttpError(409,'Perubahan jadwal tidak tersedia');const cat=await publicCatalog(null,{tenant_id:t.id},c);return {tenant:cat.tenant,service:cat.services.find(s=>s.id===b.service_id),participants:b.participants,current:{start:b.starts_at,end:b.ends_at}};});}
 const operator=z.discriminatedUnion('action',[
  z.object({action:z.literal('cancel'),bookingId:uuid,reason,business:z.boolean()}),
  z.object({action:z.literal('reject'),bookingId:uuid,reason}),
@@ -108,7 +110,7 @@ const operator=z.discriminatedUnion('action',[
  z.object({action:z.literal('no_show'),bookingId:uuid,reason}),
  z.object({action:z.literal('reschedule'),bookingId:uuid,data:change}),
  z.object({action:z.literal('reject_change'),bookingId:uuid,rescheduleId:uuid,reason}),
- z.object({action:z.literal('approve_change'),bookingId:uuid,rescheduleId:uuid,amount:money,method:z.enum(['cash','bank','qris']),reference:name})
+ z.object({action:z.literal('approve_change'),bookingId:uuid,rescheduleId:uuid,amount:money,method:z.enum(['cash','bank','qris']),reference:name.optional()})
 ]);
 export async function lifecycleCommand(a,input){
  const x=parse(operator,input);
@@ -121,18 +123,20 @@ export async function lifecycleCommand(a,input){
  }
  if(x.action==='approve_cancel'||x.action==='reject_cancel'){
  if(!cancellable.includes(b.status))throw new HttpError(409,'Reservasi tidak dapat diproses');
- const request=(await c.query("SELECT id,reason FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND id=$3 AND state='pending' FOR UPDATE",[t.id,b.id,x.cancellationId])).rows[0];
+ const request=(await c.query("SELECT id,reason,created_at FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND id=$3 AND state='pending' FOR UPDATE",[t.id,b.id,x.cancellationId])).rows[0];
  if(!request)throw new HttpError(409,'Pengajuan pembatalan sudah diproses atau tidak ditemukan');
- if(x.action==='approve_cancel')return endBooking(c,t,b,a.id,'cancelled',request.reason,false);
+ if(x.action==='approve_cancel')return endBooking(c,t,b,a.id,'cancelled',request.reason,false,+request.created_at);
  await c.query("UPDATE cancellation_requests SET state='rejected',resolved_at=now(),operator_id=$4 WHERE tenant_id=$1 AND booking_id=$2 AND id=$3",[t.id,b.id,request.id,a.id]);
  await audit(c,t.id,a.id,x.action,b.id,{reason:x.reason,cancellationId:request.id});return {ok:true};
  }
  if(x.action==='cancel'||x.action==='reject'){
  if(!cancellable.includes(b.status)||x.action==='reject'&&b.status!=='approval_pending')throw new HttpError(409,'Reservasi tidak dapat dibatalkan');
+ if(x.action==='cancel'&&!x.business&&!cancellationAllowed(b.snapshot.policy))throw new HttpError(409,'Pembatalan oleh pengunjung tidak diizinkan');
  if(x.action==='cancel'&&(await c.query("SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rowCount)throw new HttpError(409,'Selesaikan pengajuan pembatalan yang sedang menunggu persetujuan');
  return endBooking(c,t,b,a.id,x.action==='reject'?'rejected':'cancelled',x.reason,x.action==='reject'||x.business);
  }
  if(x.action==='no_show'){
+ if((await c.query("SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rowCount)throw new HttpError(409,'Selesaikan pengajuan pembatalan terlebih dahulu');
  if(b.status==='no_show')return {id:b.id,status:b.status};
  if(b.status!=='confirmed'||Date.now()<Math.min(+b.ends_at,+b.starts_at+b.snapshot.lateMinutes*60000))throw new HttpError(409,'Belum dapat menandai tidak hadir');
  return endBooking(c,t,b,a.id,'no_show',x.reason);
@@ -144,10 +148,11 @@ export async function lifecycleCommand(a,input){
  if(x.action==='approve_change'&&row.state==='approved')return {id:row.id,status:'approved'};
  if(row.state!=='pending'||+row.hold_until<=Date.now()||b.status!=='confirmed')throw new HttpError(409,'Pengajuan tidak aktif');
  if(x.action==='reject_change'){await clearChange(c,t,b.id);await audit(c,t.id,a.id,x.action,b.id,{reason:x.reason});return {ok:true};}
+ if((await c.query("SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rowCount)throw new HttpError(409,'Selesaikan pengajuan pembatalan terlebih dahulu');
  if(x.amount!==row.snapshot.extra)throw new HttpError(409,'Verifikasi selisih pembayaran sesuai nominal');
  const bal=await balances(c,t.id,b.id);
  if(bal.net+x.amount>Number(row.total)&&Number(row.total)>=Number(b.total))throw new HttpError(409,'Kelebihan pembayaran');
- let receipt=null;if(x.amount>0){receipt=(await c.query("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,reference,operator_id) VALUES($1,$2,'receipt',$3,$4,$5,$6) RETURNING id",[t.id,b.id,x.amount,x.method,x.reference,a.id])).rows[0].id;}
+ let receipt=null;if(x.amount>0){receipt=(await c.query("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,reference,operator_id) VALUES($1,$2,'receipt',$3,$4,$5,$6) RETURNING id",[t.id,b.id,x.amount,x.method,'BOOKING-CHANGE-'+row.id,a.id])).rows[0].id;}
  return swap(c,t,b,row,a.id,receipt);
  });
 }

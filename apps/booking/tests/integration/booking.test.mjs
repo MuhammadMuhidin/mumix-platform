@@ -16,7 +16,7 @@ async function fixture(kind='exclusive'){
  let sessionId=null;if(kind==='shared'){sessionId=(await q('INSERT INTO service_sessions(tenant_id,service_id,resource_id,starts_at,ends_at,capacity) VALUES($1,$2,$3,$4,$5,3) RETURNING id',[t,s,resource,start,end])).rows[0].id;await q('INSERT INTO session_resources(tenant_id,session_id,resource_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5)',[t,sessionId,resource,start,end]);}
  return {t,slug,s,range:{serviceId:s,start:start.toISOString(),end:end.toISOString(),participants:kind==='shared'?2:1,selected:{},sessionId}};
 }
-async function request(f,range=f.range){const v=await availability(f.slug,range);return {...range,quoteHash:v.quoteHash,customerName:'Fixture',phone:'081234567890',answers:{},methodId:null,key:randomBytes(32).toString('hex')};}
+async function request(f,range=f.range){const v=await availability(f.slug,range);return {...range,quoteHash:v.quoteHash,consent:true,customerName:'Fixture',phone:'081234567890',answers:{},methodId:null,key:randomBytes(32).toString('hex')};}
 test('concurrent exclusive booking is serialized and replay is idempotent',async()=>{
  const f=await fixture(),x=await request(f),y=await request(f);
  const all=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(all.filter(v=>v.status==='fulfilled').length,1);
@@ -282,4 +282,49 @@ test('pending cancellation cannot be replaced, bypassed, or resolved by a stale 
  assert.equal(result.status,'cancelled');
  const current=await status(b.token);
  assert.equal(current.status,'cancelled');assert.equal(current.cancellations.find(c=>c.id===first).state,'rejected');assert.equal(current.cancellations.find(c=>c.id===second).state,'approved');
+});
+
+test('public consent and cancellation policy are enforced using the booking snapshot',async()=>{const f=await fixture();await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','false') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const x=await request(f);await assert.rejects(()=>createBooking(f.slug,{...x,consent:false}),e=>e.status===400);const b=await createBooking(f.slug,x);await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','true') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const {publicCancel}=await import('../../src/server/lifecycle.mjs');await assert.rejects(()=>publicCancel(b.token,{reason:'Uji'}),e=>e.status===409);assert.equal((await status(b.token)).cancellationEnabled,false);});
+
+test('automatic payment references, exceptional receipts and refund settlement are replay safe',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));
+ const {paymentCommand}=await import('../../src/server/payments.mjs');
+ const {lifecycleCommand}=await import('../../src/server/lifecycle.mjs');
+ const {receipt}=await import('../../src/server/report.mjs');
+ const {saveRefundDestination}=await import('../../src/server/refund-destination.mjs');
+ const settle={action:'onsite',bookingId:b.id,amount:10000,method:'cash'};
+ const payments=await Promise.all([paymentCommand(owner.actor,settle),paymentCommand(owner.actor,settle)]);
+ assert.equal(payments[0].ledgerId,payments[1].ledgerId);
+ assert.equal((await status(b.token)).received,10000);
+ await lifecycleCommand(owner.actor,{action:'cancel',bookingId:b.id,business:true,reason:'Usaha tutup'});
+ const cancelled=await status(b.token),ob=cancelled.refunds.find(o=>o.state==='due');
+ assert.equal(Number(ob.amount),10000);
+ await saveRefundDestination(b.token,{bank:'Bank Uji',accountNumber:'1234567890',accountName:'Fixture'});
+ assert.equal((await status(b.token)).refundDestination.bank,'Bank Uji');
+ const evidence=async()=> (await q('INSERT INTO operator_evidence(tenant_id,booking_id,object_key,actor_id) VALUES($1,$2,$3,$4) RETURNING id',[f.t,b.id,f.t+'/'+randomUUID()+'.webp',owner.actor.id])).rows[0].id;
+ const refund={action:'refund',bookingId:b.id,obligationId:ob.id,evidenceId:await evidence(),method:'bank'};
+ const refunds=await Promise.all([paymentCommand(owner.actor,refund),paymentCommand(owner.actor,refund)]);
+ assert.equal(refunds[0].ledgerId,refunds[1].ledgerId);
+ assert.equal((await status(b.token)).refundDestination,null);
+ assert.equal((await receipt(b.token,refunds[0].ledgerId)).documentKind,'refund');
+ await assert.rejects(()=>saveRefundDestination(b.token,{bank:'Bank Uji',accountNumber:'1234567890',accountName:'Fixture'}),e=>e.status===409);
+ const late={action:'late_receipt',bookingId:b.id,evidenceId:await evidence(),amount:2500,method:'bank',issue:'duplicate'};
+ const extra=await paymentCommand(owner.actor,late);
+ assert.equal((await paymentCommand(owner.actor,late)).ledgerId,extra.ledgerId);
+ const after=await status(b.token);
+ assert.equal(after.status,'cancelled');assert.equal(after.refunded,10000);assert.equal(after.received,12500);
+ assert.equal(after.refunds.filter(o=>o.state==='due').length,1);
+ assert.equal(after.payments.find(l=>l.id===extra.ledgerId).documentKind,'additional');
+ assert.equal((await receipt(b.token,extra.ledgerId)).title,'Bukti penerimaan dana tambahan');
+});
+
+test('public proof rejects a changed amount before accepting image data',async()=>{
+ const f=await fixture();
+ const b=await createBooking(f.slug,await request(f));
+ await q("UPDATE bookings SET status='held',upfront=5000,hold_until=now()+interval '20 minutes' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
+ const {uploadProof}=await import('../../src/server/payments.mjs');
+ for(const amount of [1,4999,5001]){
+  const req=new Request('http://localhost/proof',{method:'POST',headers:{'x-payment-amount':String(amount),'x-request-key':randomBytes(32).toString('hex')},body:'not an image'});
+  await assert.rejects(()=>uploadProof(b.token,req),e=>e.status===409&&/Nominal pembayaran berubah/.test(e.message));
+ }
 });

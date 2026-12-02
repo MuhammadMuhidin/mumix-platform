@@ -4,6 +4,8 @@ import {privateBooking} from './public.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {expireHolds} from './engine.mjs';
 import {uuid,name,money} from '../domain/config.mjs';
+import {initialPaymentDue} from '../domain/private-status.mjs';
+import {paymentIssueLabels} from '../domain/reservation-policy.mjs';
 import {digest} from './auth.mjs';
 import {prepareImage,putImage,imageResponse} from './media.mjs';
 const positive=money.min(1),key=z.string().regex(/^[A-Za-z0-9_-]{32,100}$/);
@@ -22,7 +24,7 @@ async function checkProof(c,t,b,amount,uploadKey,sha=null){
  if(existing){if(Number(existing.amount)!==amount||sha&&existing.content_sha!==sha)throw new HttpError(409,'Permintaan berbeda');return existing;}
  if(!proofAllowed(b))throw new HttpError(409,'Pengiriman bukti tidak tersedia');
  const bal=await balances(c,t.id,b.id);
- if(amount>Number(b.upfront)-bal.net||amount<=0)throw new HttpError(400,'Nominal melebihi pembayaran awal');
+ if(amount!==initialPaymentDue(b.upfront,bal.net)||amount<=0)throw new HttpError(409,'Nominal pembayaran berubah. Periksa kembali tagihan dan transfer sesuai nominal yang tertera.');
  const counts=(await c.query("SELECT count(*)::int AS n,count(*) FILTER(WHERE status IN ('pending','pending_scan'))::int AS pending FROM payment_proofs WHERE tenant_id=$1 AND booking_id=$2",[t.id,b.id])).rows[0];
  if(counts.pending||counts.n>=1+b.snapshot.maxRetries)throw new HttpError(409,'Batas pengiriman bukti tercapai');return null;
 }
@@ -39,21 +41,27 @@ export async function uploadProof(raw,req){
 }
 export async function uploadEvidence(a,id,req){
  parse(uuid,id);await tenantWrite(a,'settle',['owner','staff'],async(c,t)=>{await loadBooking(c,t,id);});
- const img=await prepareImage(req),object=await putImage(a.tenant_id,img);
- return tenantWrite(a,'settle',['owner','staff'],async(c,t)=>{await loadBooking(c,t,id);const row=(await c.query('INSERT INTO operator_evidence(tenant_id,booking_id,object_key,actor_id) VALUES($1,$2,$3,$4) RETURNING id',[t.id,id,object,a.id])).rows[0];return row;});
+ const img=await prepareImage(req),uploadKey=digest(id+':'+img.sha),action='operator_evidence';
+ const prior=await tenantWrite(a,'settle',['owner','staff'],async(c,t)=>{await loadBooking(c,t,id);return (await c.query('SELECT result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3',[t.id,action,uploadKey])).rows[0]?.result;});
+ if(prior)return prior;
+ const object=await putImage(a.tenant_id,img);
+ return tenantWrite(a,'settle',['owner','staff'],async(c,t)=>{await loadBooking(c,t,id);const prior=(await c.query('SELECT result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3',[t.id,action,uploadKey])).rows[0];if(prior)return prior.result;const row=(await c.query('INSERT INTO operator_evidence(tenant_id,booking_id,object_key,actor_id) VALUES($1,$2,$3,$4) RETURNING id',[t.id,id,object,a.id])).rows[0];await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,action,uploadKey,img.sha,JSON.stringify(row)]);return row;});
 }
 export async function getEvidence(a,id,kind){
  parse(uuid,id);const table=kind==='proof'?'payment_proofs':kind==='operator'?'operator_evidence':null;if(!table)throw new HttpError(400,'Jenis tidak valid');
  const row=(await db().query('SELECT object_key FROM '+table+' WHERE tenant_id=$1 AND id=$2',[a.tenant_id,id])).rows[0];if(!row)throw new HttpError(404,'File tidak ditemukan');return imageResponse(row.object_key);
 }
 const command=z.discriminatedUnion('action',[
- z.object({action:z.literal('verify'),bookingId:uuid,proofId:uuid,amount:money,reason:z.string().trim().max(500),reference:name}),
- z.object({action:z.literal('onsite'),bookingId:uuid,amount:positive,method:z.enum(['cash','bank','qris']),reference:name}),
- z.object({action:z.literal('late_receipt'),bookingId:uuid,amount:positive,evidenceId:uuid,method:z.enum(['cash','bank','qris']),reference:name}),
- z.object({action:z.literal('refund'),bookingId:uuid,obligationId:uuid,evidenceId:uuid,method:z.enum(['cash','bank','qris']),reference:name})
+ z.object({action:z.literal('verify'),bookingId:uuid,proofId:uuid,amount:money,reason:z.string().trim().max(500),reference:name.optional()}),
+ z.object({action:z.literal('onsite'),bookingId:uuid,amount:positive,method:z.enum(['cash','bank','qris']),operationKey:key.optional(),reference:name.optional()}),
+ z.object({action:z.literal('late_receipt'),bookingId:uuid,amount:positive,evidenceId:uuid,method:z.enum(['cash','bank','qris']),issue:z.enum(['late','duplicate','wrong']).optional(),reference:name.optional()}),
+ z.object({action:z.literal('refund'),bookingId:uuid,obligationId:uuid,evidenceId:uuid,method:z.enum(['cash','bank','qris']),reference:name.optional()})
 ]);
 export async function paymentCommand(a,input){
- const x=parse(command,input);
+ const parsed=parse(command,input),{reference:ignored,...payload}=parsed;
+ // Stable identities are assigned by the server; retries use the same ledger reference.
+ const identity=payload.proofId??payload.obligationId??payload.evidenceId??(payload.operationKey?payload.bookingId+'-'+payload.operationKey:payload.bookingId);
+ const x={...payload,reference:'BOOKING-'+payload.action.toUpperCase()+'-'+identity};
  return tenantWrite(a,'settle',['owner','staff'],async(c,t)=>{
  const b=await loadBooking(c,t,x.bookingId),action='payment:'+x.action,fp=digest(JSON.stringify(x)),prior=(await c.query('SELECT request_hash,result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3',[t.id,action,x.reference])).rows[0];
  if(prior){if(prior.request_hash!==fp)throw new HttpError(409,'Referensi telah dipakai');return prior.result;}
@@ -83,14 +91,15 @@ export async function paymentCommand(a,input){
  if(!['expired','cancelled','rejected','no_show','completed'].includes(b.status))throw new HttpError(409,'Gunakan alur pembayaran aktif');
  if(!(await c.query('SELECT 1 FROM operator_evidence WHERE tenant_id=$1 AND booking_id=$2 AND id=$3',[t.id,b.id,x.evidenceId])).rowCount)throw new HttpError(400,'Bukti dana wajib diunggah');
  ledgerId=(await c.query("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,evidence_id,reference,operator_id) VALUES($1,$2,'receipt',$3,$4,$5,$6,$7) RETURNING id",[t.id,b.id,x.amount,x.method,x.evidenceId,x.reference,a.id])).rows[0].id;
- await c.query("INSERT INTO refund_obligations(tenant_id,booking_id,amount,state,reason) VALUES($1,$2,$3,'due','Dana diterima setelah reservasi terminal')",[t.id,b.id,x.amount]);
+ await c.query("INSERT INTO refund_obligations(tenant_id,booking_id,amount,state,reason) VALUES($1,$2,$3,'due',$4)",[t.id,b.id,x.amount,paymentIssueLabels[x.issue]??'Dana diterima setelah reservasi berstatus akhir']);
  }else{
  const ob=(await c.query("SELECT * FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2 AND id=$3 AND state='due' FOR UPDATE",[t.id,b.id,x.obligationId])).rows[0];
  if(!ob||Number(ob.amount)>bal.net)throw new HttpError(409,'Refund tidak tersedia');
  if(!(await c.query('SELECT 1 FROM operator_evidence WHERE tenant_id=$1 AND booking_id=$2 AND id=$3',[t.id,b.id,x.evidenceId])).rowCount)throw new HttpError(400,'Bukti refund wajib diunggah');
  ledgerId=(await c.query("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,evidence_id,reference,operator_id) VALUES($1,$2,'refund',$3,$4,$5,$6,$7) RETURNING id",[t.id,b.id,ob.amount,x.method,x.evidenceId,x.reference,a.id])).rows[0].id;
  await c.query("UPDATE refund_obligations SET state='paid',ledger_id=$3 WHERE tenant_id=$1 AND id=$2",[t.id,ob.id,ledgerId]);
+  await c.query("UPDATE bookings SET snapshot=snapshot-'refundDestination' WHERE tenant_id=$1 AND id=$2 AND NOT EXISTS(SELECT 1 FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2 AND state='due')",[t.id,b.id]);
  }
- const result={ok:true,ledgerId};await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,action,x.reference,fp,JSON.stringify(result)]);await audit(c,t.id,a.id,action,b.id);return result;
+ const result={ok:true,ledgerId};await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,action,x.reference,fp,JSON.stringify(result)]);await audit(c,t.id,a.id,action,b.id,x.action==='late_receipt'?{issue:x.issue??'late',ledgerId}:{});return result;
  });
 }

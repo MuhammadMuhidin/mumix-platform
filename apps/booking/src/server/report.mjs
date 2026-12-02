@@ -1,3 +1,4 @@
+import {reservationTerms,ledgerDocumentKind,ledgerDocumentTitle} from '../domain/reservation-policy.mjs';
 import {z} from 'zod';
 import {tx,HttpError,tenantLock} from './db.mjs';
 import {assertAccess} from './tenant.mjs';
@@ -58,9 +59,10 @@ export async function receipt(raw,id){
  const date=v=>new Date(v).toLocaleString('id-ID',{timeZone:b.snapshot.timezone,dateStyle:'medium',timeStyle:'short'});
  const duration=(+b.ends_at-+b.starts_at)/60000;
  const summary=[['Nomor reservasi',b.id],['Pengunjung',b.customer_name],['Layanan',b.snapshot.serviceName],['Sumber daya',b.snapshot.allocations.map(al=>al.name).join(', ')],['Jadwal',date(b.starts_at)+' – '+date(b.ends_at)],['Durasi', [Math.floor(duration/60)?Math.floor(duration/60)+' jam':'',duration%60?duration%60+' menit':''].filter(Boolean).join(' ')],['Peserta',b.participants],['Total reservasi (Rp)',b.total]];
- if(id==='booking'){if(!b.confirmed_at)throw new HttpError(409,'Bukti reservasi belum tersedia');return {title:'Bukti reservasi',tenant:t.name,timezone:b.snapshot.timezone,from:date(b.starts_at),to:date(b.ends_at),asOf:new Date().toISOString(),documentKind:'booking',summary:[...summary,['Dikonfirmasi pada',date(b.confirmed_at)],['Status',labels[b.status]??b.status]],columns:[],rows:[]};}
+ if(id==='booking'){if(!b.confirmed_at)throw new HttpError(409,'Bukti reservasi belum tersedia');return {title:'Bukti reservasi',tenant:t.name,timezone:b.snapshot.timezone,from:date(b.starts_at),to:date(b.ends_at),asOf:new Date().toISOString(),documentKind:'booking',summary:[...summary,['Dikonfirmasi pada',date(b.confirmed_at)],['Status',labels[b.status]??b.status],...reservationTerms(b.snapshot.policy,b.total).map(([label,value])=>[label,value])],columns:[],rows:[]};}
  if(!uuid.safeParse(id).success)throw new HttpError(404,'Kuitansi tidak ditemukan');
- const l=(await c.query('SELECT id,kind,amount,method,created_at,reference FROM ledger WHERE tenant_id=$1 AND booking_id=$2 AND id=$3',[t.id,b.id,id])).rows[0];if(!l)throw new HttpError(404,'Kuitansi tidak ditemukan');
- return {title:l.kind==='refund'?'Kuitansi pengembalian dana':'Kuitansi pembayaran',tenant:t.name,timezone:b.snapshot.timezone,from:date(l.created_at),to:date(l.created_at),asOf:new Date().toISOString(),documentKind:l.kind==='refund'?'refund':'receipt',summary:[...summary,['Nomor kuitansi',l.id],['Waktu transaksi',date(l.created_at)],['Nominal (Rp)',l.amount],['Metode',l.method],['Referensi',l.reference]],columns:[],rows:[]};
+ const l=(await c.query('SELECT id,kind,amount,method,created_at,reference,evidence_id FROM ledger WHERE tenant_id=$1 AND booking_id=$2 AND id=$3',[t.id,b.id,id])).rows[0];if(!l)throw new HttpError(404,'Kuitansi tidak ditemukan');
+ const kind=ledgerDocumentKind(l);
+ return {title:ledgerDocumentTitle[kind],tenant:t.name,timezone:b.snapshot.timezone,from:date(l.created_at),to:date(l.created_at),asOf:new Date().toISOString(),documentKind:kind,summary:[...summary,['Nomor kuitansi',l.id],['Waktu transaksi',date(l.created_at)],['Nominal (Rp)',l.amount],['Metode',l.method]],columns:[],rows:[]};
  });
 }

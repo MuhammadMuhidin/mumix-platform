@@ -16,10 +16,13 @@ test('remaining payment never becomes negative',()=>{assert.equal(remainingPayme
 
 import {cancellationActions} from '../src/domain/private-status.mjs';
 test('pending cancellation hides repeat cancellation and rescheduling actions',()=>{
- const base={status:'confirmed',reschedule:{enabled:true},cancellations:[{id:'old',state:'rejected'}]};
+ const base={status:'confirmed',reschedule:{enabled:true,maxChanges:1},cancellations:[{id:'old',state:'rejected'}]};
  assert.deepEqual(cancellationActions(base),{pending:null,canCancel:true,canChange:true});
  const request={id:'new',state:'pending',reason:'Coba lagi'};
  assert.deepEqual(cancellationActions({...base,cancellations:[...base.cancellations,request]}),{pending:request,canCancel:false,canChange:false});
  for(const status of ['held','proof_pending','approval_pending','correction'])assert.equal(cancellationActions({status,cancellations:[request]}).canCancel,false);
  assert.equal(cancellationActions({...base,status:'cancelled'}).canCancel,false);
 });
+
+import {initialPaymentDue} from '../src/domain/private-status.mjs';
+test('payment amount is fixed to the remaining initial payment',()=>{assert.equal(initialPaymentDue(12500,0),12500);assert.equal(initialPaymentDue(12500,2500),10000);assert.equal(initialPaymentDue(12500,12500),0);assert.equal(initialPaymentDue(12500,13000),0);});
