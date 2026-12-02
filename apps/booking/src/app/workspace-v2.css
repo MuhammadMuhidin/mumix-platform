@@ -258,3 +258,32 @@
 @media(max-width:300px){
  [data-dashboard-product="booking"] .booking-profile-lead .booking-profile-times{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Scoped Booking rule editor and immutable reservation terms. */
+[data-dashboard-product="booking"] .booking-rule-intro{margin:0;color:var(--dashboard-muted);line-height:1.5}
+[data-dashboard-product="booking"] .booking-rule-groups{display:grid;gap:16px;min-width:0}
+[data-dashboard-product="booking"] .booking-rule-group,[data-dashboard-product="booking"] .booking-rule-simulation{display:grid;gap:16px;min-width:0;border:1px solid var(--dashboard-line);border-radius:12px;padding:16px;background:#fff}
+[data-dashboard-product="booking"] .booking-rule-heading{display:flex;align-items:flex-start;gap:10px;min-width:0}
+[data-dashboard-product="booking"] .booking-rule-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;background:#f2edf9;color:#7856b8;border-radius:9px}
+[data-dashboard-product="booking"] :is(.booking-rule-heading,.booking-rule-simulation,.booking-policy-detail-body) h3{margin:0;font-size:1rem;line-height:1.4}
+[data-dashboard-product="booking"] :is(.booking-rule-heading,.booking-rule-simulation) p{margin:4px 0 0;font-size:.85rem;color:var(--dashboard-muted);line-height:1.5}
+[data-dashboard-product="booking"] .booking-rule-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 20px}
+[data-dashboard-product="booking"] .booking-rule-field{display:grid;align-content:start;gap:6px;min-width:0}
+[data-dashboard-product="booking"] .booking-rule-field>label{display:block;line-height:1.45;margin:0;overflow-wrap:anywhere}
+[data-dashboard-product="booking"] .booking-rule-field .booking-profile-times{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:8px;align-items:center}
+[data-dashboard-product="booking"] .booking-rule-field .booking-profile-hint{margin:0;line-height:1.5}
+[data-dashboard-product="booking"] .booking-rule-timeline{list-style:none;display:grid;gap:0;margin:0;padding:0 0 0 10px}
+[data-dashboard-product="booking"] .booking-rule-timeline li{display:grid;gap:3px;position:relative;padding:0 0 14px 16px;border-left:1px solid #dcd4e9;min-width:0}
+[data-dashboard-product="booking"] .booking-rule-timeline li::before{content:'';position:absolute;left:-5px;top:4px;width:9px;height:9px;border-radius:50%;background:#7856b8}
+[data-dashboard-product="booking"] .booking-rule-timeline li:last-child{padding-bottom:0;border-left-color:transparent}
+[data-dashboard-product="booking"] .booking-rule-timeline span{font-size:.85rem;color:var(--dashboard-muted)}
+[data-dashboard-product="booking"] :is(.booking-rule-sim-facts,.booking-policy-detail-body dl){display:grid;gap:10px;margin:0;min-width:0}
+[data-dashboard-product="booking"] :is(.booking-rule-sim-facts,.booking-policy-detail-body dl)>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+[data-dashboard-product="booking"] :is(.booking-rule-sim-facts,.booking-policy-detail-body dl) dt{font-size:.85rem;color:var(--dashboard-muted);overflow-wrap:anywhere}
+[data-dashboard-product="booking"] :is(.booking-rule-sim-facts,.booking-policy-detail-body dl) dd{margin:0;text-align:right;font-size:.9rem;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+[data-dashboard-product="booking"] .booking-policy-detail-body{display:grid;gap:16px;min-width:0;padding-top:14px}
+[data-dashboard-product="booking"] .booking-policy-detail-body>section{display:grid;gap:10px;border-top:1px solid var(--dashboard-line);padding-top:12px;min-width:0}
+[data-dashboard-product="booking"] .booking-policy-origin{display:flex;gap:8px;align-items:flex-start;color:var(--dashboard-muted);font-size:.85rem;line-height:1.5;margin:0}
+[data-dashboard-product="booking"] .booking-policy-detail-body [data-restricted="true"] dd{color:#87303a}
+@media(max-width:700px){[data-dashboard-product="booking"] .booking-rule-fields{grid-template-columns:minmax(0,1fr)}[data-dashboard-product="booking"] .booking-rule-group,[data-dashboard-product="booking"] .booking-rule-simulation{padding:12px}}
+@media(max-width:360px){[data-dashboard-product="booking"] .booking-policy-detail-body dl>div{grid-template-columns:minmax(0,1fr);gap:3px}[data-dashboard-product="booking"] .booking-policy-detail-body dl dd{text-align:left}}
