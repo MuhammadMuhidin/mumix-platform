@@ -6,6 +6,7 @@ import {visiblePolling,activeRead,readSignal,friendlyError} from '../../../domai
 import Changes from './changes';
 import QR from '../../components/qr';
 import Asset from '../../components/asset';
+import {operationState} from '../../../domain/lifecycle-clock.mjs';
 import {statusInfo,proofLabels,remainingPayment,statusSchedule} from '../../../domain/private-status.mjs';
 const money=n=>Number(n).toLocaleString('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
 function Info({label,children}){return <div><dt>{label}</dt><dd>{children}</dd></div>;}
@@ -41,7 +42,7 @@ export default function Status({token}){
  return <div className="booking-private-status">
  <section className="booking-private-heading"><div><small>Status reservasi privat</small><h1>{d.tenantName}</h1></div><div className="booking-private-sync" data-stale={Boolean(error)}><span><i aria-hidden="true"/>{error?'Pembaruan terganggu':'Diperbarui otomatis'}</span>{lastChecked!==null&&<small>Terakhir diperiksa {new Date(lastChecked).toLocaleTimeString('id-ID',{timeZone:d.timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).replaceAll('.',':')} ({({'Asia/Jakarta':'WIB','Asia/Pontianak':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'})[d.timezone]??d.timezone})</small>}</div></section>
  {error&&<p className="booking-private-error" role="alert">{error} Data yang ditampilkan mungkin belum terbaru. Sistem akan mencoba kembali secara otomatis.</p>}
- <section className="booking-private-banner" data-tone={tone}><span className="booking-private-symbol"><Icon kind={tone}/></span><div><h2>{label}</h2><p>{description}</p>{activeDeadline&&<p className="booking-private-deadline">Batas waktu: <strong>{fmt(d.holdUntil)}</strong></p>}</div></section>
+ <section className="booking-private-banner" data-tone={tone}><span className="booking-private-symbol"><Icon kind={tone}/></span><div><h2>{operationState({...d,net:d.received-d.refunded}).label??label}</h2><p>{d.status==='confirmed'&&Date.parse(d.end)<=Date.now()?'Jadwal telah berakhir. Pengelola sedang menyelesaikan status reservasi.':description}</p>{d.status==='confirmed'&&<p>Toleransi keterlambatan: {Math.min(d.lateMinutes??15,Math.max(0,(Date.parse(d.end)-Date.parse(d.start))/60000))} menit. Keterlambatan tidak memperpanjang jadwal.</p>}{activeDeadline&&<p className="booking-private-deadline">Batas waktu: <strong>{fmt(d.holdUntil)}</strong></p>}</div></section>
  <div className="booking-private-grid">
  <div className="booking-private-column">
  <section className="booking-private-card"><h2>Detail reservasi</h2><div className="booking-private-service"><small>Layanan</small><h3>{d.service}</h3></div><div className="booking-private-schedule"><strong>{schedule.date}</strong><span>{schedule.time}</span></div><dl className="booking-private-details"><Info label="Pengunjung">{d.customerName}</Info><Info label="Jumlah peserta">{d.participants} peserta</Info>{d.allocations.length>0&&<Info label="Fasilitas">{d.allocations.map(x=>x.name).join(', ')}</Info>}<Info label="Nomor reservasi"><span className="booking-private-id">{d.id}</span><button type="button" className="booking-private-text-button" onClick={()=>copy(d.id,'Nomor reservasi')}>Salin nomor</button></Info></dl></section>

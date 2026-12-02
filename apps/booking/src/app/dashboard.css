@@ -87,3 +87,5 @@ body[data-mumix-product]:has(.mumix-shared-dashboard){padding-bottom:0}
 @media(max-width:44rem){
  .mumix-shared-dashboard .mumix-dashboard-menu-trigger:hover:not(:disabled){background:color-mix(in srgb,var(--dashboard-accent) 10%,white);color:var(--dashboard-ink);box-shadow:none}
 }
+
+.booking-pending-actions .booking-work-filter{margin-top:.5rem}.booking-pending-actions .booking-task-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;width:100%;margin-top:.5rem;text-align:left;min-height:44px}.booking-task-row span{min-width:0;overflow-wrap:anywhere}.booking-task-row small{flex-shrink:0;font-size:.75rem}

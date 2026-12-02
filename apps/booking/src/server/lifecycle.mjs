@@ -23,10 +23,11 @@ async function clearChange(c,t,id,state='rejected'){
  const q=await c.query("UPDATE reschedules SET state=$3,resolved_at=now() WHERE tenant_id=$1 AND booking_id=$2 AND state='pending' RETURNING id",[t.id,id,state]);
  for(const x of q.rows)await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND reschedule_id=$2',[t.id,x.id]);
 }
-async function endBooking(c,t,b,actor,status,why,business=false){
+export async function endBooking(c,t,b,actor,status,why,business=false){
  if(await pendingProof(c,t.id,b.id))throw new HttpError(409,'Verifikasi bukti pembayaran terlebih dahulu');
  const bal=await balances(c,t.id,b.id);
- const amount=business?bal.net-bal.refundDue:refundAmount(b.snapshot.policy.refundRules,+b.starts_at,Date.now(),bal.net,bal.refundDue);
+ const rules=status==='no_show'&&Number.isInteger(b.snapshot.policy.noShowRefundPercent)?[{minMinutes:0,percent:b.snapshot.policy.noShowRefundPercent}]:b.snapshot.policy.refundRules;
+ const amount=business?bal.net-bal.refundDue:refundAmount(rules,+b.starts_at,Date.now(),bal.net,bal.refundDue);
  await clearChange(c,t,b.id);
  await c.query('UPDATE bookings SET status=$3,hold_until=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2',[t.id,b.id,status]);
  await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND booking_id=$2',[t.id,b.id]);
@@ -100,6 +101,7 @@ export async function changeOptions(raw){return tx(async c=>{const {t,b}=await p
 const operator=z.discriminatedUnion('action',[
  z.object({action:z.literal('cancel'),bookingId:uuid,reason,business:z.boolean()}),
  z.object({action:z.literal('reject'),bookingId:uuid,reason}),
+ z.object({action:z.literal('reconcile_unfulfilled'),bookingId:uuid,reason}),
  z.object({action:z.literal('reject_cancel'),bookingId:uuid,reason}),
  z.object({action:z.literal('no_show'),bookingId:uuid,reason}),
  z.object({action:z.literal('reschedule'),bookingId:uuid,data:change}),
@@ -110,6 +112,11 @@ export async function lifecycleCommand(a,input){
  const x=parse(operator,input);
  return tenantWrite(a,'settle',['owner','staff'],async(c,t)=>{
  await expireChanges(c,t.id);const b=await loadBooking(c,t,x.bookingId);
+ if(x.action==='reconcile_unfulfilled'){
+ if(b.status==='cancelled')return {id:b.id,status:b.status};
+ if(!['held','correction','proof_pending','approval_pending'].includes(b.status)||(+b.starts_at>Date.now()&&(!b.hold_until||+b.hold_until>Date.now())))throw new HttpError(409,'Rekonsiliasi hanya tersedia setelah tenggat atau jadwal terlewati');
+ return endBooking(c,t,b,a.id,'cancelled',x.reason,true);
+ }
  if(x.action==='cancel'||x.action==='reject'){
  if(!cancellable.includes(b.status)||x.action==='reject'&&b.status!=='approval_pending')throw new HttpError(409,'Reservasi tidak dapat dibatalkan');
  return endBooking(c,t,b,a.id,x.action==='reject'?'rejected':'cancelled',x.reason,x.action==='reject'||x.business);
@@ -120,7 +127,7 @@ export async function lifecycleCommand(a,input){
  }
  if(x.action==='no_show'){
  if(b.status==='no_show')return {id:b.id,status:b.status};
- if(b.status!=='confirmed'||Date.now()<+b.starts_at+b.snapshot.lateMinutes*60000)throw new HttpError(409,'Belum dapat menandai tidak hadir');
+ if(b.status!=='confirmed'||Date.now()<Math.min(+b.ends_at,+b.starts_at+b.snapshot.lateMinutes*60000))throw new HttpError(409,'Belum dapat menandai tidak hadir');
  return endBooking(c,t,b,a.id,'no_show',x.reason);
  }
  if(x.action==='reschedule')return requestChange(c,t,b,x.data,a.id);

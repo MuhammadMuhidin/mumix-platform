@@ -6,6 +6,7 @@ import {profile,service,resource,method,uuid,name,dateTime} from '../domain/conf
 import {calendarRange} from '../domain/workspace-dates.mjs';
 import {profileValidationMessage} from '../domain/profile-form.mjs';
 import {expireHolds} from './engine.mjs';
+import {reconcileTenant} from './reconcile.mjs';
 import {openRange} from '../domain/availability.mjs';
 import {formatScheduleConflict} from '../domain/operating-calendar.mjs';
 import {randomBytes} from 'node:crypto';
@@ -28,7 +29,7 @@ export async function catalogCommand(a,cmd,preview=false){
  const credential=!preview&&['staff_create','staff_reset'].includes(action)?randomBytes(32).toString('hex'):null;
  const pass=credential?await hashPassword(credential):null;
  return tenantWrite(a,'configure',['owner'],async(c,t)=>{
- await expireHolds(c,t.id);let entity=null;
+ await reconcileTenant(c,t);let entity=null;
   // Both preview and mutation use the tenant lock and identical guard rules.
   let guarded=null;
   if(action==='master_state')guarded={action,data:validate(z.object({kind:z.enum(['service','resource','method']),id:uuid,operation:z.enum(['activate','deactivate','delete'])}),cmd.data)};
@@ -47,7 +48,7 @@ export async function catalogCommand(a,cmd,preview=false){
   if(t.published_at&&t.slug!==v.slug)throw new HttpError(409,'Slug terkunci');
   const {slug,name,timezone,...config}=v;
   if(t.timezone!==timezone||JSON.stringify(t.config.schedule)!==JSON.stringify(config.schedule)){
-   if(t.published_at&&(await c.query(`SELECT 1 FROM bookings WHERE tenant_id=$1 AND status IN ${activeStatuses} LIMIT 1`,[t.id])).rowCount)throw new HttpError(409,'Selesaikan reservasi aktif sebelum mengubah jam operasional.');
+   // catalogImpact checks future allocation conflicts under the same lock.
    const future=(await c.query('SELECT DISTINCT ss.id,s.name,sr.starts_at,sr.ends_at FROM service_sessions ss JOIN session_resources sr ON sr.tenant_id=ss.tenant_id AND sr.session_id=ss.id JOIN services s ON s.tenant_id=ss.tenant_id AND s.id=ss.service_id WHERE ss.tenant_id=$1 AND ss.active AND ss.ends_at>now() ORDER BY sr.starts_at',[t.id])).rows;
    const invalid=future.find(x=>!openRange(+new Date(x.starts_at),+new Date(x.ends_at),timezone,config.schedule));
    if(invalid)throw new HttpError(409,'Jam operasional baru berbenturan dengan sesi '+invalid.name+' ('+formatScheduleConflict(invalid.starts_at,invalid.ends_at,timezone)+'). Nonaktifkan sesi tersebut terlebih dahulu melalui Blok jadwal & sesi.');

@@ -234,3 +234,33 @@ test('manual slot previews are scoped and report actual allocation conflicts',as
  const [after,other]=await manualSlots(owner.actor,[f.range,foreign.range]);assert.equal(after.available,false);assert.equal(other.available,false);
  await assert.rejects(()=>manualSlots(owner.actor,Array(13).fill(f.range)),e=>e.status===400);
 });
+
+test('reconciliation is tenant isolated, idempotent and retains history',async()=>{
+ const f=await fixture(),other=await fixture(),b=await createBooking(f.slug,await request(f)),foreign=await createBooking(other.slug,await request(other));
+ const {tx,tenantLock}=await import('../../src/server/db.mjs');
+ const {reconcileTenant}=await import('../../src/server/reconcile.mjs');
+ for(const [tenant,id] of [[f.t,b.id],[other.t,foreign.id]]){
+  await q("UPDATE bookings SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND id=$2",[tenant,id]);
+  await q("UPDATE allocations SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND booking_id=$2",[tenant,id]);
+ }
+ const run=()=>tx(async c=>reconcileTenant(c,await tenantLock(c,f.t)));
+ await Promise.all([run(),run()]);
+ assert.equal((await q('SELECT status FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,b.id])).rows[0].status,'no_show');
+ assert.equal((await q('SELECT status FROM bookings WHERE tenant_id=$1 AND id=$2',[other.t,foreign.id])).rows[0].status,'confirmed');
+ const allocations=(await q('SELECT active FROM allocations WHERE tenant_id=$1 AND booking_id=$2',[f.t,b.id])).rows;
+ assert.ok(allocations.length);assert.ok(allocations.every(a=>!a.active));
+ assert.equal((await q("SELECT count(*)::int n FROM audit_events WHERE tenant_id=$1 AND entity_id=$2 AND action='no_show'",[f.t,b.id])).rows[0].n,1);
+});
+test('automatic completion requires snapshot opt-in, check-in and actual settlement',async()=>{
+ const f=await fixture(),g=await fixture();
+ const {tx,tenantLock}=await import('../../src/server/db.mjs');
+ const {reconcileTenant}=await import('../../src/server/reconcile.mjs');
+ for(const [fixtureData,price] of [[f,0],[g,10000]]){
+  await q("UPDATE services SET price=$3,config=jsonb_set(config,'{autoComplete}','true'::jsonb) WHERE tenant_id=$1 AND id=$2",[fixtureData.t,fixtureData.s,price]);
+  const b=await createBooking(fixtureData.slug,await request(fixtureData));
+  await q("UPDATE bookings SET status='checked_in',checked_in_at=now()-interval '2 hours',starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND id=$2",[fixtureData.t,b.id]);
+  await q("UPDATE allocations SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND booking_id=$2",[fixtureData.t,b.id]);
+  await tx(async c=>reconcileTenant(c,await tenantLock(c,fixtureData.t)));
+  assert.equal((await q('SELECT status FROM bookings WHERE tenant_id=$1 AND id=$2',[fixtureData.t,b.id])).rows[0].status,price?'checked_in':'completed');
+ }
+});

@@ -22,7 +22,7 @@ Produk independen, SaaS satu cabang per langganan, booking.mumix.biz.id/<slug>. 
 17. Tautan privat acak berentropi tinggi untuk satu reservasi; tidak ada pencarian publik atau login pengunjung.
 18. Hanya halaman status dengan pembaruan otomatis; tidak ada notifikasi WA/manual wa.me/API. Operator dapat menyalin tautan atau menampilkan QR tautan saat reservasi manual.
 19. Reservasi publik dan manual menggunakan engine, harga, lock dan validasi yang sama; catat sumber/operator.
-20. Check-in, selesai, no-show manual; selesai hanya lunas/gratis; audit operator dan waktu.
+20. Check-in tetap manual; no-show otomatis setelah jadwal berakhir jika tidak ada konflik pembayaran/perubahan; selesai otomatis hanya jika kebijakan snapshot mengizinkan, sudah check-in dan lunas/gratis; audit operator atau sistem.
 21. Check-in manual dan QR opsional; token QR terpisah dari tautan privat, tanpa PII; idempoten.
 22. Staf seragam: operasi, verifikasi, pembatalan, reschedule, check-in, selesai, refund. Konfigurasi, staf, langganan hanya pemilik.
 23. Laporan operasional staf/pemilik; laporan keuangan hanya pemilik; enforcement server dan ekspor.
@@ -41,9 +41,9 @@ Produk independen, SaaS satu cabang per langganan, booking.mumix.biz.id/<slug>. 
 36. Tolak bukti dengan alasan, retry terbatas dengan tenggat terpusat, hold tetap; histori utuh; dana parsial/sengketa harus direkonsiliasi sebelum pelepasan.
 37. Pelunasan DP hanya di tempat oleh operator (tunai/transfer/QRIS); pengunjung tidak unggah pelunasan.
 38. Per layanan: lunas sebelum check-in atau sebelum selesai (revisi final); gratis pengecualian.
-39. Toleransi terlambat terpusat; tidak memperpanjang durasi; no-show manual setelah toleransi.
+39. Toleransi terlambat terpusat dibatasi akhir jadwal; tidak memperpanjang durasi; no-show manual setelah toleransi atau otomatis setelah akhir jadwal.
 40. Tidak ada extension saat berlangsung; reservasi baru mengikuti validasi biasa.
-41. No-show mengikuti snapshot refund pembatalan, hitung saat penetapan; tidak membuat tagihan baru, terminal; lepaskan sisa slot.
+41. No-show mengikuti refund khusus pada snapshot jika ditentukan, jika tidak mengikuti snapshot refund pembatalan, hitung saat penetapan; tidak membuat tagihan baru, terminal; lepaskan sisa slot.
 42. Tanpa voucher/diskon.
 43. PDF bukti reservasi setelah confirm, kuitansi DP/pelunasan/refund setelah verifikasi; akses privat; tanpa thermal.
 44. Dashboard, Excel XLSX, PDF; filter waktu/layanan/resource/status, operasional dan finansial sesuai role; dana nyata dan tanggal refund, bukan akuntansi.
