@@ -192,14 +192,15 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  const profileForm=owner.locator('.booking-profile-form');await expect(profileForm).toBeVisible();
  await profileForm.getByLabel('Alamat reservasi (slug)').fill('setup-'+suffix);
  await profileForm.getByRole('button',{name:'Aturan',exact:true}).click();
- const minUnit=profileForm.getByLabel('Satuan minimal waktu sebelum reservasi',{exact:true}),maxUnit=profileForm.getByLabel('Satuan maksimal waktu sebelum reservasi',{exact:true});
+ const minUnit=profileForm.getByLabel('Satuan pemesanan paling lambat',{exact:true}),maxUnit=profileForm.getByLabel('Satuan pemesanan paling jauh',{exact:true});
  await expect(minUnit).toHaveValue('minute');await expect(maxUnit).toHaveValue('day');
- await expect(maxUnit.locator('option')).toHaveCount(2);await expect(minUnit.locator('option')).toHaveCount(3);
+ await expect(maxUnit.locator('option')).toHaveCount(3);await expect(minUnit.locator('option')).toHaveCount(3);
  await expect(profileForm.locator('input[name="leadMax"]')).toHaveValue('30');
  await maxUnit.selectOption('hour');await expect(profileForm.locator('input[name="leadMax"]')).toHaveValue('720');
  await maxUnit.selectOption('day');await profileForm.locator('input[name="leadMax"]').fill('45');
  await minUnit.selectOption('hour');await profileForm.locator('input[name="leadMin"]').fill('2');
- await profileForm.getByRole('button',{name:'Simpan profil'}).click();
+ await expect(profileForm.getByRole('region',{name:'Simulasi reservasi'})).toContainText('12.00');
+ await profileForm.getByRole('button',{name:'Simpan perubahan'}).click();
  await expect(profileForm.getByRole('alert')).toContainText('Tambahkan minimal satu');
  await profileForm.getByRole('button',{name:'+ Tambah jadwal',exact:true}).click();
  const period=owner.getByRole('dialog',{name:'Tambah jadwal',exact:true});
@@ -270,7 +271,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   }
   await owner.getByRole('button',{name:'Aturan',exact:true}).click();
   const ruleGeometry=await owner.locator('.booking-profile-lead .booking-profile-times').evaluateAll(rows=>rows.map(row=>[...row.querySelectorAll('input,select')].map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})));
-  expect(ruleGeometry).toHaveLength(2);
+  expect(ruleGeometry).toHaveLength(8);
   for(const [a,b] of ruleGeometry){
    expect(Math.abs(a.y-b.y)).toBeLessThanOrEqual(1);
    expect(Math.abs(a.h-b.h)).toBeLessThanOrEqual(1);

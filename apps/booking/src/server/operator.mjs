@@ -1,3 +1,4 @@
+import {snapshotRules} from '../domain/profile-form.mjs';
 import {z} from 'zod';
 import {HttpError,audit} from './db.mjs';
 import {tenantWrite} from './tenant.mjs';
@@ -42,7 +43,7 @@ export async function operatorDetail(a,id){
  c.query('SELECT id,state,starts_at,ends_at,total,hold_until,snapshot FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 ORDER BY starts_at',[t.id,id]),
  c.query('SELECT id,state,reason,created_at FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at',[t.id,id])
  ]);
- return {id,serviceId:b.service_id,participants:b.participants,changes:changes.rows,cancellations:cancellations.rows,status:b.status,customer:b.customer_name,phone:b.phone,answers:b.answers,service:b.snapshot.serviceName,resources:b.snapshot.allocations.map(a=>a.name),timezone:b.snapshot.timezone,start:b.starts_at,end:b.ends_at,total:Number(b.total),upfront:Number(b.upfront),paymentMode:b.snapshot.paymentMode??null,policy:b.snapshot.policy,holdUntil:b.hold_until,updatedAt:b.updated_at,verificationMinutes:b.snapshot.verificationMinutes??60,approvalMinutes:b.snapshot.approvalMinutes??60,lateMinutes:b.snapshot.lateMinutes,earlyMinutes:b.snapshot.earlyMinutes??15,balance:bal,proofs:p.rows,ledger:l.rows,refunds:ob.rows,refundDestination:ob.rows.some(r=>r.state==='due')?b.snapshot.refundDestination??null:null,privateToken:bookingToken(b.id,'private')};
+ return {id,serviceId:b.service_id,participants:b.participants,changes:changes.rows,cancellations:cancellations.rows,status:b.status,customer:b.customer_name,phone:b.phone,answers:b.answers,service:b.snapshot.serviceName,resources:b.snapshot.allocations.map(a=>a.name),timezone:b.snapshot.timezone,start:b.starts_at,end:b.ends_at,total:Number(b.total),upfront:Number(b.upfront),paymentMode:b.snapshot.paymentMode??null,policy:b.snapshot.policy,reservationRules:snapshotRules(b.snapshot),termsAccepted:b.snapshot.termsAccepted??null,confirmation:b.snapshot.confirmation,holdUntil:b.hold_until,updatedAt:b.updated_at,verificationMinutes:b.snapshot.verificationMinutes??60,approvalMinutes:b.snapshot.approvalMinutes??60,lateMinutes:b.snapshot.lateMinutes,earlyMinutes:b.snapshot.earlyMinutes??15,balance:bal,proofs:p.rows,ledger:l.rows,refunds:ob.rows,refundDestination:ob.rows.some(r=>r.state==='due')?b.snapshot.refundDestination??null:null,privateToken:bookingToken(b.id,'private')};
  });
 }
 const command=z.discriminatedUnion('action',[

@@ -328,3 +328,13 @@ test('public proof rejects a changed amount before accepting image data',async()
   await assert.rejects(()=>uploadProof(b.token,req),e=>e.status===409&&/Nominal pembayaran berubah/.test(e.message));
  }
 });
+
+test('operator detail uses original profile rules even after the tenant configuration changes',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));
+ const {operatorDetail}=await import('../../src/server/operator.mjs');
+ await q("UPDATE tenants SET config=config||$2::jsonb WHERE id=$1",[f.t,JSON.stringify({leadMin:90,leadMax:1440,holdMinutes:60,maxRetries:5,lateMinutes:30})]);
+ const first=await operatorDetail(owner.actor,b.id);
+ assert.equal(first.reservationRules.leadMin,0);assert.equal(first.reservationRules.leadMax,43200);assert.equal(first.reservationRules.holdMinutes,30);assert.equal(first.reservationRules.maxRetries,2);assert.equal(first.reservationRules.lateMinutes,15);assert.equal(first.termsAccepted,true);
+ await q("UPDATE bookings SET snapshot=snapshot-'leadMin'-'leadMax' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
+ const historical=await operatorDetail(owner.actor,b.id);assert.equal(historical.reservationRules.leadMin,null);assert.equal(historical.reservationRules.leadMax,null);
+});

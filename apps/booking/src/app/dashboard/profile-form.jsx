@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import {profile} from '../../domain/config.mjs';
 import {Modal,Tabs,WorkIcon} from './work-ui';
-import {profileDefaults,profileNumbers,profileValidationMessage,scheduleToForm,scheduleFromForm,scheduleDays,scheduleRow,scheduleSummary,updateScheduleRow,leadTimeUnits,leadUnitLabels,leadTimeInput,leadTimeMinutes,leadTimeDescription} from '../../domain/profile-form.mjs';
+import {profileDefaults,profileNumbers,profileValidationMessage,scheduleToForm,scheduleFromForm,scheduleDays,scheduleRow,scheduleSummary,updateScheduleRow,leadTimeUnits,leadUnitLabels,leadTimeInput,leadTimeMinutes,leadTimeDescription,ruleGroups,ruleLabels,ruleHints,ruleRange,ruleValues,ruleSimulation} from '../../domain/profile-form.mjs';
 function ScheduleActionIcon({name}){
  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={name==='edit'?'M12 20h9M16 4l4 4M4 16l-1 5 5-1L21 7l-4-4L4 16z':'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6'}/></svg>;
 }
@@ -34,6 +34,8 @@ export default function ProfileForm({tenant,busy,onSave}){
  }
  const [error,setError]=useState('');
  const [leads,setLeads]=useState(()=>Object.fromEntries(Object.keys(leadTimeUnits).map(key=>[key,leadTimeInput(key,config[key])])));
+ const [retries,setRetries]=useState(String(config.maxRetries));
+ const simulation=ruleSimulation(ruleValues(leads,retries));
  function changeLead(key,value){setLeads(previous=>({...previous,[key]:{...previous[key],value}}));}
  function changeUnit(key,unit){setLeads(previous=>{
   const current=previous[key],minutes=leadTimeMinutes(key,current.value,current.unit);
@@ -49,7 +51,7 @@ export default function ProfileForm({tenant,busy,onSave}){
   for(const [key,label] of profileNumbers){
    if(leadTimeUnits[key]){
     data[key]=leadTimeMinutes(key,fields[key],leads[key].unit);
-    if(!Number.isFinite(data[key])){setTab('rules');setError(label.replace(' (menit)','')+' tidak valid. '+(key==='leadMin'?'Gunakan 0 hingga 7 hari.':'Gunakan minimal 1 menit (dalam jam/hari) hingga 365 hari.'));return;}
+    if(!Number.isFinite(data[key])){setTab('rules');setError(ruleLabels[key]+' tidak valid. Rentang: '+ruleRange(key)+'.');return;}
    }else data[key]=Number(fields[key]);
   }
   const parsed=profile.safeParse(data);
@@ -99,14 +101,17 @@ export default function ProfileForm({tenant,busy,onSave}){
   </div>
   <div className="booking-profile-section" data-profile-tab="rules" hidden={tab!=='rules'}>
    <h2>Aturan reservasi</h2>
-   <div className="booking-profile-numbers">{profileNumbers.map(([key,label,min,max])=>{
-    if(!leadTimeUnits[key])return <label key={key}>{key==='maxRetries'?label+' (kali)':label}<input name={key} type="number" min={min} max={max} step={1} defaultValue={config[key]} required/></label>;
-    const title=label.replace(' (menit)',''),field=leads[key],description=leadTimeDescription(leadTimeMinutes(key,field.value,field.unit));
-    return <div className="booking-profile-lead" key={key}><div className="booking-profile-times"><label><span>{title}</span><input name={key} type="number" min="0" step="any" value={field.value} onChange={e=>changeLead(key,e.target.value)} required/></label><label><span>Satuan</span><select aria-label={'Satuan '+title.toLowerCase()} value={field.unit} onChange={e=>changeUnit(key,e.target.value)}>{leadTimeUnits[key].map(unit=><option key={unit} value={unit}>{leadUnitLabels[unit]}</option>)}</select></label></div><p className="mumix-admin-note booking-profile-hint">{description!==null?(key==='leadMin'?'Jarak minimal: ':'Batas pemesanan: ')+description+(key==='leadMax'?' ke depan.':'.'):(key==='leadMin'?'Rentang 0–7 hari.':'Rentang 1 menit–365 hari.')}</p></div>;
-   })}</div>
+   <p className="booking-rule-intro">Aturan ini berlaku untuk reservasi baru. Ketentuan reservasi yang sudah tercatat tidak berubah.</p>
+   <div className="booking-rule-groups">{ruleGroups.map(group=><section key={group.title} className="booking-rule-group"><header className="booking-rule-heading"><span className="booking-rule-icon"><WorkIcon name={group.icon}/></span><div><h3>{group.title}</h3><p>{group.description}</p></div></header><div className="booking-rule-fields">{group.keys.map(key=>{
+    const title=ruleLabels[key],hintId='booking-rule-'+key;
+    if(key==='maxRetries')return <div key={key} className="booking-rule-field"><label htmlFor={key}>{title}</label><select id={key} name={key} value={retries} onChange={e=>setRetries(e.target.value)} aria-describedby={hintId}>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n} kali</option>)}</select><p id={hintId} className="booking-profile-hint">{ruleHints[key]} Total maksimal {Number(retries)+1} pengiriman.</p></div>;
+    const field=leads[key],description=leadTimeDescription(leadTimeMinutes(key,field.value,field.unit));
+    return <div className="booking-profile-lead booking-rule-field" key={key}><label htmlFor={key}>{title}</label><div className="booking-profile-times"><input id={key} name={key} type="number" min="0" step="any" value={field.value} onChange={e=>changeLead(key,e.target.value)} aria-describedby={hintId} required/><select aria-label={'Satuan '+title.toLowerCase()} value={field.unit} onChange={e=>changeUnit(key,e.target.value)}>{leadTimeUnits[key].map(unit=><option key={unit} value={unit}>{leadUnitLabels[unit]}</option>)}</select></div><p id={hintId} className="booking-profile-hint">{ruleHints[key]} {description===null?'Rentang: '+ruleRange(key)+'.':''}</p></div>;
+   })}</div></section>)}</div>
+   <section className="booking-rule-simulation" aria-label="Simulasi reservasi"><h3>Simulasi reservasi</h3><p>Contoh jadwal pukul 14.00–15.00. Simulasi diperbarui ketika aturan diubah, bukan pemeriksaan ketersediaan nyata.</p>{simulation?<><ol className="booking-rule-timeline">{[['Batas terakhir pemesanan',simulation.bookingDeadline],['Check-in mulai tersedia',simulation.earliestCheckin],['Jadwal dimulai',simulation.start],['Akhir toleransi keterlambatan',simulation.lateUntil],['Jadwal berakhir',simulation.end]].map(([label,time])=><li key={label}><strong>{time}</strong><span>{label}</span></li>)}</ol><dl className="booking-rule-sim-facts">{[['Pemesanan paling jauh',simulation.bookingHorizon+' ke depan'],['Waktu pembayaran',simulation.paymentWindow],['Waktu perbaikan',simulation.retryWindow],['Pengiriman ulang bukti',simulation.retries+' kali ('+simulation.totalUploads+' pengiriman total)'],['Target verifikasi',simulation.verificationTarget],['Target persetujuan',simulation.approvalTarget]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><p>Waktu pembayaran dan perbaikan tidak melewati awal jadwal. Target persetujuan dibatasi waktu penahanan slot.</p></>:<p role="status">Periksa nilai aturan untuk menampilkan simulasi.</p>}</section>
   </div>
   {error&&<p className="booking-profile-error" role="alert">{error}</p>}
-  <div className="booking-profile-footer"><button type="submit" className="booking-profile-save" disabled={busy}>{busy?'Menyimpan…':'Simpan profil'}</button></div>
+  <div className="booking-profile-footer"><button type="submit" className="booking-profile-save" disabled={busy}>{busy?'Menyimpan…':tab==='rules'?'Simpan perubahan':'Simpan profil'}</button></div>
  </form>{editor&&<Modal title={editor.mode==='copy'?'Salin jadwal':editor.mode==='bulk'?'Atur beberapa hari':editor.mode==='edit'?'Edit jadwal':'Tambah jadwal'} onClose={()=>setEditor(null)} busy={busy}><div className="booking-schedule-editor">
  {editor.mode!=='bulk'&&<label>{editor.mode==='copy'?'Hari sumber':'Hari'}<select value={editor.day} onChange={e=>{changeEditor('day',Number(e.target.value));if(editor.mode==='copy')setBulkDays([]);}}>{scheduleDays.map((day,i)=><option key={day} value={i}>{day}</option>)}</select></label>}
  {['copy','bulk'].includes(editor.mode)&&<div className="booking-bulk-days"><p>{editor.mode==='copy'?'Tambahkan salinan jadwal ke hari tujuan (jadwal lama tetap ada).':'Pilih hari operasional.'}</p>{[1,2,3,4,5,6,0].filter(day=>editor.mode!=='copy'||day!==editor.day).map(day=><label key={day}><input type="checkbox" checked={bulkDays.includes(day)} onChange={()=>toggleDay(day)}/>{scheduleDays[day]}</label>)}</div>}
