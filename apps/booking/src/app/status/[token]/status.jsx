@@ -4,7 +4,6 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import Proof from './proof';
 import {visiblePolling,activeRead,readSignal,friendlyError} from '../../../domain/visible-polling.mjs';
 import Changes from './changes';
-import ReservationTerms from '../../components/reservation-terms';
 import {ledgerDocumentTitle,ledgerDocumentKind} from '../../../domain/reservation-policy.mjs';
 import RefundStatus from './refund-status';
 import QR from '../../components/qr';
@@ -61,7 +60,7 @@ export default function Status({token}){
  {showMethod&&d.method?.kind==='qris'&&<div className="booking-private-method"><h3>QRIS pembayaran</h3><div className="booking-private-qr"><Asset src={'/api/status/'+token+'/qris'} label="QRIS tujuan pembayaran" width={300} height={300}/></div></div>}
  {d.proofs.length>0&&<div className="booking-private-method"><h3>Riwayat bukti pembayaran</h3>{d.proofs.map(p=><div className="booking-private-proof-row" key={p.id}><strong>{money(p.amount)}</strong><span>{proofLabels[p.status]??'Status belum diketahui'}</span>{p.reason&&<small>{p.reason}</small>}</div>)}</div>}
  {needsProof&&<Proof key={d.id+':'+initialPaymentDue(d.upfront,d.received-d.refunded)} token={token} amount={initialPaymentDue(d.upfront,d.received-d.refunded)} onSaved={load}/>}</section>}
- <Changes token={token} data={d} onSaved={load}/><RefundStatus token={token} data={d} onSaved={load}/><section className="booking-private-card"><ReservationTerms policy={d} total={d.total}/></section>
+ <Changes token={token} data={d} onSaved={load}/><RefundStatus token={token} data={d} onSaved={load}/>
  </div></div>
  <section className="booking-private-security"><div><strong>Simpan tautan privat Anda</strong><p>Siapa pun yang memiliki tautan ini dapat melihat reservasi. Jangan bagikan kepada orang lain.</p></div><button type="button" className="booking-private-secondary" onClick={()=>copy(window.location.origin+'/status/'+encodeURIComponent(token),'Tautan privat')}>Salin tautan privat</button></section>{notification}
  </div>;
