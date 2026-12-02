@@ -40,7 +40,7 @@ export async function catalogCommand(a,cmd,preview=false){
   else if(action==='resource')guarded={action,data:validate(resource,cmd.data)};
   else if(action==='service')guarded={action,data:validate(service,cmd.data)};
   else if(action==='payment_method')guarded={action,data:validate(method,cmd.data)};
-  if(guarded){const impact=await catalogImpact(c,t,guarded);if(preview)return impact;enforceImpact(impact);}
+  if(guarded){const impact=await catalogImpact(c,t,guarded);if(preview)return impact;enforceImpact(impact,cmd.confirmPreviousPayment===true);}
   else if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
  if(action==='profile'){
   const v=validate(profile,cmd.data);

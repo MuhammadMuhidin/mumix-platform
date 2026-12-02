@@ -23,9 +23,9 @@ export function CreateModal({title,label,children,busy=false}){const [open,setOp
 export function Confirmation({intent,busy=false,error='',onCancel,onConfirm,heading=true}){
  const cancel=useRef(null);
  const request=intent.impact?JSON.stringify(intent.impact):'';
- const [check,setCheck]=useState(null),[retry,setRetry]=useState(0);
+ const [check,setCheck]=useState(null),[retry,setRetry]=useState(0),[continuity,setContinuity]=useState(null);
  useEffect(()=>{if(!request)return;const ctl=new AbortController(),{endpoint,body}=JSON.parse(request);fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,preview:true}),signal:ctl.signal}).then(async r=>{const j=await r.json();if(!r.ok)throw Error(j.error||'Dampak belum dapat diperiksa');if(!['ALLOW','WARN','BLOCK'].includes(j.decision))throw Error('Respons pemeriksaan tidak valid');if(!ctl.signal.aborted)setCheck({request,impact:j});}).catch(e=>{if(!ctl.signal.aborted)setCheck({request,error:e.message||'Pemeriksaan gagal'});});return()=>ctl.abort();},[request,retry]);
- const current=check?.request===request?check:null,impact=current?.impact,blocked=impact?.decision==='BLOCK',ready=!request||Boolean(impact&&!blocked);
+ const current=check?.request===request?check:null,impact=current?.impact,blocked=impact?.decision==='BLOCK',requiresContinuity=Boolean(impact?.requiresPaymentContinuity),continuityChecked=continuity?.request===request&&continuity?.checked===true,ready=!request||Boolean(impact&&!blocked&&(!requiresContinuity||continuityChecked));
  useEffect(()=>{cancel.current?.focus();},[intent.title]);
  return <div className="booking-confirmation" data-danger={Boolean(intent.danger)} aria-busy={busy}>
   <div className="booking-confirmation-heading"><span className="booking-confirmation-icon"><WorkIcon name={intent.icon||'check'}/></span>{heading&&<h3>{intent.title}</h3>}<p>{intent.description}</p></div>
@@ -34,8 +34,9 @@ export function Confirmation({intent,busy=false,error='',onCancel,onConfirm,head
   {request&&!current&&<p role="status">Memeriksa dampak tindakan…</p>}
   {current?.error&&<div role="alert" className="booking-confirmation-error">{current.error} <button type="button" className="booking-work-secondary" onClick={()=>{setCheck(null);setRetry(x=>x+1);}}>Coba lagi</button></div>}
   {impact&&<section aria-label="Dampak tindakan"><strong>{blocked?'Tindakan tidak dapat dilanjutkan':impact.decision==='WARN'?'Perhatikan dampak tindakan':'Tidak ada kendala terdeteksi'}</strong>{impact.facts?.length>0&&<dl className="booking-confirmation-facts">{impact.facts.map(f=><div key={f.label}><dt>{f.label}</dt><dd>{f.count}{f.names?.length>0&&<small style={{display:'block'}}>{f.names.join(', ')}{f.count>f.names.length?' dan lainnya':''}</small>}</dd></div>)}</dl>}{impact.blocks.map(s=><p key={s} className="booking-confirmation-error">{s}</p>)}{impact.warnings.map(s=><p key={s} className="booking-confirmation-note">{s}</p>)}</section>}
+  {requiresContinuity&&!blocked&&<label className="booking-checkbox"><input type="checkbox" checked={continuityChecked} disabled={busy} onChange={e=>setContinuity({request,checked:e.target.checked})}/> Rekening atau QRIS lama tetap dapat menerima pembayaran sampai reservasi terkait selesai.</label>}
   {error&&<p role="alert" className="booking-confirmation-error">{error}</p>}
-  <div className="booking-confirmation-actions"><button ref={cancel} type="button" className="booking-work-secondary" disabled={busy} onClick={onCancel}>{blocked?'Tutup':'Batal'}</button>{!blocked&&<button type="button" className="booking-confirm-submit" disabled={busy||!ready} onClick={onConfirm}>{busy?'Memproses…':intent.label}</button>}</div>
+  <div className="booking-confirmation-actions"><button ref={cancel} type="button" className="booking-work-secondary" disabled={busy} onClick={onCancel}>{blocked?'Tutup':'Batal'}</button>{!blocked&&<button type="button" className="booking-confirm-submit" disabled={busy||!ready} onClick={()=>onConfirm(continuityChecked)}>{busy?'Memproses…':intent.label}</button>}</div>
  </div>;
 }
 export function ConfirmDialog({intent,busy,error,onCancel,onConfirm}){return <Modal title={intent.title} className="booking-confirm-modal" hideClose busy={busy} onClose={onCancel}><Confirmation intent={intent} busy={busy} error={error} onCancel={onCancel} onConfirm={onConfirm} heading={false}/></Modal>;}

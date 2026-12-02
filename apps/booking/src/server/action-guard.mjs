@@ -8,7 +8,7 @@ const count=async(c,sql,args)=>Number((await rows(c,sql,args))[0].n);
 const fact=(label,count,names=[])=>({label,count,names:names.slice(0,8)});
 const result=(blocks=[],warnings=[],facts=[])=>({decision:blocks.length?'BLOCK':warnings.length?'WARN':'ALLOW',blocks,warnings,facts});
 const names=a=>a.slice(0,8).map(x=>x.name).join(', ')+(a.length>8?' dan '+(a.length-8)+' lainnya':'');
-export function enforceImpact(impact){if(impact.decision==='BLOCK')throw new HttpError(409,impact.blocks.join(' '));}
+export function enforceImpact(impact,confirmPreviousPayment=false){if(impact.decision==='BLOCK')throw new HttpError(409,impact.blocks.join(' '));if(impact.requiresPaymentContinuity&&confirmPreviousPayment!==true)throw new HttpError(409,'Konfirmasi bahwa rekening atau QRIS lama tetap dapat menerima pembayaran hingga reservasi terkait selesai. Jika tidak, selesaikan reservasi terlebih dahulu.');}
 async function requireRow(c,table,t,id,extra=''){
  const r=(await rows(c,'SELECT * FROM '+table+' WHERE tenant_id=$1 AND id=$2 '+extra,[t,id]))[0];
  if(!r)throw new HttpError(404,'Data tidak ditemukan');return r;
@@ -37,6 +37,7 @@ async function masterImpact(c,t,v){
    const groups=await count(c,'SELECT count(*)::int n FROM service_resources WHERE tenant_id=$1 AND service_id=$2',[t.id,v.id]);
    const missing=await count(c,`SELECT count(*)::int n FROM (SELECT g.group_key FROM service_resources g JOIN resources r ON r.tenant_id=g.tenant_id AND r.id=g.resource_id WHERE g.tenant_id=$1 AND g.service_id=$2 GROUP BY g.group_key HAVING count(*) FILTER(WHERE r.active)=0) x`,[t.id,v.id]);
    if(!groups||missing)blocks.push('Lengkapi sumber daya aktif pada setiap kelompok wajib.');
+   const low=await count(c,"SELECT count(*)::int n FROM service_resources g JOIN resources r ON r.tenant_id=g.tenant_id AND r.id=g.resource_id WHERE g.tenant_id=$1 AND g.service_id=$2 AND r.active AND r.kind='shared' AND r.capacity<$3",[t.id,v.id,item.min_participants]);if(low)blocks.push('Kapasitas sumber daya bersama kurang dari minimum peserta layanan.');
    if(item.payment_mode!=='onsite'&&(Number(item.price)>0||item.config?.rates?.some(r=>Number(r.amount)>0))&&!await count(c,'SELECT count(*)::int n FROM payment_methods WHERE tenant_id=$1 AND active',[t.id]))blocks.push('Tambahkan metode pembayaran aktif terlebih dahulu.');
   }
   return result(blocks,warnings,facts);
@@ -70,7 +71,7 @@ async function masterImpact(c,t,v){
   facts.push(fact('Histori reservasi atau alokasi',history),fact('Referensi jadwal atau layanan',refs));
   if(history||refs)blocks.push('Data memiliki histori atau masih digunakan. Gunakan penonaktifan, bukan penghapusan.');
  }
- return result(blocks,warnings,facts);
+ return {...result(blocks,warnings,facts),requiresPaymentContinuity:v.kind==='method'&&b>0&&v.operation==='deactivate'};
 }
 export async function sessionImpact(c,t,id){
  await requireRow(c,'service_sessions',t.id,id);const b=await count(c,'SELECT count(DISTINCT booking_id)::int n FROM allocations WHERE tenant_id=$1 AND session_id=$2 AND active',[t.id,id]);
@@ -135,13 +136,14 @@ export async function catalogImpact(c,t,cmd){
  if(cmd.action==='service'&&cmd.data.id){
   const v=cmd.data,item=await requireRow(c,'services',t.id,v.id),b=await bookings(c,t.id,'service',v.id),s=await activeSessions(c,t.id,'service',v.id),blocks=[];
   if(b)blocks.push(b+' reservasi aktif masih terkait.');if(s)blocks.push(s+' sesi aktif masih terkait.');
+  const low=await count(c,"SELECT count(*)::int n FROM resources WHERE tenant_id=$1 AND id=ANY($2::uuid[]) AND active AND kind='shared' AND capacity<$3",[t.id,v.groups.flatMap(g=>g.resources),v.minParticipants]);
+  if(low)blocks.push('Kapasitas sumber daya bersama kurang dari minimum peserta layanan.');
   if(item.active&&t.publication==='live'&&v.paymentMode!=='onsite'&&(Number(v.price)>0||v.config.rates.some(r=>Number(r.amount)>0))&&!await count(c,'SELECT count(*)::int n FROM payment_methods WHERE tenant_id=$1 AND active',[t.id]))blocks.push('Tambahkan metode pembayaran aktif sebelum mengubah layanan.');
   return result(blocks,[],[fact('Reservasi aktif',b),fact('Sesi aktif',s)]);
  }
  if(cmd.action==='payment_method'&&cmd.data.id){
-  const v=cmd.data,old=await requireRow(c,'payment_methods',t.id,v.id),b=await bookings(c,t.id,'method',v.id);
-  const changed=old.kind!==v.kind||['bank','accountNumber','qrAssetId'].some(k=>(old.details[k]||'')!==(v.details[k]||''));
-  return result([],changed&&b?['Reservasi lama menggunakan tujuan pembayaran sebelumnya. Jangan hentikan rekening atau QRIS lama sampai transaksi selesai.']:[],[fact('Reservasi aktif dengan metode ini',b)]);
+  const v=cmd.data;await requireRow(c,'payment_methods',t.id,v.id);const b=await bookings(c,t.id,'method',v.id);
+  return {...result([],b?['Reservasi lama menggunakan tujuan pembayaran sebelumnya. Jangan hentikan rekening atau QRIS lama sampai transaksi selesai.']:[],[fact('Reservasi aktif dengan metode ini',b)]),requiresPaymentContinuity:b>0};
  }
  return result();
 }
