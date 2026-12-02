@@ -189,6 +189,7 @@
  .booking-work-modal[data-hide-close="true"]>.booking-work-modal-body>.booking-confirmation>.booking-confirmation-actions{padding:10px 14px 12px}
 }
 
+
 /* Profil & jadwal usaha — Booking only. Match the approved compact mobile mockup. */
 [data-dashboard-product="booking"] .booking-profile-form{gap:18px;min-width:0}
 [data-dashboard-product="booking"] .booking-profile-form>.booking-work-tabs{gap:8px;align-items:stretch}
