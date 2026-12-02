@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {profile} from '../src/domain/config.mjs';
-import {profileDefaults,scheduleFromForm,scheduleToForm,profileValidationMessage,timeToMinute} from '../src/domain/profile-form.mjs';
+import {profileDefaults,scheduleFromForm,scheduleToForm,profileValidationMessage,timeToMinute,scheduleSummary,updateScheduleRow} from '../src/domain/profile-form.mjs';
 const base={...profileDefaults,slug:'studio-test',name:'Studio',timezone:'Asia/Jakarta'};
 test('empty schedule is rejected with Indonesian guidance',()=>{
  const parsed=profile.safeParse(base);
@@ -13,12 +13,13 @@ test('schedule editor preserves normal, overnight, midnight and split shifts in 
  assert.deepEqual(scheduleFromForm(scheduleToForm(schedule)),schedule);
  assert.equal(profile.safeParse({...base,schedule}).success,true);
 });
-test('invalid times and duration longer than 24 hours are rejected',()=>{
- for(const row of [{day:1,start:'17:00',end:'09:00',nextDay:false},{day:1,start:'09:00',end:'17:00',nextDay:true},{day:1,start:'25:00',end:'17:00',nextDay:false}]){
+test('invalid time and unconfirmed full day are rejected, and server still rejects overlong periods',()=>{
+ for(const row of [{day:1,start:'09:00',end:'09:00',fullDayConfirmed:false},{day:1,start:'25:00',end:'17:00',fullDayConfirmed:false}]){
   const parsed=profile.safeParse({...base,schedule:scheduleFromForm([row])});
   assert.equal(parsed.success,false);
   assert.match(profileValidationMessage(parsed.error.issues[0]),/jam operasional/);
  }
+ assert.equal(profile.safeParse({...base,schedule:[{day:1,start:540,end:2460}]}).success,false);
 });
 test('booking lead time bounds remain enforced',()=>{
  const parsed=profile.safeParse({...base,schedule:[{day:1,start:540,end:1020}],leadMin:60,leadMax:30});
@@ -30,20 +31,36 @@ test('time parser accepts valid HH:mm and rejects malformed or out-of-range time
  for(const [time,minute] of [['00:00',0],['01:05',65],['09:00',540],['17:00',1020],['23:59',1439]])assert.equal(timeToMinute(time),minute,time);
  for(const time of ['24:00','12:60','9:00','09:0','','ab:cd','09:00:00'])assert.ok(Number.isNaN(timeToMinute(time)),time);
 });
-test('normal, overnight, midnight and full day periods validate; incorrect next-day settings do not',()=>{
+test('normal, overnight and midnight infer next day; full day requires explicit confirmation',()=>{
  const cases=[
   ['09:00','17:00',false,480,true],
-  ['22:00','02:00',true,240,true],
-  ['09:00','00:00',true,900,true],
+  ['22:00','02:00',false,240,true],
+  ['09:00','00:00',false,900,true],
   ['00:00','00:00',true,1440,true],
   ['09:00','09:00',true,1440,true],
   ['09:00','09:00',false,0,false],
-  ['22:00','02:00',false,-1200,false],
-  ['09:00','17:00',true,1920,false]
+  ['09:00','17:00',true,480,true]
  ];
- for(const [start,end,nextDay,duration,valid] of cases){
-  const schedule=scheduleFromForm([{day:1,start,end,nextDay}]);
+ for(const [start,end,fullDayConfirmed,duration,valid] of cases){
+  const schedule=scheduleFromForm([{day:1,start,end,fullDayConfirmed}]);
   assert.equal(schedule[0].end-schedule[0].start,duration);
-  assert.equal(profile.safeParse({...base,schedule}).success,valid,start+'–'+end+' '+nextDay);
+  assert.equal(profile.safeParse({...base,schedule}).success,valid,start+'–'+end+' '+fullDayConfirmed);
  }
+});
+test('summary names the actual closing day and preserves independent rows across the week',()=>{
+ const rows=[{day:6,start:'22:00',end:'02:15'},{day:0,start:'08:00',end:'17:00'}];
+ assert.equal(scheduleSummary(rows[0]),'Sabtu, 22:00 – Minggu, 02:15 · 4 jam 15 menit');
+ assert.equal(scheduleSummary(rows[1]),'Minggu, 08:00 – 17:00 · 9 jam');
+ assert.deepEqual(scheduleFromForm(rows),[{day:6,start:1320,end:1575},{day:0,start:480,end:1020}]);
+ assert.equal(scheduleSummary({day:1,start:'',end:'17:00'}),null);
+});
+test('saved 24-hour schedules remain confirmed, but changing day or times invalidates confirmation',()=>{
+ const [saved]=scheduleToForm([{day:1,start:540,end:1980}]);
+ assert.equal(saved.fullDayConfirmed,true);
+ assert.match(scheduleSummary(saved),/24 jam/);
+ for(const [key,value] of [['day',2],['start','08:00'],['end','10:00']])assert.equal(updateScheduleRow(saved,key,value).fullDayConfirmed,false);
+ assert.equal(updateScheduleRow(saved,'end','09:00').fullDayConfirmed,true);
+ const changed=updateScheduleRow(saved,'day',2);
+ assert.match(scheduleSummary(changed),/Konfirmasi/);
+ assert.equal(scheduleFromForm([changed])[0].end,540);
 });
