@@ -538,7 +538,7 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   await expect(modal.getByRole('alert')).toContainText('Reservasi tidak dapat dikonfirmasi.');
   await modal.getByRole('button',{name:'Tutup notifikasi'}).click();
   await modal.getByText('Pembatalan dan perubahan jadwal',{exact:true}).click();
-  const cancelForm=modal.locator('form').filter({has:modal.getByRole('button',{name:'Proses pembatalan',exact:true})});
+  const cancelForm=modal.locator('form').filter({has:owner.getByRole('button',{name:'Proses pembatalan',exact:true})});
   await cancelForm.getByLabel('Alasan',{exact:true}).fill('Uji pembatalan');
   await cancelForm.getByRole('button',{name:'Proses pembatalan',exact:true}).click();
   await expect(modal.getByRole('heading',{name:'Batalkan reservasi?'})).toBeVisible();
