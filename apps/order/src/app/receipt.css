@@ -60,3 +60,7 @@ body[data-mumix-product="order"] .order-receipt-document .order-receipt-heading 
   .order-receipt-amount { display: block; text-align: right; }
   .order-receipt-thermal .order-receipt-pair { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 }
+
+.order-qr-document { text-align: center; }
+.order-qr-document svg { display: block; width: min(100%, 65mm); height: auto; margin: 12px auto; }
+@media print { body[data-mumix-product="order"] .receipt.order-qr-document { break-inside: avoid; } }
