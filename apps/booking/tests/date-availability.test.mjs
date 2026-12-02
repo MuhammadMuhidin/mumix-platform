@@ -29,3 +29,12 @@ test('shared session remains visible for backend capacity check',()=>{
  const s={id:'s',min:30,max:90,step:30,minParticipants:1,maxParticipants:10,groups:[{key:'room',kind:'shared'}],sessions:[{id:'ss',starts_at:new Date(localStart(date,'09:00',tz)).toISOString(),ends_at:new Date(localStart(date,'10:00',tz)).toISOString(),capacity:2}]};
  assert.deepEqual(durationOptions(s),[30,60,90]);assert.equal(slotCandidates(s,tenant,{...initialSelection(s,date),participants:3},now).length,1);
 });
+
+test('private reschedule date excludes unchanged reservation while preserving other valid starts',()=>{
+ const previous={start:localStart(date,'09:00',tz),end:localStart(date,'10:00',tz)};
+ const onlyOriginal=new Map([['a',busy(['08:00','09:00'],['10:00','12:00'])]]);
+ assert.equal(exclusiveDateAvailable(date,tenant,service,{room:[r1]},onlyOriginal,{},60,now),true);
+ assert.equal(exclusiveDateAvailable(date,tenant,service,{room:[r1]},onlyOriginal,{},60,now,previous),false);
+ assert.equal(exclusiveDateAvailable(date,tenant,service,{room:[r1]},onlyOriginal,{},30,now,previous),true);
+ assert.equal(exclusiveDateAvailable(date,tenant,service,{room:[r1]},new Map(),{},60,now,previous),true);
+});
