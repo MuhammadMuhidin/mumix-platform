@@ -195,9 +195,13 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await expect(profileForm.getByRole('alert')).toContainText('Tambahkan minimal satu');
  await profileForm.getByRole('button',{name:'Tambah jadwal'}).click();
  const period=profileForm.getByRole('group',{name:'Jadwal 1'});
- await period.getByLabel('Hari').selectOption('5');await period.getByLabel('Jam buka').fill('22:00');await period.getByLabel('Jam tutup').fill('02:00');await period.getByLabel('Tutup pada hari berikutnya').check();
+ await period.getByLabel('Hari').selectOption('5');await period.getByLabel('Jam buka').fill('22:00');await period.getByLabel('Jam tutup').fill('22:00');
+ await expect(period.getByLabel('Konfirmasi buka 24 jam')).toBeVisible();
+ await profileForm.getByRole('button',{name:'Simpan profil'}).click();await expect(profileForm.getByRole('alert')).toContainText('Konfirmasi buka 24 jam');
+ await period.getByLabel('Konfirmasi buka 24 jam').check();await expect(period.getByText('Jumat, 22:00 – Sabtu, 22:00 · 24 jam (buka 24 jam)',{exact:true})).toBeVisible();
+ await period.getByLabel('Jam tutup').fill('02:00');await expect(period.getByLabel('Konfirmasi buka 24 jam')).toHaveCount(0);await expect(period.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();
  await profileForm.getByRole('button',{name:'Simpan profil'}).click();await expect(owner.getByRole('status')).toContainText('Tersimpan');
- await owner.reload();await expect(period.getByLabel('Jam tutup')).toHaveValue('02:00');await expect(period.getByLabel('Tutup pada hari berikutnya')).toBeChecked();
+ await owner.reload();await expect(period.getByLabel('Jam tutup')).toHaveValue('02:00');await expect(period.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();await expect(period.getByLabel('Tutup pada hari berikutnya')).toHaveCount(0);
  await owner.goto('/dashboard');await expect(setup.locator('li').filter({hasText:'Lengkapi profil dan jadwal usaha'})).toContainText('Selesai');
  const created=await owner.request.post('/api/catalog',{headers:{Origin:origin},data:{action:'resource',data:{name:'Studio',kind:'exclusive',capacity:1}}});expect(created.ok()).toBe(true);
  await owner.reload();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Selesai');

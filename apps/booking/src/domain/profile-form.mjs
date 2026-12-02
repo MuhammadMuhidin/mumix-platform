@@ -15,11 +15,32 @@ export function timeToMinute(time){
  if(!/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(time))return NaN;
  const [h,m]=time.split(':').map(Number);return h*60+m;
 }
+export const scheduleDays=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 export function scheduleToForm(schedule){
- return schedule.map(p=>({day:p.day,start:minuteToTime(p.start),end:minuteToTime(p.end),nextDay:p.end>=1440}));
+ return schedule.map(p=>({day:p.day,start:minuteToTime(p.start),end:minuteToTime(p.end),fullDayConfirmed:p.end-p.start===1440}));
+}
+export function scheduleRow(row){
+ const start=timeToMinute(row.start),end=timeToMinute(row.end),day=Number(row.day);
+ const valid=Number.isFinite(start)&&Number.isFinite(end);
+ const fullDay=valid&&start===end;
+ const nextDay=valid&&(end<start||(fullDay&&row.fullDayConfirmed===true));
+ const duration=valid?end+(nextDay?1440:0)-start:NaN;
+ return {day,start,end:end+(nextDay?1440:0),fullDay,nextDay,duration,valid};
+}
+export function updateScheduleRow(row,key,value){
+ const changed=row[key]!==value;
+ return {...row,[key]:value,...(changed&&['day','start','end'].includes(key)?{fullDayConfirmed:false}:{})};
 }
 export function scheduleFromForm(rows){
- return rows.map(p=>({day:Number(p.day),start:timeToMinute(p.start),end:timeToMinute(p.end)+(p.nextDay?1440:0)}));
+ return rows.map(row=>{const {day,start,end}=scheduleRow(row);return {day,start,end};});
+}
+export function scheduleSummary(row){
+ const {day,fullDay,nextDay,duration,valid}=scheduleRow(row);
+ if(!valid||!scheduleDays[day])return null;
+ if(fullDay&&!row.fullDayConfirmed)return 'Jam buka dan tutup sama. Konfirmasi jika usaha buka 24 jam.';
+ const hours=Math.floor(duration/60),minutes=duration%60;
+ const length=[hours?hours+' jam':'',minutes?minutes+' menit':''].filter(Boolean).join(' ');
+ return scheduleDays[day]+', '+row.start+' – '+(nextDay?scheduleDays[(day+1)%7]+', ':'')+row.end+' · '+length+(fullDay?' (buka 24 jam)':'');
 }
 export function profileValidationMessage(issue){
  const [field,index,part]=issue?.path??[];
@@ -27,7 +48,7 @@ export function profileValidationMessage(issue){
   if(typeof index!=='number')return 'Tambahkan minimal satu dan maksimal 28 jadwal operasional.';
   const prefix='Periksa jam operasional jadwal '+(index+1)+'. ';
   if(issue.code==='invalid_type'&&(part==='start'||part==='end'))return prefix+'Jam buka dan tutup harus diisi dengan waktu yang valid.';
-  return prefix+'Durasi harus lebih dari 0 dan maksimal 24 jam. Jika jam tutup pada hari berikutnya, centang opsi tersebut. Untuk 24 jam, samakan jam buka dan tutup lalu centang opsi hari berikutnya.';
+  return prefix+'Durasi harus lebih dari 0 dan maksimal 24 jam. Jam tutup yang lebih awal otomatis dianggap hari berikutnya. Jika jam buka dan tutup sama, konfirmasi operasional 24 jam.';
  }
  if(field==='slug')return 'Alamat reservasi harus 3–63 karakter, menggunakan huruf kecil, angka atau tanda hubung.';
  if(field==='name')return 'Nama usaha wajib diisi (maksimal 150 karakter).';
