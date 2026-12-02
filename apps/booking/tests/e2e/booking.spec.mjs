@@ -434,7 +434,51 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await staffCard.getByRole('button',{name:'Aktifkan kembali',exact:true}).click();
  await owner.getByRole('dialog',{name:'Aktifkan kembali staf?'}).getByRole('button',{name:'Aktifkan staf',exact:true}).click();
  await expect(staffCard.locator('.booking-work-status')).toHaveText('Aktif');
- await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();await owner.goto('/dashboard');
+ await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();
+ await owner.getByRole('button',{name:'Publikasikan / buka kembali',exact:true}).click();
+ await owner.getByRole('dialog').getByRole('button',{name:'Publikasikan',exact:true}).click();
+ await expect(owner.getByText('Pengunjung dapat membuat reservasi.',{exact:true})).toBeVisible();
+ const visitor=await context.newPage();
+ await visitor.setViewportSize({width:390,height:844});
+ await visitor.goto('/setup-'+suffix);
+ const days=visitor.locator('.booking-availability-days');
+ await expect(days).toHaveAttribute('aria-busy','false');
+ if(await days.locator('button:enabled').count()===0){
+  await visitor.getByRole('button',{name:'Bulan berikutnya'}).click();
+ }
+ await days.locator('button:enabled').first().click();
+ await visitor.locator('.booking-live-slots button:enabled').first().click();
+ await visitor.getByRole('button',{name:'Lanjutkan',exact:true}).click();
+ await visitor.getByLabel('Nama',{exact:true}).fill('Pengunjung publik');
+ await visitor.getByLabel('Nomor WhatsApp').fill('081234567890');
+ const publicConsent=visitor.getByRole('checkbox',{name:'Saya menyetujui syarat dan ketentuan'});
+ const submit=visitor.getByRole('button',{name:'Ajukan reservasi',exact:true});
+ const publicTerms=visitor.getByRole('dialog',{name:'Syarat dan ketentuan'});
+ await expect(publicConsent).not.toBeChecked();await expect(submit).toBeDisabled();
+ await expect(visitor.locator('.booking-reservation-consent label')).toHaveText('Saya menyetujui syarat dan ketentuan.');
+ await expect(visitor.locator('.booking-reservation-consent .booking-consent-link')).toHaveCount(0);
+ let failQuote=true;
+ await visitor.route('**/api/public/setup-'+suffix,async route=>{
+  if(failQuote&&route.request().method()==='POST'&&route.request().postDataJSON().action==='quote'){
+   failQuote=false;return route.fulfill({status:503,json:{error:'Uji gagal memuat ketentuan'}});
+  }
+  return route.continue();
+ });
+ await publicConsent.click();await expect(publicTerms).toBeVisible();
+ await expect(publicTerms.getByRole('alert')).toContainText('Ketentuan belum dapat dimuat');
+ await expect(publicTerms.getByRole('button',{name:'Setuju',exact:true})).toBeDisabled();
+ await publicTerms.getByRole('button',{name:'Coba lagi',exact:true}).click();
+ await expect(publicTerms.getByText('Pembatalan',{exact:true})).toBeVisible();
+ await expect(publicTerms.getByRole('button',{name:'Setuju',exact:true})).toBeEnabled();
+ await publicTerms.getByRole('button',{name:'Tutup',exact:true}).click();
+ await expect(publicTerms).not.toBeVisible();await expect(publicConsent).not.toBeChecked();await expect(submit).toBeDisabled();
+ await publicConsent.click();await expect(publicTerms).toBeVisible();
+ await publicTerms.getByRole('button',{name:'Setuju',exact:true}).click();
+ await expect(publicTerms).not.toBeVisible();await expect(publicConsent).toBeChecked();await expect(submit).toBeEnabled();
+ await publicConsent.click();await expect(publicConsent).not.toBeChecked();await expect(submit).toBeDisabled();
+ await publicConsent.click();await expect(publicTerms).toBeVisible();await visitor.keyboard.press('Escape');
+ await expect(publicTerms).not.toBeVisible();await expect(publicConsent).not.toBeChecked();
+ await visitor.close();await owner.goto('/dashboard');
  await send({action:'suspend',tenantId:tenant.id,state:'limited',reason:'Uji akses'});await owner.reload();await expect(setup).toHaveCount(0);
  }finally{await context.close();}
 });
