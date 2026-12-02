@@ -232,3 +232,33 @@ body[data-mumix-product="booking"] .booking-precision-private-actions>button{min
 [data-dashboard-product="booking"] .booking-reservation-card .booking-time-tile>:is(strong,small){display:block;white-space:nowrap;overflow-wrap:normal;word-break:normal;line-height:1.25;font-variant-numeric:tabular-nums}
 [data-dashboard-product="booking"] .booking-reservation-card .booking-time-tile>strong{font-size:1rem}
 [data-dashboard-product="booking"] .booking-reservation-card .booking-time-tile>small{font-size:.85rem}
+
+/* Monthly operating calendar: same geometry as the reservation date picker, distinct status semantics. */
+[data-dashboard-product="booking"] .booking-operating-month{display:grid;gap:12px;min-width:0}
+[data-dashboard-product="booking"] .booking-operating-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+[data-dashboard-product="booking"] .booking-operating-heading h2{margin:0;min-width:0}
+[data-dashboard-product="booking"] .booking-operating-today{min-height:40px;padding:0 12px;margin:0;white-space:nowrap;flex:none;font-size:.84rem}
+[data-dashboard-product="booking"] .booking-operating-grid{max-width:none;border:0;padding:0;gap:10px}
+[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-nav>button,
+[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-days>button{display:grid;place-items:center;min-width:0;width:100%;min-height:40px;padding:0;margin:0;box-shadow:none;border:1px solid #e2e4e9;border-radius:8px;background:#fff;color:#334155;line-height:1;font-size:.86rem;font-weight:600}
+[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-nav>button{height:44px;min-height:44px;font-size:1.45rem;color:#7553b1}
+[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-days{grid-auto-rows:40px}
+[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-days>button{height:40px}
+[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-days>button[data-tone="closed"]{background:#f2f3f5;border-color:#e2e4e9;color:#64748b}
+[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-days>button[data-tone="blocked"]{background:#fff0f0;border-color:#f5caca;color:#982424}
+[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-days>button[data-tone="partial"]{background:#fff6dd;border-color:#ead9a3;color:#805400}
+[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-days>button[data-session="true"]{border-color:#7856b8;box-shadow:inset 0 0 0 1px #7856b8}
+[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-days>button[aria-pressed="true"]{background:#7856b8;border-color:#7856b8;color:white}
+[data-dashboard-product="booking"] .booking-operating-grid button:focus-visible{outline:2px solid #7856b8;outline-offset:2px}
+[data-dashboard-product="booking"] .booking-operating-legend{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:.72rem;color:var(--dashboard-muted)}
+[data-dashboard-product="booking"] .booking-operating-legend>span{display:inline-flex;gap:5px;align-items:center}
+[data-dashboard-product="booking"] .booking-operating-swatch{width:12px;height:12px;border:1px solid #e2e4e9;border-radius:3px;flex:none}
+[data-dashboard-product="booking"] .booking-operating-swatch[data-tone="closed"]{background:#f2f3f5}
+[data-dashboard-product="booking"] .booking-operating-swatch[data-tone="blocked"]{background:#fff0f0;border-color:#f5caca}
+[data-dashboard-product="booking"] .booking-operating-swatch[data-tone="partial"]{background:#fff6dd;border-color:#ead9a3}
+[data-dashboard-product="booking"] .booking-operating-swatch[data-tone="session"]{background:#fff;border-color:#7856b8;box-shadow:inset 0 0 0 1px #7856b8}
+[data-dashboard-product="booking"] .booking-operating-month .booking-calendar-zone{margin:0;font-size:.75rem}
+[data-dashboard-product="booking"] .booking-operating-month .booking-calendar-status[data-status="Belum lengkap"]{color:var(--dashboard-muted)}
+[data-dashboard-product="booking"] .booking-operating-error{display:grid;gap:8px}
+[data-dashboard-product="booking"] .booking-operating-settings{justify-self:end;font-size:.85rem;font-weight:600}
+@media(max-width:360px){[data-dashboard-product="booking"] .booking-operating-grid .booking-availability-days{gap:2px}[data-dashboard-product="booking"] .booking-operating-heading h2{font-size:1rem}[data-dashboard-product="booking"] .booking-operating-today{padding-inline:8px}}

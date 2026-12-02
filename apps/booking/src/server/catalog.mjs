@@ -3,7 +3,7 @@ import {catalogImpact,enforceImpact} from './action-guard.mjs';
 import {db,HttpError,audit} from './db.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {profile,service,resource,method,uuid,name,dateTime} from '../domain/config.mjs';
-import {calendarWeek} from '../domain/workspace-dates.mjs';
+import {calendarRange} from '../domain/workspace-dates.mjs';
 import {profileValidationMessage} from '../domain/profile-form.mjs';
 import {expireHolds} from './engine.mjs';
 import {openRange} from '../domain/availability.mjs';
@@ -126,13 +126,12 @@ export async function catalogCommand(a,cmd,preview=false){
  });
 }
 
-export async function catalogCalendar(a,anchor,kind){
- if(typeof anchor!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(anchor)||!Number.isFinite(Date.parse(anchor+'T00:00:00Z'))||new Date(anchor+'T00:00:00Z').toISOString().slice(0,10)!==anchor||!['blocks','sessions'].includes(kind))throw new HttpError(400,'Tanggal kalender tidak valid');
+export async function catalogCalendar(a,anchor,kind,period='week'){
+ if(typeof anchor!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(anchor)||!Number.isFinite(Date.parse(anchor+'T00:00:00Z'))||new Date(anchor+'T00:00:00Z').toISOString().slice(0,10)!==anchor||!['blocks','sessions'].includes(kind)||!['week','month'].includes(period))throw new HttpError(400,'Tanggal kalender tidak valid');
  return tenantWrite(a,'read',['owner'],async(c,t)=>{
-  const offset=({'Asia/Jakarta':'+07:00','Asia/Pontianak':'+07:00','Asia/Makassar':'+08:00','Asia/Jayapura':'+09:00'})[t.timezone];
-  const from=new Date(calendarWeek(anchor)[0]+'T00:00:00'+offset),to=new Date(+from+7*86400000);
+  const {from,to}=calendarRange(anchor,t.timezone,period);
   const sql=kind==='blocks'?'SELECT id,resource_id,starts_at,ends_at,reason FROM blocks WHERE tenant_id=$1 AND starts_at<$3 AND ends_at>$2 ORDER BY starts_at,id LIMIT 1001':'SELECT id,service_id,starts_at,ends_at,capacity,active FROM service_sessions WHERE tenant_id=$1 AND starts_at<$3 AND ends_at>$2 ORDER BY starts_at,id LIMIT 1001';
-  const rows=(await c.query(sql,[t.id,from.toISOString(),to.toISOString()])).rows;
+  const rows=(await c.query(sql,[t.id,from,to])).rows;
   return {entries:rows.slice(0,1000),truncated:rows.length>1000};
  });
 }

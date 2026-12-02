@@ -17,3 +17,10 @@ export function calendarDay(date,tenant,blocks){
  const partial=!closed&&windows.some(([a,b])=>overlapsClosure(a,b,global));
  return {windows,status:!windows.length?'Tutup':closed?'Diblokir':partial?'Diblokir sebagian':'Buka'};
 }
+
+export function calendarPresentation(status,blocks,sessions,complete=true){
+ if(!complete)return {tone:'unknown',hasSessions:false,label:'Status belum lengkap'};
+ const resourceBlock=blocks.some(b=>b.resource_id!==null);
+ const tone=status==='Tutup'?'closed':status==='Diblokir'?'blocked':status==='Diblokir sebagian'||resourceBlock?'partial':'open';
+ return {tone,hasSessions:sessions.length>0,label:status+(resourceBlock?', ada blokir sumber daya':'')};
+}
