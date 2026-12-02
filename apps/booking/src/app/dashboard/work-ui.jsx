@@ -22,7 +22,7 @@ export function CreateModal({title,label,children,busy=false}){const [open,setOp
 /** Booking-local confirmation content, also usable inside an existing detail dialog. */
 export function Confirmation({intent,busy=false,error='',onCancel,onConfirm,heading=true}){
  const cancel=useRef(null);
- useEffect(()=>{cancel.current?.focus();},[intent]);
+ useEffect(()=>{cancel.current?.focus();},[intent.title]);
  return <div className="booking-confirmation" data-danger={Boolean(intent.danger)}>
   <div className="booking-confirmation-heading"><span className="booking-confirmation-icon"><WorkIcon name={intent.icon||'check'}/></span>{heading&&<h3>{intent.title}</h3>}<p>{intent.description}</p></div>
   {intent.rows?.length>0&&<dl className="booking-confirmation-facts">{intent.rows.map(([label,value],i)=><div key={i}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}

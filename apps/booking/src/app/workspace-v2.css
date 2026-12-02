@@ -122,3 +122,7 @@
 .booking-confirmation[data-danger="true"] .booking-confirmation-actions .booking-confirm-submit{background:#b91c1c;border-color:#b91c1c}
 .booking-confirmation-actions button:disabled{opacity:.6;cursor:not-allowed}
 .booking-confirmation [hidden],.booking-confirm-content[hidden]{display:none!important}
+
+/* Inline review is used inside an already-open detail modal and the private status page. */
+.booking-reservation-detail.booking-confirm-content[hidden],.booking-private-form.booking-confirm-content[hidden],form.booking-confirm-content[hidden]{display:none!important}
+.booking-private-changes .booking-confirmation,.booking-reservation-detail .booking-confirmation{border:1px solid #e5e1eb;border-radius:12px;padding:14px;margin:10px 0;background:#fff}

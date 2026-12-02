@@ -1,6 +1,6 @@
 'use client';
 import PageSkeleton from '../components/page-skeleton';
-import {Modal,Empty,Notice,Stats,Tabs,Status,WorkIcon} from './work-ui';
+import {Modal,Empty,Notice,Stats,Tabs,Status,WorkIcon,Confirmation} from './work-ui';
 import {useEffect,useState,useCallback,useRef} from 'react';
 import BookingForm from '../components/booking-form';
 import QR from '../components/qr';
@@ -15,6 +15,7 @@ const offset={'Asia/Jakarta':'+07:00','Asia/Pontianak':'+07:00','Asia/Makassar':
 export default function Operator(){
  const [catalog,setCatalog]=useState(null),[listReady,setListReady]=useState(false),[items,setItems]=useState([]),[more,setMore]=useState(false),[detail,setDetail]=useState(null),[view,setView]=useState('list'),[day,setDay]=useState(''),[span,setSpan]=useState(1),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[serviceId,setServiceId]=useState(''),[resourceId,setResourceId]=useState(''),[page,setPage]=useState(0),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[scanOpen,setScanOpen]=useState(false),[summary,setSummary]=useState(null);
  const [catalogError,setCatalogError]=useState(''),[listError,setListError]=useState(''),[detailError,setDetailError]=useState(''),[detailMsg,setDetailMsg]=useState('');
+ const [review,setReview]=useState(null);const reviewRef=useRef(null),reviewTrigger=useRef(null);
  const catalogRead=useRef(null),listRead=useRef(null),detailRead=useRef(null),detailTarget=useRef(null),actionLock=useRef(false);
  const request=useCallback(async(action,data,path='/api/operator',signal)=>responseJson(await fetch(path,{method:'POST',cache:'no-store',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify(path==='/api/operator'?{action,data}:data)})),[]);
  const loadCatalog=useCallback(async()=>{
@@ -37,14 +38,14 @@ export default function Operator(){
  useEffect(()=>{if(!day||!timezone)return;return visiblePolling({run:()=>refresh(),cancel:()=>cancelRead(listRead),document,window});},[day,timezone,refresh]);
  const detailId=detail?.id;
  const readDetail=useCallback(async(id,force=false)=>{
-  if(!activeRead()||detailTarget.current!==id||(!force&&(actionLock.current||document.activeElement?.closest('dialog form'))))return false;
+  if(!activeRead()||detailTarget.current!==id||(!force&&(actionLock.current||reviewRef.current||document.activeElement?.closest('dialog form,dialog .booking-confirmation'))))return false;
   const controller=beginRead(detailRead,force);if(!controller)return false;
-  try{const d=await request('detail',{id},'/api/operator',readSignal(controller));if(!currentRead(detailRead,controller)||detailTarget.current!==id)return false;if(!force&&document.activeElement?.closest('dialog form'))return false;setDetail(d);setDetailError('');return true;}
+  try{const d=await request('detail',{id},'/api/operator',readSignal(controller));if(!currentRead(detailRead,controller)||detailTarget.current!==id)return false;if(!force&&(reviewRef.current||document.activeElement?.closest('dialog form,dialog .booking-confirmation')))return false;setDetail(d);setDetailError('');return true;}
   catch(e){if(currentRead(detailRead,controller)&&detailTarget.current===id){setDetailError(friendlyError(e));if(e.status===401&&!actionLock.current&&!document.activeElement?.closest('form'))location.assign('/login');}return false;}
   finally{finishRead(detailRead,controller);}
  },[request]);
  const open=useCallback(async id=>{setMsg('');setDetailMsg('');setDetailError('');detailTarget.current=id;if(!activeRead()){setDetailError('Koneksi terganggu. Periksa koneksi internet Anda.');return;}await readDetail(id,true);},[readDetail]);
- function closeDetail(){setMsg('');detailTarget.current=null;cancelRead(detailRead);setDetail(null);setDetailMsg('');setDetailError('');}
+ function closeDetail(){reviewRef.current=null;setReview(null);setMsg('');detailTarget.current=null;cancelRead(detailRead);setDetail(null);setDetailMsg('');setDetailError('');}
  useEffect(()=>{if(!detailId)return;return visiblePolling({run:()=>readDetail(detailId),cancel:()=>cancelRead(detailRead),document,window});},[detailId,readDetail]);
  useEffect(()=>()=>cancelRead(detailRead),[]);
  const successMessage=m=>['Tersimpan','Refund tercatat','Dana terlambat tercatat sebagai kewajiban refund','Tautan privat disalin','Nomor reservasi disalin'].includes(m);
@@ -52,10 +53,43 @@ export default function Operator(){
  function endAction(){actionLock.current=false;setBusy(false);}
  async function syncAfterAction(id){await refresh(true);if(id){detailTarget.current=id;return readDetail(id,true);}return false;}
  async function act(action,data,path){if(!beginAction())return;try{const res=await request(action,data,path);const id=data.bookingId||data.id||res.id;const opened=await syncAfterAction(id);if(action==='attendance'&&data.action==='scan')setScanOpen(false);if(detail||opened)setDetailMsg('Tersimpan');else setMsg('Tersimpan');}catch(e){(detail&&!scanOpen?setDetailMsg:setMsg)(mutationError(e));}finally{endAction();}}
- function pay(e,action,extra={}){e.preventDefault();const fd=Object.fromEntries(new FormData(e.currentTarget));act('',{...fd,...extra,action,bookingId:detail.id,...('amount'in fd?{amount:Number(fd.amount)}:{})},'/api/payments');}
- async function evidenceAction(e,action,extra,success){e.preventDefault();if(!beginAction())return;try{const fd=new FormData(e.currentTarget),file=fd.get('evidence'),j=await responseJson(await fetch('/api/payments/evidence/'+detail.id,{method:'POST',headers:{'Content-Type':file.type},body:file}));await request('',{action,bookingId:detail.id,evidenceId:j.id,method:fd.get('method'),reference:fd.get('reference'),...extra(fd)},'/api/payments');await syncAfterAction(detail.id);setDetailMsg(success);}catch(e){setDetailMsg(mutationError(e));}finally{endAction();}}
- function late(e){return evidenceAction(e,'late_receipt',fd=>({amount:Number(fd.get('amount'))}),'Dana terlambat tercatat sebagai kewajiban refund');}
- function refund(e,ob){return evidenceAction(e,'refund',()=>({obligationId:ob.id}),'Refund tercatat');}
+ function beginReview(intent,run){if(actionLock.current||reviewRef.current)return;cancelRead(detailRead);reviewTrigger.current=document.activeElement;const next={intent,run};reviewRef.current=next;setReview(next);setDetailMsg('');}
+ function closeReview(){reviewRef.current=null;setReview(null);requestAnimationFrame(()=>reviewTrigger.current?.isConnected&&reviewTrigger.current.focus());}
+ async function confirmReview(){if(actionLock.current||!reviewRef.current)return;const next=reviewRef.current;await next.run();closeReview();}
+ function customerRows(){return [['Pengunjung',detail.customer],['Layanan',detail.service],['Jadwal',fmt(detail.start)+' – '+fmt(detail.end)]];}
+ const methodLabel=method=>({cash:'Tunai',bank:'Transfer bank',qris:'QRIS'})[method]||method;
+ function reviewAction(action,data,path){
+  const descriptions={
+   cancel:['Batalkan reservasi?','Batalkan reservasi','Reservasi akan dibatalkan jika memenuhi ketentuan. Sistem menghitung kewajiban pengembalian dana sesuai aturan.',true],
+   reject:['Tolak reservasi?','Tolak reservasi','Reservasi ditolak dan slot dilepas. Dana yang telah diterima akan direkonsiliasi sesuai ketentuan.',true],
+   reject_cancel:['Tolak permintaan pembatalan?','Tolak permintaan','Permintaan pembatalan ditolak. Status reservasi mengikuti ketentuan yang berlaku.',true],
+   no_show:['Tandai tidak hadir?','Tandai tidak hadir','Status tidak hadir hanya dapat dicatat setelah toleransi keterlambatan terlewati. Ketentuan pengembalian dana tetap berlaku.',true],
+   approve_change:['Setujui perubahan jadwal?','Setujui perubahan','Jadwal berubah hanya jika seluruh syarat terpenuhi. Pastikan selisih yang dicatat benar-benar diterima.',false],
+   reject_change:['Tolak perubahan jadwal?','Tolak perubahan','Pengajuan perubahan ditolak; jadwal lama tetap berlaku sesuai status reservasi.',true],
+   complete:['Selesaikan reservasi?','Selesaikan reservasi','Pastikan layanan sudah selesai. Sistem memeriksa pelunasan dan kewajiban refund sebelum menyelesaikan reservasi.',false]
+  };
+  const item=descriptions[data.action];
+  if(!item)return act(action,data,path);
+  const [title,label,description,danger]=item,rows=customerRows();
+  if(data.action==='cancel')rows.push(['Pihak yang membatalkan',data.business?'Usaha':'Pengunjung']);
+  if(data.reason)rows.push(['Alasan',data.reason]);
+  const change=detail.changes?.find(c=>c.id===data.rescheduleId);
+  if(change)rows.push(['Jadwal baru',fmt(change.starts_at)+' – '+fmt(change.ends_at)]);
+  if(data.action==='approve_change')rows.push(['Selisih diterima',money(data.amount)],['Metode',methodLabel(data.method)],['Referensi',data.reference]);
+  beginReview({title,label,description,danger,icon:'calendar',rows},()=>act(action,data,path));
+ }
+ function pay(e,action,extra={}){e.preventDefault();const fd=Object.fromEntries(new FormData(e.currentTarget)),data={...fd,...extra,action,bookingId:detail.id,...('amount'in fd?{amount:Number(fd.amount)}:{})};
+  const proof=detail.proofs.find(p=>p.id===extra.proofId),reject=action==='verify'&&data.amount===0,rows=customerRows();
+  if(proof)rows.push(['Nominal pada bukti',money(proof.amount)]);
+  rows.push(['Dana diterima',money(data.amount)]);
+  if(data.method)rows.push(['Metode',methodLabel(data.method)]);
+  if(data.reason)rows.push(['Alasan',data.reason]);
+  rows.push(['Referensi',data.reference]);
+  beginReview({title:reject?'Tolak bukti pembayaran?':action==='verify'?'Verifikasi dana?':'Catat pelunasan?',label:reject?'Tolak bukti':action==='verify'?'Verifikasi dana':'Catat pembayaran',description:reject?'Bukti ditolak karena tidak ada dana yang diterima. Status selanjutnya mengikuti aturan reservasi.':'Pastikan nominal yang dicatat sesuai dana yang benar-benar diterima.',danger:reject,icon:'wallet',rows},()=>act('',data,'/api/payments'));
+ }
+ async function evidenceAction(fd,data,success,bookingId){if(!beginAction())return;try{const file=fd.get('evidence'),j=await responseJson(await fetch('/api/payments/evidence/'+bookingId,{method:'POST',headers:{'Content-Type':file.type},body:file}));await request('',{...data,bookingId,evidenceId:j.id,method:fd.get('method'),reference:fd.get('reference')},'/api/payments');await syncAfterAction(bookingId);setDetailMsg(success);}catch(e){setDetailMsg(mutationError(e));}finally{endAction();}}
+ function late(e){e.preventDefault();const fd=new FormData(e.currentTarget),amount=Number(fd.get('amount')),id=detail.id;beginReview({title:'Catat dana terlambat?',label:'Catat dana',icon:'wallet',description:'Dana yang dicatat menjadi kewajiban refund. Reservasi dan slot tidak diaktifkan kembali.',rows:[...customerRows(),['Dana diterima',money(amount)],['Metode',methodLabel(fd.get('method'))],['Referensi',fd.get('reference')],['Bukti',fd.get('evidence').name]]},()=>evidenceAction(fd,{action:'late_receipt',amount},'Dana terlambat tercatat sebagai kewajiban refund',id));}
+ function refund(e,ob){e.preventDefault();const fd=new FormData(e.currentTarget),id=detail.id;beginReview({title:'Catat pengembalian dana?',label:'Catat refund',icon:'wallet',description:'Pastikan dana sudah benar-benar dikembalikan. Sistem hanya mencatat transaksi, tidak mengirim uang.',rows:[...customerRows(),['Nominal refund',money(ob.amount)],['Metode',methodLabel(fd.get('method'))],['Referensi',fd.get('reference')],['Bukti',fd.get('evidence').name]]},()=>evidenceAction(fd,{action:'refund',obligationId:ob.id},'Refund tercatat',id));}
  function syncNotice(message){return message?<p role="status" className="booking-sync-warning">{message} Data yang ditampilkan mungkin belum terbaru. Sistem mencoba kembali secara otomatis.</p>:null;}
  if(!catalog||!listReady)return catalogError||listError?<section className="booking-work-panel">{syncNotice(catalogError||listError)}<button type="button" onClick={()=>catalog?refresh(true):loadCatalog()}>Coba lagi</button></section>:<PageSkeleton variant="list" compact/>;
  const fmt=x=>new Date(x).toLocaleString('id-ID',{timeZone:timezone,dateStyle:'medium',timeStyle:'short'});
@@ -75,15 +109,15 @@ export default function Operator(){
  {view!=='manual'&&(page>0||more)&&<p className="booking-reservation-pagination"><button disabled={!page} onClick={()=>setPage(p=>p-1)}>Sebelumnya</button> Halaman {page+1} <button disabled={!more} onClick={()=>setPage(p=>p+1)}>Selanjutnya</button></p>}
  {scanOpen&&<Modal title="Check-in QR" busy={busy} onClose={()=>{setScanOpen(false);setMsg('');}}>{syncNotice(listError)}<CheckinPanel busy={busy} message={msg} onScan={code=>act('attendance',{action:'scan',code})}/></Modal>}</section>
  {view==='manual'&&<BookingForm data={catalog} endpoint="/api/operator" manual onCreated={()=>refresh(true)}/>}
- {detail&&!scanOpen&&<Modal title="Detail reservasi" busy={busy} onClose={closeDetail}><Notice message={detailMsg} success={successMessage(detailMsg)} onDismiss={()=>setDetailMsg('')}/>{syncNotice(detailError||listError)}<section className="booking-reservation-detail">
+ {detail&&!scanOpen&&<Modal title={review?review.intent.title:'Detail reservasi'} busy={busy} hideClose={Boolean(review)} onClose={review?closeReview:closeDetail}><Notice message={detailMsg} success={successMessage(detailMsg)} onDismiss={()=>setDetailMsg('')}/>{syncNotice(detailError||listError)}{review&&<Confirmation intent={review.intent} busy={busy} heading={false} onCancel={closeReview} onConfirm={confirmReview}/>}<section className="booking-reservation-detail booking-confirm-content" hidden={Boolean(review)}>
  <div className="booking-detail-status" data-status={detail.status}><WorkIcon name={isTerminal(detail.status)?'clock':'calendar'}/><div><strong>{labels[detail.status]}</strong><p>{isTerminal(detail.status)?'Reservasi tidak lagi aktif.':'Status reservasi saat ini.'}</p></div></div>
  <div className="booking-detail-person"><h3>{detail.customer}</h3><p>{detail.service}</p></div>
  <dl className="booking-detail-facts"><div><dt><WorkIcon name="calendar"/> Jadwal</dt><dd>{fmt(detail.start)} – {fmt(detail.end)}</dd></div><div><dt><WorkIcon name="users"/> Peserta</dt><dd>{detail.participants}</dd></div>{detail.resources?.length>0&&<div><dt><WorkIcon name="room"/> Sumber daya</dt><dd>{detail.resources.join(', ')}</dd></div>}<div><dt>WhatsApp</dt><dd>{detail.phone}</dd></div></dl>
  <div className="booking-detail-finance"><h3>Pembayaran</h3><p>{payment.label}{payment.settlement?' · '+payment.settlement:null}</p><dl className="booking-detail-facts"><div><dt>Nilai reservasi</dt><dd>{money(detail.total)}</dd></div><div><dt>Dana diterima</dt><dd>{money(detail.balance.received)}</dd></div><div><dt>Refund</dt><dd>{money(detail.balance.refunded)}</dd></div>{!isTerminal(detail.status)&&<div><dt>Sisa tagihan</dt><dd>{money(Math.max(0,detail.total-detail.balance.net))}</dd></div>}{Number(detail.balance.refundDue)>0&&<div><dt>Refund tertunda</dt><dd>{money(detail.balance.refundDue)}</dd></div>}</dl></div>
  <div className="booking-detail-links"><div><a href={'/status/'+detail.privateToken}><WorkIcon name="link"/> Tautan privat dan dokumen pengunjung</a><button type="button" className="booking-work-secondary" aria-label="Salin tautan privat" onClick={()=>copy(location.origin+'/status/'+detail.privateToken,'Tautan privat disalin')}><WorkIcon name="copy"/></button></div><details className="booking-work-filter"><summary>Tampilkan QR reservasi</summary><QR value={(typeof location!=='undefined'?location.origin:'')+'/status/'+detail.privateToken} label="QR tautan reservasi"/></details><details className="booking-work-filter"><summary>Nomor reservasi</summary><p>{detail.id}</p><button type="button" className="booking-work-secondary" onClick={()=>copy(detail.id,'Nomor reservasi disalin')}>Salin nomor</button></details></div>
- {['approval_pending','confirmed','checked_in'].includes(detail.status)&&<div className="booking-work-actions booking-detail-primary">{detail.status==='approval_pending'&&<button disabled={busy} onClick={()=>act('attendance',{action:'confirm',id:detail.id})}>Konfirmasi</button>}{detail.status==='confirmed'&&<button disabled={busy} onClick={()=>act('attendance',{action:'checkin',id:detail.id})}>Check-in</button>}{detail.status==='checked_in'&&<button disabled={busy} onClick={()=>act('attendance',{action:'complete',id:detail.id})}>Selesaikan</button>}</div>}
+ {['approval_pending','confirmed','checked_in'].includes(detail.status)&&<div className="booking-work-actions booking-detail-primary">{detail.status==='approval_pending'&&<button disabled={busy} onClick={()=>act('attendance',{action:'confirm',id:detail.id})}>Konfirmasi</button>}{detail.status==='confirmed'&&<button disabled={busy} onClick={()=>act('attendance',{action:'checkin',id:detail.id})}>Check-in</button>}{detail.status==='checked_in'&&<button disabled={busy} onClick={()=>reviewAction('attendance',{action:'complete',id:detail.id})}>Selesaikan</button>}</div>}
  {detail.proofs.map(p=><div key={p.id}><p><a href={'/api/payments/evidence/'+p.id+'?kind=proof'} target="_blank" rel="noreferrer">Bukti pembayaran</a> {money(p.amount)} · {p.status} {p.reason}</p>{p.status==='pending'&&<form onSubmit={e=>pay(e,'verify',{proofId:p.id})}><label>Dana diterima (0 untuk tolak)<input type="number" name="amount" min="0" defaultValue={p.amount} required/></label><label>Alasan jika ditolak / berbeda<input name="reason" maxLength={500}/></label><label>Referensi unik<input name="reference" required/></label><button disabled={busy}>Verifikasi dana</button></form>}</div>)}
  {['confirmed','checked_in'].includes(detail.status)&&detail.total>detail.balance.net&&<form onSubmit={e=>pay(e,'onsite')}><h3>Pelunasan di tempat</h3><label>Nominal<input name="amount" type="number" readOnly value={detail.total-detail.balance.net}/></label><label>Metode{methods}</label><label>Referensi unik<input name="reference" required/></label><button disabled={busy}>Catat pembayaran</button></form>}
  {payment.reconciliation==='primary'?<section className="booking-work-panel" key={detail.id+'-late'}>{lateForm}</section>:payment.reconciliation==='exception'?<details className="booking-work-filter" key={detail.id+'-exception'}><summary>Rekonsiliasi khusus (dana salah transfer atau duplikat)</summary>{lateForm}</details>:null}{detail.refunds.filter(o=>o.state==='due').map(o=><form key={o.id} onSubmit={e=>refund(e,o)}><h3>Refund {money(o.amount)}</h3><label>Metode{methods}</label><label>Referensi unik<input name="reference" required/></label><label>Bukti pengembalian<input type="file" name="evidence" accept="image/jpeg,image/png,image/webp" required/></label><button disabled={busy}>Catat refund yang telah dilakukan</button></form>)}
- <Lifecycle detail={detail} catalog={catalog} act={act} busy={busy}/></section></Modal>}</>;
+ <Lifecycle detail={detail} catalog={catalog} act={reviewAction} busy={busy}/></section></Modal>}</>;
 }
