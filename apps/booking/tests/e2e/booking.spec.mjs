@@ -563,6 +563,8 @@ test('private reservation status adapts to mobile and desktop and displays relev
   await expect(page.getByRole('heading',{name:'Menunggu persetujuan',exact:true})).toBeVisible();
   await expect(page.getByText('09:00 – 09:30 WIB')).toBeVisible();
   await expect(page.getByText('Belum ada dokumen yang tersedia.',{exact:false})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Ketentuan penting',exact:true})).toHaveCount(0);
+  await expect(page.locator('.booking-policy-notice')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Ajukan pembatalan'})).not.toBeVisible();
   await page.getByText('Ajukan pembatalan',{exact:true}).first().click();
   await expect(page.getByLabel('Alasan pembatalan')).toBeVisible();
