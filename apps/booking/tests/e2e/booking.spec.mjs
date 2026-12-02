@@ -610,6 +610,23 @@ test('private reservation status adapts to mobile and desktop and displays relev
  await expect(toast).toHaveCount(0);
 });
 
+test('visitor status distinguishes DP and full upfront payment from confirmation',async({page})=>{
+ const token='a'.repeat(43),fixture={id:'1869f307-5927-4124-93bb-ad2dbe4dc76c',flowVersion:2,tenantName:'Usaha contoh',timezone:'Asia/Jakarta',service:'Full Service',customerName:'Pengunjung contoh',status:'held',start:'2026-12-02T02:00:00Z',end:'2026-12-02T02:30:00Z',holdUntil:'2026-12-01T16:35:00Z',participants:1,total:15000,upfront:5000,received:0,refunded:0,allocations:[],payments:[],proofs:[],changes:[],cancellations:[],reschedule:{enabled:false}};
+ await page.route('**/api/status/'+token,route=>route.fulfill({json:fixture}));
+ for(const upfront of [5000,15000]){
+  fixture.upfront=upfront;fixture.status='held';
+  await page.goto('/status/'+token);
+  await expect(page.getByRole('heading',{name:'Menunggu pembayaran',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Menunggu konfirmasi',exact:true})).toHaveCount(0);
+  fixture.status='proof_pending';
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Menunggu verifikasi',exact:true})).toBeVisible();
+ }
+ fixture.upfront=0;fixture.status='approval_pending';
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'Menunggu konfirmasi',exact:true})).toBeVisible();
+});
+
 test('operator detail polling recovers without leaking modal errors or disturbing the list',async({page,browser})=>{
  const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!adminPassword,'Disposable bootstrap fixture required');

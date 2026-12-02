@@ -12,7 +12,8 @@ export const statuses={
  expired:['Kedaluwarsa','neutral','Batas waktu pengajuan telah berakhir.'],
  no_show:['Tidak hadir','neutral','Reservasi tercatat sebagai tidak hadir.']
 };
-export function statusInfo(status,flowVersion=1){const info=statuses[status]??['Status reservasi','neutral','Pantau halaman ini untuk pembaruan.'];return flowVersion===2&&['held','proof_pending','approval_pending','correction'].includes(status)?['Menunggu konfirmasi',info[1],info[2]]:flowVersion===2&&status==='checked_in'?['Berlangsung',info[1],info[2]]:info;}
+export function statusInfo(status,flowVersion=1){const info=statuses[status]??['Status reservasi','neutral','Pantau halaman ini untuk pembaruan.'];return flowVersion===2&&status==='approval_pending'?['Menunggu konfirmasi',info[1],info[2]]:flowVersion===2&&status==='checked_in'?['Berlangsung',info[1],info[2]]:info;}
+export const reservationStatusLabels=Object.fromEntries(Object.keys(statuses).map(status=>[status,statusInfo(status,2)[0]]));
 export const proofLabels={pending_scan:'Sedang diperiksa',pending:'Menunggu verifikasi',accepted:'Diterima',rejected:'Ditolak'};
 export const changeLabels={pending:'Menunggu persetujuan',approved:'Disetujui',rejected:'Ditolak',expired:'Kedaluwarsa'};
 export function remainingPayment(d){return Math.max(0,Number(d.total)-Number(d.received)+Number(d.refunded??0));}

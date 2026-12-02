@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {statusInfo,statusSchedule,remainingPayment,proofLabels} from '../src/domain/private-status.mjs';
+import {statusInfo,statusSchedule,remainingPayment,proofLabels,reservationStatusLabels} from '../src/domain/private-status.mjs';
 test('booking states have localized labels and semantic tones',()=>{
  for(const state of ['held','proof_pending','approval_pending','correction','confirmed','checked_in','completed','cancelled','rejected','expired','no_show'])assert.ok(statusInfo(state)[2]);
  assert.equal(statusInfo('approval_pending')[0],'Menunggu persetujuan');
@@ -43,8 +43,11 @@ test('change visibility enforces snapshot, cutoff, approved count, and pending r
  assert.equal(cancellationActions(base,{now:now+61*60000}).canChange,false);
 });
 
-test('booking-first groups internal waiting states while preserving useful instructions and legacy labels',()=>{
- for(const s of ['held','proof_pending','approval_pending','correction']){assert.equal(statusInfo(s,2)[0],'Menunggu konfirmasi');assert.ok(statusInfo(s,2)[2]);}
+test('booking-first distinguishes payment, verification, correction and confirmation stages',()=>{
+ const expected={held:'Menunggu pembayaran',proof_pending:'Menunggu verifikasi',approval_pending:'Menunggu konfirmasi',correction:'Perbaiki pembayaran'};
+ for(const [s,label] of Object.entries(expected)){assert.equal(statusInfo(s,2)[0],label);assert.equal(reservationStatusLabels[s],label);assert.ok(statusInfo(s,2)[2]);}
+ assert.equal(statusInfo('held',1)[0],'Menunggu pembayaran');
+ assert.equal(statusInfo('approval_pending',1)[0],'Menunggu persetujuan');
  assert.equal(statusInfo('checked_in',2)[0],'Berlangsung');
  assert.equal(statusInfo('checked_in',1)[0],'Hadir');
  assert.equal(statusInfo('completed',2)[0],'Selesai');
