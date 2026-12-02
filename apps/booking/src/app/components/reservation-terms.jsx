@@ -6,5 +6,5 @@ export function PolicyRows({rows}){
 
 export default function ReservationTerms({policy,total,review=false}){
  const rows=reservationTerms(policy,total);
- return <div className="booking-policy-notice" data-restricted={rows.some(r=>r[2])}><h3>Ketentuan penting</h3><PolicyRows rows={rows}/>{review&&<p><strong>Pastikan detail reservasi sudah benar sebelum melanjutkan.</strong></p>}</div>;
+ return <div className="booking-policy-notice" data-restricted={rows.some(r=>r[2])}>{!review&&<h3>Ketentuan penting</h3>}<PolicyRows rows={rows}/></div>;
 }

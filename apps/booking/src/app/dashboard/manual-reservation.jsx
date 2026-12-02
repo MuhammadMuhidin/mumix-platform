@@ -4,10 +4,10 @@ import {Modal,Confirmation,WorkIcon} from './work-ui';
 import ReservationTerms from '../components/reservation-terms';
 import {BookingDateCalendar,useAvailabilityPreview} from '../components/booking-availability';
 import {bookingError,dateError,timeError,participantError,localDate} from '../../domain/public-booking-slots.mjs';
-import {normalizePhone,validateAnswers} from '../../domain/availability.mjs';
+import {normalizePhone} from '../../domain/availability.mjs';
 import {durationLabel,durationOptions,initialSelection,dateBounds,slotCandidates,minute} from '../../domain/manual-reservation.mjs';
 import {friendlyError,responseJson} from '../../domain/visible-polling.mjs';
-const blank={name:'',phone:'',answers:{},methodId:'',consent:false};
+const blank={name:'',phone:'',methodId:'',consent:false};
 const money=n=>Number(n).toLocaleString('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
 const clock=(v,tz)=>new Date(v).toLocaleTimeString('id-ID',{timeZone:tz,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const dateLabel=(v,tz)=>new Date(v).toLocaleDateString('id-ID',{timeZone:tz,weekday:'long',day:'numeric',month:'short',year:'numeric'});
@@ -47,8 +47,8 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  function selectSlot(candidate,quote){if(!quote?.available)return;setDirty(true);setSlot({...candidate,quote});setVisitor(v=>({...v,methodId:'',consent:false}));setMsg('');attempt.current=null;}
  async function next(e){e.preventDefault();if(lock.current)return;if(step===1){if(!slot||!candidates.some(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range))){setMsg('Pilih jadwal yang tersedia terlebih dahulu.');return;}lock.current=true;setBusy(true);setMsg('');try{const q=await request('quote',slot.range);setSlot({...slot,quote:q});go(2);}catch(e){setSlot(null);setChecks(null);setRetry(x=>x+1);setMsg(bookingError(friendlyError(e)));}finally{lock.current=false;setBusy(false);}return;}
  }
- async function book(e){e.preventDefault();if(lock.current||!visitor.consent||!slot)return;if(!uncertain){try{normalizePhone(visitor.phone);validateAnswers(s.fields,Object.fromEntries(Object.entries(visitor.answers).filter(([,value])=>value!=='')));if(!visitor.name.trim())throw Error('Nama pengunjung wajib diisi.');}catch(e){setMsg(bookingError(e.message));return;}}if(!uncertain&&slot.quote.upfront>0&&!catalog.methods.some(m=>m.id===visitor.methodId)){setMsg('Pilih metode pembayaran.');return;}
-  const payload=uncertain?attempt.current?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:Object.fromEntries(Object.entries(visitor.answers).filter(([,value])=>value!=='')),methodId:slot.quote.upfront>0?visitor.methodId:null,consent:true};
+ async function book(e){e.preventDefault();if(lock.current||!visitor.consent||!slot)return;if(!uncertain){try{normalizePhone(visitor.phone);if(!visitor.name.trim())throw Error('Nama pengunjung wajib diisi.');}catch(e){setMsg(bookingError(e.message));return;}}if(!uncertain&&slot.quote.upfront>0&&!catalog.methods.some(m=>m.id===visitor.methodId)){setMsg('Pilih metode pembayaran.');return;}
+  const payload=uncertain?attempt.current?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:{},methodId:slot.quote.upfront>0?visitor.methodId:null,consent:true};
   if(!payload)return;const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,payload,key:secureKey()};
   lock.current=true;setBusy(true);setMsg('');
   try{const b=await request('book',{...attempt.current.payload,key:attempt.current.key});setUncertain(false);void onCreated(b);}
@@ -84,7 +84,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
      </>}</fieldset>
      </>}
     </>}
-    {step===2&&<><label>Nama pengunjung<input autoComplete="name" maxLength={150} value={visitor.name} required onChange={e=>editVisitor({name:e.target.value})}/></label><label>Nomor WhatsApp<input type="tel" autoComplete="tel" inputMode="tel" maxLength={40} value={visitor.phone} required onChange={e=>editVisitor({phone:e.target.value})}/></label>{s.fields.map(f=><label key={f.key}>{f.label}{f.type==='choice'?<select required={f.required} value={visitor.answers[f.key]??''} onChange={e=>editVisitor({answers:{...visitor.answers,[f.key]:e.target.value}})}><option value="">Pilih</option>{f.options.map(o=><option key={o}>{o}</option>)}</select>:f.type==='long_text'?<textarea required={f.required} maxLength={2000} value={visitor.answers[f.key]??''} onChange={e=>editVisitor({answers:{...visitor.answers,[f.key]:e.target.value}})}/>:<input type={f.type==='number'?'number':'text'} required={f.required} maxLength={300} value={visitor.answers[f.key]??''} onChange={e=>editVisitor({answers:{...visitor.answers,[f.key]:f.type==='number'&&e.target.value!==''?Number(e.target.value):e.target.value}})}/>}</label>)}</>}
+    {step===2&&<><label>Nama pengunjung<input autoComplete="name" maxLength={150} value={visitor.name} required onChange={e=>editVisitor({name:e.target.value})}/></label><label>Nomor WhatsApp<input type="tel" autoComplete="tel" inputMode="tel" maxLength={40} value={visitor.phone} required onChange={e=>editVisitor({phone:e.target.value})}/></label></>}
     {step===2&&<><div className="booking-manual-review">{summary}</div>
      <p className="booking-manual-hint">{slot.quote.upfront>0?'Reservasi dikonfirmasi setelah pembayaran diterima.':s.confirmation==='manual'?'Reservasi menunggu persetujuan operator.':'Reservasi dikonfirmasi otomatis.'} {slot.quote.total===0?'Gratis.':s.paymentMode==='onsite'?'Bayar di tempat.':s.paymentMode==='deposit'?'Pembayaran uang muka.':'Bayar penuh di muka.'}</p>
      {slot.quote.upfront>0&&<fieldset><legend>Metode pembayaran</legend><div className="booking-manual-options">{catalog.methods.map(m=><button type="button" key={m.id} disabled={busy||uncertain} className="booking-manual-choice" aria-pressed={visitor.methodId===m.id} onClick={()=>editVisitor({methodId:m.id})}>{m.label}</button>)}</div>{!catalog.methods.length&&<p role="alert">Belum ada metode pembayaran aktif.</p>}</fieldset>}
