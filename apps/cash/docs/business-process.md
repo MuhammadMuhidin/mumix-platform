@@ -62,4 +62,4 @@ Belum ada persetujuan pemilik yang direkam untuk keputusan dalam tabel.
 - Login pertama setelah pembuatan/reset membatasi sesi sampai kata sandi pribadi dibuat. Tidak perlu memasukkan ulang kata sandi sementara. Kata sandi baru harus 15–128 karakter, berbeda dari sebelumnya, dan dikonfirmasi.
 - Perubahan mandiri pada akun aktif membutuhkan kata sandi saat ini dan konfirmasi kata sandi baru. Menu Ganti kata sandi tersedia dari akun. Reset/perubahan mencabut sesi lama dan dicatat dalam audit; kredensial tidak dicatat dalam log.
 - Akun aktif lama tidak dipaksa mengganti kata sandi melalui migrasi. Kata sandi disimpan sebagai hash, bukan plaintext. Autentikasi dan data tiap produk tetap independen.
-- Kode aktivasi lama yang sudah diterbitkan tetap diterima hingga kedaluwarsa; akun baru memakai login dengan kata sandi sementara.
+- Satu formulir login email dan kata sandi untuk semua akun. Kode aktivasi lama dihentikan; sebelum rilis, periksa akun aktif tanpa hash dan terbitkan ulang kata sandi sementara pelanggan atau reset kata sandi admin melalui operator. Lihat README untuk langkah transisi.

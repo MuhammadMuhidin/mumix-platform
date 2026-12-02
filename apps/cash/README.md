@@ -27,14 +27,14 @@ printf '%s' "$admin_password" | sh infra/local.sh operator npm run admin -- boot
 unset admin_password
 ```
 
-Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensial admin, jalankan `sh infra/local.sh operator npm run admin -- reset "$admin_email"` di terminal privat. Reset mencabut semua sesi dan menghasilkan kode sekali pakai yang berakhir dalam 30 menit. Hindari merekam keluaran terminal atau meneruskan kode ke log.
+Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensial admin, jalankan `make reset-password PRODUCT=cash` dari root monorepo untuk produksi, atau ulangi input kata sandi tersembunyi di atas dengan mengganti `bootstrap` menjadi `reset-password` untuk lokal. Reset mencabut semua sesi dan membatalkan kode lama. Hindari merekam kata sandi atau meneruskannya ke log.
 
 ### Alur pertama
 
 1. Masuk di `/login`. Di **Paket Langganan** pada `/admin`, buat paket dengan durasi dan harga yang ditetapkan operator.
-2. Buat pelanggan. Aplikasi membuat akun dan satu tenant dalam transaksi yang sama. Kirim kode sekali pakai melalui kanal privat yang telah diverifikasi.
+2. Buat pelanggan. Aplikasi membuat akun dan satu tenant dalam transaksi yang sama. Kirim kata sandi sementara (berlaku 24 jam) melalui kanal privat yang telah diverifikasi.
 3. Buka tab **Langganan**, pilih pelanggan dan paket, dan aktifkan setelah pembayaran langganan diverifikasi.
-4. Pelanggan menetapkan kata sandi di bagian **Aktivasi atau reset** pada `/login`. Di **Transparansi**, simpan nama dan slug, periksa pratinjau, lalu konfirmasi publikasi.
+4. Pelanggan masuk di `/login` menggunakan email dan kata sandi sementara, lalu wajib membuat kata sandi baru tanpa memasukkan ulang kata sandi sementara. Di **Transparansi**, simpan nama dan slug, periksa pratinjau, lalu konfirmasi publikasi.
 5. Uji `/member/[slug]` dari sesi anonim. Arsip, suspensi, pencabutan, atau akhir masa aktif segera menutup portal.
 
 ### Mencatat kas dan menagih iuran
@@ -135,4 +135,6 @@ sh infra/local.sh test npm run test:e2e
 ### Reset password admin produksi
 
 Setelah rilis yang mendukung reset terpasang, jalankan dari root monorepo `make reset-password PRODUCT=cash` pada terminal privat. Masukkan email/username admin aktif, password baru, dan ulangi password. Password dikirim melalui stdin, bukan argumen; sesi lama dicabut. Target ini tidak membuat akun, mengaktifkan akun nonaktif, atau mereset akun pelanggan. `make admin` tetap hanya bootstrap. Jika checkout belum cocok dengan rilis, jalankan update produk terlebih dahulu.
-Mekanisme kode pemulihan sekali pakai lokal tetap tersedia; reset produksi langsung membatalkan kode lama dan mencatat audit operator.
+Reset lokal dan produksi langsung membatalkan kode lama dan mencatat audit operator. Form dan endpoint aktivasi lama telah dihentikan.
+
+Sebelum memperbarui instalasi lama, operator harus memeriksa akun aktif tanpa hash kata sandi melalui koneksi migrator privat (`SELECT role, count(*) FROM accounts WHERE status='ACTIVE' AND password_hash IS NULL GROUP BY role;`). Jika ada, terbitkan ulang kata sandi sementara pelanggan melalui admin atau reset kata sandi admin melalui operator. Jangan menampilkan kode lama atau menghapus akun. Akun tertangguh yang belum memiliki kata sandi memerlukan reset setelah dipulihkan. Tidak diperlukan migrasi schema; histori audit dan tabel lama tetap dipertahankan.

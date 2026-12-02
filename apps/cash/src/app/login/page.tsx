@@ -28,31 +28,6 @@ export default async function Login() {
               },
             ]}
           />
-        <details className="mumix-auth-activation">
-          <summary>Gunakan kode aktivasi lama</summary>
-          <p>Akun baru masuk menggunakan email dan kata sandi sementara. Bagian ini hanya untuk kode lama yang belum kedaluwarsa.</p>
-          <ActionForm
-            path="/api/auth/redeem"
-            label="Tetapkan kata sandi"
-            login
-            fields={[
-              {
-                name: "credential",
-                label: "Kode sekali pakai",
-                autoComplete: "one-time-code",
-              },
-              {
-                name: "password",
-                label: "Kata sandi baru (minimal 15 karakter)",
-                type: "password",
-                autoComplete: "new-password",
-                minLength: 15,
-                maxLength: 128,
-              },
-              {name:'confirmation',label:'Ulangi kata sandi',type:'password',autoComplete:'new-password',minLength:15,maxLength:128},
-            ]}
-          />
-        </details>
       </section>
     </div>
   );
