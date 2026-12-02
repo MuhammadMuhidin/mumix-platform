@@ -31,7 +31,7 @@ export function columnWidths(columns,total,rows=[],measureWidth=null){
    const tokens=c==='WhatsApp'||currencyLabel(c)?[v]:v.split(/[\s-]+/);
    for(const word of tokens)needed=Math.max(needed,measureWidth(word,8,false)+12);
   }
-  return Math.max(base[i]*(priority?.92:.72),Math.min(needed,base[i]*(priority?1.65:1.25)));
+  return Math.max(base[i]*(priority ? .92 : .72),Math.min(needed,base[i]*(priority ? 1.65 : 1.25)));
  });
  const allocated=needs.reduce((a,b)=>a+b,0);
  if(allocated>=total)return needs.map(v=>v*total/allocated);
@@ -73,7 +73,7 @@ export async function renderBookingPdf(doc){
  p.registerFont('bold',path.join(fonts,'noto-sans-latin-700-normal.woff'));
  const bytes=new Promise((resolve,reject)=>{const chunks=[];p.on('data',x=>chunks.push(x));p.on('error',reject);p.on('end',()=>resolve(Buffer.concat(chunks)));});
  const width=()=>p.page.width-2*margin,bottom=()=>p.page.height-margin-30;
- let y=margin,tableHeader=false;
+ let y=margin,tableHeader=false,tablePageTop=0;
  function style(size=10,bold=false,color=ink){p.font(bold?'bold':'regular').fontSize(size).fillColor(color);}
  function textWidth(text,size=8,bold=false){style(size,bold);return p.widthOfString(text);}
  function measure(text,w,size=10,bold=false){style(size,bold);return p.heightOfString(text||'—',{width:w,lineGap:2});}
@@ -89,7 +89,7 @@ export async function renderBookingPdf(doc){
   const date=receipt?'Zona waktu: '+printable(doc.timezone):'Periode: '+printable(doc.from)+' – '+printable(doc.to)+' · '+printable(doc.timezone);
   write(date,margin,y,w,9,false,muted);y+=measure(date,w,9)+12;rule(y);y+=14;
  }
- function newPage(){p.addPage();header(true);if(tableHeader)drawTableHeader();}
+ function newPage(){p.addPage();header(true);if(tableHeader){drawTableHeader();tablePageTop=y;}}
  function ensure(h){if(y+h>bottom())newPage();}
  // Split long values by measured height rather than truncate or overlap the footer.
  function fitting(text,w,h,size,bold=false){
@@ -165,7 +165,7 @@ export async function renderBookingPdf(doc){
   let remaining=values.map((v,i)=>wrapPdfText(v,widths[i]-12,t=>textWidth(t,sizes[i])));
   const rowHeight=()=>Math.max(23,...remaining.map((lines,i)=>lines.length*heights[i]+12));
   // Normal transactions remain intact. Only a row taller than a fresh page is split.
-  if(y+rowHeight()>bottom())newPage();
+  if(y+rowHeight()>bottom()&&(!tablePageTop||rowHeight()<=bottom()-tablePageTop))newPage();
   do{
    if(bottom()-y<Math.max(...heights)+12)newPage();
    const space=bottom()-y-12;
@@ -202,7 +202,7 @@ export async function renderBookingPdf(doc){
   section('Ringkasan laporan');summaryGrid(data);
   y+=12;section('Rincian data');
   if(!doc.rows.length){write('Tidak ada data pada periode ini.',margin,y,width(),10,false,muted);}
-  else if(columns.length){ensure(55);tableHeader=true;drawTableHeader();doc.rows.forEach(drawRow);}
+  else if(columns.length){ensure(90);tableHeader=true;drawTableHeader();tablePageTop=y;doc.rows.forEach(drawRow);}
  }
  const printed=new Date(doc.asOf).toLocaleString('id-ID',{timeZone:doc.timezone,dateStyle:'medium',timeStyle:'short'});
  const pages=p.bufferedPageRange();
