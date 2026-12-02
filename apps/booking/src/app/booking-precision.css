@@ -425,4 +425,8 @@ body[data-mumix-product="booking"] .booking-consent-dialog-content dt{font-size:
 body[data-mumix-product="booking"] .booking-consent-dialog-content dd{font-size:.85rem;margin:0;min-width:0;overflow-wrap:anywhere}
 body[data-mumix-product="booking"] .booking-consent-dialog>footer{border-top:1px solid #e6e1ec}
 body[data-mumix-product="booking"] .booking-consent-dialog>footer button{width:100%;min-height:44px;margin:0;border:0;border-radius:9px;background:var(--booking-consent-accent,#7444bf);color:white;font-weight:650}
+body[data-mumix-product="booking"] .booking-consent-dialog>footer[data-approval="true"]{display:flex;gap:10px}
+body[data-mumix-product="booking"] .booking-consent-dialog>footer[data-approval="true"] button{flex:1;min-width:0}
+body[data-mumix-product="booking"] .booking-consent-dialog>footer[data-approval="true"] button:first-child{background:white;color:var(--booking-consent-accent,#7444bf);border:1px solid #e6e1ec}
+body[data-mumix-product="booking"] .booking-consent-dialog>footer[data-approval="true"] button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:360px){body[data-mumix-product="booking"] .booking-consent-dialog>header,body[data-mumix-product="booking"] .booking-consent-dialog>footer{padding:12px 14px}body[data-mumix-product="booking"] .booking-consent-dialog-content{padding-inline:14px}}
