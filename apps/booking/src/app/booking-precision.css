@@ -1,0 +1,197 @@
+/* Booking workflows only. Landing, public packages and FAQ deliberately excluded. */
+body[data-mumix-product="booking"] :is(.mumix-shared-dashboard,.booking-public-flow,.booking-private-status,.booking-public-success,.mumix-auth-card){
+ --booking-control:48px;--booking-target:44px;--booking-radius:9px;--booking-gap:8px;
+}
+[data-dashboard-product="booking"] .mumix-work-content{gap:14px;min-width:0}
+[data-dashboard-product="booking"] .mumix-work-group{display:grid;gap:14px}
+[data-dashboard-product="booking"] .booking-work-panel{margin:0;border-radius:14px;gap:12px}
+[data-dashboard-product="booking"] .booking-work-card{padding:12px;gap:10px;min-width:0;border-radius:10px;grid-auto-rows:auto}
+[data-dashboard-product="booking"] :is(.booking-work-panel,.booking-work-modal,.booking-admin-plan-list,.booking-subscription-form,.booking-subscription-history) :is(h2,h3){line-height:1.3;overflow-wrap:anywhere}
+[data-dashboard-product="booking"] :is(.booking-work-panel,.booking-work-modal,.booking-subscription-form,.booking-admin-plans) label{margin:0;min-width:0;gap:6px;line-height:1.4;font-size:.9rem}
+body[data-mumix-product="booking"] :is(.booking-work-panel,.booking-work-modal,.booking-subscription-form,.booking-admin-plans,.mumix-auth-card,.booking-public-step,.booking-private-status) :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]),select){
+ box-sizing:border-box;display:block;width:100%;min-width:0;max-width:100%;height:48px;min-height:48px;margin:0;padding:0 12px;font-size:16px;line-height:1.25;border-radius:9px
+}
+body[data-mumix-product="booking"] :is(.booking-work-panel,.booking-work-modal,.booking-subscription-form,.booking-admin-plans,.booking-public-step,.booking-private-status) textarea{
+ box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:86px;padding:10px 12px;line-height:1.5;font-size:16px;border-radius:9px;resize:vertical
+}
+body[data-mumix-product="booking"] :is(.booking-work-panel,.booking-work-modal,.booking-private-status,.booking-public-step) :is(input[type=checkbox],input[type=radio]){width:18px;height:18px;min-height:0;flex:none;margin:0;accent-color:#7856b8}
+[data-dashboard-product="booking"] :is(.booking-work-panel,.booking-work-modal,.booking-admin-plans,.booking-subscription-form,.booking-subscription-history) :is(button,.button){
+ box-sizing:border-box;min-width:0;min-height:44px;border-radius:9px;line-height:1.25;white-space:normal
+}
+[data-dashboard-product="booking"] :is(.booking-work-panel,.booking-work-modal) button:not(.booking-reservation-card):not(.booking-media-tile):not(.booking-manual-choice){
+ align-items:center;justify-content:center
+}
+[data-dashboard-product="booking"] .booking-work-icon{display:inline-block;vertical-align:middle;flex:none}
+[data-dashboard-product="booking"] .booking-work-card-head{align-items:center;gap:10px;min-width:0}
+[data-dashboard-product="booking"] .booking-work-card-head>div{flex:1;min-width:0}
+[data-dashboard-product="booking"] .booking-work-card-head>button{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:44px;margin:0;padding:8px 10px}
+[data-dashboard-product="booking"] .booking-work-tabs{gap:6px;align-items:stretch}
+[data-dashboard-product="booking"] .booking-work-tabs>button{display:flex;align-items:center;justify-content:center;text-align:center;min-width:0;min-height:44px;margin:0;padding:6px 8px;line-height:1.25}
+[data-dashboard-product="booking"] .booking-work-stats{gap:8px}
+[data-dashboard-product="booking"] .booking-work-stats article{min-height:76px;padding:12px;border-radius:10px;align-content:start;gap:6px}
+[data-dashboard-product="booking"] .booking-work-stats strong{font-variant-numeric:tabular-nums;line-height:1.15}
+[data-dashboard-product="booking"] .booking-work-stats small{line-height:1.35;overflow-wrap:normal}
+[data-dashboard-product="booking"] :is(.booking-master-actions,.booking-payment-actions,.booking-report-exports,.booking-precision-reservation-actions,.booking-precision-form-actions){
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;min-width:0
+}
+[data-dashboard-product="booking"] :is(.booking-master-actions,.booking-payment-actions,.booking-report-exports,.booking-precision-reservation-actions,.booking-precision-form-actions)>:is(button,a){
+ display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-width:0;min-height:44px;height:auto;padding:8px 8px;margin:0;text-align:center;line-height:1.25
+}
+[data-dashboard-product="booking"] .booking-precision-form-actions>:only-child{grid-column:1/-1}
+[data-dashboard-product="booking"] .booking-precision-form-actions{padding-top:12px;border-top:1px solid var(--dashboard-line)}
+[data-dashboard-product="booking"] .booking-precision-form-actions>button{min-height:48px}
+[data-dashboard-product="booking"] .booking-master-head{grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px}
+[data-dashboard-product="booking"] .booking-master-head>div{min-width:0;overflow-wrap:anywhere}
+[data-dashboard-product="booking"] .booking-master-head .booking-master-visual{width:44px;height:44px}
+[data-dashboard-product="booking"] .booking-master-head>.booking-work-status{max-width:100%;grid-column:auto;justify-self:end}
+[data-dashboard-product="booking"] .booking-work-status{border-radius:6px;line-height:1.3;font-size:.75rem;white-space:normal;text-align:center;overflow-wrap:normal;flex:none}
+[data-dashboard-product="booking"] .booking-work-card>.booking-master-actions{margin-top:auto}
+[data-dashboard-product="booking"] .booking-work-card:has(>.booking-master-actions){grid-template-rows:auto 1fr auto}
+[data-dashboard-product="booking"] .booking-work-card:has(>.booking-master-actions)>p{min-width:0}
+[data-dashboard-product="booking"] .booking-work-card:has(>.booking-master-actions):has(>p:nth-of-type(2)){grid-template-rows:auto}
+[data-dashboard-product="booking"] .booking-work-card>.booking-work-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+[data-dashboard-product="booking"] .booking-work-card>.booking-work-actions>button{display:flex;align-items:center;justify-content:center;margin:0;width:100%;min-width:0;padding:8px}
+[data-dashboard-product="booking"] .booking-reservation-overview .booking-scan-action{width:100%;margin:0}
+[data-dashboard-product="booking"] .booking-reservation-card{padding:12px;gap:8px;min-width:0;text-align:left}
+[data-dashboard-product="booking"] .booking-reservation-card-top{grid-template-columns:60px minmax(0,1fr) 16px;gap:8px;align-items:center}
+[data-dashboard-product="booking"] .booking-time-tile{width:auto;min-width:0;box-sizing:border-box;font-variant-numeric:tabular-nums}
+[data-dashboard-product="booking"] .booking-reservation-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+[data-dashboard-product="booking"] .booking-reservation-card-bottom>span:last-child{min-width:0;text-align:right;overflow-wrap:anywhere}
+[data-dashboard-product="booking"] :is(.booking-date-nav,.booking-calendar-navigation){display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;gap:6px}
+[data-dashboard-product="booking"] :is(.booking-date-nav,.booking-calendar-navigation)>button{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;margin:0;line-height:1}
+[data-dashboard-product="booking"] :is(.booking-reservation-pagination,.booking-report-pagination,.booking-subscription-pagination){display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;text-align:center;font-size:.8rem;min-width:0}
+[data-dashboard-product="booking"] :is(.booking-reservation-pagination,.booking-report-pagination,.booking-subscription-pagination)>button{padding:6px 4px;min-height:44px;margin:0;font-size:.78rem;overflow-wrap:normal}
+[data-dashboard-product="booking"] .booking-precision-facts{display:grid;gap:0;margin:0}
+[data-dashboard-product="booking"] :is(.booking-precision-facts,.booking-detail-facts)>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--dashboard-line)}
+[data-dashboard-product="booking"] :is(.booking-precision-facts,.booking-detail-facts)>div:last-child{border-bottom:0}
+[data-dashboard-product="booking"] .booking-precision-facts dt{font-size:.85rem;color:var(--dashboard-muted)}
+[data-dashboard-product="booking"] .booking-precision-facts dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere;min-width:0;font-size:.88rem}
+[data-dashboard-product="booking"] .booking-detail-links>div{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}
+[data-dashboard-product="booking"] .booking-detail-links>div>button{width:44px;height:44px;display:grid;place-items:center;padding:0}
+[data-dashboard-product="booking"] .booking-detail-links>div>a{min-height:44px;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere;min-width:0}
+[data-dashboard-product="booking"] .booking-reservation-detail form{display:grid;gap:12px;margin:0;padding:12px;border:1px solid var(--dashboard-line);border-radius:10px;box-shadow:none}
+[data-dashboard-product="booking"] .booking-reservation-detail form>button{min-height:48px}
+[data-dashboard-product="booking"] .booking-work-modal:not([data-hide-close="true"]){max-height:calc(100dvh - 24px);overscroll-behavior:contain}
+[data-dashboard-product="booking"] .booking-work-modal-body>header{align-items:center;min-height:48px}
+[data-dashboard-product="booking"] .booking-work-modal-body>header>button{display:flex;align-items:center;justify-content:center;flex:none;min-height:44px;margin:0}
+[data-dashboard-product="booking"] .booking-precision-form-modal{width:min(520px,calc(100% - 24px))}
+[data-dashboard-product="booking"] .booking-work-modal form[hidden]{display:none!important}
+[data-dashboard-product="booking"] .booking-work-modal .booking-work-form{gap:12px}
+[data-dashboard-product="booking"] .booking-service-editor .booking-precision-service-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+[data-dashboard-product="booking"] .booking-service-editor .booking-precision-service-steps>button{min-height:44px;padding:6px 4px;font-size:.8rem}
+[data-dashboard-product="booking"] .booking-service-editor fieldset{gap:12px;border-radius:10px}
+[data-dashboard-product="booking"] .booking-service-editor :is(.booking-work-fields,.booking-work-summary){align-items:start;gap:10px}
+[data-dashboard-product="booking"] .booking-service-editor .booking-work-summary dd{text-align:right;min-width:0}
+[data-dashboard-product="booking"] .booking-calendar-controls label{gap:6px;margin:0;min-width:0}
+[data-dashboard-product="booking"] .booking-calendar-strip>button{display:grid;justify-items:center;align-content:center;min-width:0;min-height:52px;padding:3px 0;margin:0;gap:4px;line-height:1.2}
+[data-dashboard-product="booking"] .booking-calendar-strip>button small{font-size:.68rem}
+[data-dashboard-product="booking"] .booking-calendar-day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+[data-dashboard-product="booking"] .booking-media-grid{align-items:stretch}
+[data-dashboard-product="booking"] .booking-media-grid .booking-work-card{grid-template-rows:auto auto 1fr auto}
+[data-dashboard-product="booking"] .booking-media-tile.booking-media-qris{aspect-ratio:1;max-width:240px;justify-self:center}
+[data-dashboard-product="booking"] .booking-upload-zone{display:grid;justify-items:center;gap:8px;min-height:136px;padding:12px;text-align:center}
+[data-dashboard-product="booking"] .booking-upload-zone input[type=file]{width:100%;max-width:100%;min-width:0;min-height:44px;font-size:.85rem;padding:8px}
+[data-dashboard-product="booking"] .booking-upload-zone>.booking-work-icon{width:30px;height:30px}
+[data-dashboard-product="booking"] .booking-work-preview{max-width:100%;max-height:240px;object-fit:contain;justify-self:center}
+[data-dashboard-product="booking"] .booking-publication-hero{grid-template-columns:44px minmax(0,1fr) auto;align-items:center}
+[data-dashboard-product="booking"] .booking-publication-hero>.booking-work-status{grid-column:auto;justify-self:end}
+[data-dashboard-product="booking"] .booking-work-checklist li{align-items:center;min-height:36px;gap:8px}
+[data-dashboard-product="booking"] .booking-work-checklist li>span{min-width:0;overflow-wrap:anywhere}
+[data-dashboard-product="booking"] .booking-work-checklist li>a{display:inline-flex;align-items:center;min-height:44px;flex:none}
+[data-dashboard-product="booking"] .booking-work-url{padding:10px;background:#f4f4f7;border-radius:8px;overflow-wrap:anywhere;font-size:.85rem}
+[data-dashboard-product="booking"] .booking-precision-publication-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+[data-dashboard-product="booking"] .booking-precision-publication-actions>a:last-child:nth-child(3){grid-column:1/-1;background:white;color:var(--dashboard-accent);border:1px solid #d7cbe9}
+[data-dashboard-product="booking"] .booking-publication-panel>button{min-height:48px}
+[data-dashboard-product="booking"] .booking-report-filters label{grid-template-rows:1fr 48px}
+[data-dashboard-product="booking"] .booking-report-panel>.booking-work-tabs:first-of-type{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+[data-dashboard-product="booking"] .booking-report-panel>.booking-work-tabs>button{font-size:.78rem;padding:6px 3px}
+[data-dashboard-product="booking"] .booking-report-row dl>div{padding:6px 0;border-bottom:1px solid var(--dashboard-line)}
+[data-dashboard-product="booking"] .booking-report-row dl>div:last-child{border-bottom:0}
+[data-dashboard-product="booking"] .booking-precision-customer-toolbar{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+[data-dashboard-product="booking"] .booking-precision-customer-toolbar>label{display:grid;gap:6px;margin:0}
+[data-dashboard-product="booking"] .booking-precision-customer-toolbar>button{min-height:48px;margin:0}
+[data-dashboard-product="booking"] .booking-precision-account-form>button{min-height:48px}
+[data-dashboard-product="booking"] .booking-admin-plan-card{padding:12px;gap:10px;align-self:stretch}
+[data-dashboard-product="booking"] .booking-plan-card-heading{align-items:center}
+[data-dashboard-product="booking"] .booking-plan-price strong{font-variant-numeric:tabular-nums}
+[data-dashboard-product="booking"] .booking-plan-edit{margin-top:auto;width:100%}
+[data-dashboard-product="booking"] .booking-plan-fields{align-items:stretch}
+[data-dashboard-product="booking"] .booking-plan-fields>label:not(.booking-plan-wide){display:grid;grid-template-rows:1fr 48px}
+[data-dashboard-product="booking"] .booking-subscription-form,.booking-subscription-history{border-radius:14px}
+[data-dashboard-product="booking"] .booking-subscription-submit{min-height:48px}
+[data-dashboard-product="booking"] .booking-confirmation-actions button{min-height:44px}
+[data-dashboard-product="booking"] .booking-checkin-panel :is(input,button){min-height:44px}
+[data-dashboard-product="booking"] .booking-checkin-panel video{display:block;width:100%;max-width:100%;aspect-ratio:4/3;object-fit:cover}
+[data-dashboard-product="booking"] .booking-checkin-panel .booking-work-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+body[data-mumix-product="booking"] .mumix-auth-card{border-radius:14px;gap:16px;box-shadow:none}
+body[data-mumix-product="booking"] .mumix-auth-card .mumix-auth-heading{text-align:center;justify-items:center}
+body[data-mumix-product="booking"] .mumix-auth-card form{gap:14px}
+body[data-mumix-product="booking"] .mumix-auth-card form>button:not(.mumix-password-toggle){min-height:48px}
+body[data-mumix-product="booking"] .mumix-auth-card .mumix-password-control>input.mumix-password-input{padding-inline-end:50px}
+body[data-mumix-product="booking"] .mumix-auth-card .mumix-password-toggle{width:44px;height:44px;min-height:44px}
+body[data-mumix-product="booking"] .mumix-auth-card>.mumix-auth-cancel{min-height:48px;border:1px solid #d7cbe9;border-radius:9px}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-private-status){gap:14px}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-private-status) :is(section,aside){border-radius:14px}
+body[data-mumix-product="booking"] .booking-public-progress{padding-bottom:10px;border-bottom:1px solid var(--booking-line)}
+body[data-mumix-product="booking"] .booking-public-progress li{display:grid;justify-items:center;align-content:start;gap:5px;line-height:1.3}
+body[data-mumix-product="booking"] .booking-public-services button{min-height:64px;padding:10px;border-radius:9px;gap:8px}
+body[data-mumix-product="booking"] .booking-public-services button img{width:44px;height:44px!important;border-radius:8px}
+body[data-mumix-product="booking"] .booking-public-counter{grid-template-columns:44px 86px 44px;gap:6px;align-items:stretch}
+body[data-mumix-product="booking"] :is(.booking-public-counter,.booking-manual-counter)>button{display:grid;place-items:center;min-height:48px;height:48px;padding:0;margin:0;line-height:1}
+body[data-mumix-product="booking"] :is(.booking-public-counter,.booking-manual-counter)>input{text-align:center}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal,.booking-private-status) .booking-availability-calendar{max-width:none;width:100%;padding:8px;border-radius:10px}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal,.booking-private-status) .booking-availability-nav>button{display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;margin:0;line-height:1}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal,.booking-private-status) .booking-availability-days>button{height:40px;min-height:40px;margin:0;padding:0;font-size:.82rem}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal,.booking-private-status) .booking-availability-days>button:disabled{background:#f1f2f4;color:#747b85;opacity:1}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) :is(.booking-live-slots,.booking-manual-slots) button{
+ min-height:64px;border-radius:8px;line-height:1.2;padding:6px 2px
+}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) :is(.booking-live-slots,.booking-manual-slots) button>small{white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center;font-size:.68rem}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) :is(.booking-live-slots,.booking-manual-slots) button[aria-pressed="true"]:not(:disabled){background:#7856b8;color:white;border-color:#7856b8}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) :is(.booking-live-slots,.booking-manual-slots) button[aria-pressed="true"]:not(:disabled)>small{color:white}
+body[data-mumix-product="booking"] .booking-manual-progress li{display:grid;justify-items:center;text-align:center;align-content:start;gap:5px;border-top:0;padding:0;line-height:1.25}
+body[data-mumix-product="booking"] .booking-manual-progress li span{width:26px;height:26px}
+body[data-mumix-product="booking"] .booking-manual-progress li[data-done=true] span{background:#7856b8;color:white}
+body[data-mumix-product="booking"] .booking-manual-progress{padding-bottom:10px;border-bottom:1px solid #e5e1eb}
+body[data-mumix-product="booking"] :is(.booking-public-actions,.booking-manual-footer){gap:10px;min-width:0}
+body[data-mumix-product="booking"] :is(.booking-public-buttons,.booking-manual-buttons){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+body[data-mumix-product="booking"] :is(.booking-public-buttons,.booking-manual-buttons)>button{min-width:0;min-height:48px;margin:0;padding:8px 6px}
+body[data-mumix-product="booking"] :is(.booking-public-buttons,.booking-manual-buttons)>button:only-child{grid-column:1/-1}
+body[data-mumix-product="booking"] .booking-public-success{border-radius:14px;padding:16px;gap:12px;justify-items:stretch}
+body[data-mumix-product="booking"] .booking-precision-success-icon{display:grid;place-items:center;width:44px;height:44px;margin:auto;background:#f0eaf8;color:#7856b8;border-radius:10px}
+body[data-mumix-product="booking"] .booking-precision-success-icon svg{width:26px;height:26px}
+body[data-mumix-product="booking"] .booking-public-success :is(a.button,button){display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:9px;text-align:center}
+body[data-mumix-product="booking"] .booking-public-success .booking-public-secondary{background:white;color:#7856b8;border:1px solid #d7cbe9}
+body[data-mumix-product="booking"] .booking-precision-preview-notice{max-width:1100px;margin:0 auto 14px;padding:10px 12px;background:#f0eaf8;color:#55358f;border:1px solid #d7cbe9;border-radius:9px;font-size:.86rem}
+body[data-mumix-product="booking"] .booking-private-details>div{padding:8px 0;border-bottom:1px solid var(--private-line)}
+body[data-mumix-product="booking"] .booking-private-details>div:last-child{border-bottom:0}
+body[data-mumix-product="booking"] .booking-private-documents a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;min-height:48px}
+body[data-mumix-product="booking"] .booking-private-status button.booking-private-text-button{min-height:44px}
+body[data-mumix-product="booking"] .booking-private-status details summary{min-height:44px;align-content:center}
+body[data-mumix-product="booking"] .booking-private-status form>button{min-height:48px}
+body[data-mumix-product="booking"] .booking-private-changes details>button{width:100%}
+body[data-mumix-product="booking"] .booking-private-status .booking-precision-proof-upload{padding:12px;border:1px dashed #b9a8d3;border-radius:9px;background:#faf9fd}
+body[data-mumix-product="booking"] .booking-precision-proof-upload>input[type=file]{min-height:44px;max-width:100%;font-size:.85rem}
+@media(max-width:760px){
+ [data-dashboard-product="booking"] .booking-work-panel{padding:16px}
+ [data-dashboard-product="booking"] .booking-work-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-dashboard-product="booking"] .booking-work-card-head>button{font-size:.82rem}
+ [data-dashboard-product="booking"] .booking-precision-customer-toolbar{grid-template-columns:minmax(0,1fr)}
+ [data-dashboard-product="booking"] .booking-precision-customer-toolbar>button{width:100%}
+ body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-private-status) :is(section,aside){padding:16px}
+ body[data-mumix-product="booking"] :is(.booking-public-actions,.booking-manual-footer){display:grid;grid-template-columns:minmax(0,1fr);position:static;padding:12px 0 0;box-shadow:none}
+ body[data-mumix-product="booking"] :is(.booking-public-actions,.booking-manual-footer)>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:8px}
+ body[data-mumix-product="booking"] :is(.booking-public-buttons,.booking-manual-buttons){width:100%}
+}
+@media(max-width:360px){
+ [data-dashboard-product="booking"] .booking-work-panel{padding:12px}
+ [data-dashboard-product="booking"] :is(.booking-master-head,.booking-publication-hero){grid-template-columns:40px minmax(0,1fr)}
+ [data-dashboard-product="booking"] :is(.booking-master-head,.booking-publication-hero)>.booking-work-status{grid-column:2;justify-self:start}
+ [data-dashboard-product="booking"] .booking-service-editor .booking-precision-service-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
+ [data-dashboard-product="booking"] .booking-report-panel>.booking-work-tabs>button{font-size:.72rem}
+ [data-dashboard-product="booking"] .booking-work-card-head>button{max-width:50%;font-size:.76rem;padding:6px}
+ body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-private-status) :is(section,aside){padding:12px}
+ body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) :is(.booking-live-slots,.booking-manual-slots){grid-template-columns:repeat(2,minmax(0,1fr))}
+ body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal,.booking-private-status) .booking-availability-calendar{padding:6px}
+ body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal,.booking-private-status) .booking-availability-days{gap:2px}
+}
