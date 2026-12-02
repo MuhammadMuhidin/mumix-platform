@@ -581,6 +581,7 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   const id=crypto.randomUUID(),start='2026-12-02T02:00:00Z',end='2026-12-02T02:30:00Z';
   const item={id,name:'Pengunjung polling',status:'approval_pending',start,end,service:'Layanan polling',resources:[],total:10000,net:0};
   const detail={id,serviceId:'s',participants:1,status:item.status,customer:item.name,phone:'081234567890',service:item.service,timezone:'Asia/Jakarta',start,end,total:10000,upfront:0,balance:{received:0,refunded:0,net:0},proofs:[],refunds:[],changes:[],cancellations:[],privateToken:'a'.repeat(43),policy:{reschedule:{enabled:false}}};
+  Object.assign(detail,{paymentMode:'onsite',confirmation:'manual',reservationRules:{leadMin:null,leadMax:null,holdMinutes:15,retryMinutes:15,maxRetries:2,verificationMinutes:60,approvalMinutes:60,earlyMinutes:15,lateMinutes:0},termsAccepted:null});
   let fail=false,reads=0,listReads=0,mutations=0;
   await owner.route('**/api/lifecycle',route=>{mutations++;return route.fulfill({status:409,json:{error:'Reservasi tidak dapat dibatalkan.'}});});
   await owner.addInitScript(()=>{window.__bookingHidden=false;Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>window.__bookingHidden?'hidden':'visible'});});
@@ -624,6 +625,19 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   const terms=modal.locator('.booking-policy-detail');
   await terms.locator('summary').click();
   await expect(terms.getByText('Aturan saat reservasi dibuat, bukan pengaturan terbaru.')).toBeVisible();
+  await expect(terms.getByText('Pemesanan',{exact:true})).toHaveCount(0);
+  await expect(terms.getByText('Paling lambat',{exact:true})).toHaveCount(0);
+  await expect(terms.getByText('Paling jauh',{exact:true})).toHaveCount(0);
+  await expect(terms.getByText('Ketentuan disetujui',{exact:true})).toHaveCount(0);
+  await expect(terms.getByText('Tidak tercatat',{exact:true})).toHaveCount(0);
+  await expect(terms.locator('dl>div').filter({has:terms.getByText('Toleransi terlambat',{exact:true})}).locator('dd')).toHaveText('0 menit');
+  await modal.getByRole('button',{name:'Tutup',exact:true}).click();
+  Object.assign(detail,{reservationRules:{...detail.reservationRules,leadMin:0,leadMax:1440},termsAccepted:true});
+  await owner.getByRole('button',{name:'Detail reservasi Pengunjung polling',exact:true}).click();
+  await terms.locator('summary').click();
+  await expect(terms.locator('dl>div').filter({has:terms.getByText('Paling lambat',{exact:true})}).locator('dd')).toHaveText('0 menit sebelum jadwal');
+  await expect(terms.locator('dl>div').filter({has:terms.getByText('Paling jauh',{exact:true})}).locator('dd')).toHaveText('1 hari ke depan');
+  await expect(terms.getByText('Disetujui',{exact:true})).toBeVisible();
   for(const width of [320,360,390,430,1440]){
    await owner.setViewportSize({width,height:844});
    const facts=await terms.locator('dt').evaluateAll(nodes=>nodes.map(n=>{
