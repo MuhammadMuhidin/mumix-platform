@@ -286,7 +286,7 @@ test('pending cancellation cannot be replaced, bypassed, or resolved by a stale 
 
 test('public consent and cancellation policy are enforced using the booking snapshot',async()=>{const f=await fixture();await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','false') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const x=await request(f);await assert.rejects(()=>createBooking(f.slug,{...x,consent:false}),e=>e.status===400);const b=await createBooking(f.slug,x);await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','true') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const {publicCancel}=await import('../../src/server/lifecycle.mjs');await assert.rejects(()=>publicCancel(b.token,{reason:'Uji'}),e=>e.status===409);assert.equal((await status(b.token)).cancellationEnabled,false);});
 
-test('automatic payment references, exceptional receipts and refund settlement are replay safe',async()=>{
+test('automatic payment references, historical exceptional receipts and refund settlement are replay safe',async()=>{
  const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));
  const {paymentCommand}=await import('../../src/server/payments.mjs');
  const {lifecycleCommand}=await import('../../src/server/lifecycle.mjs');
@@ -309,13 +309,24 @@ test('automatic payment references, exceptional receipts and refund settlement a
  assert.equal((await receipt(b.token,refunds[0].ledgerId)).documentKind,'refund');
  await assert.rejects(()=>saveRefundDestination(b.token,{bank:'Bank Uji',accountNumber:'1234567890',accountName:'Fixture'}),e=>e.status===409);
  const late={action:'late_receipt',bookingId:b.id,evidenceId:await evidence(),amount:2500,method:'bank',issue:'duplicate'};
- const extra=await paymentCommand(owner.actor,late);
- assert.equal((await paymentCommand(owner.actor,late)).ledgerId,extra.ledgerId);
+ await assert.rejects(()=>paymentCommand(owner.actor,late),e=>e.status===410);
+ const unchanged=await status(b.token);
+ assert.equal(unchanged.status,'cancelled');assert.equal(unchanged.received,10000);assert.equal(unchanged.refunded,10000);assert.equal(unchanged.refunds.filter(o=>o.state==='due').length,0);
+ // Seed a historical extra receipt and an outstanding refund, as recorded by the previous release.
+ const reference='BOOKING-LATE_RECEIPT-'+late.evidenceId;
+ const extra=(await q("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,evidence_id,reference,operator_id) VALUES($1,$2,'receipt',$3,$4,$5,$6,$7) RETURNING id",[f.t,b.id,late.amount,late.method,late.evidenceId,reference,owner.actor.id])).rows[0].id;
+ const legacy=(await q("INSERT INTO refund_obligations(tenant_id,booking_id,amount,state,reason) VALUES($1,$2,$3,'due','Pembayaran ganda') RETURNING id",[f.t,b.id,late.amount])).rows[0].id;
+ const {digest}=await import('../../src/server/auth.mjs');
+ const oldPayload={action:late.action,bookingId:late.bookingId,amount:late.amount,evidenceId:late.evidenceId,method:late.method,issue:late.issue,reference};
+ await q('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[f.t,'payment:late_receipt',reference,digest(JSON.stringify(oldPayload)),JSON.stringify({ok:true,ledgerId:extra})]);
+ assert.equal((await paymentCommand(owner.actor,late)).ledgerId,extra);
  const after=await status(b.token);
- assert.equal(after.status,'cancelled');assert.equal(after.refunded,10000);assert.equal(after.received,12500);
- assert.equal(after.refunds.filter(o=>o.state==='due').length,1);
- assert.equal(after.payments.find(l=>l.id===extra.ledgerId).documentKind,'additional');
- assert.equal((await receipt(b.token,extra.ledgerId)).title,'Bukti penerimaan dana tambahan');
+ assert.equal(after.status,'cancelled');assert.equal(after.received,12500);assert.equal(after.refunded,10000);
+ assert.equal(after.payments.find(l=>l.id===extra).documentKind,'additional');
+ assert.equal((await receipt(b.token,extra)).title,'Bukti penerimaan dana tambahan');
+ const historicalRefund=await paymentCommand(owner.actor,{action:'refund',bookingId:b.id,obligationId:legacy,evidenceId:await evidence(),method:'bank'});
+ assert.equal((await receipt(b.token,historicalRefund.ledgerId)).documentKind,'refund');
+ const settled=await status(b.token);assert.equal(settled.refunded,12500);assert.equal(settled.refunds.filter(o=>o.state==='due').length,0);
 });
 
 test('public proof rejects a changed amount before accepting image data',async()=>{

@@ -5,7 +5,6 @@ import {tenantWrite} from './tenant.mjs';
 import {expireHolds} from './engine.mjs';
 import {uuid,name,money} from '../domain/config.mjs';
 import {initialPaymentDue} from '../domain/private-status.mjs';
-import {paymentIssueLabels} from '../domain/reservation-policy.mjs';
 import {digest} from './auth.mjs';
 import {prepareImage,putImage,imageResponse} from './media.mjs';
 const positive=money.min(1),key=z.string().regex(/^[A-Za-z0-9_-]{32,100}$/);
@@ -65,6 +64,8 @@ export async function paymentCommand(a,input){
  return tenantWrite(a,'settle',['owner','staff'],async(c,t)=>{
  const b=await loadBooking(c,t,x.bookingId),action='payment:'+x.action,fp=digest(JSON.stringify(x)),prior=(await c.query('SELECT request_hash,result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3',[t.id,action,x.reference])).rows[0];
  if(prior){if(prior.request_hash!==fp)throw new HttpError(409,'Referensi telah dipakai');return prior.result;}
+ // Compatibility for completed historical requests only. No new out-of-reservation receipts.
+ if(x.action==='late_receipt')throw new HttpError(410,'Penerimaan dana di luar reservasi tidak lagi dicatat di Booking. Hubungi pengelola untuk penyelesaian di luar sistem.');
  const bal=await balances(c,t.id,b.id);
  let ledgerId=null;
  async function receipt(amount,method,proof=null){
@@ -87,11 +88,6 @@ export async function paymentCommand(a,input){
  }else if(x.action==='onsite'){
  if(!['confirmed','checked_in'].includes(b.status)||Number(b.total)-bal.net!==x.amount)throw new HttpError(409,'Pelunasan harus sebesar sisa tagihan');
  await receipt(x.amount,x.method);
- }else if(x.action==='late_receipt'){
- if(!['expired','cancelled','rejected','no_show','completed'].includes(b.status))throw new HttpError(409,'Gunakan alur pembayaran aktif');
- if(!(await c.query('SELECT 1 FROM operator_evidence WHERE tenant_id=$1 AND booking_id=$2 AND id=$3',[t.id,b.id,x.evidenceId])).rowCount)throw new HttpError(400,'Bukti dana wajib diunggah');
- ledgerId=(await c.query("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,evidence_id,reference,operator_id) VALUES($1,$2,'receipt',$3,$4,$5,$6,$7) RETURNING id",[t.id,b.id,x.amount,x.method,x.evidenceId,x.reference,a.id])).rows[0].id;
- await c.query("INSERT INTO refund_obligations(tenant_id,booking_id,amount,state,reason) VALUES($1,$2,$3,'due',$4)",[t.id,b.id,x.amount,paymentIssueLabels[x.issue]??'Dana diterima setelah reservasi berstatus akhir']);
  }else{
  const ob=(await c.query("SELECT * FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2 AND id=$3 AND state='due' FOR UPDATE",[t.id,b.id,x.obligationId])).rows[0];
  if(!ob||Number(ob.amount)>bal.net)throw new HttpError(409,'Refund tidak tersedia');
@@ -100,6 +96,6 @@ export async function paymentCommand(a,input){
  await c.query("UPDATE refund_obligations SET state='paid',ledger_id=$3 WHERE tenant_id=$1 AND id=$2",[t.id,ob.id,ledgerId]);
   await c.query("UPDATE bookings SET snapshot=snapshot-'refundDestination' WHERE tenant_id=$1 AND id=$2 AND NOT EXISTS(SELECT 1 FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2 AND state='due')",[t.id,b.id]);
  }
- const result={ok:true,ledgerId};await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,action,x.reference,fp,JSON.stringify(result)]);await audit(c,t.id,a.id,action,b.id,x.action==='late_receipt'?{issue:x.issue??'late',ledgerId}:{});return result;
+ const result={ok:true,ledgerId};await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,action,x.reference,fp,JSON.stringify(result)]);await audit(c,t.id,a.id,action,b.id);return result;
  });
 }

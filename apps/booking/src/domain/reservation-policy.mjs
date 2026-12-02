@@ -16,6 +16,5 @@ export function reservationTerms(p,total){
  }
  return rows;
 }
-export const paymentIssueLabels={late:'Pembayaran terlambat',duplicate:'Pembayaran ganda',wrong:'Salah transfer'};
 export function ledgerDocumentKind(row){return row.kind==='refund'?'refund':row.additional||row.evidence_id?'additional':'receipt';}
 export const ledgerDocumentTitle={receipt:'Kuitansi pembayaran',refund:'Kuitansi pengembalian dana',additional:'Bukti penerimaan dana tambahan'};
