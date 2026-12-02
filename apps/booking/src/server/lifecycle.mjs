@@ -5,9 +5,10 @@ import {privateBooking,publicCatalog} from './public.mjs';
 import {loadBooking,balances} from './payments.mjs';
 import {plan,expireHolds,bookingDatesLocked,changeSlotsLocked} from './engine.mjs';
 import {refundAmount} from '../domain/refund.mjs';
-import {cancellationAllowed,refundRulesFor,rescheduleAllowed} from '../domain/reservation-policy.mjs';
+import {cancellationAllowed,refundRulesFor} from '../domain/reservation-policy.mjs';
 import {uuid,dateTime,name,money} from '../domain/config.mjs';
 import {digest} from './auth.mjs';
+import {rescheduleAvailability,rescheduleReasonLabels} from '../domain/private-status.mjs';
 const parse=(s,v)=>{const x=s.safeParse(v);if(!x.success)throw new HttpError(400,'Data tidak valid');return x.data;};
 const reason=z.string().trim().min(1).max(500);
 const key=z.string().regex(/^[A-Za-z0-9_-]{32,100}$/);
@@ -69,14 +70,19 @@ async function swap(c,t,b,row,actor,receipt=null){
  await audit(c,t.id,actor,'reschedule_approved',b.id,{previousStart:b.starts_at,previousEnd:b.ends_at,previousTotal:b.total,rescheduleId:row.id});
  return {id:row.id,status:'approved'};
 }
+async function assertChangeEligible(c,t,b,now=Date.now()){
+ const changes=(await c.query("SELECT state FROM reschedules WHERE tenant_id=$1 AND booking_id=$2 AND state IN ('approved','pending')",[t.id,b.id])).rows;
+ const cancellations=(await c.query("SELECT state FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rows;
+ const state=rescheduleAvailability({status:b.status,start:b.starts_at,policy:b.snapshot.policy,changes,cancellations},now);
+ if(!state.available)throw new HttpError(409,rescheduleReasonLabels[state.reason]??'Perubahan jadwal tidak tersedia');
+ return state;
+}
 async function requestChange(c,t,b,x,actor){
  assertAccess(t,'reschedule');await expireChanges(c,t.id);
  const fp=digest(JSON.stringify(x)),old=(await c.query("SELECT request_hash,result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3",[t.id,'reschedule:'+b.id,x.key])).rows[0];if(old){if(old.request_hash!==fp)throw new HttpError(409,'Permintaan berbeda');return old.result;}
  const policy=b.snapshot.policy.reschedule,now=Date.now();
- if(b.status!=='confirmed'||!rescheduleAllowed(b.snapshot.policy)||+b.starts_at-now<policy.cutoffMinutes*60000||+b.starts_at<=now||Date.parse(x.start)===+b.starts_at&&Date.parse(x.end)===+b.ends_at)throw new HttpError(409,'Perubahan jadwal tidak tersedia');
- const prior=await c.query("SELECT count(*) FILTER(WHERE state='approved')::int AS approved,count(*) FILTER(WHERE state='pending')::int AS pending FROM reschedules WHERE tenant_id=$1 AND booking_id=$2",[t.id,b.id]);
- if(prior.rows[0].approved>=policy.maxChanges||prior.rows[0].pending)throw new HttpError(409,'Batas perubahan jadwal tercapai');
- if((await c.query("SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rowCount)throw new HttpError(409,'Pembatalan sedang diproses');
+ await assertChangeEligible(c,t,b,now);
+ if(Date.parse(x.start)===+b.starts_at&&Date.parse(x.end)===+b.ends_at)throw new HttpError(409,'Pilih jadwal yang berbeda');
  await expireHolds(c,t.id);
  const p=await plan(c,t,{...x,serviceId:b.service_id,participants:b.participants},{ignoreBooking:b.id});
  const extra=Math.max(0,p.time.total-Number(b.total)),hold=new Date(Math.min(now+b.snapshot.holdMinutes*60000,+b.starts_at,p.time.start));
@@ -89,18 +95,20 @@ async function requestChange(c,t,b,x,actor){
  await audit(c,t.id,actor,'reschedule_requested',b.id,{rescheduleId:row.id});return result;
 }
 export async function publicChange(raw,input){const x=parse(change,input);return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});return requestChange(c,t,b,x,null);});}
-export async function changePreview(raw,action,input){return tx(async c=>{
- const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');
- const policy=b.snapshot.policy.reschedule,now=Date.now();
- if(b.status!=='confirmed'||!rescheduleAllowed(b.snapshot.policy)||+b.starts_at<=now||+b.starts_at-now<policy.cutoffMinutes*60000)throw new HttpError(409,'Perubahan jadwal tidak tersedia');
- const prior=(await c.query("SELECT count(*) FILTER(WHERE state='approved')::int AS approved,count(*) FILTER(WHERE state='pending')::int AS pending FROM reschedules WHERE tenant_id=$1 AND booking_id=$2",[t.id,b.id])).rows[0];
- if(prior.approved>=policy.maxChanges||prior.pending)throw new HttpError(409,'Batas perubahan jadwal tercapai');
- if((await c.query("SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[t.id,b.id])).rowCount)throw new HttpError(409,'Pembatalan sedang diproses');
+async function changePreviewLocked(c,t,b,action,input){
+ assertAccess(t,'reschedule');await expireChanges(c,t.id);await assertChangeEligible(c,t,b);
  if(action==='slots')return changeSlotsLocked(c,t,b,input);
+ if(action!=='dates')throw new HttpError(400,'Aksi tidak didukung');
  const x=parse(z.object({month:z.string(),duration:z.number().int(),selected:z.record(z.string(),uuid)}).strict(),input);
  return bookingDatesLocked(c,t,{...x,serviceId:b.service_id,participants:b.participants},{ignoreBooking:b.id,previous:{start:b.starts_at,end:b.ends_at}});
- });}
-export async function changeOptions(raw){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');if(b.status!=='confirmed'||!rescheduleAllowed(b.snapshot.policy)||+b.starts_at<=Date.now()||+b.starts_at-Date.now()<b.snapshot.policy.reschedule.cutoffMinutes*60000)throw new HttpError(409,'Perubahan jadwal tidak tersedia');const cat=await publicCatalog(null,{tenant_id:t.id},c);return {tenant:cat.tenant,service:cat.services.find(s=>s.id===b.service_id),participants:b.participants,current:{start:b.starts_at,end:b.ends_at}};});}
+}
+export async function changePreview(raw,action,input){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});return changePreviewLocked(c,t,b,action,input);});}
+export async function operatorChangePreview(a,id,action,input){
+ parse(uuid,id);
+ return tenantWrite(a,'reschedule',['owner','staff'],async(c,t)=>changePreviewLocked(c,t,await loadBooking(c,t,id),action,input));
+}
+export async function changeOptions(raw){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertAccess(t,'reschedule');await expireChanges(c,t.id);await assertChangeEligible(c,t,b);const cat=await publicCatalog(null,{tenant_id:t.id},c);const service=cat.services.find(s=>s.id===b.service_id);if(!service)throw new HttpError(409,'Layanan tidak tersedia untuk perubahan jadwal');return {tenant:cat.tenant,service,participants:b.participants,current:{start:b.starts_at,end:b.ends_at}};});}
+
 const operator=z.discriminatedUnion('action',[
  z.object({action:z.literal('cancel'),bookingId:uuid,reason,business:z.boolean()}),
  z.object({action:z.literal('reject'),bookingId:uuid,reason}),

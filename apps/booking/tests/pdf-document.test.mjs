@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {columnWidths,documentFilename,formatDocumentValue,renderBookingPdf,wrapPdfText,singleLineSize} from '../src/server/pdf-document.mjs';
+import {columnWidths,documentFilename,formatDocumentValue,renderBookingPdf,wrapPdfText,singleLineSize,tableCellAlignment} from '../src/server/pdf-document.mjs';
 const base={tenant:'Studio Contoh',timezone:'Asia/Jakarta',from:'2 Des 2026, 10.00',to:'2 Des 2026, 11.00',asOf:'2026-12-02T03:00:00.000Z'};
 const booking={...base,title:'Bukti reservasi',documentKind:'booking',summary:[['Nomor reservasi','123e4567-e89b-12d3-a456-426614174000'],['Pengunjung','Nama Pengunjung'],['Layanan','Full Service'],['Sumber daya','Room VIP 1'],['Jadwal',base.from+' – '+base.to],['Durasi','1 jam'],['Peserta',2],['Total reservasi (Rp)','150000'],['Status','Terkonfirmasi']],columns:[],rows:[]};
 test('document names are specific and currency remains exact',()=>{
@@ -18,7 +18,7 @@ test('table column widths add up to printable width',()=>{
 function assertPdf(bytes){assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>1000);assert.match(bytes.toString('latin1'),/%%EOF/);}
 test('render reservation, payment and refund PDFs',async()=>{
  assertPdf(await renderBookingPdf(booking));
- for(const documentKind of ['receipt','refund'])assertPdf(await renderBookingPdf({...booking,documentKind,title:documentKind==='refund'?'Kuitansi pengembalian dana':'Kuitansi pembayaran',summary:[...booking.summary.filter(([k])=>k!=='Status'),['Nomor kuitansi','k-123'],['Nominal (Rp)',50000],['Referensi','TRX123']]}));
+ for(const documentKind of ['receipt','refund','additional'])assertPdf(await renderBookingPdf({...booking,documentKind,title:documentKind==='refund'?'Kuitansi pengembalian dana':'Kuitansi pembayaran',summary:[...booking.summary.filter(([k])=>k!=='Status'),['Nomor kuitansi','k-123'],['Nominal (Rp)',50000],['Referensi','TRX123']]}));
 });
 test('long reports paginate without losing valid PDF structure',async()=>{
  const bytes=await renderBookingPdf({...base,title:'Laporan operasional',summary:[['Total reservasi',60]],columns:['Nomor','Jadwal mulai','Layanan','Sumber daya','Peserta','Status'],rows:Array.from({length:60},(_,i)=>[String(i),base.from,'Layanan '.repeat(25),'Ruangan '.repeat(80),2,'Terkonfirmasi'])});
@@ -80,4 +80,10 @@ test('all receipt types handle long legitimate detail values',async()=>{
   if(documentKind!=='booking')summary.push(['Nomor kuitansi','123e4567-e89b-12d3-a456-426614174001'],['Nominal (Rp)','1000000000000'],['Referensi','REF-'.repeat(36)]);
   assertPdf(await renderBookingPdf({...booking,documentKind,summary}));
  }
+});
+
+test('monetary table values are left aligned while numeric counts retain their alignment',()=>{
+ for(const label of ['Rupiah','Nominal (Rp)','Total reservasi (Rp)','Pembayaran bersih (rupiah)'])assert.equal(tableCellAlignment(label,'Rp 12.500'),'left');
+ assert.equal(tableCellAlignment('Peserta','2'),'right');
+ assert.equal(tableCellAlignment('Reservasi','123e4567-e89b-12d3-a456-426614174000'),'left');
 });

@@ -14,9 +14,9 @@ test('schedule uses business timezone and preserves overnight end date',()=>{
 });
 test('remaining payment never becomes negative',()=>{assert.equal(remainingPayment({total:15000,received:0}),15000);assert.equal(remainingPayment({total:15000,received:20000}),0);});
 
-import {cancellationActions} from '../src/domain/private-status.mjs';
+import {cancellationActions,rescheduleAvailability} from '../src/domain/private-status.mjs';
 test('pending cancellation hides repeat cancellation and rescheduling actions',()=>{
- const base={status:'confirmed',reschedule:{enabled:true,maxChanges:1},cancellations:[{id:'old',state:'rejected'}]};
+ const base={status:'confirmed',start:new Date(Date.now()+3600000).toISOString(),reschedule:{enabled:true,maxChanges:1},cancellations:[{id:'old',state:'rejected'}]};
  assert.deepEqual(cancellationActions(base),{pending:null,canCancel:true,canChange:true});
  const request={id:'new',state:'pending',reason:'Coba lagi'};
  assert.deepEqual(cancellationActions({...base,cancellations:[...base.cancellations,request]}),{pending:request,canCancel:false,canChange:false});
@@ -26,3 +26,19 @@ test('pending cancellation hides repeat cancellation and rescheduling actions',(
 
 import {initialPaymentDue} from '../src/domain/private-status.mjs';
 test('payment amount is fixed to the remaining initial payment',()=>{assert.equal(initialPaymentDue(12500,0),12500);assert.equal(initialPaymentDue(12500,2500),10000);assert.equal(initialPaymentDue(12500,12500),0);assert.equal(initialPaymentDue(12500,13000),0);});
+
+test('change visibility enforces snapshot, cutoff, approved count, and pending requests',()=>{
+ const now=Date.parse('2026-12-02T01:00:00Z'),base={status:'confirmed',start:'2026-12-02T03:00:00Z',reschedule:{enabled:true,maxChanges:2,cutoffMinutes:60}};
+ assert.deepEqual(rescheduleAvailability(base,now),{available:true,reason:null,remaining:2,max:2});
+ assert.equal(rescheduleAvailability({...base,changes:[{state:'approved'},{state:'rejected'}]},now).remaining,1);
+ assert.equal(rescheduleAvailability({...base,changes:[{state:'approved'},{state:'approved'}]},now).reason,'limit');
+ assert.equal(rescheduleAvailability({...base,changes:[{state:'pending'}]},now).reason,'pending');
+ assert.equal(rescheduleAvailability({...base,cancellations:[{state:'pending'}]},now).reason,'cancellation');
+ assert.equal(rescheduleAvailability({...base,reschedule:{...base.reschedule,enabled:false}},now).reason,'disabled');
+ assert.equal(rescheduleAvailability(base,now+60*60000).available,true);
+ assert.equal(rescheduleAvailability(base,now+61*60000).reason,'cutoff');
+ assert.equal(rescheduleAvailability(base,now+120*60000).available,false);
+ assert.equal(rescheduleAvailability({...base,status:'completed'},now).available,false);
+ assert.equal(cancellationActions(base,{now}).canChange,true);
+ assert.equal(cancellationActions(base,{now:now+61*60000}).canChange,false);
+});

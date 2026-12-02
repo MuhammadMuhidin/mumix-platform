@@ -9,7 +9,8 @@ export function documentFilename(doc){
 }
 const currencyLabel=label=>/rupiah|\(Rp\)/i.test(label);
 const financeSummary=new Set(['Penerimaan bruto','Refund dibayar','Penerimaan bersih (bukan laba)','Sisa tagihan reservasi aktif (jadwal dalam periode)']);
-const numericColumn=label=>currencyLabel(label)||['Peserta','Selesai','Tidak hadir','Reservasi'].includes(label);
+// Monetary values align with the beginning of their value column, just like other details.
+export function tableCellAlignment(label,value){return ['Peserta','Selesai','Tidak hadir','Reservasi'].includes(label)&&/^\d+$/.test(String(value))?'right':'left';}
 export function formatDocumentValue(label,value){
  const v=printable(value);
  if(currencyLabel(label)||financeSummary.has(label)){
@@ -119,7 +120,7 @@ export async function renderBookingPdf(doc){
    const h=Math.max(lh,measure(part,right,size,bold))+14;
    if(highlight)p.roundedRect(margin,y,w,h,6).fill(soft);
    write(display,margin+10,y+6,left-10,9,true,muted);
-   write(part,margin+left+12,y+6,right,size,bold,highlight?accent:ink,currencyLabel(label)?'right':'left');
+   write(part,margin+left+12,y+6,right,size,bold,highlight?accent:ink);
    y+=h;if(!highlight)rule(y);y+=4;
    first=false;rest=tail;if(rest)newPage();
   }while(rest);
@@ -134,7 +135,7 @@ export async function renderBookingPdf(doc){
    // Extremely long custom labels or values use the existing paginated field layout.
    if(h>120){for(const [k,v] of pair)field(k,v);continue;}
    ensure(h+5);
-   row.forEach(([k,v],j)=>{const x=margin+j*(w+gutter);write(k,x+4,y+7,labelWidth-8,9,true,muted);write(v,x+labelWidth+4,y+7,valueWidth,9,false,ink,currencyLabel(k)||financeSummary.has(k)?'right':'left');p.moveTo(x,y+h).lineTo(x+w,y+h).lineWidth(.6).strokeColor(line).stroke();});
+   row.forEach(([k,v],j)=>{const x=margin+j*(w+gutter);write(k,x+4,y+7,labelWidth-8,9,true,muted);write(v,x+labelWidth+4,y+7,valueWidth,9,false,ink);p.moveTo(x,y+h).lineTo(x+w,y+h).lineWidth(.6).strokeColor(line).stroke();});
    y+=h+3;
   }
  }
@@ -174,7 +175,7 @@ export async function renderBookingPdf(doc){
    if(index%2===0)p.rect(margin,y,width(),h).fill('#f5f6f8');
    let x=margin;
    parts.forEach((lines,i)=>{
-    const align=numericColumn(columns[i])&&(!['Reservasi'].includes(columns[i])||/^\d+$/.test(values[i]))?'right':'left';
+    const align=tableCellAlignment(columns[i],values[i]);
     lines.forEach((v,j)=>writeLine(v,x+6,y+6+j*heights[i],widths[i]-12,sizes[i],false,ink,align));x+=widths[i];
    });
    y+=h;rule(y);remaining=remaining.map((lines,i)=>lines.slice(parts[i].length));
