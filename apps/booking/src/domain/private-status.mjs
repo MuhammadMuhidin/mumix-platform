@@ -24,10 +24,26 @@ export function statusSchedule(start,end,zone){
 }
 
 // A pending cancellation is an active request, not another available action.
-export function cancellationActions(data,{operator=false}={}){
+export function cancellationActions(data,{operator=false,now=Date.now()}={}){
  const pending=data.cancellations?.find(c=>c.state==='pending')??null;
  const active=['held','proof_pending','approval_pending','correction','confirmed'].includes(data.status);
- return {pending,canCancel:active&&!pending&&(operator||cancellationAllowed(data.policy??data)),canChange:data.status==='confirmed'&&!pending&&rescheduleAllowed(data.policy??data)};
+ return {pending,canCancel:active&&!pending&&(operator||cancellationAllowed(data.policy??data)),canChange:rescheduleAvailability(data,now).available};
 }
 
 export function initialPaymentDue(upfront,net){return Math.max(0,Number(upfront)-Number(net));}
+
+export function rescheduleAvailability(data,now=Date.now()){
+ const policy=(data.policy??data).reschedule,enabled=rescheduleAllowed(data.policy??data);
+ const changes=data.changes??[],approved=changes.filter(c=>c.state==='approved').length;
+ const remaining=Math.max(0,(policy?.maxChanges??0)-approved);
+ const result=(reason)=>({available:reason===null,reason,remaining,max:policy?.maxChanges??0});
+ if(!enabled)return result('disabled');
+ if(data.status!=='confirmed')return result('status');
+ if(data.cancellations?.some(c=>c.state==='pending'))return result('cancellation');
+ if(changes.some(c=>c.state==='pending'))return result('pending');
+ if(remaining===0)return result('limit');
+ const start=+new Date(data.start);
+ if(!Number.isFinite(start)||start<=now||start-now<(policy.cutoffMinutes??0)*60000)return result('cutoff');
+ return result(null);
+}
+export const rescheduleReasonLabels={pending:'Perubahan jadwal sedang diproses. Tunggu keputusan pengelola sebelum mengajukan kembali.',limit:'Kesempatan perubahan jadwal telah habis.',cutoff:'Batas waktu pengajuan perubahan telah berakhir.',cancellation:'Pembatalan sedang diproses.'};
