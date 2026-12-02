@@ -2,6 +2,7 @@
 import PageSkeleton from '../../components/page-skeleton';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import Proof from './proof';
+import {visiblePolling,activeRead} from '../../../domain/visible-polling.mjs';
 import Changes from './changes';
 import QR from '../../components/qr';
 import Asset from '../../components/asset';
@@ -15,7 +16,7 @@ export default function Status({token}){
  const notify=useCallback((message,success)=>setToast({message,success}),[]);
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),5000);return()=>clearTimeout(timer);},[toast]);
  const load=useCallback(async()=>{
-  if(inflight.current)return;
+  if(inflight.current||!activeRead())return;
   const controller=new AbortController(),request={controller};inflight.current=request;const id=++generation.current;
   try{
    const r=await fetch('/api/status/'+token,{cache:'no-store',signal:controller.signal}),j=await r.json();
@@ -30,7 +31,7 @@ export default function Status({token}){
    if(!controller.signal.aborted&&id===generation.current)setError('Koneksi terganggu.');
   }finally{if(inflight.current===request)inflight.current=null;}
  },[token]);
- useEffect(()=>{load();const timer=setInterval(load,5000);return()=>{clearInterval(timer);generation.current++;inflight.current?.controller.abort();inflight.current=null;};},[load]);
+ useEffect(()=>visiblePolling({run:load,cancel:()=>{generation.current++;inflight.current?.controller.abort();inflight.current=null;},document,window}),[load]);
  async function copy(value,label){try{await navigator.clipboard.writeText(value);notify(label+' berhasil disalin.',true);}catch{notify('Gagal menyalin '+label.toLowerCase()+'. Silakan salin secara manual.',false);}}
  const notification=toast&&<div className={'booking-private-toast '+(toast.success?'is-success':'is-error')}><Icon kind={toast.success?'success':'danger'}/><span role={toast.success?'status':'alert'}>{toast.message}</span><button type="button" aria-label="Tutup notifikasi" onClick={()=>setToast(null)}>×</button></div>;
  if(!data)return <>{error?<section className="booking-private-unavailable"><h1>Status tidak dapat dimuat</h1><p role="alert">{error}</p><p className="booking-private-muted">Sistem akan mencoba memuat kembali secara otomatis.</p></section>:<PageSkeleton variant="detail"/>}{notification}</>;

@@ -1,4 +1,5 @@
 'use client';
+import {friendlyError} from '../../domain/visible-polling.mjs';
 import PageSkeleton from '../components/page-skeleton';
 import SubscriptionHistory from './subscription-history';
 import IssuedCredential from '../components/issued-credential';
@@ -26,7 +27,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
  const [resetConfirmation,setResetConfirmation]=useState(null),[activationConfirmation,setActivationConfirmation]=useState(null);
  useEffect(()=>{if(edit){editForm.current?.querySelector('input[name="name"]')?.focus();}},[edit]);
  async function refresh(){const r=await fetch('/api/admin',{cache:'no-store'});if(!r.ok)throw Error('Gagal memuat data');setData(await r.json());}
- useEffect(()=>{fetch('/api/admin',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Gagal memuat data');return r.json();}).then(setData).catch(e=>{setLoadFailed(true);setMessage(e.message);}).finally(()=>setLoading(false));},[]);
+ useEffect(()=>{fetch('/api/admin',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Gagal memuat data');return r.json();}).then(setData).catch(e=>{setLoadFailed(true);setMessage(friendlyError(e));}).finally(()=>setLoading(false));},[]);
  async function submit(e,action){
   e.preventDefault();
   if(submitLock.current||busy||issued||resetConfirmation||activationConfirmation)return;
@@ -55,7 +56,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
    form.reset();setEdit(null);setResetConfirmation(null);setActivationConfirmation(null);setModal('');
    if(action==='reset_owner'&&!j.credential){setMessage('Reset diproses, tetapi kata sandi sementara tidak diterima. Periksa akun sebelum mengulang.');return;}
    await refresh();setMessage('Tersimpan');
-  }catch(e){setMessage(e.message||'Tindakan gagal.');}finally{submitLock.current=false;setBusy(false);}
+  }catch(e){setMessage(friendlyError(e));}finally{submitLock.current=false;setBusy(false);}
  }
  if(loading)return <PageSkeleton variant={panel==='paket'?'dashboard':'list'} compact/>;
  if(loadFailed)return <p role="alert">{message||'Data belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.'}</p>;
@@ -66,11 +67,11 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
  const preview=selectedTenant&&selectedPackage?subscriptionPreview(selectedTenant.expires_at,selectedPackage.duration_days,Date.now(),selectedTenant.subscription_count):null;
  const activationLabel=preview?.active?'Perpanjang langganan':preview?.transactionType==='Aktivasi kembali'?'Aktifkan kembali':'Aktifkan langganan';
  const date=x=>x?new Date(x).toLocaleString('id-ID'):'Belum aktif';
- return <>{issued&&<IssuedCredential credential={issued} onDismiss={()=>setIssued('')}/>}<Notice message={modal?'':message} success={message==='Tersimpan'}/>{panel==='pelanggan'&&<section className="booking-work-panel">
+ return <>{issued&&<IssuedCredential credential={issued} onDismiss={()=>setIssued('')}/>}<Notice message={modal?'':message} success={message==='Tersimpan'} onDismiss={()=>setMessage('')}/>{panel==='pelanggan'&&<section className="booking-work-panel">
  <Stats items={[['Total pelanggan',data.tenantSummary?.total??data.tenants.length],['Aktif',data.tenantSummary?.active??data.tenants.filter(t=>state(t)==='Aktif').length],['Kedaluwarsa',data.tenantSummary?.expired??data.tenants.filter(t=>state(t)==='Kedaluwarsa').length]]}/>
  {data.tenantSummary?.total>data.tenants.length&&<p>Daftar dan pencarian saat ini mencakup {data.tenants.length} pelanggan pertama.</p>}<div className="booking-work-toolbar"><label>Cari pelanggan<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nama, pengguna, alamat"/></label><label>Status<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Semua</option>{['Aktif','Belum aktif','Kedaluwarsa','Terbatas','Terblokir'].map(s=><option key={s}>{s}</option>)}</select></label><button type="button" onClick={()=>{setMessage('');setModal('owner');}}>+ Tambah pelanggan</button></div>
  {!filtered.length?<Empty>Tidak ada pelanggan yang sesuai.</Empty>:<><div className="booking-work-cards booking-mobile-cards">{filtered.map(t=><article key={t.id} className="booking-work-card"><div className="booking-work-card-head"><h3>{t.name}</h3><Status active={state(t)==='Aktif'}>{state(t)}</Status></div><p>{t.username} · {t.slug||'Alamat belum ditentukan'}</p><p>Langganan: {date(t.expires_at)}</p><p>Publikasi: {({draft:'Draf',live:'Terbit',paused:'Dijeda'})[t.publication]||'Belum diterbitkan'}</p></article>)}</div><div className="table booking-desktop-table"><table><thead><tr><th>Usaha</th><th>Nama pengguna</th><th>Alamat</th><th>Langganan</th><th>Status</th></tr></thead><tbody>{filtered.map(t=><tr key={t.id}><td>{t.name}</td><td>{t.username}</td><td>{t.slug||'Belum ditentukan'}</td><td>{date(t.expires_at)}</td><td><Status active={state(t)==='Aktif'}>{state(t)}</Status></td></tr>)}</tbody></table></div></>}
- {modal==='owner'&&<Modal title="Tambah pelanggan" busy={busy} onClose={()=>setModal('')}><Notice message={message}/><form onSubmit={e=>submit(e,'create_owner')}><label>Nama usaha<input name="name" required maxLength={150}/></label><label>Nama pengguna<input name="username" required autoComplete="off"/></label><p>Kata sandi acak dibuat oleh sistem setelah berhasil disimpan.</p><button disabled={busy}>Buat akun</button></form></Modal>}
+ {modal==='owner'&&<Modal title="Tambah pelanggan" busy={busy} onClose={()=>{setModal('');setMessage('');}}><Notice message={message} onDismiss={()=>setMessage('')}/><form onSubmit={e=>submit(e,'create_owner')}><label>Nama usaha<input name="name" required maxLength={150}/></label><label>Nama pengguna<input name="username" required autoComplete="off"/></label><p>Kata sandi acak dibuat oleh sistem setelah berhasil disimpan.</p><button disabled={busy}>Buat akun</button></form></Modal>}
  </section>}
 {panel==='paket'&&<div className="booking-admin-plans">
  <section className="booking-admin-plan-list" aria-labelledby="booking-plan-list-title">
@@ -86,7 +87,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
    </article>;
   })}</div>}
  </section>
- {modal==='package'&&<Modal title={edit?'Edit paket':'Tambah paket'} busy={busy} onClose={()=>{setModal('');setEdit(null);}}><Notice message={message}/><form className="booking-admin-plan-form" ref={editForm} key={edit?.id||'new'} onSubmit={e=>submit(e,edit?'update_package':'create_package')}>
+ {modal==='package'&&<Modal title={edit?'Edit paket':'Tambah paket'} busy={busy} onClose={()=>{setModal('');setEdit(null);setMessage('');}}><Notice message={message} onDismiss={()=>setMessage('')}/><form className="booking-admin-plan-form" ref={editForm} key={edit?.id||'new'} onSubmit={e=>submit(e,edit?'update_package':'create_package')}>
   <div className="booking-plan-form-heading"><h2>{edit?'Edit paket':'Tambah paket'}</h2><p>{edit?'Perbarui informasi paket '+edit.name+'.':'Tentukan informasi paket yang akan ditampilkan di beranda.'}</p></div>
   <div className="booking-plan-fields"><label>Nama<input name="name" defaultValue={edit?.name} required/></label><label>Durasi (hari)<input name="durationDays" type="number" min="1" max="3650" defaultValue={edit?.duration_days} required/></label>
   <label>Harga jual (rupiah)<input name="price" type="number" min="0" max="1000000000000" step="1" defaultValue={edit?.price} required/></label>
