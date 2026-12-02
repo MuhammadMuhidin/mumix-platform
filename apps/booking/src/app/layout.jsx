@@ -10,6 +10,7 @@ import './private-status.css';
 import "./subscription.css";
 import './workspace-v2.css';
 import './manual-reservation.css';
+import './booking-precision.css';
 import SiteHeader from './components/site-header';
 import {currentSession} from '../server/page-session.mjs';
 export const metadata={title:'MUMIX Booking',description:'Reservasi jasa dan fasilitas'};

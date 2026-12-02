@@ -10,7 +10,7 @@ export function intersectStarts(a,b){
 function subtractStarts(base,forbidden){
  const out=[];for(const [a,b] of base){let cursor=a;for(const [lo,hi] of forbidden){if(hi<cursor)continue;if(lo>b)break;if(lo>cursor)out.push([cursor,Math.min(b,lo-1)]);cursor=Math.max(cursor,hi+1);if(cursor>b)break;}if(cursor<=b)out.push([cursor,b]);}return out;
 }
-export function exclusiveDateAvailable(date,tenant,service,groups,busyByResource,selected,duration,now){
+export function exclusiveDateAvailable(date,tenant,service,groups,busyByResource,selected,duration,now,previous=null){
  const midnight=localStart(date,'00:00',tenant.timezone);
  const first=Math.max(0,Math.ceil((now+Math.max(0,tenant.leadMin??0)*minute-midnight)/minute));
  const last=Math.min(day-1,Math.floor((now+(tenant.leadMax??525600)*minute-midnight)/minute));
@@ -26,6 +26,7 @@ export function exclusiveDateAvailable(date,tenant,service,groups,busyByResource
   starts=intersectStarts(starts,free);
   if(!starts.length)return false;
  }
+ if(previous&&+previous.end-+previous.start===duration*minute){const m=(+previous.start-midnight)/minute;if(Number.isInteger(m))starts=subtractStarts(starts,[[m,m]]);}
  return starts.length>0;
 }
 export function calendarDates(first,last){
