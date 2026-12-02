@@ -11,6 +11,7 @@ export default function Assets({data,onSaved}){
  useEffect(()=>{if(!file)return;const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url);},[file]);
  function chooseMethod(id){const m=methods.find(x=>x.id===id);setMethod(id);setLabel(m?.label||'');setMerchant(m?.details.accountName||'');}
  function chooseImage(p,id='',mid=''){setPurpose(p);setTarget(id);chooseMethod(mid);setFile(null);setPreview('');setVersion(v=>v+1);setMsg('');upload.current?.scrollIntoView({block:'start'});
+ }
  async function command(body){const r=await fetch('/api/catalog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json();if(!r.ok)throw Error(j.error);return j;}
  async function change(body,confirmation,done){if(busy||!window.confirm(confirmation))return;setBusy(true);setMsg('');setSuccess(false);try{await command(body);await onSaved();setSuccess(true);setMsg(done);}catch(e){setMsg(friendlyError(e));}finally{setBusy(false);}}
  async function submit(e){e.preventDefault();if(busy||!file)return;setBusy(true);setMsg('');setSuccess(false);try{
