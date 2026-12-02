@@ -13,7 +13,7 @@ export function formatDocumentValue(label,value){
  return v||'—';
 }
 export function columnWidths(columns,total){
- const weights=columns.map(c=>/^(Nomor|Reservasi)$/.test(c)?1.65:/Jadwal|Waktu|Sumber daya|Referensi|Nama|Pengunjung|Layanan/.test(c)?1.35:/Peserta|Selesai|Tidak hadir|Rupiah|Sumber$/.test(c)?.75:1);
+ const weights=columns.map(c=>c==='Status'?1.75:c==='WhatsApp'?1.35:/^(Nomor|Reservasi)$/.test(c)?1.55:/Jadwal|Waktu|Sumber daya|Referensi|Nama|Pengunjung|Layanan/.test(c)?1.3:/Peserta|Selesai|Tidak hadir|Sumber$/.test(c)?.65:/Rupiah/i.test(c)?1.2:1);
  const sum=weights.reduce((a,b)=>a+b,0)||1;
  return weights.map(w=>total*w/sum);
 }
@@ -71,6 +71,25 @@ export async function renderBookingPdf(doc){
   }while(rest);
  }
  const columns=doc.columns||[],widths=columnWidths(columns,width());
+ function summaryGrid(entries){
+  const gutter=16,w=(width()-gutter)/2,labelWidth=w*.57,valueWidth=w-labelWidth-16;
+  for(let i=0;i<entries.length;i+=2){
+   const pair=entries.slice(i,i+2);
+   const row=pair.map(([k,v])=>[printable(k),formatDocumentValue(k,v)]);
+   const h=Math.max(28,...row.map(([k,v])=>Math.max(measure(k,labelWidth-8,9,true),measure(v,valueWidth,9))+14));
+   // Extremely long custom labels or values use the existing paginated field layout.
+   if(h>120){for(const [k,v] of pair)field(k,v);continue;}
+   ensure(h+5);
+   row.forEach(([k,v],j)=>{const x=margin+j*(w+gutter);write(k,x+4,y+7,labelWidth-8,9,true,muted);write(v,x+labelWidth+4,y+7,valueWidth,9);p.moveTo(x,y+h).lineTo(x+w,y+h).lineWidth(.6).strokeColor(line).stroke();});
+   y+=h+3;
+  }
+ }
+ function rowFont(value,column,w){
+  if(!['Status','WhatsApp'].includes(column))return 8;
+  // Keep individual status words and phone numbers on one line, without clipping.
+  style(8);const longest=Math.max(0,...value.split(/\s+/).map(word=>p.widthOfString(word)));
+  return longest>w?Math.max(6,Math.floor(8*w/longest*10)/10):8;
+ }
  function drawTableHeader(){
   const size=8, h=Math.max(22,...columns.map((c,i)=>measure(printable(c),widths[i]-12,size,true)+12));
   p.rect(margin,y,width(),h).fill(accent);
@@ -80,11 +99,12 @@ export async function renderBookingPdf(doc){
   let remaining=columns.map((_,i)=>printable(row[i])||'—');
   do{
    ensure(38);
-   const max=bottom()-y-12,size=8;
-   const parts=remaining.map((v,i)=>fitting(v,widths[i]-12,max,size));
-   const h=Math.max(23,...parts.map(([v],i)=>measure(v,widths[i]-12,size)+12));
+   const max=bottom()-y-12;
+   const sizes=remaining.map((v,i)=>rowFont(v,columns[i],widths[i]-10));
+   const parts=remaining.map((v,i)=>fitting(v,widths[i]-10,max,sizes[i]));
+   const h=Math.max(23,...parts.map(([v],i)=>measure(v,widths[i]-10,sizes[i])+12));
    if(index%2===0)p.rect(margin,y,width(),h).fill('#f5f6f8');
-   let x=margin;parts.forEach(([v],i)=>{if(v)write(v,x+6,y+6,widths[i]-12,size);x+=widths[i];});
+   let x=margin;parts.forEach(([v],i)=>{if(v)write(v,x+5,y+6,widths[i]-10,sizes[i]);x+=widths[i];});
    y+=h;rule(y);remaining=parts.map(([,tail])=>tail);
    if(remaining.some(Boolean))newPage();
   }while(remaining.some(Boolean));
@@ -106,7 +126,7 @@ export async function renderBookingPdf(doc){
   const note=booking?'Dokumen ini memuat informasi reservasi pada saat diterbitkan. Bukti reservasi bukan bukti pelunasan.':doc.documentKind==='refund'?'Kuitansi ini mencatat pengembalian dana sesuai transaksi yang tercatat.':'Kuitansi ini mencatat pembayaran sesuai transaksi yang tercatat, bukan otomatis pelunasan seluruh reservasi.';
   const h=measure(note,width(),9);ensure(h+10);write(note,margin,y,width(),9,false,muted);y+=h;
  }else{
-  section('Ringkasan laporan');for(const [k,v] of data)field(k,v);
+  section('Ringkasan laporan');summaryGrid(data);
   y+=12;section('Rincian data');
   if(!doc.rows.length){write('Tidak ada data pada periode ini.',margin,y,width(),10,false,muted);}
   else if(columns.length){ensure(55);tableHeader=true;drawTableHeader();doc.rows.forEach(drawRow);}
