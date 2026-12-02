@@ -8,7 +8,7 @@ import {reconcileTenant} from './reconcile.mjs';
 const maxRows=4800;
 const input=z.object({from:dateTime,to:dateTime,serviceId:uuid.nullable(),resourceId:uuid.nullable(),status:z.enum(['','waiting','held','proof_pending','approval_pending','correction','confirmed','checked_in','completed','cancelled','rejected','expired','no_show']),kind:z.enum(['operations','finance','customers'])}).strict().refine(x=>Date.parse(x.to)>Date.parse(x.from)&&Date.parse(x.to)-Date.parse(x.from)<=366*86400000);
 const money=n=>BigInt(n).toLocaleString('id-ID');
-const labels={held:'Menunggu konfirmasi',proof_pending:'Menunggu konfirmasi',approval_pending:'Menunggu konfirmasi',correction:'Menunggu konfirmasi',confirmed:'Terkonfirmasi',checked_in:'Berlangsung',completed:'Selesai',cancelled:'Dibatalkan',rejected:'Ditolak',expired:'Kedaluwarsa',no_show:'Tidak hadir'};
+import {reservationStatusLabels as labels} from '../domain/private-status.mjs';
 function bounded(rows){if(rows.length>maxRows)throw new HttpError(422,'Data melebihi batas laporan; perkecil periode atau gunakan filter');return rows;}
 async function scope(c,a,kind){
  if(!a.tenant_id||!['owner','staff'].includes(a.role)||kind==='finance'&&a.role!=='owner')throw new HttpError(403,'Akses ditolak');
