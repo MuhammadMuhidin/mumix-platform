@@ -61,35 +61,6 @@ export async function grantCredential(tx: Tx, id: string) {
   await tx.credential.deleteMany({where:{user_id:id}});
   return token;
 }
-export async function redeem(
-  token: string,
-  password: string,
-  ip: string,
-  requestId: string,
-) {
-  await limit("control", "redeem", ip, 30, 900);
-  const h = digest(token);
-  const credential = await db("control").credential.findUnique({
-    where: { token_hash: h },
-    select: { user_id: true },
-  });
-  if (!credential) throw invalid();
-  const hash = await hashPassword(password);
-  return db("control").$transaction(async (tx) => {
-    const id = credential.user_id;
-    const [a] = await tx.$queryRaw<
-      { role: "ADMIN" | "CUSTOMER" }[]
-    >`SELECT role::text FROM accounts WHERE id=${id}::uuid AND status='ACTIVE' AND password_hash IS NULL AND NOT must_change_password FOR UPDATE`;
-    if (
-      !a ||
-      !(await tx.$executeRaw`DELETE FROM credentials WHERE token_hash=${h} AND user_id=${id}::uuid AND expires_at>clock_timestamp()`)
-    )
-      throw invalid();
-    await tx.account.update({ where: { id }, data: { password_hash: hash } });
-    await platformEvent(tx, id, "CREDENTIAL_REDEEMED", id, requestId);
-    return { role: a.role, token: await issue(tx, id) };
-  });
-}
 async function changeOwnPassword(token: string | undefined, current: string, password: string, requestId: string, role: "ADMIN"|"CUSTOMER") {
   const actor = await db("control").$transaction(tx => passwordIdentity(tx, token));
   if (actor.role !== role || (role === "ADMIN" ? actor.tenant_id !== null : !actor.tenant_id)) throw denied();

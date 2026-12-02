@@ -175,6 +175,8 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   });
   const cp = await customer.newPage();
   await cp.goto("/login");
+  await expect(cp.getByText("Gunakan kode aktivasi lama",{exact:true})).toHaveCount(0);
+  await expect(cp.getByRole("button",{name:"Masuk",exact:true})).toHaveCount(1);
   await cp.getByLabel("Email",{exact:true}).fill(email);
   await cp.getByLabel("Kata sandi",{exact:true}).fill(code);
   await cp.getByRole("button",{name:"Masuk",exact:true}).click();

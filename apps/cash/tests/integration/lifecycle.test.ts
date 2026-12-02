@@ -8,7 +8,7 @@ import {
 } from "../../src/modules/subscription/service";
 import { publicPortal, publicPlans } from "../../src/modules/transparency/service";
 import { changeAccount, adminOverview, createCustomer, createCustomerInput } from "../../src/modules/customer-admin/service";
-import { login, redeem, changeCustomerPassword, changeAdminPassword, sessionChange } from "../../src/modules/auth/service";
+import { login, changeCustomerPassword, changeAdminPassword, sessionChange } from "../../src/modules/auth/service";
 import { opaque, digest } from "../../src/modules/auth/secrets";
 test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemulihan", async () => {
   const f = await foundation(),
@@ -143,7 +143,7 @@ test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemuliha
     const fresh=await changeCustomerPassword(initial.token,"",opaque(),uid());
     await assert.rejects(dashboard(initial.token),{status:401});
     assert.equal((await dashboard(fresh)).entitlement,"ACTIVE");
-    await assert.rejects(redeem(reset.credential!, opaque(), label(), uid()), {
+    await assert.rejects(login(a.email, reset.credential!, label()), {
       status: 401,
     });
     const events = await op.query(
@@ -158,7 +158,7 @@ test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemuliha
     await op.end();
   }
 });
-test("kredensial sementara server kedaluwarsa dan kode legacy tetap sekali pakai",async()=>{
+test("kata sandi sementara kedaluwarsa dan akun legacy dipulihkan melalui reset",async()=>{
  const f=await foundation(), email=label()+"@example.invalid";
  assert.equal(createCustomerInput.safeParse({email,password:"manual override"}).success,false);
  const account=await createCustomer(f.admin,{email},uid());
@@ -173,9 +173,15 @@ test("kredensial sementara server kedaluwarsa dan kode legacy tetap sekali pakai
   await op.query("UPDATE accounts SET password_hash=NULL,must_change_password=false,temporary_password_expires_at=NULL WHERE id=$1",[account.id]);
   await op.query("UPDATE sessions SET revoked_at=now() WHERE user_id=$1",[account.id]);
   await op.query("INSERT INTO credentials(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[account.id,digest(legacy)]);
-  const redeemed=await redeem(legacy,next,label(),uid());
-  assert.equal((await dashboard(redeemed.token)).entitlement,"PENDING");
-  await assert.rejects(redeem(legacy,opaque(),label(),uid()),{status:401});
+  await assert.rejects(login(email,legacy,label()),{status:401});
+  const reset=await changeAccount(f.admin,{customerId:account.id,action:"RESET"},uid());
+  assert.equal((await op.query("SELECT count(*)::int AS n FROM credentials WHERE user_id=$1",[account.id])).rows[0].n,0);
+  const initial=await login(email,reset.credential!,label());
+  assert.equal(initial.mustChangePassword,true);
+  await assert.rejects(dashboard(initial.token),{status:401});
+  const fresh=await changeCustomerPassword(initial.token,"",next,uid());
+  assert.equal((await dashboard(fresh)).entitlement,"PENDING");
+  await assert.rejects(login(email,reset.credential!,label()),{status:401});
   assert.equal((await login(email,next,label())).mustChangePassword,false);
  }finally{await op.end();}
 });
