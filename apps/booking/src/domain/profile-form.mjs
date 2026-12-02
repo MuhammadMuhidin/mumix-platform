@@ -11,23 +11,23 @@ export const profileNumbers=[
  ['approvalMinutes','Target persetujuan reservasi (menit)',1,1440]
 ];
 export const ruleGroups=[
- {title:'Pemesanan',icon:'calendar',description:'Atur kapan pengunjung dapat memesan jadwal.',keys:['leadMin','leadMax']},
- {title:'Pembayaran & konfirmasi',icon:'wallet',description:'Atur batas pembayaran dan target pelayanan pengelola.',keys:['holdMinutes','retryMinutes','maxRetries','verificationMinutes','approvalMinutes']},
- {title:'Kedatangan pengunjung',icon:'clock',description:'Atur waktu kedatangan sebelum dan sesudah jadwal dimulai.',keys:['earlyMinutes','lateMinutes']}
+ {title:'Pemesanan',icon:'calendar',description:'Batas waktu pemesanan.',keys:['leadMin','leadMax']},
+ {title:'Pembayaran & konfirmasi',icon:'wallet',description:'Batas pembayaran dan target pelayanan.',keys:['holdMinutes','retryMinutes','maxRetries','verificationMinutes','approvalMinutes']},
+ {title:'Kedatangan',icon:'clock',description:'Waktu check-in dan toleransi terlambat.',keys:['earlyMinutes','lateMinutes']}
 ];
 export const ruleLabels={
- leadMin:'Pemesanan paling lambat',leadMax:'Pemesanan paling jauh',holdMinutes:'Waktu untuk menyelesaikan pembayaran',retryMinutes:'Waktu untuk memperbaiki pembayaran',maxRetries:'Kesempatan kirim ulang bukti pembayaran',verificationMinutes:'Target verifikasi pembayaran',approvalMinutes:'Target persetujuan reservasi',earlyMinutes:'Check-in paling awal',lateMinutes:'Toleransi keterlambatan'
+ leadMin:'Pemesanan paling lambat',leadMax:'Pemesanan paling jauh',holdMinutes:'Batas pembayaran',retryMinutes:'Batas perbaikan bukti',maxRetries:'Kirim ulang bukti',verificationMinutes:'Target verifikasi',approvalMinutes:'Target persetujuan',earlyMinutes:'Check-in paling awal',lateMinutes:'Toleransi terlambat'
 };
 export const ruleHints={
- leadMin:'Pengunjung harus memesan setidaknya selama waktu ini sebelum jadwal dimulai. Nol berarti boleh memesan mendekati waktu mulai.',
- leadMax:'Seberapa jauh jadwal ke depan dapat dipesan, dihitung dari saat pengunjung memesan.',
- holdMinutes:'Slot ditahan selama pengunjung membayar atau menunggu persetujuan awal jika berlaku; tidak melewati awal jadwal.',
- retryMinutes:'Waktu untuk memperbaiki pembayaran setelah ditinjau pengelola, paling lama hingga jadwal dimulai.',
- maxRetries:'Jumlah kesempatan mengirim ulang bukti, tidak termasuk pengiriman pertama.',
- verificationMinutes:'Target bagi pengelola untuk memeriksa bukti. Jika terlewati, sistem memberi perhatian pada antrean; bukan penolakan otomatis.',
- approvalMinutes:'Target bagi pengelola untuk menyetujui pengajuan. Target ini tidak memperpanjang batas penahanan slot.',
- earlyMinutes:'Pengunjung yang sudah terkonfirmasi dapat check-in lebih awal jika syarat pembayaran terpenuhi.',
- lateMinutes:'Setelah batas ini, pengelola dapat menandai pengunjung tidak hadir. Keterlambatan tidak menambah durasi.'
+ leadMin:'Jarak minimum sebelum jadwal dimulai. 0 berarti boleh memesan mendekati waktu mulai.',
+ leadMax:'Jarak maksimum jadwal ke depan, dihitung sejak pemesanan.',
+ holdMinutes:'Slot ditahan saat pembayaran atau persetujuan awal (jika berlaku), maksimal hingga awal jadwal.',
+ retryMinutes:'Perbaikan setelah ditinjau pengelola, maksimal hingga awal jadwal.',
+ maxRetries:'Di luar pengiriman pertama.',
+ verificationMinutes:'Target pemeriksaan bukti. Jika terlewati, antrean ditandai, bukan ditolak otomatis.',
+ approvalMinutes:'Target persetujuan pengelola; tidak memperpanjang penahanan slot.',
+ earlyMinutes:'Check-in lebih awal jika reservasi terkonfirmasi dan syarat pembayaran terpenuhi.',
+ lateMinutes:'Setelah batas ini, pengelola dapat menandai tidak hadir. Durasi tidak bertambah.'
 };
 export function ruleRange(key){const [, ,min,max]=profileNumbers.find(row=>row[0]===key);return key==='maxRetries'?min+'–'+max+' kali':leadTimeDescription(min)+' – '+leadTimeDescription(max);}
 const minuteFactors={minute:1,hour:60,day:1440};
