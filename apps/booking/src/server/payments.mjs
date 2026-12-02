@@ -54,7 +54,9 @@ const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('verify'),bookingId:uuid,proofId:uuid,amount:money,reason:z.string().trim().max(500),reference:name.optional()}),
  z.object({action:z.literal('onsite'),bookingId:uuid,amount:positive,method:z.enum(['cash','bank','qris']),operationKey:key.optional(),reference:name.optional()}),
  z.object({action:z.literal('late_receipt'),bookingId:uuid,amount:positive,evidenceId:uuid,method:z.enum(['cash','bank','qris']),issue:z.enum(['late','duplicate','wrong']).optional(),reference:name.optional()}),
- z.object({action:z.literal('refund'),bookingId:uuid,obligationId:uuid,evidenceId:uuid,method:z.enum(['cash','bank','qris']),reference:name.optional()})
+ z.object({action:z.literal('refund'),bookingId:uuid,obligationId:uuid,evidenceId:uuid,method:z.enum(['cash','bank','qris']),reference:name.optional()}),
+ z.object({action:z.literal('refund_simple'),bookingId:uuid,obligationId:uuid}),
+ z.object({action:z.literal('verify_exact'),bookingId:uuid,proofId:uuid,accept:z.boolean(),reason:z.string().trim().max(500).default('')})
 ]);
 export async function paymentCommand(a,input){
  const parsed=parse(command,input),{reference:ignored,...payload}=parsed;
@@ -72,17 +74,37 @@ export async function paymentCommand(a,input){
  if(amount>Number(b.total)-bal.net)throw new HttpError(409,'Kelebihan pembayaran');
  ledgerId=(await c.query("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,proof_id,reference,operator_id) VALUES($1,$2,'receipt',$3,$4,$5,$6,$7) RETURNING id",[t.id,b.id,amount,method,proof,x.reference,a.id])).rows[0].id;
  }
- if(x.action==='verify'){
+ if(x.action==='verify_exact'){
+ const closed=b.snapshot.flowVersion===2&&['expired','cancelled','rejected'].includes(b.status);
+ if(b.status!=='proof_pending'&&!closed)throw new HttpError(409,'Tidak menunggu verifikasi');
+ const p=(await c.query("SELECT * FROM payment_proofs WHERE tenant_id=$1 AND booking_id=$2 AND id=$3 AND status='pending' FOR UPDATE",[t.id,b.id,x.proofId])).rows[0];
+ if(!p)throw new HttpError(409,'Bukti tidak tersedia');
+ if(!x.accept&&!x.reason)throw new HttpError(400,'Alasan penolakan wajib diisi');
+ const amount=Number(p.amount);
+ if(x.accept){
+  if(amount!==initialPaymentDue(b.upfront,bal.net))throw new HttpError(409,'Nominal bukti tidak sesuai tagihan');
+  await receipt(amount,b.snapshot.method.kind,p.id);
+  if(closed)await c.query("INSERT INTO refund_obligations(tenant_id,booking_id,amount,state,reason) VALUES($1,$2,$3,'due','Pembayaran reservasi yang sudah ditutup')",[t.id,b.id,amount]);
+ }
+ await c.query('UPDATE payment_proofs SET status=$3,reason=$4 WHERE tenant_id=$1 AND id=$2',[t.id,p.id,x.accept?'accepted':'rejected',x.reason||null]);
+ if(!closed){
+  const future=+b.starts_at>Date.now();
+  const next=x.accept?(future&&(b.snapshot.flowVersion===2||b.snapshot.confirmation==='auto')?'confirmed':'approval_pending'):'correction';
+  const hold=x.accept?null:new Date(Math.min(Date.now()+b.snapshot.retryMinutes*60000,+b.starts_at));
+  await c.query('UPDATE bookings SET status=$3,hold_until=$4,updated_at=now() WHERE tenant_id=$1 AND id=$2',[t.id,b.id,next,hold]);
+ }
+ }else if(x.action==='verify'){
  if(b.status!=='proof_pending')throw new HttpError(409,'Tidak menunggu verifikasi');
  const p=(await c.query("SELECT * FROM payment_proofs WHERE tenant_id=$1 AND booking_id=$2 AND id=$3 AND status='pending' FOR UPDATE",[t.id,b.id,x.proofId])).rows[0];
  if(!p)throw new HttpError(409,'Bukti tidak tersedia');
+ if(b.snapshot.flowVersion===2&&x.amount!==0&&x.amount!==Number(p.amount))throw new HttpError(409,'Terima nominal tagihan penuh atau tolak bukti');
  if(x.amount>Number(b.upfront)-bal.net)throw new HttpError(409,'Nominal melebihi pembayaran awal');
  if(x.amount!==Number(p.amount)&&!x.reason)throw new HttpError(400,'Alasan perbedaan wajib diisi');
  if(!x.amount&&!x.reason)throw new HttpError(400,'Alasan penolakan wajib diisi');
  if(x.amount>0)await receipt(x.amount,b.snapshot.method.kind,p.id);
  await c.query('UPDATE payment_proofs SET status=$3,reason=$4 WHERE tenant_id=$1 AND id=$2',[t.id,p.id,x.amount?'accepted':'rejected',x.reason||null]);
  const enough=bal.net+x.amount>=Number(b.upfront),future=+b.starts_at>Date.now();
- const next=enough?(future&&b.snapshot.confirmation==='auto'?'confirmed':'approval_pending'):'correction';
+ const next=enough?(future&&(b.snapshot.flowVersion===2||b.snapshot.confirmation==='auto')?'confirmed':'approval_pending'):'correction';
  const hold=next==='correction'?new Date(Math.min(Date.now()+b.snapshot.retryMinutes*60000,+b.starts_at)):next==='approval_pending'&&!enough?b.hold_until:null;
  await c.query('UPDATE bookings SET status=$3,hold_until=$4,updated_at=now() WHERE tenant_id=$1 AND id=$2',[t.id,b.id,next,hold]);
  }else if(x.action==='onsite'){
@@ -91,8 +113,8 @@ export async function paymentCommand(a,input){
  }else{
  const ob=(await c.query("SELECT * FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2 AND id=$3 AND state='due' FOR UPDATE",[t.id,b.id,x.obligationId])).rows[0];
  if(!ob||Number(ob.amount)>bal.net)throw new HttpError(409,'Refund tidak tersedia');
- if(!(await c.query('SELECT 1 FROM operator_evidence WHERE tenant_id=$1 AND booking_id=$2 AND id=$3',[t.id,b.id,x.evidenceId])).rowCount)throw new HttpError(400,'Bukti refund wajib diunggah');
- ledgerId=(await c.query("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,evidence_id,reference,operator_id) VALUES($1,$2,'refund',$3,$4,$5,$6,$7) RETURNING id",[t.id,b.id,ob.amount,x.method,x.evidenceId,x.reference,a.id])).rows[0].id;
+ if(x.action==='refund'&&!(await c.query('SELECT 1 FROM operator_evidence WHERE tenant_id=$1 AND booking_id=$2 AND id=$3',[t.id,b.id,x.evidenceId])).rowCount)throw new HttpError(400,'Bukti refund wajib diunggah');
+ ledgerId=(await c.query("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,evidence_id,reference,operator_id) VALUES($1,$2,'refund',$3,$4,$5,$6,$7) RETURNING id",[t.id,b.id,ob.amount,x.action==='refund_simple'?'manual':x.method,x.evidenceId??null,x.reference,a.id])).rows[0].id;
  await c.query("UPDATE refund_obligations SET state='paid',ledger_id=$3 WHERE tenant_id=$1 AND id=$2",[t.id,ob.id,ledgerId]);
   await c.query("UPDATE bookings SET snapshot=snapshot-'refundDestination' WHERE tenant_id=$1 AND id=$2 AND NOT EXISTS(SELECT 1 FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2 AND state='due')",[t.id,b.id]);
  }

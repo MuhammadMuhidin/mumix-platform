@@ -15,7 +15,6 @@ export async function reconcileTenant(c,t,{limit=100}={}){
  SELECT b.id FROM bookings b WHERE b.tenant_id=$1 AND b.status='checked_in' AND b.ends_at<=now() AND b.checked_in_at IS NOT NULL
  AND b.snapshot->'policy'->>'autoComplete'='true'
  AND b.total<=coalesce((SELECT sum(CASE WHEN l.kind='receipt' THEN l.amount ELSE -l.amount END) FROM ledger l WHERE l.tenant_id=b.tenant_id AND l.booking_id=b.id),0)
- AND NOT EXISTS(SELECT 1 FROM refund_obligations o WHERE o.tenant_id=b.tenant_id AND o.booking_id=b.id AND o.state='due')
  AND NOT EXISTS(SELECT 1 FROM payment_proofs p WHERE p.tenant_id=b.tenant_id AND p.booking_id=b.id AND p.status IN ('pending','pending_scan'))
  ORDER BY b.ends_at,b.id LIMIT $2 FOR UPDATE
  ) UPDATE bookings b SET status='completed',completed_at=now(),updated_at=now() FROM eligible e WHERE b.tenant_id=$1 AND b.id=e.id RETURNING b.id`,[t.id,limit])).rows;

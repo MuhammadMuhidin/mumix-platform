@@ -85,7 +85,7 @@ async function requestChange(c,t,b,x,actor){
  if(Date.parse(x.start)===+b.starts_at&&Date.parse(x.end)===+b.ends_at)throw new HttpError(409,'Pilih jadwal yang berbeda');
  await expireHolds(c,t.id);
  const p=await plan(c,t,{...x,serviceId:b.service_id,participants:b.participants},{ignoreBooking:b.id});
- const extra=Math.max(0,p.time.total-Number(b.total)),hold=new Date(Math.min(now+b.snapshot.holdMinutes*60000,+b.starts_at,p.time.start));
+ const extra=b.snapshot.flowVersion===2&&b.snapshot.paymentMode!=='prepaid'?0:Math.max(0,p.time.total-Number(b.total)),hold=new Date(Math.min(now+b.snapshot.holdMinutes*60000,+b.starts_at,p.time.start));
  if(+hold<=now)throw new HttpError(409,'Jadwal tidak tersedia');
  const snap={allocations:p.allocations,upfront:p.time.upfront,extra,previousStart:b.starts_at,previousEnd:b.ends_at,previousTotal:Number(b.total)};
  const row=(await c.query("INSERT INTO reschedules(tenant_id,booking_id,starts_at,ends_at,total,hold_until,state,snapshot) VALUES($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING *",[t.id,b.id,x.start,x.end,p.time.total,hold,JSON.stringify(snap)])).rows[0];

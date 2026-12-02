@@ -22,6 +22,19 @@ export async function expireHolds(c,id){
  AND NOT EXISTS(SELECT 1 FROM ledger l WHERE l.tenant_id=b.tenant_id AND l.booking_id=b.id AND l.kind='receipt')
  AND NOT EXISTS(SELECT 1 FROM payment_proofs p WHERE p.tenant_id=b.tenant_id AND p.booking_id=b.id AND p.status IN ('pending_scan','pending')) RETURNING id`,[id]);
  for(const x of q.rows){await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND booking_id=$2',[id,x.id]);await audit(c,id,null,'expired',x.id);}
+ // Close missed appointments independently of payment review. Never discard the evidence.
+ const missed=(await c.query(`UPDATE bookings b SET status='expired',hold_until=NULL,updated_at=now()
+ WHERE tenant_id=$1 AND snapshot->>'flowVersion'='2' AND status IN ('held','correction','proof_pending','approval_pending')
+ AND starts_at<=now() RETURNING id`,[id])).rows;
+ for(const x of missed){
+  await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND booking_id=$2',[id,x.id]);
+  await c.query("UPDATE cancellation_requests SET state='rejected',resolved_at=now() WHERE tenant_id=$1 AND booking_id=$2 AND state='pending'",[id,x.id]);
+  await c.query(`INSERT INTO refund_obligations(tenant_id,booking_id,amount,state,reason)
+  SELECT $1,$2,net-due,'due','Reservasi kedaluwarsa' FROM
+  (SELECT coalesce(sum(CASE WHEN kind='receipt' THEN amount ELSE -amount END),0) net FROM ledger WHERE tenant_id=$1 AND booking_id=$2) l,
+  (SELECT coalesce(sum(amount),0) due FROM refund_obligations WHERE tenant_id=$1 AND booking_id=$2 AND state='due') o WHERE net>due`,[id,x.id]);
+  await audit(c,id,null,'expired',x.id,{reason:'Jadwal terlewati'});
+ }
 }
 async function blocked(c,id,rid,start,end){return (await c.query('SELECT 1 FROM blocks WHERE tenant_id=$1 AND (resource_id IS NULL OR resource_id=$2) AND starts_at<$4 AND ends_at>$3 LIMIT 1',[id,rid,new Date(start),new Date(end)])).rowCount>0;}
 async function exclusiveFree(c,id,rid,start,end,ignoreBooking=null){
@@ -178,7 +191,7 @@ export async function createBooking(slug,input,a=null){
  const id=randomUUID(),raw=bookingToken(id,'private'),checkin=bookingToken(id,'checkin');
  const status=time.upfront>0?'held':s.confirmation==='auto'?'confirmed':'approval_pending';
  const hold=status==='confirmed'?null:new Date(Math.min(Date.now()+t.config.holdMinutes*MINUTE,time.start));
- const snapshot={serviceName:s.name,policy:{...s.config,cancellationEnabled:s.config.cancellationEnabled!==false,refundEnabled:s.config.refundEnabled??s.config.refundRules.some(r=>r.percent>0)},termsAccepted:x.consent===true,confirmation:s.confirmation,paymentMode:s.payment_mode,method,allocations,timezone:t.timezone,leadMin:t.config.leadMin,leadMax:t.config.leadMax,lateMinutes:t.config.lateMinutes,earlyMinutes:t.config.earlyMinutes??15,verificationMinutes:t.config.verificationMinutes??60,approvalMinutes:t.config.approvalMinutes??60,retryMinutes:t.config.retryMinutes,maxRetries:t.config.maxRetries,holdMinutes:t.config.holdMinutes,bufferBefore:s.buffer_before,bufferAfter:s.buffer_after};
+ const snapshot={flowVersion:2,serviceName:s.name,policy:{...s.config,cancellationEnabled:s.config.cancellationEnabled!==false,refundEnabled:s.config.refundEnabled??s.config.refundRules.some(r=>r.percent>0)},termsAccepted:x.consent===true,confirmation:s.confirmation,paymentMode:s.payment_mode,method,allocations,timezone:t.timezone,leadMin:t.config.leadMin,leadMax:t.config.leadMax,lateMinutes:t.config.lateMinutes,earlyMinutes:t.config.earlyMinutes??15,verificationMinutes:t.config.verificationMinutes??60,approvalMinutes:t.config.approvalMinutes??60,retryMinutes:t.config.holdMinutes,maxRetries:2,holdMinutes:t.config.holdMinutes,bufferBefore:s.buffer_before,bufferAfter:s.buffer_after};
  await c.query(`INSERT INTO bookings(tenant_id,id,service_id,status,starts_at,ends_at,hold_until,participants,total,upfront,snapshot,customer_name,phone,answers,source,operator_id,private_token_hash,checkin_token_hash)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,[t.id,id,s.id,status,x.start,x.end,hold,x.participants,time.total,time.upfront,JSON.stringify(snapshot),x.customerName,phone,JSON.stringify(answers),a?'manual':'public',a?.id??null,digest(raw),digest(checkin)]);
  for(const p of allocations)await c.query('INSERT INTO allocations(tenant_id,booking_id,resource_id,session_id,starts_at,ends_at,quantity) VALUES($1,$2,$3,$4,$5,$6,$7)',[t.id,id,p.resourceId,p.sessionId,new Date(time.from),new Date(time.to),p.quantity]);
