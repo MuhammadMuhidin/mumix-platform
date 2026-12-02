@@ -21,3 +21,10 @@ export function statusSchedule(start,end,zone){
  const label={ 'Asia/Jakarta':'WIB','Asia/Pontianak':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'}[zone]??zone;
  return {date:date(start),time:time(start)+' – '+(date(start)===date(end)?'':date(end)+', ')+time(end)+' '+label};
 }
+
+// A pending cancellation is an active request, not another available action.
+export function cancellationActions(data){
+ const pending=data.cancellations?.find(c=>c.state==='pending')??null;
+ const active=['held','proof_pending','approval_pending','correction','confirmed'].includes(data.status);
+ return {pending,canCancel:active&&!pending,canChange:data.status==='confirmed'&&!pending&&Boolean(data.reschedule?.enabled)};
+}

@@ -13,3 +13,13 @@ test('schedule uses business timezone and preserves overnight end date',()=>{
  assert.match(statusSchedule('2026-12-02T02:00:00Z','2026-12-02T02:30:00Z','Asia/Makassar').time,/WITA/);
 });
 test('remaining payment never becomes negative',()=>{assert.equal(remainingPayment({total:15000,received:0}),15000);assert.equal(remainingPayment({total:15000,received:20000}),0);});
+
+import {cancellationActions} from '../src/domain/private-status.mjs';
+test('pending cancellation hides repeat cancellation and rescheduling actions',()=>{
+ const base={status:'confirmed',reschedule:{enabled:true},cancellations:[{id:'old',state:'rejected'}]};
+ assert.deepEqual(cancellationActions(base),{pending:null,canCancel:true,canChange:true});
+ const request={id:'new',state:'pending',reason:'Coba lagi'};
+ assert.deepEqual(cancellationActions({...base,cancellations:[...base.cancellations,request]}),{pending:request,canCancel:false,canChange:false});
+ for(const status of ['held','proof_pending','approval_pending','correction'])assert.equal(cancellationActions({status,cancellations:[request]}).canCancel,false);
+ assert.equal(cancellationActions({...base,status:'cancelled'}).canCancel,false);
+});
