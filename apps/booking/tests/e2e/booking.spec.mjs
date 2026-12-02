@@ -571,6 +571,31 @@ test('operator detail polling recovers without leaking modal errors or disturbin
    return route.fulfill({status:400,json:{error:'Aksi tidak didukung'}});
   });
   await owner.reload();
+  for(const width of [320,360,390,430]){
+   await owner.setViewportSize({width,height:844});
+   const stats=owner.locator('.booking-reservation-overview .booking-work-stats article');
+   await expect(stats).toHaveCount(4);
+   const geometry=await stats.evaluateAll(cards=>cards.map(card=>{
+    const rect=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,height:r.height,cy:r.y+r.height/2};};
+    return {card:rect(card),icon:rect(card.querySelector('.booking-stat-icon')),number:rect(card.querySelector('strong')),label:rect(card.querySelector('small'))};
+   }));
+   for(const g of geometry){
+    expect(g.icon.right).toBeLessThanOrEqual(g.number.left);
+    expect(Math.abs(g.icon.cy-g.number.cy)).toBeLessThanOrEqual(1);
+    expect(g.label.top).toBeGreaterThanOrEqual(g.icon.bottom);
+    expect(Math.abs(g.card.height-geometry[0].card.height)).toBeLessThanOrEqual(1);
+   }
+   const card=owner.getByRole('button',{name:'Detail reservasi Pengunjung polling',exact:true});
+   await expect(card).toBeVisible();
+   const tile=card.locator('.booking-time-tile');
+   await expect(tile.locator('strong')).toHaveText('09.00');
+   await expect(tile.locator('small')).toHaveText('09.30');
+   const times=await tile.evaluate(el=>[...el.children].map(n=>{const range=document.createRange();range.selectNodeContents(n);return {lines:range.getClientRects().length,fit:n.scrollWidth<=n.clientWidth,nowrap:getComputedStyle(n).whiteSpace};}));
+   for(const t of times){expect(t.lines).toBe(1);expect(t.fit).toBe(true);expect(t.nowrap).toBe('nowrap');}
+   await expect(card.locator('.booking-reservation-person small').last()).toHaveText('2 Des 2026');
+   expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await owner.setViewportSize({width:390,height:844});
   await owner.getByRole('button',{name:'Detail reservasi Pengunjung polling',exact:true}).click();
   const modal=owner.locator('dialog[open]');
   await expect(modal.getByRole('heading',{name:'Pengunjung polling',exact:true})).toBeVisible();await expect(modal.getByText('Layanan polling',{exact:true})).toBeVisible();await expect(modal.getByRole('button',{name:'Check-in',exact:true})).toHaveCount(0);await expect(modal.getByRole('button',{name:'Selesaikan',exact:true})).toHaveCount(0);
