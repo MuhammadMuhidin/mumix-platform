@@ -214,3 +214,21 @@ body[data-mumix-product="booking"] .booking-precision-private-actions>button{min
  [data-dashboard-product="booking"] .booking-service-editor .booking-precision-service-select{display:grid}
 }
 @media(max-width:360px){body[data-mumix-product="booking"] .booking-precision-change-slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Reservation overview only: icon left, count right, label below. */
+[data-dashboard-product="booking"] .booking-reservation-overview .booking-work-stats{grid-auto-rows:1fr}
+[data-dashboard-product="booking"] .booking-reservation-overview .booking-work-stats article{
+ grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto 1fr;align-items:center;align-content:start;column-gap:8px;row-gap:8px
+}
+[data-dashboard-product="booking"] .booking-reservation-overview .booking-stat-icon{grid-column:1;grid-row:1;width:32px;height:32px;border-radius:8px}
+[data-dashboard-product="booking"] .booking-reservation-overview .booking-stat-icon svg{width:18px;height:18px}
+[data-dashboard-product="booking"] .booking-reservation-overview .booking-work-stats article>strong{grid-column:2;grid-row:1;justify-self:stretch;text-align:right;min-width:0}
+[data-dashboard-product="booking"] .booking-reservation-overview .booking-work-stats article>small{grid-column:1/-1;grid-row:2;align-self:start;min-height:2.7em;text-align:left}
+/* Keep both times intact at narrow viewport widths. */
+[data-dashboard-product="booking"] .booking-reservation-card .booking-reservation-card-top{grid-template-columns:64px minmax(0,1fr) 16px}
+[data-dashboard-product="booking"] .booking-reservation-card .booking-time-tile{
+ width:64px;min-width:64px;min-height:64px;box-sizing:border-box;display:grid;justify-items:center;align-content:center;gap:3px;padding:6px 4px;line-height:1.25;white-space:nowrap;overflow-wrap:normal;word-break:normal
+}
+[data-dashboard-product="booking"] .booking-reservation-card .booking-time-tile>:is(strong,small){display:block;white-space:nowrap;overflow-wrap:normal;word-break:normal;line-height:1.25;font-variant-numeric:tabular-nums}
+[data-dashboard-product="booking"] .booking-reservation-card .booking-time-tile>strong{font-size:1rem}
+[data-dashboard-product="booking"] .booking-reservation-card .booking-time-tile>small{font-size:.85rem}
