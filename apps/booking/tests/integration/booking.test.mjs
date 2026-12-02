@@ -153,3 +153,75 @@ test('weekly schedule calendar scopes overlapping historical records by tenant a
  await assert.rejects(()=>catalogCalendar(owner.actor,'2026-02-31','blocks'),e=>e.status===400);
 });
 test.after(async()=>{await dbAdmin.end();await db().end();});
+
+
+test('guard blocks last required resource and warns if an alternative exists',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t),foreign=await fixture();
+ const {catalogCommand}=await import('../../src/server/catalog.mjs');
+ const id=(await q('SELECT id FROM resources WHERE tenant_id=$1',[f.t])).rows[0].id;
+ const cmd={action:'master_state',data:{kind:'resource',id,operation:'deactivate'}};
+ const impact=await catalogCommand(owner.actor,cmd,true);assert.equal(impact.decision,'BLOCK');assert.equal(impact.facts.find(x=>x.label==='Layanan kehilangan sumber daya wajib').count,1);
+ await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
+ const other=(await q("INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,'Alternate','exclusive',1) RETURNING id",[f.t])).rows[0].id;
+ await q("INSERT INTO service_resources(tenant_id,service_id,resource_id,group_key,selection) VALUES($1,$2,$3,'main','auto')",[f.t,f.s,other]);
+ assert.equal((await catalogCommand(owner.actor,cmd,true)).decision,'WARN');
+ const booking=await createBooking(f.slug,await request(f));assert.ok(booking.id);
+ const allocated=(await q('SELECT resource_id FROM allocations WHERE tenant_id=$1 AND booking_id=$2',[f.t,booking.id])).rows[0].resource_id;
+ await assert.rejects(()=>catalogCommand(owner.actor,{...cmd,data:{...cmd.data,id:allocated}}),e=>e.status===409);
+ const foreignId=(await q('SELECT id FROM resources WHERE tenant_id=$1',[foreign.t])).rows[0].id;
+ await assert.rejects(()=>catalogCommand(owner.actor,{...cmd,data:{...cmd.data,id:foreignId}},true),e=>e.status===404);
+});
+test('last required payment method is protected and preview does not change it',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t);const {catalogCommand}=await import('../../src/server/catalog.mjs');
+ await q("UPDATE services SET payment_mode='prepaid' WHERE tenant_id=$1",[f.t]);
+ const m=(await q("INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,'bank','Bank',$2) RETURNING id",[f.t,JSON.stringify({bank:'Bank',accountName:'Fixture',accountNumber:'123'})])).rows[0].id;
+ const cmd={action:'master_state',data:{kind:'method',id:m,operation:'deactivate'}};
+ assert.equal((await catalogCommand(owner.actor,cmd,true)).decision,'BLOCK');
+ await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
+ assert.equal((await q('SELECT active FROM payment_methods WHERE tenant_id=$1 AND id=$2',[f.t,m])).rows[0].active,true);
+});
+test('admin cannot block tenant with active booking; limited remains available',async()=>{
+ const f=await fixture(),admin=await accountFor(null,'admin'),b=await createBooking(f.slug,await request(f));const {adminCommand}=await import('../../src/server/admin.mjs');
+ const cmd={action:'suspend',tenantId:f.t,state:'blocked',reason:'Fixture'};
+ assert.equal((await adminCommand(admin.actor,cmd,true)).decision,'BLOCK');
+ await assert.rejects(()=>adminCommand(admin.actor,cmd),e=>e.status===409);
+ await adminCommand(admin.actor,{...cmd,state:'limited'});
+ assert.equal((await status(b.token)).id,b.id);
+});
+
+test('guard previews schedule conflicts and prevents the last live service from being disabled',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));const {catalogCommand}=await import('../../src/server/catalog.mjs');
+ const cmd={action:'block',data:{resourceId:null,start:f.range.start,end:f.range.end,reason:'Conflict'}};
+ const impact=await catalogCommand(owner.actor,cmd,true);assert.equal(impact.decision,'BLOCK');assert.equal(impact.facts.find(x=>x.label==='Reservasi berbenturan').count,1);
+ await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
+ const g=await fixture(),other=await accountFor(g.t);
+ const service={action:'master_state',data:{kind:'service',id:g.s,operation:'deactivate'}};
+ assert.equal((await catalogCommand(other.actor,service,true)).decision,'BLOCK');
+ await catalogCommand(other.actor,{action:'publication',state:'paused'});
+ assert.equal((await catalogCommand(other.actor,service,true)).decision,'ALLOW');
+ assert.ok(b.id);
+});
+
+test('payment continuity must be confirmed before changing a method used by active bookings',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t);const {catalogCommand}=await import('../../src/server/catalog.mjs');
+ await q("UPDATE services SET payment_mode='prepaid' WHERE tenant_id=$1",[f.t]);
+ const details={bank:'Bank',accountName:'Fixture',accountNumber:'123'};
+ const m=(await q("INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,'bank','Bank',$2) RETURNING id",[f.t,JSON.stringify(details)])).rows[0].id;
+ const b=await createBooking(f.slug,{...await request(f),methodId:m});
+ const cmd={action:'payment_method',data:{id:m,kind:'bank',label:'Bank',details:{...details,accountNumber:'456'}}};
+ const impact=await catalogCommand(owner.actor,cmd,true);assert.equal(impact.decision,'WARN');assert.equal(impact.requiresPaymentContinuity,true);
+ await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
+ await catalogCommand(owner.actor,{...cmd,confirmPreviousPayment:true});
+ assert.equal((await status(b.token)).method.details.accountNumber,'123');
+});
+test('package retirement reports current subscription count without removing entitlement',async()=>{
+ const f=await fixture(),admin=await accountFor(null,'admin');const {adminCommand}=await import('../../src/server/admin.mjs');
+ const plan=await adminCommand(admin.actor,{action:'create_package',name:'Fixture plan',description:'',price:1000,durationDays:30});
+ await adminCommand(admin.actor,{action:'activate',tenantId:f.t,packageId:plan.id,reference:'fixture-'+randomUUID()});
+ const cmd={action:'update_package',id:plan.id,name:'Fixture plan',description:'',price:1000,durationDays:30,active:false};
+ const impact=await adminCommand(admin.actor,cmd,true);assert.equal(impact.decision,'WARN');
+ assert.equal(impact.facts.find(x=>x.label==='Pelanggan dengan langganan berjalan atau terjadwal').count,1);
+ const before=(await q('SELECT expires_at FROM tenants WHERE id=$1',[f.t])).rows[0].expires_at;
+ await adminCommand(admin.actor,cmd);
+ assert.deepEqual((await q('SELECT expires_at FROM tenants WHERE id=$1',[f.t])).rows[0].expires_at,before);
+});
