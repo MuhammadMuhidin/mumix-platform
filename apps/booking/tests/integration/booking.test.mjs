@@ -16,7 +16,7 @@ async function fixture(kind='exclusive'){
  let sessionId=null;if(kind==='shared'){sessionId=(await q('INSERT INTO service_sessions(tenant_id,service_id,resource_id,starts_at,ends_at,capacity) VALUES($1,$2,$3,$4,$5,3) RETURNING id',[t,s,resource,start,end])).rows[0].id;await q('INSERT INTO session_resources(tenant_id,session_id,resource_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5)',[t,sessionId,resource,start,end]);}
  return {t,slug,s,range:{serviceId:s,start:start.toISOString(),end:end.toISOString(),participants:kind==='shared'?2:1,selected:{},sessionId}};
 }
-async function request(f,range=f.range){const v=await availability(f.slug,range);return {...range,quoteHash:v.quoteHash,customerName:'Fixture',phone:'081234567890',answers:{},methodId:null,key:randomBytes(32).toString('hex')};}
+async function request(f,range=f.range){const v=await availability(f.slug,range);return {...range,quoteHash:v.quoteHash,consent:true,customerName:'Fixture',phone:'081234567890',answers:{},methodId:null,key:randomBytes(32).toString('hex')};}
 test('concurrent exclusive booking is serialized and replay is idempotent',async()=>{
  const f=await fixture(),x=await request(f),y=await request(f);
  const all=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(all.filter(v=>v.status==='fulfilled').length,1);
@@ -283,3 +283,5 @@ test('pending cancellation cannot be replaced, bypassed, or resolved by a stale 
  const current=await status(b.token);
  assert.equal(current.status,'cancelled');assert.equal(current.cancellations.find(c=>c.id===first).state,'rejected');assert.equal(current.cancellations.find(c=>c.id===second).state,'approved');
 });
+
+test('public consent and cancellation policy are enforced using the booking snapshot',async()=>{const f=await fixture();await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','false') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const x=await request(f);await assert.rejects(()=>createBooking(f.slug,{...x,consent:false}),e=>e.status===400);const b=await createBooking(f.slug,x);await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','true') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const {publicCancel}=await import('../../src/server/lifecycle.mjs');await assert.rejects(()=>publicCancel(b.token,{reason:'Uji'}),e=>e.status===409);assert.equal((await status(b.token)).cancellationEnabled,false);});

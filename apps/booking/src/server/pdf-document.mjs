@@ -4,7 +4,7 @@ const ink='#182333',muted='#526071',accent='#6542a6',line='#dce1e7',soft='#f5f3f
 const fonts=path.join(process.cwd(),'node_modules/@fontsource/noto-sans/files');
 export function printable(value){return String(value??'').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,1500);}
 export function documentFilename(doc){
- const names={booking:'bukti-reservasi',receipt:'kuitansi-pembayaran',refund:'kuitansi-pengembalian-dana'};
+ const names={booking:'bukti-reservasi',receipt:'kuitansi-pembayaran',additional:'bukti-penerimaan-dana-tambahan',refund:'kuitansi-pengembalian-dana'};
  return names[doc.documentKind]||({'Laporan operasional':'laporan-operasional','Laporan keuangan':'laporan-keuangan','Riwayat pelanggan':'riwayat-pelanggan'}[doc.title])||'mumix-booking';
 }
 const currencyLabel=label=>/rupiah|\(Rp\)/i.test(label);
@@ -196,7 +196,7 @@ export async function renderBookingPdf(doc){
   for(const [k,v] of data)if(k!==mainAmount&&k!=='Status'&&!transactionLabels.has(k))field(k,v);
   if(!booking){y+=8;section('Detail transaksi');for(const [k,v] of data)if(transactionLabels.has(k))field(k,v);}
   y+=12;
-  const note=booking?'Dokumen ini memuat informasi reservasi pada saat diterbitkan. Bukti reservasi bukan bukti pelunasan.':doc.documentKind==='refund'?'Kuitansi ini mencatat pengembalian dana sesuai transaksi yang tercatat.':'Kuitansi ini mencatat pembayaran sesuai transaksi yang tercatat, bukan otomatis pelunasan seluruh reservasi.';
+  const note=booking?'Dokumen ini memuat informasi reservasi pada saat diterbitkan. Bukti reservasi bukan bukti pelunasan.':doc.documentKind==='additional'?'Dana tambahan ini tidak mengaktifkan kembali reservasi dan dicatat sebagai kewajiban pengembalian dana.':doc.documentKind==='refund'?'Kuitansi ini mencatat pengembalian dana sesuai transaksi yang tercatat.':'Kuitansi ini mencatat pembayaran sesuai transaksi yang tercatat, bukan otomatis pelunasan seluruh reservasi.';
   const h=measure(note,width(),9);ensure(h+10);write(note,margin,y,width(),9,false,muted);y+=h;
  }else{
   section('Ringkasan laporan');summaryGrid(data);
