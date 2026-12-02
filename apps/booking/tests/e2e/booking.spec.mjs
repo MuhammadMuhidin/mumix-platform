@@ -604,6 +604,18 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
   const tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
   await modal.getByLabel('Tanggal reservasi').fill(tomorrow);
   await expect(modal.getByRole('button',{name:/Tidak tersedia/}).first()).toBeDisabled();
+  for(const width of [320,360,390,430,1440]){
+   await owner.setViewportSize({width,height:844});
+   const cards=modal.locator('.booking-manual-slots button');
+   await expect(cards.first()).toBeVisible();
+   const layout=await cards.evaluateAll(nodes=>nodes.map(card=>{
+    const time=card.querySelector('strong'),status=card.querySelector('small'),t=time.getBoundingClientRect(),s=status.getBoundingClientRect(),c=card.getBoundingClientRect();
+    return {stacked:s.top>=t.bottom-1,centered:Math.abs((t.left+t.right)/2-(s.left+s.right)/2)<=1,inside:t.left>=c.left&&t.right<=c.right&&s.left>=c.left&&s.right<=c.right,noOverflow:time.scrollWidth<=time.clientWidth+1&&status.scrollWidth<=status.clientWidth+1,oneLine:getComputedStyle(time).whiteSpace==='nowrap'&&getComputedStyle(status).whiteSpace==='nowrap'};
+   }));
+   expect(layout.length).toBeGreaterThan(0);
+   for(const card of layout)expect(card).toEqual({stacked:true,centered:true,inside:true,noOverflow:true,oneLine:true});
+  }
+  await owner.setViewportSize({width:390,height:844});
   await modal.getByRole('button',{name:/Tersedia/}).filter({hasNotText:'Tidak tersedia'}).first().click();
   await modal.getByRole('button',{name:'Lanjutkan',exact:true}).click();
   await modal.getByLabel('Nama pengunjung').fill('Pengunjung manual');
