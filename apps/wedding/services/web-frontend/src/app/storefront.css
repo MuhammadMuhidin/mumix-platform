@@ -1859,3 +1859,6 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
  .mumix-customer-table tbody td:last-child :is(form,fieldset){width:100%;max-width:none;box-sizing:border-box}
  .mumix-customer-table .mumix-dialog{position:fixed;inset:0;margin:auto;width:min(26rem,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto}
 }
+
+.mumix-art--singgasana-minang {--art-image:url('/storefront/singgasana-minang.svg');--art-ink:#f5e8ce; background:#3b1720;}
+.mumix-theme-cover--singgasana-minang{background:linear-gradient(transparent,#171310bb),url('/storefront/singgasana-minang.svg') center/cover;color:#f5e8ce;}

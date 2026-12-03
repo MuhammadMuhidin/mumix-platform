@@ -1,0 +1,27 @@
+.singgasana-minang .royal-atmosphere{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;color:#c9a35e;contain:paint}
+.singgasana-minang .royal-object{position:absolute;pointer-events:none}
+.singgasana-minang .royal-object svg,.singgasana-minang .royal-gate svg{display:block;width:100%;height:auto}
+.singgasana-minang .royal-object--top{top:.65rem;left:18%;width:64%;max-height:6rem;opacity:.88}
+.singgasana-minang .royal-object--top svg{max-height:6rem}
+.singgasana-minang .royal-object--bottom{bottom:0;left:0;width:100%;opacity:.67}
+.singgasana-minang .royal-object--bottom svg{max-height:3.5rem}
+.singgasana-minang .royal-object--left,.singgasana-minang .royal-object--right{top:25%;width:12%;opacity:.35}
+.singgasana-minang .royal-object--left{left:-3%}.singgasana-minang .royal-object--right{right:-3%;scale:-1 1}
+.singgasana-minang [data-chapter=penutup] .royal-object--left,.singgasana-minang [data-chapter=penutup] .royal-object--right{top:auto;bottom:1rem;width:60%;opacity:.65}
+.singgasana-minang .royal-gate{position:absolute;inset-block:0;width:18%;background:linear-gradient(90deg,#190e10,#4a1824);border:3px double #c9a35e;display:grid;place-items:center;transition:transform 1s cubic-bezier(.2,.65,.2,1);opacity:.9}
+.singgasana-minang .royal-gate--left{left:0}.singgasana-minang .royal-gate--right{right:0;scale:-1 1}
+@media(prefers-reduced-motion:no-preference){
+.singgasana-minang .royal-drift{animation:royal-sway 7s ease-in-out infinite alternate}
+.singgasana-minang .royal-drift--roof{animation-name:royal-float;animation-duration:9s}
+.singgasana-minang .royal-drift--songket{animation-name:royal-glow;animation-duration:5s}
+.singgasana-minang .royal-drift--medal{animation-name:royal-turn;animation-duration:20s;animation-timing-function:linear}
+.singgasana-minang .royal-drift--manuscript{animation-name:royal-glow;animation-duration:8s}
+.singgasana-minang .royal-drift--pillar{animation-name:royal-float;animation-duration:8s}
+.singgasana-minang .royal-drift--hills{animation-name:royal-landscape;animation-duration:12s}
+}
+@keyframes royal-sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes royal-float{from{transform:translateY(0)}to{transform:translateY(5px)}}
+@keyframes royal-glow{from{opacity:.55}to{opacity:1}}
+@keyframes royal-turn{to{transform:rotate(360deg)}}
+@keyframes royal-landscape{from{transform:translateX(-3%)}to{transform:translateX(3%)}}
+@supports(animation-timeline:view()){ @media(prefers-reduced-motion:no-preference){.singgasana-minang .royal-object--top{animation:royal-parallax linear both;animation-timeline:view();animation-range:entry 0% exit 100%}@keyframes royal-parallax{from{translate:0 -12px}to{translate:0 12px}}}}
