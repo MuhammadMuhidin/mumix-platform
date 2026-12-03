@@ -22,6 +22,16 @@
         "arn:aws:s3:::wedding-media/orders/*",
         "arn:aws:s3:::wedding-media/staging/*"
       ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::wedding-media/music/*"
+      ]
     }
   ]
 }
