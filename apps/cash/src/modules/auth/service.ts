@@ -10,6 +10,7 @@ import {
   tokenPattern,
 } from "./secrets";
 import { authenticate, passwordIdentity } from "./guards";
+import {ssoRequired} from "./admin-sso.mjs";
 const invalid = () =>
   new Fault(401, "Kredensial tidak valid atau sudah kedaluwarsa.");
 async function issue(tx: Tx, id: string, deadline?: Date) {
@@ -37,7 +38,7 @@ export async function login(
   return db("control").$transaction(async (tx) => {
     const [a] = await tx.$queryRaw<
       { role: "ADMIN" | "CUSTOMER"; must_change_password:boolean }[]
-    >`SELECT role::text,must_change_password FROM accounts WHERE id=${account.id}::uuid AND status='ACTIVE' AND password_hash=${account.password_hash} AND (NOT must_change_password OR temporary_password_expires_at>clock_timestamp()) FOR SHARE`;
+    >`SELECT role::text,must_change_password FROM accounts WHERE id=${account.id}::uuid AND status='ACTIVE' AND password_hash=${account.password_hash} AND (role<>'ADMIN' OR (NOT ${ssoRequired()} AND NOT EXISTS(SELECT 1 FROM admin_sso_bindings b WHERE b.account_id=accounts.id))) AND (NOT must_change_password OR temporary_password_expires_at>clock_timestamp()) FOR SHARE`;
     if (!a) throw invalid();
     if (old && tokenPattern.test(old))
       await tx.session.updateMany({
@@ -63,7 +64,7 @@ export async function grantCredential(tx: Tx, id: string) {
 }
 async function changeOwnPassword(token: string | undefined, current: string, password: string, requestId: string, role: "ADMIN"|"CUSTOMER") {
   const actor = await db("control").$transaction(tx => passwordIdentity(tx, token));
-  if (actor.role !== role || (role === "ADMIN" ? actor.tenant_id !== null : !actor.tenant_id)) throw denied();
+  if (actor.sso || actor.role !== role || (role === "ADMIN" ? actor.tenant_id !== null : !actor.tenant_id)) throw denied();
   await limit("control", "self-password-change", actor.user_id, 10, 900);
   const invalidChange = () => new Fault(400, "Kata sandi saat ini salah atau kata sandi baru tidak valid.");
   if (current.length > 256 || (!actor.must_change_password && current.length < 1) || password.length < 15 || password.length > 128 || current === password) throw invalidChange();
@@ -96,6 +97,7 @@ export async function sessionChange(
   return db("control").$transaction(async (tx) => {
     const a = await (rotate ? authenticate(tx, token) : passwordIdentity(tx, token));
     if (!token) throw unauthenticated();
+    if(rotate&&a.sso)throw denied();
     // Serialize rotation with password changes and revalidate after acquiring the account lock.
     await tx.$queryRaw`SELECT id FROM accounts WHERE id=${a.user_id}::uuid FOR UPDATE`;
     await (rotate ? authenticate(tx, token) : passwordIdentity(tx, token));
