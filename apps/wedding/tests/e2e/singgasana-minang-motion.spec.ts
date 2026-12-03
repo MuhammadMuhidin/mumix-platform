@@ -12,7 +12,7 @@ for(const width of [390,1280]) for(const reducedMotion of ['no-preference','redu
   expect(await sections.count()).toBeGreaterThan(5);
   for(const section of await sections.all()){
     const crown=section.locator('.royal-object--crown');
-    await crown.scrollIntoViewIfNeeded();
+    await crown.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
     expect(await section.locator('.royal-object').count()).toBeGreaterThanOrEqual(6);
     const drift=crown.locator('.royal-drift');
     if(reducedMotion==='no-preference'){

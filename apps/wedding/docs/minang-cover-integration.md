@@ -1,2 +1,16 @@
-# Minangkabau cover integration
-Draft: requires binary WebP assets before merge. The two candidate cover files must be placed at the exact public/storefront paths in the migration and storefront CSS. ZIP contains the repo-relative directories. No text baked into covers; catalog renders theme name itself. Same cover path in demo and catalog; no change to LIVE customer media or theme pricing. Both candidate images are 1086×1448 and below the 1536px long-side demo asset standard. Profile and gallery are not replaced in this revision: do not consider the full consistent actor set ready. Review exclusive photos and visual tests before activation.
+# Sampul DEMO Minangkabau
+
+Minangkala dan Singgasana Minang masing-masing memakai satu WebP asli berukuran 1024 × 1536. Gambar dibuat khusus untuk sampul DEMO dengan pasangan yang berbeda. Collections memakai URL berversi yang sama dengan sampul dari `ThemePresentation.demoMedia`. Pemetaan migrasi hanya menyentuh entri sampul kedua tema.
+
+Singgasana menempatkan teks dan tombol di bawah area wajah. Ornamen sampul berada di tepi, sementara sambutan dan doa memakai satu bagian pembuka. Undangan pelanggan yang belum memiliki foto memakai artwork fallback tema.
+
+## Verifikasi dan aktivasi
+
+Di stack pengujian terisolasi yang sudah dimigrasi, aktifkan kedua tema lewat fixture order. Dari `apps/wedding`, jalankan:
+
+```sh
+E2E_MINANGKALA_VISUAL=1 E2E_SINGGASANA_VISUAL=1 E2E_RESPONSIVE_SCREENSHOTS=1 \
+  pnpm --dir tests/e2e test minang-cover.spec.ts minangkala-motion.spec.ts singgasana-minang-motion.spec.ts
+```
+
+Tinjau tangkapan layar sampul dan kartu Collections. Kedua tema tetap mengikuti gate aktivasi masing-masing. Potret dan galeri masih memerlukan set eksklusif dengan pasangan yang konsisten sebelum aktivasi.

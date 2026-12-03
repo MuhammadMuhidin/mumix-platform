@@ -17,7 +17,7 @@ function Art({ kind }: { kind: Ornament }) {
 }
 
 type OrnamentSpec = readonly [Ornament, string];
-export const scenes: Record<string, readonly OrnamentSpec[]> = {
+const scenes: Record<string, readonly OrnamentSpec[]> = {
  cover:[['curtain','left'],['curtain','right'],['songket','hem'],['lantern','lantern-left'],['lantern','lantern-right']],
  salam:[['flower','crown'],['carving','left'],['carving','right'],['flower','corner-left'],['flower','corner-right'],['songket','hem']],
  doa:[['scroll','crown'],['lantern','lantern-left'],['lantern','lantern-right'],['carving','left'],['carving','right'],['songket','hem']],

@@ -27,7 +27,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
             await expect(heading).toHaveAttribute('data-minangkala-shown', 'true');
             await expect(section).toHaveAttribute('data-minangkala-active', 'true');
             const visibleArtwork = artwork.locator('.minangkala-object-motion').first();
-            await visibleArtwork.scrollIntoViewIfNeeded();
+            await visibleArtwork.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
             await expect.poll(() => visibleArtwork.evaluate(el => el.getAnimations().some(a => a.playState === 'running'))).toBe(true);
           }
           else await expect(heading).toHaveCSS('opacity', '1');

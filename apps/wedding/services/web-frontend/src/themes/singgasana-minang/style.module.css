@@ -59,3 +59,9 @@
 .theme:global(.invitation) :global(.experience-gallery > figure){padding:3px;border:1px solid #d6ad65;background:#b78a44}
 .theme:global(.invitation) :global(.experience-gallery > figure.experience-gallery-video video){height:auto;aspect-ratio:auto;object-fit:contain}
 .theme:global(.invitation) :global(.experience-footer){padding:9rem 1.5rem 8rem;min-height:22rem}
+
+@media (width > 48rem) {
+  :global(.invitation-layout:has(> .invitation-column > .invitation.singgasana-minang) > .invitation-desktop-photo > img) {
+    object-position: center 24%;
+  }
+}

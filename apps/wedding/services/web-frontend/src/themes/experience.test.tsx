@@ -13,6 +13,7 @@ import { motionRules as ivoryMotion } from './ivory-studio/motion';
 import { motionRules as azuraMotion } from './azura/motion';
 import { motionRules as postmarkMotion } from './postmark/motion';
 import { motionRules as minangkalaMotion } from './minangkala/motion';
+import { motionRules as singgasanaMotion } from './singgasana-minang/motion';
 
 const content: ThemeContent = {
   bride: 'Laras', groom: 'Bima',
@@ -24,7 +25,7 @@ const content: ThemeContent = {
 const labels = themeLabels.parse(Object.fromEntries(
   Object.keys(themeLabels.shape).map(key => [key, 'DATA_DB_' + key]),
 ));
-const effects = [botanicalMotion, nocturneMotion, velvetMotion, jawaMotion, ivoryMotion, azuraMotion, postmarkMotion, minangkalaMotion];
+const effects = [botanicalMotion, nocturneMotion, velvetMotion, jawaMotion, ivoryMotion, azuraMotion, postmarkMotion, minangkalaMotion, singgasanaMotion];
 
 describe('independent theme experiences', () => {
   it('renders the same music control for every open DEMO and LIVE, only with a track', async () => {
@@ -129,8 +130,13 @@ describe('independent theme experiences', () => {
         expect(header).not.toMatch(/class="(?:gardenSeal|monogram|waxSeal|gunungan)"/);
         expect(header).toContain(labels.coverEyebrow);
         expect(header).toContain(labels.openingButton);
-        expect(header).toContain('class="theme-microfield"');
-        expect(header).toContain('class="theme-atmosphere"');
+        if (theme.id === 'singgasana-minang') {
+          expect(header).toContain('class="royal-atmosphere" data-chapter="cover" aria-hidden="true"');
+          expect(header).not.toContain('royal-object--crown');
+        } else {
+          expect(header).toContain('class="theme-microfield"');
+          expect(header).toContain('class="theme-atmosphere"');
+        }
       }
     }
   });
@@ -241,9 +247,10 @@ describe('independent theme experiences', () => {
     expect(parts).not.toContain('labels.galleryEyebrow');
   });
 
-  it('memberi keenam tema detail interaktif khusus tanpa menambah teks undangan', async () => {
+  it('memeriksa detail interaktif pada tema yang memakai theme-microfield', async () => {
     const names = new Set<string>();
-    for (const theme of themeCatalog) {
+    const microfieldThemes = themeCatalog.filter(theme => theme.id !== 'singgasana-minang');
+    for (const theme of microfieldThemes) {
       const source = readFileSync(new URL('./' + theme.id + '/index.tsx', import.meta.url), 'utf8');
       const css = readFileSync(new URL('./' + theme.id + '/micro-interactions.css', import.meta.url), 'utf8');
       const ambienceCss = readFileSync(new URL('./' + theme.id + '/ambient-scene.css', import.meta.url), 'utf8');
@@ -255,7 +262,7 @@ describe('independent theme experiences', () => {
       expect(source).toContain('chapter="penutup"');
       expect(ambienceSource).toContain('chapter?: string');
       expect(ambienceSource).toContain('length: 16');
-      expect(ambienceCss).toContain('theme-atmosphere--section');
+      expect(ambienceSource).toContain('theme-atmosphere--section');
       expect(ambienceCss).toContain('data-chapter');
       expect(ambienceCss).toContain('@container invitation-panel (max-width:48rem)');
       expect(ambienceCss).toContain('@media (prefers-reduced-motion:reduce)');
@@ -290,7 +297,7 @@ describe('independent theme experiences', () => {
         .toBeGreaterThanOrEqual(30);
       expect(html).not.toContain('heroTagline');
     }
-    expect(names.size).toBe(themeCatalog.length);
+    expect(names.size).toBe(microfieldThemes.length);
   });
 
   it('menampilkan video berukuran khusus tanpa memengaruhi kartu foto pada demo maupun LIVE', async () => {
