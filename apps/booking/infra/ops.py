@@ -48,6 +48,7 @@ def image(revision):
     return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"mumix-booking-runtime:{revision}"])
 def compose(*args, rev=None, **kw):
     e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES}
+    for k in ('ADMIN_SSO_ENABLED','ADMIN_SSO_CLIENT_SECRET','ADMIN_SSO_STATE_KEY'): e.pop(k,None)
     e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking", WHATSAPP_NUMBER=settings.get("WHATSAPP_NUMBER",""))
     return run(["docker","compose","--env-file","/dev/null","-p","booking","-f","docker-compose.yml","-f","docker-compose.prod.yml",*args], env=e, **kw)
 def validate_mounts(model):
@@ -227,7 +228,10 @@ def main():
             if canonical in settings:
                 require(legacy not in settings,"Gunakan satu nama resource: "+canonical)
                 settings[legacy]=settings.pop(canonical)
-        require(set(settings)-{"WHATSAPP_NUMBER"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+        require(set(settings)-{"WHATSAPP_NUMBER","ADMIN_SSO_ENABLED","ADMIN_SSO_CLIENT_SECRET","ADMIN_SSO_STATE_KEY"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+        require(settings.get('ADMIN_SSO_ENABLED','0') in ('0','1'),'ADMIN_SSO_ENABLED harus 0 atau 1')
+        if settings.get('ADMIN_SSO_ENABLED')=='1':
+            require(bool(re.fullmatch(r'[A-Za-z0-9_-]{32,256}',settings.get('ADMIN_SSO_CLIENT_SECRET',''))) and bool(re.fullmatch(r'[a-f0-9]{64}',settings.get('ADMIN_SSO_STATE_KEY',''))) and settings['ADMIN_SSO_STATE_KEY'] not in {settings[k] for k in KEYS},'Konfigurasi SSO tidak valid')
         require(not settings.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",settings["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
         require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in KEYS) and len({settings[k] for k in KEYS})==len(KEYS),"Secret harus unik dan hex 32 byte.")
         require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")

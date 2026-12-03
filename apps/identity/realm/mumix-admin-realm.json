@@ -68,7 +68,23 @@
         "backchannel.logout.url": "https://wedding.mumix.biz.id/api/admin/sso/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "post.logout.redirect.uris": "https://wedding.mumix.biz.id/login"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "MUMIX product permissions",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "mumix_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "mumix-cash",
@@ -89,7 +105,23 @@
         "backchannel.logout.url": "https://cash.mumix.biz.id/api/admin/sso/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "post.logout.redirect.uris": "https://cash.mumix.biz.id/login"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "MUMIX product permissions",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "mumix_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "mumix-order",
@@ -110,7 +142,23 @@
         "backchannel.logout.url": "https://order.mumix.biz.id/api/admin/sso/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "post.logout.redirect.uris": "https://order.mumix.biz.id/login"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "MUMIX product permissions",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "mumix_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "mumix-booking",
@@ -131,7 +179,23 @@
         "backchannel.logout.url": "https://booking.mumix.biz.id/api/admin/sso/backchannel-logout",
         "backchannel.logout.session.required": "true",
         "post.logout.redirect.uris": "https://booking.mumix.biz.id/login"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "MUMIX product permissions",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "mumix_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "browserFlow": "mumix-admin-browser",
@@ -223,5 +287,31 @@
         "description": "Explicit permission for booking"
       }
     ]
-  }
+  },
+  "scopeMappings": [
+    {
+      "client": "mumix-wedding",
+      "roles": [
+        "wedding-admin"
+      ]
+    },
+    {
+      "client": "mumix-cash",
+      "roles": [
+        "cash-admin"
+      ]
+    },
+    {
+      "client": "mumix-order",
+      "roles": [
+        "order-admin"
+      ]
+    },
+    {
+      "client": "mumix-booking",
+      "roles": [
+        "booking-admin"
+      ]
+    }
+  ]
 }
