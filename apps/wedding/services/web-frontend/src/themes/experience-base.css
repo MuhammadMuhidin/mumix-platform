@@ -370,3 +370,28 @@
     transform: translateX(50%);
   }
 }
+
+.invitation-music {
+  position: fixed;
+  z-index: 9;
+  top: calc(1rem + env(safe-area-inset-top));
+  right: calc(1rem + env(safe-area-inset-right));
+  display: grid;
+  justify-items: end;
+  gap: .25rem;
+}
+
+.invitation-music button {
+  min-height: 44px;
+  padding: .5rem .8rem;
+}
+
+.invitation-music [role="status"] {
+  padding: .25rem .5rem;
+  background: var(--surface, #fff);
+  color: var(--ink, #252323);
+}
+
+.mumix-navigation + .invitation-layout .invitation-music {
+  top: calc(3.75rem + env(safe-area-inset-top));
+}

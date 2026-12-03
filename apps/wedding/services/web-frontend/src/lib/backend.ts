@@ -26,6 +26,8 @@ export function unavailable() {
 interface Options {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD';
   body?: unknown;
+  binary?: Blob;
+  headers?: Record<string, string>;
   token?: string;
   requestId?: string;
   timeout?: number;
@@ -36,12 +38,14 @@ export async function upstream(target: keyof typeof service, path: string, optio
   return fetch(new URL(path, service[target]()), {
     method: options.method ?? 'GET',
     headers: {
+      ...options.headers,
+      ...(options.binary ? { 'content-type': 'audio/mpeg' } : {}),
       'x-request-id': options.requestId ?? randomUUID(),
       ...(options.clientIp ? { 'x-forwarded-for': options.clientIp } : {}),
       ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
       ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),
     },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: options.binary ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
     cache: 'no-store',
     redirect: 'error',
     signal: AbortSignal.timeout(options.timeout ?? 5000),
@@ -50,6 +54,10 @@ export async function upstream(target: keyof typeof service, path: string, optio
 
 export async function call<T>(target: keyof typeof service, path: string, schema: z.ZodType<T>, options?: Options) {
   const response = await upstream(target, path, options);
+  return readResponse(target, response, schema, options);
+}
+
+export async function readResponse<T>(target: keyof typeof service, response: Response, schema: z.ZodType<T>, options?: Options) {
   const payload: unknown = response.status === 204 ? { success: true } : await response.json().catch(() => null);
   if (!response.ok) {
     const parsed = errorEnvelope.safeParse(payload);

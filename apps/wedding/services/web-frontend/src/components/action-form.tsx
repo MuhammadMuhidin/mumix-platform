@@ -15,7 +15,7 @@ export function ActionForm({ action, children, label, confirmation }: {
 }) {
   const [state, submit, pending] = useActionState(action, {});
   const [dismissed,setDismissed]=useState<FormState|null>(null);
-  const activeCredential=state.credential && dismissed!==state;
+  const activeCredential = dismissed === state ? undefined : state.credential;
   const { confirmSubmit, dialogProps } = useConfirmation();
   return (
     <form action={submit} aria-busy={pending} onSubmit={confirmation ? confirmSubmit : undefined}>
@@ -23,7 +23,7 @@ export function ActionForm({ action, children, label, confirmation }: {
         {children}
         <button type="submit">{pending ? 'Memproses…' : label}</button>
       </fieldset>
-      {activeCredential && <IssuedCredential credential={state.credential!} onDismiss={()=>setDismissed(state)}/>}
+      {activeCredential && <IssuedCredential credential={activeCredential} onDismiss={()=>setDismissed(state)}/>}
       {state.error && <p role="alert" className="error-text">{state.error}</p>}
       {state.success && <p role="status" className="success-text">{state.success}</p>}
       {confirmation && <ConfirmationDialog {...dialogProps} message={confirmation} label={label} />}

@@ -121,6 +121,17 @@ export function createObjectStore(config: StorageConfig) {
         Bucket: bucket, Key: key, Body: bytes, ContentType: contentType, ContentLength: bytes.length,
       }), { abortSignal: AbortSignal.timeout(15_000) });
     },
+    async putOnce(key: string, bytes: Buffer, contentType: string) {
+      try {
+        await s3.send(new PutObjectCommand({
+          Bucket: bucket, Key: key, Body: bytes, ContentType: contentType, ContentLength: bytes.length,
+          IfNoneMatch: '*',
+        }), { abortSignal: AbortSignal.timeout(8_000) });
+      } catch (error) {
+        // A retry of the reserved upload can find the immutable object already stored.
+        if (!hasStatus(error, 412)) throw error;
+      }
+    },
     async remove(keys) {
       const result = await s3.send(new DeleteObjectsCommand({
         Bucket: bucket, Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
@@ -129,6 +140,7 @@ export function createObjectStore(config: StorageConfig) {
     },
     close: () => s3.destroy(),
   } satisfies ObjectStore & {
+    putOnce(key: string, bytes: Buffer, contentType: string): Promise<void>;
     checkBucket(): Promise<unknown>;
     ensureBucket(): Promise<void>;
     close(): void;

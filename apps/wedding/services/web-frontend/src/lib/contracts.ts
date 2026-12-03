@@ -6,7 +6,6 @@ export const formVersion = z.string().regex(/^\d{1,10}$/).transform(Number).pipe
 export const role = z.enum(['ADMIN', 'CUSTOMER']);
 export const sessionToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
-export const password = z.string().min(15).max(128);
 export const slugSyntax = z.string().min(3).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const reserved = new Set([
   'admin', 'login', 'register', 'dashboard', 'cart', 'checkout', 'template', 'collections', 'demo', 'api', 'assets', 'static',
@@ -29,14 +28,14 @@ export const monitoring = z.strictObject({
   invitationStatuses: z.array(z.strictObject({ orderId: id, status })),
 });
 const jsonContent = z.record(z.string(), z.json());
-export const invitationSummary = z.strictObject({ slug: slugSyntax, status, version });
+const invitationSummary = z.strictObject({ slug: slugSyntax, status, version });
 export const adminInvitationMonitor = invitationSummary.extend({ publishedAt: date.nullable(), expiredAt: date.nullable() });
 export const invitation = invitationSummary.extend({
-  id, orderId: id, themeId: z.string(), content: jsonContent,
+  id, orderId: id, musicId: id.nullable().optional(), themeId: z.string(), content: jsonContent,
   publishedAt: date.nullable(), expiredAt: date.nullable(), createdAt: date, updatedAt: date,
 });
 export const publicInvitation = invitationSummary.extend({
-  status: z.literal('LIVE'), themeId: z.string(), content: jsonContent, publishedAt: date.nullable(),
+  status: z.literal('LIVE'), musicId: id.nullable().optional(), themeId: z.string(), content: jsonContent, publishedAt: date.nullable(),
 });
 const wish = z.strictObject({ id, name: z.string(), message: z.string(), createdAt: date });
 const rsvp = z.strictObject({ id, name: z.string(), attendance: z.enum(['HADIR', 'TIDAK_HADIR']), guestCount: z.int(), createdAt: date });

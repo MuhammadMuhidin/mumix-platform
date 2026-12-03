@@ -3,6 +3,7 @@ import { InvitationGuestbook } from '@/components/invitation-guestbook';
 import { BackendError, call } from '@/lib/backend';
 import { guestbook, slugSyntax } from '@/lib/contracts';
 import { personalize, readPublicInvitation } from '@/lib/public-invitation';
+import { musicUrl } from '@/lib/music';
 import { getTheme, renderTheme } from '@/themes';
 import { loadThemePresentation } from '@/lib/theme-presentation';
 import { sendRsvp, sendWish } from './actions';
@@ -32,6 +33,7 @@ export default async function LiveInvitation({ params, searchParams }: PageProps
   const pageHref = (page: number) => `?${new URLSearchParams({ to: guestName, halaman: String(page) })}#ucapan`;
   return renderTheme(invitation.themeId, {
     content: content.data, labels, slug, guestName, initiallyOpen: typeof query.halaman === 'string',
+    musicSrc: invitation.musicId ? musicUrl('live', slug, invitation.musicId) : undefined,
     children: <InvitationGuestbook guestName={guestName} labels={labels} wishes={wishes}
       wishAction={sendWish.bind(null, slug)} rsvpAction={sendRsvp.bind(null, slug)}
       previousHref={offset > 0 ? pageHref(offset / pageSize - 1) : undefined}

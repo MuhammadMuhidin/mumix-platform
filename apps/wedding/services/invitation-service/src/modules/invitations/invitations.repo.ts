@@ -1,4 +1,5 @@
 import type { Attendance, InvitationStatus, OrderTransition, Prisma, PrismaClient } from '@/generated/prisma/client';
+import { requireActiveTrack } from '@/modules/music/music.repo';
 import { ApiError } from '@/shared/http';
 
 const recentFirst = [{ createdAt: 'desc' }, { id: 'desc' }] as const;
@@ -35,24 +36,35 @@ export function createInvitationsRepo(prisma: PrismaClient) {
   return {
     findByOrder: (orderId: string) => prisma.invitation.findUnique({ where: { orderId } }),
     findBySlug: (slug: string) => prisma.invitation.findUnique({ where: { slug } }),
+    findMusicBySlug: (slug: string) => prisma.invitation.findUnique({
+      where: { slug }, select: { status: true, music: { select: { id: true, status: true } } },
+    }),
+    findMusicByOrder: (orderId: string) => prisma.invitation.findUnique({
+      where: { orderId }, select: { status: true, music: { select: { id: true, status: true } } },
+    }),
     findPublicVersion: (slug: string) => prisma.invitation.findUnique({
       where: { slug }, select: { orderId: true, status: true, version: true },
     }),
-    async create(data: Prisma.InvitationCreateManyInput) {
-      const [created] = await prisma.invitation.createManyAndReturn({ data, skipDuplicates: true });
-      return created;
-    },
-    async save(
-      id: string, version: number, slug: string, content: Prisma.InputJsonObject,
-    ) {
-      const [saved] = await prisma.invitation.updateManyAndReturn({
-        where: { id, version, status: 'ASSIGNED' },
-        data: { slug, content, version: { increment: 1 } },
-      });
-      return saved;
-    },
-    transition(id: string, version: number, orderVersion: number, status: OrderTransition, requestId: string) {
+    create(data: Prisma.InvitationCreateManyInput) {
       return prisma.$transaction(async (tx) => {
+        await requireActiveTrack(tx, data.musicId ?? null);
+        const [created] = await tx.invitation.createManyAndReturn({ data, skipDuplicates: true });
+        return created;
+      });
+    },
+    save(id: string, version: number, slug: string, content: Prisma.InputJsonObject, musicId: string | null, musicChanged: boolean) {
+      return prisma.$transaction(async (tx) => {
+        if (musicChanged) await requireActiveTrack(tx, musicId);
+        const [saved] = await tx.invitation.updateManyAndReturn({
+          where: { id, version, status: 'ASSIGNED' },
+          data: { slug, content, musicId, version: { increment: 1 } },
+        });
+        return saved;
+      });
+    },
+    transition(id: string, version: number, orderVersion: number, status: OrderTransition, requestId: string, musicId: string | null) {
+      return prisma.$transaction(async (tx) => {
+        if (status === 'LIVE') await requireActiveTrack(tx, musicId);
         const now = new Date();
         const [updated] = await tx.invitation.updateManyAndReturn({
           where: { id, version, status: status === 'LIVE' ? 'ASSIGNED' : 'LIVE' },

@@ -20,6 +20,7 @@ const save = readOrder.extend({
     expectedVersion: z.int().min(0).max(2_147_483_647),
     slug: z.string().max(256),
     content: draftContent,
+    musicId: z.uuid().nullable().optional(),
   }),
 });
 const transition = readOrder.extend({ body: z.strictObject({ expectedVersion: version }) });
@@ -70,7 +71,7 @@ export function registerInvitationRoutes(
   app.put('/orders/:orderId/invitation', async (request, reply) => {
     const access = await requireRole(request, 'CUSTOMER');
     const { params, body } = parseRequest(save, request);
-    const data = await invitations.save({ ...access, ...params }, body.expectedVersion, body.slug, body.content);
+    const data = await invitations.save({ ...access, ...params }, body.expectedVersion, body.slug, body.content, body.musicId);
     return reply.code(body.expectedVersion === 0 ? 201 : 200).send({ success: true, data });
   });
 
@@ -84,6 +85,21 @@ export function registerInvitationRoutes(
     const { params, body } = parseRequest(transition, request);
     const { data, orderSynced } = await invitations.publish({ ...access, ...params }, body.expectedVersion);
     return reply.code(orderSynced ? 200 : 202).send({ success: true, data, meta: { orderSynced } });
+  });
+
+  app.get('/music/review/:orderId/:id', async (request) => {
+    const access = await requireRole(request, 'CUSTOMER');
+    const { params: { id, orderId } } = parseRequest(readOrder.extend({
+      params: orderParams.extend({ id: z.uuid() }),
+    }), request);
+    return { success: true, data: await invitations.reviewMusic({ ...access, orderId }, id) };
+  });
+
+  app.get('/music/live/:slug/:id', async (request) => {
+    const { params } = parseRequest(publicInvitation.extend({
+      params: slugParams.extend({ id: z.uuid() }), query: emptyObject,
+    }), request);
+    return { success: true, data: await invitations.liveMusic(params.slug, params.id) };
   });
 
   app.get('/orders/:orderId/invitation/response-counts', async (request) => {

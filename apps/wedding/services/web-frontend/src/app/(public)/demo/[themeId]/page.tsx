@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationGuestbook } from '@/components/invitation-guestbook';
+import { musicUrl } from '@/lib/music';
 import { getTheme, renderTheme } from '@/themes';
 import { loadThemeCatalog, loadThemePresentation } from '@/lib/theme-presentation';
 
@@ -18,7 +19,7 @@ export default async function ThemeDemo({ params }: { params: Promise<{ themeId:
   const presentation = await loadThemePresentation(themeId);
   const content = theme.schema.safeParse(presentation.demoContent);
   if (!content.success) throw new Error('Data demo tema di database tidak sesuai kontrak undangan.');
-  const { labels, demoMedia, demoWishes } = presentation;
+  const { labels, demoMedia, demoWishes, demoMusicId } = presentation;
   const demoAction = submitDemo.bind(null, labels.demoSuccess);
 
   return (
@@ -29,7 +30,7 @@ export default async function ThemeDemo({ params }: { params: Promise<{ themeId:
       </nav>
       {await renderTheme(themeId, {
         content: content.data, labels, slug: '', guestName: labels.guestDefaultName,
-        demoMedia,
+        demoMedia, musicSrc: demoMusicId ? musicUrl('demo', themeId, demoMusicId) : undefined,
         children: <InvitationGuestbook labels={labels} guestName={labels.guestDefaultName}
           wishes={demoWishes} wishAction={demoAction} rsvpAction={demoAction} />,
       })}

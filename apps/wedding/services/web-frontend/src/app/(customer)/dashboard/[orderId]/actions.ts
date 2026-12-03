@@ -27,6 +27,9 @@ function event(data: FormData, prefix: string) {
 export async function saveInvitation(orderId: string, _state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('CUSTOMER');
   const expectedVersion = draftVersion.safeParse(data.get('expectedVersion'));
+  const selected = data.get('musicId');
+  const musicId = id.nullable().optional().safeParse(selected === '' ? null : selected ?? undefined);
+  if (!musicId.success) return { error: 'Pilihan musik tidak valid.' };
   const review = data.get('intent') === 'review';
   if (!id.safeParse(orderId).success || !expectedVersion.success) return { error: 'Pesanan atau versi tidak valid.' };
   const path = `/orders/${orderId}/invitation`;
@@ -80,7 +83,7 @@ export async function saveInvitation(orderId: string, _state: FormState, data: F
     }
 
     const saved = await call('invitation', path, invitation, {
-      ...session, method: 'PUT', body: { expectedVersion: expectedVersion.data, slug: address.data, content: content.data },
+      ...session, method: 'PUT', body: { expectedVersion: expectedVersion.data, slug: address.data, content: content.data, musicId: musicId.data },
     });
     revalidatePath(editor);
     revalidatePath(`${editor}/review`);
@@ -92,7 +95,7 @@ export async function saveInvitation(orderId: string, _state: FormState, data: F
   redirect(`${editor}/review`);
 }
 
-export async function publishInvitation(orderId: string, reviewedVersion: number, reviewedMedia: string[], _state: FormState, _data: FormData): Promise<FormState> {
+export async function publishInvitation(orderId: string, reviewedVersion: number, reviewedMedia: string[]): Promise<FormState> {
   const session = await requireSession('CUSTOMER');
   if (!id.safeParse(orderId).success || !version.safeParse(reviewedVersion).success) return { error: 'Pesanan tidak valid.' };
   const editor = `/dashboard/${orderId}`;

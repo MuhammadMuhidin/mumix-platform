@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ApiError } from '@/shared/http';
 import { createApp } from '@/app';
 import { createMediaUseCases, registerMediaRoutes } from '@/modules/media';
+import { createMusicStorage, registerMusicRoutes } from '@/modules/music';
 import { validateUpload } from '@/shared/codecs';
 import { createOrderGuard } from '@/shared/order-client';
 import { createRuntime, startServer } from '@/shared/runtime';
@@ -35,6 +36,8 @@ registerMediaRoutes(app, createMediaUseCases(repo, storage, createOrderGuard(ord
     if (!result.success) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Publication result unavailable');
     return result.data.data;
   }), jobs.enqueue, deliveryToken);
+
+registerMusicRoutes(app, createMusicStorage(storage), deliveryToken);
 
 app.addHook('onClose', async () => {
   storage.close();
