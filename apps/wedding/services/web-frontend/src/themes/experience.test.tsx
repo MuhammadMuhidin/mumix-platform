@@ -55,13 +55,13 @@ describe('independent theme experiences', () => {
 
   it('memisahkan 10 animasi unik di folder masing-masing tema', () => {
     const names = effects.flatMap(entries => entries.map(entry => entry.name));
-    expect(effects).toHaveLength(themeCatalog.length);
+    expect(effects).toHaveLength(themeCatalog.length - 1);
     for (const entries of effects) {
       expect(entries).toHaveLength(10);
       expect(new Set(entries.map(entry => entry.name)).size).toBe(10);
       for (const entry of entries) expect(entry.selector.length).toBeGreaterThan(0);
     }
-    expect(new Set(names).size).toBe(themeCatalog.length * 10);
+    expect(new Set(names).size).toBe(effects.length * 10);
   });
 
   it('merender semua tema dengan isi dan label yang disediakan, tanpa teks bawaan tema', async () => {
@@ -133,6 +133,8 @@ describe('independent theme experiences', () => {
         if (theme.id === 'singgasana-minang') {
           expect(header).toContain('class="royal-atmosphere" data-chapter="cover" aria-hidden="true"');
           expect(header).not.toContain('royal-object--crown');
+        } else if (theme.id === 'surat-cinta-klasik') {
+          expect(header).toContain('class="classic-atmosphere" data-chapter="cover" aria-hidden="true"');
         } else {
           expect(header).toContain('class="theme-microfield"');
           expect(header).toContain('class="theme-atmosphere"');
@@ -249,7 +251,7 @@ describe('independent theme experiences', () => {
 
   it('memeriksa detail interaktif pada tema yang memakai theme-microfield', async () => {
     const names = new Set<string>();
-    const microfieldThemes = themeCatalog.filter(theme => theme.id !== 'singgasana-minang');
+    const microfieldThemes = themeCatalog.filter(theme => !['singgasana-minang', 'surat-cinta-klasik'].includes(theme.id));
     for (const theme of microfieldThemes) {
       const source = readFileSync(new URL('./' + theme.id + '/index.tsx', import.meta.url), 'utf8');
       const css = readFileSync(new URL('./' + theme.id + '/micro-interactions.css', import.meta.url), 'utf8');

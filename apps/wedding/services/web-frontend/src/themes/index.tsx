@@ -22,7 +22,14 @@ const rendererLoaders = {
   postmark: () => import('./postmark').then(module => module.Postmark),
   minangkala: () => import('./minangkala').then(module => module.Minangkala),
   'singgasana-minang': () => import('./singgasana-minang').then(module => module.SinggasanaMinang),
+  'surat-cinta-klasik': () => import('./surat-cinta-klasik').then(module => module.SuratCintaKlasik),
 } satisfies Record<(typeof themeCatalog)[number]['id'], () => Promise<(props: InvitationProps) => ReactNode>>;
+
+const fallbackCovers: Partial<Record<string, string>> = {
+  minangkala: '/storefront/demo-id-2026-minangkala-cover.svg?v=1',
+  'singgasana-minang': '/storefront/singgasana-minang.svg',
+  'surat-cinta-klasik': '/storefront/surat-cinta-klasik.svg?v=1',
+};
 
 export async function renderTheme(id: string, props: InvitationProps) {
   if (!Object.prototype.hasOwnProperty.call(rendererLoaders, id)) {
@@ -30,7 +37,7 @@ export async function renderTheme(id: string, props: InvitationProps) {
   }
   const load = rendererLoaders[id as keyof typeof rendererLoaders];
   const Renderer = await load();
-  const cover = resolveCoverImage(props) ?? (id === 'minangkala' ? '/storefront/demo-id-2026-minangkala-cover.svg?v=1' : id === 'singgasana-minang' ? '/storefront/singgasana-minang.svg' : `/storefront/${id}.webp`);
+  const cover = resolveCoverImage(props) ?? fallbackCovers[id] ?? `/storefront/${id}.webp`;
   const invitation = <Renderer {...props} />;
   return <div className="invitation-layout">
     <div className="invitation-desktop-photo" aria-hidden="true">

@@ -10,4 +10,5 @@ export const themeCatalog = [
   { id: 'postmark' },
   { id: 'minangkala' },
   { id: 'singgasana-minang' },
+  { id: 'surat-cinta-klasik' },
 ] as const;

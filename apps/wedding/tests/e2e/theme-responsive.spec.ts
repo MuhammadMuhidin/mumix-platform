@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const themes = ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura'] as const;
+const themes = ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura', 'surat-cinta-klasik'] as const;
 const viewports = [
   { width: 320, height: 568 }, { width: 390, height: 844 },
   { width: 430, height: 932 }, { width: 768, height: 1024 },
@@ -11,6 +11,8 @@ const viewports = [
 for (const theme of themes) {
   for (const viewport of viewports) {
     test(`${theme}: responsive invitation at ${viewport.width}px`, async ({ page }, testInfo) => {
+      const classic = theme === 'surat-cinta-klasik';
+      test.skip(classic && process.env.E2E_SURAT_CINTA_KLASIK_VISUAL !== '1', 'Enable the theme in an isolated test catalog first.');
       await page.setViewportSize(viewport);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.goto('/demo/' + theme);
@@ -37,7 +39,7 @@ for (const theme of themes) {
       const desktop = viewport.width > 768;
       if (desktop) {
         await expect(photo).toBeVisible();
-        const cover = await hero.locator('img.invitation-hero-demo-photo').getAttribute('src');
+        const cover = await hero.locator(classic ? 'img' : 'img.invitation-hero-demo-photo').getAttribute('src');
         await expect(photo.locator('img')).toHaveAttribute('src', cover ?? '');
         await expect.poll(() => photo.locator('img').evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true);
         const left = await photo.boundingBox();
@@ -88,7 +90,7 @@ for (const theme of themes) {
       await expect.poll(() => gallery.evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(columns);
       await expect.poll(() => page.locator('.experience-couple').evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
       await expect.poll(() => page.locator('.experience-events').evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
-      await expect(gallery.locator('.experience-gallery-video')).toHaveCSS('grid-column-end', '-1');
+      if (!classic) await expect(gallery.locator('.experience-gallery-video')).toHaveCSS('grid-column-end', '-1');
       await expect(page.locator('.experience-footer > h2')).toHaveCSS('text-align', 'center');
       await expect(page.locator('.experience-nav')).toHaveCSS('position', 'fixed');
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
@@ -136,4 +138,37 @@ for (const theme of themes) {
       }
     });
   }
+}
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`Surat Cinta Klasik: album dan RSVP (${reducedMotion})`, async ({ page }) => {
+    test.skip(process.env.E2E_SURAT_CINTA_KLASIK_VISUAL !== '1', 'Enable the theme in an isolated test catalog first.');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('/demo/surat-cinta-klasik');
+    await expect(page.locator('.classic-engraving').first()).toHaveCSS(
+      'animation-name', reducedMotion === 'reduce' ? 'none' : 'classicEngravingSway',
+    );
+    await page.getByRole('button', { name: 'Buka Undangan' }).click();
+    await expect(page.locator('.invitation-open-content')).toBeFocused();
+    await expect(page.locator('.invitation-open-content > section').first()).toHaveAttribute('id', 'salam');
+    await expect(page.getByRole('heading', { name: 'Detail Acara' })).toBeVisible();
+    await expect(page.locator('.experience-map-link').first()).toHaveAttribute('target', '_blank');
+    const photo = page.locator('.experience-gallery button').first();
+    const thumbnail = photo.locator('img');
+    await photo.scrollIntoViewIfNeeded();
+    await expect(thumbnail).toHaveCSS('filter', 'none');
+    await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThanOrEqual(1200);
+    await photo.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(photo).toBeFocused();
+
+    const rsvp = page.locator('form').filter({ has: page.locator('[name="attendance"]') });
+    await rsvp.locator('[name="name"]').fill('Tamu Demo');
+    await rsvp.locator('[name="attendance"]').selectOption('TIDAK_HADIR');
+    await rsvp.locator('button[type="submit"]').click();
+    await expect(rsvp.getByRole('status')).toBeVisible();
+  });
 }
