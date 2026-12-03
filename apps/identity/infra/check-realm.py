@@ -23,18 +23,19 @@ def verify(r):
     assert [(e["authenticator"],e["requirement"]) for e in flows["mumix-admin-second-factor"]] == [
         ("auth-otp-form","ALTERNATIVE"), ("auth-recovery-authn-code-form","ALTERNATIVE")]
     assert {x["name"] for x in r["roles"]["realm"]} == {p+"-admin" for p in ("wedding","cash","order","booking")}
-    assert len(r["clients"]) == 4
+    assert len(r["clients"]) == 5
     for c in r["clients"]:
         p = c["clientId"].removeprefix("mumix-")
-        assert p in ("wedding","cash","order","booking")
+        assert p in ("wedding","cash","order","booking","portal")
         for field in ("enabled","publicClient","directAccessGrantsEnabled","implicitFlowEnabled","serviceAccountsEnabled","fullScopeAllowed"):
             assert c[field] is False
         assert c["standardFlowEnabled"] is True
-        assert c["redirectUris"] == [f"https://{p}.mumix.biz.id/api/admin/sso/callback"]
+        assert c["redirectUris"] == (["https://auth.mumix.biz.id/portal/callback"] if p == "portal" else [f"https://{p}.mumix.biz.id/api/admin/sso/callback"])
         assert c["webOrigins"] == [] and "secret" not in c
         assert c["attributes"]["pkce.code.challenge.method"] == "S256"
-        assert c["attributes"]["backchannel.logout.session.required"] == "true"
-    assert len({c["clientId"] for c in r["clients"]}) == 4
+        if p != "portal":
+            assert c["attributes"]["backchannel.logout.session.required"] == "true"
+    assert len({c["clientId"] for c in r["clients"]}) == 5
 
 if __name__ == "__main__":
     verify(json.loads((ROOT / "realm/mumix-admin-realm.json").read_text()))

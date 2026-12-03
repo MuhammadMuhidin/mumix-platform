@@ -196,6 +196,42 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "mumix-portal",
+      "name": "MUMIX Admin Portal",
+      "enabled": false,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "https://auth.mumix.biz.id/portal/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://auth.mumix.biz.id/portal"
+      },
+      "protocolMappers": [
+        {
+          "name": "MUMIX product permissions",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "mumix_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "browserFlow": "mumix-admin-browser",
@@ -310,6 +346,15 @@
     {
       "client": "mumix-booking",
       "roles": [
+        "booking-admin"
+      ]
+    },
+    {
+      "client": "mumix-portal",
+      "roles": [
+        "wedding-admin",
+        "cash-admin",
+        "order-admin",
         "booking-admin"
       ]
     }

@@ -1,0 +1,5 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {permittedProducts} from './policy.mjs';
+const c={iss:'https://auth.mumix.biz.id/realms/mumix-admin',sub:'operator'};
+test('only explicit product role yields a fixed link',()=>assert.deepEqual(permittedProducts({...c,mumix_roles:['order-admin','unknown-admin']}).map(p=>p.name),['MUMIX Order']));
+test('no permissions means no products',()=>assert.deepEqual(permittedProducts({...c,mumix_roles:[]}),[]));
+test('reject incorrect issuer and malformed roles',()=>{assert.throws(()=>permittedProducts({...c,iss:'https://example.com',mumix_roles:['order-admin']}));assert.throws(()=>permittedProducts({...c,mumix_roles:'order-admin'}));});
