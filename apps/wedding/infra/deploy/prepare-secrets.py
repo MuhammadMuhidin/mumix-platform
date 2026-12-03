@@ -45,6 +45,14 @@ if not values.get("MINIO_APP_USER"):
     raise SystemExit("Existing .env must supply MINIO_APP_USER.")
 if values.get("MINIO_APP_USER") == values.get("MINIO_ROOT_USER"):
     raise SystemExit("MinIO runtime user must differ from root.")
+flag = values.get("ADMIN_SSO_ENABLED", "0")
+if flag not in ("0", "1"):
+    raise SystemExit("ADMIN_SSO_ENABLED must be 0 or 1")
+if flag == "1":
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32,256}", values.get("ADMIN_SSO_CLIENT_SECRET", "")) or not re.fullmatch(r"[a-f0-9]{64}", values.get("ADMIN_SSO_STATE_KEY", "")):
+        raise SystemExit("Invalid admin SSO configuration")
+    if values["ADMIN_SSO_CLIENT_SECRET"] == values["ADMIN_SSO_STATE_KEY"] or any(values[k] in (values["ADMIN_SSO_CLIENT_SECRET"], values["ADMIN_SSO_STATE_KEY"]) for k in required):
+        raise SystemExit("SSO credentials must be distinct")
 # Compose gives exported shell variables precedence over .env.
 for key in set(example) | set(required) | {"WEDDING_NODE_CPUS", "WEDDING_BACKEND_CPUS", "WEDDING_WORKER_CPUS"}:
     if key in os.environ and os.environ[key] != values.get(key, ""):

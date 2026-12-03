@@ -33,7 +33,7 @@ export async function Login({ role }: { role: Role }) {
             <span className="mumix-section-eyebrow">Area pengelolaan</span>
             <h1>Masuk Admin</h1>
             <p>Kelola pelanggan dan pantau undangan dari satu tempat.</p>
-            {form}
+            {process.env.ADMIN_SSO_ENABLED === '1' ? <a className="button" href="/api/admin/sso/start">Masuk dengan MUMIX Identity</a> : form}
           </section>
         </ScrollReveal>
       </>

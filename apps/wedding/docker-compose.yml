@@ -56,6 +56,7 @@ services:
       media-storage: {}
     environment:
       PORT: "3000"
+      ADMIN_SSO_ENABLED: ${ADMIN_SSO_ENABLED:-0}
       AUTH_SERVICE_URL: http://core:4001
       ORDER_SERVICE_URL: http://backend:4002
       INVITATION_SERVICE_URL: http://backend:4003
@@ -76,7 +77,11 @@ services:
         aliases: [auth-service]
       database: {}
       app-cache: {}
+      auth-egress: {}
     environment:
+      ADMIN_SSO_ENABLED: ${ADMIN_SSO_ENABLED:-0}
+      ADMIN_SSO_CLIENT_SECRET: ${ADMIN_SSO_CLIENT_SECRET:-}
+      ADMIN_SSO_STATE_KEY: ${ADMIN_SSO_STATE_KEY:-}
       PORT: "4001"
       TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
       REDIS_URL: redis://auth:${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}@redis-app:6379
@@ -275,6 +280,8 @@ networks:
     internal: true
   media-storage:
     internal: true
+  auth-egress:
+    driver: bridge
   proxy:
     external: true
 
