@@ -5,8 +5,7 @@ Renderer independen, kategori Adat Minangkabau, palet hitam arang, marun, emas, 
 ## Gate aktivasi
 
 - Migrasi mendaftarkan tema **nonaktif**. Harga usulan Rp99.000 dari Rp199.000; konfirmasi admin sebelum aktivasi.
-- Pemetaan media DEMO sementara menggunakan foto Puspa Jawa untuk pengujian kontrak dan bukan aset final Minangkabau. Buat sembilan foto eksklusif satu pasangan Indonesia berhijab dengan busana Minangkabau, pose berbeda, resolusi asli sesuai docs/demo-photo-assets.md. Jangan mengaktifkan sebelum diganti melalui migrasi baru, dan samakan gambar Collections dengan cover final.
+- Sampul DEMO dan Collections menggunakan foto Singgasana yang sama. Potret dan galeri DEMO sementara masih memakai foto Puspa Jawa. Sebelum aktivasi, ganti keduanya melalui migrasi baru dengan foto eksklusif pasangan di sampul sesuai [standar aset](demo-photo-assets.md).
 - Jalankan lint, typecheck, unit, build, migrasi PostgreSQL dan Playwright mobile/desktop termasuk buka undangan, setiap section, reduced-motion, navigasi, galeri, RSVP dan musik. Belum ada klaim visual atau CI lulus.
 
-## Rework after mobile recording
-Distinct art scenes with six or more ornament layers; separate entrance, scroll depth and continuous movement DOM wrappers. Stronger silhouettes, filled textile drapery, suntiang, lanterns, manuscripts and architectural ornaments. Mobile cover preserves both faces with contain and a separate lower text composition. New Playwright checks compare computed transforms, not just presence of CSS animation declarations. Run with E2E_SINGGASANA_VISUAL=1 on an enabled fixture; no claim that the suite has run.
+Lihat [integrasi sampul](minang-cover-integration.md) untuk pemetaan foto, tata letak sampul, dan perintah uji visual.

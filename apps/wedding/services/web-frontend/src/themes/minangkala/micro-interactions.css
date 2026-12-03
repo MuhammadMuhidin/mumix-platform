@@ -47,7 +47,7 @@
 @keyframes MinangkalaGold {50%{box-shadow:0 0 15px #e6c88f88}}
 .invitation.minangkala [data-minangkala-active="false"] .theme-microfield i,.invitation.minangkala [data-minangkala-active="false"] .experience-story-dot {animation-play-state:paused;}
 @media (prefers-reduced-motion:reduce) {.invitation.minangkala *,.invitation.minangkala *::before,.invitation.minangkala *::after {animation:none!important;transition:none!important;}}
-@media (width > 48rem) {.invitation-layout:has(> .invitation-column > .invitation.minangkala) > .invitation-desktop-photo > img {object-position:center top;}}
+@media (width > 48rem) {.invitation-layout:has(> .invitation-column > .invitation.minangkala) > .invitation-desktop-photo > img {object-position:center 24%;}}
 
 /* V2 art direction: separate theatrical scenes with room for saturated artwork. */
 .invitation.minangkala .invitation-section {width:100%;margin:0;border:0;isolation:isolate;position:relative;padding-inline:clamp(1.4rem,7cqw,2rem);padding-block:5rem 6rem;overflow:clip;}
@@ -73,3 +73,19 @@
 /* Do not overwrite entrance animation when hovering a gallery figure. */
 .invitation.minangkala .experience-gallery figure {transition:box-shadow .25s;}
 @media (prefers-reduced-motion:reduce) {.invitation.minangkala .experience-gallery figure:hover {animation:none!important;}}
+
+@media (max-height: 42rem) {
+  .invitation.minangkala .invitation-hero:has(> .invitation-hero-demo-photo) .invitation-hero-copy h1 {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: baseline;
+    gap: .24em;
+    margin-block: .35rem .6rem;
+    font-size: clamp(1.9rem, 8cqw, 3.4rem);
+  }
+
+  .invitation.minangkala .invitation-hero:has(> .invitation-hero-demo-photo) .invitation-hero-copy > p {
+    margin-block: .3rem;
+  }
+}

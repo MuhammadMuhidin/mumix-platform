@@ -21,7 +21,6 @@ export function SinggasanaMinang(props: InvitationProps) {
         labels={labels} ambience={<RoyalAtmosphere />}
         navigation={<ChapterNav ariaLabel={labels.navAria} items={[
           ...(intro ? [{ href: '#salam', label: welcome ? labels.navWelcome : labels.prayerHeading }] : []),
-          ...(welcome && prayer ? [{ href: '#doa', label: labels.prayerHeading }] : []),
           { href: '#mempelai', label: labels.navCouple },
           { href: '#acara', label: labels.navEvents },
           ...(story ? [{ href: '#kisah', label: labels.navStory }] : []),
@@ -33,8 +32,13 @@ export function SinggasanaMinang(props: InvitationProps) {
           <h1><span className="royal-name">{content.bride}</span><span className="royal-amp">&amp;</span><span className="royal-name">{content.groom}</span></h1>
           <p>{labels.coverRecipient}</p><p className="recipient">{guestName}</p>
         </>}>
-        {welcome && <section className="invitation-section experience-welcome" id="salam"><RoyalAtmosphere chapter="salam" /><Welcome {...props} /></section>}
-        {prayer && <section className="invitation-section experience-prayer" id={welcome ? 'doa' : 'salam'}><RoyalAtmosphere chapter="doa" /><Prayer {...props} /></section>}
+        {intro && (
+          <section className="invitation-section experience-welcome" id="salam">
+            <RoyalAtmosphere chapter={welcome ? 'salam' : 'doa'} />
+            <Welcome {...props} />
+            <Prayer {...props} />
+          </section>
+        )}
         <section className="invitation-section experience-people" id="mempelai"><RoyalAtmosphere chapter="mempelai" /><Couple {...props} /></section>
         <section className="invitation-section experience-ceremony" id="acara"><RoyalAtmosphere chapter="acara" /><Events {...props} /></section>
         {story && <section className="invitation-section experience-tale" id="kisah"><RoyalAtmosphere chapter="kisah" /><Story {...props} /></section>}

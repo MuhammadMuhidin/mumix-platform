@@ -60,3 +60,11 @@
 @keyframes RoyalHills{from{transform:translateX(-4%)}to{transform:translateX(4%)}}
 @supports(animation-timeline:view()){ @media(prefers-reduced-motion:no-preference){.royal-atmosphere .royal-object--crown .royal-depth,.royal-atmosphere .royal-object--landscape .royal-depth{animation:RoyalDepth linear both;animation-timeline:view();animation-range:entry 0% exit 100%}@keyframes RoyalDepth{from{transform:translateY(-12px)}to{transform:translateY(12px)}}}}
 @media(prefers-reduced-motion:reduce){.royal-atmosphere .royal-depth,.royal-atmosphere .royal-drift{animation:none!important;transform:none!important}.royal-atmosphere .royal-gate{display:none}}
+
+/* Cover has a protected central portrait zone. Keep ambient motion in the outer edges. */
+.invitation.singgasana-minang .royal-atmosphere[data-chapter=cover] :is(.royal-object--left,.royal-object--right){top:0;width:10%}
+.invitation.singgasana-minang .royal-atmosphere[data-chapter=cover] :is(.royal-object--lantern-left,.royal-object--lantern-right){top:.2rem;width:7%}
+.invitation.singgasana-minang .royal-atmosphere[data-chapter=cover] .royal-object--lantern-left{left:2%}
+.invitation.singgasana-minang .royal-atmosphere[data-chapter=cover] .royal-object--lantern-right{right:2%}
+.invitation.singgasana-minang .royal-atmosphere[data-chapter=cover] .royal-object--hem{max-height:1.6rem}
+.invitation.singgasana-minang .royal-atmosphere[data-chapter=cover] .royal-object--hem svg{max-height:1.4rem}

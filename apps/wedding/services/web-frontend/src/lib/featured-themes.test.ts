@@ -42,7 +42,7 @@ describe('storefront editorial landing', () => {
     expect(css).toContain('background-image: var(--art-image)');
     expect(css).toContain('background: var(--art-image) center / cover');
     for (const id of ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura']) {
-      expect(storefront).toContain(`.mumix-art--${id} {\n  --art-image: url('/storefront/demo-id-2026-${id}-cover.webp');`);
+      expect(storefront).toContain(`.mumix-art--${id} {\n  --art-image: url('/storefront/demo-id-2026-${id}-cover.webp?v=hd-hijab-101');`);
     }
   });
 
@@ -56,7 +56,7 @@ describe('storefront editorial landing', () => {
     for (const id of ['home-feature-title', 'home-proof-title', 'home-steps-title', 'home-faq-title', 'home-final-title']) {
       expect(page).toContain('id="' + id + '"');
     }
-    expect(page).toContain('contactUrl &&');
+    expect(page).toContain('{canOrder &&');
     expect(css).toContain('@media (max-width:44rem)');
     expect(css).toContain('@media (prefers-reduced-motion:reduce)');
     expect(css).toContain('scroll-snap-type: x mandatory');
