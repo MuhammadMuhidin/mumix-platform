@@ -37,12 +37,14 @@
 .theme :global(:is(button,a,input,textarea,select):focus-visible){outline:2px solid #e0bd79;outline-offset:3px}
 @media(prefers-reduced-motion:no-preference){.theme :global(:is(button,.experience-map-link)){transition:filter .2s,box-shadow .2s}.theme :global(:is(button,.experience-map-link):active){filter:brightness(.85)}}
 
-/* Separate the portrait and typography vertically; never let ornaments cover faces. */
-.theme:global(.invitation) :global(.experience-motion-root > .invitation-hero:has(> .invitation-hero-demo-photo)){display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(15rem,66cqw,22rem) 1.2rem 3rem;background:#231516}
-.theme:global(.invitation) :global(.invitation-hero > .invitation-hero-demo-photo){inset:0 0 auto;height:66%;min-height:0;object-fit:contain;object-position:center top;background:#231516}
-.theme:global(.invitation) :global(.invitation-hero > .invitation-hero-demo-shade){background:linear-gradient(180deg,transparent 35%,#23151611 46%,#231516 68%)}
-.theme:global(.invitation) :global(.invitation-hero:has(> .invitation-hero-demo-photo) > .invitation-hero-copy){align-self:center;max-width:100%;padding:.5rem 0 0;width:100%}
-.theme:global(.invitation) :global(.invitation-hero h1){display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:.2em;font-size:clamp(2rem,9cqw,3.8rem);margin:.4rem 0 1rem}
+/* Full-bleed photograph, lower text overlay, no separate empty photo slot. */
+.theme:global(.invitation.singgasana-minang) :global(.experience-motion-root > .invitation-hero:has(> .invitation-hero-demo-photo)){display:grid;grid-template-columns:minmax(0,1fr);align-items:end;justify-items:center;padding:clamp(1rem,4cqw,2rem) 1.2rem 4rem;background:#231516}
+.theme:global(.invitation.singgasana-minang) :global(.experience-motion-root > .invitation-hero > .invitation-hero-demo-photo){position:absolute;inset:0;width:100%;height:100%;min-height:100%;max-height:none;object-fit:cover;object-position:center 28%;opacity:1;background:#231516}
+.theme:global(.invitation.singgasana-minang) :global(.experience-motion-root > .invitation-hero > .invitation-hero-demo-shade){inset:0;background:linear-gradient(180deg,#17131015 0%,transparent 30%,transparent 42%,#17131070 58%,#171310e8 82%,#171310 100%)}
+.theme:global(.invitation.singgasana-minang) :global(.experience-motion-root > .invitation-hero:has(> .invitation-hero-demo-photo) > .invitation-hero-copy){align-self:end;max-width:100%;padding:0;width:100%;margin:0;text-shadow:0 2px 8px #171310}
+.theme:global(.invitation.singgasana-minang) :global(.invitation-hero h1){display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:.2em;font-size:clamp(2rem,9cqw,3.8rem);margin:.4rem 0 .85rem}
+.theme:global(.invitation.singgasana-minang) :global(.invitation-hero-copy > p){margin:.45rem 0}
+.theme:global(.invitation.singgasana-minang) :global(.invitation-hero-copy > .recipient){margin:.4rem 0 1.2rem}
 .theme:global(.invitation) :global(.invitation-section){padding:9rem clamp(1.35rem,8cqw,2.8rem) 5rem}
 .theme:global(.invitation) :global(.experience-welcome),.theme:global(.invitation) :global(.experience-prayer){background:radial-gradient(ellipse at 50% 40%,#fff3d9,#e7c991)}
 .theme:global(.invitation) :global(.experience-people){background:radial-gradient(ellipse at 50% 30%,#602334,#281318 80%)}

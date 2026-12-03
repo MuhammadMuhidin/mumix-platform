@@ -1826,9 +1826,9 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
 
 /* Inactive Minangkala preview uses the same local illustration as DEMO. */
 .mumix-art--minangkala {
-  --art-image: url('/storefront/demo-id-2026-minangkala-cover.svg?v=1');
+  --art-image: url('/storefront/demo-id-2026-minangkala-cover.webp?v=minang-cover-1');
 }
-.mumix-theme-cover--minangkala { background: linear-gradient(transparent, #37141dbb), var(--art-image, url('/storefront/demo-id-2026-minangkala-cover.svg?v=1')) center / cover; color: #fff1d0; }
+.mumix-theme-cover--minangkala { background: linear-gradient(transparent, #37141dbb), var(--art-image, url('/storefront/demo-id-2026-minangkala-cover.webp?v=minang-cover-1')) center / cover; color: #fff1d0; }
 
 /* Quantity is per independent invitation, not per theme. */
 .mumix-cart-items li { flex-wrap:wrap; }
@@ -1860,5 +1860,5 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
  .mumix-customer-table .mumix-dialog{position:fixed;inset:0;margin:auto;width:min(26rem,calc(100% - 24px));max-height:calc(100dvh - 32px);overflow:auto}
 }
 
-.mumix-art--singgasana-minang {--art-image:url('/storefront/singgasana-minang.svg');--art-ink:#f5e8ce; background:#3b1720;}
-.mumix-theme-cover--singgasana-minang{background:linear-gradient(transparent,#171310bb),url('/storefront/singgasana-minang.svg') center/cover;color:#f5e8ce;}
+.mumix-art--singgasana-minang {--art-image:url('/storefront/demo-id-2026-singgasana-minang-cover.webp?v=minang-cover-1');--art-ink:#f5e8ce; background:#3b1720;}
+.mumix-theme-cover--singgasana-minang{background:linear-gradient(transparent,#171310bb),url('/storefront/demo-id-2026-singgasana-minang-cover.webp?v=minang-cover-1') center/cover;color:#f5e8ce;}
