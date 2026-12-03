@@ -2,6 +2,7 @@ import {z} from "zod";
 import {db,type Tx} from "@/shared/db";
 import {digest,opaque,passwordMatches,hashPassword,tokenPattern} from "./secrets";
 import {principal,AccessDenied} from "./guards";
+import {ssoRequired} from "./admin-sso.mjs";
 export const usernameSchema=z.string().trim().toLowerCase().min(3).max(120).regex(/^[a-z0-9][a-z0-9._@-]+$/);
 export const passwordSchema=z.string().min(15).max(128);
 const invalid=()=>new Error("Kredensial tidak valid atau akses tidak tersedia.");
@@ -30,6 +31,7 @@ export async function login(input:{username:string;password:string;ip:string;old
   const [row]=await tx.$queryRaw<{id:string}[]>`SELECT a.id FROM accounts a LEFT JOIN outlets o ON o.id=a.tenant_id
   WHERE a.id=${account.id}::uuid AND a.active AND a.password_hash=${account.password_hash}
   AND (NOT a.must_change_password OR a.temporary_password_expires_at>clock_timestamp())
+  AND (a.role<>'ADMIN' OR (NOT ${ssoRequired()} AND NOT EXISTS(SELECT 1 FROM admin_sso_bindings b WHERE b.account_id=a.id)))
   AND (a.role='ADMIN' OR (o.enabled AND (a.role='OWNER' OR o.subscription_end>clock_timestamp()))) FOR SHARE OF a`;
   if(!row)throw invalid();
   if(input.old&&tokenPattern.test(input.old))await tx.session.deleteMany({where:{token_hash:digest(input.old)}});
@@ -47,7 +49,7 @@ export async function changePassword(token:string|undefined,current:string,passw
  passwordSchema.parse(password);
  if(current.length>128)throw invalid();
  const actor=await db("control").$transaction(tx=>principal(tx,token));
- if(!actor)throw new AccessDenied();
+ if(!actor||actor.sso)throw new AccessDenied();
  await rateLimit("password-change:"+actor.account_id,10);
  const account=await db("control").account.findUnique({where:{id:actor.account_id}});
  if(!account||password===account.username||account.must_change_password!==actor.must_change_password)throw invalid();

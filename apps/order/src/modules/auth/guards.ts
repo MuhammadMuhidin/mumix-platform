@@ -1,10 +1,16 @@
 import {db,type Tx} from "@/shared/db";
 import {digest,tokenPattern} from "./secrets";
-export type Identity={account_id:string;role:"ADMIN"|"OWNER"|"CASHIER";tenant_id:string|null;must_change_password:boolean;entitled:boolean};
+import {ssoRequired} from "./admin-sso.mjs";
+export type Identity={account_id:string;role:"ADMIN"|"OWNER"|"CASHIER";tenant_id:string|null;must_change_password:boolean;entitled:boolean;sso?:boolean};
 export class AccessDenied extends Error {constructor(){super("Akses tidak tersedia.");}}
 export async function principal(tx:Tx,token?:string):Promise<Identity|null>{
  if(!token||!tokenPattern.test(token))return null;
  const [actor]=await tx.$queryRaw<Identity[]>`SELECT account_id,role::text,tenant_id,must_change_password,entitled FROM principal(${digest(token)})`;
+ if(actor?.role==='ADMIN'){
+  const [state]=await tx.$queryRaw<{sso:boolean}[]>`SELECT admin_sso_session(${digest(token)}) AS sso`;
+  if(!state||state.sso!==ssoRequired())return null;
+  return {...actor,sso:state.sso};
+ }
  return actor??null;
 }
 export async function identity(token?:string){return db("control").$transaction(tx=>principal(tx,token));}
