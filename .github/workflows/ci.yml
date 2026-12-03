@@ -12,7 +12,7 @@ on:
         type: choice
         required: true
         default: all
-        options: [all, landing, wedding, cash, order, booking, operations]
+        options: [all, landing, wedding, cash, order, booking, identity, operations]
   workflow_call:
     inputs:
       product:
@@ -40,6 +40,7 @@ jobs:
       cash: ${{ steps.detect.outputs.cash }}
       order: ${{ steps.detect.outputs.order }}
       booking: ${{ steps.detect.outputs.booking }}
+      identity: ${{ steps.detect.outputs.identity }}
       operations: ${{ steps.detect.outputs.operations }}
     steps:
       - uses: actions/checkout@v4
@@ -506,6 +507,36 @@ jobs:
       - name: Verify Booking release (same command as local verification)
         run: bash infra/verify-release.sh
 
+  identity:
+    needs: scope
+    if: needs.scope.outputs.identity == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/identity
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/identity/portal/package-lock.json
+      - name: Static realm, operator and portal checks (not MFA runtime acceptance)
+        run: bash infra/verify-static.sh
+      - name: Install and audit portal dependencies
+        run: |
+          cd portal
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+          npm test
+      - name: Build and scan optional portal
+        run: |
+          docker build -t mumix-identity-portal:ci portal
+          bash ../../.github/scripts/scan-images.sh mumix-identity-portal:ci
+
   operations:
     needs: scope
     if: needs.scope.outputs.operations == 'true'
@@ -541,7 +572,7 @@ jobs:
 
   verification:
     name: Verifikasi platform
-    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security]
+    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, identity, operations, security]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -557,10 +588,10 @@ jobs:
           if scope['result'] != 'success':
               sys.exit('Change detection failed.')
           selected = scope['outputs']
-          if set(selected) != {'landing', 'wedding', 'cash', 'order', 'booking', 'operations'} or any(v not in ('true', 'false') for v in selected.values()):
+          if set(selected) != {'landing', 'wedding', 'cash', 'order', 'booking', 'identity', 'operations'} or any(v not in ('true', 'false') for v in selected.values()):
               sys.exit('Gate selection is incomplete.')
           required = {name: selected['wedding'] == 'true' for name in ('wedding_services', 'wedding_infrastructure', 'wedding_e2e')}
-          required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'order', 'booking', 'operations')})
+          required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'order', 'booking', 'identity', 'operations')})
           required['security'] = any(selected[name] == 'true' for name in ('landing', 'wedding', 'cash'))
           if set(required) != set(results):
               sys.exit('Gate results are incomplete.')

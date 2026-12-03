@@ -9,6 +9,7 @@ Monorepo untuk portal MUMIX dan produk independen. Kode, konfigurasi, lockfile, 
 | Cash | https://cash.mumix.biz.id | [Aplikasi](apps/cash/README.md) · [Arsitektur](apps/cash/docs/architecture.md) · [Runbook](apps/cash/docs/operations.md) |
 
 ## Struktur
+- `apps/identity`: proposed admin-only Keycloak SSO/TOTP, separate PostgreSQL and optional product launcher. [Staging runbook](apps/identity/README.md) · [Release acceptance](apps/identity/docs/acceptance.md). Not production-ready; all client defaults disabled.
 - `apps/landing`: Astro static, Nginx, npm.
 - `apps/wedding`: frontend, core, backend dan worker, dengan PostgreSQL, Redis dan MinIO; pnpm per service.
 - `apps/cash`: modular monolith Next.js, PostgreSQL, MinIO dan ClamAV; npm.

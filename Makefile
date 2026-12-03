@@ -6,7 +6,7 @@ help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
 		'' \
-		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking>' \
+		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking|identity>' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
@@ -47,6 +47,8 @@ help:
 		'  - Rollback Cash: rilis sehat sebelumnya di apps/cash/.state/cash.' \
 		'  - CASH_BUILD=0: gunakan image Cash yang sudah tersedia dan diverifikasi.' \
 		'  - Landing tidak memiliki admin atau database.' \
+		'  - Identity: staging saja; config/build/deploy/status/verify/restart/logs/images/admin.' \
+		'  - Identity: update/rollback/reset dinonaktifkan sampai recovery drill lulus.' \
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
 config status verify build deploy update resources restart rollback admin reset-password logs images:
