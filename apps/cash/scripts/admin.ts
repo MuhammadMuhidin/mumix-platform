@@ -52,7 +52,7 @@ async function run() {
       ).rows[0].id;
     } else {
       const found = await c.query(
-        "SELECT id FROM accounts WHERE email=$1 AND role='ADMIN' AND status='ACTIVE' FOR UPDATE",
+        "SELECT id FROM accounts WHERE email=$1 AND role='ADMIN' AND status='ACTIVE' AND NOT EXISTS(SELECT 1 FROM admin_sso_bindings b WHERE b.account_id=accounts.id) FOR UPDATE",
         [email],
       );
       if (!found.rowCount) throw Error("Admin tidak tersedia.");

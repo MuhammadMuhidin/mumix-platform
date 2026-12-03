@@ -63,6 +63,7 @@ def config(path):
         "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_MODE", "BACKUP_LOCAL_DIR", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
         "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD",
         "MINIO_ROOT_PASSWORD", "STORAGE_SECRET_KEY", "RATE_KEY",
+        "ADMIN_SSO_ENABLED", "ADMIN_SSO_CLIENT_SECRET", "ADMIN_SSO_STATE_KEY",
     } | {s + "_" + suffix for s in ("APP", "DB", "STORAGE", "SCANNER") for suffix in ("MEMORY", "CPUS")}
     require(settings.keys() <= allowed, "Ada nama konfigurasi yang tidak dikenal.")
     passwords = [settings.get(k, "") for k in ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD",
@@ -70,6 +71,9 @@ def config(path):
                  "STORAGE_SECRET_KEY", "RATE_KEY")]
     require(all(re.fullmatch("[a-f0-9]{64}", v) for v in passwords)
             and len(set(passwords)) == len(passwords), "Gunakan secret hex 32 byte unik per role.")
+    require(settings.get("ADMIN_SSO_ENABLED","0") in ("0","1"),"ADMIN_SSO_ENABLED harus 0 atau 1")
+    if settings.get("ADMIN_SSO_ENABLED")=="1":
+        require(bool(re.fullmatch(r"[A-Za-z0-9_-]{32,256}",settings.get("ADMIN_SSO_CLIENT_SECRET",""))) and bool(re.fullmatch(r"[a-f0-9]{64}",settings.get("ADMIN_SSO_STATE_KEY",""))) and settings["ADMIN_SSO_STATE_KEY"] not in passwords,"Konfigurasi SSO tidak valid")
     require(settings.get("MINIO_ROOT_USER") != settings.get("STORAGE_ACCESS_KEY") and
             all(re.fullmatch("[A-Za-z0-9-]{8,32}", settings.get(k, "")) for k in
                 ("MINIO_ROOT_USER", "STORAGE_ACCESS_KEY")), "Identitas storage tidak valid.")

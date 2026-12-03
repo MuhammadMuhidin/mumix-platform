@@ -1,6 +1,7 @@
 import { ActionForm } from "../forms";
 import { redirect } from "next/navigation";
 import { sessionDashboard } from "@/shared/page-auth";
+import {ssoRequired} from "@/modules/auth/admin-sso.mjs";
 
 export default async function Login() {
   const dashboard = await sessionDashboard();
@@ -28,6 +29,7 @@ export default async function Login() {
               },
             ]}
           />
+        {ssoRequired()&&<a className="mumix-auth-cancel" href="/api/admin/sso/start">Masuk sebagai admin platform</a>}
       </section>
     </div>
   );
