@@ -418,7 +418,7 @@
 }
 @keyframes invitation-music-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .invitation .invitation-music > button[data-playing="true"] .invitation-music-icon {
+  .invitation .invitation-music > button[data-playing="true"][data-enabled="true"] .invitation-music-icon {
     animation: none;
   }
 }
