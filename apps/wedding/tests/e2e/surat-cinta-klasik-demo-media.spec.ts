@@ -10,8 +10,14 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: 'Buka Undangan' }).click();
     const portraits = page.locator('#mempelai .experience-couple img');
     await expect(portraits).toHaveCount(2);
-    await expect(portraits.nth(0)).toHaveAttribute('src', /surat-cinta-klasik-bride[.]svg/);
-    await expect(portraits.nth(1)).toHaveAttribute('src', /surat-cinta-klasik-groom[.]svg/);
+    await expect(portraits.nth(0)).toHaveAttribute('src', /surat-cinta-klasik-bride[.]webp[?]v=hd-portrait-1$/);
+    await expect(portraits.nth(1)).toHaveAttribute('src', /surat-cinta-klasik-groom[.]webp[?]v=hd-portrait-1$/);
+    for (const portrait of await portraits.all()) {
+      await portrait.scrollIntoViewIfNeeded();
+      await expect.poll(() => portrait.evaluate((img: HTMLImageElement) =>
+        img.complete && img.naturalWidth >= 1024 && img.naturalHeight >= 1536)).toBe(true);
+      await expect(portrait).toHaveCSS('filter', 'none');
+    }
     const gallery = page.locator('#galeri .experience-gallery img');
     await expect(gallery).toHaveCount(6);
     await expect(gallery.first()).toHaveAttribute('src', /surat-cinta-klasik-gallery[.]webp/);
