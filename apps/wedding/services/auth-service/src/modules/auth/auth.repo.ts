@@ -6,13 +6,19 @@ export function createAuthRepo(prisma: PrismaClient) {
       return prisma.user.findUnique({
         where: { email },
         select: {
-          id: true, email: true, role: true, deletedAt: true, version: true, passwordHash: true, mustChangePassword: true, temporaryPasswordExpiresAt: true,
+          id: true, email: true, role: true, deletedAt: true, version: true, passwordHash: true, mustChangePassword: true, temporaryPasswordExpiresAt: true, adminSsoBinding: { select: { issuer: true, subject: true } },
         },
+      });
+    },
+    async findBoundAdmin(issuer: string, subject: string) {
+      return prisma.user.findFirst({
+        where: { role: 'ADMIN', deletedAt: null, mustChangePassword: false, adminSsoBinding: { is: { issuer, subject } } },
+        select: { id: true, email: true, role: true, version: true },
       });
     },
     async changeAdminPassword(id: string, version: number, previousHash: string, passwordHash: string) {
       const updated = await prisma.user.updateMany({
-        where: { id, version, passwordHash: previousHash, role: 'ADMIN', deletedAt: null },
+        where: { id, version, passwordHash: previousHash, role: 'ADMIN', deletedAt: null, adminSsoBinding: { is: null } },
         data: { passwordHash, version: { increment: 1 } },
       });
       return updated.count === 1;
@@ -27,7 +33,7 @@ export function createAuthRepo(prisma: PrismaClient) {
     async findActiveUser(id: string, version: number) {
       return prisma.user.findUnique({
         where: { id, version, deletedAt: null, OR: [{ mustChangePassword: false }, { temporaryPasswordExpiresAt: { gt: new Date() } }] },
-        select: { id: true, email: true, role: true, mustChangePassword: true },
+        select: { id: true, email: true, role: true, mustChangePassword: true, adminSsoBinding: { select: { issuer: true, subject: true } } },
       });
     },
   };

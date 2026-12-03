@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type Redis from 'ioredis';
 import { z } from 'zod';
 
-const sessionSchema = z.object({ userId: z.uuid(), version: z.int().positive() }).strict();
+const sessionSchema = z.object({ userId: z.uuid(), version: z.int().positive(), ssoSid: z.string().min(1).max(255).optional() }).strict();
 
 const loginWindowMs = 60_000;
 const checkLoginAttempts = `
@@ -25,8 +25,14 @@ function digest(value: string) {
 
 export function createSessionStore(redis: Redis, ttlSeconds: number, namespace = 'auth') {
   return {
-    async create(userId: string, version: number) {
+    async create(userId: string, version: number, ssoSid?: string) {
       const sessionToken = randomBytes(32).toString('base64url');
+      if (ssoSid) {
+        const expiresIn = Math.min(300, ttlSeconds);
+        const created = await redis.eval("if redis.call('GET',KEYS[1]) then return 0 end redis.call('SET',KEYS[2],ARGV[1],'EX',ARGV[2]); return 1", 2, `${namespace}:sso-revoked:${digest(ssoSid)}`, `${namespace}:session:${digest(sessionToken)}`, JSON.stringify({userId,version,ssoSid}), expiresIn);
+        if (created !== 1) throw new Error('SSO session revoked');
+        return {sessionToken, expiresIn};
+      }
       await redis.set(
         `${namespace}:session:${digest(sessionToken)}`,
         JSON.stringify({ userId, version }),
@@ -39,7 +45,12 @@ export function createSessionStore(redis: Redis, ttlSeconds: number, namespace =
       const json = await redis.get(`${namespace}:session:${digest(sessionToken)}`);
       if (json === null) return null;
       const parsed = sessionSchema.safeParse(JSON.parse(json));
-      return parsed.success ? parsed.data : null;
+      if (!parsed.success) return null;
+      if (parsed.data.ssoSid && await redis.get(`${namespace}:sso-revoked:${digest(parsed.data.ssoSid)}`)) return null;
+      return parsed.data;
+    },
+    async revokeSso(sid: string) {
+      await redis.set(`${namespace}:sso-revoked:${digest(sid)}`, '1', 'EX', 28800);
     },
     async revoke(sessionToken: string) {
       await redis.del(`${namespace}:session:${digest(sessionToken)}`);

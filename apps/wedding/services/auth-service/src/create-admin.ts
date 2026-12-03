@@ -28,7 +28,7 @@ async function main() {
   try {
     if (reset) {
       const result = await prisma.user.updateMany({
-        where: { email, role: 'ADMIN', deletedAt: null },
+        where: { email, role: 'ADMIN', deletedAt: null, adminSsoBinding: { is: null } },
         data: { passwordHash: await hash(password), version: { increment: 1 } },
       });
       if (result.count !== 1) throw new Error('Active admin not found');

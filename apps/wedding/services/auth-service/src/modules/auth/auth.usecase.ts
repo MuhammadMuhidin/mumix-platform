@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { hash, verify } from 'argon2';
 import { ApiError } from '@/shared/http';
 import type { createAuthRepo } from './auth.repo';
+import { begin, finish, logoutClaims, ssoRequired } from './admin-sso';
 import type { createSessionStore } from './auth.session';
 
 type AuthRepo = ReturnType<typeof createAuthRepo>;
@@ -22,10 +23,20 @@ export function createAuthUseCases(repo: AuthRepo, sessions: SessionStore) {
       const matches = await verify(passwordHash, password);
       if (!user || !matches || user.deletedAt !== null || (user.mustChangePassword && (!user.temporaryPasswordExpiresAt || user.temporaryPasswordExpiresAt <= new Date()))) throw invalidCredentials();
 
+      if (user.role === 'ADMIN' && (ssoRequired() || user.adminSsoBinding)) throw invalidCredentials();
       const { id, role, version } = user;
       const session = await sessions.create(id, version);
       return { user: { id, email: user.email, role }, ...session };
     },
+    async beginSso() { return begin(); },
+    async finishSso(url: string, transaction: string) {
+      const identity = await finish(url, transaction);
+      const user = await repo.findBoundAdmin(identity.issuer, identity.subject);
+      if (!user) throw invalidCredentials();
+      const session = await sessions.create(user.id, user.version, identity.sid);
+      return {user: {id: user.id, email: user.email, role: user.role}, ...session};
+    },
+    async logoutSso(token: string) { await sessions.revokeSso(await logoutClaims(token)); },
     async authenticate(sessionToken: string | undefined, allowPasswordChange = false) {
       const unauthorized = new ApiError(401, 'UNAUTHENTICATED', 'A valid session is required');
       if (!sessionToken) throw unauthorized;
@@ -36,6 +47,8 @@ export function createAuthUseCases(repo: AuthRepo, sessions: SessionStore) {
       // Password resets and deactivation update the version in the same database write.
       const user = await repo.findActiveUser(session.userId, session.version);
       if (!user) throw unauthorized;
+      if (user.role === 'ADMIN' && (ssoRequired() || user.adminSsoBinding) && (!session.ssoSid || !user.adminSsoBinding || process.env.ADMIN_SSO_ENABLED !== '1')) throw unauthorized;
+      if (session.ssoSid && user.role !== 'ADMIN') throw unauthorized;
       if (user.mustChangePassword && !allowPasswordChange) throw new ApiError(403, 'FORBIDDEN', 'Password change required');
       const { id, email, role, mustChangePassword } = user;
       return allowPasswordChange ? { id, email, role, mustChangePassword } : { id, email, role };
@@ -47,7 +60,7 @@ export function createAuthUseCases(repo: AuthRepo, sessions: SessionStore) {
       if (!session) throw unauthorized;
       const user = await repo.findActiveUser(session.userId, session.version);
       if (!user) throw unauthorized;
-      if (user.role !== 'ADMIN') throw new ApiError(403, 'FORBIDDEN', 'Admin access is required');
+      if (user.role !== 'ADMIN' || session.ssoSid || ssoRequired() || user.adminSsoBinding) throw new ApiError(403, 'FORBIDDEN', 'Local admin password change unavailable');
       const allowed = await sessions.allowLogin('password-change:' + ip, 'password-change:' + user.email)
         .catch(() => { throw new ApiError(503, 'RATE_LIMITER_UNAVAILABLE', 'Password change temporarily unavailable'); });
       if (!allowed) throw new ApiError(429, 'RATE_LIMITED', 'Too many attempts');
