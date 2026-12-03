@@ -373,7 +373,7 @@
 
 .invitation-music {
   position: fixed;
-  z-index: 9;
+  z-index: 900;
   top: calc(1rem + env(safe-area-inset-top));
   right: calc(1rem + env(safe-area-inset-right));
   display: grid;
@@ -381,19 +381,56 @@
   gap: .25rem;
 }
 
-.invitation .invitation-music button {
+.invitation .invitation-music > button {
   display: grid;
   place-items: center;
+  box-sizing: border-box;
   width: 44px;
   height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
+  margin: 0;
+  border: 1px solid var(--accent);
   border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 16%, transparent);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.invitation .invitation-music > button[data-enabled="true"] {
+  background: var(--accent);
+  color: var(--button-text, #fff);
+}
+.invitation .invitation-music > button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.invitation .invitation-music-icon {
+  display: block;
+  flex: none;
+  transform-origin: center;
+}
+.invitation .invitation-music-slash-underlay { stroke: var(--surface); }
+.invitation .invitation-music > button[data-playing="true"][data-enabled="true"] .invitation-music-icon {
+  animation: invitation-music-spin 8s linear infinite;
+}
+@keyframes invitation-music-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .invitation .invitation-music > button[data-playing="true"][data-enabled="true"] .invitation-music-icon {
+    animation: none;
+  }
 }
 
 .invitation-music [role="status"] {
-  padding: .25rem .5rem;
+  max-width: min(15rem, calc(100vw - 2rem));
+  padding: .35rem .65rem;
+  border-radius: .5rem;
   background: var(--surface, #fff);
   color: var(--ink, #252323);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
 }
 
 .mumix-navigation + .invitation-layout .invitation-music {

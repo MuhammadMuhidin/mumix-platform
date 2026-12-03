@@ -54,25 +54,64 @@ test('Admin sets DEMO music and the selected LIVE track follows the invitation l
     await play.click();
     await expect(pause).toBeVisible();
 
-    await guest.evaluate(() => {
-      const hidden = Object.getOwnPropertyDescriptor(document, 'hidden');
-      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
-      try {
+    const control = guest.locator('.invitation-music button');
+    const audio = guest.locator('.invitation audio');
+    await expect(control).toHaveAttribute('data-enabled', 'true');
+    await expect(control).toHaveAttribute('data-playing', 'true');
+    expect(await control.boundingBox()).toMatchObject({ width: 44, height: 44 });
+    const icon = control.locator('svg');
+    await expect(icon).toHaveCSS('animation-duration', '8s');
+    await guest.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(icon).toHaveCSS('animation-name', 'none');
+    await guest.emulateMedia({ reducedMotion: 'no-preference' });
+
+    async function visibility(hidden: boolean) {
+      await guest.evaluate(value => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value });
         document.dispatchEvent(new Event('visibilitychange'));
-      } finally {
-        if (hidden) Object.defineProperty(document, 'hidden', hidden);
-        else Reflect.deleteProperty(document, 'hidden');
-      }
-      document.dispatchEvent(new Event('visibilitychange'));
+        if (!value) Reflect.deleteProperty(document, 'hidden');
+      }, hidden);
+    }
+    await visibility(true);
+    await expect(audio).toHaveJSProperty('paused', true);
+    await expect(control).toHaveAttribute('data-playing', 'false');
+    await expect(control).toHaveAttribute('data-enabled', 'true');
+    await visibility(false);
+    await expect(audio).toHaveJSProperty('paused', false);
+    await expect(control).toHaveAttribute('data-playing', 'true');
+
+    // Audible video temporarily suspends music, without changing guest intent.
+    await guest.evaluate(() => {
+      const video = document.createElement('video');
+      video.id = 'music-interruption-test';
+      Object.defineProperty(video, 'paused', { configurable: true, value: false });
+      document.querySelector('.invitation-open-content')!.append(video);
+      video.dispatchEvent(new Event('play'));
     });
+    await expect(audio).toHaveJSProperty('paused', true);
+    await guest.evaluate(() => {
+      const video = document.querySelector<HTMLVideoElement>('#music-interruption-test')!;
+      Object.defineProperty(video, 'paused', { configurable: true, value: true });
+      video.dispatchEvent(new Event('pause'));
+      video.remove();
+    });
+    await expect(audio).toHaveJSProperty('paused', false);
+
+    // Manual stop is not undone by background or page-cache transitions.
+    await pause.click();
     await expect(play).toBeVisible();
-    await expect(guest.locator('audio')).toHaveJSProperty('paused', true);
+    await expect(control).toHaveAttribute('data-enabled', 'false');
+    await expect(icon).toHaveCSS('animation-name', 'none');
+    await visibility(true);
+    await visibility(false);
+    await expect(audio).toHaveJSProperty('paused', true);
 
     await play.click();
-    await expect(pause).toBeVisible();
+    await expect(audio).toHaveJSProperty('paused', false);
     await guest.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
-    await expect(play).toBeVisible();
-    await expect(guest.locator('audio')).toHaveJSProperty('paused', true);
+    await expect(audio).toHaveJSProperty('paused', true);
+    await guest.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow')));
+    await expect(audio).toHaveJSProperty('paused', false);
 
     await (await openTheme()).selectOption(previous);
     await admin.getByRole('button', { name: 'Simpan Musik DEMO' }).click();
