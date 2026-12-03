@@ -1862,3 +1862,14 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
 
 .mumix-art--singgasana-minang {--art-image:url('/storefront/demo-id-2026-singgasana-minang-cover.webp?v=minang-cover-1');--art-ink:#f5e8ce; background:#3b1720;}
 .mumix-theme-cover--singgasana-minang{background:linear-gradient(transparent,#171310bb),url('/storefront/demo-id-2026-singgasana-minang-cover.webp?v=minang-cover-1') center/cover;color:#f5e8ce;}
+
+.mumix-art--surat-cinta-klasik {
+  --art-image: url('/storefront/surat-cinta-klasik-cover.webp?v=1');
+  --art-ink: #fff8ee;
+  background: #682d3d;
+}
+
+.mumix-theme-cover--surat-cinta-klasik {
+  background: linear-gradient(transparent 35%, #361620d9), url('/storefront/surat-cinta-klasik-cover.webp?v=1') center 43% / cover;
+  color: #fff8ee;
+}

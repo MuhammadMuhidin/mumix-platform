@@ -14,7 +14,7 @@ const draft = {
 describe('code-locked themes', () => {
   it('uses the same contract for every code-locked theme ID and rejects unknown IDs', () => {
     expect(themeCatalog.map(({ id }) => id)).toEqual([
-      'botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura', 'postmark', 'minangkala', 'singgasana-minang',
+      'botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura', 'postmark', 'minangkala', 'singgasana-minang', 'surat-cinta-klasik',
     ]);
     for (const { id } of themeCatalog) expect(getTheme(id)?.schema).toBe(themeContent);
     expect(getTheme('retired')).toBeUndefined();
