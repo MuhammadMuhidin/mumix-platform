@@ -27,6 +27,25 @@ const labels = themeLabels.parse(Object.fromEntries(
 const effects = [botanicalMotion, nocturneMotion, velvetMotion, jawaMotion, ivoryMotion, azuraMotion, postmarkMotion, minangkalaMotion];
 
 describe('independent theme experiences', () => {
+  it('renders the same music control for every open DEMO and LIVE, only with a track', async () => {
+    for (const theme of themeCatalog) {
+      for (const slug of ['', 'undangan-live']) {
+        const props = { content, labels, slug, guestName: 'Tamu', children: null };
+        const musicSrc = '/api/music/test-track';
+        const open = renderToStaticMarkup(await renderTheme(theme.id, { ...props, musicSrc, initiallyOpen: true }));
+        expect(open.match(/class="invitation-music"/g)).toHaveLength(1);
+        expect(open).toContain('aria-label="' + labels.musicPlay + '"');
+        expect(open).toContain('data-enabled="false"');
+        expect(open).toContain('data-playing="false"');
+        expect(open).toContain('class="invitation-music-icon"');
+        const closed = renderToStaticMarkup(await renderTheme(theme.id, { ...props, musicSrc, initiallyOpen: false }));
+        const silent = renderToStaticMarkup(await renderTheme(theme.id, { ...props, initiallyOpen: true }));
+        expect(closed).not.toContain('class="invitation-music"');
+        expect(silent).not.toContain('class="invitation-music"');
+      }
+    }
+  });
+
   it('menerima label tambahan khusus tema dari database tanpa menambah field global', () => {
     const result = themeLabels.safeParse({ ...labels, uniqueThemeCaption: 'TEKS_DARI_DB' });
     expect(result.success).toBe(true);
