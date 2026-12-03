@@ -26,7 +26,7 @@ test('Admin sets DEMO music and the selected LIVE track follows the invitation l
     await admin.goto('/admin?panel=data-tema');
     const summary = admin.locator('summary').filter({ hasText: 'Botanical' });
     await summary.click();
-    return admin.locator('details').filter({ has: summary }).getByLabel('Trek', { exact: true });
+    return admin.locator('details').filter({ has: summary }).getByRole('combobox', { name: 'Trek', exact: true });
   }
   const selector = await openTheme();
   const previous = await selector.inputValue();
@@ -76,13 +76,13 @@ test('Admin sets DEMO music and the selected LIVE track follows the invitation l
       await customer.getByLabel('Kata sandi', { exact: true }).fill(temporaryPassword);
       await customer.getByRole('button', { name: 'Masuk', exact: true }).click();
       await expect(customer).toHaveURL(/\/dashboard\/change-password$/);
-      await customer.getByLabel('Kata sandi baru').fill(`Pelanggan-${slug}`);
-      await customer.getByLabel('Ulangi kata sandi').fill(`Pelanggan-${slug}`);
+      await customer.getByLabel('Kata sandi baru', { exact: true }).fill(`Pelanggan-${slug}`);
+      await customer.getByLabel('Ulangi kata sandi', { exact: true }).fill(`Pelanggan-${slug}`);
       await customer.getByRole('button', { name: 'Simpan kata sandi' }).click();
       await customer.getByRole('link', { name: 'Buka Undangan' }).click();
 
-      await expect(customer.getByLabel('Trek', { exact: true })).toHaveValue('');
-      await customer.getByLabel('Trek', { exact: true }).selectOption({ label: title });
+      await expect(customer.getByRole('combobox', { name: 'Trek', exact: true })).toHaveValue('');
+      await customer.getByRole('combobox', { name: 'Trek', exact: true }).selectOption({ label: title });
       await customer.getByLabel('Alamat undangan (slug)').fill(slug);
       await customer.getByLabel('Nama mempelai perempuan').fill('Ani');
       await customer.getByLabel('Nama mempelai laki-laki').fill('Budi');
@@ -94,19 +94,20 @@ test('Admin sets DEMO music and the selected LIVE track follows the invitation l
       await event.getByLabel('Nama acara').fill('Resepsi');
       await event.getByLabel('Tanggal').fill('2027-12-31');
       await event.getByLabel('Waktu (WIB)').fill('11:00');
-      await event.getByLabel('Lokasi').fill('Gedung');
+      await event.getByLabel('Lokasi', { exact: true }).fill('Gedung');
       await event.getByLabel('Alamat lokasi').fill('Bogor');
       const orderId = new URL(customer.url()).pathname.split('/').at(-1);
       await customer.getByRole('button', { name: 'Review', exact: true }).click();
       await expect(customer).toHaveURL(/\/review$/);
       const reviewAudio = `/api/music/review/${orderId}/${trackId[0]}`;
-      expect((await customer.request.get(reviewAudio)).status()).toBe(200);
+      await customer.getByRole('button', { name: 'Buka Undangan' }).click();
+      await expect(customer.getByRole('button', { name: 'Jeda musik' })).toBeVisible();
       expect((await guest.request.get(reviewAudio)).status()).toBe(404);
       await customer.getByRole('button', { name: 'Publikasikan', exact: true }).click();
       await customer.getByRole('dialog', { name: 'Konfirmasi tindakan' })
         .getByRole('button', { name: 'Publikasikan' }).click();
       await expect(customer.getByText('Undangan sudah LIVE.')).toBeVisible();
-      expect((await customer.request.get(reviewAudio)).status()).toBe(404);
+      expect(await customer.evaluate(async (url) => (await fetch(url)).status, reviewAudio)).toBe(404);
     } finally {
       await customer.close();
     }
