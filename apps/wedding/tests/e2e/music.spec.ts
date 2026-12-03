@@ -47,8 +47,32 @@ test('Admin sets DEMO music and the selected LIVE track follows the invitation l
     await guest.getByRole('button', { name: 'Buka Undangan' }).click();
     const pause = guest.getByRole('button', { name: 'Jeda musik' });
     await expect(pause).toBeVisible();
+    await expect(pause).toHaveText('');
     await pause.click();
-    await expect(guest.getByRole('button', { name: 'Putar musik' })).toBeVisible();
+    const play = guest.getByRole('button', { name: 'Putar musik' });
+    await expect(play).toBeVisible();
+    await play.click();
+    await expect(pause).toBeVisible();
+
+    await guest.evaluate(() => {
+      const hidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      try {
+        document.dispatchEvent(new Event('visibilitychange'));
+      } finally {
+        if (hidden) Object.defineProperty(document, 'hidden', hidden);
+        else Reflect.deleteProperty(document, 'hidden');
+      }
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(play).toBeVisible();
+    await expect(guest.locator('audio')).toHaveJSProperty('paused', true);
+
+    await play.click();
+    await expect(pause).toBeVisible();
+    await guest.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+    await expect(play).toBeVisible();
+    await expect(guest.locator('audio')).toHaveJSProperty('paused', true);
 
     await (await openTheme()).selectOption(previous);
     await admin.getByRole('button', { name: 'Simpan Musik DEMO' }).click();
