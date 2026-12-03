@@ -3,12 +3,13 @@
 import { useActionState, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { InvitationSaveToast } from './invitation-save-toast';
 import { MediaUpload, type EditorAsset, type PhotoRole } from './media-upload';
+import { musicUrl, type CatalogTrack } from '@/lib/music';
 import type { FormAction } from './action-form';
 import { blankEvent, type ThemeContent } from '@/themes/contract';
 
-function initialFields(current: ThemeContent | undefined, initialSlug: string) {
+function initialFields(current: ThemeContent | undefined, initialSlug: string, musicId: string) {
   return {
-    slug: initialSlug, bride: current?.bride ?? '', groom: current?.groom ?? '', story: current?.story ?? '',
+    musicId, slug: initialSlug, bride: current?.bride ?? '', groom: current?.groom ?? '', story: current?.story ?? '',
     welcome: current?.welcome ?? '', prayer: current?.prayer ?? '',
     verseText: current?.verse?.text ?? '', verseTranslation: current?.verse?.translation ?? '',
     verseSource: current?.verse?.source ?? '',
@@ -22,7 +23,7 @@ function initialFields(current: ThemeContent | undefined, initialSlug: string) {
   };
 }
 
-export function InvitationEditor({ action, current, initialSlug, version, orderId, orderVersion, assets }: {
+export function InvitationEditor({ action, current, initialSlug, version, orderId, orderVersion, assets, tracks, musicId }: {
   action: FormAction;
   current?: ThemeContent;
   initialSlug: string;
@@ -30,16 +31,18 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
   orderId: string;
   orderVersion: number;
   assets: EditorAsset[];
+  tracks: CatalogTrack[];
+  musicId: string;
 }) {
   const [state, submit, pending] = useActionState(action, {});
   const [uploading, setUploading] = useState(false);
-  const [fields, setFields] = useState<Record<string, string>>(() => initialFields(current, initialSlug));
+  const [fields, setFields] = useState<Record<string, string>>(() => initialFields(current, initialSlug, musicId));
   const [initialSnapshot, setInitialSnapshot] = useState(() => JSON.stringify(fields));
   const [fieldVersion, setFieldVersion] = useState(version);
   // Revalidation can deliver a new saved version without remounting the editor.
   // Reconcile during render so the next submission never uses stale fields/version.
   if (version !== fieldVersion) {
-    const next = initialFields(current, initialSlug);
+    const next = initialFields(current, initialSlug, musicId);
     setFieldVersion(version);
     setFields(next);
     setInitialSnapshot(JSON.stringify(next));
@@ -126,6 +129,9 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
     };
   }
 
+  const selectedTrack = tracks.find(({ id }) => id === fields.musicId);
+  const unavailableTrack = Boolean(fields.musicId && !selectedTrack);
+
   return (
     <form className="mumix-invitation-editor" action={submit} aria-busy={pending || uploading} onSubmit={(event) => {
       if (uploading) {
@@ -150,6 +156,22 @@ export function InvitationEditor({ action, current, initialSlug, version, orderI
           onRole={setPhoto} onBusy={setUploading} />
         {(['coverPhoto', 'groomPhoto', 'bridePhoto'] as const).map(role =>
           <input key={role} type="hidden" name={role} value={fields[role] ?? ''} />)}
+        <fieldset className="sub-panel">
+          <legend>Musik</legend>
+          <label>Trek
+            <select className="field-control" {...input('musicId')}>
+              <option value="">Tanpa musik</option>
+              {unavailableTrack && <option value={fields.musicId} disabled>Trek tidak tersedia</option>}
+              {tracks.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+            </select>
+          </label>
+          {unavailableTrack && <input type="hidden" name="musicId" value={fields.musicId} />}
+          {selectedTrack && <audio key={selectedTrack.id} controls preload="none"
+            aria-label={`Pratinjau ${selectedTrack.title}`} src={musicUrl('catalog', selectedTrack.id)} />}
+          {(unavailableTrack || !tracks.length) && <p className="mumix-editor-hint">
+            {unavailableTrack ? 'Pilih trek lain atau Tanpa musik sebelum publikasi.' : 'Katalog musik belum tersedia.'}
+          </p>}
+        </fieldset>
         <fieldset className="sub-panel">
           <legend>Keluarga mempelai</legend>
           <div className="grid">

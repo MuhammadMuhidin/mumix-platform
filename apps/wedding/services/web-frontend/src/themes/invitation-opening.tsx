@@ -1,11 +1,38 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useMusicSource } from './music-source';
 import type { ThemeLabels } from './presentation';
 
 export function InvitationOpening({ cover, coverImage, children, ambience, initiallyOpen = false, labels, navigation }: { cover: ReactNode; coverImage?: string; children: ReactNode; ambience?: ReactNode; initiallyOpen?: boolean; labels: ThemeLabels; navigation?: ReactNode }) {
   const [opened, setOpened] = useState(initiallyOpen);
   const content = useRef<HTMLDivElement>(null);
+  const source = useMusicSource();
+  const music = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [musicError, setMusicError] = useState(false);
+  const { musicPlay, musicPause, musicUnavailable } = labels;
+  const canPlayMusic = Boolean(source && musicPlay && musicPause && musicUnavailable);
+
+  function playMusic() {
+    const audio = music.current;
+    if (!audio) return;
+    for (const video of content.current?.querySelectorAll('video') ?? []) {
+      if (!video.paused && !video.muted && video.volume > 0) video.pause();
+    }
+    setMusicError(false);
+    if (audio.error) audio.load();
+    void audio.play().catch((error: unknown) => {
+      if (error instanceof DOMException && ['AbortError', 'NotAllowedError'].includes(error.name)) return;
+      setMusicError(true);
+    });
+  }
+
+  function pauseForVideo(target: EventTarget) {
+    if (target instanceof HTMLVideoElement && !target.paused && !target.muted && target.volume > 0) {
+      music.current?.pause();
+    }
+  }
 
   useEffect(() => {
     if (!opened || initiallyOpen) return;
@@ -31,10 +58,27 @@ export function InvitationOpening({ cover, coverImage, children, ambience, initi
         {ambience}
         <div className="invitation-hero-copy">
           {cover}
-          {!opened && <button type="button" onClick={() => setOpened(true)}>{labels.openingButton}</button>}
+          {!opened && <button type="button" onClick={() => {
+            setOpened(true);
+            playMusic();
+          }}>{labels.openingButton}</button>}
         </div>
       </header>
-      <div className="invitation-open-content" ref={content} tabIndex={-1} hidden={!opened}>{children}</div>
+      <div className="invitation-open-content" ref={content} tabIndex={-1} hidden={!opened}
+        onPlayCapture={(event) => pauseForVideo(event.target)}
+        onVolumeChangeCapture={(event) => pauseForVideo(event.target)}>{children}</div>
+      {canPlayMusic && <>
+        <audio ref={music} src={source} loop preload="none"
+          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+          onError={() => { setPlaying(false); setMusicError(true); }} />
+        {opened && <div className="invitation-music">
+          <button type="button" onClick={() => {
+            if (playing) music.current?.pause();
+            else playMusic();
+          }}>{playing ? musicPause : musicPlay}</button>
+          {musicError && <span role="status">{musicUnavailable}</span>}
+        </div>}
+      </>}
       {opened && navigation}
     </>
   );

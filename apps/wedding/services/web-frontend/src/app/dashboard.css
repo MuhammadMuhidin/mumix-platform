@@ -87,3 +87,6 @@ body[data-mumix-product]:has(.mumix-shared-dashboard){padding-bottom:0}
 @media(max-width:44rem){
  .mumix-shared-dashboard .mumix-dashboard-menu-trigger:hover:not(:disabled){background:color-mix(in srgb,var(--dashboard-accent) 10%,white);color:var(--dashboard-ink);box-shadow:none}
 }
+
+.mumix-invitation-editor audio,
+.mumix-music-library audio { display: block; width: min(100%, 20rem); }

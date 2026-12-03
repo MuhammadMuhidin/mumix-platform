@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createApp } from '@/app';
 import { PrismaClient } from '@/generated/prisma/client';
 import { createInvitationsRepo, createInvitationsUseCases, createOrderSync } from '@/modules/invitations';
+import { createMusicRepo, createMusicUseCases } from '@/modules/music';
 import { createInvitationRedis } from '@/shared/redis';
 import { createAuthClient, createOrderClient } from '@/shared/service-client';
 
@@ -57,6 +58,9 @@ const syncCalls: { status: string; expectedVersion: number; requestId: string | 
 beforeAll(async () => {
   db = await PGlite.create();
   await db.exec(await readFile('prisma/migrations/20261121150000_create_invitations/migration.sql', 'utf8'));
+  for (const migration of ['20261122160000_theme_presentations', '20261122210000_theme_pricing_version', '20261203090000_music_library']) {
+    await db.exec(await readFile(`prisma/migrations/${migration}/migration.sql`, 'utf8'));
+  }
   socket = new PGLiteSocketServer({ db, port: 0, maxConnections: 4 });
   await socket.start();
   prisma = new PrismaClient({
@@ -72,6 +76,7 @@ beforeAll(async () => {
     invitations: createInvitationsUseCases(createInvitationsRepo(prisma), orders, redis, sync),
     auth: createAuthClient('http://auth-service:4001'),
     mediaDeliveryToken: syncToken,
+    music: createMusicUseCases(createMusicRepo(prisma), orders, 'http://media-service:4004', syncToken),
   });
 }, 15_000);
 
@@ -80,6 +85,8 @@ beforeEach(async () => {
   await prisma.guestWish.deleteMany();
   await prisma.guestRsvp.deleteMany();
   await prisma.invitation.deleteMany();
+  await prisma.themePresentation.updateMany({ data: { demoMusicId: null } });
+  await prisma.musicTrack.deleteMany();
   vi.clearAllMocks();
   redisData.clear();
   syncCalls.length = 0;
@@ -95,6 +102,12 @@ beforeEach(async () => {
         : token === otherHeaders.authorization ? other : undefined;
     if (url.pathname === '/auth/session') {
       return user ? Response.json({ success: true, data: user }) : new Response(null, { status: 401 });
+    }
+    if (url.pathname === '/internal/themes/availability' && token === `Bearer ${syncToken}`) {
+      return Response.json({ success: true, data: [{ themeId: 'botanical', active: true, version: 1, draftCount: 0, liveCount: 0 }] });
+    }
+    if (url.pathname.startsWith('/internal/music/') && options.method === 'PUT' && token === `Bearer ${syncToken}`) {
+      return new Response(null, { status: 204 });
     }
     if (url.pathname === '/orders') {
       return Response.json({ success: true, data: user === customer ? [order, assignment(anotherOrderId)] : [] });
@@ -123,10 +136,10 @@ afterAll(async () => {
   await db?.close();
 });
 
-function save(expectedVersion = 0, selectedSlug = slug, id = orderId, draftContent: object = content) {
+function save(expectedVersion = 0, selectedSlug = slug, id = orderId, draftContent: object = content, musicId?: string | null) {
   return app.inject({
     method: 'PUT', url: `/orders/${id}/invitation`, headers: customerHeaders,
-    payload: { expectedVersion, slug: selectedSlug, content: draftContent },
+    payload: { expectedVersion, slug: selectedSlug, content: draftContent, musicId },
   });
 }
 
@@ -336,5 +349,88 @@ describe('guest submissions', () => {
     expect((await wish()).statusCode).toBe(429);
     mockRedis.get.mockRejectedValueOnce(new Error('Redis offline'));
     expect((await app.inject(`/${slug}`)).statusCode).toBe(200);
+  });
+});
+
+describe('music catalog', () => {
+  const track = '00000000-0000-4000-8000-000000000301';
+  const adminTrackUrl = `/admin/music/${track}`;
+  const liveUrl = `/music/live/${slug}/${track}`;
+  const reviewUrl = `/music/review/${orderId}/${track}`;
+
+  async function activeTrack() {
+    await prisma.musicTrack.create({ data: { id: track, title: 'Piano', license: 'Fixture', uploadHash: 'a'.repeat(64), status: 'ACTIVE' } });
+  }
+
+  function setTrack(status: 'ACTIVE' | 'ARCHIVED' | 'BLOCKED') {
+    return app.inject({ method: 'PATCH', url: adminTrackUrl, headers: adminHeaders, payload: { status } });
+  }
+
+  it('restricts upload to admin and makes replay of the same upload safe', async () => {
+    const upload = (headers: { authorization: string }, bytes = 'test bytes') => app.inject({
+      method: 'PUT', url: adminTrackUrl,
+      headers: { ...headers, 'content-type': 'audio/mpeg', 'x-music-title': 'Piano', 'x-music-license': 'Fixture' },
+      payload: Buffer.from(bytes),
+    });
+    expect((await upload(customerHeaders)).statusCode).toBe(403);
+    expect((await upload(adminHeaders)).json()).toMatchObject({ data: { id: track, status: 'DRAFT' } });
+    expect((await app.inject({ url: `/music/catalog/${track}`, headers: customerHeaders })).statusCode).toBe(404);
+    expect((await setTrack('ACTIVE')).statusCode).toBe(200);
+    expect((await upload(adminHeaders)).json()).toMatchObject({ data: { id: track, status: 'ACTIVE' } });
+    expect((await upload(adminHeaders, 'different bytes')).statusCode).toBe(409);
+  });
+
+  it('serializes setting demo music against archival and rejects a stale demo URL', async () => {
+    await activeTrack();
+    const theme = await prisma.themePresentation.findUniqueOrThrow({ where: { themeId: 'botanical' } });
+    const changeDemo = (expectedVersion: number, musicId: string | null) => app.inject({
+      method: 'PATCH', url: '/admin/themes/botanical/music', headers: adminHeaders,
+      payload: { expectedVersion, musicId },
+    });
+    const [demo, archive] = await Promise.all([changeDemo(theme.version, track), setTrack('ARCHIVED')]);
+    expect([demo.statusCode, archive.statusCode].sort()).toEqual([200, 409]);
+    const url = `/music/demo/botanical/${track}`;
+    if (demo.statusCode === 200) {
+      expect((await app.inject(url)).statusCode).toBe(200);
+      expect((await changeDemo(theme.version, null)).statusCode).toBe(409);
+      expect((await changeDemo(theme.version + 1, null)).statusCode).toBe(200);
+      expect((await setTrack('ARCHIVED')).statusCode).toBe(200);
+    }
+    expect((await app.inject(url)).statusCode).toBe(404);
+  });
+
+  it('serializes archival against publication and allows a draft to switch to no music', async () => {
+    await activeTrack();
+    expect((await save(0, slug, orderId, content, track)).statusCode).toBe(201);
+    expect((await app.inject({ url: reviewUrl, headers: otherHeaders })).statusCode).toBe(404);
+    expect((await app.inject({ url: reviewUrl, headers: customerHeaders })).statusCode).toBe(200);
+    const [published, archived] = await Promise.all([publish(), setTrack('ARCHIVED')]);
+    expect(archived.statusCode).toBe(200);
+    if (published.statusCode === 200) {
+      expect((await app.inject(liveUrl)).statusCode).toBe(200);
+      expect((await expire(2)).statusCode).toBe(200);
+      expect((await app.inject(liveUrl)).statusCode).toBe(410);
+    } else {
+      expect(published.statusCode).toBe(409);
+      expect(published.json()).toMatchObject({ error: { code: 'MUSIC_UNAVAILABLE' } });
+      expect((await app.inject(liveUrl)).statusCode).toBe(404);
+      expect((await save(1, slug, orderId, content, null)).statusCode).toBe(200);
+      expect((await publish(2)).statusCode).toBe(200);
+      expect((await app.inject(liveUrl)).statusCode).toBe(404);
+    }
+  });
+
+  it('keeps published audio after archival and blocks it for a rights withdrawal', async () => {
+    await activeTrack();
+    expect((await save(0, slug, orderId, content, track)).statusCode).toBe(201);
+    expect((await publish()).statusCode).toBe(200);
+    expect((await app.inject(`/${slug}`)).json()).toMatchObject({ data: { musicId: track } });
+    expect((await setTrack('ARCHIVED')).statusCode).toBe(200);
+    expect((await app.inject(liveUrl)).statusCode).toBe(200);
+    expect((await setTrack('BLOCKED')).statusCode).toBe(200);
+    expect((await app.inject(liveUrl)).statusCode).toBe(404);
+    expect((await app.inject(`/${slug}`)).statusCode).toBe(200);
+    expect((await expire(2)).statusCode).toBe(200);
+    expect((await app.inject(liveUrl)).statusCode).toBe(410);
   });
 });

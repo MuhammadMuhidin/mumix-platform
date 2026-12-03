@@ -1,0 +1,132 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+
+test('Admin sets DEMO music and the selected LIVE track follows the invitation lifecycle', async ({ page: admin, browser, baseURL }) => {
+  const email = process.env.E2E_ADMIN_EMAIL;
+  const password = process.env.E2E_ADMIN_PASSWORD;
+  if (!email || !password) throw new Error('Kredensial admin E2E wajib disediakan.');
+
+  await admin.goto('/admin/login');
+  await admin.getByLabel('Email', { exact: true }).fill(email);
+  await admin.getByLabel('Kata sandi', { exact: true }).fill(password);
+  await admin.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(admin).toHaveURL(/\/admin$/);
+  await admin.goto('/admin?panel=musik');
+  const title = `Musik E2E ${randomUUID()}`;
+  await admin.getByLabel('Judul').fill(title);
+  await admin.getByLabel('Sumber dan izin penggunaan').fill('Nada sintetis untuk pengujian');
+  await admin.getByLabel('MP3 (maks. 5 MiB, 5 menit)').setInputFiles('fixtures/music.mp3');
+  await admin.getByRole('button', { name: 'Unggah MP3' }).click();
+  const track = admin.getByRole('listitem').filter({ hasText: title });
+  await expect(track.getByRole('button', { name: 'Aktifkan' })).toBeVisible();
+  await track.getByRole('button', { name: 'Aktifkan' }).click();
+  await expect(track.getByRole('button', { name: 'Arsipkan' })).toBeVisible();
+
+  async function openTheme() {
+    await admin.goto('/admin?panel=data-tema');
+    const summary = admin.locator('summary').filter({ hasText: 'Botanical' });
+    await summary.click();
+    return admin.locator('details').filter({ has: summary }).getByLabel('Trek', { exact: true });
+  }
+  const selector = await openTheme();
+  const previous = await selector.inputValue();
+  const trackId = await selector.selectOption({ label: title });
+  await admin.getByRole('button', { name: 'Simpan Musik DEMO' }).click();
+  await expect(admin.getByText('Musik DEMO disimpan.')).toBeVisible();
+
+  const guest = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const url = `/api/music/demo/botanical/${trackId[0]}`;
+    await guest.goto(new URL('/demo/botanical', admin.url()).href);
+    const range = await guest.request.get(new URL(url, guest.url()).href, { headers: { range: 'bytes=0-127' } });
+    expect(range.status()).toBe(206);
+    expect(range.headers()['content-range']).toMatch(/^bytes 0-127\/\d+$/);
+    expect((await range.body()).length).toBe(128);
+    expect(range.headers()['cache-control']).toBe('private, no-store');
+
+    await guest.getByRole('button', { name: 'Buka Undangan' }).click();
+    const pause = guest.getByRole('button', { name: 'Jeda musik' });
+    await expect(pause).toBeVisible();
+    await pause.click();
+    await expect(guest.getByRole('button', { name: 'Putar musik' })).toBeVisible();
+
+    await (await openTheme()).selectOption(previous);
+    await admin.getByRole('button', { name: 'Simpan Musik DEMO' }).click();
+    await expect(admin.getByText('Musik DEMO disimpan.')).toBeVisible();
+    expect((await guest.request.get(new URL(url, guest.url()).href)).status()).toBe(404);
+    const slug = `musik-e2e-${randomUUID().slice(0, 12)}`;
+    const customerEmail = `${slug}@example.test`;
+    await admin.goto('/admin?panel=pelanggan');
+    await admin.getByLabel('Email pelanggan').fill(customerEmail);
+    await admin.getByRole('button', { name: 'Buat Pelanggan' }).click();
+    const issued = admin.getByRole('region', { name: 'Kata sandi sementara' });
+    await issued.getByRole('button', { name: 'Tampilkan', exact: true }).click();
+    const temporaryPassword = await issued.getByText(/^[0-9a-f]{64}$/).innerText();
+
+    await admin.goto('/admin?panel=tema');
+    await admin.getByLabel('Pelanggan', { exact: true }).selectOption({ label: customerEmail });
+    await admin.getByLabel('Tema', { exact: true }).selectOption({ label: 'Botanical' });
+    await admin.getByRole('button', { name: 'Tetapkan Tema' }).click();
+    await expect(admin.getByRole('region', { name: 'Menunggu publikasi' }).getByText(customerEmail)).toBeVisible();
+
+    const customer = await browser.newPage({ baseURL });
+    try {
+      await customer.goto('/dashboard/login');
+      await customer.getByLabel('Email', { exact: true }).fill(customerEmail);
+      await customer.getByLabel('Kata sandi', { exact: true }).fill(temporaryPassword);
+      await customer.getByRole('button', { name: 'Masuk', exact: true }).click();
+      await expect(customer).toHaveURL(/\/dashboard\/change-password$/);
+      await customer.getByLabel('Kata sandi baru').fill(`Pelanggan-${slug}`);
+      await customer.getByLabel('Ulangi kata sandi').fill(`Pelanggan-${slug}`);
+      await customer.getByRole('button', { name: 'Simpan kata sandi' }).click();
+      await customer.getByRole('link', { name: 'Buka Undangan' }).click();
+
+      await expect(customer.getByLabel('Trek', { exact: true })).toHaveValue('');
+      await customer.getByLabel('Trek', { exact: true }).selectOption({ label: title });
+      await customer.getByLabel('Alamat undangan (slug)').fill(slug);
+      await customer.getByLabel('Nama mempelai perempuan').fill('Ani');
+      await customer.getByLabel('Nama mempelai laki-laki').fill('Budi');
+      for (const label of ['Nama ayah mempelai perempuan', 'Nama ibu mempelai perempuan',
+        'Nama ayah mempelai laki-laki', 'Nama ibu mempelai laki-laki']) {
+        await customer.getByLabel(label).fill('Keluarga');
+      }
+      const event = customer.getByRole('group', { name: 'Acara utama' });
+      await event.getByLabel('Nama acara').fill('Resepsi');
+      await event.getByLabel('Tanggal').fill('2027-12-31');
+      await event.getByLabel('Waktu (WIB)').fill('11:00');
+      await event.getByLabel('Lokasi').fill('Gedung');
+      await event.getByLabel('Alamat lokasi').fill('Bogor');
+      const orderId = new URL(customer.url()).pathname.split('/').at(-1);
+      await customer.getByRole('button', { name: 'Review', exact: true }).click();
+      await expect(customer).toHaveURL(/\/review$/);
+      const reviewAudio = `/api/music/review/${orderId}/${trackId[0]}`;
+      expect((await customer.request.get(reviewAudio)).status()).toBe(200);
+      expect((await guest.request.get(reviewAudio)).status()).toBe(404);
+      await customer.getByRole('button', { name: 'Publikasikan', exact: true }).click();
+      await customer.getByRole('dialog', { name: 'Konfirmasi tindakan' })
+        .getByRole('button', { name: 'Publikasikan' }).click();
+      await expect(customer.getByText('Undangan sudah LIVE.')).toBeVisible();
+      expect((await customer.request.get(reviewAudio)).status()).toBe(404);
+    } finally {
+      await customer.close();
+    }
+
+    const liveAudio = `/api/music/live/${slug}/${trackId[0]}`;
+    expect((await guest.request.get(liveAudio)).status()).toBe(200);
+    await admin.goto('/admin?panel=musik');
+    await track.getByRole('button', { name: 'Arsipkan' }).click();
+    await expect(track.getByText('Diarsipkan')).toBeVisible();
+    expect((await guest.request.get(liveAudio)).status()).toBe(200);
+
+    await admin.goto('/admin?panel=undangan');
+    const invitation = admin.getByRole('region', { name: 'Pantau undangan' })
+      .getByRole('listitem').filter({ hasText: customerEmail });
+    await invitation.getByRole('button', { name: 'Manual Expire' }).click();
+    await admin.getByRole('dialog', { name: 'Konfirmasi tindakan' })
+      .getByRole('button', { name: 'Manual Expire' }).click();
+    await expect(invitation.getByText('Kedaluwarsa', { exact: true })).toBeVisible();
+    expect((await guest.request.get(liveAudio)).status()).toBe(410);
+  } finally {
+    await guest.close();
+  }
+});

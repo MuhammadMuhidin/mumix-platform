@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationEditor } from '@/components/invitation-editor';
@@ -5,6 +6,8 @@ import { ShareInvitation } from '@/components/share-invitation';
 import { InvitationSaveToast } from '@/components/invitation-save-toast';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { ArchivedOrderHistory } from '@/components/archived-order-history';
+import { call } from '@/lib/backend';
+import { catalogTrack } from '@/lib/music';
 import { id } from '@/lib/contracts';
 import { listOrders, loadAssets, loadInvitation, loadResponseCounts, loadResponses } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
@@ -35,8 +38,9 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const historyPage = Math.min(tab === 'rsvp' ? rsvpPage : wishPage, totalPages - 1);
   const page = archived ? historyPage : readPage(query.halaman);
-  const [assets, responsePage] = await Promise.all([
+  const [assets, tracks, responsePage] = await Promise.all([
     status === 'ASSIGNED' ? loadAssets(order, session) : [],
+    status === 'ASSIGNED' ? call('invitation', '/music/catalog', z.array(catalogTrack), session) : [],
     invitation && (!archived || total > 0) ? loadResponses(orderId, page * pageSize, pageSize, session) : null,
   ]);
   const groom = invitation?.content.groom;
@@ -87,12 +91,12 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
               {theme ? <InvitationEditor action={saveInvitation.bind(null, orderId)} key={orderId}
                 initialSlug={invitation?.slug ?? ''} current={content.data}
                   version={invitation?.version ?? 0} orderId={orderId} orderVersion={order.version}
-                  assets={assets} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
+                  assets={assets} tracks={tracks} musicId={invitation?.musicId ?? ''} /> : <p>Tema pesanan ini sudah tidak tersedia.</p>}
             </section>
           </div> : (
             <section className="panel" data-reveal>
               <h2>Undangan telah diterbitkan</h2>
-              <p>Konten, foto, video, dan alamat undangan tidak dapat diubah kembali.</p>
+              <p>Konten, media, musik, dan alamat undangan tidak dapat diubah kembali.</p>
               <p>{couple}</p>
               {invitation && <label>Alamat undangan (slug)<input value={invitation.slug} readOnly aria-describedby="published-slug-hint" /></label>}
               {invitation && <p id="published-slug-hint" className="mumix-editor-hint">Alamat terkunci sejak publikasi.</p>}

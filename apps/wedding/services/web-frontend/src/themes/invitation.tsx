@@ -10,5 +10,6 @@ export interface InvitationProps {
   guestName: string;
   children: ReactNode;
   initiallyOpen?: boolean;
+  musicSrc?: string;
   demoMedia?: Record<string, string>;
 }

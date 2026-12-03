@@ -30,6 +30,8 @@ model Invitation {
   orderId      String             @unique @db.Uuid
   themeId      String
   slug         String             @unique @db.VarChar(60)
+  musicId      String?            @db.Uuid
+  music        MusicTrack?        @relation(fields: [musicId], references: [id], onDelete: Restrict)
   content      Json
   status       InvitationStatus   @default(ASSIGNED)
   version      Int                @default(1)
@@ -41,6 +43,8 @@ model Invitation {
   wishes       GuestWish[]
   rsvps        GuestRsvp[]
   orderEvents  OrderStatusEvent[]
+
+  @@index([musicId])
 }
 
 model GuestWish {
@@ -92,5 +96,30 @@ model ThemePresentation {
   labels      Json
   demoContent Json
   demoMedia   Json
+  demoMusicId String? @db.Uuid
+  demoMusic   MusicTrack? @relation(fields: [demoMusicId], references: [id], onDelete: Restrict)
   demoWishes  Json
+
+  @@index([demoMusicId])
+}
+
+enum MusicStatus {
+  PENDING
+  REJECTED
+  DRAFT
+  ACTIVE
+  ARCHIVED
+  BLOCKED
+}
+
+// Each row identifies one immutable audio file in MinIO.
+model MusicTrack {
+  id          String @id @db.Uuid
+  title       String @db.VarChar(120)
+  license     String @db.VarChar(500)
+  uploadHash  String @db.Char(64)
+  status      MusicStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+  invitations Invitation[]
+  demos       ThemePresentation[]
 }

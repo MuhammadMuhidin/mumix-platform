@@ -56,9 +56,9 @@ function cleanText(input: string) {
 }
 
 function invitationData({
-  id, orderId, themeId, slug, content, status, version, publishedAt, expiredAt, createdAt, updatedAt,
+  id, orderId, themeId, slug, content, status, version, publishedAt, expiredAt, createdAt, updatedAt, musicId,
 }: Invitation) {
-  return { id, orderId, themeId, slug, content, status, version, publishedAt, expiredAt, createdAt, updatedAt };
+  return { id, orderId, themeId, slug, content, status, version, publishedAt, expiredAt, createdAt, updatedAt, musicId };
 }
 
 export function createInvitationsUseCases(
@@ -84,8 +84,8 @@ export function createInvitationsUseCases(
   async function loadPublic(slug: string): Promise<PublicInvitation> {
     const invitation = await repo.findBySlug(slug);
     requireLive(invitation);
-    const { themeId, content, status, version, publishedAt } = invitation;
-    const data = { slug, themeId, content, status, version, publishedAt: publishedAt?.toISOString() ?? null };
+    const { themeId, content, status, version, publishedAt, musicId } = invitation;
+    const data = { slug, themeId, content, status, version, musicId, publishedAt: publishedAt?.toISOString() ?? null };
     await redis.set(data);
     return data;
   }
@@ -102,7 +102,7 @@ export function createInvitationsUseCases(
     status: 'LIVE' | 'EXPIRED',
     requestId: string,
   ) {
-    const updated = await repo.transition(invitation.id, expectedVersion, orderVersion, status, requestId);
+    const updated = await repo.transition(invitation.id, expectedVersion, orderVersion, status, requestId, invitation.musicId);
     if (!updated) throw conflict();
     await redis.invalidate(invitation.slug);
     const orderSynced = await orderSync.flush(invitation.id);
@@ -110,6 +110,26 @@ export function createInvitationsUseCases(
   }
 
   return {
+    async liveMusic(slug: string, id: string) {
+      const invitation = await repo.findMusicBySlug(slug);
+      requireLive(invitation);
+      if (invitation.music?.id !== id || !['ACTIVE', 'ARCHIVED'].includes(invitation.music.status)) {
+        throw new ApiError(404, 'MUSIC_NOT_FOUND', 'Track was not found');
+      }
+      return { id };
+    },
+    async reviewMusic(access: CustomerAccess, id: string) {
+      const order = await ownedOrder(access);
+      const invitation = await repo.findMusicByOrder(order.id);
+      if (order.status === 'EXPIRED' || invitation?.status === 'EXPIRED') {
+        throw new ApiError(410, 'INVITATION_EXPIRED', 'Invitation has expired');
+      }
+      if (order.status !== 'ASSIGNED' || invitation?.status !== 'ASSIGNED'
+        || invitation.music?.id !== id || invitation.music.status !== 'ACTIVE') {
+        throw new ApiError(404, 'MUSIC_NOT_FOUND', 'Track was not found');
+      }
+      return { id };
+    },
     async publicMediaOrder(slug: string) {
       const record = await repo.findPublicVersion(slug);
       requireLive(record);
@@ -124,7 +144,7 @@ export function createInvitationsUseCases(
       return invitationData(await invitationForOrder(access.orderId));
     },
     async save(
-      access: CustomerAccess, expectedVersion: number, slug: string, content: Prisma.InputJsonObject,
+      access: CustomerAccess, expectedVersion: number, slug: string, content: Prisma.InputJsonObject, musicId?: string | null,
     ) {
       const order = await ownedOrder(access);
       const invitation = await repo.findByOrder(access.orderId);
@@ -136,7 +156,7 @@ export function createInvitationsUseCases(
 
       if (!invitation) {
         const created = await repo.create({
-          orderId: order.id, orderVersion: order.version, themeId: order.themeId, slug, content,
+          orderId: order.id, orderVersion: order.version, themeId: order.themeId, slug, content, musicId,
         });
         if (created) return invitationData(created);
         if (await repo.findByOrder(order.id)) throw conflict();
@@ -146,7 +166,8 @@ export function createInvitationsUseCases(
       if (order.status !== 'ASSIGNED' || invitation.status !== 'ASSIGNED') throw conflict();
 
       try {
-        const saved = await repo.save(invitation.id, expectedVersion, slug, content);
+        const selected = musicId === undefined ? invitation.musicId : musicId;
+        const saved = await repo.save(invitation.id, expectedVersion, slug, content, selected, selected !== invitation.musicId);
         if (!saved) throw conflict();
         return invitationData(saved);
       } catch (error) {

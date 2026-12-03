@@ -68,6 +68,9 @@ export const themeLabels = z.strictObject({
   guestPrevious: z.string().max(1500),
   guestNext: z.string().max(1500),
   guestTimeZone: z.string().max(1500),
+  musicPlay: z.string().min(1).max(1500).optional(),
+  musicPause: z.string().min(1).max(1500).optional(),
+  musicUnavailable: z.string().min(1).max(1500).optional(),
   demoBack: z.string().max(1500),
   demoTitle: z.string().max(1500),
   demoSuccess: z.string().max(1500),
@@ -87,6 +90,7 @@ export const themePresentation = z.strictObject({
   theme: themeListing.pick({ id: true, name: true, code: true, category: true, description: true, originalPrice: true, price: true }),
   labels: themeLabels,
   demoContent: z.record(z.string(), z.json()),
+  demoMusicId: z.uuid().nullable().optional(),
   demoMedia: z.record(z.string(), z.string().startsWith('/storefront/')),
   demoWishes: z.array(z.strictObject({
     id: z.string(), name: z.string(), message: z.string(), createdAt: z.iso.datetime(),

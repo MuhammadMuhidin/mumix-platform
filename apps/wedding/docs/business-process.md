@@ -53,3 +53,10 @@ Semua mutasi menggunakan pemeriksaan versi dan transaksi untuk mencegah benturan
 - Login pertama setelah pembuatan/reset membatasi sesi sampai kata sandi pribadi dibuat. Tidak perlu memasukkan ulang kata sandi sementara. Kata sandi baru harus 15–128 karakter, berbeda dari sebelumnya, dan dikonfirmasi.
 - Perubahan mandiri pada akun aktif membutuhkan kata sandi saat ini dan konfirmasi kata sandi baru. Menu Ganti kata sandi tersedia dari akun. Reset/perubahan mencabut sesi lama dan dicatat dalam audit; kredensial tidak dicatat dalam log.
 - Akun aktif lama tidak dipaksa mengganti kata sandi melalui migrasi. Kata sandi disimpan sebagai hash, bukan plaintext. Autentikasi dan data tiap produk tetap independen.
+
+## Pustaka musik
+
+- Admin mengunggah MP3 melalui **Pustaka Musik** (`/admin?panel=musik`), mengisi sumber dan izin penggunaan, lalu mendengarkan draf sebelum mengaktifkannya. Batas unggahan 5 MiB dan lima menit. Media API mengonversi audio dan menyimpan versi hasil olahan di MinIO privat. Katalog berada di `invitation-db` dan menggunakan penyimpanan bersama untuk seluruh tema dan pesanan.
+- Di **Data Tema**, Admin bisa menetapkan satu trek aktif untuk DEMO. Pelanggan memilih satu trek aktif dari katalog atau **Tanpa musik** di editor. REVIEW memakai pilihan draf. Publikasi menyimpan versi trek bersama undangan. Draf lama tanpa musik tetap bisa disimpan dan diterbitkan.
+- Arsip menghentikan pemilihan baru. Lepaskan trek dari DEMO sebelum mengarsipkannya. Undangan LIVE tetap bisa memutar trek yang diarsipkan. **Blokir pemutaran** menghentikan permintaan audio baru untuk trek yang izinnya dicabut. Katalog mempertahankan versi lama beserta berkasnya.
+- Audio dikirim lewat BFF dengan pemeriksaan status per permintaan. Manual Expire menutup akses audio undangan tersebut. Penyimpanan MinIO dan referensi historis tetap tersedia bagi sistem.

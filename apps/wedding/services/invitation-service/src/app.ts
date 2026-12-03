@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import { registerHealthRoutes } from '@/modules/health';
 import { registerInvitationRoutes, type createInvitationsUseCases } from '@/modules/invitations';
 import type { createAuthClient } from '@/shared/service-client';
+import { registerMusicRoutes, type createMusicUseCases } from '@/modules/music';
 import { ApiError } from '@/shared/http';
 
 interface AppDependencies {
@@ -12,6 +13,7 @@ interface AppDependencies {
   auth: ReturnType<typeof createAuthClient>;
   trustProxy?: string;
   mediaDeliveryToken?: string;
+  music?: ReturnType<typeof createMusicUseCases>;
   getThemePresentation?: (themeId: string) => Promise<unknown>;
   listThemeCatalog?: () => Promise<unknown>;
   listAdminThemes?: () => Promise<unknown>;
@@ -110,6 +112,7 @@ export function createApp(checkReadiness: () => Promise<void>, logger = true, ap
       return { success: true, data: await getThemePresentation(parsed.data.themeId) };
     });
   }
+  if (api?.music) registerMusicRoutes(app, api.music, api.auth);
   if (api) registerInvitationRoutes(app, api.invitations, api.auth, api.mediaDeliveryToken);
   return app;
 }

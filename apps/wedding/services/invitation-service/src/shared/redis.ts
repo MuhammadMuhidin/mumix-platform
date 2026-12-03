@@ -8,6 +8,7 @@ const cachedInvitation = z.strictObject({
   themeId: z.string(),
   content: z.json(),
   status: z.literal('LIVE'),
+  musicId: z.uuid().nullable().optional(),
   version: z.int().positive(),
   publishedAt: z.iso.datetime().nullable(),
 });

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createApp } from '@/app';
 import { PrismaClient } from '@/generated/prisma/client';
 import { createInvitationsRepo, createInvitationsUseCases, createOrderSync } from '@/modules/invitations';
+import { createMusicRepo, createMusicUseCases } from '@/modules/music';
 import { createInvitationRedis, createRedisClient } from '@/shared/redis';
 import { ApiError } from '@/shared/http';
 import { createAuthClient, createOrderClient } from '@/shared/service-client';
@@ -18,6 +19,7 @@ const config = z.object({
     (value) => value === '' ? undefined : value,
     z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
   ),
+  MEDIA_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://media-service:4004'),
   INVITATION_TRUST_PROXY: z.string().optional(),
 }).parse(process.env);
 
@@ -40,6 +42,7 @@ const app = createApp(async () => {
   auth: createAuthClient(config.AUTH_SERVICE_URL),
   trustProxy: config.INVITATION_TRUST_PROXY || undefined,
   mediaDeliveryToken: config.MEDIA_DELIVERY_TOKEN,
+  music: createMusicUseCases(createMusicRepo(prisma), orders, config.MEDIA_SERVICE_URL, config.MEDIA_DELIVERY_TOKEN),
   async listThemeCatalog() {
     const [rows, availability] = await Promise.all([
       prisma.themePresentation.findMany({ orderBy: { displayOrder: 'asc' } }),
@@ -64,7 +67,7 @@ const app = createApp(async () => {
       orderBy: { displayOrder: 'asc' },
       select: {
         themeId: true, name: true, code: true, category: true, description: true,
-        price: true, originalPrice: true, version: true,
+        price: true, originalPrice: true, version: true, demoMusicId: true,
       },
     });
   },
@@ -80,7 +83,7 @@ const app = createApp(async () => {
   async getThemePresentation(themeId) {
     const data = await prisma.themePresentation.findUnique({ where: { themeId } });
     if (!data) throw new ApiError(404, 'THEME_NOT_FOUND', 'Theme presentation was not found');
-    return { theme: { id: data.themeId, name: data.name, code: data.code, category: data.category, description: data.description, originalPrice: data.originalPrice, price: data.price }, labels: data.labels, demoContent: data.demoContent, demoMedia: data.demoMedia, demoWishes: data.demoWishes };
+    return { theme: { id: data.themeId, name: data.name, code: data.code, category: data.category, description: data.description, originalPrice: data.originalPrice, price: data.price }, labels: data.labels, demoContent: data.demoContent, demoMedia: data.demoMedia, demoWishes: data.demoWishes, demoMusicId: data.demoMusicId };
   },
 });
 redis.on('error', (error: Error) => app.log.warn({ errorName: error.name }, 'Redis unavailable'));

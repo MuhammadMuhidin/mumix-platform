@@ -4,6 +4,7 @@ import { contentSecurityPolicy } from './src/content-security-policy';
 const config: NextConfig = {
   output: 'standalone',
   poweredByHeader: false,
+  experimental: { serverActions: { bodySizeLimit: '6mb' } },
   async headers() {
     return [{
       source: '/:path*',

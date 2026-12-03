@@ -3,10 +3,13 @@ import { ActionForm } from '@/components/action-form';
 import { AdminRefresh } from '@/components/admin-refresh';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { BackendError, call, optional } from '@/lib/backend';
-import { adminInvitationMonitor, customer, monitoring, order } from '@/lib/contracts';
+import { adminInvitationMonitor, customer, id, monitoring, order } from '@/lib/contracts';
 import { confirmSession, requireSession } from '@/lib/session';
 import { loadThemeCatalog } from '@/lib/theme-presentation';
 import { AdminThemeToggle } from '@/components/admin-theme-toggle';
+import { catalogTrack } from '@/lib/music';
+import { MusicLibrary } from './music-library';
+import { saveDemoMusic } from './music-actions';
 import './theme-management.css';
 import './invitation-monitoring.css';
 import { formatInvitationDate, invitationPeriod } from '@/lib/invitation-period';
@@ -30,23 +33,30 @@ export default async function AdminPage(props: PageProps<'/admin'>) {
 
 async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: Awaited<ReturnType<typeof requireSession>>) {
   const { panel } = await searchParams;
+  if (panel === 'musik') {
+    return <DashboardLayout area="admin" current="/admin?panel=musik">
+      <header className="mumix-dashboard-heading"><h1>Pustaka Musik</h1></header>
+      <MusicLibrary session={session} />
+    </DashboardLayout>;
+  }
   const current = panel === 'pelanggan' || panel === 'tema' || panel === 'data-tema' || panel === 'undangan' ? panel : undefined;
   const titles = { pelanggan: 'Data Pelanggan', tema: 'Penetapan Tema', 'data-tema': 'Data Tema', undangan: 'Pantau Undangan' };
   const adminThemePrice = z.strictObject({
     themeId: z.string(), name: z.string(), code: z.string(), category: z.string(), description: z.string(),
-    price: z.int().nonnegative(), originalPrice: z.int().nonnegative(), version: z.int().min(1),
+    price: z.int().nonnegative(), originalPrice: z.int().nonnegative(), version: z.int().min(1), demoMusicId: id.nullable().optional(),
   });
   const adminThemeAvailability = z.strictObject({
     themeId: z.string(), active: z.boolean(), version: z.int().min(1),
     draftCount: z.int().nonnegative(), liveCount: z.int().nonnegative(),
   });
-  const [customers, pending, overview, themes, themePrices, themeStates] = await Promise.all([
+  const [customers, pending, overview, themes, themePrices, themeStates, tracks] = await Promise.all([
     call('auth', '/users', z.array(customer), session),
     call('order', '/admin/orders/pending', z.array(order), session),
     call('order', '/admin/monitoring', monitoring, session),
     loadThemeCatalog(),
     call('invitation', '/admin/themes', z.array(adminThemePrice), session),
     call('order', '/admin/themes', z.array(adminThemeAvailability), session),
+    current === 'data-tema' ? call('invitation', '/music/catalog', z.array(catalogTrack), session) : [],
   ]);
   const themeStateById = new Map(themeStates.map((item) => [item.themeId, item]));
 
@@ -213,6 +223,20 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                       <label>Harga coret (Rp)
                         <input type="number" inputMode="numeric" name="originalPrice" defaultValue={theme.originalPrice}
                           min={1} max={2000000000} step={1} required />
+                      </label>
+                    </ActionForm>
+                  </div>
+                  <div>
+                    <h3>Musik DEMO</h3>
+                    <ActionForm action={saveDemoMusic.bind(null, theme.themeId)} label="Simpan Musik DEMO">
+                      <input type="hidden" name="expectedVersion" value={theme.version} />
+                      <label>Trek
+                        <select className="field-control" name="musicId" key={theme.version} defaultValue={theme.demoMusicId ?? ''}>
+                          <option value="">Tanpa musik</option>
+                          {theme.demoMusicId && !tracks.some(({ id }) => id === theme.demoMusicId) &&
+                            <option value={theme.demoMusicId} disabled>Trek tidak tersedia</option>}
+                          {tracks.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+                        </select>
                       </label>
                     </ActionForm>
                   </div>
