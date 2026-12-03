@@ -18,3 +18,7 @@ Untuk menahan peluncuran, biarkan tema nonaktif. Setelah aktivasi, aturan Admin 
 Album demo memuat sampul asli, dua potret mempelai dan enam foto galeri (satu foto asli serta lima komposisi crop editorial dari foto sampul/galeri asli). Potret juga diambil dari foto sampul, bukan dari pasangan lain. SVG lokal menyematkan WebP sumber agar crop tetap dapat ditampilkan sebagai gambar mandiri, termasuk pada lightbox. Ini bukan enam pemotretan independen atau aset HD baru. Video menggunakan video demo bersama yang sudah digunakan tema lain. Migrasi baru hanya memperbarui `ThemePresentation` untuk Surat Cinta Klasik; data undangan pelanggan tetap utuh.
 
 Uji album di stack pengujian dengan tema aktif: `E2E_SURAT_CINTA_KLASIK_VISUAL=1 pnpm --dir tests/e2e test surat-cinta-klasik-demo-media.spec.ts`.
+
+### Penggantian potret HD
+
+Migrasi HD mengalihkan dua ID potret ke WebP lokal versi baru tanpa mengganti sampul atau galeri. Aset `surat-cinta-klasik-bride.webp` dan `surat-cinta-klasik-groom.webp` berukuran 1024 × 1536. Keduanya berasal dari panel foto sintetis baru (sumber 766 × 1024) yang disesuaikan ukurannya, bukan pembesaran crop sampul lama. Resolusi file bukan resolusi asli generasi. Tinjau konsistensi visual dengan sampul serta ketajaman pada browser sebelum rilis. Vitest memeriksa format dan dimensi file serta perbedaan payload; Playwright memeriksa tampilan mobile dan desktop dengan tema aktif.
