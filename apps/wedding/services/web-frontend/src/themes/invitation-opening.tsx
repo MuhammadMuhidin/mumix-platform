@@ -16,7 +16,7 @@ export function InvitationOpening({ cover, coverImage, children, ambience, initi
 
   function playMusic() {
     const audio = music.current;
-    if (!audio) return;
+    if (!audio || document.hidden) return;
     for (const video of content.current?.querySelectorAll('video') ?? []) {
       if (!video.paused && !video.muted && video.volume > 0) video.pause();
     }
@@ -33,6 +33,24 @@ export function InvitationOpening({ cover, coverImage, children, ambience, initi
       music.current?.pause();
     }
   }
+
+  useEffect(() => {
+    const audio = music.current;
+    if (!audio) return;
+
+    const pauseMusic = () => audio.pause();
+    const pauseWhenHidden = () => {
+      if (document.hidden) pauseMusic();
+    };
+
+    document.addEventListener('visibilitychange', pauseWhenHidden);
+    window.addEventListener('pagehide', pauseMusic);
+    return () => {
+      document.removeEventListener('visibilitychange', pauseWhenHidden);
+      window.removeEventListener('pagehide', pauseMusic);
+      pauseMusic();
+    };
+  }, [source, canPlayMusic]);
 
   useEffect(() => {
     if (!opened || initiallyOpen) return;
@@ -69,13 +87,20 @@ export function InvitationOpening({ cover, coverImage, children, ambience, initi
         onVolumeChangeCapture={(event) => pauseForVideo(event.target)}>{children}</div>
       {canPlayMusic && <>
         <audio ref={music} src={source} loop preload="none"
-          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+          onPlay={(event) => {
+            if (document.hidden) event.currentTarget.pause();
+            else setPlaying(true);
+          }} onPause={() => setPlaying(false)}
           onError={() => { setPlaying(false); setMusicError(true); }} />
         {opened && <div className="invitation-music">
-          <button type="button" onClick={() => {
+          <button type="button" aria-label={playing ? musicPause : musicPlay} onClick={() => {
             if (playing) music.current?.pause();
             else playMusic();
-          }}>{playing ? musicPause : musicPlay}</button>
+          }}>
+            <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              {playing ? <path d="M7 5h3v14H7zm7 0h3v14h-3z" /> : <path d="M8 5v14l11-7z" />}
+            </svg>
+          </button>
           {musicError && <span role="status">{musicUnavailable}</span>}
         </div>}
       </>}
