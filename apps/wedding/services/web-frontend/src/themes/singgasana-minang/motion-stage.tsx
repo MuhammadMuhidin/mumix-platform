@@ -11,6 +11,7 @@ export function RoyalMotion({ children }: { children: ReactNode }) {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (preference.matches) return;
     const targets = new Set<HTMLElement>();
+    let openingTimer = 0;
     const scenes = new Set<HTMLElement>();
     const reveal = (node: HTMLElement) => {
       node.dataset.royalShown = 'true';
@@ -82,12 +83,22 @@ export function RoyalMotion({ children }: { children: ReactNode }) {
       targets.forEach(reveal);
       art.forEach(node => { node.dataset.royalArtShown = 'true'; artObserver.unobserve(node); });
     }
+    function onOpen(event: MouseEvent) {
+      if (!(event.target instanceof Element) || !event.target.closest('.invitation-hero-copy > button')) return;
+      const hero = root?.querySelector<HTMLElement>('.invitation-hero');
+      if (!hero || preference.matches) return;
+      hero.dataset.royalOpening = 'true';
+      openingTimer = window.setTimeout(() => { delete hero.dataset.royalOpening; }, 1150);
+    }
+    root.addEventListener('click', onOpen, true);
     scan();
     root.dataset.royalReady = 'true';
     mutation.observe(root, { childList: true, subtree: true });
     root.addEventListener('focusin', onFocus);
     preference.addEventListener('change', onPreference);
     return () => {
+      root.removeEventListener('click', onOpen, true);
+      window.clearTimeout(openingTimer);
       observer.disconnect(); artObserver.disconnect(); sceneObserver.disconnect(); mutation.disconnect();
       if (scheduled) window.cancelAnimationFrame(scheduled);
       root.removeEventListener('focusin', onFocus);

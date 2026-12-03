@@ -36,19 +36,32 @@
 /* Focus must never wait for a decorative entrance. */
 .invitation.singgasana-minang [data-royal-reveal]:focus-within {opacity:1!important;animation:none!important;}
 
-@media (prefers-reduced-motion:no-preference){
-.singgasana-minang [data-royal-ready] .royal-object[data-royal-art-ready]:not([data-royal-art-shown]){opacity:0}
-.singgasana-minang [data-royal-art-shown]{animation:RoyalArtEnter 1s cubic-bezier(.2,.75,.2,1) both}
-.singgasana-minang .royal-object--left[data-royal-art-shown]{animation-name:RoyalArtLeft}
-.singgasana-minang .royal-object--right[data-royal-art-shown]{animation-name:RoyalArtRight}
-.singgasana-minang [data-royal-art-order="1"][data-royal-art-shown]{animation-delay:120ms}
-.singgasana-minang [data-royal-art-order="2"][data-royal-art-shown]{animation-delay:240ms}
-.singgasana-minang [data-royal-art-order="3"][data-royal-art-shown]{animation-delay:360ms}
-.singgasana-minang [data-royal-active="false"] .royal-drift{animation-play-state:paused}
-.singgasana-minang .experience-motion-root:has(.invitation-open-content:not([hidden])) .royal-gate--left{transform:translateX(-102%)}
-.singgasana-minang .experience-motion-root:has(.invitation-open-content:not([hidden])) .royal-gate--right{transform:translateX(102%)}
+
+@media(prefers-reduced-motion:no-preference){
+.singgasana-minang [data-royal-ready=true] .royal-object[data-royal-art-ready]:not([data-royal-art-shown]){opacity:0}
+.singgasana-minang .royal-object[data-royal-art-shown]{animation:RoyalArtCrown .95s cubic-bezier(.2,.7,.2,1) both}
+.singgasana-minang .royal-object--left[data-royal-art-shown],.singgasana-minang .royal-object--corner-left[data-royal-art-shown]{animation-name:RoyalArtLeft}
+.singgasana-minang .royal-object--right[data-royal-art-shown],.singgasana-minang .royal-object--corner-right[data-royal-art-shown]{animation-name:RoyalArtRight}
+.singgasana-minang :is(.royal-object--lantern-left,.royal-object--lantern-right)[data-royal-art-shown]{animation-name:RoyalArtDrop}
+.singgasana-minang .royal-object--hem[data-royal-art-shown]{animation-name:RoyalArtWeave}
+.singgasana-minang .royal-object--landscape[data-royal-art-shown]{animation-name:RoyalArtRise}
+.singgasana-minang [data-chapter=doa] .royal-object--crown[data-royal-art-shown],.singgasana-minang [data-chapter=kisah] .royal-object--crown[data-royal-art-shown]{animation-name:RoyalArtUnroll}
+.singgasana-minang [data-chapter=hadiah] .royal-object--crown[data-royal-art-shown]{animation-name:RoyalArtMedal}
+.singgasana-minang [data-chapter=mempelai] .royal-object--crown[data-royal-art-shown]{animation-name:RoyalArtRise}
+.singgasana-minang [data-royal-art-order="0"][data-royal-art-shown]{animation-delay:0ms}
+.singgasana-minang [data-royal-art-order="1"][data-royal-art-shown]{animation-delay:100ms}
+.singgasana-minang [data-royal-art-order="2"][data-royal-art-shown]{animation-delay:200ms}
+.singgasana-minang [data-royal-art-order="3"][data-royal-art-shown]{animation-delay:300ms}
+.singgasana-minang [data-royal-art-order="4"][data-royal-art-shown]{animation-delay:400ms}
+.singgasana-minang [data-royal-art-order="5"][data-royal-art-shown]{animation-delay:500ms}
+.singgasana-minang [data-royal-art-order="6"][data-royal-art-shown]{animation-delay:600ms}
 }
-@keyframes RoyalArtEnter{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
-@keyframes RoyalArtLeft{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
-@keyframes RoyalArtRight{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.singgasana-minang .royal-object,.singgasana-minang .royal-drift,.singgasana-minang .royal-gate{animation:none!important;transition:none!important;opacity:1!important;transform:none!important}.singgasana-minang .royal-gate{display:none}}
+@keyframes RoyalArtCrown{from{opacity:0;transform:translateY(-60px) scale(.82)}to{opacity:1;transform:none}}
+@keyframes RoyalArtLeft{from{opacity:0;transform:translateX(-95%) rotate(-12deg)}to{opacity:1;transform:none}}
+@keyframes RoyalArtRight{from{opacity:0;transform:translateX(95%) rotate(12deg)}to{opacity:1;transform:none}}
+@keyframes RoyalArtDrop{from{opacity:0;transform:translateY(-90%)}to{opacity:1;transform:none}}
+@keyframes RoyalArtWeave{from{opacity:0;clip-path:inset(0 50%)}to{opacity:1;clip-path:inset(0)}}
+@keyframes RoyalArtRise{from{opacity:0;transform:translateY(55px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes RoyalArtUnroll{from{opacity:0;transform:scaleX(.25);clip-path:inset(0 42%)}to{opacity:1;transform:none;clip-path:inset(0)}}
+@keyframes RoyalArtMedal{from{opacity:0;transform:rotate(-60deg) scale(.45)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.singgasana-minang .royal-object{animation:none!important;opacity:1!important;transform:none!important;clip-path:none}}

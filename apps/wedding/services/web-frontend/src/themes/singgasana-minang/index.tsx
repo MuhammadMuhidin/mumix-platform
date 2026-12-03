@@ -21,6 +21,7 @@ export function SinggasanaMinang(props: InvitationProps) {
         labels={labels} ambience={<RoyalAtmosphere />}
         navigation={<ChapterNav ariaLabel={labels.navAria} items={[
           ...(intro ? [{ href: '#salam', label: welcome ? labels.navWelcome : labels.prayerHeading }] : []),
+          ...(welcome && prayer ? [{ href: '#doa', label: labels.prayerHeading }] : []),
           { href: '#mempelai', label: labels.navCouple },
           { href: '#acara', label: labels.navEvents },
           ...(story ? [{ href: '#kisah', label: labels.navStory }] : []),
