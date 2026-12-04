@@ -16,7 +16,14 @@ RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=04
 FROM dependencies AS operator
 COPY prisma ./prisma
 COPY scripts/admin.mjs ./scripts/admin.mjs
+# The operator runs Node and the locked Prisma CLI directly; npm is only a build tool.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 USER node
+# Prove that the migration engine and admin dependencies work without npm or network access.
+RUN --network=none test ! -e /usr/local/lib/node_modules/npm \
+    && node_modules/.bin/prisma --version \
+    && node_modules/.bin/prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null \
+    && node --input-type=module -e "import argon2 from 'argon2'; import {Pool} from 'pg'; const hash = await argon2.hash('operator-build-smoke'); if (!await argon2.verify(hash, 'operator-build-smoke') || typeof Pool !== 'function') process.exit(1)"
 CMD ["node_modules/.bin/prisma","migrate","deploy"]
 
 FROM dependencies AS build
