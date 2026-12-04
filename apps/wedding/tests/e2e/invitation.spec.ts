@@ -368,8 +368,15 @@ test('all populated invitation sections have independent looping motifs for ever
       const chapter = (await section.getAttribute('id')) ?? 'penutup';
       await expect(overlay).toHaveAttribute('data-chapter', chapter);
       if (theme === 'botanical') {
-        await expect(overlay.locator('.garden-corner')).toHaveCount(2);
-        await expect(overlay.locator('.garden-leaf').first()).toHaveCSS('animation-name', 'BotanicalLeafSway');
+        // Chapters intentionally render four rooted corners; the cover alone has two.
+        await expect(overlay.locator('.garden-corner')).toHaveCount(4);
+        for (const position of ['top-left', 'top-right', 'bottom-left', 'bottom-right']) {
+          const corner = overlay.locator('.garden-object--' + position);
+          await expect(corner).toHaveCount(1);
+          await expect(corner.locator('.garden-leaf').first()).toHaveCSS('animation-name', 'BotanicalLeafSway');
+        }
+        await expect(overlay.locator('.garden-object--crown')).toHaveCount(1);
+        await expect(overlay.locator('.garden-object--hem')).toHaveCount(1);
       } else {
         const motifs = overlay.locator('.theme-atmosphere-item');
         await expect(motifs).toHaveCount(16);
