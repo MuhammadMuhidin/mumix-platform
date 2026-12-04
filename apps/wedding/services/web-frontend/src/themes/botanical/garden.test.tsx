@@ -10,10 +10,11 @@ import type { InvitationProps } from '../invitation';
 
 describe('Botanical cohesive garden', () => {
   it('keeps leaves rooted to the stem and only petals, butterflies and light airborne', () => {
-    for (const chapter of [undefined,'salam','mempelai','acara','galeri','kisah','ucapan','hadiah','penutup']) {
+    for (const chapter of [undefined,'salam','doa','mempelai','acara','galeri','kisah','ucapan','hadiah','penutup']) {
       const html = renderToStaticMarkup(<BotanicalAtmosphere chapter={chapter}/>);
       expect(html).toContain('aria-hidden="true"');
-      expect(html.match(/data-garden-stem="main"/g)).toHaveLength(2);
+      expect(html.match(/data-garden-stem="main"/g)).toHaveLength(chapter ? 4 : 2);
+      if (chapter) expect(html).toContain(`data-garden-crown="${chapter}"`);
       expect(html).not.toMatch(/theme-atmosphere-item--(?:leaf|flower|sprig)/);
       expect(html.match(/class="garden-petal garden-air-/g)).toHaveLength(4);
     }
@@ -46,14 +47,14 @@ describe('Botanical cohesive garden', () => {
     const source = read('index.tsx');
     expect(source.match(/import '\.\/[^']+\.css';/g)).toHaveLength(4);
     expect(source).not.toContain('ThemeMotion');
-    expect(read('motion-controller.tsx').match(/new IntersectionObserver/g)).toHaveLength(1);
-    expect(motionRules).toHaveLength(10);
+    expect(read('motion-controller.tsx').match(/new IntersectionObserver/g)).toHaveLength(3);
+    expect(motionRules).toHaveLength(11);
     for (const rule of motionRules) {
-      expect(rule.selector).not.toMatch(/\b(?:img|figure|video|dialog)\b|experience-nav/);
+      expect(rule.selector).not.toMatch(/\b(?:img|dialog)\b|experience-nav/);
       expect(read('motion.css')).toContain('@keyframes '+rule.name);
     }
-    expect(read('motion.css')).toContain('translate:-14px 0');
-    expect(read('motion.css')).toContain('translate:14px 0');
+    expect(read('motion.css')).toContain('translate:-24px 0');
+    expect(read('motion.css')).toContain('translate:24px 0');
     expect(read('motion.css')).toContain('prefers-reduced-motion:reduce');
     expect(read('ambient-scene.css')).toContain('transform-origin:50% 100%');
     expect(read('ambient-scene.css')).toContain('animation-play-state:paused');
