@@ -162,9 +162,8 @@ export function ActionForm({
         if (attempt) payload.key = attempt.key;
         const body = await submitJson(path, payload, attempt && financeScope ? { "X-Cash-Finance-Scope": financeScope } : undefined);
         if (login || logout) {
-          window.location.assign(
-            logout ? "/login" : body.mustChangePassword ? "/dashboard/change-password" : body.role === "ADMIN" ? "/admin" : "/dashboard",
-          );
+          // The login page resolves the destination from the new server-side session.
+          window.location.replace("/login");
           return;
         }
         if (idempotent) {

@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { dashboard } from "@/modules/tenant/service";
-import { protectedPage } from "@/shared/page-auth";
+import { protectedPage, sessionDashboard } from "@/shared/page-auth";
+import { redirect } from "next/navigation";
 import { CashOverview, entitlementLabel } from "./overview";
 import { CashWorkspace } from "./workspace";
 
 export default async function Dashboard() {
+  const destination=await sessionDashboard();
+  if(destination!=="/dashboard")redirect(destination??"/login");
   const { entitlement, profile } = await protectedPage(dashboard);
   const active = entitlement === "ACTIVE";
   return (

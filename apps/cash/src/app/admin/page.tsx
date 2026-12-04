@@ -6,7 +6,8 @@ import {
   adminCustomers, adminMetrics, adminPlans, subscriptionChoices, adminHistory, adminAudit,
   accountFilters, subscriptionFilters, auditFilters,
 } from "@/modules/customer-admin/read-model";
-import { protectedPage } from "@/shared/page-auth";
+import { protectedPage, sessionDashboard } from "@/shared/page-auth";
+import { redirect } from "next/navigation";
 import { config } from "@/shared/config";
 import { formatMoney } from "@/modules/finance/input";
 import { snapshotLabel } from "@/modules/report/labels";
@@ -75,6 +76,8 @@ function FilterBar({tab,query}:{tab:Tab;query:Query}){
 }
 
 export default async function Admin({searchParams}:PageProps<"/admin">){
+  const destination=await sessionDashboard();
+  if(destination!=="/admin")redirect(destination??"/login");
   const params=await searchParams;
   const get=(key:string)=>typeof params[key]==="string"?params[key] as string:"";
   const selected=get("bagian");
