@@ -52,8 +52,8 @@ describe('Botanical cohesive garden', () => {
       expect(rule.selector).not.toMatch(/\b(?:img|figure|video|dialog)\b|experience-nav/);
       expect(read('motion.css')).toContain('@keyframes '+rule.name);
     }
-    expect(read('motion.css')).toContain('translate:-32px 0');
-    expect(read('motion.css')).toContain('translate:32px 0');
+    expect(read('motion.css')).toContain('translate:-14px 0');
+    expect(read('motion.css')).toContain('translate:14px 0');
     expect(read('motion.css')).toContain('prefers-reduced-motion:reduce');
     expect(read('ambient-scene.css')).toContain('transform-origin:50% 100%');
     expect(read('ambient-scene.css')).toContain('animation-play-state:paused');

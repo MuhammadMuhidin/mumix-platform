@@ -1,15 +1,15 @@
 /* Actual reveal transitions, applied only to small content targets. */
-@keyframes BotanicalCoverReveal {from{opacity:.1;translate:0 22px}to{opacity:1;translate:0 0}}
-@keyframes BotanicalGreetingReveal {from{opacity:.05;translate:0 28px}to{opacity:1;translate:0 0}}
-@keyframes BotanicalHeadingReveal {from{opacity:.1;translate:0 16px}to{opacity:1;translate:0 0}}
-@keyframes BotanicalBrideReveal {from{opacity:.05;translate:-32px 0}to{opacity:1;translate:0 0}}
-@keyframes BotanicalGroomReveal {from{opacity:.05;translate:32px 0}to{opacity:1;translate:0 0}}
-@keyframes BotanicalEventReveal {from{opacity:.08;scale:.9;translate:0 18px}to{opacity:1;scale:1;translate:0 0}}
-@keyframes BotanicalGalleryReveal {from{opacity:.15;translate:0 22px}to{opacity:1;translate:0 0}}
-@keyframes BotanicalStoryReveal {from{opacity:.08;translate:-18px 16px}to{opacity:1;translate:0 0}}
-@keyframes BotanicalGiftReveal {from{opacity:.08;scale:.88}to{opacity:1;scale:1}}
-@keyframes BotanicalClosingReveal {from{opacity:.05;translate:0 24px}to{opacity:1;translate:0 0}}
-.invitation.botanical [data-garden-reveal] {animation-duration:1.05s;animation-timing-function:var(--garden-ease);animation-fill-mode:backwards;}
+@keyframes BotanicalCoverReveal {from{opacity:.86;translate:0 12px}to{opacity:1;translate:0 0}}
+@keyframes BotanicalGreetingReveal {from{opacity:.86;translate:0 14px}to{opacity:1;translate:0 0}}
+@keyframes BotanicalHeadingReveal {from{opacity:.86;translate:0 12px}to{opacity:1;translate:0 0}}
+@keyframes BotanicalBrideReveal {from{opacity:.86;translate:-14px 0}to{opacity:1;translate:0 0}}
+@keyframes BotanicalGroomReveal {from{opacity:.86;translate:14px 0}to{opacity:1;translate:0 0}}
+@keyframes BotanicalEventReveal {from{opacity:.86;scale:.98;translate:0 12px}to{opacity:1;scale:1;translate:0 0}}
+@keyframes BotanicalGalleryReveal {from{opacity:.86;translate:0 12px}to{opacity:1;translate:0 0}}
+@keyframes BotanicalStoryReveal {from{opacity:.86;translate:-10px 12px}to{opacity:1;translate:0 0}}
+@keyframes BotanicalGiftReveal {from{opacity:.86;scale:.98}to{opacity:1;scale:1}}
+@keyframes BotanicalClosingReveal {from{opacity:.86;translate:0 14px}to{opacity:1;translate:0 0}}
+.invitation.botanical [data-garden-reveal] {animation-duration:.68s;animation-timing-function:var(--garden-ease);animation-fill-mode:none;}
 .invitation.botanical [data-garden-reveal="BotanicalCoverReveal"] {animation-name:BotanicalCoverReveal;}
 .invitation.botanical [data-garden-reveal="BotanicalGreetingReveal"] {animation-name:BotanicalGreetingReveal;}
 .invitation.botanical [data-garden-reveal="BotanicalHeadingReveal"] {animation-name:BotanicalHeadingReveal;}
@@ -20,7 +20,6 @@
 .invitation.botanical [data-garden-reveal="BotanicalStoryReveal"] {animation-name:BotanicalStoryReveal;}
 .invitation.botanical [data-garden-reveal="BotanicalGiftReveal"] {animation-name:BotanicalGiftReveal;}
 .invitation.botanical [data-garden-reveal="BotanicalClosingReveal"] {animation-name:BotanicalClosingReveal;}
-.invitation.botanical .experience-story-item:nth-child(even) [data-garden-reveal] {animation-delay:90ms;}
 /* No hidden pre-reveal state, no animation on layout anchors or dialog ancestors. */
 .invitation.botanical [data-garden-reveal]:focus-within {animation:none;}
 @media (prefers-reduced-motion:reduce) {
