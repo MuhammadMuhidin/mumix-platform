@@ -7,8 +7,14 @@ import {redirect} from "next/navigation";
 import {identity} from "@/modules/auth/guards";
 import {sessionToken,destination} from "@/shared/page-auth";
 import {passwordAction,logoutAction} from "../actions";
-import {accountUrl} from "@/modules/auth/admin-sso.mjs";
-export default async function ChangePassword({searchParams}:{searchParams:Promise<{error?:string}>}){
+import {accountUrl,ssoRequired} from "@/modules/auth/admin-sso.mjs";
+export default async function ChangePassword({searchParams}:{searchParams:Promise<{error?:string;area?:string}>}){
+ const {area}=await searchParams;
+ if(area==="admin"&&ssoRequired()){
+  const admin=await identity(await sessionToken(true));
+  if(!admin||admin.role!=="ADMIN")redirect("/api/admin/sso/start");
+  redirect(accountUrl());
+ }
  const actor=await identity(await sessionToken());
  if(!actor)redirect("/login");
  if(actor.sso)redirect(accountUrl());

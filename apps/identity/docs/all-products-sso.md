@@ -29,3 +29,11 @@ Token operator dimasukkan secara tersembunyi; jangan salin bundle atau token ke 
 3. Lengkapi acceptance.md termasuk image scan, ingress privat/publik, restore MFA, revocation dan recovery. Production tetap NO-GO; persetujuan cutover dan pilot Booking terpisah.
 
 Belum ada otomatisasi perubahan runtime .env/binding/aktivasi produk: operator dan rollback antarproduk perlu validasi nyata di staging. Tidak ada data produksi yang disentuh oleh persiapan ini.
+
+## Kontrak UX dan sesi
+
+- Portal Identity adalah pintu masuk admin; link ke dashboard terlindungi masing-masing agar sesi admin aktif tidak dipaksa login ulang. Tidak ada CTA admin SSO pada login pelanggan Booking/Cash/Order; Wedding mempertahankan dua URL historis dan halaman admin SSO terpisah. Saat flag 0, login lokal existing untuk akun belum bound tetap tersedia.
+- Cookie admin SSO tetap host-only, terpisah dari cookie lokal pelanggan/staf. Booking area=admin memilih cookie admin; Order dan Cash menggunakan guard admin; Wedding menggunakan role ADMIN. Jangan mengambil cookie admin berdasarkan keberadaan cookie semata pada halaman pelanggan.
+- Menu akun admin memiliki link kembali ke portal. Penggantian kata sandi admin SSO menggunakan account console Identity; pelanggan tetap memakai form lokal termasuk perubahan wajib pertama. Logout admin global menggunakan endpoint dan redirect URI yang telah diregistrasi (Booking/Cash/Order /login, Wedding /admin/login). Logout pelanggan tidak memanggil logout IdP.
+- Portal adalah client kelima yang juga masih disabled. Sebelum cutover, siapkan secret dan state key portal, jalankan docker-compose.portal.yml melalui operator yang direview, dan tambahkan route /portal pada ingress; jangan menjanjikan portal sudah aktif.
+- Bukti wajib: suite browser dengan login pelanggan keempat produk, admin dari portal, cookie coexistence, expiry/renewal, semua logout dan pemulihan. Suite yang diperbarui menambah pemeriksaan halaman login dan entry dashboard; gate runtime belum lulus.

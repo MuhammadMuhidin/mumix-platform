@@ -2,6 +2,7 @@ import Link from "next/link";
 import type {ReactNode} from "react";
 import DashboardShell from "../components/dashboard-shell";
 import {ActionForm} from "../forms";
+import {ssoRequired} from "@/modules/auth/admin-sso.mjs";
 export const tabs = {ringkasan:"Ringkasan",pelanggan:"Pelanggan",paket:"Paket Langganan",langganan:"Langganan",monitoring:"Monitoring",pengaturan:"Pengaturan"} as const;
 export type Tab=keyof typeof tabs;
 const icons:Record<string,string>={
@@ -16,4 +17,4 @@ const icons:Record<string,string>={
   SUSPENDED:"M8 5v14M16 5v14",REVOKED:"M5 5l14 14M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20",
 };
 export function Icon({name}:{name:string}){return <svg className="cash-admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={icons[name]??icons.monitoring}/></svg>}
-export function CashAdminWorkspace({current,children}:{current?:Tab;children:ReactNode}){return <DashboardShell product="Cash" role="Administrator" navigation={<nav className="tabs cash-admin-nav" aria-label="Administrasi platform">{Object.entries(tabs).map(([key,label])=><Link key={key} href={key==="ringkasan"?"/admin":"/admin?bagian="+key} prefetch={false} aria-current={current===key?"page":undefined}><Icon name={key}/>{label}</Link>)}</nav>} account={<><Link href="/admin/change-password">Ganti kata sandi</Link><ActionForm path="/api/auth/logout" label="Keluar" fixed={{admin:true}} logout/></>}>{children}</DashboardShell>}
+export function CashAdminWorkspace({current,children}:{current?:Tab;children:ReactNode}){return <DashboardShell product="Cash" role="Administrator" navigation={<nav className="tabs cash-admin-nav" aria-label="Administrasi platform">{Object.entries(tabs).map(([key,label])=><Link key={key} href={key==="ringkasan"?"/admin":"/admin?bagian="+key} prefetch={false} aria-current={current===key?"page":undefined}><Icon name={key}/>{label}</Link>)}</nav>} account={<>{ssoRequired()&&<Link href="https://auth.mumix.biz.id/portal" prefetch={false}>Portal admin MUMIX</Link>}<Link href="/admin/change-password">Ganti kata sandi</Link><ActionForm path="/api/auth/logout" label="Keluar" fixed={{admin:true}} logout/></>}>{children}</DashboardShell>}

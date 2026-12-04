@@ -7,3 +7,8 @@ test('reject password-only and tokens for another client',()=>{
   assert.throws(()=>permittedProducts({...c,amr:['pwd']}));
   assert.throws(()=>permittedProducts({...c,aud:'mumix-order'}));
 });
+
+test('portal uses protected dashboards, not shared customer forms or forced fresh login',()=>{
+ const links=permittedProducts({...c,mumix_roles:['wedding-admin','cash-admin','order-admin','booking-admin']}).map(p=>p.url);
+ assert.deepEqual(links,['https://wedding.mumix.biz.id/admin','https://cash.mumix.biz.id/admin','https://order.mumix.biz.id/admin','https://booking.mumix.biz.id/dashboard?area=admin']);
+});
