@@ -216,6 +216,22 @@ def main(action):
         if PENDING.exists() and (PENDING.is_symlink() or not PENDING.is_file() or PENDING.stat().st_mode & 0o077):
             fail("Pending release state tidak aman.")
         pending = json.loads(PENDING.read_text()) if PENDING.exists() else None
+        if action in ("sso-stage","sso-check","sso-bind"):
+            if os.environ.get("IDENTITY_TEST_ONLY")!="disposable" or not active or pending or active["revision"]!=rev or active["schema"]!=expected_schema():
+                fail("Rilis staging Order harus cocok dengan checkout.")
+            verify(rev,active)
+            if action=="sso-stage":
+                compose(rev,"up","-d","--no-deps","--no-build","--pull","never","--wait","frontend")
+                verify(rev,active)
+                return
+            account=os.environ.get("IDENTITY_STAGE_ACCOUNT","")
+            subject=sys.stdin.read().strip()
+            if not re.fullmatch(r"identity-test-[a-z0-9._-]{1,100}",account) or not re.fullmatch(r"[0-9a-fA-F-]{36}",subject):
+                fail("Akun staging sintetis dan subject UUID diperlukan.")
+            if action=="sso-bind" and values.get("ADMIN_SSO_ENABLED")!="1":
+                fail("Flag SSO staging belum aktif.")
+            compose(rev,"--profile","provision","run","--rm","-T","--no-deps","--pull","never","migrate","node","scripts/bind-admin-sso.mjs",account,*(["--check"] if action=="sso-check" else []),stdin=subject+"\n")
+            return
         if action == "resources":
             if not active or pending:
                 fail("Resources memerlukan rilis Order aktif tanpa rollout pending.")

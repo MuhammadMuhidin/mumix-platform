@@ -190,7 +190,7 @@ def main():
     os.chdir(ROOT)
     require(len(sys.argv)==2,"Satu target diperlukan.")
     action=sys.argv[1]
-    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","reset-password","logs","images"},"Target tidak dikenal.")
+    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","reset-password","logs","images","sso-stage","sso-check","sso-bind"},"Target tidak dikenal.")
     require(not any(k.startswith("COMPOSE_") for k in os.environ), "Hapus override COMPOSE_*.")
     revision=output(["git","rev-parse","HEAD"])
     require(os.environ.get("VERIFY_PUBLIC","0") in ("0","1"),"VERIFY_PUBLIC harus 0 atau 1.")
@@ -242,6 +242,19 @@ def main():
         prior=read_record(record)
         pending_path=STATE/"pending.json"
         pending=read_record(pending_path)
+        if action in ("sso-stage","sso-check","sso-bind"):
+            require(os.environ.get("IDENTITY_TEST_ONLY")=="disposable","SSO hanya untuk staging disposable.")
+            require(prior and not pending and prior["revision"]==revision and prior["schema"]==schema(),"Rilis staging Booking harus cocok dengan checkout.")
+            verify_release(prior)
+            if action=="sso-stage":
+                start(prior)
+                return
+            account=os.environ.get("IDENTITY_STAGE_ACCOUNT","")
+            subject=sys.stdin.read().strip()
+            require(re.fullmatch(r"identity-test-[a-z0-9._-]{1,100}",account) and re.fullmatch(r"[0-9a-fA-F-]{36}",subject),"Akun staging sintetis dan subject UUID diperlukan.")
+            require(action!="sso-bind" or settings.get("ADMIN_SSO_ENABLED")=="1","Flag SSO staging belum aktif.")
+            compose("--profile","provision","run","--rm","-T","--no-deps","--pull","never","migrate","scripts/bind-admin-sso.mjs",account,* (["--check"] if action=="sso-check" else []),input=subject+"\n",text=True,rev=revision)
+            return
         if action=="resources":
             require(prior and not pending,"Resources memerlukan rilis Booking aktif tanpa rollout pending.")
             verify_release(prior)

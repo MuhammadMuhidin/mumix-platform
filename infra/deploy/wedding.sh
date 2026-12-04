@@ -13,6 +13,33 @@ exec 9>>/run/lock/wedding-deploy.lock
 flock -n 9 || { echo 'Operasi Wedding lain sedang berjalan.' >&2; exit 1; }
 source infra/deploy/build-images.sh
 case "$action" in
+  sso-stage|sso-check|sso-bind)
+    [[ ${IDENTITY_TEST_ONLY:-} == disposable ]] || exit 2
+    python3 infra/deploy/prepare-secrets.py --validate-only
+    verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend
+    prepare_build_tags
+    for service in core frontend; do
+      if [[ $service == core ]]; then tag=$WEDDING_AUTH_IMAGE_TAG; else tag=$WEDDING_FRONTEND_IMAGE_TAG; fi
+      [[ $(docker inspect --format '{{.Image}}' "wedding-$service") == "$(docker image inspect --format '{{.Id}}' "wedding-$service:$tag")" ]] || { echo 'Image staging Wedding berbeda dari checkout.' >&2; exit 1; }
+    done
+    bash infra/deploy/database-access.sh verify-exact auth
+    if [[ $action == sso-stage ]]; then
+      docker compose up -d --no-deps --no-build --pull never --wait core frontend
+      verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend
+    else
+      [[ ${IDENTITY_STAGE_ACCOUNT:-} =~ ^identity-test-[a-z0-9._-]{1,100}@example\.invalid$ ]] || exit 2
+      if [[ $action == sso-bind ]]; then
+        [[ $(docker exec wedding-core printenv ADMIN_SSO_ENABLED) == 1 ]] || exit 2
+      fi
+      subject=$(cat)
+      [[ $subject =~ ^[0-9a-fA-F-]{36}$ ]] || exit 2
+      args=()
+      [[ $action != sso-check ]] || args+=(--check)
+      # Owner connection is restricted to the ephemeral operator, never the live core.
+      database_url=$(bash infra/deploy/database-access.sh migration-url auth)
+      printf '%s' "$subject" | DATABASE_URL="$database_url" docker compose run --rm --no-deps --pull never -T -e DATABASE_URL core node dist/bind-admin-sso.js "$IDENTITY_STAGE_ACCOUNT" "${args[@]}"
+    fi
+    ;;
   resources)
     python3 infra/deploy/prepare-secrets.py --validate-only
     docker compose config --format json | python3 ../../infra/deploy/resources.py wedding

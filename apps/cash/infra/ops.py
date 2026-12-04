@@ -687,7 +687,21 @@ if __name__ == "__main__":
                 sys.exit("Operasi lain masih berjalan.")
         record = json.loads(record_path.read_text()) if record_path.exists() else {}
         tag(record.get("current", {}).get("revision") or output(["git","rev-parse","HEAD"]))
-        if action == "resources":
+        if action in ("sso-stage","sso-check","sso-bind"):
+            current=record.get("current")
+            require(os.environ.get("IDENTITY_TEST_ONLY")=="disposable" and project=="cash" and current and current["revision"]==output(["git","rev-parse","HEAD"]) and history()==current["schema"]==approved(),"Rilis staging Cash harus cocok dengan checkout.")
+            verify()
+            image_id(env["OPERATOR_IMAGE"],current["revision"])
+            if action=="sso-stage":
+                start_app()
+                verify()
+                sys.exit(0)
+            account=os.environ.get("IDENTITY_STAGE_ACCOUNT","")
+            subject=sys.stdin.read().strip()
+            require(re.fullmatch(r"identity-test-[a-z0-9._-]{1,100}@example\.invalid",account) and re.fullmatch(r"[0-9a-fA-F-]{36}",subject),"Akun staging sintetis dan subject UUID diperlukan.")
+            require(action!="sso-bind" or settings.get("ADMIN_SSO_ENABLED")=="1","Flag SSO staging belum aktif.")
+            dc("--profile","operator","run","--rm","-T","--no-deps","--pull","never","migrate","node","scripts/bind-admin-sso.mjs",account,*(["--check"] if action=="sso-check" else []),input=subject+"\n",text=True)
+        elif action == "resources":
             require(record.get("current"), "Resources memerlukan rilis Cash aktif.")
             verify()
             model = dc("config", "--format", "json", stdout=subprocess.PIPE, text=True).stdout
