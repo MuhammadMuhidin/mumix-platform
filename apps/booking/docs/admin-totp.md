@@ -1,0 +1,5 @@
+# Booking: admin TOTP (draft)
+
+Default OFF for every existing/new admin; no owner/staff factor UI. Activate from account menu, using password and a fresh authenticator code. Enrollment currently supports manual key and otpauth link; QR rendering is not yet implemented. Recovery codes are shown once. Enabling/disabling revokes all sessions. Verification creates a full session only after atomically consuming a valid TOTP counter or recovery code.
+
+The existing high-entropy BOOKING_TOKEN_SECRET is used via domain-separated HKDF, so it must remain stable and be securely backed up. Rotation requires a reviewed migration/recovery plan; do not overwrite it during updates. Losing both authenticator and recovery codes requires an authorized operator recovery procedure (not implemented yet). Never roll back to old code after activation: the DB insert trigger prevents unverified new admin sessions but existing runtime semantics still require coordinated deploy/verification. Production readiness requires disposable integration/E2E tests, migration review, time synchronization, and security review. Do not merge/deploy this draft before these pass.

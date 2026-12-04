@@ -1,6 +1,7 @@
 import {createHash,randomBytes} from 'node:crypto';
 import argon2 from 'argon2';
 import {db,tx,tenantLock,HttpError,audit} from './db.mjs';
+import {startLoginChallenge} from './admin-totp.mjs';
 export const cookieName='mumix_booking_session';
 export const digest=v=>createHash('sha256').update(v).digest('hex');
 export const token=()=>randomBytes(32).toString('base64url');
@@ -17,13 +18,14 @@ export async function login(username,password){
  const a=rows[0];const hash=a?.password_hash??await hashPassword(token());
  const valid=await argon2.verify(hash,password);
  if(!valid||!a?.active||a.suspension==='blocked'||(a.must_change_password&&(!a.temporary_password_expires_at||new Date(a.temporary_password_expires_at)<=new Date())))throw new HttpError(401,'Nama pengguna atau kata sandi salah');
- const raw=token();return tx(async c=>{if(a.tenant_id){const t=await tenantLock(c,a.tenant_id);if(t.suspension==='blocked')throw new HttpError(401,'Nama pengguna atau kata sandi salah');}const latest=(await c.query('SELECT id,active,password_hash,must_change_password,temporary_password_expires_at FROM accounts WHERE id=$1 FOR UPDATE',[a.id])).rows[0];if(!latest?.active||latest.password_hash!==a.password_hash||(latest.must_change_password&&(!latest.temporary_password_expires_at||new Date(latest.temporary_password_expires_at)<=new Date())))throw new HttpError(401,'Nama pengguna atau kata sandi salah');await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(raw),a.id]);return {raw,role:a.role};});
+ const raw=token();return tx(async c=>{if(a.tenant_id){const t=await tenantLock(c,a.tenant_id);if(t.suspension==='blocked')throw new HttpError(401,'Nama pengguna atau kata sandi salah');}const latest=(await c.query('SELECT id,role,tenant_id,active,password_hash,must_change_password,temporary_password_expires_at FROM accounts WHERE id=$1 FOR UPDATE',[a.id])).rows[0];if(!latest?.active||latest.password_hash!==a.password_hash||(latest.must_change_password&&(!latest.temporary_password_expires_at||new Date(latest.temporary_password_expires_at)<=new Date())))throw new HttpError(401,'Nama pengguna atau kata sandi salah');if(latest.role==='admin'&&await startLoginChallenge(c,latest,raw))return {challenge:raw};await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(raw),a.id]);return {raw,role:latest.role};});
 }
 export async function session(raw,roles,allowPasswordChange=false){
  if(typeof raw!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(raw))throw new HttpError(401,'Silakan masuk');
  const {rows}=await db().query(`SELECT a.id,a.role,a.tenant_id,a.must_change_password,a.temporary_password_expires_at,t.suspension,t.publication,t.expires_at
  FROM sessions s JOIN accounts a ON a.id=s.account_id LEFT JOIN tenants t ON t.id=a.tenant_id
- WHERE s.token_hash=$1 AND s.expires_at>now() AND a.active AND (a.role='admin' OR t.suspension<>'blocked')`,[digest(raw)]);
+ WHERE s.token_hash=$1 AND s.expires_at>now() AND a.active AND (a.role='admin' OR t.suspension<>'blocked')
+ AND (s.totp_verified OR NOT EXISTS(SELECT 1 FROM admin_totp f WHERE f.account_id=a.id AND f.active_secret IS NOT NULL))`,[digest(raw)]);
  const a=rows[0];if(!a)throw new HttpError(401,'Silakan masuk');
  if(a.must_change_password&&(!a.temporary_password_expires_at||new Date(a.temporary_password_expires_at)<=new Date()))throw new HttpError(401,'Kata sandi sementara kedaluwarsa');
  if(a.must_change_password&&!allowPasswordChange)throw new HttpError(403,'Ganti kata sandi terlebih dahulu');
@@ -41,11 +43,11 @@ export async function changePassword(raw,actor,current,password){
   if(actor.tenant_id){const tenant=await tenantLock(c,actor.tenant_id);if(tenant.suspension==='blocked')throw new HttpError(403,'Akses ditolak');}
   const locked=(await c.query("SELECT id FROM accounts WHERE id=$1 AND active AND password_hash=$2 AND must_change_password=$3 AND (NOT must_change_password OR temporary_password_expires_at>now()) FOR UPDATE",[actor.id,account.password_hash,account.must_change_password])).rows[0];
   if(!locked)throw invalid();
-  const currentSession=(await c.query("SELECT token_hash FROM sessions WHERE token_hash=$1 AND account_id=$2 AND expires_at>now() FOR UPDATE",[digest(raw),actor.id])).rows[0];
+  const currentSession=(await c.query("SELECT token_hash,totp_verified FROM sessions WHERE token_hash=$1 AND account_id=$2 AND expires_at>now() FOR UPDATE",[digest(raw),actor.id])).rows[0];
   if(!currentSession)throw new HttpError(401,'Silakan masuk');
   await c.query('UPDATE accounts SET password_hash=$2,must_change_password=false,temporary_password_expires_at=NULL WHERE id=$1',[actor.id,nextHash]);
   await c.query('DELETE FROM sessions WHERE account_id=$1',[actor.id]);
-  await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(fresh),actor.id]);
+  await c.query("INSERT INTO sessions(token_hash,account_id,expires_at,totp_verified) VALUES($1,$2,now()+interval '8 hours',$3)",[digest(fresh),actor.id,currentSession.totp_verified]);
   await audit(c,actor.tenant_id,actor.id,actor.role+'_password_changed',actor.id);
   return fresh;
  });
