@@ -72,7 +72,7 @@ verify_postgres() {
   pg_role "$old"
   sql "$old" <<'SQL'
 CREATE TABLE public.fixture(id integer PRIMARY KEY, payload text NOT NULL);
-INSERT INTO public.fixture VALUES (1,'restore-proof');
+INSERT INTO public.fixture VALUES (1,'restore-proof'), (2,'private-row');
 ALTER TABLE public.fixture ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.fixture FORCE ROW LEVEL SECURITY;
 CREATE POLICY fixture_read ON public.fixture FOR SELECT TO mumix_fixture_app USING (id = 1);
@@ -88,7 +88,7 @@ SQL
   docker exec -i "$new" pg_restore --exit-on-error -U postgres -d mumix_fixture < "$scratch/fixture.dump"
   [[ $(sql "$new" -Atc "SELECT count(*) FROM pg_class WHERE oid='public.fixture'::regclass AND relrowsecurity AND relforcerowsecurity") == 1 ]]
   [[ $(sql "$new" -Atc "SELECT count(*) FROM pg_roles WHERE rolname='mumix_fixture_app' AND NOT (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls)") == 1 ]]
-  [[ $(docker exec -e "PGPASSWORD=$app_password" "$new" psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U mumix_fixture_app -d mumix_fixture -Atc 'SELECT payload FROM public.fixture WHERE id=1') == restore-proof ]]
+  [[ $(docker exec -e "PGPASSWORD=$app_password" "$new" psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U mumix_fixture_app -d mumix_fixture -Atc 'SELECT payload FROM public.fixture ORDER BY id') == restore-proof ]]
   if docker exec -e "PGPASSWORD=$app_password" "$new" psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U mumix_fixture_app -d mumix_fixture -c 'DELETE FROM public.fixture' >/dev/null 2>&1; then
     echo 'Unexpected write privilege after restore.' >&2; return 1
   fi
@@ -109,7 +109,9 @@ probe_s3() {
       if [ "$PHASE" = seed ]; then
         printf "%s" migration-proof | mc pipe "app/$STORAGE_BUCKET/$OBJECT_KEY" >/dev/null
       fi
-      [ "$(mc cat "app/$STORAGE_BUCKET/$OBJECT_KEY")" = migration-proof ]
+      expected=migration-proof
+      if [ "$PHASE" = post-provision ]; then expected=new-write-proof; fi
+      [ "$(mc cat "app/$STORAGE_BUCKET/$OBJECT_KEY")" = "$expected" ]
       if [ "$PHASE" = restored ]; then
         printf "%s" new-write-proof | mc pipe "app/$STORAGE_BUCKET/$OBJECT_KEY" >/dev/null
         [ "$(mc cat "app/$STORAGE_BUCKET/$OBJECT_KEY")" = new-write-proof ]
@@ -144,7 +146,9 @@ verify_storage() {
       --mount "type=bind,src=$PWD/apps/$product/infra/storage-init.sh,dst=/fixture-init.sh,readonly" "$old_s3" /fixture-init.sh
     probe_s3 "$old_s3" "$network" "$host" "$bucket" "$key" "$app_user" "$app_password" seed
     docker stop "$old" >/dev/null
-    docker network disconnect "$network" "$old"
+    # Remove the stopped fixture container to release its DNS alias. Named volume stays intact.
+    docker rm "$old" >/dev/null
+    containers=("${containers[@]:0:${#containers[@]}-1}")
     # Copy the entire quiescent fixture volume, including hidden IAM metadata.
     docker run --rm --network none --user 0:0 --entrypoint /bin/sh \
       -v "$source:/from:ro" -v "$copy:/to" "$old_s3" -ec 'cp -a /from/. /to/'
@@ -158,6 +162,7 @@ verify_storage() {
       -e "MINIO_ROOT_USER=$root_user" -e "MINIO_ROOT_PASSWORD=$root_password" \
       -e "STORAGE_ACCESS_KEY=$app_user" -e "STORAGE_SECRET_KEY=$app_password" -e "STORAGE_PASSWORD=$app_password" \
       --mount "type=bind,src=$PWD/apps/$product/infra/storage-init.sh,dst=/fixture-init.sh,readonly" "$new_s3" /fixture-init.sh
+    probe_s3 "$new_s3" "$network" "$host" "$bucket" "$key" "$app_user" "$app_password" post-provision
     docker stop "$new" >/dev/null
     echo "$product: Silo fixture cutover and scoped IAM smoke passed."
   done
