@@ -21,7 +21,7 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1,h2,h3{line-height:1.22;letter-spac
  body[data-mumix-product="order"]>main:has(>.cart-page>.cart-jump)+footer.mumix-work-footer{display:none}
  body[data-mumix-product="order"]>main>.cart-page:has(>.cart-jump){
   --cart-dock-bottom:max(12px,env(safe-area-inset-bottom));
-  padding-bottom:calc(52px + var(--cart-dock-bottom) + 12px)
+  padding-bottom:calc(var(--cart-dock-height,52px) + var(--cart-dock-bottom) + 12px)
  }
  body[data-mumix-product="order"]>main>.cart-page>.cart-jump{bottom:var(--cart-dock-bottom)}
  body[data-mumix-product="order"]>main>.cart-page>.cart-jump>span{min-width:0}

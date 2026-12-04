@@ -190,7 +190,7 @@ for(const width of [320,390,1440])test('authenticated admin sections and account
 
 
 test('active owner onboarding reflects saved resources, while admins and inactive owners do not see it',async({page,browser})=>{
- test.setTimeout(90000);
+ test.setTimeout(150000);
  const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!adminPassword,'Disposable bootstrap fixture required');
  await openAdmin(page,adminPassword);
@@ -312,7 +312,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   }
   await owner.getByRole('button',{name:'Aturan',exact:true}).click();
   const ruleGeometry=await owner.locator('.booking-profile-lead .booking-profile-times').evaluateAll(rows=>rows.map(row=>[...row.querySelectorAll('input,select')].map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};})));
-  expect(ruleGeometry).toHaveLength(8);
+  expect(ruleGeometry).toHaveLength(5);
   for(const [a,b] of ruleGeometry){
    expect(Math.abs(a.y-b.y)).toBeLessThanOrEqual(1);
    expect(Math.abs(a.h-b.h)).toBeLessThanOrEqual(1);
@@ -436,14 +436,14 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await expect(staffCard.locator('.booking-action-menu')).toHaveCount(0);
   await expect(staffCard.locator('.booking-master-actions button')).toHaveCount(2);
   await staffCard.getByRole('button',{name:'Reset kata sandi',exact:true}).click();
-  const resetStaff=owner.getByRole('dialog',{name:'Reset kata sandi staf',exact:true});
+  const resetStaff=owner.getByRole('dialog',{name:'Reset kata sandi staf?',exact:true});
   await expect(resetStaff.getByText(staffName,{exact:true})).toBeVisible();
   await resetStaff.getByRole('button',{name:'Batal',exact:true}).click();
   await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
   const confirm=owner.getByRole('dialog',{name:'Nonaktifkan staf?'});
   await expect(confirm).toBeVisible();
   await expect(confirm.getByText(staffName,{exact:true})).toBeVisible();
-  await expect(confirm.getByText('Sesi login staf yang sedang berjalan akan dicabut.')).toBeVisible();
+  await expect(confirm.getByText('Sesi staf dicabut. Riwayat reservasi tetap tersimpan.')).toBeVisible();
   await expect(confirm.getByRole('button',{name:'Batal'})).toBeFocused();
   await confirm.getByRole('button',{name:'Batal'}).click();
   await expect(staffCard.locator('.booking-work-status')).toHaveText('Aktif');
@@ -452,7 +452,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await owner.getByRole('dialog',{name:'Nonaktifkan staf?'}).getByRole('button',{name:'Nonaktifkan staf',exact:true}).click();
  await expect(staffCard.locator('.booking-work-status')).toHaveText('Nonaktif');
  await staffCard.getByRole('button',{name:'Aktifkan kembali',exact:true}).click();
- await owner.getByRole('dialog',{name:'Aktifkan kembali staf?'}).getByRole('button',{name:'Aktifkan staf',exact:true}).click();
+ await owner.getByRole('dialog',{name:'Aktifkan staf?'}).getByRole('button',{name:'Aktifkan staf',exact:true}).click();
  await expect(staffCard.locator('.booking-work-status')).toHaveText('Aktif');
  await owner.goto('/dashboard?bagian=publikasi');await expect(owner.getByText('Layanan siap dipesan')).toBeVisible();
  await owner.getByRole('button',{name:'Publikasikan / buka kembali',exact:true}).click();

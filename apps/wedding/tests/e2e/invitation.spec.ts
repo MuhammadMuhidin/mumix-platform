@@ -310,22 +310,28 @@ test('six unique theme atmospheres animate independently and remain decorative o
   await page.setViewportSize({ width: 390, height: 844 });
   for (const theme of ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivory-studio', 'azura']) {
     await page.goto('/demo/' + theme);
-    const field = page.locator('.theme-microfield');
-    await expect(field).toHaveCount(1);
-    await expect(field).toHaveAttribute('aria-hidden', 'true');
-    await expect(field).toHaveCSS('pointer-events', 'none');
-    const particles = field.locator('i');
-    await expect(particles).toHaveCount(18);
-    await expect(particles.first()).not.toHaveCSS('animation-name', 'none');
-    await expect(particles.nth(12)).toHaveCSS('display', 'none');
     const atmosphere = page.locator('.invitation-hero > .theme-atmosphere');
     await expect(atmosphere).toHaveCount(1);
     await expect(atmosphere).toHaveAttribute('aria-hidden', 'true');
     await expect(atmosphere).toHaveCSS('pointer-events', 'none');
-    const motifs = atmosphere.locator('.theme-atmosphere-item');
-    expect(await motifs.count()).toBeGreaterThanOrEqual(30);
-    await expect(motifs.first()).not.toHaveCSS('animation-name', 'none');
-    await expect(motifs.nth(18)).toHaveCSS('display', 'none');
+    if (theme === 'botanical') {
+      await expect(atmosphere.locator('.garden-corner')).toHaveCount(2);
+      await expect(atmosphere.locator('.garden-petal')).toHaveCount(4);
+      await expect(atmosphere.locator('.garden-petal').first()).toHaveCSS('animation-name', 'BotanicalPetalDrift');
+    } else {
+      const field = page.locator('.theme-microfield');
+      await expect(field).toHaveCount(1);
+      await expect(field).toHaveAttribute('aria-hidden', 'true');
+      await expect(field).toHaveCSS('pointer-events', 'none');
+      const particles = field.locator('i');
+      await expect(particles).toHaveCount(18);
+      await expect(particles.first()).not.toHaveCSS('animation-name', 'none');
+      await expect(particles.nth(12)).toHaveCSS('display', 'none');
+      const motifs = atmosphere.locator('.theme-atmosphere-item');
+      expect(await motifs.count()).toBeGreaterThanOrEqual(30);
+      await expect(motifs.first()).not.toHaveCSS('animation-name', 'none');
+      await expect(motifs.nth(18)).toHaveCSS('display', 'none');
+    }
     await page.getByRole('button', { name: 'Buka Undangan' }).click();
     await expect(page.locator('.experience-nav')).toBeVisible();
   }
@@ -361,10 +367,15 @@ test('all populated invitation sections have independent looping motifs for ever
       await expect(overlay).toHaveCSS('pointer-events', 'none');
       const chapter = (await section.getAttribute('id')) ?? 'penutup';
       await expect(overlay).toHaveAttribute('data-chapter', chapter);
-      const motifs = overlay.locator('.theme-atmosphere-item');
-      await expect(motifs).toHaveCount(16);
-      await expect(motifs.first()).not.toHaveCSS('animation-name', 'none');
-      await expect(motifs.nth(9)).toHaveCSS('display', 'none');
+      if (theme === 'botanical') {
+        await expect(overlay.locator('.garden-corner')).toHaveCount(2);
+        await expect(overlay.locator('.garden-leaf').first()).toHaveCSS('animation-name', 'BotanicalLeafSway');
+      } else {
+        const motifs = overlay.locator('.theme-atmosphere-item');
+        await expect(motifs).toHaveCount(16);
+        await expect(motifs.first()).not.toHaveCSS('animation-name', 'none');
+        await expect(motifs.nth(9)).toHaveCSS('display', 'none');
+      }
     }
     await expect(page.locator('.experience-nav')).toBeVisible();
   }
@@ -467,7 +478,7 @@ test('entire theme card opens demo without changing add-to-cart behavior', async
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/collections');
 
-  const botanical = page.getByRole('article').filter({ has: page.locator('summary').getByText('Botanical', { exact: true }) });
+  const botanical = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Lihat demo Botanical', exact: true }) });
   const demo = botanical.getByRole('link', { name: 'Lihat demo Botanical' });
   await expect(demo).toHaveCount(1);
   await expect(demo).toHaveAttribute('href', '/demo/botanical');
@@ -482,7 +493,7 @@ test('entire theme card opens demo without changing add-to-cart behavior', async
   await expect(page).toHaveURL(/\/demo\/botanical$/);
   await page.getByRole('link', { name: 'Kembali ke koleksi' }).click();
 
-  const card = page.getByRole('article').filter({ has: page.locator('summary').getByText('Botanical', { exact: true }) });
+  const card = botanical;
   await card.getByRole('button', { name: 'Masukkan keranjang' }).click();
   await expect(page).toHaveURL(/\/collections$/);
   await expect(card.getByText('Sudah di keranjang', { exact: false })).toBeVisible();

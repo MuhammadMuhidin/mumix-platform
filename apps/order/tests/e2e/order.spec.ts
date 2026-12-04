@@ -356,8 +356,8 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  for(const width of [320,390,600]){
   await guest.setViewportSize({width,height:650});
   await noHorizontalOverflow(guest);
-  await guest.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"}));
   const gap=()=>guest.evaluate(()=>{
+   window.scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"});
    const summary=document.querySelector(".cart-summary")!.getBoundingClientRect();
    const dock=document.querySelector(".cart-jump")!.getBoundingClientRect();
    return dock.top-summary.bottom;
