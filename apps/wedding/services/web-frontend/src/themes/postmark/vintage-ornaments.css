@@ -44,9 +44,14 @@
 }
 .invitation.postmark .experience-couple {grid-template-columns:minmax(0,1fr);gap:1rem;}
 .invitation.postmark .experience-couple article {
-  background-image:radial-gradient(ellipse at 10% 90%,#d8ba8e2b,transparent 50%),linear-gradient(145deg,#fff9ef,#f6ead8);
+  background-image:url('/storefront/postmark-dried-flower.svg'),radial-gradient(ellipse at 10% 90%,#d8ba8e2b,transparent 50%),linear-gradient(145deg,#fff9ef,#f6ead8);
+  background-size:3.5rem auto,100% 100%,100% 100%;
+  background-position:left .25rem bottom .3rem,center,center;
+  background-repeat:no-repeat;
   outline:1px solid #c8b39b80;outline-offset:-6px;
 }
+.invitation.postmark .experience-couple article:nth-child(2) {background-position:right .25rem bottom .3rem,center,center;}
+.invitation.postmark .experience-couple article:has(> img)::before {width:min(3.5rem,22%);}
 .invitation.postmark .experience-couple article > .eyebrow {
   color:var(--accent);letter-spacing:.1em;line-height:1.45;
   margin:.25rem 0;
@@ -90,7 +95,7 @@
   .invitation.postmark .experience-couple article:has(> img) > .eyebrow {grid-row:1;font-size:.68rem;}
   .invitation.postmark .experience-couple article:has(> img) > h3 {grid-row:2;font-size:clamp(1.25rem,5.2cqw,2.1rem);}
   .invitation.postmark .experience-couple article:has(> img) > p:not(.eyebrow) {grid-row:3;font-size:.85rem;}
-  .invitation.postmark .experience-couple article:has(> img)::before {width:3.5rem;}
+  .invitation.postmark .experience-couple article:nth-child(2) {background-position:left .25rem bottom .3rem,center,center;}
 }
 .invitation.postmark .experience-events article {border-radius:.35rem;}
 .invitation.postmark .experience-story article {border-radius:.25rem;}
