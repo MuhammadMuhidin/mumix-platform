@@ -5,7 +5,7 @@ Portal utama dan katalog aplikasi Mumix di https://www.mumix.biz.id/. Brand publ
 Astro static output, Tailwind CSS, CSS motion dengan reduced-motion, Nginx Alpine, Docker Compose. Node hanya digunakan pada build; tidak ada backend/database/Redis pada runtime. Artwork undangan adalah ilustrasi lokal, bukan screenshot tema LIVE. Ornamen blossom berasal dari aset landing mumix-wedding.
 
 ## Deploy
-Prasyarat Docker Compose v2, GNU Make, Git, NPM pada external network proxy. Dari `apps/landing`, jalankan make deploy; make update melakukan git pull --ff-only, build, dan recreate hanya portal. Tidak ada prune global. Batas awal CPU 0.5 dan RAM 128 MiB perlu diverifikasi dengan pengukuran host.
+Prasyarat Docker Compose v2, GNU Make, Git, NPM pada external network proxy. Dari root, jalankan `make config PRODUCT=landing` dan `make deploy PRODUCT=landing`; untuk update, `git pull --ff-only` lalu `make update PRODUCT=landing`. Target root memakai checkout saat ini dan hanya me-rollout portal. Tidak ada prune global. Ukur CPU/RAM terhadap beban host (default 0,5 CPU/128 MiB).
 NPM: www.mumix.biz.id -> http://landing-frontend:80; HTTPS ditangani NPM. Jangan expose port host. Project Compose bernama landing melalui `name: landing`; jangan override COMPOSE_PROJECT_NAME dengan nama lain. Alias `mumix-frontend` dan `store-frontend` dipertahankan agar konfigurasi NPM lama tetap berfungsi.
 
 ### Transisi dari container lama

@@ -5,17 +5,8 @@ Instruksi berlaku untuk `apps/cash`. Bahasa UI dan dokumentasi: Indonesia; ident
 ## Misi dan batas
 Mumix Cash adalah SaaS B2C pencatatan kas kolektif untuk bendahara berbagai organisasi/bisnis, bukan bank, dompet digital, payment gateway, POS atau akuntansi penuh. Admin MUMIX mengelola akun dan langganan, CUSTOMER (bendahara) mengelola kasnya. Pengunjung bukan role akun. Tidak ada reseller, registrasi mandiri, atau persetujuan bertingkat. Satu CUSTOMER = satu kas pada baseline. Jangan memodifikasi repository lain atau mengimpor data asli Kas Amarta.
 
-## Wajib baca sebelum mengubah kode
-- [Proses bisnis](docs/business-process.md) — role, alur, state, aturan uang.
-- [Arsitektur](docs/architecture.md) — boundary, stack, routing, operasi.
-- [Keamanan](docs/security.md) — threat model, guard, privacy, release gate.
-- [Desain data](docs/database-design.md) — invariant dan constraint.
-- [Atribusi dan batas penggunaan referensi](docs/migration-reference.md) — provenance dan lisensi.
-- [UI/UX](docs/ui-ux.md) — pengalaman publik/admin/pelanggan.
-- [Testing](docs/testing.md) — bukti pengujian dan CI.
-- [Acceptance criteria](docs/acceptance-criteria.md) — definition of done.
-
-Dokumen saling melengkapi; keamanan dan invariant finansial tidak boleh dilonggarkan untuk mengejar fitur. Bila bertentangan, jangan diam-diam memilih: catat konflik dan ajukan keputusan pemilik. Kebijakan yang belum diputuskan tercatat di proses bisnis; gunakan default aman yang ditandai, jangan mengarang harga, domain lain, kredensial, atau kontrak komersial.
+## Wajib baca
+Baca [README](README.md): proses bisnis, arsitektur, keamanan, desain data, atribusi/lisensi, UI/UX, testing, acceptance criteria dan operasi. Keamanan dan invariant finansial tidak boleh dilonggarkan; laporkan konflik dan minta keputusan pemilik. Gunakan default aman yang ditandai untuk kebijakan terbuka; jangan mengarang harga, domain, credential atau kontrak komersial.
 
 ## Aturan engineering
 - Modular monolith Next.js/TypeScript, PostgreSQL/Prisma, private object storage S3-compatible (MinIO), Docker Compose satu VPS. Pilih versi stabil kompatibel, pin lockfile dan image; verifikasi dukungan/security advisories ketika implementasi. Jangan tambah microservices, Redis atau layanan lain tanpa kebutuhan terukur.

@@ -89,7 +89,8 @@ for (const theme of themes) {
       }
       await expect.poll(() => gallery.evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(columns);
       await expect.poll(() => page.locator('.experience-couple').evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
-      await expect.poll(() => page.locator('.experience-events').evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(1);
+      const eventColumns = theme === 'botanical' && await page.locator('.invitation-column').evaluate(node => node.clientWidth >= 390) && await page.locator('.experience-events > article').count() >= 2 ? 2 : 1;
+      await expect.poll(() => page.locator('.experience-events').evaluate(node => getComputedStyle(node).gridTemplateColumns.trim().split(/\s+/).length)).toBe(eventColumns);
       if (!classic) await expect(gallery.locator('.experience-gallery-video')).toHaveCSS('grid-column-end', '-1');
       await expect(page.locator('.experience-footer > h2')).toHaveCSS('text-align', 'center');
       await expect(page.locator('.experience-nav')).toHaveCSS('position', 'fixed');
