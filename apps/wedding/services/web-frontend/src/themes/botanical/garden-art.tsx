@@ -20,10 +20,11 @@ function Blossom({ x, y, size, index }: { x:number; y:number; size:number; index
     <circle r="5.5" fill="#bc9f58"/><circle r="2.4" fill="#f1dfa1"/>
   </g></g>;
 }
-export function GardenSprig({ className = '' }: {className?:string}) {
+export function GardenSprig({ className = '', edge = false }: {className?:string;edge?:boolean}) {
   return <svg className={className} viewBox="-6 -6 156 196" width="144" height="184" fill="none" aria-hidden="true" focusable="false">
     <g stroke="#617a50" strokeWidth="2" strokeLinecap="round">
       <path data-garden-stem="main" d="M132 174L119 150L102 126L91 104L78 82L69 60L60 38L54 23"/>
+      {edge && <path d="M150 190L132 174"/>}
       <path d="M102 126L70 120L46 99M91 104L116 84L122 64M78 82L47 74L24 52M119 150L86 151L65 139"/>
     </g>
     {branches.map((leaf,index)=><Leaf key={index} {...leaf} index={index}/>)}
@@ -64,4 +65,58 @@ export function GardenGift() {
     <g transform="translate(18 47) scale(.42 .45)"><GardenSprig/></g>
     <g transform="translate(212 47) scale(-.42 .45)"><GardenSprig/></g>
   </svg></div>;
+}
+
+/** Distinct botanical silhouettes, rooted in explicit stem coordinates.
+ * The frame is wider than the foliage so swaying leaves never clip. */
+type CrownProfile = {
+  stem:string;
+  leaves: readonly (readonly [number,number,number,number])[];
+  flowers: readonly (readonly [number,number,number])[];
+};
+const crowns: Record<string,CrownProfile> = {
+  // Open floral fan.
+  salam:{stem:'M12 52L45 35L72 25L100 42L128 25L155 35L188 52',
+    leaves:[[45,35,-55,.46],[72,25,-58,.38],[128,25,58,.38],[155,35,55,.46]],
+    flowers:[[100,42,.76],[72,25,.4],[128,25,.4]]},
+  // Olive branches surrounding a quiet central flower.
+  doa:{stem:'M16 50Q54 50 80 25L100 42L120 25Q146 50 184 50',
+    leaves:[[80,25,-38,.44],[100,42,-85,.4],[100,42,85,.4],[120,25,38,.44]],
+    flowers:[[100,42,.68]]},
+  // Paired bouquets meeting at the centre.
+  mempelai:{stem:'M14 55L48 40L68 24L90 50L100 53L110 50L132 24L152 40L186 55',
+    leaves:[[48,40,-65,.48],[90,50,-32,.47],[110,50,32,.47],[152,40,65,.48]],
+    flowers:[[68,24,.68],[132,24,.68],[100,53,.46]]},
+  // A garden arch for the ceremony.
+  acara:{stem:'M24 60L24 39L46 19L72 10L100 8L128 10L154 19L176 39L176 60',
+    leaves:[[24,39,90,.37],[46,19,-65,.35],[72,10,-95,.28],[128,10,95,.28],[154,19,65,.35],[176,39,-90,.37]],
+    flowers:[[100,8,.58],[46,19,.42],[154,19,.42]]},
+  // A trailing frame of flowers.
+  galeri:{stem:'M12 55L12 25L48 25L72 35L100 25L128 35L152 25L188 25L188 55',
+    leaves:[[12,55,48,.4],[48,25,-45,.36],[72,35,-38,.43],[128,35,38,.43],[152,25,45,.36],[188,55,-48,.4]],
+    flowers:[[12,25,.36],[100,25,.69],[188,25,.36]]},
+  // A winding timeline branch.
+  kisah:{stem:'M12 55L35 44L60 47L84 25L110 28L135 12L160 18L188 5',
+    leaves:[[35,44,-40,.44],[60,47,45,.36],[84,25,-65,.4],[135,12,74,.28],[160,18,110,.33]],
+    flowers:[[60,47,.43],[110,28,.62],[160,18,.42]]},
+  // A bouquet tied into a bow.
+  hadiah:{stem:'M22 40L55 23L75 46L100 52L125 46L145 23L178 40',
+    leaves:[[55,23,-65,.42],[75,46,-35,.46],[125,46,35,.46],[145,23,65,.42]],
+    flowers:[[55,23,.5],[145,23,.5],[100,52,.65]]},
+  // Two sprigs reaching toward a central bud.
+  ucapan:{stem:'M15 44L48 30L74 45L100 19L126 45L152 30L185 44',
+    leaves:[[48,30,-48,.43],[74,45,-20,.42],[126,45,20,.42],[152,30,48,.43]],
+    flowers:[[48,30,.36],[100,19,.74],[152,30,.36]]},
+  // A closing wreath.
+  penutup:{stem:'M100 60L65 55L39 38L53 15L100 6L147 15L161 38L135 55L100 60',
+    leaves:[[65,55,-65,.38],[39,38,-25,.44],[53,15,-80,.26],[147,15,80,.26],[161,38,25,.44],[135,55,65,.38]],
+    flowers:[[100,6,.52],[39,38,.44],[161,38,.44],[100,60,.57]]},
+};
+export function GardenChapterCrown({chapter}:{chapter:string}) {
+  const art = crowns[chapter] ?? crowns.salam;
+  return <svg viewBox="-15 -19 230 100" fill="none" aria-hidden="true" focusable="false" data-garden-crown={chapter}>
+    <path d={art.stem} stroke="#789267" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+    {art.leaves.map(([x,y,angle,length],index)=><Leaf key={index} x={x} y={y} angle={angle} length={length} index={index%6}/>)}
+    {art.flowers.map(([x,y,size],index)=><Blossom key={index} x={x} y={y} size={size} index={index%6}/>)}
+  </svg>;
 }

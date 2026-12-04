@@ -1,10 +1,21 @@
-import { GardenSprig } from './garden-art';
+import { GardenSprig, GardenChapterCrown, GardenDivider } from './garden-art';
 
-/** Rooted plants are never emitted as airborne particles. */
+type Position = 'top-left'|'top-right'|'bottom-left'|'bottom-right'|'crown'|'hem';
+const frame: readonly Position[] = ['top-left','top-right','bottom-left','bottom-right','crown','hem'];
+
+/** Every chapter is a composed garden scene, with separately animated objects.
+ * Cover edges stay clear of the central portrait. No airborne branches. */
 export function BotanicalAtmosphere({ chapter }: { chapter?: string } = {}) {
-  return <div className={chapter ? 'theme-atmosphere theme-atmosphere--section' : 'theme-atmosphere'} data-chapter={chapter} aria-hidden="true">
-    <div className="garden-corner garden-corner--top"><GardenSprig/></div>
-    <div className="garden-corner garden-corner--bottom"><GardenSprig/></div>
+  const positions: readonly Position[] = chapter ? frame : ['top-left','top-right'];
+  return <div className={chapter ? 'theme-atmosphere theme-atmosphere--section' : 'theme-atmosphere'} data-chapter={chapter ?? 'cover'} aria-hidden="true">
+    {positions.map((position,index)=><div key={position}
+      className={'garden-object garden-object--'+position+(position.includes('-')?' garden-corner':'')}
+      data-garden-art-order={index}>
+      <div className="garden-object-entry">
+        {position==='crown' ? <GardenChapterCrown chapter={chapter ?? 'salam'}/> :
+          position==='hem' ? <GardenDivider/> : <GardenSprig edge/>}
+      </div>
+    </div>)}
     <div className="garden-air">
       {Array.from({length:4},(_, index)=><i className={'garden-petal garden-air-' + index} key={index}/>)}
       <i className="garden-light garden-air-0"/><i className="garden-light garden-air-2"/>

@@ -21,7 +21,7 @@
 .invitation.botanical .experience-nav {background:#fffdf5f5;border-color:#8da98e;}
 .invitation.botanical .invitation-section {
   box-sizing:border-box;position:relative;isolation:isolate;
-  padding:clamp(3.2rem,13cqw,5rem) clamp(.85rem,4cqw,1.8rem);
+  padding:clamp(4.5rem,16cqw,6rem) clamp(.85rem,4cqw,1.8rem) clamp(3.7rem,12cqw,5rem);
   margin:.7rem auto;border:1px solid #c1c9ad;border-radius:1rem;background-color:#fffdf7;
   background-image:radial-gradient(ellipse at 0 0,#e7ebd477,transparent 45%),radial-gradient(ellipse at 100% 100%,#e8d9b847,transparent 40%);
   box-shadow:0 4px 16px #26483b0c;text-align:center;
