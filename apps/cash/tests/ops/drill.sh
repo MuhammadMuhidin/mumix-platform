@@ -42,7 +42,7 @@ settings.update(APP_PORT=port, APP_ORIGIN="http://localhost:"+port,
                 BACKUP_MODE="offsite", STAGING_DIR=scratch+"/staging", BACKUP_REMOTE="drill@drill-backup:/",
                 BACKUP_SSH_CONFIG=scratch+"/ssh_config", BACKUP_RECIPIENT=fingerprint)
 # Budgets for the disposable runner only.
-for name,mem in (("APP","512m"),("DB","256m"),("STORAGE","512m"),("SCANNER","2g")):
+for name,mem in (("FRONTEND","512m"),("POSTGRES","256m"),("MINIO","512m"),("SCANNER","2g")):
     settings.update({name+"_CPUS":"1",name+"_MEMORY":mem})
 p.write_text("".join(k+"="+v+"\n" for k,v in settings.items()))
 PY

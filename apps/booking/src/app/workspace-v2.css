@@ -308,7 +308,7 @@
 [data-dashboard-product="booking"] .booking-rule-timeline :is(strong,span){min-width:0;overflow-wrap:break-word;word-break:normal;line-height:1.45}
 [data-dashboard-product="booking"] .booking-rule-sim-facts{gap:8px}
 [data-dashboard-product="booking"] .booking-rule-sim-facts>div{grid-template-columns:max-content minmax(0,1fr);gap:8px}
-[data-dashboard-product="booking"] .booking-rule-sim-facts dt{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:.8125rem}
+[data-dashboard-product="booking"] .booking-rule-sim-facts dt{white-space:normal;overflow-wrap:anywhere;word-break:normal;font-size:.8125rem}
 [data-dashboard-product="booking"] .booking-rule-sim-facts dd{overflow-wrap:break-word;word-break:normal}
 @media(max-width:700px){
  [data-dashboard-product="booking"] .booking-rule-fields{grid-template-columns:minmax(0,1fr)}
@@ -317,7 +317,6 @@
 }
 @container (max-width:260px){
  [data-dashboard-product="booking"] .booking-rule-sim-facts>div{grid-template-columns:minmax(0,1fr);gap:2px}
- [data-dashboard-product="booking"] .booking-rule-sim-facts dt{white-space:normal;overflow-wrap:anywhere}
  [data-dashboard-product="booking"] .booking-rule-sim-facts dd{text-align:left}
  [data-dashboard-product="booking"] .booking-rule-timeline li{grid-template-columns:minmax(0,1fr);gap:2px}
 }

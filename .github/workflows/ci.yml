@@ -215,6 +215,8 @@ jobs:
           PY
           cat > ci.compose.override.yml <<'YAML'
           services:
+            backend:
+              cpus: 2
             frontend:
               ports:
                 - '127.0.0.1:3000:3000'

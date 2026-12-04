@@ -275,10 +275,10 @@ for (const size of sizes) {
         .getByRole("dialog")
         .getByRole("button", { name: "Konfirmasi", exact: true })
         .click();
-      await expect(page.getByLabel("Slug portal")).toHaveAttribute(
-        "readonly",
-        "",
-      );
+      await page.getByRole("button", { name: "Edit identitas kas", exact: true }).click();
+      await expect(identityDialog.getByLabel("Slug portal")).toHaveAttribute("readonly", "");
+      await expect(identityDialog.getByLabel("Slug portal")).toHaveValue(slug);
+      await identityDialog.getByRole("button", { name: "Tutup" }).click();
       await expect(page.getByLabel("Alamat publik")).toHaveValue(
         process.env.APP_ORIGIN + "/member/" + slug,
       );

@@ -22,7 +22,7 @@ settings.update(MINIO_ROOT_USER="root-"+secrets.token_hex(8), STORAGE_ACCESS_KEY
                 STORAGE_BUCKET="cash-private", APP_PORT="3130",
                 APP_ORIGIN="https://cash.mumix.biz.id" if project == "cash" else "http://localhost:3130",
                 WHATSAPP_NUMBER="", BACKUP_MODE="local", BACKUP_LOCAL_DIR="", BACKUP_REMOTE="", BACKUP_RECIPIENT="", BACKUP_SSH_CONFIG="", STAGING_DIR="")
-for service in (("FRONTEND", "POSTGRES", "SCANNER", "MINIO") if project == "cash" else ("APP", "DB", "SCANNER", "STORAGE")):
+for service in ("FRONTEND", "POSTGRES", "SCANNER", "MINIO"):
     for measure in ("CPUS", "MEMORY"):
         settings[service+"_"+measure] = ""
 with path.open("x") as stream:
