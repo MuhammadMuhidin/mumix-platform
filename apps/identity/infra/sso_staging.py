@@ -17,6 +17,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import time
 from http.client import HTTPSConnection
 from urllib.parse import urlencode, urlsplit
 
@@ -230,7 +231,10 @@ def configure_clients(api, realm, clients, enabled):
     for product in CLIENTS:
         item = clients[product]
         cid, current = client_record(api, realm, product, item["id"])
-        api("/clients/" + cid, "PUT", {**current, "enabled": enabled, "secret": item["secret"]})
+        updated = {**current, "enabled": enabled}
+        if enabled:
+            updated["secret"] = item["secret"]
+        api("/clients/" + cid, "PUT", updated)
         require(api("/clients/" + cid).get("enabled") is enabled, "Status client tidak cocok: " + product)
         if enabled:
             require(api("/clients/" + cid + "/client-secret").get("value") == item["secret"],
@@ -248,13 +252,15 @@ def save(journal):
 
 
 def browser(args, script):
-    run(["node", "--test", script], cwd=IDENTITY / "portal", extra={
+    print("Menjalankan browser:", script, flush=True)
+    run(["node", "--test", script], cwd=IDENTITY / "portal", capture=True, extra={
         "IDENTITY_TEST_PRODUCT_FIXTURE": str(args.fixture),
         "IDENTITY_TEST_CHROMIUM": str(args.chromium),
         "IDENTITY_TEST_PROXY_PORT": str(args.proxy_port),
         "IDENTITY_TEST_CA": str(args.ca),
         "IDENTITY_STAGE_JOURNAL": str(STATE / "journal.json"),
     }, timeout=600)
+    print("LULUS browser:", script)
 
 
 def rollback_before_binding(api, realm, journal):
@@ -291,6 +297,9 @@ def main():
     revision = run(["git", "rev-parse", "HEAD"], capture=True)
     require(not run(["git", "status", "--porcelain"], capture=True), "Checkout harus bersih")
     require(not any(k.startswith("COMPOSE_") or k in KEYS for k in os.environ), "Hapus override Compose/SSO")
+    require(not any(k in os.environ for k in ("DOCKER_HOST","DOCKER_CONTEXT")), "Gunakan daemon Docker lokal tanpa override")
+    endpoint = run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], capture=True)
+    require(endpoint.startswith("unix://"), "Daemon staging harus lokal")
     preflight.local_checks()
     public_ingress(args.proxy_port, context)
     private_dns()
@@ -342,6 +351,7 @@ def main():
             portal_command("up", "-d", "--no-deps", "--no-build", "--pull", "never", "--wait", "portal")
             # Obtain a real signed OIDC token with MFA before the first irreversible binding.
             browser(args, "verify-staging-subject.mjs")
+            verified_step = int(time.time() // 30)
             for product in PRODUCTS:
                 product_op(product, "sso-check", data["localAdmins"][product], subject)
             for product in PRODUCTS:
@@ -356,6 +366,9 @@ def main():
             save(journal)
             for product in PRODUCTS:
                 product_op(product, "sso-bind", data["localAdmins"][product], subject)
+            # Keycloak rejects OTP reuse. Do not reuse the time step consumed by the subject proof.
+            if int(time.time() // 30) <= verified_step:
+                time.sleep(max(0, (verified_step + 1) * 30 - time.time() + 1))
             browser(args, "products.e2e.mjs")
             journal["phase"] = "complete"
             save(journal)

@@ -29,3 +29,7 @@ Suite `npm run test:products` memerlukan proxy TLS loopback lewat `IDENTITY_TEST
 **NO-GO produksi.** Gate [acceptance](acceptance.md) tetap berlaku. Image runtime/migrasi seluruh produk, scan image penuh, NPM dan batas ingress/ACL, uji outage serta revocation untuk role removal, disable, reset, dan rollback operasional belum memiliki bukti rilis lengkap. Verifikasi cutover yang durabel sebelum mengizinkan rollback produk. Jangan mengaktifkan kembali password admin lokal melalui rollback atau perubahan konfigurasi.
 
 Gunakan [runbook Identity](../README.md) untuk urutan operasi yang aman, backup, restore dan batas update/rollback.
+
+## Integrated staging runner
+
+`make sso-staging PRODUCT=identity` on a prepared disposable VM supersedes the manual client and binding operations for the four-product browser fixture. See [all-products-sso.md](all-products-sso.md). Its updated fixture additionally requires localAdmins, cashCustomer, orderOwner and weddingCustomer. The previous evidence above predates this runner and must not be interpreted as a successful run of the new code. Production remains NO-GO until the final revision passes the mandatory acceptance gates.

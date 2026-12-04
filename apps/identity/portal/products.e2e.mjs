@@ -112,24 +112,30 @@ test('central portal: four customer sessions coexist with admin SSO and global l
     }
     await assertCustomers();
 
-    await page.goto(booking + products[0].dashboard);
+    for (const [index, product] of products.entries()) {
+      const active=(await context.cookies(productOrigins[index])).find(c=>c.name===product.cookie);
+      assert(active && active.expires>Date.now()/1000+30, "Admin cookie expired before logout test: "+product.name);
+    }
+    await page.goto(booking + products[0].dashboard,{waitUntil:"domcontentloaded"});
     await page.locator('summary[aria-label="Buka menu akun"]').click();
     await page.getByRole('button', { name: 'Keluar', exact: true }).click();
     await page.waitForURL(url => url.hostname === identityHost
       || url.origin === booking && (url.pathname === '/login' || url.pathname === '/dashboard' && !url.search));
     if (new URL(page.url()).hostname === identityHost) {
       const confirm=page.locator('#kc-logout');
-      if(await confirm.isVisible())await confirm.click();
+      const visible=await confirm.waitFor({state:"visible",timeout:5000}).then(()=>true).catch(()=>false);
+      if(visible)await confirm.click();
+      else assert.notEqual(new URL(page.url()).hostname,identityHost,"Logout confirmation did not complete");
     }
     await page.waitForURL(url => url.origin === booking && url.pathname.startsWith('/login')
-      || url.origin === booking && url.pathname === '/dashboard' && !url.search);
+      || url.origin === booking && url.pathname === '/dashboard' && !url.search,{waitUntil:'domcontentloaded'});
 
     for (const [index, product] of products.entries()) {
       const probe = await context.newPage();
       const response = await probe.goto(productOrigins[index] + product.dashboard,{waitUntil:'domcontentloaded'});
       const destination = new URL(probe.url());
       const ownerWorkspace = product.name === 'booking' && destination.origin === booking
-        && destination.pathname === '/dashboard'
+        && destination.pathname === '/dashboard' && !destination.searchParams.has('area')
         && await probe.locator('[data-booking-panel="operasional"]').isVisible();
       const denied = response?.status() === 401 || response?.status() === 403;
       const loginRequired=destination.hostname===identityHost&&await probe.locator('#username').isVisible();

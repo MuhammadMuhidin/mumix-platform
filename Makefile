@@ -58,5 +58,5 @@ config status verify build deploy update resources restart rollback admin reset-
 
 # Explicit isolated-fixture parameters; production flags remain disabled by default.
 sso-staging:
-	@test "$(PRODUCT)" = identity || { echo 'Gunakan PRODUCT=identity'; exit 2; }
+	@test "$PRODUCT" = identity || { echo 'Gunakan PRODUCT=identity'; exit 2; }
 	@python3 apps/identity/infra/sso_staging.py --fixture "${IDENTITY_TEST_PRODUCT_FIXTURE}" --ca "${IDENTITY_TEST_CA}" --chromium "${IDENTITY_TEST_CHROMIUM}" --admin-port "${IDENTITY_TEST_PORT}" --proxy-port "${IDENTITY_TEST_PROXY_PORT}"
