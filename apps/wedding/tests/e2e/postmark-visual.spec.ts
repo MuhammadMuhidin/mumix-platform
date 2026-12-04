@@ -81,8 +81,21 @@ for (const width of [320, 390, 1280]) {
         const tape = getComputedStyle(el, '::before');
         const frame = img.getBoundingClientRect();
         const cardRect = el.getBoundingClientRect();
+        const tapeMatrix = new DOMMatrixReadOnly(tape.transform);
+        const tapeX = cardRect.left + el.clientLeft + parseFloat(tape.left);
+        const tapeY = cardRect.top + el.clientTop + parseFloat(tape.top);
+        const tapeWidth = parseFloat(tape.width);
+        const tapeHeight = parseFloat(tape.height);
+        const extentX = (Math.abs(tapeMatrix.a) * tapeWidth + Math.abs(tapeMatrix.c) * tapeHeight) / 2;
+        const extentY = (Math.abs(tapeMatrix.b) * tapeWidth + Math.abs(tapeMatrix.d) * tapeHeight) / 2;
         return {
           angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI,
+          tapeAngle: Math.atan2(tapeMatrix.b, tapeMatrix.a) * 180 / Math.PI,
+          tapeRelativeX: (tapeX - frame.left) / frame.width,
+          tapeNearTop: Math.abs(tapeY - frame.top) <= tapeHeight,
+          tapeFits: tapeX - extentX >= cardRect.left && tapeX + extentX <= cardRect.right &&
+            tapeY - extentY >= cardRect.top && tapeY + extentY <= cardRect.bottom,
+          pinContent: getComputedStyle(el, '::after').content,
           tapeContent: tape.content,
           tapePosition: tape.position,
           tapePointerEvents: tape.pointerEvents,
@@ -93,10 +106,19 @@ for (const width of [320, 390, 1280]) {
       expect(result.angle).toBeCloseTo(index === 0 ? -2 : 2, 1);
       expect(result.tapeContent).toBe('""');
       expect(result.tapePosition).toBe('absolute');
+      expect(result.tapeAngle).toBeCloseTo(index === 0 ? -22 : 22, 1);
+      expect(result.tapeRelativeX).toBeGreaterThan(index === 0 ? 0 : 0.75);
+      expect(result.tapeRelativeX).toBeLessThan(index === 0 ? 0.25 : 1);
+      expect(result.tapeNearTop).toBe(true);
+      expect(result.tapeFits).toBe(true);
+      expect(['none', 'normal']).toContain(result.pinContent);
       expect(result.tapePointerEvents).toBe('none');
       expect(result.fits).toBe(true);
       expect(result.nameTransform).toBe('none');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // An invitation without a portrait must not show a floating piece of tape.
+    await cards.first().locator('img').evaluate(el => el.remove());
+    await expect.poll(() => cards.first().evaluate(el => getComputedStyle(el, '::before').content)).toMatch(/^(none|normal)$/);
   });
 }
