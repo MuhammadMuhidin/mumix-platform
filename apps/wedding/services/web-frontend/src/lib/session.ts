@@ -7,6 +7,10 @@ import { BackendError, call } from './backend';
 import { sessionToken, user } from './contracts';
 
 const cookieName = 'wedding_session';
+const challengeCookie='wedding_totp_challenge';
+export async function readTotpChallenge(){return sessionToken.safeParse((await cookies()).get(challengeCookie)?.value).data??null;}
+export async function setTotpChallenge(token:string){const jar=await cookies();jar.delete(cookieName);jar.set(challengeCookie,token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge:300});}
+export async function clearTotpChallenge(){(await cookies()).delete(challengeCookie);}
 export type Role = z.infer<typeof user>['role'];
 
 export function resolveDestination(account: { role: Role; mustChangePassword: boolean }) {
@@ -47,6 +51,7 @@ export async function confirmSession(token: string, role: Role) {
 }
 
 export async function setSession(token: string, expiresIn: number) {
+  await clearTotpChallenge();
   (await cookies()).set(cookieName, token, {
     httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: expiresIn,
   });
@@ -58,4 +63,5 @@ export async function clearSession() {
   // Do not report a successful logout until the backend has revoked the token.
   if (token.success) await call('auth', '/auth/logout', z.null(), { token: token.data, method: 'POST' });
   jar.delete(cookieName);
+  jar.delete(challengeCookie);
 }

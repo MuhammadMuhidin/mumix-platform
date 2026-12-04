@@ -9,6 +9,8 @@ export interface FormState {
 }
 
 const messages: Record<string, string> = {
+  TOTP_INVALID:'Kode, kata sandi, atau sesi verifikasi tidak valid atau kedaluwarsa. Coba lagi atau masuk ulang.',
+  TOTP_UNAVAILABLE:'Verifikasi dua langkah belum siap. Hubungi operator.',
   INVALID_PASSWORD_CHANGE: 'Kata sandi saat ini salah atau kata sandi baru tidak valid.',
   INVALID_CREDENTIALS: 'Email atau kata sandi salah.',
   EMAIL_IN_USE: 'Email sudah terdaftar.',

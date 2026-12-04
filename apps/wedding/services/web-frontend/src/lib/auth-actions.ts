@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { call } from './backend';
 import { email, user } from './contracts';
 import { formError, type FormState } from './forms';
-import { clearSession, setSession, requireSession } from './session';
+import { clearSession, setSession, requireSession,readTotpChallenge,setTotpChallenge,clearTotpChallenge } from './session';
 
 const loginFields = z.strictObject({
   email, password: z.string().min(1).max(128), website: z.string().max(255),
@@ -20,8 +20,9 @@ export async function login(_state: FormState, data: FormData): Promise<FormStat
   if (!parsed.success) return { error: 'Masukkan email dan kata sandi yang valid.' };
 
   try {
-    const session = await call('auth', '/auth/login', loginResult, { method: 'POST', body: parsed.data, clientIp: await trustedClientIp() });
-    await setSession(session.sessionToken, session.expiresIn);
+    const session = await call('auth', '/auth/login', z.union([loginResult,z.strictObject({challengeToken:z.string().regex(/^[A-Za-z0-9_-]{43}$/),expiresIn:z.literal(300)})]), { method: 'POST', body: parsed.data, clientIp: await trustedClientIp() });
+    if('challengeToken' in session)await setTotpChallenge(session.challengeToken);
+    else await setSession(session.sessionToken, session.expiresIn);
   } catch (error) {
     return formError(error);
   }
@@ -62,3 +63,11 @@ export async function changeCustomerPassword(_state: FormState, data: FormData):
   } catch (error) { return formError(error); }
   redirect('/login');
 }
+
+export async function verifyTotp(_state:FormState,data:FormData):Promise<FormState>{
+ const challengeToken=await readTotpChallenge();const code=z.string().regex(/^(?:[0-9]{6}|[0-9a-fA-F]{32})$/).safeParse(data.get('code'));
+ if(!challengeToken||!code.success)return {error:'Masukkan kode autentikator atau kode pemulihan yang valid.'};
+ try{const result=await call('auth','/auth/totp',loginResult,{method:'POST',body:{challengeToken,code:code.data},clientIp:await trustedClientIp()});await setSession(result.sessionToken,result.expiresIn);}catch(error){return formError(error);}
+ redirect('/login');
+}
+export async function cancelTotp(){await clearTotpChallenge();redirect('/login');}

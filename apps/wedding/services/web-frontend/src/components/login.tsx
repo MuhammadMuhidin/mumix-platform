@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
-import { login } from '@/lib/auth-actions';
-import { readSession, resolveDestination } from '@/lib/session';
+import { login,verifyTotp,cancelTotp } from '@/lib/auth-actions';
+import { readSession, resolveDestination,readTotpChallenge } from '@/lib/session';
 import { ActionForm } from './action-form';
 import SecurePasswordField from './secure-password-field';
 import { Navigation } from './navigation';
@@ -13,7 +13,8 @@ export async function Login() {
   const session = await readSession();
   if (session) redirect(resolveDestination(session.user));
 
-  const form = (
+  const challenge=await readTotpChallenge();
+  const form = challenge ? <><ActionForm action={verifyTotp} label="Verifikasi"><label>Kode autentikator atau pemulihan<input name="code" autoComplete="one-time-code" required maxLength={32}/></label><p>Gunakan kode enam digit atau satu kode pemulihan.</p></ActionForm><form action={cancelTotp}><button type="submit">Kembali ke login</button></form></> : (
     <ActionForm action={login} label="Masuk">
       <label>Email<input type="email" name="email" required maxLength={254} autoComplete="username"
         placeholder="Masukkan email" /></label>
