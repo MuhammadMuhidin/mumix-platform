@@ -21,6 +21,18 @@ Prepare a protected operator through private administrative ingress, verify that
 
 After deployment, run the read-only local preflight and follow the [staging Booking pilot](docs/pilot-booking.md). It checks loopback port isolation, HTTPS discovery/JWKS and product egress when explicitly requested; it does not prove SSO acceptance.
 
+## Trusted proxy maintenance (protected ingress only)
+
+For existing Identity, do not hand-edit .env or use a generic Compose rollout. Close the Identity ingress, retain the NPM connection to identity_front, and complete the encrypted backup and restore drill below. Run from the repository root with the verified backup variables set:
+
+```sh
+IDENTITY_PROXY_APPROVAL=ingress-closed python3 apps/identity/infra/proxy_reconfigure.py
+```
+
+This operation detects the exact NPM IPv4 on identity_front, verifies the existing release and runtime configuration, updates only the trusted proxy field, recreates only the Keycloak server, and records the resulting release. It does not activate SSO or authorize production. The NPM IP must remain stable; review and rerun the procedure if it changes. An interrupted operation leaves a private pending marker: keep ingress closed, inspect the current and desired records, and recover using the original configuration and verified backup; never delete the marker just to bypass the guard. Prior image rollback history is cleared on success because its configuration differs.
+
+Before re-enabling protected ingress, verify active Nginx headers and TLS origin. Keep Cloudflare Access protecting all Identity paths during operator setup; public OIDC needs a separate reviewed allowlist and direct-origin blocking. Never rely on access control at Cloudflare if a direct origin route bypasses it.
+
 ## Maintenance and recovery
 
 Use `make images`, `make logs` and `make restart` with `PRODUCT=identity`. The reset commands require a short-lived token held by the protected operator and `IDENTITY_OPERATOR_ORIGIN` pointing to the private HTTPS admin ingress. Enter the token at the prompt. Capture it through the private operator workflow. Clear it when finished.

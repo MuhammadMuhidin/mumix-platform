@@ -196,6 +196,8 @@ def main(action):
     if action not in ACTIONS:
         fail("Operasi Identity tidak dikenal")
     with lock():
+        if action not in {"status", "logs", "images"} and ((STATE / "proxy-reconfigure-pending.json").exists() or (STATE / "proxy-reconfigure-pending.json").is_symlink()):
+            fail("Rekonfigurasi proxy terinterupsi; tutup ingress dan lakukan recovery terencana")
         values = config(create=action == "config")
         if action == "config":
             print("Konfigurasi lokal Identity tersedia.")

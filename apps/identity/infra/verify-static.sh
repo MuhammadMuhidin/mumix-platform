@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 -B infra/check-realm.py
-python3 -B -m unittest discover -s infra -p test_preflight.py
+python3 -B -m unittest discover -s infra -p 'test_*.py'
 python3 -m py_compile infra/ops.py infra/operator_account.py
 for script in infra/bootstrap.sh infra/backup.sh; do bash -n "$script"; done
 node --check portal/server.mjs
