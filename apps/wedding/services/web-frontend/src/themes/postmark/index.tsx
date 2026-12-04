@@ -12,6 +12,7 @@ import styles from './style.module.css';
 import './motion.css';
 import './ambient-scene.css';
 import './micro-interactions.css';
+import './vintage-ornaments.css';
 
 export function Postmark(props: InvitationProps) {
   const { content, guestName, labels, initiallyOpen, children } = props;
@@ -33,7 +34,7 @@ export function Postmark(props: InvitationProps) {
           <Cover content={content} guestName={guestName} labels={labels} />
         </>}>
         {intro && <section className="invitation-section experience-welcome" id="salam"><PostmarkAtmosphere chapter="salam" /><PostalArtwork chapter="salam" /><Welcome {...props} /><Prayer {...props} /></section>}
-        <section className="invitation-section experience-people" id="mempelai"><PostmarkAtmosphere chapter="mempelai" /><PostalArtwork chapter="mempelai" /><Couple {...props} /></section>
+        <section className="invitation-section experience-people" id="mempelai"><PostmarkAtmosphere chapter="mempelai" /><PostalArtwork chapter="mempelai" /><h2>{labels.navCouple}</h2><Couple {...props} /></section>
         <section className="invitation-section experience-ceremony" id="acara"><PostmarkAtmosphere chapter="acara" /><PostalArtwork chapter="acara" /><Events {...props} /></section>
         {story && <section className="invitation-section experience-tale" id="kisah"><PostmarkAtmosphere chapter="kisah" /><PostalArtwork chapter="kisah" /><Story {...props} /></section>}
         {gallery && <section className="invitation-section experience-memories" id="galeri"><PostmarkAtmosphere chapter="galeri" /><PostalArtwork chapter="galeri" /><Gallery {...props} /></section>}
