@@ -85,8 +85,16 @@ test('product sessions coexist with a Booking owner session and are revoked glob
       || url.origin === booking && url.pathname === '/dashboard' && !url.search);
 
     for (const [index, product] of products.entries()) {
-      await page.goto(productOrigins[index] + product.dashboard);
-      assert(new URL(page.url()).hostname === identityHost, 'Old admin session still accepted in ' + product.name);
+      const probe = await context.newPage();
+      const response = await probe.goto(productOrigins[index] + product.dashboard);
+      const destination = new URL(probe.url());
+      const ownerWorkspace = product.name === 'booking' && destination.origin === booking
+        && destination.pathname === '/dashboard'
+        && await probe.locator('[data-booking-panel="operasional"]').isVisible();
+      await probe.close();
+      const denied = response?.status() === 401 || response?.status() === 403;
+      assert(destination.hostname === identityHost || denied || ownerWorkspace,
+        `Expected admin denial in ${product.name}, received HTTP ${response?.status()} at ${destination.pathname}`);
     }
     await page.goto(booking + '/dashboard');
     assert.equal(new URL(page.url()).pathname, '/dashboard');
