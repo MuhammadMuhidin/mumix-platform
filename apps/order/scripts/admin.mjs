@@ -15,7 +15,7 @@ try{
   const c=await pool.connect();
   try{
    await c.query("BEGIN");
-   const result=await c.query("UPDATE accounts SET password_hash=$2,must_change_password=false WHERE username=$1 AND role='ADMIN' AND active RETURNING id",[username,hash]);
+   const result=await c.query("UPDATE accounts SET password_hash=$2,must_change_password=false WHERE username=$1 AND role='ADMIN' AND active AND NOT EXISTS(SELECT 1 FROM admin_sso_bindings b WHERE b.account_id=accounts.id) RETURNING id",[username,hash]);
    if(result.rowCount!==1)throw Error();
    const id=result.rows[0].id;
    await c.query("DELETE FROM sessions WHERE account_id=$1",[id]);

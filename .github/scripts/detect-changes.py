@@ -3,7 +3,7 @@ import os
 import re
 import subprocess
 
-GATES = frozenset({"landing", "wedding", "cash", "order", "booking", "operations"})
+GATES = frozenset({"landing", "wedding", "cash", "order", "booking", "identity", "operations"})
 MANUAL = {
     "all": GATES,
     "landing": {"landing"},
@@ -11,6 +11,7 @@ MANUAL = {
     "cash": {"cash"},
     "order": {"order"},
     "booking": {"booking"},
+    "identity": {"identity"},
     "operations": {"operations"},
 }
 WORKFLOWS = {
@@ -54,6 +55,9 @@ def classify(paths):
             continue
         elif path.startswith("infra/") and path.endswith(".md"):
             continue
+        elif path.startswith("apps/identity/"):
+            # Identity protocol/policy changes can affect every admin client.
+            selected.update({"identity", "wedding", "cash", "order", "booking", "operations"})
         elif path.startswith("apps/landing/"):
             selected.add("landing")
             if path in {"apps/landing/Dockerfile", "apps/landing/docker-compose.yml"}:

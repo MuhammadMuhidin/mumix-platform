@@ -14,6 +14,10 @@ MAIN = "refs/heads/main"
 
 
 class ClassifyTests(unittest.TestCase):
+    def test_identity_cross_product_contract(self):
+        self.assertEqual(ci.classify(["apps/identity/realm/mumix-admin-realm.json"]), {"identity", "wedding", "cash", "order", "booking", "operations"})
+        self.assertEqual(ci.select("workflow_dispatch", MAIN, "", "", "identity"), {"identity"})
+
     def test_order_operations_select_shared_gate(self):
         self.assertEqual(ci.classify(["apps/order/infra/ops.py"]), {"order", "operations"})
 

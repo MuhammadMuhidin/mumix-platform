@@ -45,7 +45,7 @@ export function AccountMenu({ email, area }: { email: string; area: 'admin' | 'c
         </div>
       </div>
       <div className="mumix-account-divider" />
-      <form action={logout}>
+      <form action={logout.bind(null, area === 'admin' ? 'ADMIN' : 'CUSTOMER')}>
         <button type="submit" className="mumix-account-logout">
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none"
             stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"

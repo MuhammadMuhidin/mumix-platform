@@ -1,0 +1,28 @@
+# Optional staging-only overlay. No public ingress is configured here.
+services:
+  portal:
+    container_name: identity-portal
+    build: ./portal
+    image: mumix-identity-portal:local
+    init: true
+    user: node
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 0.25
+    mem_limit: 128m
+    environment:
+      PORTAL_CLIENT_SECRET: ${PORTAL_CLIENT_SECRET:?}
+      PORTAL_STATE_KEY: ${PORTAL_STATE_KEY:?}
+    ports: ["127.0.0.1:3161:3000"]
+    networks: [front]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/portal/health').then(r=>{if(!r.ok)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}

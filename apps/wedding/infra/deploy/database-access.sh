@@ -126,6 +126,12 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE O
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO :"app_user";
 REVOKE ALL ON TABLE public._prisma_migrations FROM :"app_user";
 SQL
+  if [[ "$service" == auth ]]; then
+    owner_psql --single-transaction -f - <<'SQL'
+REVOKE INSERT, UPDATE, DELETE ON TABLE public."AdminSsoBinding" FROM :"app_user";
+GRANT SELECT ON TABLE public."AdminSsoBinding" TO :"app_user";
+SQL
+  fi
 else
   exit 2
 fi

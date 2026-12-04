@@ -1,17 +1,20 @@
 import { cookies } from "next/headers";
 import { redirect, forbidden } from "next/navigation";
-import { SESSION, tokenPattern } from "@/modules/auth/secrets";
+import { ADMIN_SESSION, SESSION, tokenPattern } from "@/modules/auth/secrets";
 import { passwordIdentity } from "@/modules/auth/guards";
 import { db } from "./db";
+import {ssoRequired} from "@/modules/auth/admin-sso.mjs";
 import { Fault } from "./errors";
 export async function protectedPage<T>(
   load: (token: string | undefined) => Promise<T>,
+  admin = false,
 ) {
-  const token = (await cookies()).get(SESSION)?.value;
+  const adminSso = admin && ssoRequired();
+  const token = (await cookies()).get(adminSso ? ADMIN_SESSION : SESSION)?.value;
   try {
     return await load(token);
   } catch (e) {
-    if (e instanceof Fault && e.status === 401) redirect("/login");
+    if (e instanceof Fault && e.status === 401) redirect(adminSso ? "/api/admin/sso/start" : "/login");
     if (e instanceof Fault && e.status === 403) forbidden();
     throw e;
   }

@@ -6,7 +6,7 @@ import {
   adminCustomers, adminMetrics, adminPlans, subscriptionChoices, adminHistory, adminAudit,
   accountFilters, subscriptionFilters, auditFilters,
 } from "@/modules/customer-admin/read-model";
-import { protectedPage } from "@/shared/page-auth";
+import { protectedPage as protectPage } from "@/shared/page-auth";
 import { config } from "@/shared/config";
 import { formatMoney } from "@/modules/finance/input";
 import { snapshotLabel } from "@/modules/report/labels";
@@ -72,6 +72,10 @@ function FilterBar({tab,query}:{tab:Tab;query:Query}){
     </>}
     <div className="actions"><button>Filter</button><Link className="button secondary" href={href(tab)}>Reset</Link></div>
   </form>
+}
+
+function protectedPage<T>(load: (token: string | undefined) => Promise<T>) {
+  return protectPage(load, true);
 }
 
 export default async function Admin({searchParams}:PageProps<"/admin">){

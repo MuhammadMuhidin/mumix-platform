@@ -15,7 +15,7 @@ RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=04
 
 FROM dependencies AS operator
 COPY prisma ./prisma
-COPY scripts/admin.mjs ./scripts/admin.mjs
+COPY scripts/admin.mjs scripts/bind-admin-sso.mjs ./scripts/
 USER node
 CMD ["node_modules/.bin/prisma","migrate","deploy"]
 

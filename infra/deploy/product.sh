@@ -8,9 +8,11 @@ case "$product" in
   cash) project=cash ;;
   order) project=order ;;
   booking) project=booking ;;
-  *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, PRODUCT=order, atau PRODUCT=booking.' >&2; exit 2 ;;
+  identity) project=identity ;;
+  *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, PRODUCT=order, PRODUCT=booking, atau PRODUCT=identity.' >&2; exit 2 ;;
 esac
-case "$action" in config|status|verify|build|deploy|update|resources|restart|rollback|admin|reset-password|logs|images) ;; *) exit 2 ;; esac
+case "$action" in config|status|verify|build|deploy|update|resources|restart|rollback|admin|reset-password|reset-mfa|logs|images) ;; *) exit 2 ;; esac
+if [[ $action == reset-mfa && $product != identity ]]; then exit 2; fi
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 
@@ -33,6 +35,9 @@ if [[ $action == update && -n ${DEPLOYED_REVISION:-} ]]; then
 fi
 
 cd "$root/apps/$product"
+if [[ $product == identity ]]; then
+  exec python3 infra/ops.py "$action"
+fi
 if [[ $product == order || $product == booking ]]; then exec python3 infra/ops.py "$action"; fi
 if [[ $product != cash ]]; then
   if [[ $action == resources ]]; then

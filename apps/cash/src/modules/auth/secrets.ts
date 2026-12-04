@@ -20,6 +20,7 @@ export async function passwordMatches(hash: string | null, password: string) {
   const target = hash ?? (await (dummy ??= hashPassword(opaque())));
   return (await argon2.verify(target, password)) && hash !== null;
 }
+export const ADMIN_SESSION = "__Host-mumix-cash-admin";
 export const SESSION = "__Host-cash-session";
 export const CSRF = "__Host-cash-csrf";
 export const cookieOptions = {

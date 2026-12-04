@@ -3,7 +3,8 @@ import {cookies} from "next/headers";
 import {redirect} from "next/navigation";
 import {login,logout,changePassword} from "@/modules/auth/service";
 import {cookieOptions,SESSION} from "@/modules/auth/secrets";
-import {sessionToken,destination,checkOrigin,requestIp} from "@/shared/page-auth";
+import {sessionToken,sessionCookie,destination,checkOrigin,requestIp} from "@/shared/page-auth";
+import {endSessionUrl,ssoRequired} from "@/modules/auth/admin-sso.mjs";
 function field(form:FormData,key:string){const value=form.get(key);return typeof value==="string"?value:"";}
 export async function loginAction(form:FormData){
  let next:string;
@@ -15,11 +16,11 @@ export async function loginAction(form:FormData){
  }catch{next="/login?error=1";}
  redirect(next);
 }
-export async function logoutAction(){
+export async function logoutAction(admin=false){
  await checkOrigin();
- await logout(await sessionToken());
- (await cookies()).set(SESSION,"",{...cookieOptions,maxAge:0});
- redirect("/login");
+ await logout(await sessionToken(admin===true));
+ (await cookies()).set(sessionCookie(admin===true),"",{...cookieOptions,maxAge:0});
+ redirect(admin===true&&ssoRequired()?endSessionUrl():"/login");
 }
 export async function passwordAction(form:FormData){
  let next="/dashboard";

@@ -1,13 +1,15 @@
 import {cookies,headers} from "next/headers";
 import {redirect} from "next/navigation";
-import {SESSION} from "@/modules/auth/secrets";
+import {ADMIN_SESSION,SESSION} from "@/modules/auth/secrets";
 import {identity,type Identity} from "@/modules/auth/guards";
 import {config} from "./config";
-export async function sessionToken(){return (await cookies()).get(SESSION)?.value;}
+import {ssoRequired} from "@/modules/auth/admin-sso.mjs";
+export function sessionCookie(admin=false){return admin&&ssoRequired()?ADMIN_SESSION:SESSION;}
+export async function sessionToken(admin=false){return (await cookies()).get(sessionCookie(admin))?.value;}
 export function destination(actor:Identity){return actor.must_change_password?"/change-password":actor.role==="ADMIN"?"/admin":"/dashboard";}
 export async function requirePage(role?:"ADMIN"|"OWNER"|"CASHIER"){
- const actor=await identity(await sessionToken());
- if(!actor)redirect("/login");
+ const actor=await identity(await sessionToken(role==="ADMIN"));
+ if(!actor)redirect(role==="ADMIN"&&ssoRequired()?"/api/admin/sso/start":"/login");
  if(actor.must_change_password)redirect("/change-password");
  if(role&&actor.role!==role)redirect(destination(actor));
  return actor;

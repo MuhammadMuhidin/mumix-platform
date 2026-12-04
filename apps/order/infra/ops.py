@@ -27,6 +27,7 @@ DEFAULTS = {"APP_ORIGIN": ORIGIN, "ORDER_PORT": "3140", "TRUST_PROXY_IP": "no",
             "WHATSAPP_NUMBER": "", "STORAGE_BUCKET": "order-menu",
             **dict.fromkeys(RESOURCE_KEYS, "")}
 KEYS = set(DEFAULTS) | set(SECRET_KEYS)
+SSO_KEYS = {'ADMIN_SSO_ENABLED','ADMIN_SSO_CLIENT_SECRET','ADMIN_SSO_STATE_KEY'}
 SHA = re.compile(r"[0-9a-f]{40}")
 os.chdir(ROOT)
 
@@ -65,7 +66,7 @@ def config(create=False):
         if not line or line.startswith("#"):
             continue
         key, sep, value = line.partition("=")
-        if not sep or key not in KEYS | set(RESOURCE_ALIASES) or key in values or not re.fullmatch(r"[a-zA-Z0-9:/._-]*", value):
+        if not sep or key not in KEYS | SSO_KEYS | set(RESOURCE_ALIASES) or key in values or not re.fullmatch(r"[a-zA-Z0-9:/._-]*", value):
             fail("Konfigurasi Order tidak valid/duplikat.")
         values[key] = value
     for canonical, legacy in RESOURCE_ALIASES.items():
@@ -73,8 +74,12 @@ def config(create=False):
             if legacy in values:
                 fail("Gunakan satu nama resource: " + canonical)
             values[legacy] = values.pop(canonical)
-    if set(values) != KEYS or any(not re.fullmatch(r"[a-f0-9]{64}", values[k]) for k in SECRET_KEYS) or len({values[k] for k in SECRET_KEYS}) != len(SECRET_KEYS):
+    if set(values)-SSO_KEYS != KEYS or any(not re.fullmatch(r"[a-f0-9]{64}", values[k]) for k in SECRET_KEYS) or len({values[k] for k in SECRET_KEYS}) != len(SECRET_KEYS):
         fail("Konfigurasi atau secret Order tidak lengkap.")
+    if values.get('ADMIN_SSO_ENABLED','0') not in ('0','1'):
+        fail('ADMIN_SSO_ENABLED harus 0 atau 1')
+    if values.get('ADMIN_SSO_ENABLED')=='1' and (not re.fullmatch(r'[A-Za-z0-9_-]{32,256}', values.get('ADMIN_SSO_CLIENT_SECRET','')) or not re.fullmatch(r'[a-f0-9]{64}', values.get('ADMIN_SSO_STATE_KEY','')) or values['ADMIN_SSO_STATE_KEY'] in {values[k] for k in SECRET_KEYS}):
+        fail('Konfigurasi SSO tidak valid')
     if values["APP_ORIGIN"] != ORIGIN or not values["ORDER_PORT"].isdigit() or not 1024 <= int(values["ORDER_PORT"]) <= 65535 or values["TRUST_PROXY_IP"] not in ("yes", "no") or values["STORAGE_BUCKET"] != "order-menu":
         fail("Origin, port atau pengaturan storage Order tidak valid.")
     missing = not re.fullmatch(r"[0-9]{8,15}", values["WHATSAPP_NUMBER"]) or any(not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", values[k]) or float(values[k]) <= 0 for k in RESOURCE_KEYS if k.endswith("CPUS")) or any(not re.fullmatch(r"[1-9][0-9]*[mg]", values[k]) for k in RESOURCE_KEYS if k.endswith("MEMORY"))
@@ -85,7 +90,7 @@ def config(create=False):
 def compose(revision, *args, capture=False, stdin=None):
     if not SHA.fullmatch(revision):
         fail("Revisi image tidak valid.")
-    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k != "ORDER_REVISION"}
+    env = {k: v for k, v in os.environ.items() if k not in KEYS | SSO_KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k != "ORDER_REVISION"}
     env["COMPOSE_PROJECT_NAME"] = "order"
     env["COMPOSE_REMOVE_ORPHANS"] = "false"
     env["ORDER_REVISION"] = revision
@@ -184,7 +189,7 @@ def validate_initial_resume(action, rev, active, pending):
 
 def main(action):
     global ENV
-    if any(k in os.environ for k in KEYS | set(RESOURCE_ALIASES) | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE"}):
+    if any(k in os.environ for k in KEYS | SSO_KEYS | set(RESOURCE_ALIASES) | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE"}):
         fail("Gunakan .env produk (atau stack.env lama), bukan override environment.")
     if os.environ.get("COMPOSE_PROJECT_NAME", "order") != "order":
         fail("Project harus order.")

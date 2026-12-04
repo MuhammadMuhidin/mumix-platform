@@ -43,6 +43,9 @@ model Account {
 
 model Session {
   token_hash String    @id
+  sso_sid String?
+  sso_issuer String?
+  sso_subject String?
   user_id    String    @db.Uuid
   account    Account   @relation(fields: [user_id], references: [id], onDelete: Restrict)
   last_seen  DateTime  @default(now()) @db.Timestamptz

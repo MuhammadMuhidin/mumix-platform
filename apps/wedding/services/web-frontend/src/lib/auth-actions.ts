@@ -32,8 +32,10 @@ export async function login(expectedRole: Role, _state: FormState, data: FormDat
   redirect(expectedRole === 'ADMIN' ? '/admin' : '/dashboard');
 }
 
-export async function logout() {
-  await clearSession();
+export async function logout(expectedRole: Role) {
+  const selectedRole = role.parse(expectedRole);
+  await clearSession(selectedRole);
+  if (selectedRole === 'ADMIN' && process.env.ADMIN_SSO_ENABLED === '1') redirect('https://auth.mumix.biz.id/realms/mumix-admin/protocol/openid-connect/logout?client_id=mumix-wedding&post_logout_redirect_uri=https%3A%2F%2Fwedding.mumix.biz.id%2Fadmin%2Flogin');
   redirect('/');
 }
 

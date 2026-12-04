@@ -22,6 +22,8 @@ def main():
     order = ROOT / "apps/order/Dockerfile"
     if single_pin(order, "bookworm-slim") != bookworm:
         raise SystemExit("Order must use the same Node base as Cash.")
+    if single_pin(ROOT / "apps/identity/portal/Dockerfile", "bookworm-slim") != bookworm:
+        raise SystemExit("Identity portal must use the same Node base as Cash.")
     wedding = ROOT / "apps/wedding"
     dockerfiles = sorted(wedding.glob("services/*/Dockerfile")) + [wedding / "infra/deploy/migrate.Dockerfile"]
     for path in dockerfiles:

@@ -62,6 +62,9 @@ services:
       scanner: { condition: service_started }
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
+      ADMIN_SSO_ENABLED: ${ADMIN_SSO_ENABLED:-0}
+      ADMIN_SSO_CLIENT_SECRET: ${ADMIN_SSO_CLIENT_SECRET:-}
+      ADMIN_SSO_STATE_KEY: ${ADMIN_SSO_STATE_KEY:-}
       CONTROL_DATABASE_URL: postgresql://cash_control:${CONTROL_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-cash}-postgres:5432/cash
       TENANT_DATABASE_URL: postgresql://cash_tenant:${TENANT_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-cash}-postgres:5432/cash
       PUBLIC_DATABASE_URL: postgresql://cash_public:${PUBLIC_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-cash}-postgres:5432/cash

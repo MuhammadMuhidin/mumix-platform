@@ -1,7 +1,9 @@
 import {createHash,randomBytes} from 'node:crypto';
 import argon2 from 'argon2';
 import {db,tx,tenantLock,HttpError,audit} from './db.mjs';
+import {ssoRequired} from './admin-sso.mjs';
 export const cookieName='mumix_booking_session';
+export const adminSessionCookie='__Host-mumix-booking-admin';
 export const digest=v=>createHash('sha256').update(v).digest('hex');
 export const token=()=>randomBytes(32).toString('base64url');
 export const hashPassword=v=>argon2.hash(v,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});
@@ -16,14 +18,15 @@ export async function login(username,password){
  const {rows}=await db().query('SELECT a.*,t.suspension FROM accounts a LEFT JOIN tenants t ON t.id=a.tenant_id WHERE username=$1',[username]);
  const a=rows[0];const hash=a?.password_hash??await hashPassword(token());
  const valid=await argon2.verify(hash,password);
- if(!valid||!a?.active||a.suspension==='blocked'||(a.must_change_password&&(!a.temporary_password_expires_at||new Date(a.temporary_password_expires_at)<=new Date())))throw new HttpError(401,'Nama pengguna atau kata sandi salah');
- const raw=token();return tx(async c=>{if(a.tenant_id){const t=await tenantLock(c,a.tenant_id);if(t.suspension==='blocked')throw new HttpError(401,'Nama pengguna atau kata sandi salah');}const latest=(await c.query('SELECT id,active,password_hash,must_change_password,temporary_password_expires_at FROM accounts WHERE id=$1 FOR UPDATE',[a.id])).rows[0];if(!latest?.active||latest.password_hash!==a.password_hash||(latest.must_change_password&&(!latest.temporary_password_expires_at||new Date(latest.temporary_password_expires_at)<=new Date())))throw new HttpError(401,'Nama pengguna atau kata sandi salah');await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(raw),a.id]);return {raw,role:a.role};});
+ if(!valid||!a?.active||(a.role==='admin'&&ssoRequired())||a.suspension==='blocked'||(a.must_change_password&&(!a.temporary_password_expires_at||new Date(a.temporary_password_expires_at)<=new Date())))throw new HttpError(401,'Nama pengguna atau kata sandi salah');
+ const raw=token();return tx(async c=>{if(a.tenant_id){const t=await tenantLock(c,a.tenant_id);if(t.suspension==='blocked')throw new HttpError(401,'Nama pengguna atau kata sandi salah');}const latest=(await c.query('SELECT id,active,password_hash,must_change_password,temporary_password_expires_at,role FROM accounts WHERE id=$1 FOR UPDATE',[a.id])).rows[0];if(!latest?.active||(latest.role==='admin'&&(ssoRequired()||(await c.query('SELECT 1 FROM admin_sso_bindings WHERE account_id=$1',[a.id])).rowCount))||latest.password_hash!==a.password_hash||(latest.must_change_password&&(!latest.temporary_password_expires_at||new Date(latest.temporary_password_expires_at)<=new Date())))throw new HttpError(401,'Nama pengguna atau kata sandi salah');await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(raw),a.id]);return {raw,role:a.role};});
 }
 export async function session(raw,roles,allowPasswordChange=false){
  if(typeof raw!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(raw))throw new HttpError(401,'Silakan masuk');
- const {rows}=await db().query(`SELECT a.id,a.role,a.tenant_id,a.must_change_password,a.temporary_password_expires_at,t.suspension,t.publication,t.expires_at
+ const {rows}=await db().query(`SELECT a.id,a.role,a.tenant_id,a.must_change_password,a.temporary_password_expires_at,t.suspension,t.publication,t.expires_at,s.sso_sid
  FROM sessions s JOIN accounts a ON a.id=s.account_id LEFT JOIN tenants t ON t.id=a.tenant_id
- WHERE s.token_hash=$1 AND s.expires_at>now() AND a.active AND (a.role='admin' OR t.suspension<>'blocked')`,[digest(raw)]);
+ WHERE s.token_hash=$1 AND s.expires_at>now() AND a.active AND (a.role='admin' OR t.suspension<>'blocked')
+ AND (a.role<>'admin' OR (s.sso_sid IS NOT NULL AND $2::boolean AND EXISTS(SELECT 1 FROM admin_sso_bindings b WHERE b.account_id=a.id AND b.issuer=s.sso_issuer AND b.subject=s.sso_subject)) OR (s.sso_sid IS NULL AND NOT $2::boolean AND NOT EXISTS(SELECT 1 FROM admin_sso_bindings b WHERE b.account_id=a.id)))`,[digest(raw),ssoRequired()]);
  const a=rows[0];if(!a)throw new HttpError(401,'Silakan masuk');
  if(a.must_change_password&&(!a.temporary_password_expires_at||new Date(a.temporary_password_expires_at)<=new Date()))throw new HttpError(401,'Kata sandi sementara kedaluwarsa');
  if(a.must_change_password&&!allowPasswordChange)throw new HttpError(403,'Ganti kata sandi terlebih dahulu');
@@ -32,6 +35,7 @@ export async function session(raw,roles,allowPasswordChange=false){
 export async function logout(raw){if(typeof raw==='string'&&raw.length===43)await db().query('DELETE FROM sessions WHERE token_hash=$1',[digest(raw)]);}
 
 export async function changePassword(raw,actor,current,password){
+ if(actor.role==='admin'&&(ssoRequired()||actor.sso_sid))throw new HttpError(403,'Kelola kata sandi di MUMIX Identity');
  const invalid=()=>new HttpError(400,'Kata sandi saat ini salah atau kata sandi baru tidak valid');
  if(typeof current!=='string'||current.length>256||typeof password!=='string'||password.length<15||password.length>128)throw invalid();
  const account=(await db().query("SELECT password_hash,must_change_password FROM accounts WHERE id=$1 AND active",[actor.id])).rows[0];

@@ -21,6 +21,9 @@ services:
     ports: ["127.0.0.1:${APP_PORT:?}:3000"]
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
+      ADMIN_SSO_ENABLED: ${ADMIN_SSO_ENABLED:-0}
+      ADMIN_SSO_CLIENT_SECRET: ${ADMIN_SSO_CLIENT_SECRET:-}
+      ADMIN_SSO_STATE_KEY: ${ADMIN_SSO_STATE_KEY:-}
       WHATSAPP_NUMBER: ${WHATSAPP_NUMBER:-}
       DATABASE_URL: postgresql://booking_runtime:${RUNTIME_PASSWORD:?}@booking-postgres:5432/${BOOKING_DB_NAME:?}
       BOOKING_TOKEN_SECRET: ${BOOKING_TOKEN_SECRET:?}

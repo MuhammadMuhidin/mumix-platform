@@ -7,7 +7,7 @@ on:
         type: choice
         required: true
         default: all
-        options: [all, landing, wedding, cash, order, booking, operations]
+        options: [all, landing, wedding, cash, order, booking, identity, operations]
 permissions:
   contents: read
 jobs:

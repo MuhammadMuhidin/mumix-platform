@@ -1,0 +1,21 @@
+{
+  "name": "mumix-admin-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test.mjs",
+    "test:integration": "node --test keycloak.integration.mjs",
+    "test:products": "node --test products.e2e.mjs"
+  },
+  "dependencies": {
+    "openid-client": "6.9.0"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}
