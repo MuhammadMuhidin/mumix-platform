@@ -8,6 +8,7 @@ for script in infra/bootstrap.sh infra/backup.sh; do bash -n "$script"; done
 node --check portal/server.mjs
 node --check portal/keycloak.integration.mjs
 node --check portal/products.e2e.mjs
+node --check portal/verify-staging-subject.mjs
 node --test portal/test.mjs
 # Render the staging Compose contract without actual credentials or Docker mutations.
 tmp=$(mktemp)
