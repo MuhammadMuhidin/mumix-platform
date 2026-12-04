@@ -1,9 +1,8 @@
 # MUMIX brand system
 Canonical header stylesheet: brand.css. Run python3 design-system/sync-brand.py after changes; --check detects drift. Copies are committed to keep each product's Docker context independent. Logo is 40px, radius 12px; height 60/72px minimum on mobile/desktop; accent is local to header. Existing navigation, account controls, access policies and guest screen flows remain product-specific. Wedding invitation renderers are untouched. No cross-product runtime dependency. Verify widths 320/390/1440px, keyboard focus, print and reduced motion before production.
 
-
 ### Product storefront navigation and accent
-Cash, Order and Booking use the same synced `store-nav.jsx`: Beranda, Paket, Masuk (Dashboard for a validated session), with Wedding's icon paths and floating mobile dock (44rem breakpoint). Keep navigation only here; package cards retain their purchase action. The canonical brand CSS defines Cash blue (#245BC2), Order emerald (#14654C), Booking purple (#7856B8); Wedding retains its existing rose identity (#9A536C). Do not use brand accents in place of semantic error/success colors. Run `python3 design-system/sync-brand.py --check` to detect drift.
+Cash, Order and Booking use the same synced `store-nav.jsx`: Beranda, Paket, Masuk (Dashboard for a validated session), with Wedding's icon paths and floating mobile dock (44rem breakpoint). Keep navigation only here; package cards retain their purchase action. The canonical brand CSS defines Cash blue (#245BC2), Order emerald (#14654C), Booking purple (#7856B8); Wedding retains its existing rose identity (#9A536C). Do not use brand accents in place of semantic error/success colors.
 
 ### Subscription cards
 `subscription-card.jsx` and `subscription.css` are canonical presentation for Cash, Order and Booking. Sync and check using the same sync-brand.py command. Cards use a single column up to 760px, a rectangular 11px-radius CTA, product accent and a keyboard-accessible feature dialog. Product pages own amounts, discounts, plan eligibility, details and WhatsApp URLs; missing contact renders an explicitly disabled action, never a guessed number. Verify 320/390/760/1440px, keyboard and long descriptions.
@@ -14,7 +13,7 @@ Canonical dashboard-shell.jsx and dashboard.css synchronize the desktop top hori
 The ecosystem landing uses the same canonical header and mobile dock, with the neutral MUMIX platform mark and Beranda / Produk / Tentang links instead of product-specific package and account actions. No platform login is introduced.
 
 ### Skeleton loading
-Canonical `page-skeleton.jsx` and `skeleton.css` are synced to Cash, Order and Booking. Each page segment has a route loading boundary; choose the variant matching its content. Client-fetched views reuse the same placeholder only while waiting for initial data. Skeletons contain no private data or interactive controls, respect reduced motion and never add artificial loading delays. Run `python3 design-system/sync-brand.py --check`.
+Canonical `page-skeleton.jsx` and `skeleton.css` are synced to Cash, Order and Booking. Each page segment has a route loading boundary; choose the variant matching its content. Client-fetched views reuse the same placeholder only while waiting for initial data. Skeletons contain no private data or interactive controls, respect reduced motion and never add artificial loading delays.
 
 ### Onboarding pelanggan
 Canonical `onboarding.jsx` and `onboarding.css` are synchronized to Cash, Order and Booking. Onboarding is computed from authenticated tenant data, shown only to active customers/owners and automatically hidden when all required steps are complete. Optional steps do not gate progress or any existing business action. No checklist persistence, shared tenant database or new runtime dependency.
