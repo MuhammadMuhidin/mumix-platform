@@ -59,3 +59,44 @@ for (const viewport of [{ width: 980, height: 1600 }, { width: 1280, height: 800
     await expect(page.locator('.invitation-hero-demo-photo')).toHaveCSS('object-position', '50% 32%');
   });
 }
+
+for (const width of [320, 390, 1280]) {
+  test('Postmark taped couple portraits at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/demo/postmark');
+    test.skip(!(await page.locator('.invitation.postmark').count()), 'Postmark must be enabled in the E2E environment');
+    await page.getByRole('button', { name: 'Buka Undangan' }).click();
+    const cards = page.locator('.invitation.postmark #mempelai .experience-couple article');
+    await expect(cards).toHaveCount(2);
+    for (const index of [0, 1]) {
+      const card = cards.nth(index);
+      const photo = card.locator(':scope > img');
+      await photo.scrollIntoViewIfNeeded();
+      await expect(photo).toBeVisible();
+      await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+      const result = await card.evaluate(el => {
+        const img = el.querySelector('img')!;
+        const matrix = new DOMMatrixReadOnly(getComputedStyle(img).transform);
+        const tape = getComputedStyle(el, '::before');
+        const frame = img.getBoundingClientRect();
+        const cardRect = el.getBoundingClientRect();
+        return {
+          angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI,
+          tapeContent: tape.content,
+          tapePosition: tape.position,
+          tapePointerEvents: tape.pointerEvents,
+          fits: frame.left >= cardRect.left - 1 && frame.right <= cardRect.right + 1,
+          nameTransform: getComputedStyle(el.querySelector('h3')!).transform,
+        };
+      });
+      expect(result.angle).toBeCloseTo(index === 0 ? -2 : 2, 1);
+      expect(result.tapeContent).toBe('""');
+      expect(result.tapePosition).toBe('absolute');
+      expect(result.tapePointerEvents).toBe('none');
+      expect(result.fits).toBe(true);
+      expect(result.nameTransform).toBe('none');
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  });
+}
