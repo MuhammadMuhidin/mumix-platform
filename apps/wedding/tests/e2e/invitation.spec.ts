@@ -6,15 +6,7 @@ async function login(page: Page, destination: string, email: string, password: s
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Kata sandi', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${destination}/?import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
-
-async function login(page: Page, destination: string, email: string, password: string) {
-  await page.goto('/login');
-  await page.getByLabel('Email', { exact: true }).fill(email);
-  await page.getByLabel('Kata sandi', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
-  await expect(page).toHaveURL());
+  await expect(page).toHaveURL(new RegExp(`${destination}/?$`));
 }
 
 test('checkout WhatsApp uses only active themes from the browser cart', async ({ page }) => {
