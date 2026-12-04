@@ -57,6 +57,9 @@ config status verify build deploy update resources restart rollback admin reset-
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
 
 # Explicit isolated-fixture parameters; production flags remain disabled by default.
+export IDENTITY_TEST_ONLY IDENTITY_TEST_PRODUCT_FIXTURE IDENTITY_TEST_CA IDENTITY_TEST_CHROMIUM IDENTITY_TEST_PORT IDENTITY_TEST_PROXY_PORT
 sso-staging:
-	@test "$PRODUCT" = identity || { echo 'Gunakan PRODUCT=identity'; exit 2; }
-	@python3 apps/identity/infra/sso_staging.py --fixture "${IDENTITY_TEST_PRODUCT_FIXTURE}" --ca "${IDENTITY_TEST_CA}" --chromium "${IDENTITY_TEST_CHROMIUM}" --admin-port "${IDENTITY_TEST_PORT}" --proxy-port "${IDENTITY_TEST_PROXY_PORT}"
+	@test "$${PRODUCT:-}" = identity || { echo 'Gunakan PRODUCT=identity' >&2; exit 2; }
+	@test "$${IDENTITY_TEST_ONLY:-}" = disposable || { echo 'Hanya untuk staging disposable, bukan VPS produksi.' >&2; exit 2; }
+	@for key in IDENTITY_TEST_PRODUCT_FIXTURE IDENTITY_TEST_CA IDENTITY_TEST_CHROMIUM IDENTITY_TEST_PORT IDENTITY_TEST_PROXY_PORT; do test -n "$$(printenv "$$key")" || { echo "Fixture staging belum lengkap: $$key" >&2; exit 2; }; done
+	@python3 apps/identity/infra/sso_staging.py --fixture "$${IDENTITY_TEST_PRODUCT_FIXTURE}" --ca "$${IDENTITY_TEST_CA}" --chromium "$${IDENTITY_TEST_CHROMIUM}" --admin-port "$${IDENTITY_TEST_PORT}" --proxy-port "$${IDENTITY_TEST_PROXY_PORT}"

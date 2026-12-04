@@ -45,6 +45,25 @@ class MakeContract(unittest.TestCase):
         return subprocess.run(['make', '--no-print-directory', *args], cwd=self.root,
                               env=self.env | env, text=True, capture_output=True, timeout=15)
 
+    def test_sso_staging_dispatch(self):
+        fixture = self.root / 'apps/identity/infra/sso_staging.py'
+        fixture.parent.mkdir(parents=True)
+        fixture.write_text('import json,sys\nprint(json.dumps(sys.argv[1:]))\n')
+        self.assertIn('Gunakan PRODUCT=identity', self.make('sso-staging', 'PRODUCT=cash').stderr)
+        self.assertIn('Hanya untuk staging disposable', self.make('sso-staging', 'PRODUCT=identity').stderr)
+        missing = self.make('sso-staging', 'PRODUCT=identity', IDENTITY_TEST_ONLY='disposable')
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn('Fixture staging belum lengkap', missing.stderr)
+        result = self.make('sso-staging', 'PRODUCT=identity', IDENTITY_TEST_ONLY='disposable',
+                           IDENTITY_TEST_PRODUCT_FIXTURE='/tmp/fixture space.json',
+                           IDENTITY_TEST_CA='/tmp/ca.pem', IDENTITY_TEST_CHROMIUM='/usr/bin/chromium',
+                           IDENTITY_TEST_PORT='8443', IDENTITY_TEST_PROXY_PORT='9443')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        import json
+        self.assertEqual(json.loads(result.stdout), ['--fixture', '/tmp/fixture space.json',
+                         '--ca', '/tmp/ca.pem', '--chromium', '/usr/bin/chromium',
+                         '--admin-port', '8443', '--proxy-port', '9443'])
+
     def test_all_45_dispatch_paths(self):
         for product in PRODUCTS:
             for action in ACTIONS:
