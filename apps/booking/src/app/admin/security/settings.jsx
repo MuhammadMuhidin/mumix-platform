@@ -1,6 +1,7 @@
 'use client';
 import {useRef,useState} from 'react';
 import SecurePasswordField from '../../components/secure-password-field';
+import QR from '../../components/qr';
 export default function TotpSettings({enabled}){
  const submitting=useRef(false),[pending,setPending]=useState(null),[codes,setCodes]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function submit(e){
@@ -19,7 +20,7 @@ export default function TotpSettings({enabled}){
   {codes?<><p role="status">Verifikasi dua langkah aktif. Simpan kode pemulihan berikut di tempat aman. Kode hanya ditampilkan sekali.</p><div style={{display:'grid',gap:'.5rem',overflowWrap:'anywhere'}}>{codes.map(code=><code key={code}>{code}</code>)}</div><button type="button" onClick={()=>location.replace("/login")}>Kembali ke login</button></>:<>
    <p>Status: <strong>{enabled?'Aktif':'Nonaktif'}</strong></p>
    <p>{enabled?'Konfirmasi kata sandi dan kode untuk menonaktifkan.':'Gunakan aplikasi autentikator untuk melindungi akun admin.'}</p>
-   {pending&&<div><p>Tambahkan akun TOTP pada aplikasi autentikator menggunakan kunci ini. Berlaku 5 menit.</p><code style={{overflowWrap:'anywhere'}}>{pending.secret}</code><p><a href={pending.uri}>Buka di aplikasi autentikator</a></p></div>}
+   {pending&&<div><p>Pindai QR menggunakan aplikasi autentikator, atau masukkan kunci manual. Berlaku 5 menit.</p><QR value={pending.uri} label="QR aktivasi autentikator"/><code style={{overflowWrap:'anywhere'}}>{pending.secret}</code><p><a href={pending.uri}>Buka di aplikasi autentikator</a></p></div>}
    <form method="post" action="/api/admin/totp" key={pending?'confirm':'start'} onSubmit={submit} aria-busy={busy}>
     <SecurePasswordField label="Kata sandi saat ini" name="password" autoComplete="current-password" maxLength={256}/>
     {(enabled||pending)&&<label>{enabled?'Kode autentikator atau pemulihan':'Kode autentikator'}<input name="code" autoComplete="one-time-code" inputMode={enabled?'text':'numeric'} pattern={enabled?'([0-9]{6}|[0-9a-fA-F]{32})':'[0-9]{6}'} maxLength={enabled?32:6} required/></label>}

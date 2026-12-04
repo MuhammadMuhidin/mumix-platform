@@ -55,3 +55,8 @@ export function recoveryDigest(code,master,product,accountId){
 export function enrollmentUri(secret,issuer,username){
  return 'otpauth://totp/'+encodeURIComponent(issuer+':'+username)+'?'+new URLSearchParams({secret:encodeBase32(secret),issuer,algorithm:'SHA1',digits:'6',period:'30'});
 }
+
+// Version 5-L QR capacity is 106 bytes; use a short stable account identifier and standard defaults.
+export function compactEnrollmentUri(secret,issuer,accountId){
+ return 'otpauth://totp/'+encodeURIComponent(issuer)+':'+encodeURIComponent(accountId.slice(0,8))+'?secret='+encodeBase32(secret)+'&issuer='+encodeURIComponent(issuer);
+}

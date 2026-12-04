@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {codeAt,matchingCounter,encodeBase32,newSecret,sealSecret,openSecret,newRecoveryCodes,recoveryDigest,enrollmentUri} from '../src/server/totp-crypto.mjs';
+import {codeAt,matchingCounter,encodeBase32,newSecret,sealSecret,openSecret,newRecoveryCodes,recoveryDigest,enrollmentUri,compactEnrollmentUri} from '../src/server/totp-crypto.mjs';
+import {qrMatrix} from '../src/domain/qr.mjs';
 const secret=Buffer.from('12345678901234567890');
 const master='test-only-'+ 'a'.repeat(64);
 test('RFC 6238 SHA1 vectors truncated to six digits',()=>{
@@ -38,4 +39,12 @@ test('random enrollment and recovery codes',()=>{
  assert.equal(digest,recoveryDigest(codes[0].toUpperCase(),master,'booking','a'));
  assert.equal(recoveryDigest('123456',master,'booking','a'),null);
  assert.match(enrollmentUri(secret,'Mumix Booking','admin@example.invalid'),/^otpauth:\/\/totp\//);
+});
+
+test('compact enrollment URI fits the local QR generator and preserves the factor',()=>{
+ const uri=compactEnrollmentUri(secret,'Mumix Booking','aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+ const parsed=new URL(uri);
+ assert.equal(parsed.searchParams.get('secret'),encodeBase32(secret));
+ assert.equal(parsed.searchParams.get('issuer'),'Mumix Booking');
+ assert.equal(qrMatrix(uri).length,37);
 });

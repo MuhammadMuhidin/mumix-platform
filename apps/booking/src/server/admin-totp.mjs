@@ -1,7 +1,7 @@
 import argon2 from 'argon2';
 import {createHash,randomBytes} from 'node:crypto';
 import {db,tx,HttpError,audit} from './db.mjs';
-import {newSecret,sealSecret,openSecret,matchingCounter,newRecoveryCodes,recoveryDigest,enrollmentUri,encodeBase32} from './totp-crypto.mjs';
+import {newSecret,sealSecret,openSecret,matchingCounter,newRecoveryCodes,recoveryDigest,compactEnrollmentUri,encodeBase32} from './totp-crypto.mjs';
 const product='booking',issuer='Mumix Booking';
 const master=()=>process.env.BOOKING_TOKEN_SECRET;
 const digest=value=>createHash('sha256').update(value).digest('hex');
@@ -82,7 +82,7 @@ export async function configureTotp(actor,password,action,code,enrollmentId){
    await c.query(`INSERT INTO admin_totp(account_id,pending_secret,pending_expires_at,pending_session_hash,pending_id_hash)
     VALUES($1,$2,clock_timestamp()+interval '5 minutes',$3,$4)
     ON CONFLICT(account_id) DO UPDATE SET pending_secret=excluded.pending_secret,pending_expires_at=excluded.pending_expires_at,pending_session_hash=excluded.pending_session_hash,pending_id_hash=excluded.pending_id_hash`,[actor.id,sealed,actor.sessionHash,digest(enrollment)]);
-   return {enabled:false,enrollmentId:enrollment,secret:encodeBase32(secret),uri:enrollmentUri(secret,issuer,account.username)};
+   return {enabled:false,enrollmentId:enrollment,secret:encodeBase32(secret),uri:compactEnrollmentUri(secret,issuer,account.id)};
   }
   let recoveryCodes;
   if(action==='enable'){
