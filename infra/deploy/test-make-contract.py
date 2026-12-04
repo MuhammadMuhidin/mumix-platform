@@ -74,7 +74,7 @@ class MakeContract(unittest.TestCase):
     def test_help_describes_all_operator_targets(self):
         result = self.make('help')
         self.assertEqual(result.returncode, 0, result.stderr)
-        for target in ('help', *ACTIONS, 'admin', 'reset-password', 'logs', 'images'):
+        for target in ('help', *ACTIONS, 'admin', 'reset-password', 'reset-totp', 'logs', 'images'):
             self.assertRegex(result.stdout, rf'(?m)^  {target}\s+\S')
         for option in ('VERIFY_PUBLIC=1', 'ROLLBACK_IMAGE=', 'ROLLBACK_REVISION=', 'CASH_BUILD=0'):
             self.assertIn(option, result.stdout)
@@ -111,6 +111,17 @@ class MakeContract(unittest.TestCase):
                 script = 'wedding.sh' if product == 'wedding' else 'ops.py'
                 self.assertTrue(result.stdout.strip().endswith(f'|{script}|reset-password'))
         result = self.make('reset-password', 'PRODUCT=landing')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('tidak memiliki akun admin', result.stderr)
+
+    def test_reset_totp_dispatch(self):
+        for product in ('wedding', 'cash', 'order', 'booking'):
+            with self.subTest(product=product):
+                result = self.make('reset-totp', f'PRODUCT={product}')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                script = 'wedding.sh' if product == 'wedding' else 'ops.py'
+                self.assertTrue(result.stdout.strip().endswith(f'|{script}|reset-totp'))
+        result = self.make('reset-totp', 'PRODUCT=landing')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('tidak memiliki akun admin', result.stderr)
 
