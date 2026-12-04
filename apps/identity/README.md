@@ -23,11 +23,13 @@ After deployment, run the read-only local preflight and follow the [staging Book
 
 ## Trusted proxy maintenance (protected ingress only)
 
-For existing Identity, do not hand-edit .env or use a generic Compose rollout. Close the Identity ingress, retain the NPM connection to identity_front, and complete the encrypted backup and restore drill below. Run from the repository root with the verified backup variables set:
+For the narrow trusted-proxy repair only, close Identity ingress (disable the Identity Proxy Host in NPM; leave other products alone) and retain NPM's identity_front connection. From the repository root, run:
 
 ```sh
-IDENTITY_PROXY_APPROVAL=ingress-closed python3 apps/identity/infra/proxy_reconfigure.py
+IDENTITY_PROXY_APPROVAL=ingress-closed make update PRODUCT=identity
 ```
+
+The operator asks for confirmation and a backup passphrase, encrypts the database and .env with GPG AES256, decrypts and restores the database into a temporary networkless PostgreSQL container, checks realm/account data, and removes the temporary container. No GPG key generation, manual exports, or manual restore command is needed for this narrow maintenance operation. Backup files are private under .state/maintenance-backups; keep the passphrase and an off-host copy. This SQL restore check does not replace the full Keycloak login/MFA restore drill required for production or general image updates.
 
 This operation detects the exact NPM IPv4 on identity_front, verifies the existing release and runtime configuration, updates only the trusted proxy field, recreates only the Keycloak server, and records the resulting release. It does not activate SSO or authorize production. The NPM IP must remain stable; review and rerun the procedure if it changes. An interrupted operation leaves a private pending marker: keep ingress closed, inspect the current and desired records, and recover using the original configuration and verified backup; never delete the marker just to bypass the guard. Prior image rollback history is cleared on success because its configuration differs.
 

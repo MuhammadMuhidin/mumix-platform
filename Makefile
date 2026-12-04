@@ -48,7 +48,8 @@ help:
 		'  - Rollback Cash: rilis sehat sebelumnya di apps/cash/.state/cash.' \
 		'  - CASH_BUILD=0: gunakan image Cash yang sudah tersedia dan diverifikasi.' \
 		'  - Landing tidak memiliki admin atau database.' \
-		'  - Identity: staging terisolasi; update dan rollback memerlukan backup terverifikasi.' \
+		'  - Identity: staging terisolasi; update dan rollback image memerlukan backup terverifikasi.' \
+		'  - Identity: tutup ingress; IDENTITY_PROXY_APPROVAL=ingress-closed make update PRODUCT=identity memperbaiki trusted proxy dengan backup otomatis.' \
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
 config status verify build deploy update resources restart rollback admin reset-password reset-mfa logs images:

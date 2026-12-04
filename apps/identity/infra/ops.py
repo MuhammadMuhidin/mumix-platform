@@ -195,6 +195,10 @@ def verify(wait=0):
 def main(action):
     if action not in ACTIONS:
         fail("Operasi Identity tidak dikenal")
+    if action == "update" and os.environ.get("IDENTITY_PROXY_APPROVAL") == "ingress-closed":
+        from proxy_reconfigure import main as reconfigure
+        reconfigure(automatic_backup=True)
+        return
     with lock():
         if action not in {"status", "logs", "images"} and ((STATE / "proxy-reconfigure-pending.json").exists() or (STATE / "proxy-reconfigure-pending.json").is_symlink()):
             fail("Rekonfigurasi proxy terinterupsi; tutup ingress dan lakukan recovery terencana")
@@ -235,6 +239,28 @@ def main(action):
         elif action in {"status","verify"}:
             if action == "verify":
                 verify()
+                from preflight import local_checks
+                local_checks()
+                from proxy_reconfigure import runtime_proxy, source_ip
+                if runtime_proxy() != values["IDENTITY_PROXY_TRUSTED_ADDRESSES"]:
+                    fail("Trusted proxy container berbeda dari .env")
+                try:
+                    npm = source_ip()
+                except SystemExit:
+                    if os.environ.get("VERIFY_PUBLIC") == "1":
+                        fail("NPM belum terhubung ke identity_front")
+                    print("SSO belum siap: NPM belum terhubung ke identity_front.")
+                else:
+                    if npm != runtime_proxy():
+                        fail("Trusted proxy belum sesuai. Tutup ingress lalu gunakan IDENTITY_PROXY_APPROVAL=ingress-closed make update PRODUCT=identity")
+                    print("OK trusted proxy NPM")
+                if os.environ.get("VERIFY_PUBLIC") == "1":
+                    from preflight import tls_checks, CheckError
+                    try:
+                        tls_checks()
+                    except (CheckError, OSError, ValueError) as exc:
+                        fail("Verifikasi HTTPS belum lulus: " + str(exc))
+                print("Verifikasi infrastruktur saja; MFA dan SSO belum dinyatakan lulus.")
             compose("ps")
         elif action == "logs":
             compose("logs","--tail","100")

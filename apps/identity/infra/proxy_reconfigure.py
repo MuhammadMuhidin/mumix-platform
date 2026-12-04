@@ -72,7 +72,7 @@ def runtime_proxy():
     return rows[0]
 
 
-def main():
+def main(automatic_backup=False):
     if os.environ.get("IDENTITY_PROXY_APPROVAL") != "ingress-closed":
         ops.fail("Tutup ingress Identity; persetujuan IDENTITY_PROXY_APPROVAL=ingress-closed diperlukan")
     with ops.lock():
@@ -99,13 +99,17 @@ def main():
         if old == new:
             print("Trusted proxy sudah sesuai")
             return
-        ops.verified_backup()
         data = ops.ENV.read_text()
         updated = replace_env(data, old, new)
         desired = ops.release_config(candidate_values(values, new))
         print("Trusted proxy:", old, "->", new)
         if input("Ketik UBAH PROXY untuk konfirmasi: ") != "UBAH PROXY":
             ops.fail("Konfirmasi tidak cocok")
+        if automatic_backup:
+            from maintenance_backup import create
+            create(values)
+        else:
+            ops.verified_backup()
         # Store only IPs and release digests; original .env remains private.
         atomic_write(pending, json.dumps({"old": old, "new": new, "current": current, "desired": desired}))
         rollout = ("up", "-d", "--no-deps", "--force-recreate", "--pull", "never",
