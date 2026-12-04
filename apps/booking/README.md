@@ -1,19 +1,70 @@
 # MUMIX Booking
-Sistem reservasi jasa dan fasilitas. [Kontrak](docs/business-process.md) · [Arsitektur](docs/architecture.md) · [Keamanan dan gap](docs/security.md).
 
-Implementasi: platform admin, tenant, paket, langganan, katalog, sesi, jadwal, resource, reservasi publik/manual, bukti pembayaran privat, refund, reschedule, check-in, PDF/XLSX dan laporan. Fitur berada dalam baseline yang belum tervalidasi produksi. Node 24 dan PostgreSQL terpisah; MinIO privat dan ClamAV wajib untuk media. Konfigurasi lanjutan masih menggunakan editor JSON.
-```sh
-npm ci
-npm run db:migrate
-npm test
-npm run lint
-npm run build
-```
-DATABASE_URL runtime, MIGRATION_DATABASE_URL migrator, APP_ORIGIN origin tepat, BOOKING_TOKEN_SECRET unik dan stabil, S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY/S3_SECRET_KEY, CLAMAV_HOST diperlukan. Bootstrap admin lewat stdin privat dengan npm run admin -- username. Pengujian integrasi dan E2E hanya pada database/stack disposable; jangan gunakan produksi. Belum ada hasil Node 24, PostgreSQL, Docker, scanner atau browser aktual.
+SaaS reservasi jasa/fasilitas: satu tenant, cabang, slug dan langganan; `booking.mumix.biz.id/<slug>`. Modular monolith Next.js/Node 24, PostgreSQL, MinIO privat dan ClamAV; database, cookie, credential, storage dan Compose terisolasi. Kode, migrasi dan tes adalah sumber implementasi; kontrak berikut merupakan kriteria penerimaan, bukan klaim seluruhnya telah lulus.
+
+## Alur dan kontrak bisnis
+
+- Pengunjung tanpa akun memilih ketersediaan → isi data, setujui ketentuan → bayar bila perlu → check-in → selesai. Admin platform, pemilik, staf opsional, pengunjung adalah empat kelas akses; tanpa impersonation.
+- Satu reservasi = satu layanan/periode/siklus transaksi (paket sebagai layanan, tanpa cart). Layanan gratis atau bayar di tempat (konfirmasi otomatis default/manual), DP nominal/persen atau lunas di muka. Untuk pembayaran awal, verifikasi bukti sesuai tagihan sekaligus mengonfirmasi. MUMIX tidak memegang dana; operator memeriksa dana nyata.
+- Hold atomik dengan deadline terpusat; bukti tepat waktu menahan slot sampai keputusan atau awal jadwal. Flow v2 yang belum dikonfirmasi saat jadwal mulai menjadi expired; bukti pending tetap dapat ditinjau, dana yang diterima untuk jadwal tertutup menimbulkan kewajiban refund tanpa membuka slot. Snapshot/flow lama tetap dihormati.
+- Resource manual, otomatis atau kombinasi, multi-resource satu transaksi. Eksklusif memakai seluruh resource; bersama hanya sesi terjadwal dalam jam usaha, kapasitas peserta per sesi dan resource (termasuk hold); sesi berbagi resource tidak boleh tumpang tindih, staf/fasilitas eksklusif terkait sesi dikunci sekali per sesi.
+- Durasi tetap/fleksibel min/max/step, buffer sebelum/sesudah; jam mingguan, lead time min/max terpusat, bukan shift independen. Waktu UTC, timezone IANA tenant, interval [start,end) termasuk buffer; perubahan konfigurasi/jam lintas hari menjaga reservasi aktif.
+- Harga all-in rupiah integer, tetap/per waktu, variasi hari/jam, per reservasi/peserta; min/max peserta, tarif lintas periode diprorata, rounding half-up, konfigurasi ambigu ditolak. Server menghitung total sebelum DP; snapshot tarif, peserta, kebijakan dan instruksi pembayaran.
+- Nama dan WhatsApp wajib. Kontrak lama mendukung field tambahan per layanan (teks/angka/pilihan, wajib/opsional, snapshot); hindari data sensitif dan cek perilaku form aktual sebelum mengubah kontrak. Nomor WA dinormalisasi untuk CRM tenant, bukan kredensial; agregat pembayaran hanya pemilik.
+- Tautan status privat acak berentropi tinggi untuk satu reservasi; tanpa pencarian publik/login pengunjung, polling otomatis, tanpa notifikasi WA/manual wa.me/API; operator dapat menyalin tautan/QR saat reservasi manual. QR check-in terpisah, tanpa PII, idempoten dan tetap perlu login operator.
+- Publik/manual memakai engine, harga, lock, validasi yang sama; catat sumber/operator. Blok global/resource beralasan oleh pemilik, berlaku keduanya, tidak boleh bentrok booking aktif.
+- Pengunjung dapat membatalkan belum bayar tanpa bukti pending; pending memerlukan persetujuan; sudah bayar hanya operator; alasan dan histori, tidak untuk selesai. Refund nol/sebagian/penuh sesuai snapshot; dana dikembalikan di luar sistem, operator menandai sesudah dana keluar, tanpa kewajiban rekening tujuan/bukti baru. Histori lama kompatibel. Refund tidak melebihi dana terverifikasi dikurangi refund dibayar/dijanjikan.
+- Reschedule per layanan: izin, cutoff, jumlah, otomatis/manual; bukan untuk terminal. Slot lama tetap sampai semua prasyarat terpenuhi, hold baru berdurasi terbatas; gagal/expired hanya melepas hold baru. Harga server, snapshot awal dan histori utuh. Selisih positif lunas di muka diverifikasi sebelum swap; DP/bayar di tempat flow v2 menambah sisa tagihan. Selisih negatif mengikuti kebijakan refund awal; ledger berubah saat dana keluar; aturan lama tetap berlaku.
+- Pembayaran: rekening/QRIS statis terpusat, cash operator, metode aktif/nonaktif. Bukti diterima/ditolak sesuai tagihan, alasan penolakan wajib, dua retry booking baru dengan durasi hold usaha, histori utuh. Transfer ganda/salah nominal/sengketa diselesaikan pengelola di luar sistem, tanpa penerimaan tambahan baru; histori/retry idempoten lama tetap terbaca. Pelunasan DP di tempat oleh operator (tunai/transfer/QRIS), tanpa unggahan pelunasan pengunjung.
+- Check-in manual/QR opsional, waktu divalidasi server; per layanan lunas sebelum check-in atau sebelum selesai, gratis pengecualian. Toleransi terlambat terpusat dibatasi akhir jadwal, tidak memperpanjang layanan; no-show manual setelah toleransi atau otomatis setelah akhir jika tanpa check-in/konflik pembayaran atau perubahan. No-show terminal, refund umum/snapshot khusus lama, tanpa tagihan baru, lepas sisa slot. Selesai otomatis jika snapshot mengizinkan, telah check-in dan lunas/gratis; refund pending tidak menghalangi selesai. Audit operator/sistem; terminal tidak dihidupkan kembali, tanpa extension. Durasi kehadiran dari check-in hingga selesai/sekarang, dibatasi jadwal, bukan sensor fasilitas.
+- Staf: operasi, verifikasi, cancel, reschedule, check-in, selesai, refund, laporan operasional; pemilik juga konfigurasi, staf, langganan, laporan pembayaran. Enforcement server/ekspor. Kalender hari/minggu/bulan, daftar, filter layanan/resource/status, pencarian, polling, detail, manual dari slot; tanpa drag-drop reschedule; responsif. Antrean konfirmasi/kedatangan/pengecualian, filter pembayaran.
+- Paket: fitur sama, admin menetapkan nama/deskripsi/harga/durasi tanpa fallback; harga normal opsional > harga jual; maksimal satu aktif unggulan; aktivasi/perpanjangan manual memakai harga jual dan snapshot. Profil usaha logo/cover/aksen/deskripsi/alamat/maps/kontak/foto layanan, satu desain responsif dan branding MUMIX, tanpa HTML/CSS/JS kustom.
+- Slug pemilik, unik, reserved words, ASCII lowercase/digit/hyphen; permanen setelah publish, expiry tidak melepas. Draft, preview setara publik, publish manual saat konfigurasi siap dan aktif. Pause publik tidak mencegah manual aktif; histori/status tetap.
+- Prioritas: blocked menutup seluruh akses termasuk status dan mencabut sesi; limited/expiry menolak booking baru, reschedule, konfigurasi tetapi mengizinkan histori/status privat, verifikasi, check-in, pelunasan, selesai, cancel/refund existing; pause hanya pengajuan publik. Suspensi admin beralasan/audit, independen dari langganan, tidak otomatis cancel.
+- Master tanpa histori boleh hard delete; dengan histori hanya nonaktif; layanan/resource dengan reservasi aktif tidak boleh dinonaktifkan, sesi staf dicabut saat nonaktif. Admin platform hanya akun, paket, langganan, status publikasi, metrik agregat/health; tanpa reservasi, pengunjung, rekening, bukti, keuangan atau impersonation. Akses infrastruktur terpisah dan diaudit.
+- PDF reservasi setelah confirm, kuitansi DP/pelunasan/refund setelah verifikasi, privat; dashboard/PDF/XLSX dengan filter waktu/layanan/resource/status/pembayaran. Laporan pembayaran hanya dana diterima/dikembalikan dan sisa tagihan aktif, bukan akuntansi.
+- Di luar scope: marketplace, multi-cabang, payment gateway, WA API/notifikasi WA manual, membership, voucher/diskon, rating/review, thermal, tema/custom roles, cart, extension, akuntansi lengkap.
+
+## Arsitektur dan keamanan
+
+- PostgreSQL otoritatif; SQL berversi `db/migrations`, checksum migrasi aktual diverifikasi; migrator terpisah, runtime tidak memiliki schema. State policy `src/domain/state.mjs`. Semua mutasi tenant yang bersaing (master, sesi, blok, expiry, bukti, cancel, reschedule) mengunci baris tenant FOR UPDATE di awal transaksi, baca ulang otorisasi/record, tanpa IO eksternal dalam transaksi; expire unpaid hold sebelum menghitung kapasitas. Serialisasi konservatif, bukan klaim throughput.
+- Seluruh query tenant, media, token, QR, ekspor dan mutasi dibatasi server dari sesi/slug/token; composite tenant FK bukan pengganti otorisasi atau kapasitas transaksional. Admin tidak punya konteks tenant. Belum ada RLS defense-in-depth; verifikasi grant runtime.
+- Booking dikunci di bawah tenant lock; status booking, pembayaran, refund, reschedule terpisah (UI mengelompokkan status menunggu); ledger/audit append-only, idempotency key per tenant/aksi dan fingerprint, saldo dihitung transaksional. Upload bukan dana.
+- Sweep Node saat startup dan 60 detik setelah sweep sebelumnya, tanpa container baru; pantau `booking_reconcile_success`. Kebijakan waktu di `src/domain/lifecycle-clock.mjs`.
+- Token status/check-in terpisah, HMAC/hash, plaintext hanya saat penerbitan, tanpa log/referer eksternal/data publik. Jangan rotasi BOOKING_TOKEN_SECRET tanpa migrasi token. Origin check, batas JSON/image/upload/retry/pagination/rate/horizon (bukan tier paket), private upload scan/re-encode; hanya akses setelah bersih. Proxy wajib overwrite X-Real-IP sebelum TRUST_PROXY_IP; jika tidak, limit konservatif bersama. Redaksi token URL/nonaktifkan access log ingress.
+- Akun pelanggan/pemilik/staf baru/reset: password sementara CSPRNG 32 byte/64 hex, 24 jam, Argon2id, diterbitkan setelah transaksi, tanpa input pilihan operator. Admin platform via CLI terpisah. Login pertama sesi terbatas sampai password pribadi 15–128 karakter, berbeda dan dikonfirmasi, tanpa input ulang sementara. Akun aktif lama tidak dipaksa oleh migrasi. Ganti mandiri perlu password saat ini; reset/ganti cabut sesi lama, audit tanpa credential plaintext.
+- Sesi PostgreSQL hash, cookie host-only HttpOnly, SameSite=Lax, Secure pada HTTPS, 8 jam tetap. Home/login validasi server; sesi valid ke dashboard, invalid/expired/revoked/blocked tidak berhak akses; logout cabut sesi.
 
 ## Operasi
-[Runbook dan gate rilis](docs/operations.md). Operasi VPS menggunakan `make config PRODUCT=booking`, `make deploy PRODUCT=booking`, `make update PRODUCT=booking`. Node 24 berjalan dalam Docker; bootstrap admin saat deploy jika belum ada. Verifikasi lengkap dijalankan terpisah pada host pengujian. Tidak ada klaim kesiapan produksi tanpa bukti pengujian.
 
-### Reset password admin produksi
+Compose booking: booking-frontend/postgres/minio/scanner, provisioner storage-init/migrate; COMPOSE_PROJECT_NAME mengisolasi stack disposable, run --rm memakai nama sementara; perubahan nama container menjaga volume. NPM network proxy → booking-frontend:3000, origin https://booking.mumix.biz.id, loopback 3150. Jangan expose DB/MinIO/scanner/token log.
 
-Setelah rilis yang mendukung reset terpasang, jalankan dari root monorepo `make reset-password PRODUCT=booking` pada terminal privat. Masukkan email/username admin aktif, password baru, dan ulangi password. Password dikirim melalui stdin, bukan argumen; sesi lama dicabut. Target ini tidak membuat akun, mengaktifkan akun nonaktif, atau mereset akun pelanggan. `make admin` tetap hanya bootstrap. Jika checkout belum cocok dengan rilis, jalankan update produk terlebih dahulu.
+Dari root (Python 3, Git, Make, Compose v2; Node host tidak diperlukan):
+```sh
+make config PRODUCT=booking
+make deploy PRODUCT=booking
+make status PRODUCT=booking
+make verify PRODUCT=booking
+git pull --ff-only
+make update PRODUCT=booking
+make verify PRODUCT=booking
+```
+`apps/booking/.env` 0600; FRONTEND/POSTGRES/MINIO/SCANNER _CPUS/_MEMORY, `make resources PRODUCT=booking`; legacy .state/booking/stack.env diterima jika .env belum ada, pindahkan asli jangan ganti secret. WHATSAPP_NUMBER=628... tanpa +; jika kosong tombol paket nonaktif. Runtime DATABASE_URL, MIGRATION_DATABASE_URL, APP_ORIGIN, BOOKING_TOKEN_SECRET unik stabil, S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY/S3_SECRET_KEY, CLAMAV_HOST.
+
+Operator build, checksum, migrasi, bootstrap admin via stdin jika belum ada, readiness lalu release; data/secret existing tidak direset. `make admin PRODUCT=booking` bootstrap saja. Reset admin aktif: `make reset-password PRODUCT=booking` (terminal privat, username/email, password baru dua kali, stdin; cabut sesi, bukan membuat/mengaktifkan akun atau reset pelanggan; update dulu jika rilis belum mendukung).
+Update biasa tanpa approval/verification.json. Schema berubah: backup/restore terverifikasi lalu `BOOKING_MIGRATION_BACKUP_APPROVAL="$(git rev-parse HEAD)" make update PRODUCT=booking`. Jangan ubah migrasi lama. Pending hanya retry revisi sama/descendant dengan aksi dan manifest identik; jangan hapus pending.json/volume. Restart/rollback ditolak saat pending; rollback hanya dengan checksum schema dan identitas image cocok (`make rollback PRODUCT=booking`). VERIFY_PUBLIC=1 setelah HTTPS aktif.
+
+## Pengujian dan batas rilis
+
+Di apps/booking dengan Node 24, Docker, registry/browser:
+```sh
+npm ci
+npm run lint
+npm test
+npm run build
+npm run db:migrate
+npm run test:integration
+npm run test:e2e
+bash infra/verify-release.sh
+```
+Migrasi/integrasi/E2E hanya DB/stack disposable; bootstrap lokal `npm run admin -- username` via stdin. Gate membuat stack acak, menjalankan install/lint/unit/build, operator test, migrasi, integrasi runtime-role, readiness, browser smoke, audit/scan; verification.json bukti otomatis, bukan syarat deploy. Uji transaksi konkuren independen, expiry-vs-proof, cancel-vs-verify, reschedule-vs-book, refund ganda, tenant A/B, role, expiry/limited/blocked, buffer/tarif lintas hari, kapasitas, QR ulang, dokumen/ekspor privat, scanner/payment failure, restart/recovery, backup+restore DB/object/secret, kamera, UX dan load. Asset race bisa meninggalkan object orphan; cocokkan inventaris DB/storage, cleanup konservatif setelah backup, jangan hapus saat outcome transaksi tidak pasti. Review grant, isolasi, keamanan dan konfigurasi UI aktual. Jangan buka trafik publik atau klaim production-ready tanpa bukti gate pada revisi yang diuji; healthy container bukan bukti penerimaan.
