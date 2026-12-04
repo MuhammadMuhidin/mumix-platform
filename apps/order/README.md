@@ -1,6 +1,6 @@
 # Mumix Order
 Aplikasi pemesanan QR meja, pembayaran di kasir dan laporan outlet. [Kontrak bisnis](#kontrak-bisnis). Aturan engineering: [AGENTS.md](AGENTS.md).
-## Implementasi saat ini
+## Fitur utama
 - Admin: paket tanpa harga/deskripsi bawaan, harga normal opsional, satu paket unggulan aktif, aktivasi pelanggan, perpanjangan, reset password, suspend outlet.
 - Pemilik: katalog, foto privat MinIO, pilihan menu, QR meja, kasir, metode pembayaran, jadwal dan biaya.
 - Pengunjung: katalog melalui QR, keranjang lokal, perhitungan ulang server, nomor harian dan status/struk bertoken.
@@ -21,7 +21,7 @@ python3 infra/test-ops.py
 npx playwright install --with-deps chromium
 bash tests/e2e/run.sh
 ```
-E2E membutuhkan stack development kosong. Jangan jalankan fixture terhadap database produksi. CI menjalankan lint, typecheck, unit, integrasi SQL, build, smoke dan scan.
+E2E membutuhkan stack development kosong. Jangan jalankan fixture terhadap database produksi. Gate CI menjalankan lint, typecheck, unit, integrasi SQL, build, smoke dan scan; trigger otomatis sementara nonaktif, gunakan workflow_dispatch atau gate lokal.
 ## Release verification (tanpa GitHub Actions)
 Gunakan checkout baru pada host pengujian yang menyediakan Node 24, Docker Compose, akses registry npm/Docker, Chromium dependencies dan Trivy download. Jangan gunakan VPS produksi atau stack order-dev existing.
 
@@ -61,7 +61,7 @@ Harga paket: harga jual wajib, harga normal opsional harus lebih tinggi dan bena
 
 ### Reset password admin produksi
 
-Setelah rilis yang mendukung reset terpasang, jalankan dari root monorepo `make reset-password PRODUCT=order` pada terminal privat. Masukkan email/username admin aktif, password baru, dan ulangi password. Password dikirim melalui stdin, bukan argumen; sesi lama dicabut. Target ini tidak membuat akun, mengaktifkan akun nonaktif, atau mereset akun pelanggan. `make admin` tetap hanya bootstrap. Jika checkout belum cocok dengan rilis, jalankan update produk terlebih dahulu.
+Jalankan `make reset-password PRODUCT=order` sesuai [runbook pemulihan admin](../../infra/README.md#pemulihan-admin).
 
 ## Kontrak bisnis
 Produk pemesanan melalui QR meja dengan pembayaran langsung ke kasir. Satu outlet per pelanggan; pesanan masing-masing pengunjung independen. Ketentuan disetujui pemilik:
@@ -74,7 +74,7 @@ Produk pemesanan melalui QR meja dengan pembayaran langsung ke kasir. Satu outle
 7. QR permanen per meja, nama bebas, aktif/nonaktif, unduh/cetak, rotasi token; tanpa sesi meja.
 8. Kasir/pemilik boleh buat order meja atau takeaway; jalur QR dan CASHIER memakai kalkulasi yang sama.
 9. Lunas final; kasir wajib konfirmasi rincian/ketersediaan sebelum menerima uang; tidak ada refund; pengembalian luar sistem tidak mengoreksi laporan.
-10. Pending kedaluwarsa otomatis, default 30 menit dapat diatur; batal/expired tidak dapat dibayar kembali; simpan histori.
+10. Pending kedaluwarsa otomatis (default 30 menit, configurable), kecuali pembayaran yang telah dimulai dan perlu rekonsiliasi. Batal/expired tidak dapat dibayar kembali; histori tetap.
 11. Jadwal mingguan, lintas tengah malam dan 24 jam, penutupan sementara pemilik/kasir; hanya pemilik mengatur jadwal; menu QR masih bisa dilihat ketika tutup, order lama tetap dapat dibayar selama valid.
 12. Ketersediaan menu/variasi/tambahan manual oleh kasir/pemilik; menu habis tetap terlihat; hanya pemilik kelola harga/menu/arsip; validasi saat order dan sebelum pembayaran; tanpa inventaris.
 13. Semua fitur untuk semua paket; admin menentukan harga jual, durasi, deskripsi tanpa fallback, harga normal opsional yang lebih besar dari harga jual, serta maksimal satu paket unggulan aktif. Harga coret, penghematan dan estimasi bulanan hanya presentasi langganan; aktivasi/perpanjangan tetap memakai snapshot harga jual. Pembayaran langganan manual; batas teknis keamanan.
@@ -98,8 +98,5 @@ Produk pemesanan melalui QR meja dengan pembayaran langsung ke kasir. Satu outle
 
 ### Siklus kata sandi akun
 
-- Akun pelanggan/pemilik baru dan akun yang direset menggunakan kata sandi sementara yang berlaku 24 jam. Server membuatnya dengan CSPRNG 32 byte (64 karakter hex), hanya mengirim hasil penerbitan setelah transaksi berhasil, dan menyimpan hash Argon2id. Formulir provisioning tidak menerima kata sandi pilihan operator. Admin platform yang dikelola melalui CLI tetap menggunakan jalur bootstrap/reset operator yang terpisah. Aturan juga berlaku untuk kasir.
-- Login pertama setelah pembuatan/reset membatasi sesi sampai kata sandi pribadi dibuat. Tidak perlu memasukkan ulang kata sandi sementara. Kata sandi baru harus 15–128 karakter, berbeda dari sebelumnya, dan dikonfirmasi.
-- Perubahan mandiri pada akun aktif membutuhkan kata sandi saat ini dan konfirmasi kata sandi baru. Menu Ganti kata sandi tersedia dari akun. Reset/perubahan mencabut sesi lama dan dicatat dalam audit; kredensial tidak dicatat dalam log.
-- Akun aktif lama tidak dipaksa mengganti kata sandi melalui migrasi. Kata sandi disimpan sebagai hash, bukan plaintext. Autentikasi dan data tiap produk tetap independen.
-- Akun yang masih menunggu penggantian kata sandi pada saat migrasi mendapat tenggat 24 jam dari migrasi.
+Ikuti [siklus kata sandi platform](../../README.md#siklus-kata-sandi-akun).
+- Akun yang masih menunggu penggantian kata sandi pada saat migrasi mendapat tenggat 24 jam dari migrasi. Sesi server disimpan sebagai hash dengan expiry 12 jam.

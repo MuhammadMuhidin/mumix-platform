@@ -27,4 +27,13 @@ Ganti PRODUCT dengan satu produk eksplisit. Target lain: build, resources, resta
 
 ## Pengembangan dan rilis
 
-Gunakan lockfile dan tes tiap produk; Landing npm ci/build/test, Wedding pnpm per service dan Compose provision, Cash npm ci/make test (Docker), Order dan Booking ikuti release gate masing-masing. CI memilih gate berdasarkan perubahan Landing/Wedding/Cash/Order/Booking/operations; source security dan scan image sesuai gate, E2E Wedding menguji Prisma offline. Rilis Cash melalui workflow Release pada main setelah tes/scan; gunakan artefak setelah verifikasi. Booking juga punya gate lokal `apps/booking/infra/verify-release.sh`. Hasil tes berlaku hanya untuk revisi yang diuji; kode/dokumen/container sehat bukan bukti deploy atau production readiness. Riwayat perubahan di Git/PR; kontrak, keamanan, atribusi dan runbook aktif di README produk.
+Gunakan lockfile dan tes tiap produk; Landing npm ci/build/test, Wedding pnpm per service dan Compose provision, Cash npm ci/make test (Docker), Order dan Booking ikuti release gate masing-masing. Platform CI (`.github/workflows/ci.yml`) menyediakan gate Landing/Wedding/Cash/Order/Booking/operations. Trigger push/PR saat ini dinonaktifkan karena kuota; jalankan workflow_dispatch dengan pilihan produk atau all. Saat trigger otomatis diaktifkan kembali, gate dipilih berdasarkan perubahan; source security dan scan image sesuai gate, E2E Wedding menguji Prisma offline. Rilis Cash melalui workflow Release pada main setelah tes/scan; gunakan artefak setelah verifikasi. Booking juga punya gate lokal `apps/booking/infra/verify-release.sh`. Hasil tes berlaku hanya untuk revisi yang diuji; kode/dokumen/container sehat bukan bukti deploy atau production readiness. Riwayat perubahan di Git/PR; kontrak, keamanan, atribusi dan runbook aktif di README produk.
+
+## Siklus kata sandi akun
+
+Berlaku untuk Wedding, Cash, Order dan Booking, dengan autentikasi, data dan sesi masing-masing tetap independen.
+
+- Pelanggan/pemilik baru atau direset (termasuk kasir Order dan staf Booking) mendapat kata sandi sementara 24 jam, CSPRNG 32 byte (64 hex), diterbitkan server setelah transaksi berhasil, disimpan sebagai hash Argon2id. Form provisioning tidak menerima password pilihan operator; admin platform memakai CLI bootstrap/reset terpisah.
+- Sesi login pertama terbatas sampai password pribadi 15–128 karakter, berbeda dan dikonfirmasi; tidak perlu input ulang password sementara. Akun aktif lama tidak dipaksa ganti melalui migrasi.
+- Ganti mandiri melalui menu akun memerlukan password saat ini dan konfirmasi password baru. Reset/ganti mencabut sesi lama dan dicatat dalam audit; jangan simpan atau log credential plaintext.
+- Pemulihan admin produksi mengikuti [runbook operator](infra/README.md#pemulihan-admin).

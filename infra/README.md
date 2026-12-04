@@ -24,7 +24,7 @@ make status PRODUCT=cash
 make verify PRODUCT=cash VERIFY_PUBLIC=1
 ```
 
-Ganti `cash` dengan produk yang sesuai; untuk Order/Booking ikuti README masing-masing. Build terpisah bersifat opsional; Landing memakai cache Compose, Wedding tag tree, Cash pasangan image sesuai SHA. Untuk Cash dengan artefak image terverifikasi, gunakan `CASH_BUILD=0` agar rollout tidak build di VPS. Cash tetap membutuhkan anggaran CPU/memori dan konfigurasi operator di `apps/cash/.env` (0600), sedangkan state rilis otomatis dibuat di `apps/cash/.state/cash` (0700), tanpa sudo; config pertama membuat file privat dan berhenti sampai nilai wajib diisi. Ingress produksi Cash ditetapkan di Compose ke network `proxy`, tanpa parameter env baru. Pastikan NPM terhubung ke network `proxy`; konfigurasi existing tidak ditimpa. Wedding membuat secret hanya pada instalasi kosong; periksa ADMIN_WA. Config tidak menjalankan container. Cash dan Wedding melakukan bootstrap admin saat deploy; Cash meminta kredensial hanya jika admin belum ada. Target admin tetap tersedia sebagai cadangan. Update dari root memakai revisi yang sudah dipilih operator.
+Ganti `cash` dengan produk yang sesuai; untuk Order/Booking ikuti README masing-masing. Build terpisah bersifat opsional; Landing memakai cache Compose, Wedding tag tree, Cash pasangan image sesuai SHA. Untuk Cash dengan artefak image terverifikasi, gunakan `CASH_BUILD=0` agar rollout tidak build di VPS. Cash tetap membutuhkan anggaran CPU/memori dan konfigurasi operator di `apps/cash/.env` (0600), sedangkan state rilis otomatis dibuat di `apps/cash/.state/cash` (0700), tanpa sudo; config pertama membuat file privat dan berhenti sampai nilai wajib diisi. Ingress produksi Cash ditetapkan di Compose ke network `proxy`, tanpa parameter env baru. Pastikan NPM terhubung ke network `proxy`; konfigurasi existing tidak ditimpa. Wedding membuat secret hanya pada instalasi kosong; periksa ADMIN_WA. Config tidak menjalankan container. Wedding, Cash, Order dan Booking melakukan bootstrap admin saat deploy; Cash meminta kredensial hanya jika admin belum ada. Target admin tetap tersedia sebagai cadangan. Update dari root memakai revisi yang sudah dipilih operator.
 
 ### Sebelum rollout dan rollback
 
@@ -50,7 +50,7 @@ CPU/memory must fit daemon capacity individually; the sum of ceilings is not a r
 
 ### Pemulihan admin
 
-`make reset-password PRODUCT=wedding` (atau `cash`, `order`, `booking`) meminta identitas admin aktif dan konfirmasi password baru di terminal privat. Hanya untuk rilis yang sudah mendukung target ini. Sesi lama dicabut; bootstrap `make admin` tidak berubah. Landing tidak memiliki admin. Tidak ada migrasi atau restart khusus saat reset.
+Dari root, jalankan `make reset-password PRODUCT=wedding` (atau `cash`, `order`, `booking`) pada terminal privat. Masukkan email/username admin aktif, password baru dan konfirmasi; password dikirim via stdin, bukan argv. Sesi lama dicabut. Target tidak membuat akun, mengaktifkan akun nonaktif atau mereset pelanggan; `make admin` hanya bootstrap. Gunakan checkout dan rilis yang mendukung target; update produk dahulu bila belum cocok. Landing tidak memiliki admin. Tidak ada migrasi/restart khusus saat reset.
 
 ## Konfigurasi Compose per produk
 
