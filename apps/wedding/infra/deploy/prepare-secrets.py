@@ -39,6 +39,8 @@ for key in required:
     allowed = r"[A-Za-z0-9_-]+" if key.endswith("_TOKEN") else r"[A-Za-z0-9_.~-]+"
     if len(value) < minimum or (key.endswith("_TOKEN") and len(value) > 128) or value == example.get(key) or not re.fullmatch(allowed, value):
         raise SystemExit(f"Production configuration requires a strong URL-safe value: {key}")
+if values.get('WEDDING_TOTP_KEY') and (not re.fullmatch(r'[0-9a-fA-F]{64}',values['WEDDING_TOTP_KEY']) or values['WEDDING_TOTP_KEY'] in [values[key] for key in required]):
+    raise SystemExit('WEDDING_TOTP_KEY must be a distinct 64-character hex key.')
 if len({values[key] for key in required}) != len(required):
     raise SystemExit("Production passwords and service tokens must be distinct.")
 if not values.get("MINIO_APP_USER"):

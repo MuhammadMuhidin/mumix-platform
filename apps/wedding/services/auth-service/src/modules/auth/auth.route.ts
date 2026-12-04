@@ -50,6 +50,7 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
     const {body}=parseRequest(z.strictObject({params:emptyObject,body:z.strictObject({operation:z.enum(['status','begin','enable','disable']),password:z.string().max(128).default(''),code:z.string().max(32).default(''),enrollmentId:z.string().max(43).default('')})}),request);
     const token=/^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization??'')?.[1];
     const data=await auth.configureTotp(token,body.operation,body.password,body.code,body.enrollmentId,request.ip);
+    if(body.operation==='enable'||body.operation==='disable')request.log.info({event:'admin_totp_'+body.operation},'Administrator verification configuration changed');
     return reply.header('cache-control','no-store').send({success:true,data});
   });
   app.post('/auth/change-password', async (request, reply) => {

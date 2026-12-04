@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { hash } from 'argon2';
+import {codeAt,openSecret} from '@/modules/auth/totp-crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createAdminTotp } from '@/modules/auth/admin-totp';
 import { createApp } from '@/app';
@@ -284,6 +285,38 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     expect((await app.inject({url:'/auth/session',headers:bearer(fresh)})).statusCode).toBe(200);
     expect((await app.inject({method:'POST',url:'/auth/login',payload:{email,password}})).statusCode).toBe(401);
     await login(email,newPassword);
+  });
+
+  it('admin TOTP defaults off, binds enrollment, rejects challenge as session and consumes recovery once',async()=>{
+    const email='totp'+domain;
+    const account=await prisma.user.create({data:{email,passwordHash:await hash(password),role:'ADMIN'}});
+    const old=await login(email),other=await login(email);
+    const config=(token:string,operation:string,extra:Record<string,string>={})=>app.inject({method:'POST',url:'/auth/admin-totp',headers:bearer(token),payload:{operation,...extra}});
+    expect((await config(old,'status')).json().data).toEqual({enabled:false});
+    const begin=await config(old,'begin',{password});expect(begin.statusCode).toBe(200);
+    const enrollment=begin.json().data.enrollmentId;
+    const row=await prisma.user.findUniqueOrThrow({where:{id:account.id}});
+    const secret=openSecret(row.totpPendingSecret!,'a'.repeat(64),'wedding',account.id);
+    const code=codeAt(secret,Math.floor(Date.now()/30000));
+    expect((await config(other,'enable',{password,code,enrollmentId:enrollment})).statusCode).toBe(401);
+    const enabled=await config(old,'enable',{password,code,enrollmentId:enrollment});
+    expect(enabled.statusCode).toBe(200);const codes=enabled.json().data.recoveryCodes as string[];
+    expect(codes).toHaveLength(10);
+    for(const token of [old,other])expect((await app.inject({url:'/auth/session',headers:bearer(token)})).statusCode).toBe(401);
+    async function challenge(){const r=await app.inject({method:'POST',url:'/auth/login',payload:{email,password}});expect(r.statusCode).toBe(200);expect(r.json().data.sessionToken).toBeUndefined();return r.json().data.challengeToken as string;}
+    const raw=await challenge();
+    expect((await app.inject({url:'/auth/session',headers:bearer(raw)})).statusCode).toBe(401);
+    const verifyCode=(challengeToken:string,code:string)=>app.inject({method:'POST',url:'/auth/totp',payload:{challengeToken,code}});
+    expect((await verifyCode(raw,code)).statusCode).toBe(401);
+    const concurrent=await Promise.all([verifyCode(raw,codes[0]),verifyCode(raw,codes[0])]);
+    expect(concurrent.map(r=>r.statusCode).sort()).toEqual([200,401]);
+    const verified=concurrent.find(r=>r.statusCode===200)!.json().data.sessionToken;
+    expect((await app.inject({url:'/auth/session',headers:bearer(verified)})).statusCode).toBe(200);
+    const next=await challenge();expect((await verifyCode(next,codes[0])).statusCode).toBe(401);
+    const disabled=await config(verified,'disable',{password,code:codes[1]});expect(disabled.statusCode).toBe(200);
+    expect((await app.inject({url:'/auth/session',headers:bearer(verified)})).statusCode).toBe(401);
+    expect((await verifyCode(next,codes[2])).statusCode).toBe(401);
+    await login(email);
   });
 
   it('uses the envelope for unknown fields, invalid params, malformed JSON and unknown routes', async () => {

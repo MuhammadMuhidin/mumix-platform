@@ -1,0 +1,9 @@
+# Admin TOTP (optional, default OFF)
+
+Provision a distinct 64-character hexadecimal WEDDING_TOTP_KEY in apps/wedding/.env (mode 0600) before enabling. Generate with openssl rand -hex 32 in a private terminal; store an encrypted backup of this key separately from the database. Keep it stable. Do not regenerate or rotate blindly. A missing key prevents enabling and fails closed for enabled administrators.
+
+Use Akun > Keamanan akun. Enter current password, scan local QR or enter manual secret, confirm a fresh authenticator code. Save all ten recovery codes securely, then log in again. Enrollment and challenge expire in five minutes. The enrollment code is consumed; wait for the next code before login. Disable requires password and a new code or one unused recovery code. Enable/disable invalidate all previous account sessions through the database version.
+
+If the authenticator and recovery codes are lost, an authorized VPS operator can use the active release's create-admin.js reset-totp command with the administrator email and a new password delivered via stdin; do not expose the password in shell arguments or logs. The command clears the factor, pending enrollment and challenges, replaces the password, and increments the account version. Ordinary password reset does not clear TOTP. Use verified active image/schema and explicit authorization; do not execute in an unverified checkout.
+
+Do not roll back to any auth service image that does not enforce TOTP after activation. The older code does not check the factor marker, so such a rollback would undermine authentication. Disable factors through authorized recovery before any deliberately approved legacy rollback, or restore a compatible verified release. Test backup/restore of both database and encryption key. Synchronize server clocks. 

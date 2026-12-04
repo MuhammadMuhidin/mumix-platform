@@ -16,7 +16,7 @@ async function locked(tx:Tx,id:string){
  return account;
 }
 export function createAdminTotp(prisma:PrismaClient,master:string|undefined){
- function key(){if(!master||master.length<43)throw new ApiError(503,'TOTP_UNAVAILABLE','TOTP key unavailable');return master;}
+ function key(){if(!master||!/^[0-9a-fA-F]{64}$/.test(master))throw new ApiError(503,'TOTP_UNAVAILABLE','TOTP key unavailable');return master;}
  return {
  async start(id:string,version:number){
   return prisma.$transaction(async tx=>{
