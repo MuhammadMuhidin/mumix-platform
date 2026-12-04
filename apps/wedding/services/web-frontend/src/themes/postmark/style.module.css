@@ -13,24 +13,31 @@
 .theme:global(.invitation) :global(.experience-welcome), .theme:global(.invitation) :global(.experience-gift), .theme:global(.invitation) :global(.experience-guestbook) {background:var(--surface); border:1px solid var(--line); margin-block:1rem; box-shadow:0 5px 16px #3029220d;}
 .theme:global(.invitation) :global(.invitation-message) {line-height:1.85;}
 .theme:global(.invitation) :global(.experience-verse) {border-radius:2px;background:#f4e9d8;}
-.theme:global(.invitation) :global(.experience-couple article) {padding:1rem;background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 12px #30292212;}
-/* Printed portraits attached with vintage paper tape. Leave the names and
-   family details upright, and omit the tape when a portrait is not supplied. */
+.theme:global(.invitation) :global(.experience-couple article) {
+  padding:1rem;
+  background:var(--surface);
+  border:1px solid var(--line);
+  border-radius:.75rem;
+  box-shadow:0 3px 9px #30292218;
+}
+/* The tape follows the actual centered portrait width, not a percentage
+   of the card. Mirror the upper corner and angle for the second portrait. */
 .theme:global(.invitation) :global(.experience-couple article:has(> img)) {
   position:relative;
   padding-top:1.75rem;
+  --portrait-half:min(9rem, calc(50% - 1rem));
   --portrait-tilt:-2deg;
-  --tape-position:43%;
-  --tape-tilt:7deg;
+  --tape-position:calc(50% - var(--portrait-half) + 1.15rem);
+  --tape-tilt:-22deg;
 }
 .theme:global(.invitation) :global(.experience-couple article:nth-child(2):has(> img)) {
   --portrait-tilt:2deg;
-  --tape-position:57%;
-  --tape-tilt:-7deg;
+  --tape-position:calc(50% + var(--portrait-half) - 1.15rem);
+  --tape-tilt:22deg;
 }
 .theme:global(.invitation) :global(.experience-couple article > img) {
   box-sizing:border-box;
-  border:.75rem solid #fff9ef;
+  border:.5rem solid #fff9ef;
   border-radius:0;
   filter:none;
   transform:rotate(var(--portrait-tilt));
@@ -42,15 +49,19 @@
   content:'';
   position:absolute;
   z-index:1;
-  top:1.75rem;
+  top:2rem;
   left:var(--tape-position);
-  width:min(4.5rem, 26%);
-  height:.95rem;
+  width:min(4.5rem, 25%);
+  height:1.15rem;
   transform:translate(-50%, -50%) rotate(var(--tape-tilt));
-  background:repeating-linear-gradient(90deg,#ffffff12 0 1px,transparent 1px 4px), #d7bd92e8;
-  clip-path:polygon(0 0,100% 3%,97% 17%,100% 31%,97% 46%,100% 62%,97% 78%,100% 100%,0 97%,3% 82%,0 65%,3% 49%,0 32%,3% 16%);
+  background:
+    repeating-linear-gradient(96deg,#fff9ef22 0 1px,transparent 1px 5px),
+    repeating-linear-gradient(12deg,#99784c12 0 1px,transparent 1px 7px),
+    linear-gradient(165deg,#e9d2a8f5,#d2b384ed);
+  clip-path:polygon(0 2%,100% 0,96% 15%,100% 27%,95% 41%,99% 54%,96% 70%,100% 85%,97% 100%,0 98%,4% 82%,0 68%,5% 51%,1% 36%,4% 21%);
   pointer-events:none;
 }
+.theme:global(.invitation) :global(.experience-couple h3) {color:var(--accent);}
 .theme:global(.invitation) :global(.experience-events article) {position:relative;text-align:left;background:var(--surface);border:1px solid var(--line);border-top:5px solid var(--accent);border-bottom:5px solid #89947d;box-shadow:0 6px 14px #30292212;padding:1.3rem 1rem;}
 .theme:global(.invitation) :global(.experience-events article::after) {content:'';position:absolute;top:.8rem;right:.8rem;width:1.65rem;height:2.1rem;border:2px dotted var(--line);background:repeating-linear-gradient(135deg,#89947d 0 5px,#f7f0e3 5px 8px);pointer-events:none;}
 .theme:global(.invitation) :global(.experience-events h3) {padding-right:2.5rem;}
