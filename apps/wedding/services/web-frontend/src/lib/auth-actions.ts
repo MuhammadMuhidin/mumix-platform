@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { trustedClientIp } from './trusted-client-ip';
 import { z } from 'zod';
 import { call } from './backend';
-import { email, user } from './contracts';
+import { email, user, sessionToken } from './contracts';
 import { formError, type FormState } from './forms';
 import { clearSession, setSession, requireSession,readTotpChallenge,setTotpChallenge,clearTotpChallenge } from './session';
 
@@ -70,4 +70,4 @@ export async function verifyTotp(_state:FormState,data:FormData):Promise<FormSta
  try{const result=await call('auth','/auth/totp',loginResult,{method:'POST',body:{challengeToken,code:code.data},clientIp:await trustedClientIp()});await setSession(result.sessionToken,result.expiresIn);}catch(error){return formError(error);}
  redirect('/login');
 }
-export async function cancelTotp(){await clearTotpChallenge();redirect('/login');}
+export async function cancelTotp(){const raw=await readTotpChallenge();if(raw)await call('auth','/auth/totp/cancel',z.null(),{method:'POST',body:{challengeToken:raw}});await clearTotpChallenge();redirect('/login');}

@@ -90,6 +90,7 @@ export function createAuthUseCases(repo: AuthRepo, sessions: SessionStore, totp:
       const fresh = await sessions.create(user.id, session.version + 1);
       return { user: { id: user.id, email: user.email, role: user.role }, ...fresh };
     },
+    async cancelTotp(challengeToken:string){await totp.cancel(challengeToken);},
     async verifyTotp(challengeToken:string,code:string,ip:string){
       if(!await sessions.allowLogin('totp:'+ip,'totp:'+challengeToken))throw new ApiError(429,'RATE_LIMITED','Too many attempts');
       const account=await totp.verifyChallenge(challengeToken,code);

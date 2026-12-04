@@ -25,7 +25,7 @@ function setup(role: 'ADMIN' | 'CUSTOMER' = 'CUSTOMER') {
     allowLogin: vi.fn(async () => true),
     revoke: vi.fn(async () => undefined),
   };
-  return { auth: createAuthUseCases(repo, sessions,{start:vi.fn(async()=>null),verifyChallenge:vi.fn(),configure:vi.fn()}), repo, sessions, user };
+  return { auth: createAuthUseCases(repo, sessions,{start:vi.fn(async()=>null),verifyChallenge:vi.fn(),configure:vi.fn(),cancel:vi.fn(async()=>undefined)}), repo, sessions, user };
 }
 
 describe('auth use cases', () => {

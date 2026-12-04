@@ -28,6 +28,7 @@ export function createAdminTotp(prisma:PrismaClient,master:string|undefined){
    return {challengeToken,expiresIn:300};
   });
  },
+ async cancel(raw:string){await prisma.user.updateMany({where:{totpChallengeHash:digest(raw)},data:challenge});},
  async verifyChallenge(raw:string,code:string){
   const result=await prisma.$transaction(async tx=>{
    const hash=digest(raw);

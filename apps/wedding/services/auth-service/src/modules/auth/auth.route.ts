@@ -46,6 +46,11 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
     const data=await auth.verifyTotp(body.challengeToken,body.code,request.ip);
     return reply.header('cache-control','no-store').send({success:true,data});
   });
+  app.post('/auth/totp/cancel',async(request,reply)=>{
+    const {body}=parseRequest(z.strictObject({params:emptyObject,body:z.strictObject({challengeToken:z.string().regex(/^[A-Za-z0-9_-]{43}$/)})}),request);
+    await auth.cancelTotp(body.challengeToken);
+    return reply.header('cache-control','no-store').send({success:true,data:null});
+  });
   app.post('/auth/admin-totp',async(request,reply)=>{
     const {body}=parseRequest(z.strictObject({params:emptyObject,body:z.strictObject({operation:z.enum(['status','begin','enable','disable']),password:z.string().max(128).default(''),code:z.string().max(32).default(''),enrollmentId:z.string().max(43).default('')})}),request);
     const token=/^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization??'')?.[1];

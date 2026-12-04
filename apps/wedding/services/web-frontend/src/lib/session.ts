@@ -9,7 +9,7 @@ import { sessionToken, user } from './contracts';
 const cookieName = 'wedding_session';
 const challengeCookie='wedding_totp_challenge';
 export async function readTotpChallenge(){return sessionToken.safeParse((await cookies()).get(challengeCookie)?.value).data??null;}
-export async function setTotpChallenge(token:string){const jar=await cookies();jar.delete(cookieName);jar.set(challengeCookie,token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge:300});}
+export async function setTotpChallenge(token:string){const jar=await cookies();const existing=sessionToken.safeParse(jar.get(cookieName)?.value);if(existing.success)await call('auth','/auth/logout',z.null(),{token:existing.data,method:'POST'});jar.delete(cookieName);jar.set(challengeCookie,token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'strict',path:'/',maxAge:300});}
 export async function clearTotpChallenge(){(await cookies()).delete(challengeCookie);}
 export type Role = z.infer<typeof user>['role'];
 

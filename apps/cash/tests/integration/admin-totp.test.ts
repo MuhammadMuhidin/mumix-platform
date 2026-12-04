@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {syntheticAdmin,operator,label,uid,foundation} from "../fixtures";
+import {login,changeAdminPassword,sessionChange} from "../../src/modules/auth/service";
+import {configureTotp,totpStatus,verifyLoginChallenge,cancelChallenge} from "../../src/modules/auth/admin-totp";
+import {codeAt,openSecret} from "../../src/modules/auth/totp-crypto.mjs";
+import {adminOverview} from "../../src/modules/customer-admin/service";
+import {config} from "../../src/shared/config";
+import {digest,opaque} from "../../src/modules/auth/secrets";
+
+test("admin TOTP is off by default, binds enrollment, denies replay and preserves proof on rotation",async()=>{
+ const admin=await syntheticAdmin(),op=operator();
+ try{
+  const first=await login(admin.email,admin.password,label()),other=await login(admin.email,admin.password,label());
+  assert.equal(first.challenge,null);assert.equal((await totpStatus(first.token)).enabled,false);
+  const f=await foundation(),customer=await f.customer();
+  await assert.rejects(configureTotp(customer.token,customer.password,"begin","","",uid()),{status:401});
+  const begin=await configureTotp(first.token,admin.password,"begin","","",uid());
+  const stale=begin.enrollmentId!;
+  const pending=await configureTotp(first.token,admin.password,"begin","","",uid());
+  const row=(await op.query("SELECT a.id,f.pending_secret FROM accounts a JOIN admin_totp f ON f.account_id=a.id WHERE a.email=$1",[admin.email])).rows[0];
+  const secret=openSecret(row.pending_secret,config().RATE_KEY,"cash",row.id);
+  const code=codeAt(secret,Math.floor(Date.now()/30000));
+  await assert.rejects(configureTotp(first.token,admin.password,"enable",code,stale,uid()),{status:401});
+  await assert.rejects(configureTotp(other.token,admin.password,"enable",code,pending.enrollmentId!,uid()),{status:401});
+  const enabled=await configureTotp(first.token,admin.password,"enable",code,pending.enrollmentId!,uid());
+  assert.equal(enabled.enabled,true);const codes=enabled.recoveryCodes!;assert.equal(codes.length,10);
+  for(const token of [first.token,other.token])await assert.rejects(adminOverview(token),{status:401});
+  await assert.rejects(op.query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')",[digest(opaque()),row.id]),{code:"23514"});
+  const attempt=await login(admin.email,admin.password,label());
+  assert.ok(attempt.challenge);assert.equal(attempt.token,"");
+  await assert.rejects(adminOverview(attempt.challenge),{status:401});
+  await assert.rejects(verifyLoginChallenge(attempt.challenge,code,uid()),{status:401});
+  const parallel=await Promise.allSettled([verifyLoginChallenge(attempt.challenge,codes[0],uid()),verifyLoginChallenge(attempt.challenge,codes[0],uid())]);
+  const success=parallel.filter((r):r is PromiseFulfilledResult<string>=>r.status==="fulfilled");
+  assert.equal(success.length,1);const full=success[0].value;
+  await adminOverview(full);
+  const rotated=await sessionChange(full,true);assert.ok(rotated);
+  await assert.rejects(adminOverview(full),{status:401});await adminOverview(rotated);
+  const second=await login(admin.email,admin.password,label());assert.ok(second.challenge);
+  await assert.rejects(verifyLoginChallenge(second.challenge,codes[0],uid()),{status:401});
+  await cancelChallenge(second.challenge);
+  await assert.rejects(verifyLoginChallenge(second.challenge,codes[1],uid()),{status:401});
+  const nextPassword=opaque(),fresh=await changeAdminPassword(rotated,admin.password,nextPassword,uid());
+  await adminOverview(fresh);
+  assert.equal((await configureTotp(fresh,nextPassword,"disable",codes[1],"",uid())).enabled,false);
+  await assert.rejects(adminOverview(fresh),{status:401});
+  assert.equal((await login(admin.email,nextPassword,label())).challenge,null);
+ }finally{await op.end();}
+});

@@ -5,7 +5,7 @@ import {qrMatrix} from '../../src/modules/transparency/qr.ts';
 const secret=Buffer.from('12345678901234567890');
 const master='test-only-'+ 'a'.repeat(64);
 test('RFC 6238 SHA1 vectors truncated to six digits',()=>{
- for(const [seconds,expected] of [[59,'287082'],[1111111109,'081804'],[1111111111,'050471'],[1234567890,'005924'],[2000000000,'279037'],[20000000000,'353130']]){
+ for(const [seconds,expected] of [[59,'287082'],[1111111109,'081804'],[1111111111,'050471'],[1234567890,'005924'],[2000000000,'279037'],[20000000000,'353130']] as const){
   assert.equal(codeAt(secret,Math.floor(seconds/30)),expected);
  }
 });
@@ -34,17 +34,18 @@ test('random enrollment and recovery codes',()=>{
  assert.equal(newSecret().length,20);
  const codes=newRecoveryCodes();assert.equal(new Set(codes).size,10);
  const digest=recoveryDigest(codes[0],master,'booking','a');
+ assert.ok(digest);
  assert.match(digest,/^[0-9a-f]{64}$/);
  assert.notEqual(digest,recoveryDigest(codes[0],master,'booking','b'));
  assert.equal(digest,recoveryDigest(codes[0].toUpperCase(),master,'booking','a'));
  assert.equal(recoveryDigest('123456',master,'booking','a'),null);
- assert.match(enrollmentUri(secret,'Mumix Booking','admin@example.invalid'),/^otpauth:\/\/totp\//);
+ assert.match(enrollmentUri(secret,'Mumix Cash','admin@example.invalid'),/^otpauth:\/\/totp\//);
 });
 
 test('compact enrollment URI fits the local QR generator and preserves the factor',()=>{
- const uri=compactEnrollmentUri(secret,'Mumix Booking','aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+ const uri=compactEnrollmentUri(secret,'Mumix Cash','aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
  const parsed=new URL(uri);
  assert.equal(parsed.searchParams.get('secret'),encodeBase32(secret));
- assert.equal(parsed.searchParams.get('issuer'),'Mumix Booking');
+ assert.equal(parsed.searchParams.get('issuer'),'Mumix Cash');
  assert.equal(qrMatrix(uri).length,57);
 });

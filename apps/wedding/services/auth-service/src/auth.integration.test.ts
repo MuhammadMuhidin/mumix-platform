@@ -304,6 +304,9 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     expect(codes).toHaveLength(10);
     for(const token of [old,other])expect((await app.inject({url:'/auth/session',headers:bearer(token)})).statusCode).toBe(401);
     async function challenge(){const r=await app.inject({method:'POST',url:'/auth/login',payload:{email,password}});expect(r.statusCode).toBe(200);expect(r.json().data.sessionToken).toBeUndefined();return r.json().data.challengeToken as string;}
+    const cancelled=await challenge();
+    expect((await app.inject({method:'POST',url:'/auth/totp/cancel',payload:{challengeToken:cancelled}})).statusCode).toBe(200);
+    expect((await app.inject({method:'POST',url:'/auth/totp',payload:{challengeToken:cancelled,code:codes[0]}})).statusCode).toBe(401);
     const raw=await challenge();
     expect((await app.inject({url:'/auth/session',headers:bearer(raw)})).statusCode).toBe(401);
     const verifyCode=(challengeToken:string,code:string)=>app.inject({method:'POST',url:'/auth/totp',payload:{challengeToken,code}});
