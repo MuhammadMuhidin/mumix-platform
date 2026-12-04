@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 [[ ${MUMIX_DISPOSABLE:-} == 1 ]] || { echo 'Set MUMIX_DISPOSABLE=1 on a disposable runner.' >&2; exit 2; }
 mode=${1:-}
-case "$mode" in storage|postgres|all) ;; *) echo 'Usage: verify-image-candidates.sh storage|postgres|all' >&2; exit 2;; esac
+case "$mode" in storage|postgres|scanner|all) ;; *) echo 'Usage: verify-image-candidates.sh storage|postgres|scanner|all' >&2; exit 2;; esac
 umask 077
 old_pg='postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7'
 # Catalog index digest, PostgreSQL 17.12 Debian 13. Requires docker login dhi.io.
@@ -167,9 +167,31 @@ verify_storage() {
     echo "$product: Silo fixture cutover and scoped IAM smoke passed."
   done
 }
+verify_scanner() {
+  local name="$prefix-scanner" ready=0
+  # Rebuild the official patch release with the fixed Alpine packages reported
+  # by the Cash CI artifact. Keep the image's original entrypoint and healthcheck.
+  scanner_image="$prefix-scanner:local"
+  docker build --pull --no-cache -t "$scanner_image" - <<'DOCKERFILE'
+FROM clamav/clamav:1.5.5@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
+RUN apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
+DOCKERFILE
+  # Use the image's bundled signatures without network access; never reuse
+  # a production signature volume or disable application malware scanning.
+  create_container "$name" --network none -e CLAMAV_NO_FRESHCLAMD=true -e CLAMD_STARTUP_TIMEOUT=300 "$scanner_image"
+  for ((i=0;i<90;i++)); do
+    if docker exec "$name" clamdcheck.sh >/dev/null 2>&1; then ready=1; break; fi
+    sleep 2
+  done
+  [[ $ready == 1 ]] || { echo 'Candidate ClamAV daemon failed readiness.' >&2; return 1; }
+  printf '%s\n' 'clean synthetic fixture' | docker exec -i "$name" clamdscan --stream -
+  docker stop "$name" >/dev/null
+  echo 'Candidate ClamAV daemon and clean-stream scan passed.'
+}
 images=()
 if [[ $mode == storage || $mode == all ]]; then verify_storage; images+=("$new_s3"); fi
 if [[ $mode == postgres || $mode == all ]]; then verify_postgres; images+=("$new_pg"); fi
+if [[ $mode == scanner || $mode == all ]]; then verify_scanner; images+=("$scanner_image"); fi
 # The existing strict gate is authoritative; no CVE exemptions.
 bash .github/scripts/scan-images.sh "${images[@]}"
 echo 'Candidate smoke and security scan passed. This is not production migration approval.'

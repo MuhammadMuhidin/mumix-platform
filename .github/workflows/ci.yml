@@ -18,7 +18,7 @@ on:
         type: choice
         required: false
         default: none
-        options: [none, storage, postgres, all]
+        options: [none, storage, postgres, scanner, all]
   workflow_call:
     inputs:
       product:
@@ -62,7 +62,7 @@ jobs:
         run: |
           case "$CANDIDATE_MODE" in
             none) ;;
-            storage|postgres|all) [[ "$PRODUCT" == operations || "$PRODUCT" == all ]] ;;
+            storage|postgres|scanner|all) [[ "$PRODUCT" == operations || "$PRODUCT" == all ]] ;;
             *) exit 2 ;;
           esac
       - name: Select verification gates
