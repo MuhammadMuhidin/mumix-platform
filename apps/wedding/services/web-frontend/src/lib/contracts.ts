@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const id = z.uuid();
 export const version = z.int().min(1).max(2_147_483_647);
 export const formVersion = z.string().regex(/^\d{1,10}$/).transform(Number).pipe(version);
-export const role = z.enum(['ADMIN', 'CUSTOMER']);
+const role = z.enum(['ADMIN', 'CUSTOMER']);
 export const sessionToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 export const slugSyntax = z.string().min(3).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);

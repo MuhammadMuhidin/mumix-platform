@@ -218,7 +218,9 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     }
     const oldLogin = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password:user.credential } });
     expect(oldLogin.statusCode).toBe(401);
-    const issued=responses.find(r=>r.statusCode===200)!.json().data.credential;
+    const successfulReset=responses.find(r=>r.statusCode===200);
+    if(!successfulReset)throw new Error('Expected a successful password reset');
+    const issued=successfulReset.json().data.credential;
     expect(issued).toMatch(/^[0-9a-f]{64}$/);expect(issued).not.toBe(user.credential);
     await login(email, issued);
   });
@@ -296,7 +298,8 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     const begin=await config(old,'begin',{password});expect(begin.statusCode).toBe(200);
     const enrollment=begin.json().data.enrollmentId;
     const row=await prisma.user.findUniqueOrThrow({where:{id:account.id}});
-    const secret=openSecret(row.totpPendingSecret!,'a'.repeat(64),'wedding',account.id);
+    if(!row.totpPendingSecret)throw new Error('Expected a pending TOTP secret');
+    const secret=openSecret(row.totpPendingSecret,'a'.repeat(64),'wedding',account.id);
     const code=codeAt(secret,Math.floor(Date.now()/30000));
     expect((await config(other,'enable',{password,code,enrollmentId:enrollment})).statusCode).toBe(401);
     const enabled=await config(old,'enable',{password,code,enrollmentId:enrollment});
@@ -313,7 +316,9 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     expect((await verifyCode(raw,code)).statusCode).toBe(401);
     const concurrent=await Promise.all([verifyCode(raw,codes[0]),verifyCode(raw,codes[0])]);
     expect(concurrent.map(r=>r.statusCode).sort()).toEqual([200,401]);
-    const verified=concurrent.find(r=>r.statusCode===200)!.json().data.sessionToken;
+    const successfulChallenge=concurrent.find(r=>r.statusCode===200);
+    if(!successfulChallenge)throw new Error('Expected a successful TOTP challenge');
+    const verified=successfulChallenge.json().data.sessionToken;
     expect((await app.inject({url:'/auth/session',headers:bearer(verified)})).statusCode).toBe(200);
     const next=await challenge();expect((await verifyCode(next,codes[0])).statusCode).toBe(401);
     const disabled=await config(verified,'disable',{password,code:codes[1]});expect(disabled.statusCode).toBe(200);

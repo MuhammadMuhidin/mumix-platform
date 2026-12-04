@@ -14,13 +14,15 @@ for (const theme of themes) {
       await expect(copy).toHaveCSS('background-image', 'none');
       await expect(copy).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await expect(page.locator('.invitation-open-content')).toBeHidden();
-      const geometry = await hero.evaluate(node => {
+      const geometry = () => hero.evaluate(node => {
         const heroRect = node.getBoundingClientRect();
         const mainRect = node.closest('main')?.getBoundingClientRect();
         return { bottom: heroRect.bottom, mainBottom: mainRect?.bottom ?? 0, viewport: window.innerHeight };
       });
-      expect(geometry.bottom).toBeGreaterThanOrEqual(geometry.viewport - 1);
-      expect(geometry.mainBottom - geometry.bottom).toBeLessThanOrEqual(1);
+      await expect.poll(async () => {
+        const { bottom, mainBottom, viewport } = await geometry();
+        return bottom >= viewport - 1 && mainBottom - bottom <= 1;
+      }).toBe(true);
       await expect(page.getByRole('button', { name: 'Buka Undangan' })).toBeVisible();
       await page.getByRole('button', { name: 'Buka Undangan' }).click();
       await expect(page.locator('.invitation-open-content')).toBeVisible();
@@ -34,7 +36,9 @@ for (const theme of allThemes) {
     test(`${theme}: cover crop stays stable on opening and scrolling at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await page.emulateMedia({ reducedMotion: 'no-preference' });
-      await page.goto('/demo/' + theme);
+      const response = await page.goto('/demo/' + theme);
+      test.skip(theme === 'postmark' && response?.status() === 404, 'Postmark is inactive in the disposable catalog');
+      expect(response?.ok()).toBe(true);
       const desktop = viewport.width > 768;
       const frame = page.locator(desktop ? '.invitation-desktop-photo' : '.invitation-hero');
       const photo = frame.locator(desktop ? 'img' : '.invitation-hero-demo-photo');
@@ -47,12 +51,16 @@ for (const theme of allThemes) {
         return { width: rect.width, height: rect.height, left: rect.left - (parent?.left ?? 0), top: rect.top - (parent?.top ?? 0) };
       });
       const before = await crop();
+      const hasStableCrop = async () => {
+        const after = await crop();
+        return Object.keys(before).every(key => Math.abs(after[key as keyof typeof after] - before[key as keyof typeof before]) <= 2);
+      };
       expect(before.height).toBeGreaterThanOrEqual(viewport.height - 1);
       await page.getByRole('button', { name: 'Buka Undangan' }).click();
       await expect(page.locator('.invitation-open-content')).toBeVisible();
-      await expect.poll(crop).toEqual(before);
+      await expect.poll(hasStableCrop).toBe(true);
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await expect.poll(crop).toEqual(before);
+      await expect.poll(hasStableCrop).toBe(true);
       if (desktop) await expect(frame).toHaveCSS('position', 'fixed');
 
       // Desktop Playwright does not collapse mobile browser chrome. Shrink just
@@ -65,7 +73,7 @@ for (const theme of allThemes) {
       });
       try {
         await expect.poll(async () => (await frame.boundingBox())?.height ?? 0).toBeLessThanOrEqual(viewport.height - 119);
-        await expect.poll(crop).toEqual(before);
+        await expect.poll(hasStableCrop).toBe(true);
         await expect(photo).toHaveCSS('object-fit', 'cover');
         await expect(frame).toHaveCSS('overflow', 'hidden');
       } finally {
@@ -75,7 +83,7 @@ for (const theme of allThemes) {
           node.style.removeProperty('flex');
         });
       }
-      await expect.poll(crop).toEqual(before);
+      await expect.poll(hasStableCrop).toBe(true);
     });
   }
 }

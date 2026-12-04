@@ -34,6 +34,7 @@ apply_migration prisma/migrations/20261130001100_plan_presentation/migration.sql
 psql_test < tests/integration/plan-presentation.sql
 apply_migration prisma/migrations/20261201001200_password_lifecycle/migration.sql
 apply_migration prisma/migrations/20261204001300_admin_totp/migration.sql
+apply_migration prisma/migrations/20261204001400_session_row_lock/migration.sql
 psql_test < tests/integration/auth.sql
 psql_test < tests/integration/concurrency.sql
 tmp="$(mktemp -d)"

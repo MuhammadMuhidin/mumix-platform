@@ -1,7 +1,7 @@
 import {z} from "zod";
 import {db,type Tx} from "@/shared/db";
 import {digest,opaque,passwordMatches,hashPassword,tokenPattern} from "./secrets";
-import {principal,AccessDenied} from "./guards";
+import {principal,AccessDenied,lockSession} from "./guards";
 import {startLoginChallenge} from "./admin-totp";
 export const usernameSchema=z.string().trim().toLowerCase().min(3).max(120).regex(/^[a-z0-9][a-z0-9._@-]+$/);
 export const passwordSchema=z.string().min(15).max(128);
@@ -66,7 +66,7 @@ export async function changePassword(token:string|undefined,current:string,passw
   const [locked]=await tx.$queryRaw<{id:string}[]>`SELECT id FROM accounts WHERE id=${actor.account_id}::uuid AND active AND password_hash=${account.password_hash} FOR UPDATE`;
   const currentActor=await principal(tx,token);
   if(!locked||currentActor?.account_id!==actor.account_id||currentActor.must_change_password!==actor.must_change_password)throw invalid();
-  const [oldSession]=token?await tx.$queryRaw<{totp_verified:boolean}[]>`SELECT totp_verified FROM sessions WHERE token_hash=${digest(token)} AND account_id=${actor.account_id}::uuid AND expires_at>clock_timestamp() FOR UPDATE`:[];
+  const oldSession=token?await lockSession(tx,digest(token),actor.account_id):null;
   if(!oldSession)throw invalid();
   await tx.account.update({where:{id:actor.account_id},data:{password_hash:nextHash,must_change_password:false}});
   await tx.session.deleteMany({where:{account_id:actor.account_id}});

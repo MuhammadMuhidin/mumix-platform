@@ -31,13 +31,15 @@ export function Catalog({ themes }: { themes: ThemeListing[] }) {
   function openDetails(name: string, trigger: HTMLButtonElement) {
     const dialog = detailDialog.current;
     if (!dialog || dialog.open) return;
-    detailOrigin.current = { trigger, x: window.scrollX, y: window.scrollY };
+    const origin = { trigger, x: window.scrollX, y: window.scrollY };
+    detailOrigin.current = origin;
     trigger.focus({ preventScroll: true });
     flushSync(() => setDetailTheme(name));
     dialog.showModal();
     dialog.querySelector<HTMLElement>('#collection-product-dialog-title')?.focus({ preventScroll: true });
     const content = dialog.querySelector('.mumix-product-modal-content');
     if (content) content.scrollTop = 0;
+    window.scrollTo({ left: origin.x, top: origin.y, behavior: 'instant' });
   }
 
   function restoreDetailsOrigin() {

@@ -734,7 +734,7 @@ for(const width of [390,1440])test('canonical store navigation '+width,async({pa
  await page.setViewportSize({width,height:844});
  await page.goto('/');
  await expect(page.locator('.hero a[href^="https://wa.me/"]')).toHaveCount(0);
- await expect(page.locator('main footer')).toHaveCount(0);
+ await expect(page.locator('main footer.mumix-ecosystem-footer').getByRole('link',{name:/MUMIX/})).toBeVisible();
  await expect(page.locator('body > .mumix-work-footer')).not.toBeVisible();
  await expect(page.getByRole('heading',{name:'Pertanyaan umum',exact:true})).toBeVisible();
  const nav=page.getByRole('navigation',{name:'Navigasi utama'});

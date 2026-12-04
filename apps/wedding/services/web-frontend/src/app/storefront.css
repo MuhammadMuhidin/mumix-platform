@@ -1428,6 +1428,11 @@ body:has(.mumix-page) { background: #fbf7f0; }
   }
 }
 
+@media (max-width: 44rem) and (max-height: 680px) {
+  .mumix-login-content { padding-block: .3rem; }
+  .mumix-login-content form { margin-top: .6rem; }
+}
+
 /* Keep the admin desktop sidebar background and divider full-height. */
 .mumix-dashboard--admin .mumix-admin-sidebar-container {
   min-width: 0;

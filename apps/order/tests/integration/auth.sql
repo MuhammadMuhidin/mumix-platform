@@ -50,9 +50,22 @@ DO $test$ BEGIN
 END $test$;
 INSERT INTO sessions(token_hash,account_id,expires_at,totp_verified) VALUES(repeat('f',64),'20000000-0000-4000-8000-000000000004',now()+interval '1 hour',true);
 DO $test$ BEGIN IF NOT EXISTS(SELECT 1 FROM principal(repeat('f',64)) WHERE role='ADMIN') THEN RAISE EXCEPTION 'Verified admin rejected'; END IF; END $test$;
+DO $test$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM lock_order_session(repeat('f',64),'20000000-0000-4000-8000-000000000004') WHERE totp_verified) THEN
+  RAISE EXCEPTION 'Verified session could not be locked by runtime role';
+ END IF;
+ IF EXISTS(SELECT 1 FROM lock_order_session(repeat('d',64),'20000000-0000-4000-8000-000000000001'))
+    OR EXISTS(SELECT 1 FROM lock_order_session(repeat('f',64),'20000000-0000-4000-8000-000000000001')) THEN
+  RAISE EXCEPTION 'Expired or mismatched session accepted';
+ END IF;
+ IF has_column_privilege(current_user,'sessions','totp_verified','UPDATE') THEN
+  RAISE EXCEPTION 'Runtime role can update TOTP verification state';
+ END IF;
+END $test$;
 RESET ROLE;
 SET LOCAL ROLE order_tenant;
 DO $test$ BEGIN
+ IF has_function_privilege(current_user,'lock_order_session(text,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Tenant role can lock control sessions'; END IF;
  BEGIN PERFORM active_secret FROM admin_totp; RAISE EXCEPTION 'Tenant role can read TOTP secrets'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM token_hash FROM admin_totp_challenges; RAISE EXCEPTION 'Tenant role can read challenges'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $test$;

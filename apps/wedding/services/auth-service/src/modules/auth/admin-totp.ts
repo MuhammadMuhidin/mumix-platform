@@ -66,7 +66,12 @@ export function createAdminTotp(prisma:PrismaClient,master:string|undefined){
     const counter=matchingCounter(openSecret(a.totpPendingSecret,k,'wedding',id),code);
     if(counter===null)throw invalid();
     const recoveryCodes=newRecoveryCodes();
-    await tx.user.update({where:{id},data:{...pending,...challenge,totpSecret:a.totpPendingSecret,totpLastCounter:BigInt(counter),totpRecoveryHashes:recoveryCodes.map(c=>recoveryDigest(c,k,'wedding',id)!),version:{increment:1}}});
+    const recoveryHashes=recoveryCodes.map(code=>{
+     const hash=recoveryDigest(code,k,'wedding',id);
+     if(hash===null)throw new Error('Invalid generated recovery code');
+     return hash;
+    });
+    await tx.user.update({where:{id},data:{...pending,...challenge,totpSecret:a.totpPendingSecret,totpLastCounter:BigInt(counter),totpRecoveryHashes:recoveryHashes,version:{increment:1}}});
     return {enabled:true,recoveryCodes};
    }
    if(!a.totpSecret)throw invalid();

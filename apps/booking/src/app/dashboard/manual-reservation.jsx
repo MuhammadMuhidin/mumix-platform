@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Modal,Confirmation,WorkIcon} from './work-ui';
 import ReservationConsent from '../components/reservation-consent';
 import {BookingDateCalendar,useAvailabilityPreview} from '../components/booking-availability';
@@ -16,12 +16,14 @@ async function request(action,data,signal){return responseJson(await fetch('/api
 const PAGE=12;
 export default function ManualReservation({initialDate,onClose,onCreated}){
  const [catalog,setCatalog]=useState(null),[loadError,setLoadError]=useState(''),[loadRetry,setLoadRetry]=useState(0),[selection,setSelection]=useState(null),[visitor,setVisitor]=useState(blank),[step,setStep]=useState(1),[page,setPage]=useState(0),[custom,setCustom]=useState(''),[slot,setSlot]=useState(null),[checks,setChecks]=useState(null),[retry,setRetry]=useState(0),[now,setNow]=useState(()=>Date.now()),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[discard,setDiscard]=useState(false),[dirty,setDirty]=useState(false),[msg,setMsg]=useState(''),[calendarMonth,setCalendarMonth]=useState('');
- const attempt=useRef(null),lock=useRef(false),heading=useRef(null);
+ const [attempt,setAttempt]=useState(null);
+ const lock=useRef(false),heading=useRef(null);
  useEffect(()=>{const ctl=new AbortController();fetch('/api/operator',{cache:'no-store',signal:ctl.signal}).then(responseJson).then(d=>{if(ctl.signal.aborted)return;const bounds=dateBounds(d.tenant,Date.now()),date=initialDate>=bounds.first&&initialDate<=bounds.last?initialDate:bounds.first;setCatalog(d);setSelection(initialSelection(d.services.length===1?d.services[0]:null,date));setLoadError('');}).catch(e=>{if(!ctl.signal.aborted)setLoadError(friendlyError(e));});return()=>ctl.abort();},[initialDate,loadRetry]);
  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(id);},[]);
  const tenant=catalog?.tenant,s=catalog?.services.find(x=>x.id===selection?.serviceId),shared=s?.groups.some(r=>r.kind==='shared'),groups=s?Object.entries(Object.groupBy(s.groups,r=>r.key)):[];
  const bounds=tenant?dateBounds(tenant,now):null;
- const candidates=useMemo(()=>{const list=s&&selection?slotCandidates(s,tenant,selection,now,custom):[];if(custom&&!shared)list.sort((a,b)=>Number(b.key===custom)-Number(a.key===custom));return list;},[s,tenant,selection,now,custom,shared]);
+ const slots=s&&selection?slotCandidates(s,tenant,selection,now,custom):[];
+ const candidates=custom&&!shared?slots.toSorted((a,b)=>Number(b.key===custom)-Number(a.key===custom)):slots;
  const pages=Math.max(1,Math.ceil(candidates.length/PAGE)),shownPage=Math.min(page,pages-1);
  const pageSlots=candidates.slice(shownPage*PAGE,(shownPage+1)*PAGE);
  const checkKey=pageSlots.length?JSON.stringify(pageSlots.map(x=>x.range)):'';
@@ -31,28 +33,35 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  const dateReady=!!s&&!!selection&&!participantError(selection.participants,s)&&(shared||!groups.some(([k,choices])=>choices[0].selection==='manual'&&!selection.selected[k]));
  const dates=useAvailabilityPreview('/api/operator','dates',dateReady?{serviceId:s.id,month,duration:selection.duration,participants:selection.participants,selected:shared?{}:selection.selected}:null,dateReady&&step===1&&catalog?.accepting,retry);
  useEffect(()=>{if(step!==1)return;const refresh=()=>{if(!document.hidden){setRetry(x=>x+1);setChecks(null);}};const id=setInterval(refresh,60000);document.addEventListener('visibilitychange',refresh);return()=>{clearInterval(id);document.removeEventListener('visibilitychange',refresh);};},[step]);
- useEffect(()=>{if(!slot||!current?.data)return;const i=pageSlots.findIndex(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range));if(i>=0&&current.data[i]?.available===false){setSlot(null);setMsg('Jadwal yang dipilih sudah tidak tersedia. Pilih jadwal lain.');}},[slot,current,pageSlots]);
+ const selectedSlot=slot?pageSlots.findIndex(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range)):-1;
+ if(selectedSlot>=0&&current?.data?.[selectedSlot]?.available===false){
+  setSlot(null);
+  setMsg('Jadwal yang dipilih sudah tidak tersedia. Pilih jadwal lain.');
+ }
  useEffect(()=>{
   if(!checkKey||step!==1||!catalog?.accepting)return;
   const ctl=new AbortController();const timer=setTimeout(async()=>{try{const data=await request('slots',JSON.parse(checkKey),ctl.signal);if(!ctl.signal.aborted)setChecks({key:checkKey,retry,data});}catch(e){if(!ctl.signal.aborted)setChecks({key:checkKey,retry,error:friendlyError(e)});}},250);
   return()=>{clearTimeout(timer);ctl.abort();};
  },[checkKey,retry,step,catalog?.accepting]);
- function resetSlot(){setSlot(null);setChecks(null);setPage(0);setRetry(x=>x+1);setMsg('');setVisitor(v=>({...v,methodId:'',consent:false}));attempt.current=null;}
+ function resetSlot(){setSlot(null);setChecks(null);setPage(0);setRetry(x=>x+1);setMsg('');setVisitor(v=>({...v,methodId:'',consent:false}));setAttempt(null);}
  function update(patch){setDirty(true);setSelection(v=>({...v,...patch}));resetSlot();}
  function chooseService(next){if(next.id===s?.id)return;setDirty(true);setSelection(initialSelection(next,selection.date));setVisitor(blank);setCustom('');resetSlot();}
  function changeDate(date){setCustom('');update({date});}
  function editVisitor(patch){setDirty(true);setVisitor(v=>({...v,...patch,consent:false}));setMsg('');}
  function go(next){setStep(next);setMsg('');if(next===1){setVisitor(v=>({...v,consent:false}));setRetry(x=>x+1);setChecks(null);}requestAnimationFrame(()=>heading.current?.focus());}
  function close(){if(lock.current||uncertain)return;if(dirty)setDiscard(true);else onClose();}
- function selectSlot(candidate,quote){if(!quote?.available)return;setDirty(true);setSlot({...candidate,quote});setVisitor(v=>({...v,methodId:'',consent:false}));setMsg('');attempt.current=null;}
+ function selectSlot(candidate,quote){if(!quote?.available)return;setDirty(true);setSlot({...candidate,quote});setVisitor(v=>({...v,methodId:'',consent:false}));setMsg('');setAttempt(null);}
  async function next(e){e.preventDefault();if(lock.current)return;if(step===1){if(!slot||!candidates.some(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range))){setMsg('Pilih jadwal yang tersedia terlebih dahulu.');return;}lock.current=true;setBusy(true);setMsg('');try{const q=await request('quote',slot.range);setSlot({...slot,quote:q});go(2);}catch(e){setSlot(null);setChecks(null);setRetry(x=>x+1);setMsg(bookingError(friendlyError(e)));}finally{lock.current=false;setBusy(false);}return;}
  }
  async function book(e){e.preventDefault();if(lock.current||!visitor.consent||!slot)return;if(!uncertain){try{normalizePhone(visitor.phone);if(!visitor.name.trim())throw Error('Nama pengunjung wajib diisi.');}catch(e){setMsg(bookingError(e.message));return;}}if(!uncertain&&slot.quote.upfront>0&&!catalog.methods.some(m=>m.id===visitor.methodId)){setMsg('Pilih metode pembayaran.');return;}
-  const payload=uncertain?attempt.current?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:{},methodId:slot.quote.upfront>0?visitor.methodId:null,consent:true};
-  if(!payload)return;const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,payload,key:secureKey()};
+  const payload=uncertain?attempt?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:{},methodId:slot.quote.upfront>0?visitor.methodId:null,consent:true};
+  if(!payload)return;
+  const signature=JSON.stringify(payload);
+  const submission=attempt?.signature===signature?attempt:{signature,payload,key:secureKey()};
+  setAttempt(submission);
   lock.current=true;setBusy(true);setMsg('');
-  try{const b=await request('book',{...attempt.current.payload,key:attempt.current.key});setUncertain(false);void onCreated(b);}
-  catch(e){if(e.status&&e.status<500&&!uncertain){setMsg(bookingError(e.message));if(e.status===409){setVisitor(v=>({...v,consent:false}));setSlot(null);setStep(1);setChecks(null);setRetry(x=>x+1);attempt.current=null;}}else{setUncertain(true);setMsg('Hasil pengajuan belum dapat dipastikan. Gunakan Coba lagi untuk memeriksa pengajuan yang sama.');}}
+  try{const b=await request('book',{...submission.payload,key:submission.key});setUncertain(false);void onCreated(b);}
+  catch(e){if(e.status&&e.status<500&&!uncertain){setMsg(bookingError(e.message));if(e.status===409){setVisitor(v=>({...v,consent:false}));setSlot(null);setStep(1);setChecks(null);setRetry(x=>x+1);setAttempt(null);}}else{setUncertain(true);setMsg('Hasil pengajuan belum dapat dipastikan. Gunakan Coba lagi untuk memeriksa pengajuan yang sama.');}}
   finally{lock.current=false;setBusy(false);}
  }
  const summary=slot&&s?<dl className="booking-manual-facts"><div><dt>Layanan</dt><dd>{s.name}</dd></div><div><dt>Jadwal</dt><dd>{dateLabel(slot.range.start,tenant.timezone)}<small>{clock(slot.range.start,tenant.timezone)} – {clock(slot.range.end,tenant.timezone)}{localDate(Date.parse(slot.range.start),tenant.timezone)!==localDate(Date.parse(slot.range.end),tenant.timezone)?' (hari berikutnya)':''}</small></dd></div><div><dt>Durasi</dt><dd>{durationLabel((Date.parse(slot.range.end)-Date.parse(slot.range.start))/minute)}</dd></div><div><dt>Peserta</dt><dd>{slot.range.participants}</dd></div>{Object.entries(slot.range.selected).map(([k,id])=><div key={k}><dt>{k}</dt><dd>{s.groups.find(g=>g.id===id)?.name}</dd></div>)}<div><dt>Pembayaran awal</dt><dd>{money(slot.quote.upfront)}</dd></div><div><dt>Sisa pembayaran</dt><dd>{money(slot.quote.total-slot.quote.upfront)}</dd></div></dl>:null;
@@ -72,7 +81,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
      {s&&<>
      {!shared&&<fieldset><legend>Durasi</legend>{durationOptions(s).length===1?<p className="booking-manual-fixed">{durationLabel(s.min)}</p>:durationOptions(s).length<=8?<div className="booking-manual-options">{durationOptions(s).map(n=><button type="button" key={n} className="booking-manual-choice" aria-pressed={selection.duration===n} onClick={()=>update({duration:n})}>{durationLabel(n)}</button>)}</div>:<select aria-label="Durasi" value={selection.duration} onChange={e=>update({duration:Number(e.target.value)})}>{durationOptions(s).map(n=><option key={n} value={n}>{durationLabel(n)}</option>)}</select>}</fieldset>}
      {s.minParticipants!==s.maxParticipants&&<fieldset><legend>Jumlah peserta</legend><div className="booking-manual-counter"><button type="button" className="booking-work-secondary" aria-label="Kurangi peserta" disabled={selection.participants<=s.minParticipants} onClick={()=>update({participants:Math.max(s.minParticipants,selection.participants-1)})}>−</button><input aria-label="Jumlah peserta" type="number" min={s.minParticipants} max={s.maxParticipants} value={selection.participants||''} onChange={e=>update({participants:Number(e.target.value)})}/><button type="button" className="booking-work-secondary" aria-label="Tambah peserta" disabled={selection.participants>=s.maxParticipants} onClick={()=>update({participants:Math.min(s.maxParticipants,selection.participants+1)})}>+</button></div></fieldset>}
-     {!shared&&groups.filter(([,choices])=>choices[0].selection!=='auto').map(([k,choices])=><fieldset key={k}><legend>{k}</legend><div className="booking-manual-options">{choices[0].selection==='either'&&<button type="button" className="booking-manual-choice" aria-pressed={!selection.selected[k]} onClick={()=>{const selected={...selection.selected};delete selected[k];update({selected});}}>Otomatis</button>}{choices.map(r=><button type="button" className="booking-manual-choice" key={r.id} aria-pressed={selection.selected[k]===r.id} onClick={()=>update({selected:{...selection.selected,[k]:r.id}})}>{r.name}</button>)}</div></fieldset>)}
+     {!shared&&groups.filter(([,choices])=>choices[0].selection!=='auto').map(([k,choices])=><fieldset key={k}><legend>{k}</legend><div className="booking-manual-options">{choices[0].selection==='either'&&<button type="button" className="booking-manual-choice" aria-pressed={!selection.selected[k]} onClick={()=>{const selected=Object.fromEntries(Object.entries(selection.selected).filter(([key])=>key!==k));update({selected});}}>Otomatis</button>}{choices.map(r=><button type="button" className="booking-manual-choice" key={r.id} aria-pressed={selection.selected[k]===r.id} onClick={()=>update({selected:{...selection.selected,[k]:r.id}})}>{r.name}</button>)}</div></fieldset>)}
      <fieldset><legend>Tanggal reservasi</legend><BookingDateCalendar month={month} setMonth={setCalendarMonth} date={selection.date} first={bounds.first} last={bounds.last} availability={dates} disabled={!dateReady} onRetry={()=>setRetry(x=>x+1)} onSelect={changeDate}/>{dates.data?.[selection.date]===false&&<small>Tanggal ini tidak memiliki jadwal yang tersedia. Pilih tanggal lain.</small>}{!dateReady&&<small>Lengkapi pilihan peserta dan fasilitas terlebih dahulu.</small>}</fieldset>
      {dateProblem&&<p role="alert" className="booking-manual-error">{dateProblem}</p>}{peopleProblem&&<p role="alert" className="booking-manual-error">{peopleProblem}</p>}
      {!shared&&!dateProblem&&!resourceMissing&&!peopleProblem&&<details className="booking-manual-custom"><summary>Pilih jam lain</summary><label>Jam mulai<input type="time" value={custom} onChange={e=>{setCustom(e.target.value);setDirty(true);resetSlot();}}/></label>{custom&&timeError(selection.date,custom,selection.duration,tenant,s,now)&&<p className="booking-manual-error" role="alert">{timeError(selection.date,custom,selection.duration,tenant,s,now)}</p>}</details>}
@@ -89,7 +98,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
      <p className="booking-manual-hint">{slot.quote.upfront>0?'Reservasi dikonfirmasi setelah pembayaran diterima.':(slot.quote.confirmation??s.confirmation)==='manual'?'Reservasi menunggu persetujuan operator.':'Reservasi dikonfirmasi otomatis.'} {slot.quote.total===0?'Gratis.':(slot.quote.paymentMode??s.paymentMode)==='onsite'?'Bayar di tempat.':(slot.quote.paymentMode??s.paymentMode)==='deposit'?'Pembayaran uang muka.':'Bayar penuh di muka.'}</p>
      {slot.quote.upfront>0&&<fieldset><legend>Metode pembayaran</legend><div className="booking-manual-options">{catalog.methods.map(m=><button type="button" key={m.id} disabled={busy||uncertain} className="booking-manual-choice" aria-pressed={visitor.methodId===m.id} onClick={()=>editVisitor({methodId:m.id})}>{m.label}</button>)}</div>{!catalog.methods.length&&<p role="alert">Belum ada metode pembayaran aktif.</p>}</fieldset>}
      
-     <ReservationConsent checked={visitor.consent} disabled={busy||uncertain||!slot} onChange={checked=>{setDirty(true);setVisitor(v=>({...v,consent:checked}));}} service={s} tenant={tenant} quote={slot.quote} internal refresh={signal=>request('quote',slot.range,signal)} onQuote={q=>{if(q.quoteHash!==slot.quote.quoteHash){setVisitor(v=>({...v,consent:false}));attempt.current=null;setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setSlot(old=>({...old,quote:q}));}}/>
+     <ReservationConsent checked={visitor.consent} disabled={busy||uncertain||!slot} onChange={checked=>{setDirty(true);setVisitor(v=>({...v,consent:checked}));}} service={s} tenant={tenant} quote={slot.quote} internal refresh={signal=>request('quote',slot.range,signal)} onQuote={q=>{if(q.quoteHash!==slot.quote.quoteHash){setVisitor(v=>({...v,consent:false}));setAttempt(null);setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setSlot(old=>({...old,quote:q}));}}/>
     </>}
     {msg&&<p role="alert" className="booking-manual-error">{msg}</p>}
     </fieldset>

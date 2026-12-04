@@ -1,7 +1,7 @@
 import {db,type Tx} from "@/shared/db";
 import {config} from "@/shared/config";
 import {digest,opaque,passwordMatches,tokenPattern} from "./secrets";
-import {principal} from "./guards";
+import {principal,lockSession} from "./guards";
 import {newSecret,sealSecret,openSecret,matchingCounter,newRecoveryCodes,recoveryDigest,compactEnrollmentUri,encodeBase32} from "./totp-crypto.mjs";
 export const TOTP_CHALLENGE="__Host-order-totp-challenge";
 const product="order",issuer="Mumix Order";
@@ -79,7 +79,7 @@ export async function configureTotp(raw:string|undefined,password:string,action:
   const actor=await principal(tx,raw);
   if(!locked||actor?.account_id!==initial.id||actor.role!=="ADMIN"||actor.must_change_password)throw invalid();
   const sessionHash=digest(raw),id=initial.id;
-  const [activeSession]=await tx.$queryRaw<{totp_verified:boolean}[]>`SELECT totp_verified FROM sessions WHERE token_hash=${sessionHash} AND account_id=${id}::uuid AND expires_at>clock_timestamp() FOR UPDATE`;
+  const activeSession=await lockSession(tx,sessionHash,id);
   if(!activeSession)throw invalid();
   const [factor]=await tx.$queryRaw<Factor[]>`SELECT *,pending_expires_at>clock_timestamp() AS fresh FROM admin_totp WHERE account_id=${id}::uuid`;
   if(factor?.active_secret&&!activeSession.totp_verified)throw invalid();

@@ -15,8 +15,8 @@ function setup(role: 'ADMIN' | 'CUSTOMER' = 'CUSTOMER') {
   const user = { id: userId, email, role };
   const repo = {
     findCredentials: vi.fn(async () => ({ ...user, deletedAt: null as Date | null, version: 2, passwordHash, mustChangePassword: false, temporaryPasswordExpiresAt: null as Date | null })),
-    changeAdminPassword: vi.fn(async (_id: string, _version: number, _previous: string, _next: string) => true),
-    changeCustomerPassword: vi.fn(async (_id: string, _version: number, _previous: string, _next: string, _required: boolean) => true),
+    changeAdminPassword: vi.fn<Parameters<typeof createAuthUseCases>[0]['changeAdminPassword']>().mockResolvedValue(true),
+    changeCustomerPassword: vi.fn<Parameters<typeof createAuthUseCases>[0]['changeCustomerPassword']>().mockResolvedValue(true),
     findActiveUser: vi.fn(async () => ({...user,mustChangePassword:false,totpSecret:null}) as (typeof user & {mustChangePassword:boolean;totpSecret:string|null}) | null),
   };
   const sessions = {

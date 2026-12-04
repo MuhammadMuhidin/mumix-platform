@@ -78,3 +78,7 @@ body[data-mumix-product="booking"] .booking-private-toast button:hover{backgroun
 .booking-private-sync[data-stale="true"]>span{color:#982424}
 .booking-private-sync small{font-size:.75rem;margin:0;overflow-wrap:anywhere}
 @media(max-width:44rem){.booking-private-heading>.booking-private-sync{flex:1 1 100%;justify-items:start;text-align:left}}
+@media(max-width:360px){
+ .booking-private-heading{flex-wrap:nowrap}
+ .booking-private-heading>.booking-private-sync{flex-basis:auto}
+}

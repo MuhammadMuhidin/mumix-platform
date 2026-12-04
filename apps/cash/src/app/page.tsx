@@ -146,7 +146,7 @@ export default async function Home() {
           </details>
         ))}
       </section>
-      <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX">© {new Date().getUTCFullYear()} MUMIX <span aria-hidden="true">↗</span></a></p></footer>
+      <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/">© {new Date().getUTCFullYear()} MUMIX <span aria-hidden="true">↗</span></a></p></footer>
     </div>
   );
 }

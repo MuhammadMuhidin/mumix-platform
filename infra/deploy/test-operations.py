@@ -116,7 +116,9 @@ class OperationsTests(unittest.TestCase):
                                     "services": {"postgres": {"environment": postgres}}})
         self.scenario.write_text(json.dumps(self.config))
 
-    def run_make(self, action, product, root=ROOT, **env):
+    def run_make(self, action, product, root=None, **env):
+        if root is None:
+            root = self.cash_checkout() if product == "cash" else ROOT
         return subprocess.run(["make", action, f"PRODUCT={product}"], cwd=root,
                               env=self.env | env, capture_output=True, text=True, timeout=30)
 
@@ -233,16 +235,26 @@ class OperationsTests(unittest.TestCase):
         self.assertIn("checksum migrasi", result.stderr)
         self.assertFalse(any(args[:2] in (["compose", "stop"], ["compose", "up"]) for _, args in self.calls()))
 
-    def cash_state(self, current):
-        state = self.fixture / "cash"
-        subprocess.run(["python3", "infra/configure.py"], cwd=ROOT / "apps/cash",
-                       env=self.env | {"CASH_STATE_ROOT": str(self.fixture)}, check=True, stdout=subprocess.DEVNULL)
-        config = state / "stack.env"
+    def cash_checkout(self):
+        root = self.fixture / "release"
+        return root if root.exists() else self.release_checkout("cash")
+
+    def cash_config(self):
+        return self.cash_checkout() / "apps/cash/.env"
+
+    def configure_cash_budget(self):
+        config = self.cash_config()
         settings = config.read_text()
-        for service in ("APP", "DB", "STORAGE", "SCANNER"):
+        for service in ("FRONTEND", "POSTGRES", "MINIO", "SCANNER"):
             settings = settings.replace(f"{service}_CPUS=\n", f"{service}_CPUS=1\n")
             settings = settings.replace(f"{service}_MEMORY=\n", f"{service}_MEMORY=256m\n")
         config.write_text(settings)
+
+    def cash_state(self, current):
+        state = self.fixture / "cash"
+        subprocess.run(["python3", "infra/configure.py"], cwd=self.cash_config().parent,
+                       env=self.env | {"CASH_STATE_ROOT": str(self.fixture)}, check=True, stdout=subprocess.DEVNULL)
+        self.configure_cash_budget()
         release = state / "release.json"
         release.write_text(json.dumps({"current": current}))
         return release
@@ -342,16 +354,12 @@ class OperationsTests(unittest.TestCase):
         result = self.run_make("config", "cash", **options)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("anggaran CPU", result.stderr)
-        config = self.fixture / "cash/stack.env"
+        config = self.cash_config()
         original = config.read_bytes()
         self.assertEqual(config.stat().st_mode & 0o777, 0o600)
         self.assertNotEqual(self.run_make("config", "cash", **options).returncode, 0)
         self.assertEqual(config.read_bytes(), original)
-        settings = original.decode()
-        for service in ("APP", "DB", "STORAGE", "SCANNER"):
-            settings = settings.replace(f"{service}_CPUS=\n", f"{service}_CPUS=1\n")
-            settings = settings.replace(f"{service}_MEMORY=\n", f"{service}_MEMORY=256m\n")
-        config.write_text(settings)
+        self.configure_cash_budget()
         self.assertEqual(self.run_make("config", "cash", **options).returncode, 0)
         self.assertFalse(any(set(("up", "run", "stop", "start", "build")) & set(args)
                              for _, args in self.calls()))
@@ -362,7 +370,7 @@ class OperationsTests(unittest.TestCase):
         result = self.run_make("config", "cash", CASH_STATE_ROOT=str(self.fixture))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Resource Cash existing", result.stderr)
-        self.assertFalse((self.fixture / "cash/stack.env").exists())
+        self.assertFalse(self.cash_config().exists())
 
     def test_cash_update_stops_on_build_failure_before_rollout(self):
         root = self.release_checkout("cash")

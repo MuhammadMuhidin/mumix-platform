@@ -2,9 +2,11 @@
 import {friendlyError} from '../../domain/visible-polling.mjs';
 import {Empty,ConfirmDialog,Modal,Status,WorkIcon} from './work-ui';
 import {useState,useRef} from 'react';
+import useBookingClock from '../components/use-booking-clock';
 import {openRange} from '../../domain/availability.mjs';
 const tzOffset={'Asia/Jakarta':'+07:00','Asia/Pontianak':'+07:00','Asia/Makassar':'+08:00','Asia/Jayapura':'+09:00'};
 export default function Sessions({data,onSaved}){const [serviceId,setServiceId]=useState(''),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[pending,setPending]=useState(null),[creating,setCreating]=useState(false);const lock=useRef(false);
+ const now=useBookingClock();
  const t=data.tenant,services=data.services.filter(s=>s.active&&data.groups.some(g=>g.service_id===s.id&&data.resources.some(r=>r.id===g.resource_id&&r.kind==='shared'&&r.active)));
  const service=services.find(s=>s.id===serviceId);
  const g=data.groups.filter(x=>x.service_id===serviceId),groups=Object.entries(Object.groupBy(g,x=>x.group_key)),shared=service&&g.find(x=>data.resources.some(r=>r.id===x.resource_id&&r.kind==='shared'&&r.active));
@@ -14,7 +16,7 @@ export default function Sessions({data,onSaved}){const [serviceId,setServiceId]=
   try{
    const start=new Date(f.get('start')+tzOffset[t.timezone]),end=new Date(f.get('end')+tzOffset[t.timezone]),capacity=Number(f.get('capacity')),duration=(+end-+start)/60000;
    if(!Number.isFinite(+start)||!Number.isFinite(+end)||duration<=0)throw Error('Waktu selesai harus setelah waktu mulai.');
-   if(+start<Date.now())throw Error('Sesi harus dimulai di masa mendatang.');
+   if(+start<now)throw Error('Sesi harus dimulai di masa mendatang.');
    if(duration<service.duration_min||duration>service.duration_max||(duration-service.duration_min)%service.duration_step)throw Error('Durasi sesi harus '+service.duration_min+'–'+service.duration_max+' menit, mengikuti kelipatan '+service.duration_step+' menit dari durasi minimal.');
    if(!openRange(+start-service.buffer_before*60000,+end+service.buffer_after*60000,t.timezone,t.config.schedule))throw Error('Sesi atau jeda layanan berada di luar jam operasional. Pilih waktu lain atau atur jam usaha.');
    const max=data.resources.find(r=>r.id===shared.resource_id)?.capacity??0;

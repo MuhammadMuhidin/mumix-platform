@@ -18,10 +18,10 @@ for (const viewport of [
       await page.getByRole("navigation", {name:"Navigasi utama"}).getByRole("link", { name: "Masuk", exact:true }).click();
       await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
       await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
-      await expect(page.getByLabel("Kode sekali pakai")).not.toBeVisible();
-      await page.getByText("Gunakan kode aktivasi lama",{exact:true}).click();
-      await expect(page.getByLabel("Kode sekali pakai")).toBeVisible();
-      await page.getByText("Gunakan kode aktivasi lama",{exact:true}).click();
+      const password = page.getByLabel("Kata sandi", { exact: true });
+      await expect(password).toHaveAttribute("type", "password");
+      await expect(password).toHaveAttribute("autocomplete", "current-password");
+      await expect(page.getByRole("button", { name: "Masuk", exact: true })).toBeEnabled();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath("login.png"), fullPage: true, animations: "disabled" });
     });

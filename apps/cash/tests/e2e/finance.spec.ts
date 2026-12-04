@@ -82,7 +82,7 @@ test("retry DIRECT setelah respons hilang dan reload tidak menggandakan ledger; 
   await page.goto("/dashboard/categories");
   const article = page.locator("article").filter({ has: page.getByRole("heading", { name: "Retry kategori" }) });
   const fill = async () => {
-    await article.getByText("Catat pemasukan", { exact: true }).click();
+    await article.getByRole("button", { name: "Catat pemasukan", exact: true }).click();
     await article.getByLabel("Nominal (rupiah)").fill("500000");
     await article.getByLabel("Tanggal efektif").fill("2020-01-01");
     await article.getByLabel("Keterangan").fill("Retry sintetis");

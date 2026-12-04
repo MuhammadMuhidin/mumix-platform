@@ -61,7 +61,12 @@ export function customerSubscription(token:string|undefined){
   
   const actor=await authenticate(tx,token);
   if(actor.role!=="CUSTOMER"||!actor.tenant_id)throw denied();
-  const [row]=await tx.$queryRaw<{email:string;plan:string|null;endsAt:Date|null;days:number|null}[]>`SELECT a.email,s.plan_name AS plan,s.ends_at AS "endsAt",s.days FROM accounts a JOIN tenants t ON t.owner_id=a.id LEFT JOIN subscriptions s ON s.tenant_id=t.id WHERE a.id=${actor.user_id}::uuid AND t.id=${actor.tenant_id}::uuid`;
+  const [row]=await tx.$queryRaw<{email:string;plan:string|null;endsAt:Date|null;remainingDays:number}[]>`
+   SELECT a.email,s.plan_name AS plan,s.ends_at AS "endsAt",
+    greatest(0,ceil(extract(epoch FROM (s.ends_at-statement_timestamp()))/86400))::int AS "remainingDays"
+   FROM accounts a JOIN tenants t ON t.owner_id=a.id
+   LEFT JOIN subscriptions s ON s.tenant_id=t.id
+   WHERE a.id=${actor.user_id}::uuid AND t.id=${actor.tenant_id}::uuid`;
   return row;
  });
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {codeAt,matchingCounter,encodeBase32,newSecret,sealSecret,openSecret,newRecoveryCodes,recoveryDigest,enrollmentUri,compactEnrollmentUri} from '../../src/modules/auth/totp-crypto.mjs';
-import {qrMatrix} from '../../src/modules/transparency/qr.ts';
+import {qrMatrix} from '../../src/modules/transparency/qr';
 const secret=Buffer.from('12345678901234567890');
 const master='test-only-'+ 'a'.repeat(64);
 test('RFC 6238 SHA1 vectors truncated to six digits',()=>{

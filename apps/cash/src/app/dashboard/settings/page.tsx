@@ -10,7 +10,7 @@ import { entitlementLabel } from "../overview";
 export default async function Settings() {
   const { entitlement, profile } = await protectedPage(dashboard);
   const subscription=await protectedPage(customerSubscription);
-  const remaining=subscription?.endsAt?Math.max(0,Math.ceil((subscription.endsAt.getTime()-Date.now())/86400000)):0;
+  const remaining=subscription?.remainingDays??0;
   const whatsapp = config().WHATSAPP_NUMBER;
   return (
     <CashWorkspace current="settings">

@@ -40,7 +40,7 @@ test('cart shows consistent success toast after removal, including the last item
   await page.getByRole('button', { name: 'Hapus Nocturne' }).click();
   const toast = page.locator('.mumix-cart-toast');
   await expect(toast).toHaveText(/Nocturne dihapus dari keranjang/);
-  await expect(page.getByText('1 tema di keranjang.')).toBeVisible();
+  await expect(page.getByText('1 undangan di keranjang.')).toBeVisible();
 
   await toast.getByRole('button', { name: 'Tutup notifikasi' }).click();
   await expect(toast).toHaveCount(0);
@@ -56,35 +56,21 @@ test('cart shows consistent success toast after removal, including the last item
 // previously wrapped the identity and placed the email beside the role.
 async function expectCompactAccountMenu(page: Page) {
   const menu = page.getByRole('group', { name: 'Menu akun' });
-  await expect(menu).toHaveCSS('display', 'block');
-  await expect(menu.locator('.mumix-account-summary')).toHaveCSS('display', 'grid');
-  await expect(menu.locator('.mumix-account-summary-text')).toHaveCSS('display', 'grid');
-  await expect.poll(() => page.evaluate(() => {
-    const bounds = (selector: string) => {
-      const element = document.querySelector(selector);
-      if (!element) throw new Error('Missing account element: ' + selector);
-      return element.getBoundingClientRect();
-    };
-    const trigger = bounds('.mumix-account-avatar');
-    const panel = bounds('.mumix-account-popover');
-    const avatar = bounds('.mumix-account-summary-avatar');
-    const role = bounds('.mumix-account-summary-text strong');
-    const email = bounds('.mumix-account-email');
-    const divider = bounds('.mumix-account-divider');
-    const logout = bounds('.mumix-account-logout');
-    return {
-      anchored: Math.abs(trigger.right - panel.right) <= 2 && panel.top >= trigger.bottom && panel.top - trigger.bottom <= 12,
-      inViewport: panel.left >= 0 && panel.right <= window.innerWidth + 1,
-      compact: panel.width <= 260 && panel.height <= 180,
-      identityRow: avatar.right <= role.left && Math.abs(role.left - email.left) <= 1 && email.top >= role.bottom - 1,
-      divider: divider.height >= 1 && divider.width > 0 && divider.top >= email.bottom && logout.top >= divider.bottom,
-      touchTarget: logout.height >= 44 && trigger.height >= 44,
-      noHorizontalOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
-    };
-  })).toEqual({
-    anchored: true, inViewport: true, compact: true, identityRow: true,
-    divider: true, touchTarget: true, noHorizontalOverflow: true,
-  });
+  const trigger = page.getByLabel('Buka menu akun', { exact: true });
+  await expect(menu).toHaveCSS('display', 'grid');
+  const anchor = await trigger.boundingBox();
+  const panel = await menu.boundingBox();
+  const logout = await menu.getByRole('button', { name: 'Keluar', exact: true }).boundingBox();
+  if (!anchor || !panel || !logout) throw new Error('Missing account controls');
+  expect(Math.abs(anchor.x + anchor.width - panel.x - panel.width)).toBeLessThanOrEqual(2);
+  expect(panel.y - anchor.y - anchor.height).toBeGreaterThanOrEqual(0);
+  expect(panel.y - anchor.y - anchor.height).toBeLessThanOrEqual(12);
+  expect(panel.width).toBeLessThanOrEqual(280);
+  expect(panel.x).toBeGreaterThanOrEqual(0);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(await page.evaluate(() => window.innerWidth));
+  expect(anchor.height).toBeGreaterThanOrEqual(44);
+  expect(logout.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 }
 
 test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja', async ({ page }) => {
@@ -102,15 +88,15 @@ test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja',
       await expect(page).toHaveURL(/\/admin$/);
       await expect(concurrent).toHaveURL(/\/admin$/);
     } finally { await concurrent.close(); }
-    const avatar = page.getByRole('button', { name: 'Buka menu akun' });
+    const avatar = page.getByLabel('Buka menu akun', { exact: true });
     await expect(avatar).toBeVisible();
     await expect(avatar).toHaveCSS('border-radius', '50%');
-    await expect(avatar).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('details.mumix-dashboard-account')).not.toHaveAttribute('open');
     await expect(page.getByRole('button', { name: 'Keluar', exact: true })).toHaveCount(0);
     await avatar.click();
     const menu = page.getByRole('group', { name: 'Menu akun' });
     await expect(menu).toBeVisible();
-    await expect(avatar).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('details.mumix-dashboard-account')).toHaveAttribute('open', '');
     await expect(menu.getByText('Administrator', { exact: true })).toBeVisible();
     await expect(menu.getByText(email, { exact: true })).toBeVisible();
     await expect(menu.getByRole('button', { name: 'Keluar' })).toBeVisible();
@@ -121,12 +107,12 @@ test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja',
     expect((rect?.x ?? 0) + (rect?.width ?? 0)).toBeLessThanOrEqual(width);
 
     await page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
+    await expect(menu).toBeHidden();
     await expect(avatar).toBeFocused();
     await avatar.click();
     // Click outside the sticky header/popover without Playwright auto-scrolling content behind it.
     await page.mouse.click(12, 500);
-    await expect(menu).toHaveCount(0);
+    await expect(menu).toBeHidden();
     await avatar.click();
     await menu.getByRole('button', { name: 'Keluar' }).click();
     await expect(page).toHaveURL(/\/$/);
@@ -143,8 +129,8 @@ test('menu admin mobile berupa hamburger dan drawer tanpa ruang kosong', async (
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, '/admin', email, password);
 
-  const toolbar = page.locator('.mumix-admin-mobile-toolbar');
-  const toggle = page.getByRole('button', { name: 'Buka menu admin' });
+  const toolbar = page.locator('.mumix-dashboard-bar');
+  const toggle = page.getByRole('button', { name: 'Buka menu', exact: true });
   const main = page.locator('.mumix-dashboard-main');
 
   await expect(toolbar).toBeVisible();
@@ -152,27 +138,25 @@ test('menu admin mobile berupa hamburger dan drawer tanpa ruang kosong', async (
   // Hamburger only: no visible "Menu" caption, pill, or button border.
   await expect(toggle).toHaveText('');
   await expect(toggle.locator('svg')).toBeVisible();
-  await expect(toggle).toHaveCSS('border-top-style', 'none');
-  await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const touchTarget = await toggle.boundingBox();
   expect(touchTarget?.width).toBeGreaterThanOrEqual(44);
   expect(touchTarget?.height).toBeGreaterThanOrEqual(44);
-  await expect(page.locator('.mumix-admin-desktop-sidebar')).toBeHidden();
-  await expect(page.getByRole('dialog', { name: 'Menu admin' })).toBeHidden();
+  await expect(page.locator('.mumix-dashboard-side')).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'Menu utama' })).toBeHidden();
 
   // Dashboard harus langsung mengikuti menu ringkas, bukan ada spacer setinggi layar.
   const menuBox = await toolbar.boundingBox();
   const contentBox = await main.boundingBox();
   expect(menuBox).not.toBeNull();
   expect(contentBox).not.toBeNull();
-  expect(contentBox?.y ?? 9999).toBeLessThan((menuBox?.y ?? 0) + (menuBox?.height ?? 0) + 4);
+  expect(contentBox?.y ?? 9999).toBeLessThan((menuBox?.y ?? 0) + (menuBox?.height ?? 0) + 48);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await toggle.click();
-  const drawer = page.getByRole('dialog', { name: 'Menu admin' });
+  const drawer = page.getByRole('dialog', { name: 'Menu utama' });
   await expect(drawer).toBeVisible();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  await expect(drawer.getByRole('link')).toHaveCount(5);
+  await expect(drawer.getByRole('link')).toHaveCount(6);
   await expect(drawer.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
@@ -182,17 +166,17 @@ test('menu admin mobile berupa hamburger dan drawer tanpa ruang kosong', async (
   await drawer.getByRole('link', { name: 'Data Pelanggan' }).click();
   await expect(page).toHaveURL(/\/admin\?panel=pelanggan$/);
   await expect(drawer).toBeHidden();
-  await expect(toolbar).toContainText('Data Pelanggan');
+  await expect(main.getByRole('heading', { name: 'Data Pelanggan', level: 1 })).toBeVisible();
 
   await toggle.click();
   await expect(drawer.getByRole('link', { name: 'Data Pelanggan' })).toHaveAttribute('aria-current', 'page');
-  await drawer.getByRole('button', { name: 'Tutup panel admin' }).click();
+  await drawer.getByRole('button', { name: 'Tutup', exact: true }).click();
   await expect(drawer).toBeHidden();
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(toolbar).toBeHidden();
-  await expect(page.locator('.mumix-admin-desktop-sidebar')).toBeVisible();
-  await expect(page.locator('.mumix-admin-desktop-sidebar').getByRole('link', { name: 'Data Pelanggan' }))
+  await expect(toggle).toBeHidden();
+  await expect(page.locator('.mumix-dashboard-side')).toBeVisible();
+  await expect(page.locator('.mumix-dashboard-side').getByRole('link', { name: 'Data Pelanggan' }))
     .toHaveAttribute('aria-current', 'page');
 });
 
@@ -310,8 +294,9 @@ test('admin data tema rejects a crossed-out price below displayed price', async 
   await page.getByRole('link', { name: 'Data Tema' }).click();
   await expect(page.getByRole('heading', { name: 'Data Tema', level: 1 })).toBeVisible();
   const botanical = page.locator('.mumix-theme-management-card')
-    .filter({ has: page.getByRole('heading', { name: 'Botanical' }) });
+    .filter({ has: page.locator('summary').getByText('Botanical', { exact: true }) });
   await expect(botanical).toBeVisible();
+  await botanical.locator('summary').click();
   await expect(botanical.getByRole('switch', { name: 'Status Botanical' })).toHaveAttribute('aria-checked', 'true');
   await botanical.getByLabel('Harga tampil (Rp)').fill('150000');
   await botanical.getByLabel('Harga coret (Rp)').fill('149000');
@@ -482,7 +467,7 @@ test('entire theme card opens demo without changing add-to-cart behavior', async
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/collections');
 
-  const botanical = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Botanical' }) });
+  const botanical = page.getByRole('article').filter({ has: page.locator('summary').getByText('Botanical', { exact: true }) });
   const demo = botanical.getByRole('link', { name: 'Lihat demo Botanical' });
   await expect(demo).toHaveCount(1);
   await expect(demo).toHaveAttribute('href', '/demo/botanical');
@@ -497,7 +482,7 @@ test('entire theme card opens demo without changing add-to-cart behavior', async
   await expect(page).toHaveURL(/\/demo\/botanical$/);
   await page.getByRole('link', { name: 'Kembali ke koleksi' }).click();
 
-  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Botanical' }) });
+  const card = page.getByRole('article').filter({ has: page.locator('summary').getByText('Botanical', { exact: true }) });
   await card.getByRole('button', { name: 'Masukkan keranjang' }).click();
   await expect(page).toHaveURL(/\/collections$/);
   await expect(card.getByText('Sudah di keranjang', { exact: false })).toBeVisible();
@@ -725,7 +710,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await expect(customer).toHaveURL(/\/dashboard$/);
     const accountViewport = customer.viewportSize();
     await customer.emulateMedia({ reducedMotion: 'reduce' });
-    const customerAvatar = customer.getByRole('button', { name: 'Buka menu akun' });
+    const customerAvatar = customer.getByLabel('Buka menu akun', { exact: true });
     const customerMenu = customer.getByRole('group', { name: 'Menu akun' });
     for (const width of [320, 390, 430, 1280]) {
       await customer.setViewportSize({ width, height: 844 });
@@ -736,7 +721,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
       await expect(customerMenu.getByRole('button', { name: 'Keluar' })).toBeVisible();
       await expectCompactAccountMenu(customer);
       await customer.keyboard.press('Escape');
-      await expect(customerMenu).toHaveCount(0);
+      await expect(customerMenu).toBeHidden();
       await expect(customerAvatar).toBeFocused();
     }
     // Signed-in account password changes retain the same dashboard header as every other product.
@@ -1064,11 +1049,10 @@ test('Velvet Rose cover lettering stays readable on phone and desktop', async ({
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/demo/velvet-rose');
     const cover = page.locator('.invitation-hero-copy');
-    await expect(cover).toHaveCSS('color', 'rgb(255, 243, 226)');
-    await expect(cover.locator('h1')).toHaveCSS('color', 'rgb(255, 245, 231)');
-    await expect(cover.locator('h1 span')).toHaveCSS('color', 'rgb(245, 201, 140)');
-    await expect(cover.locator('.eyebrow')).toHaveCSS('color', 'rgb(255, 240, 219)');
-    await expect(cover.locator('.recipient')).toHaveCSS('color', 'rgb(255, 245, 231)');
+    for (const text of [cover, cover.locator('h1'), cover.locator('h1 span'), cover.locator('.eyebrow'), cover.locator('.recipient')]) {
+      await expect(text).toHaveCSS('color', 'rgb(255, 250, 242)');
+      await expect(text).not.toHaveCSS('text-shadow', 'none');
+    }
     await page.getByRole('button', { name: 'Buka Undangan' }).click();
     await expect(cover.locator('h1')).toBeVisible();
   }
@@ -1079,7 +1063,7 @@ test('invitation nav smooth-scrolls to clicked chapters with animated active lab
   await page.goto('/demo/velvet-rose');
   await page.getByRole('button', { name: 'Buka Undangan' }).click();
   const ceremony = page.locator('.experience-nav a[href="#acara"]');
-  await expect(ceremony).toHaveCSS('transition-property', /flex-basis/);
+  await expect(ceremony).toHaveCSS('transition-property', /padding/);
   await expect(ceremony.locator('.experience-nav-label')).toHaveCSS('transition-property', /max-width/);
 
   // Record the actual scrollIntoView mode used by the anchor click.

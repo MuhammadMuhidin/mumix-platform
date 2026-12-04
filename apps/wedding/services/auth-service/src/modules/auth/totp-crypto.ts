@@ -1,7 +1,7 @@
 import {createCipheriv,createDecipheriv,createHmac,hkdfSync,randomBytes,timingSafeEqual} from 'node:crypto';
 
 const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-export const STEP_SECONDS=30;
+const STEP_SECONDS=30;
 export function encodeBase32(bytes:Buffer){
  let output='',value=0,bits=0;
  for(const byte of bytes){value=(value<<8)|byte;bits+=8;while(bits>=5){bits-=5;output+=alphabet[(value>>>bits)&31];}}
