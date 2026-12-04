@@ -10,6 +10,9 @@ ORIGIN = "https://auth.mumix.biz.id"
 ISSUER = ORIGIN + "/realms/mumix-admin"
 DISCOVERY = ISSUER + "/.well-known/openid-configuration"
 MAX_BODY = 256 * 1024
+PRODUCT_CONTAINERS = {"booking": "booking-frontend", "cash": "cash-frontend",
+                      "order": "order-frontend", "wedding": "wedding-core"}
+USER_AGENT = "MUMIX-Identity-Preflight/1.0"
 DENIED = ("/", "/admin/", "/admin/realms/mumix-admin",
           "/realms/master/.well-known/openid-configuration", "/health/ready", "/metrics")
 
@@ -31,7 +34,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 def request(url, headers=None, read_body=False):
     # No ambient HTTP proxy, redirects or TLS verification exceptions.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    req = urllib.request.Request(url, headers=headers or {})
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
     try:
         response = opener.open(req, timeout=8)
     except urllib.error.HTTPError as error:
@@ -88,11 +91,14 @@ def local_checks():
 
 
 def tls_checks():
-    for headers in ({}, {"X-Forwarded-Host": "invalid.example",
+    for phase, headers in (("normal", {}), ("forwarded-host", {"X-Forwarded-Host": "invalid.example",
                           "X-Forwarded-Proto": "http", "X-Forwarded-Port": "80",
-                          "Forwarded": "host=invalid.example;proto=http"}):
+                          "Forwarded": "host=invalid.example;proto=http"})):
         status, body = request(DISCOVERY, headers, read_body=True)
-        require(status == 200, "Discovery HTTPS gagal: HTTP " + str(status))
+        if phase == "forwarded-host" and status in (400, 403):
+            print("OK manipulasi forwarded header ditolak HTTP " + str(status))
+            continue
+        require(status == 200, "Discovery HTTPS gagal (" + phase + "): HTTP " + str(status))
         discovery_document(json.loads(body))
     print("OK HTTPS, issuer, endpoint, PKCE dan uji forwarded host")
     status, body = request(ISSUER + "/protocol/openid-connect/certs", read_body=True)
@@ -105,7 +111,7 @@ def tls_checks():
         print("OK ditolak " + path)
 
 
-def booking_egress():
+def product_egress(product):
     # Execute read-only Node fetch inside the existing frontend. No secrets, no
     # token grant, no state change. This verifies the container's DNS/TLS path.
     code = """async function main() {
@@ -120,21 +126,26 @@ def booking_egress():
         code_challenge_methods_supported:doc.code_challenge_methods_supported,
         id_token_signing_alg_values_supported:doc.id_token_signing_alg_values_supported}));
     } main().catch(()=>process.exit(1));"""
-    discovery_document(json.loads(docker("exec", "booking-frontend", "node", "-e", code)))
-    print("OK egress OIDC Booking")
+    discovery_document(json.loads(docker("exec", PRODUCT_CONTAINERS[product], "node", "-e", code)))
+    print("OK egress OIDC " + product)
+
+
+def booking_egress():
+    product_egress("booking")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tls", action="store_true", help="Uji HTTPS melalui DNS staging yang telah diisolasi")
     parser.add_argument("--external", action="store_true", help="Hanya uji HTTPS dari luar ingress operator")
+    parser.add_argument("--products", action="store_true", help="Uji egress OIDC seluruh produk")
     parser.add_argument("--booking", action="store_true", help="Uji egress frontend Booking staging")
     parser.add_argument("--staging-approval", choices=["isolated"])
     args = parser.parse_args()
-    if args.external and (args.tls or args.booking):
+    if args.external and (args.tls or args.booking or args.products):
         parser.error("--external tidak digabung dengan --tls atau --booking")
-    if args.booking and not args.tls:
-        parser.error("--booking memerlukan --tls")
+    if (args.booking or args.products) and not args.tls:
+        parser.error("--booking/--products memerlukan --tls")
     if (args.tls or args.external) and args.staging_approval != "isolated":
         parser.error("Pastikan DNS/TLS dan akun staging terisolasi; gunakan --staging-approval isolated")
     try:
@@ -142,7 +153,10 @@ def main():
             local_checks()
         if args.tls or args.external:
             tls_checks()
-        if args.booking:
+        if args.products:
+            for product in PRODUCT_CONTAINERS:
+                product_egress(product)
+        elif args.booking:
             booking_egress()
     except CheckError as error:
         print("GAGAL: " + str(error), file=sys.stderr)
