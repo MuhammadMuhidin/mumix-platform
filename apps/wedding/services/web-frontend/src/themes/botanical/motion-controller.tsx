@@ -20,7 +20,7 @@ export function BotanicalMotion({children}: {children:ReactNode}) {
       revealObserver.unobserve(node);
       if (node.dataset.gardenShown) return;
       node.dataset.gardenShown = 'true';
-      if (animate && !media.matches && !document.hidden) {
+      if (animate && !media.matches && !document.hidden && !node.matches(':focus-within')) {
         const rule = motionRules.find(item => node.matches(item.selector));
         if (rule) node.dataset.gardenReveal = rule.name;
       }
@@ -91,7 +91,11 @@ export function BotanicalMotion({children}: {children:ReactNode}) {
     const onFocus = (event:FocusEvent) => {
       if (!(event.target instanceof HTMLElement)) return;
       for (let node:HTMLElement|null=event.target;node && node!==root;node=node.parentElement) {
-        if (targets.has(node)) finish(node,false);
+        if (targets.has(node)) {
+          finish(node,false);
+          // Removing focus must not restart a completed CSS animation.
+          delete node.dataset.gardenReveal;
+        }
       }
     };
     const syncMotion = () => {
@@ -107,6 +111,10 @@ export function BotanicalMotion({children}: {children:ReactNode}) {
       if (media.matches || !(event.target instanceof Element) || !event.target.closest('.invitation-hero-copy > button')) return;
       const hero=root.querySelector<HTMLElement>('.invitation-hero');
       if (!hero) return;
+      for (const node of artwork) if (hero.contains(node)) {
+        showArt(node,false);
+        delete node.dataset.gardenArtEnter;
+      }
       hero.dataset.gardenOpening='true';
       window.clearTimeout(openingTimer);
       openingTimer=window.setTimeout(()=>{delete hero.dataset.gardenOpening;},900);

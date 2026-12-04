@@ -9,12 +9,13 @@
 .invitation.botanical .garden-object--top-right {top:0;right:0;transform:scaleY(-1);}
 .invitation.botanical .garden-object--bottom-left {bottom:0;left:0;transform:scaleX(-1);}
 .invitation.botanical .garden-object--bottom-right {bottom:0;right:0;}
-.invitation.botanical .garden-object--crown {top:.25rem;left:50%;translate:-50% 0;width:clamp(5rem,30cqw,9rem);}
+.invitation.botanical .garden-object--crown {top:.25rem;left:50%;translate:-50% 0;width:clamp(7rem,44cqw,13rem);}
+.invitation.botanical .garden-object--crown svg {max-height:clamp(3.5rem,15cqw,5.3rem);}
 .invitation.botanical .garden-object--hem {bottom:.4rem;left:50%;translate:-50% 0;width:clamp(4rem,27cqw,8rem);}
 .invitation.botanical :is(.garden-object--crown,.garden-object--hem) .garden-object-entry {transform-origin:center;}
 .invitation.botanical .invitation-hero .garden-corner {width:clamp(2.7rem,13cqw,5rem);}
 .invitation.botanical .experience-footer .garden-corner {width:clamp(4rem,22cqw,8rem);}
-.invitation.botanical .theme-atmosphere[data-chapter="mempelai"] .garden-object--crown {width:clamp(6rem,35cqw,10rem);}
+.invitation.botanical .theme-atmosphere[data-chapter="mempelai"] .garden-object--crown {width:clamp(7rem,46cqw,13rem);}
 .invitation.botanical .theme-atmosphere[data-chapter="penutup"] .garden-object--hem {width:clamp(6rem,35cqw,10rem);}
 @media (prefers-reduced-motion:no-preference) {
   .invitation.botanical [data-garden-art-pending] {opacity:0;}

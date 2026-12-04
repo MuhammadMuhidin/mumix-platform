@@ -82,7 +82,9 @@ test('Botanical reveals once per page visit without flicker and pauses ornaments
   await expect(card).toHaveAttribute('data-garden-reveal','BotanicalBrideReveal');
   await expect(card).toHaveAttribute('data-test-reveal-count','1');
   await expect(section).toHaveAttribute('data-garden-active','true');
+  await section.locator('.garden-object--top-left').scrollIntoViewIfNeeded();
   await expect(section.locator('.garden-object--top-left')).toHaveAttribute('data-garden-art-shown','true');
+  await card.scrollIntoViewIfNeeded();
   await expect(leaf).toHaveCSS('animation-play-state','running');
   await expect(card).toHaveCSS('opacity','1');
   // Repeated scrolling, even after leaving a chapter, must not restart its reveal.
