@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 export PRODUCT
 
-.PHONY: help config status verify build deploy update resources restart rollback admin reset-password reset-mfa logs images
+.PHONY: sso-staging help config status verify build deploy update resources restart rollback admin reset-password reset-mfa logs images
 help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
@@ -50,7 +50,13 @@ help:
 		'  - Landing tidak memiliki admin atau database.' \
 		'  - Identity: staging terisolasi; update dan rollback image memerlukan backup terverifikasi.' \
 		'  - Identity: tutup ingress; IDENTITY_PROXY_APPROVAL=ingress-closed make update PRODUCT=identity memperbaiki trusted proxy dengan backup otomatis.' \
+		'  - Identity: make sso-staging PRODUCT=identity untuk integrasi pada fixture disposable.' \
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
 config status verify build deploy update resources restart rollback admin reset-password reset-mfa logs images:
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
+
+# Explicit isolated-fixture parameters; production flags remain disabled by default.
+sso-staging:
+	@test "$(PRODUCT)" = identity || { echo 'Gunakan PRODUCT=identity'; exit 2; }
+	@python3 apps/identity/infra/sso_staging.py --fixture "${IDENTITY_TEST_PRODUCT_FIXTURE}" --ca "${IDENTITY_TEST_CA}" --chromium "${IDENTITY_TEST_CHROMIUM}" --admin-port "${IDENTITY_TEST_PORT}" --proxy-port "${IDENTITY_TEST_PROXY_PORT}"
