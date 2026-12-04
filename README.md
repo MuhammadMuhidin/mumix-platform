@@ -1,39 +1,39 @@
 # MUMIX Platform
 
-Monorepo untuk portal MUMIX dan produk independen. Kode, konfigurasi, lockfile, skema database, dan tes pada checkout ini adalah sumber kebenaran teknis.
+Monorepo aplikasi independen, dengan kode, konfigurasi, lockfile, schema/migrasi dan tes sebagai sumber implementasi.
 
-| Produk | Domain | Dokumentasi |
+| Produk | Domain | Stack dan dokumentasi |
 | --- | --- | --- |
-| Landing | https://www.mumix.biz.id | [Portal](apps/landing/README.md) |
-| Wedding | https://wedding.mumix.biz.id | [Aturan engineering](apps/wedding/AGENTS.md) · [Proses bisnis](apps/wedding/docs/business-process.md) · [Deployment](apps/wedding/docs/vps-deployment.md) |
-| Cash | https://cash.mumix.biz.id | [Aplikasi](apps/cash/README.md) · [Arsitektur](apps/cash/docs/architecture.md) · [Runbook](apps/cash/docs/operations.md) |
+| Landing | https://www.mumix.biz.id | [Astro static, Nginx](apps/landing/README.md) |
+| Wedding | https://wedding.mumix.biz.id | [Frontend, core, backend, worker; PostgreSQL, Redis, MinIO](apps/wedding/README.md) · [AGENTS](apps/wedding/AGENTS.md) |
+| Cash | https://cash.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/cash/README.md) · [AGENTS](apps/cash/AGENTS.md) |
+| Order | https://order.mumix.biz.id | [Next.js, Prisma, PostgreSQL, MinIO](apps/order/README.md) · [AGENTS](apps/order/AGENTS.md) |
+| Booking | https://booking.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/booking/README.md) · [AGENTS](apps/booking/AGENTS.md) |
 
-## Struktur
-- `apps/landing`: Astro static, Nginx, npm.
-- `apps/wedding`: frontend, core, backend dan worker, dengan PostgreSQL, Redis dan MinIO; pnpm per service.
-- `apps/cash`: modular monolith Next.js, PostgreSQL, MinIO dan ClamAV; npm.
-- `apps/order`: aplikasi QR meja Mumix Order (Next.js, Prisma, PostgreSQL, MinIO); operator produksi tersedia, menunggu verifikasi rilis. [Status dan pengujian](apps/order/README.md).
-- `apps/booking`: reservasi jasa/fasilitas Next.js, PostgreSQL, MinIO dan ClamAV; [status](apps/booking/README.md) · [operasi](apps/booking/docs/operations.md). Belum siap produksi.
-- `infra/`: operasi per produk dan standar image/Compose.
-- `.github/workflows/ci.yml`, `security.yml`, `release.yml`: gate CI berbasis perubahan produk, keamanan, dan rilis manual.
-
-Produk memiliki build context, deployment, data, sesi dan credential terpisah. Hanya ingress menggunakan jaringan bersama jika dikonfigurasi.
+Setiap produk memiliki build context, deployment, data, sesi dan credential terpisah; hanya ingress memakai network bersama. [Aturan engineering](AGENTS.md), [operasi/Compose/image](infra/README.md), [design system](design-system/README.md).
 
 ## Operasi dari root
 
 ```sh
 make help
-make config PRODUCT=landing
-make status PRODUCT=wedding
+make config PRODUCT=cash
+make deploy PRODUCT=cash
+make status PRODUCT=cash
 make verify PRODUCT=cash
+git pull --ff-only
+make update PRODUCT=cash
 ```
+Ganti PRODUCT dengan satu produk eksplisit. Target lain: build, resources, restart, rollback, admin, reset-password, logs, images. Config hanya menginisialisasi/memvalidasi konfigurasi privat; deploy/update build bila perlu, rollout dan verifikasi internal. Backup/persetujuan migrasi sesuai produk; lihat runbook. VERIFY_PUBLIC=1 memeriksa HTTPS publik. Jangan ganti secret atau hapus volume existing.
 
-Target tersedia: `config`, `status`, `verify`, `build`, `deploy`, `update`, `restart`, `rollback`. Gunakan satu produk eksplisit. `config` menginisialisasi konfigurasi privat pada instalasi kosong; `deploy` dan `update` melakukan build bila diperlukan dan verifikasi internal, serta membutuhkan persetujuan dan konfigurasi operator; lihat [runbook platform](infra/deploy/README.md), [Compose](infra/compose/README.md), dan [standar image](infra/docker/README.md).
+## Pengembangan dan rilis
 
-## Pengembangan dan verifikasi
+Gunakan lockfile dan tes tiap produk; Landing npm ci/build/test, Wedding pnpm per service dan Compose provision, Cash npm ci/make test (Docker), Order dan Booking ikuti release gate masing-masing. Platform CI (`.github/workflows/ci.yml`) menyediakan gate Landing/Wedding/Cash/Order/Booking/operations. Trigger push/PR saat ini dinonaktifkan karena kuota; jalankan workflow_dispatch dengan pilihan produk atau all. Saat trigger otomatis diaktifkan kembali, gate dipilih berdasarkan perubahan; source security dan scan image sesuai gate, E2E Wedding menguji Prisma offline. Rilis Cash melalui workflow Release pada main setelah tes/scan; gunakan artefak setelah verifikasi. Booking juga punya gate lokal `apps/booking/infra/verify-release.sh`. Hasil tes berlaku hanya untuk revisi yang diuji; kode/dokumen/container sehat bukan bukti deploy atau production readiness. Riwayat perubahan di Git/PR; kontrak, keamanan, atribusi dan runbook aktif di README produk.
 
-Jalankan perintah lokal dari direktori produk masing-masing. Landing: `npm ci`, `npm run build`, `npm test`. Wedding: ikuti AGENTS dan lockfile service; validasi Compose dengan `docker compose --env-file .env.example --profile provision config --quiet`. Cash: `npm ci`, `make test` (memerlukan Docker).
+## Siklus kata sandi akun
 
-CI memilih gate Landing, Wedding, Cash dan operasi. Source security berlaku untuk produk terpilih, scan image menggunakan image yang sudah dibangun, dan tes engine Prisma offline dijalankan dalam job E2E Wedding. Rilis Cash hanya dikemas melalui workflow Release pada main setelah tes dan scan Cash; gunakan artefak hanya setelah verifikasi platform lulus. Hasil CI/tes berlaku untuk revisi yang diuji saja. Keberadaan kode dan dokumentasi bukan bukti bahwa layanan telah dideploy atau siap produksi. Riwayat perubahan tersedia melalui Git dan PR.
+Berlaku untuk Wedding, Cash, Order dan Booking, dengan autentikasi, data dan sesi masing-masing tetap independen.
 
-Booking menggunakan gate lokal terisolasi (apps/booking/infra/verify-release.sh), bukan bukti CI lulus. Domain publik belum diaktifkan oleh PR.
+- Pelanggan/pemilik baru atau direset (termasuk kasir Order dan staf Booking) mendapat kata sandi sementara 24 jam, CSPRNG 32 byte (64 hex), diterbitkan server setelah transaksi berhasil, disimpan sebagai hash Argon2id. Form provisioning tidak menerima password pilihan operator; admin platform memakai CLI bootstrap/reset terpisah.
+- Sesi login pertama terbatas sampai password pribadi 15–128 karakter, berbeda dan dikonfirmasi; tidak perlu input ulang password sementara. Akun aktif lama tidak dipaksa ganti melalui migrasi.
+- Ganti mandiri melalui menu akun memerlukan password saat ini dan konfirmasi password baru. Reset/ganti mencabut sesi lama dan dicatat dalam audit; jangan simpan atau log credential plaintext.
+- Pemulihan admin produksi mengikuti [runbook operator](infra/README.md#pemulihan-admin).
