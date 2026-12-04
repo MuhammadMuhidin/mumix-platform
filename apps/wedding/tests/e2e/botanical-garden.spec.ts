@@ -24,11 +24,17 @@ for (const width of [320, 390, 430, 1280]) {
         const name = el.querySelector('h3')!.getBoundingClientRect();
         const box = el.getBoundingClientRect();
         const ornament = getComputedStyle(el, '::after');
+        const imageColumn = parseFloat(getComputedStyle(el).gridTemplateColumns.split(' ')[
+          getComputedStyle(el.querySelector('img')!).gridColumnStart === '2' ? 1 : 0
+        ]);
+        const flowerWidth = parseFloat(ornament.width);
         return {
           imageLeft: image.left, imageRight: image.right, imageBottom: image.bottom,
           nameLeft: name.left, nameRight: name.right, nameTop: name.top,
           ornament: ornament.backgroundImage, pointer: ornament.pointerEvents,
           animation: ornament.animationName,
+          reservedSide: imageColumn - image.width,
+          flowerWidth,
           fits: image.left >= box.left - 1 && image.right <= box.right + 1 &&
             name.left >= box.left - 1 && name.right <= box.right + 1,
         };
@@ -37,6 +43,8 @@ for (const width of [320, 390, 430, 1280]) {
       expect(geometry.pointer).toBe('none');
       expect(geometry.animation).toBe('none');
       expect(geometry.fits).toBe(true);
+      expect(geometry.reservedSide).toBeGreaterThanOrEqual(24);
+      expect(geometry.flowerWidth - geometry.reservedSide).toBeLessThanOrEqual(16);
       if (panelWidth >= 360) {
         if (index === 0) expect(geometry.imageRight).toBeLessThanOrEqual(geometry.nameLeft + 1);
         else expect(geometry.imageLeft).toBeGreaterThanOrEqual(geometry.nameRight - 1);
@@ -50,7 +58,7 @@ for (const width of [320, 390, 430, 1280]) {
       expect(style.image).toContain('botanical-bouquet.svg');
       expect(style.pointer).toBe('none');
     }
-    await expect(theme.locator('.experience-events')).toHaveCSS('background-image', /botanical-gate\.svg/);
+    expect(await theme.locator('.experience-events').evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('botanical-gate.svg');
     const story = theme.locator('.experience-story');
     if (await story.count()) {
       expect(await story.evaluate(el => getComputedStyle(el, '::before').backgroundImage)).toContain('botanical-vine.svg');
@@ -88,7 +96,15 @@ test('Botanical floral animation runs only in active chapters', async ({ page })
   const card = section.locator('.experience-couple article').first();
   await card.scrollIntoViewIfNeeded();
   await expect(section).toHaveAttribute('data-garden-active', 'true');
+  await expect(section).toHaveCSS('animation-name', 'BotanicalSectionEnter');
+  expect(await section.evaluate(el => getComputedStyle(el, '::before').animationName)).toBe('BotanicalCornerSway');
+  expect(await section.evaluate(el => getComputedStyle(el, '::before').animationPlayState)).toBe('running');
   await expect.poll(() => card.evaluate(el => getComputedStyle(el, '::after').animationPlayState)).toBe('running');
   await page.locator('.experience-footer').scrollIntoViewIfNeeded();
   await expect.poll(() => card.evaluate(el => getComputedStyle(el, '::after').animationPlayState)).toBe('paused');
+  await expect(section).not.toHaveAttribute('data-garden-active', 'true');
+  await card.scrollIntoViewIfNeeded();
+  await expect(section).toHaveAttribute('data-garden-active', 'true');
+  await expect(section).toHaveCSS('animation-name', 'BotanicalSectionEnter');
+  await expect.poll(() => card.evaluate(el => getComputedStyle(el, '::after').animationPlayState)).toBe('running');
 });
