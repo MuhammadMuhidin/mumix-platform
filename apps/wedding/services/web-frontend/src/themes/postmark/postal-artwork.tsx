@@ -33,10 +33,10 @@ function Envelope({ gift = false, closed = false }: { gift?: boolean; closed?: b
 function Prints() {
   return <>
     <g transform="rotate(-9 119 72)"><rect x="74" y="25" width="91" height="98" fill="#fff9ef" stroke="#bfa98c"/><rect x="81" y="32" width="77" height="76" fill="#d7c6a7"/>
-      <><path d="M81 108l21-29 16 15 15-23 25 37" fill="#879579"/><circle cx="143" cy="47" r="8" fill="#f5e3b5"/></>
+      <path d="M81 108l21-29 16 15 15-23 25 37" fill="#879579"/><circle cx="143" cy="47" r="8" fill="#f5e3b5"/>
       <path d="m74 31 29-15 5 11-29 15Z" fill="#d8ba8e" opacity=".92"/></g>
     <g transform="rotate(9 180 70)"><rect x="136" y="24" width="91" height="98" fill="#fff9ef" stroke="#bfa98c"/><rect x="143" y="31" width="77" height="76" fill="#e1c3b3"/>
-      <><path d="M143 107l20-27 18 15 17-22 22 34" fill="#aa777a"/><circle cx="207" cy="45" r="8" fill="#fff0cc"/></>
+      <path d="M143 107l20-27 18 15 17-22 22 34" fill="#aa777a"/><circle cx="207" cy="45" r="8" fill="#fff0cc"/>
       <path d="m198 16 30 15-5 11-30-15Z" fill="#d8ba8e" opacity=".92"/></g>
   </>;
 }
