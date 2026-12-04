@@ -240,7 +240,7 @@ for (const size of sizes) {
         page.getByText("Ubah filter atau tambahkan data untuk memulai.", { exact: true }),
       ).toBeVisible();
       await page.goto("/dashboard/ledger");
-      await capture(page, "customer-cashflow", "Cashflow");
+      await capture(page, "customer-cashflow", "Arus Kas");
 
       await dashboardLink(page, "Transparansi");
       await expect(page.getByRole("checkbox")).toHaveCount(8);
