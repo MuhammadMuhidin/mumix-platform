@@ -8,7 +8,7 @@ export default function PasswordForm({requiredChange=false}){
   const data=Object.fromEntries(new FormData(e.currentTarget));if(requiredChange)data.current='';
   if(data.password!==data.confirmation||data.current===data.password){setError('Kata sandi baru harus berbeda dan konfirmasi harus cocok.');return;}
   submitting.current=true;setBusy(true);setError('');
-  try{const r=await fetch('/api/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok){setError(result.error||'Perubahan belum tersimpan.');return;}location.assign('/dashboard');}
+  try{const r=await fetch('/api/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok){setError(result.error||'Perubahan belum tersimpan.');return;}location.replace('/login');}
   catch{setError('Perubahan belum dapat dikonfirmasi. Coba masuk kembali.');}
   finally{submitting.current=false;setBusy(false);}
  }

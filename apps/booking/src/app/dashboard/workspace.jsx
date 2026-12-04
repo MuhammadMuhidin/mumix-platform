@@ -9,4 +9,4 @@ export function bookingWorkspaceContext(actor){
  const links=actor.role==='admin'?adminLinks:[['operasional','Reservasi'],['laporan','Laporan'],...(actor.role==='owner'?ownerLinks:[])];
  return {role,links};
 }
-export default function BookingWorkspace({actor,current,children}){const {role,links}=bookingWorkspaceContext(actor);return <DashboardShell product="Booking" role={role} navigation={<BookingWorkspaceNav links={links} current={current}/>} account={<><Link href="/dashboard/change-password">Ganti kata sandi</Link><Logout/></>}>{children}</DashboardShell>}
+export default function BookingWorkspace({actor,current,children}){const {role,links}=bookingWorkspaceContext(actor);return <DashboardShell product="Booking" role={role} navigation={<BookingWorkspaceNav links={links} current={current} base={actor.role==='admin'?'/admin':'/dashboard'}/>} account={<><Link href="/dashboard/change-password">Ganti kata sandi</Link><Logout/></>}>{children}</DashboardShell>}

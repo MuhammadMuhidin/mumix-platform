@@ -10,3 +10,10 @@ export const currentSession=cache(async()=>{
  try{return await session(raw,['admin','owner','staff'],true);}
  catch(e){if(e instanceof HttpError&&(e.status===401||e.status===403))return null;throw e;}
 });
+
+// Call only with a validated session; reject unknown roles.
+export function resolveDestination(actor){
+ if(!actor||!['admin','owner','staff'].includes(actor.role))return '/login';
+ if(actor.must_change_password)return '/dashboard/change-password';
+ return actor.role==='admin'?'/admin':'/dashboard';
+}
