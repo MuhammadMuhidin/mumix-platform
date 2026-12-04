@@ -44,6 +44,8 @@ async function expectDashboardHeader(page: Page, destination: "/admin" | "/dashb
 }
 
 async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard") {
+  await page.goto(destination === "/admin" ? "/dashboard" : "/admin");
+  await expect(page).toHaveURL(new RegExp(destination + "$"));
   await expectDashboardHeader(page, destination);
   await page.locator(".mumix-dashboard-brand").click();
   await expect(page).toHaveURL(new URL("/", process.env.APP_ORIGIN!).href);
@@ -58,8 +60,9 @@ async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard
   await expect(page).toHaveURL(new RegExp(destination + "$"));
   const tab = await page.context().newPage();
   try {
-    await tab.goto("/login");
+    await Promise.all([tab.goto("/login"), page.goto(destination)]);
     await expect(tab).toHaveURL(new RegExp(destination + "$"));
+    await expect(page).toHaveURL(new RegExp(destination + "$"));
   } finally {
     await tab.close();
   }
@@ -181,6 +184,10 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await cp.getByLabel("Kata sandi",{exact:true}).fill(code);
   await cp.getByRole("button",{name:"Masuk",exact:true}).click();
   await expect(cp).toHaveURL(/\/dashboard\/change-password$/);
+  for (const route of ["/admin", "/dashboard", "/login"]) {
+    await cp.goto(route);
+    await expect(cp).toHaveURL(/\/dashboard\/change-password$/);
+  }
   await expect(cp.getByLabel("Kata sandi saat ini",{exact:true})).toHaveCount(0);
   await cp.getByLabel("Kata sandi baru",{exact:true}).fill(pass);
   await cp.getByLabel("Ulangi kata sandi",{exact:true}).fill(pass);

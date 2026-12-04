@@ -96,6 +96,12 @@ test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja',
   for (const width of [320, 390, 430, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await login(page, '/admin', email, password);
+    const concurrent = await page.context().newPage();
+    try {
+      await Promise.all([page.goto('/dashboard'), concurrent.goto('/login')]);
+      await expect(page).toHaveURL(/\/admin$/);
+      await expect(concurrent).toHaveURL(/\/admin$/);
+    } finally { await concurrent.close(); }
     const avatar = page.getByRole('button', { name: 'Buka menu akun' });
     await expect(avatar).toBeVisible();
     await expect(avatar).toHaveCSS('border-radius', '50%');
@@ -702,6 +708,10 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await guest.goto('/admin');
     await expect(guest).toHaveURL(/\/login$/);
     await login(customer, '/dashboard/change-password', email, temporary);
+    for (const route of ['/admin', '/dashboard', '/login']) {
+      await customer.goto(route);
+      await expect(customer).toHaveURL(/\/dashboard\/change-password$/);
+    }
     await expect(customer).toHaveURL(/\/dashboard\/change-password$/);
     await expect(customer.locator('.mumix-wedding-auth .mumix-auth-card')).toBeVisible();
     await expect(customer.locator('.mumix-dashboard-bar')).toHaveCount(0);
@@ -711,6 +721,8 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await customer.getByLabel('Ulangi kata sandi',{exact:true}).fill(password);
     await customer.getByRole('button',{name:'Simpan kata sandi',exact:true}).click();
     await expect(customer.locator('.mumix-dashboard-reveal')).toBeVisible();
+    await customer.goto('/admin');
+    await expect(customer).toHaveURL(/\/dashboard$/);
     const accountViewport = customer.viewportSize();
     await customer.emulateMedia({ reducedMotion: 'reduce' });
     const customerAvatar = customer.getByRole('button', { name: 'Buka menu akun' });

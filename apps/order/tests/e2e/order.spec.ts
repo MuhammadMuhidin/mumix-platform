@@ -64,7 +64,13 @@ test("account menu does not shift the dashboard header when opened or closed",as
  const admin=process.env.E2E_ADMIN_USERNAME,secret=process.env.E2E_ADMIN_PASSWORD;
  if(!admin||!secret)throw Error("Run tests/e2e/run.sh on a disposable stack.");
  await login(page,admin,secret);
- await expect(page).toHaveURL(/\/admin/);
+ await expect(page).toHaveURL(/\/admin$/);
+ const concurrent=await page.context().newPage();
+ try {
+  await Promise.all([page.goto("/dashboard"),concurrent.goto("/login")]);
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(concurrent).toHaveURL(/\/admin$/);
+ } finally {await concurrent.close();}
  const trigger=page.getByLabel("Buka menu akun");
  const popover=page.locator(".mumix-dashboard-account-popover");
  const geometry=()=>page.locator(".mumix-dashboard-bar").evaluate(el=>{
@@ -234,7 +240,10 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  const ownerTemp=await issuedPassword(page);await page.goto("/admin?bagian=pelanggan");await expect(page.getByText(slug+" · "+owner)).toBeVisible();
  const ownerContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),ownerPage=await ownerContext.newPage();
  watch(ownerPage);
- await login(ownerPage,owner,ownerTemp);await change(ownerPage,ownerTemp,ownerPass);
+ await login(ownerPage,owner,ownerTemp);
+ for(const route of ["/admin","/dashboard","/login"]){await ownerPage.goto(route);await expect(ownerPage).toHaveURL(/\/change-password$/);}
+ await change(ownerPage,ownerTemp,ownerPass);
+ await ownerPage.goto("/admin");await expect(ownerPage).toHaveURL(/\/dashboard$/);
  // A normal authenticated session cannot change password without its current password.
  await ownerPage.getByLabel("Buka menu akun").click();
  await ownerPage.getByRole("link",{name:"Ganti kata sandi",exact:true}).click();
