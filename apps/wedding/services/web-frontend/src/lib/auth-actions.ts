@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { trustedClientIp } from './trusted-client-ip';
 import { z } from 'zod';
 import { call } from './backend';
-import { email, user } from './contracts';
+import { email, user, sessionToken } from './contracts';
 import { formError, type FormState } from './forms';
 import { clearSession, setSession, requireSession } from './session';
 

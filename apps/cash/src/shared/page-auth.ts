@@ -23,7 +23,7 @@ export async function sessionDashboard(): Promise<"/admin" | "/dashboard" | "/da
   if (!token || !tokenPattern.test(token)) return null;
   try {
     const actor = await db("control").$transaction((tx) => passwordIdentity(tx, token));
-    if (actor.role === "ADMIN" && actor.tenant_id === null) return "/admin";
+    if (actor.role === "ADMIN" && actor.tenant_id === null) return actor.must_change_password?null:"/admin";
     if (actor.role === "CUSTOMER" && actor.tenant_id) return actor.must_change_password?"/dashboard/change-password":"/dashboard";
     return null;
   } catch (e) {

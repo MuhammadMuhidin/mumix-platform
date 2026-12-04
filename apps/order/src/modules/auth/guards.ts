@@ -11,8 +11,13 @@ export async function identity(token?:string){return db("control").$transaction(
 export function adminTask<T>(token:string|undefined,work:(tx:Tx,actor:Identity)=>Promise<T>){
  return db("control").$transaction(async tx=>{
   const actor=await principal(tx,token);
-  if(!actor||actor.role!=="ADMIN"||actor.tenant_id||actor.must_change_password)throw new AccessDenied();
-  return work(tx,actor);
+  if(!actor||actor.role!=="ADMIN"||actor.tenant_id||actor.must_change_password||!token)throw new AccessDenied();
+  // Serialize admin operations with factor changes, password resets and logout.
+  await tx.$queryRaw`SELECT id FROM accounts WHERE id=${actor.account_id}::uuid FOR SHARE`;
+  const [locked]=await tx.$queryRaw<{token_hash:string}[]>`SELECT token_hash FROM sessions WHERE token_hash=${digest(token)} AND account_id=${actor.account_id}::uuid AND expires_at>clock_timestamp() FOR SHARE`;
+  const current=await principal(tx,token);
+  if(!locked||!current||current.account_id!==actor.account_id||current.role!=="ADMIN"||current.tenant_id||current.must_change_password)throw new AccessDenied();
+  return work(tx,current);
  });
 }
 export function tenantTask<T>(token:string|undefined,options:{write?:boolean;owner?:boolean},work:(tx:Tx,actor:Identity&{tenant_id:string})=>Promise<T>){

@@ -1,15 +1,15 @@
 'use client';
 import {useRef,useState} from 'react';
 import SecurePasswordField from '../components/secure-password-field';
-export default function LoginForm(){
- const submitting=useRef(false),[error,setError]=useState(''),[busy,setBusy]=useState(false),[challenge,setChallenge]=useState(false),[recovery,setRecovery]=useState(false);
+export default function LoginForm({initialChallenge=false}){
+ const submitting=useRef(false),[error,setError]=useState(''),[busy,setBusy]=useState(false),[challenge,setChallenge]=useState(initialChallenge),[recovery,setRecovery]=useState(false);
  async function submit(e){
   e.preventDefault();if(submitting.current)return;submitting.current=true;setBusy(true);setError('');
   try{
    const payload=Object.fromEntries(new FormData(e.currentTarget));
    const res=await fetch(challenge?'/api/login/totp':'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
    const data=await res.json();if(!res.ok){setError(data.error||'Verifikasi gagal');return;}
-   if(data.totpRequired){setChallenge(true);return;}
+   if(data.totpRequired){location.replace('/login');return;}
    location.replace('/login');
   }catch{setError('Koneksi gagal');}finally{submitting.current=false;setBusy(false);}
  }

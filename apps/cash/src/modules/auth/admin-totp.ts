@@ -81,7 +81,7 @@ export async function configureTotp(raw:string|undefined,password:string,action:
   const actor=await passwordIdentity(tx,raw);
   if(!locked||actor?.user_id!==initial.id||actor.role!=="ADMIN"||actor.must_change_password)throw invalid();
   const sessionHash=digest(raw),id=initial.id;
-  const activeSession=await tx.session.findUnique({where:{token_hash:sessionHash},select:{totp_verified:true}});
+  const [activeSession]=await tx.$queryRaw<{totp_verified:boolean}[]>`SELECT totp_verified FROM sessions WHERE token_hash=${sessionHash} AND user_id=${id}::uuid AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE`;
   if(!activeSession)throw invalid();
   const [factor]=await tx.$queryRaw<Factor[]>`SELECT *,pending_expires_at>clock_timestamp() AS fresh FROM admin_totp WHERE account_id=${id}::uuid`;
   if(factor?.active_secret&&!activeSession.totp_verified)throw invalid();

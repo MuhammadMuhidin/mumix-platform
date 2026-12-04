@@ -79,7 +79,7 @@ async function changeOwnPassword(token: string | undefined, current: string, pas
     const [locked] = await tx.$queryRaw<{id:string}[]>`SELECT id FROM accounts WHERE id=${actor.user_id}::uuid AND role::text=${role} AND status='ACTIVE' AND password_hash=${account.password_hash} FOR UPDATE`;
     const freshActor = await passwordIdentity(tx,token);
     if (!locked || freshActor.user_id !== actor.user_id || freshActor.role !== role || freshActor.tenant_id !== actor.tenant_id || freshActor.must_change_password !== actor.must_change_password) throw invalidChange();
-    const oldSession=token?await tx.session.findUnique({where:{token_hash:digest(token)},select:{totp_verified:true}}):null;
+    const [oldSession]=token?await tx.$queryRaw<{totp_verified:boolean}[]>`SELECT totp_verified FROM sessions WHERE token_hash=${digest(token)} AND user_id=${actor.user_id}::uuid AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE`:[];
     if(!oldSession)throw unauthenticated();
     await tx.account.update({where:{id:actor.user_id},data:{password_hash:nextHash,must_change_password:false,temporary_password_expires_at:null}});
     await tx.credential.deleteMany({where:{user_id:actor.user_id}});

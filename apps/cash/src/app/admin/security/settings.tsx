@@ -21,7 +21,7 @@ export default function TotpSettings({enabled,keyConfigured}:{enabled:boolean;ke
  {codes?<><p role="status">Simpan kode pemulihan berikut di tempat aman. Kode hanya ditampilkan sekali.</p><div style={{display:"grid",gap:".5rem",overflowWrap:"anywhere"}}>{codes.map(code=><code key={code}>{code}</code>)}</div><button type="button" onClick={()=>location.replace("/login")}>Kembali ke login</button></>:<>
  {!keyConfigured?<p role="alert">Kunci enkripsi belum tersedia. Hubungi operator.</p>:<>
  {pending&&<><p>Pindai QR atau masukkan kunci manual. Berlaku 5 menit.</p><svg role="img" aria-label="QR aktivasi autentikator" viewBox="0 0 65 65" width="220" height="220" shapeRendering="crispEdges"><rect width="65" height="65" fill="white"/><path d={path} fill="black"/></svg><code style={{overflowWrap:"anywhere"}}>{pending.secret}</code></>}
- <form method="post" className="stack" key={pending?"confirm":"start"} onSubmit={submit} aria-busy={busy}>
+ <form method="post" action="/api/admin/totp" className="stack" key={pending?"confirm":"start"} onSubmit={submit} aria-busy={busy}>
  <SecurePasswordField name="password" label="Kata sandi saat ini" autoComplete="current-password" maxLength={128}/>
  {(enabled||pending)&&<label className="label">{enabled?"Kode autentikator atau pemulihan":"Kode autentikator"}<input name="code" autoComplete="one-time-code" inputMode={enabled?"text":"numeric"} maxLength={enabled?32:6} pattern={enabled?"([0-9]{6}|[0-9a-fA-F]{32})":"[0-9]{6}"} required/></label>}
  {error&&<p role="alert" className="error">{error}</p>}<button disabled={busy}>{busy?"Memproses…":enabled?"Nonaktifkan":pending?"Aktifkan":"Siapkan autentikator"}</button>
