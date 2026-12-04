@@ -1,6 +1,5 @@
 "use client";
 import {useRef,useState,type FormEvent} from "react";
-import {configureTotpAction} from "../../actions";
 import SecurePasswordField from "../../components/secure-password-field";
 import {qrMatrix} from "@/modules/table/qr";
 export default function TotpSettings({enabled,keyConfigured}:{enabled:boolean;keyConfigured:boolean}){
@@ -10,16 +9,16 @@ export default function TotpSettings({enabled,keyConfigured}:{enabled:boolean;ke
   const form=e.currentTarget,operation=enabled?"disable":pending?"enable":"begin";
   try{
    const payload=new FormData(form);payload.set("operation",operation);if(pending)payload.set("enrollmentId",pending.enrollmentId);
-   const answer=await configureTotpAction(payload);
-   if(!answer.ok){setError(answer.error);return;}
-   const result=answer.result;
+   const response=await fetch("/api/admin/totp",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(payload))});
+   const result=await response.json();
+   if(!response.ok){setError(result.error||"Verifikasi gagal.");return;}
    if(operation==="begin"&&result.secret&&result.uri&&result.enrollmentId){setPending({secret:result.secret,uri:result.uri,enrollmentId:result.enrollmentId});form.reset();}
    else if(operation==="enable"&&result.recoveryCodes){setPending(null);setCodes(result.recoveryCodes);}
    else location.replace("/login");
   }catch{setError("Perubahan belum dapat dikonfirmasi. Coba masuk kembali.");}finally{submitting.current=false;setBusy(false);}
  }
  const path=pending?qrMatrix(pending.uri).flatMap((row,y)=>row.flatMap((dark,x)=>dark?[`M${x+4} ${y+4}h1v1h-1z`]:[])).join(""):"";
- return <div className="mumix-auth-wrap"><section className="mumix-auth-card"><div className="mumix-auth-heading"><h1>Verifikasi dua langkah</h1><p>Status: {enabled?"Aktif":"Nonaktif"}</p></div>
+ return <div className="mumix-auth-wrap"><section className="mumix-auth-card"><div className="mumix-auth-heading"><h1>Verifikasi dua langkah</h1><p>Status: {enabled||codes?"Aktif":"Nonaktif"}</p></div>
  {codes?<><p role="status">Simpan kode pemulihan berikut di tempat aman. Kode hanya ditampilkan sekali.</p><div style={{display:"grid",gap:".5rem",overflowWrap:"anywhere"}}>{codes.map(code=><code key={code}>{code}</code>)}</div><button type="button" onClick={()=>location.replace("/login")}>Kembali ke login</button></>:<>
  {!keyConfigured?<p role="alert">Kunci enkripsi belum tersedia. Hubungi operator.</p>:<>
  {pending&&<><p>Pindai QR atau masukkan kunci manual. Berlaku 5 menit.</p><svg role="img" aria-label="QR aktivasi autentikator" viewBox="0 0 65 65" width="220" height="220" shapeRendering="crispEdges"><rect width="65" height="65" fill="white"/><path d={path} fill="black"/></svg><code style={{overflowWrap:"anywhere"}}>{pending.secret}</code></>}

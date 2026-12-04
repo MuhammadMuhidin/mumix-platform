@@ -1,6 +1,7 @@
 import {Pool} from "pg";
 import argon2 from "argon2";
-const reset=process.argv[3]==="reset-password";
+const resetFactor=process.argv[3]==="reset-totp";
+const reset=process.argv[3]==="reset-password"||resetFactor;
 if(process.argv.length>3&&(!reset||process.argv.length!==4))throw Error("Operasi tidak valid.");
 const username=process.argv[2]?.trim().toLowerCase();
 let password="";
@@ -19,10 +20,11 @@ try{
    if(result.rowCount!==1)throw Error();
    const id=result.rows[0].id;
    await c.query("DELETE FROM sessions WHERE account_id=$1",[id]);
-   await c.query("INSERT INTO platform_audit(actor_id,action,resource_id) VALUES($1,'OPERATOR_RESET_PASSWORD',$1)",[id]);
+   if(resetFactor){await c.query("DELETE FROM admin_totp WHERE account_id=$1",[id]);await c.query("DELETE FROM admin_totp_challenges WHERE account_id=$1",[id]);}
+   await c.query("INSERT INTO platform_audit(actor_id,action,resource_id) VALUES($1,$2,$1)",[id,resetFactor?"OPERATOR_RESET_TOTP":"OPERATOR_RESET_PASSWORD"]);
    await c.query("COMMIT");
   }catch(e){await c.query("ROLLBACK");throw e;}finally{c.release();}
-  console.log("Password admin berhasil direset.");
+  console.log(resetFactor?"Password dan TOTP admin berhasil direset.":"Password admin berhasil direset.");
  }else{
  const result=await pool.query("INSERT INTO accounts(username,password_hash,role,must_change_password) VALUES($1,$2,'ADMIN',false) ON CONFLICT DO NOTHING RETURNING id",[username,hash]);
  if(result.rowCount!==1)throw Error();

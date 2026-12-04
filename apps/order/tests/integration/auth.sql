@@ -33,4 +33,28 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM principal(repeat('a',64))) THEN RAISE EXCEPTION 'Expired temporary password accepted'; END IF;
 END $$;
 RESET ROLE;
+
+-- Verify the database guard with a disposable admin inside this rolled-back fixture.
+INSERT INTO accounts(id,username,password_hash,role,must_change_password)
+VALUES('20000000-0000-4000-8000-000000000004','totp-fixture','fixture','ADMIN',false);
+INSERT INTO sessions(token_hash,account_id,expires_at)
+VALUES(repeat('e',64),'20000000-0000-4000-8000-000000000004',now()+interval '1 hour');
+INSERT INTO admin_totp(account_id,active_secret,last_counter) VALUES('20000000-0000-4000-8000-000000000004','encrypted-fixture',0);
+SET LOCAL ROLE order_control;
+DO $test$ BEGIN
+ IF EXISTS(SELECT 1 FROM principal(repeat('e',64))) THEN RAISE EXCEPTION 'Unverified session accepted'; END IF;
+ BEGIN
+  INSERT INTO sessions(token_hash,account_id,expires_at) VALUES(repeat('f',64),'20000000-0000-4000-8000-000000000004',now()+interval '1 hour');
+  RAISE EXCEPTION 'Unverified session insert accepted';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+END $test$;
+INSERT INTO sessions(token_hash,account_id,expires_at,totp_verified) VALUES(repeat('f',64),'20000000-0000-4000-8000-000000000004',now()+interval '1 hour',true);
+DO $test$ BEGIN IF NOT EXISTS(SELECT 1 FROM principal(repeat('f',64)) WHERE role='ADMIN') THEN RAISE EXCEPTION 'Verified admin rejected'; END IF; END $test$;
+RESET ROLE;
+SET LOCAL ROLE order_tenant;
+DO $test$ BEGIN
+ BEGIN PERFORM active_secret FROM admin_totp; RAISE EXCEPTION 'Tenant role can read TOTP secrets'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM token_hash FROM admin_totp_challenges; RAISE EXCEPTION 'Tenant role can read challenges'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $test$;
+RESET ROLE;
 ROLLBACK;

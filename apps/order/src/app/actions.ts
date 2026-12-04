@@ -2,8 +2,7 @@
 import {cookies} from "next/headers";
 import {redirect} from "next/navigation";
 import {login,logout,changePassword,rateLimit} from "@/modules/auth/service";
-import {TOTP_CHALLENGE,cancelChallenge,verifyLoginChallenge,configureTotp} from "@/modules/auth/admin-totp";
-import {identity} from "@/modules/auth/guards";
+import {TOTP_CHALLENGE,cancelChallenge,verifyLoginChallenge} from "@/modules/auth/admin-totp";
 import {cookieOptions,SESSION} from "@/modules/auth/secrets";
 import {sessionToken,destination,checkOrigin,requestIp} from "@/shared/page-auth";
 function field(form:FormData,key:string){const value=form.get(key);return typeof value==="string"?value:"";}
@@ -54,16 +53,4 @@ export async function verifyTotpAction(form:FormData){
   jar.set(TOTP_CHALLENGE,"",{...cookieOptions,maxAge:0});jar.set(SESSION,raw,{...cookieOptions,maxAge:43200});next="/login";
  }catch{/* Keep a generic authentication error; never log the supplied code. */}
  redirect(next);
-}
-export async function configureTotpAction(form:FormData){
- try{
-  await checkOrigin();
-  const raw=await sessionToken(),actor=await identity(raw);
-  if(!actor||actor.role!=="ADMIN"||actor.must_change_password)throw Error();
-  await rateLimit("totp-config:"+actor.account_id,10);
-  const action=field(form,"operation");
-  const result=await configureTotp(raw,field(form,"password"),action,field(form,"code"),field(form,"enrollmentId"));
-  if(action!=="begin"){const jar=await cookies();jar.set(SESSION,"",{...cookieOptions,maxAge:0});jar.set(TOTP_CHALLENGE,"",{...cookieOptions,maxAge:0});}
-  return {ok:true as const,result};
- }catch{return {ok:false as const,error:"Verifikasi gagal. Periksa kredensial atau mulai kembali."};}
 }

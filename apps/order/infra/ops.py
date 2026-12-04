@@ -155,7 +155,7 @@ def ensure_admin(rev):
         fail("Kredensial admin tidak valid.")
     compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "migrate", "node", "scripts/admin.mjs", username, stdin=password)
 
-def reset_admin_password(rev):
+def reset_admin_password(rev, reset_factor=False):
     if not sys.stdin.isatty() or not sys.stderr.isatty():
         raise SystemExit("Reset memerlukan terminal interaktif.")
     import warnings
@@ -163,6 +163,8 @@ def reset_admin_password(rev):
         warnings.simplefilter("error", getpass.GetPassWarning)
         try:
             identity = input("Username Admin: ").strip().lower()
+            if reset_factor and input("Ketik RESET TOTP untuk melanjutkan: ") != "RESET TOTP":
+                raise SystemExit("Reset dibatalkan.")
             password = getpass.getpass("Password baru (minimal 15 karakter): ")
             confirm = getpass.getpass("Ulangi password: ")
         except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
@@ -172,7 +174,7 @@ def reset_admin_password(rev):
     if not re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", identity) or password == identity:
         fail("Kredensial admin tidak valid.")
     compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "--pull", "never",
-            "migrate", "node", "scripts/admin.mjs", identity, "reset-password", stdin=password)
+            "migrate", "node", "scripts/admin.mjs", identity, "reset-totp" if reset_factor else "reset-password", stdin=password)
 
 
 def validate_initial_resume(action, rev, active, pending):
@@ -187,7 +189,7 @@ def validate_initial_resume(action, rev, active, pending):
 
 def main(action):
     global ENV
-    if any(k in os.environ for k in KEYS | set(RESOURCE_ALIASES) | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE"}):
+    if any(k in os.environ for k in KEYS | OPTIONAL_SECRET_KEYS | set(RESOURCE_ALIASES) | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE"}):
         fail("Gunakan .env produk (atau stack.env lama), bukan override environment.")
     if os.environ.get("COMPOSE_PROJECT_NAME", "order") != "order":
         fail("Project harus order.")
@@ -288,15 +290,15 @@ def main(action):
         if not active:
             fail("Tidak ada release aktif.")
         rev = active["revision"]
-        if pending and action in ("restart","rollback","reset-password"):
+        if pending and action in ("restart","rollback","reset-password","reset-totp"):
             fail("Rollout belum selesai; ulangi revisi rollout sebelum restart/rollback.")
         if action == "verify":
             verify(rev,active)
-        elif action == "reset-password":
+        elif action in ("reset-password","reset-totp"):
             if current_revision() != rev:
                 fail("Update ke revisi checkout terlebih dahulu.")
             verify(rev, active)
-            reset_admin_password(rev)
+            reset_admin_password(rev, action=="reset-totp")
         elif action == "admin":
             ensure_admin(rev)
         elif action == "restart":
