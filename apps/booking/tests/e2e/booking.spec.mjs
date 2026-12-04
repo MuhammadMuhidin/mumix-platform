@@ -439,7 +439,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await expect(staffCard.locator('.booking-action-menu')).toHaveCount(0);
   await expect(staffCard.locator('.booking-master-actions button')).toHaveCount(2);
   await staffCard.getByRole('button',{name:'Reset kata sandi',exact:true}).click();
-  const resetStaff=owner.getByRole('dialog',{name:'Reset kata sandi staf?',exact:true});
+  const resetStaff=owner.getByRole('dialog',{name:'Reset kata sandi staf',exact:true});
   await expect(resetStaff.getByText(staffName,{exact:true})).toBeVisible();
   await resetStaff.getByRole('button',{name:'Batal',exact:true}).click();
   await staffCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
