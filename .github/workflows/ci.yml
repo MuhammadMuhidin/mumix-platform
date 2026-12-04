@@ -535,7 +535,11 @@ jobs:
       - name: Build and scan optional portal
         run: |
           docker build -t mumix-identity-portal:ci portal
-          bash ../../.github/scripts/scan-images.sh mumix-identity-portal:ci
+          bash ../../.github/scripts/scan-source.sh identity
+          mapfile -t images < <(sed -nE 's/^(IDENTITY|POSTGRES)_IMAGE=(.+)$/\2/p' .env.example)
+          [[ ${#images[@]} == 2 ]]
+          for image in "${images[@]}"; do docker pull "$image"; done
+          bash ../../.github/scripts/scan-images.sh mumix-identity-portal:ci "${images[@]}"
 
   operations:
     needs: scope

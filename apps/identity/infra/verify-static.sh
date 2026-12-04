@@ -2,9 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 -B infra/check-realm.py
-python3 -m py_compile infra/ops.py
+python3 -m py_compile infra/ops.py infra/operator_account.py
 bash -n infra/bootstrap.sh infra/backup.sh
 node --check portal/server.mjs
+node --check portal/keycloak.integration.mjs
 node --test portal/test.mjs
 # Render the staging Compose contract without actual credentials or Docker mutations.
 tmp=$(mktemp)

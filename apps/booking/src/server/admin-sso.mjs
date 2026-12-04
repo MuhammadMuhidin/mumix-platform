@@ -13,13 +13,14 @@ function settings(){
  if(process.env.ADMIN_SSO_ENABLED!=='1')throw new Error('SSO unavailable');
  const secret=process.env.ADMIN_SSO_CLIENT_SECRET,key=process.env.ADMIN_SSO_STATE_KEY;
  if(!/^[A-Za-z0-9_-]{32,256}$/.test(secret??'')||! /^[a-f0-9]{64}$/.test(key??''))throw new Error('SSO configuration invalid');
+ if(secret===key)throw new Error('SSO credentials must be distinct');
  const origin=new URL(process.env.APP_ORIGIN);
  if(origin.protocol!=='https:'||origin.origin!=='https://booking.mumix.biz.id')throw new Error('SSO origin invalid');
  return {secret,key,callback:new URL(callbackPath,origin),origin:origin.origin};
 }
 async function config(){
  const {secret}=settings();
- return oidc.discovery(new URL(issuer),clientId,{client_secret:secret,id_token_signed_response_alg:'RS256'},oidc.ClientSecretBasic(secret),{execute:[oidc.enableNonRepudiationChecks]});
+ return oidc.discovery(new URL(issuer),clientId,{client_secret:secret,id_token_signed_response_alg:'RS256'},oidc.ClientSecretBasic(secret),{timeout:5,execute:[oidc.enableNonRepudiationChecks]});
 }
 const mac=(value,key)=>createHmac('sha256',Buffer.from(key,'hex')).update(value).digest();
 function seal(value,key){const body=Buffer.from(JSON.stringify(value)).toString('base64url');return body+'.'+mac(body,key).toString('base64url');}
@@ -32,9 +33,9 @@ function unseal(value,key){
  if(!Number.isSafeInteger(f.iat)||Date.now()-f.iat>300000||f.iat>Date.now()+5000||![f.state,f.nonce,f.verifier].every(v=>typeof v==='string'&&/^[A-Za-z0-9_-]{43,128}$/.test(v)))throw new Error('Expired login transaction');
  return f;
 }
-export async function begin(){
+export async function begin(fresh=false){
  const s=settings(),c=await config(),verifier=oidc.randomPKCECodeVerifier(),state=oidc.randomState(),nonce=oidc.randomNonce();
- const url=oidc.buildAuthorizationUrl(c,{redirect_uri:s.callback.href,scope:'openid',code_challenge:await oidc.calculatePKCECodeChallenge(verifier),code_challenge_method:'S256',state,nonce});
+ const url=oidc.buildAuthorizationUrl(c,{redirect_uri:s.callback.href,scope:'openid',...(fresh?{prompt:'login'}:{}),code_challenge:await oidc.calculatePKCECodeChallenge(verifier),code_challenge_method:'S256',state,nonce});
  return {url,transaction:seal({verifier,state,nonce,iat:Date.now()},s.key)};
 }
 export async function finish(requestUrl,cookie){
@@ -45,9 +46,13 @@ export async function finish(requestUrl,cookie){
 // This is called ONLY with claims already validated by openid-client.
 export function identityClaims(claims){
  if(!claims||claims.iss!==issuer||typeof claims.sub!=='string'||!claims.sub||claims.sub.length>255||typeof claims.sid!=='string'||!claims.sid||claims.sid.length>255||!Array.isArray(claims.mumix_roles)||!claims.mumix_roles.includes(productRole))throw new Error('Admin identity denied');
+ const audience=Array.isArray(claims.aud)?claims.aud:[claims.aud];
+ if(!audience.includes(clientId)||(claims.azp!==undefined&&claims.azp!==clientId)||(audience.length>1&&claims.azp!==clientId))throw new Error('Admin audience denied');
+ const methods=claims.amr;
+ if(!Array.isArray(methods)||!methods.includes('pwd')||!(methods.includes('otp')||methods.includes('recovery_code')))throw new Error('Admin MFA required');
  return {issuer,subject:claims.sub,sid:claims.sid};
 }
-const jwks=createRemoteJWKSet(new URL(issuer+'/protocol/openid-connect/certs'));
+const jwks=createRemoteJWKSet(new URL(issuer+'/protocol/openid-connect/certs'),{timeoutDuration:5000});
 export async function logoutClaims(token){
  settings();
  if(typeof token!=='string'||token.length>16384)throw new Error('Invalid logout');

@@ -46,6 +46,14 @@
       "enabled": true,
       "defaultAction": true,
       "priority": 20
+    },
+    {
+      "alias": "delete_credential",
+      "name": "Delete Credential",
+      "providerId": "delete_credential",
+      "enabled": false,
+      "defaultAction": false,
+      "priority": 100
     }
   ],
   "clients": [
@@ -82,6 +90,16 @@
             "id.token.claim": "true",
             "access.token.claim": "false",
             "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "MUMIX verified authentication methods",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "false"
           }
         }
       ]
@@ -120,6 +138,16 @@
             "access.token.claim": "false",
             "userinfo.token.claim": "false"
           }
+        },
+        {
+          "name": "MUMIX verified authentication methods",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "false"
+          }
         }
       ]
     },
@@ -156,6 +184,16 @@
             "id.token.claim": "true",
             "access.token.claim": "false",
             "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "MUMIX verified authentication methods",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "false"
           }
         }
       ]
@@ -194,6 +232,16 @@
             "access.token.claim": "false",
             "userinfo.token.claim": "false"
           }
+        },
+        {
+          "name": "MUMIX verified authentication methods",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "false"
+          }
         }
       ]
     },
@@ -229,6 +277,16 @@
             "id.token.claim": "true",
             "access.token.claim": "false",
             "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "MUMIX verified authentication methods",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "false"
           }
         }
       ]
@@ -270,7 +328,8 @@
           "authenticatorFlow": false,
           "requirement": "REQUIRED",
           "priority": 10,
-          "userSetupAllowed": false
+          "userSetupAllowed": false,
+          "authenticatorConfig": "mumix-password-method"
         },
         {
           "flowAlias": "mumix-admin-second-factor",
@@ -292,14 +351,39 @@
           "authenticatorFlow": false,
           "requirement": "ALTERNATIVE",
           "priority": 10,
-          "userSetupAllowed": false
+          "userSetupAllowed": false,
+          "authenticatorConfig": "mumix-totp-method"
         },
         {
           "authenticator": "auth-recovery-authn-code-form",
           "authenticatorFlow": false,
           "requirement": "ALTERNATIVE",
           "priority": 20,
+          "userSetupAllowed": false,
+          "authenticatorConfig": "mumix-recovery-method"
+        },
+        {
+          "flowAlias": "mumix-admin-totp-enrollment",
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 30,
           "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "mumix-admin-totp-enrollment",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "auth-otp-form",
+          "authenticatorConfig": "mumix-totp-method",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": true
         }
       ]
     }
@@ -357,6 +441,29 @@
         "order-admin",
         "booking-admin"
       ]
+    }
+  ],
+  "authenticatorConfig": [
+    {
+      "alias": "mumix-password-method",
+      "config": {
+        "default.reference.value": "pwd",
+        "default.reference.maxAge": "28800"
+      }
+    },
+    {
+      "alias": "mumix-totp-method",
+      "config": {
+        "default.reference.value": "otp",
+        "default.reference.maxAge": "28800"
+      }
+    },
+    {
+      "alias": "mumix-recovery-method",
+      "config": {
+        "default.reference.value": "recovery_code",
+        "default.reference.maxAge": "28800"
+      }
     }
   ]
 }

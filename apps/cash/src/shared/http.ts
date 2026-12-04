@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import { CSRF, SESSION, sameSecret } from "@/modules/auth/secrets";
+import { ADMIN_SESSION, CSRF, SESSION, sameSecret } from "@/modules/auth/secrets";
+import {ssoRequired} from "@/modules/auth/admin-sso.mjs";
 import { config } from "./config";
 import { Fault, conflict, denied, missing } from "./errors";
 class CsrfMismatch extends Fault {
@@ -22,7 +23,7 @@ export function endpoint(fn: (ctx: RequestContext) => Promise<unknown>) {
       const value = await fn({
         req,
         requestId,
-        token: req.cookies.get(SESSION)?.value,
+        token: req.cookies.get(ssoRequired() && req.nextUrl.pathname.startsWith("/api/admin/") ? ADMIN_SESSION : SESSION)?.value,
       });
       response =
         value instanceof NextResponse ? value : NextResponse.json(value);

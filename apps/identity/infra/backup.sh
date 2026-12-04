@@ -12,7 +12,7 @@ target=$2
 [[ ! -L .state/operator.lock ]] || exit 2
 exec 9>>.state/operator.lock
 flock -n 9
-if env | grep -Eq '^(COMPOSE_|IDENTITY_DB_PASSWORD=|POSTGRES_IMAGE=|IDENTITY_IMAGE=|IDENTITY_HOSTNAME=|IDENTITY_PORT=|IDENTITY_CPUS=|IDENTITY_MEMORY=|POSTGRES_CPUS=|POSTGRES_MEMORY=)'; then echo 'Remove overrides' >&2; exit 2; fi
+if env | grep -Eq '^(COMPOSE_|IDENTITY_DB_PASSWORD=|POSTGRES_IMAGE=|IDENTITY_IMAGE=|IDENTITY_HOSTNAME=|IDENTITY_PORT=|IDENTITY_PROXY_TRUSTED_ADDRESSES=|IDENTITY_CPUS=|IDENTITY_MEMORY=|POSTGRES_CPUS=|POSTGRES_MEMORY=)'; then echo 'Remove overrides' >&2; exit 2; fi
 tmp=$(mktemp "$(dirname "$target")/.identity-backup.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 docker compose --project-name identity --env-file .env -f docker-compose.yml exec -T postgres pg_dump --format=custom --no-owner --no-acl --username=identity identity | gpg --batch --encrypt --recipient "$recipient" --output - > "$tmp"

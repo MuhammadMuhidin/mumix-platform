@@ -2,7 +2,7 @@ export type VerifiedIdentity={issuer:string;subject:string;sid:string};
 export const flowCookie:string;
 export const flowOptions:{httpOnly:true;secure:true;sameSite:'lax';path:'/';maxAge:number};
 export function ssoRequired():boolean;
-export function begin():Promise<{url:URL;transaction:string}>;
+export function begin(fresh?: boolean):Promise<{url:URL;transaction:string}>;
 export function finish(requestUrl:string,cookie?:string):Promise<VerifiedIdentity>;
 export function identityClaims(claims:unknown):VerifiedIdentity;
 export function logoutClaims(token:string|null):Promise<string>;

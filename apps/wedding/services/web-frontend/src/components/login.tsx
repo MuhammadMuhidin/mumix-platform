@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { login } from '@/lib/auth-actions';
 import { readSession, type Role } from '@/lib/session';
@@ -10,7 +11,7 @@ import { StorefrontOrnaments } from './storefront-ornaments';
 import { storefrontFontClasses } from '@/lib/storefront-fonts';
 
 export async function Login({ role }: { role: Role }) {
-  const session = await readSession();
+  const session = await readSession(role);
   const isAdmin = role === 'ADMIN';
   if (session?.user.role === role) redirect(isAdmin ? '/admin' : '/dashboard');
 
@@ -33,7 +34,7 @@ export async function Login({ role }: { role: Role }) {
             <span className="mumix-section-eyebrow">Area pengelolaan</span>
             <h1>Masuk Admin</h1>
             <p>Kelola pelanggan dan pantau undangan dari satu tempat.</p>
-            {process.env.ADMIN_SSO_ENABLED === '1' ? <a className="button" href="/api/admin/sso/start">Masuk dengan MUMIX Identity</a> : form}
+            {process.env.ADMIN_SSO_ENABLED === '1' ? <Link className="button" href="/api/admin/sso/start" prefetch={false}>Masuk dengan MUMIX Identity</Link> : form}
           </section>
         </ScrollReveal>
       </>

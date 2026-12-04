@@ -7,6 +7,12 @@ const products=Object.freeze([
 ]);
 // Accept only the claims of an ID token already validated by openid-client.
 export function permittedProducts(claims){
- if(!claims||claims.iss!==issuer||typeof claims.sub!=='string'||!claims.sub||!Array.isArray(claims.mumix_roles))throw new Error('Invalid identity');
- return products.filter(p=>claims.mumix_roles.includes(p.role));
+ if(!claims||claims.iss!==issuer||typeof claims.sub!=='string'||!claims.sub)throw new Error('Invalid identity');
+ const audience=Array.isArray(claims.aud)?claims.aud:[claims.aud];
+ if(!audience.includes('mumix-portal')||(claims.azp!==undefined&&claims.azp!=='mumix-portal')||(audience.length>1&&claims.azp!=='mumix-portal'))throw new Error('Invalid audience');
+ const methods=claims.amr;
+ if(!Array.isArray(methods)||!methods.includes('pwd')||!(methods.includes('otp')||methods.includes('recovery_code')))throw new Error('MFA required');
+ const roles=claims.mumix_roles??[];
+ if(!Array.isArray(roles)||!roles.every(role=>typeof role==='string'))throw new Error('Invalid roles');
+ return products.filter(p=>roles.includes(p.role));
 }

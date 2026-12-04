@@ -8,9 +8,13 @@
   },
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test.mjs"
+    "test": "node --test test.mjs",
+    "test:integration": "node --test keycloak.integration.mjs"
   },
   "dependencies": {
     "openid-client": "6.9.0"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
   }
 }

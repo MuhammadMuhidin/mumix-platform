@@ -2,6 +2,7 @@ import Link from 'next/link';
 import DashboardShell from '../components/dashboard-shell';
 import Logout from './logout';
 import BookingWorkspaceNav from './workspace-nav';
+import {accountUrl} from '../../server/admin-sso.mjs';
 export function bookingWorkspaceContext(actor){
  const role=({admin:'Admin MUMIX',owner:'Pemilik usaha',staff:'Staf'})[actor.role];
  const adminLinks=[['pelanggan','Pelanggan'],['paket','Paket langganan'],['langganan','Aktivasi langganan'],['akun','Pengaturan akun']];
@@ -9,4 +10,4 @@ export function bookingWorkspaceContext(actor){
  const links=actor.role==='admin'?adminLinks:[['operasional','Reservasi'],['laporan','Laporan'],...(actor.role==='owner'?ownerLinks:[])];
  return {role,links};
 }
-export default function BookingWorkspace({actor,current,children}){const {role,links}=bookingWorkspaceContext(actor);return <DashboardShell product="Booking" role={role} navigation={<BookingWorkspaceNav links={links} current={current}/>} account={<><Link href="/dashboard/change-password">Ganti kata sandi</Link><Logout/></>}>{children}</DashboardShell>}
+export default function BookingWorkspace({actor,current,children}){const {role,links}=bookingWorkspaceContext(actor);return <DashboardShell product="Booking" role={role} navigation={<BookingWorkspaceNav links={links} current={current} ssoAdmin={Boolean(actor.sso_sid)}/>} account={<><Link href={actor.sso_sid?accountUrl():"/dashboard/change-password"}>Ganti kata sandi</Link><Logout admin={Boolean(actor.sso_sid)}/></>}>{children}</DashboardShell>}

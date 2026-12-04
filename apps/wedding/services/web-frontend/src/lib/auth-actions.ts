@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { call } from './backend';
 import { email, role, sessionToken, user } from './contracts';
 import { formError, type FormState } from './forms';
-import { clearSession, setSession, requireSession, readSession, type Role } from './session';
+import { clearSession, setSession, requireSession, type Role } from './session';
 
 const loginFields = z.strictObject({
   email, password: z.string().min(1).max(128), website: z.string().max(255),
@@ -32,10 +32,10 @@ export async function login(expectedRole: Role, _state: FormState, data: FormDat
   redirect(expectedRole === 'ADMIN' ? '/admin' : '/dashboard');
 }
 
-export async function logout() {
-  const session = await readSession();
-  await clearSession();
-  if (session?.user.role === 'ADMIN' && process.env.ADMIN_SSO_ENABLED === '1') redirect('https://auth.mumix.biz.id/realms/mumix-admin/protocol/openid-connect/logout?client_id=mumix-wedding&post_logout_redirect_uri=https%3A%2F%2Fwedding.mumix.biz.id%2Fadmin%2Flogin');
+export async function logout(expectedRole: Role) {
+  const selectedRole = role.parse(expectedRole);
+  await clearSession(selectedRole);
+  if (selectedRole === 'ADMIN' && process.env.ADMIN_SSO_ENABLED === '1') redirect('https://auth.mumix.biz.id/realms/mumix-admin/protocol/openid-connect/logout?client_id=mumix-wedding&post_logout_redirect_uri=https%3A%2F%2Fwedding.mumix.biz.id%2Fadmin%2Flogin');
   redirect('/');
 }
 

@@ -1,6 +1,7 @@
 import { hash } from 'argon2';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createAuthUseCases } from './auth.usecase';
+import type { createAuthRepo } from './auth.repo';
 
 const userId = 'a4332d16-3396-46cf-81dc-7d56b1f302aa';
 const email = 'user@example.com';
@@ -13,17 +14,20 @@ beforeAll(async () => {
 
 function setup(role: 'ADMIN' | 'CUSTOMER' = 'CUSTOMER') {
   const user = { id: userId, email, role };
+  type Repo = ReturnType<typeof createAuthRepo>;
   const repo = {
-    findCredentials: vi.fn(async () => ({ ...user, deletedAt: null as Date | null, version: 2, passwordHash, mustChangePassword: false, temporaryPasswordExpiresAt: null as Date | null })),
-    changeAdminPassword: vi.fn(async (_id: string, _version: number, _previous: string, _next: string) => true),
-    changeCustomerPassword: vi.fn(async (_id: string, _version: number, _previous: string, _next: string, _required: boolean) => true),
-    findActiveUser: vi.fn(async () => ({...user,mustChangePassword:false}) as (typeof user & {mustChangePassword:boolean}) | null),
+    findCredentials: vi.fn<Repo['findCredentials']>(async () => ({ ...user, deletedAt: null, version: 2, passwordHash, mustChangePassword: false, temporaryPasswordExpiresAt: null, adminSsoBinding: null })),
+    changeAdminPassword: vi.fn<Repo['changeAdminPassword']>(async () => true),
+    changeCustomerPassword: vi.fn<Repo['changeCustomerPassword']>(async () => true),
+    findActiveUser: vi.fn<Repo['findActiveUser']>(async () => ({ ...user, mustChangePassword: false, adminSsoBinding: null })),
+    findBoundAdmin: vi.fn<Repo['findBoundAdmin']>(async () => null),
   };
   const sessions = {
     create: vi.fn(async () => ({ sessionToken: 'token', expiresIn: 90 })),
     find: vi.fn(async () => ({ userId, version: 2 })),
     allowLogin: vi.fn(async () => true),
     revoke: vi.fn(async () => undefined),
+    revokeSso: vi.fn(async () => undefined),
   };
   return { auth: createAuthUseCases(repo, sessions), repo, sessions, user };
 }
@@ -40,7 +44,9 @@ describe('auth use cases', () => {
   it('rejects wrong passwords, inactive accounts and a filled honeypot', async () => {
     const { auth, repo, sessions } = setup();
     await expect(auth.login(email, 'wrong', '')).rejects.toMatchObject({ statusCode: 401 });
-    repo.findCredentials.mockResolvedValue({ ...(await repo.findCredentials()), deletedAt: new Date() });
+    const credentials = await repo.findCredentials(email);
+    if (!credentials) throw new Error('Missing test account');
+    repo.findCredentials.mockResolvedValue({ ...credentials, deletedAt: new Date() });
     await expect(auth.login(email, password, '')).rejects.toMatchObject({ statusCode: 401 });
     repo.findCredentials.mockClear();
     await expect(auth.login(email, password, 'bot')).rejects.toMatchObject({ statusCode: 401 });
@@ -67,8 +73,10 @@ describe('auth use cases', () => {
 
   it('requires an authenticated restricted session and rejects reusing a temporary password', async () => {
     const { auth, repo, sessions, user } = setup();
-    repo.findActiveUser.mockResolvedValue({...user,mustChangePassword:true});
-    repo.findCredentials.mockResolvedValue({...(await repo.findCredentials()),mustChangePassword:true,temporaryPasswordExpiresAt:new Date(Date.now()+60000)});
+    repo.findActiveUser.mockResolvedValue({...user, mustChangePassword: true, adminSsoBinding: null});
+    const credentials = await repo.findCredentials(email);
+    if (!credentials) throw new Error('Missing test account');
+    repo.findCredentials.mockResolvedValue({...credentials, mustChangePassword:true, temporaryPasswordExpiresAt:new Date(Date.now()+60000)});
     await expect(auth.authenticate('token')).rejects.toMatchObject({statusCode:403});
     await expect(auth.authenticate('token',true)).resolves.toMatchObject({mustChangePassword:true});
     await expect(auth.changeCustomerPassword('token','',password,'ip')).rejects.toMatchObject({statusCode:400});

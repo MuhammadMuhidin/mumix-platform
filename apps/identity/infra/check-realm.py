@@ -20,8 +20,21 @@ def verify(r):
     ]
     assert [(e.get("authenticator", e.get("flowAlias")), e["requirement"]) for e in flows["mumix-admin-credentials"]] == [
         ("auth-username-password-form","REQUIRED"), ("mumix-admin-second-factor","REQUIRED")]
-    assert [(e["authenticator"],e["requirement"]) for e in flows["mumix-admin-second-factor"]] == [
-        ("auth-otp-form","ALTERNATIVE"), ("auth-recovery-authn-code-form","ALTERNATIVE")]
+    assert [(e.get("authenticator", e.get("flowAlias")), e["requirement"]) for e in flows["mumix-admin-second-factor"]] == [
+        ("auth-otp-form", "ALTERNATIVE"), ("auth-recovery-authn-code-form", "ALTERNATIVE"),
+        ("mumix-admin-totp-enrollment", "ALTERNATIVE")]
+    enrollment, = flows["mumix-admin-totp-enrollment"]
+    assert enrollment["authenticator"] == "auth-otp-form" and enrollment["requirement"] == "REQUIRED"
+    assert actions["delete_credential"]["enabled"] is False
+    methods = {c["alias"]: c["config"] for c in r["authenticatorConfig"]}
+    for execution, method in zip(
+        [flows["mumix-admin-credentials"][0], *flows["mumix-admin-second-factor"][:2]],
+        ("pwd", "otp", "recovery_code"),
+        strict=True,
+    ):
+        config = methods[execution["authenticatorConfig"]]
+        assert config["default.reference.value"] == method
+        assert int(config["default.reference.maxAge"]) == r["ssoSessionMaxLifespan"]
     assert {x["name"] for x in r["roles"]["realm"]} == {p+"-admin" for p in ("wedding","cash","order","booking")}
     assert len(r["clients"]) == 5
     for c in r["clients"]:
@@ -33,6 +46,8 @@ def verify(r):
         assert c["redirectUris"] == (["https://auth.mumix.biz.id/portal/callback"] if p == "portal" else [f"https://{p}.mumix.biz.id/api/admin/sso/callback"])
         assert c["webOrigins"] == [] and "secret" not in c
         assert c["attributes"]["pkce.code.challenge.method"] == "S256"
+        assert any(m["protocolMapper"] == "oidc-amr-mapper"
+                   and m["config"]["id.token.claim"] == "true" for m in c["protocolMappers"])
         if p != "portal":
             assert c["attributes"]["backchannel.logout.session.required"] == "true"
     assert len({c["clientId"] for c in r["clients"]}) == 5

@@ -6,14 +6,19 @@ import {ssoRequired} from "./admin-sso.mjs";
 export const usernameSchema=z.string().trim().toLowerCase().min(3).max(120).regex(/^[a-z0-9][a-z0-9._@-]+$/);
 export const passwordSchema=z.string().min(15).max(128);
 const invalid=()=>new Error("Kredensial tidak valid atau akses tidak tersedia.");
+export class AuthRateLimit extends Error{}
 async function rateLimit(key:string,max:number){
  const hashed=digest("order-login:"+key);
  const [row]=await db("control").$queryRaw<{hits:number}[]>`INSERT INTO rate_windows(key,expires_at,hits)
  VALUES(${hashed},clock_timestamp()+interval '15 minutes',1)
  ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN rate_windows.expires_at<=clock_timestamp() THEN 1 ELSE least(rate_windows.hits+1,1000000) END,
  expires_at=CASE WHEN rate_windows.expires_at<=clock_timestamp() THEN excluded.expires_at ELSE rate_windows.expires_at END RETURNING hits`;
- if(!row||row.hits>max)throw invalid();
+ if(!row||row.hits>max)throw new AuthRateLimit("Kredensial tidak valid atau akses tidak tersedia.");
  await db("control").$queryRaw`SELECT prune_order_security_state()`;
+}
+export async function limitSso(ip:string) {
+ await rateLimit("sso:global",500);
+ await rateLimit("sso:ip:"+ip,ip==="untrusted"?300:50);
 }
 async function issue(tx:Tx,id:string){
  const token=opaque();

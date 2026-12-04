@@ -3,6 +3,7 @@ import argon2 from 'argon2';
 import {db,tx,tenantLock,HttpError,audit} from './db.mjs';
 import {ssoRequired} from './admin-sso.mjs';
 export const cookieName='mumix_booking_session';
+export const adminSessionCookie='__Host-mumix-booking-admin';
 export const digest=v=>createHash('sha256').update(v).digest('hex');
 export const token=()=>randomBytes(32).toString('base64url');
 export const hashPassword=v=>argon2.hash(v,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});

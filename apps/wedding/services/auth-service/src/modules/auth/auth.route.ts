@@ -25,7 +25,8 @@ function authenticateRequest(auth: Auth, request: FastifyRequest) {
 export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
   app.post('/auth/sso/start', {bodyLimit: 1024}, async (request, reply) => {
     if (!await auth.allowLogin(request.ip, 'sso-start')) throw new ApiError(429,'RATE_LIMITED','Too many attempts');
-    const data=await auth.beginSso().catch(()=>{throw new ApiError(503,'SSO_UNAVAILABLE','SSO unavailable');});
+    const { fresh } = z.strictObject({ fresh: z.boolean().default(false) }).parse(request.body);
+    const data=await auth.beginSso(fresh).catch(()=>{throw new ApiError(503,'SSO_UNAVAILABLE','SSO unavailable');});
     return reply.header('cache-control','no-store').send({success:true,data});
   });
   app.post('/auth/sso/callback', {bodyLimit: 8192}, async (request,reply) => {

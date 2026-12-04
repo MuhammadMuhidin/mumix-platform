@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 export PRODUCT
 
-.PHONY: help config status verify build deploy update resources restart rollback admin reset-password logs images
+.PHONY: help config status verify build deploy update resources restart rollback admin reset-password reset-mfa logs images
 help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
@@ -20,6 +20,7 @@ help:
 		'  rollback  Kembali ke rilis sebelumnya jika image dan schema kompatibel.' \
 		'  admin     Bootstrap admin Wedding/Cash/Order/Booking; bukan reset password.' \
 		'  reset-password  Reset password admin existing; cabut sesi lama (terminal interaktif).' \
+		'  reset-mfa       Reset TOTP dan recovery codes Identity (terminal interaktif).' \
 		'  logs      Lihat 100 baris log terakhir per service.' \
 		'  images    Lihat daftar tag dan ID image lokal produk.' \
 		'' \
@@ -47,9 +48,8 @@ help:
 		'  - Rollback Cash: rilis sehat sebelumnya di apps/cash/.state/cash.' \
 		'  - CASH_BUILD=0: gunakan image Cash yang sudah tersedia dan diverifikasi.' \
 		'  - Landing tidak memiliki admin atau database.' \
-		'  - Identity: staging saja; config/build/deploy/status/verify/restart/logs/images/admin.' \
-		'  - Identity: update/rollback/reset dinonaktifkan sampai recovery drill lulus.' \
+		'  - Identity: staging terisolasi; update dan rollback memerlukan backup terverifikasi.' \
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
-config status verify build deploy update resources restart rollback admin reset-password logs images:
+config status verify build deploy update resources restart rollback admin reset-password reset-mfa logs images:
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"

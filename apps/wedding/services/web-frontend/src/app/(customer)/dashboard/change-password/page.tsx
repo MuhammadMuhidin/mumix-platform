@@ -14,7 +14,7 @@ export default async function ChangePasswordPage() {
       {!required && <SecurePasswordField label="Kata sandi saat ini" name="current" maxLength={128} autoComplete="current-password"/>}
       <SecurePasswordField label="Kata sandi baru" name="password" maxLength={128} minLength={15} autoComplete="new-password"/>
       <SecurePasswordField label="Ulangi kata sandi" name="confirmation" maxLength={128} minLength={15} autoComplete="new-password"/>
-    </ActionForm>{required?<form action={logout}><button type="submit">Keluar</button></form>:<Link className="mumix-auth-cancel" href="/dashboard">Batal</Link>}
+    </ActionForm>{required?<form action={logout.bind(null, 'CUSTOMER')}><button type="submit">Keluar</button></form>:<Link className="mumix-auth-cancel" href="/dashboard">Batal</Link>}
   </section></div>;
   return required ? card : <DashboardLayout area="customer">{card}</DashboardLayout>;
 }

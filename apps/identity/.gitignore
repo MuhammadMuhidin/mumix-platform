@@ -3,3 +3,4 @@
 .state/
 .local/
 __pycache__/
+portal/node_modules/

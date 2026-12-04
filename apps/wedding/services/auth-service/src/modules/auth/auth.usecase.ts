@@ -28,7 +28,7 @@ export function createAuthUseCases(repo: AuthRepo, sessions: SessionStore) {
       const session = await sessions.create(id, version);
       return { user: { id, email: user.email, role }, ...session };
     },
-    async beginSso() { return begin(); },
+    async beginSso(fresh: boolean) { return begin(fresh); },
     async finishSso(url: string, transaction: string) {
       const identity = await finish(url, transaction);
       const user = await repo.findBoundAdmin(identity.issuer, identity.subject);
