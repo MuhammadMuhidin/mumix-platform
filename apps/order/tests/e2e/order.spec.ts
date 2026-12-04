@@ -559,7 +559,8 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await expect(presets.locator('[aria-current="page"]')).toHaveCount(0);
  await noHorizontalOverflow(ownerPage);
 
- await ownerPage.setViewportSize({width:1440,height:900});await noHorizontalOverflow(ownerPage);await expect(ownerPage.getByRole("heading",{name:"Rp20.000",exact:true}).first()).toBeVisible();
+ await ownerPage.setViewportSize({width:1440,height:900});await noHorizontalOverflow(ownerPage);
+ await expect(ownerPage.locator(".dashboard-hero .owner-hero-value")).toHaveText("Rp20.000");
  const download=await ownerPage.request.get(await ownerPage.getByRole("link",{name:"Ekspor Excel"}).getAttribute("href")??"");
  expect(download.ok()).toBeTruthy();expect((await download.body()).subarray(0,2).toString()).toBe("PK");
  const photoPath="/api/menu-photo/"+original.order.lines[0].menuId;
