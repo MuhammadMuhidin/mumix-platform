@@ -14,6 +14,21 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.getByRole('button', { name: 'Buka Undangan' }).click();
     const art = page.locator('.invitation-open-content .postmark-postal-art');
     expect(await art.count()).toBeGreaterThan(3);
+    // Every rendered chapter has its own illustration, no decorative hit targets.
+    const chapterArt = await art.evaluateAll(nodes => nodes.map(node => ({
+      chapter: node.getAttribute('data-postal-chapter'),
+      graphic: node.querySelector('.postmark-postal-float')?.innerHTML,
+      hidden: node.getAttribute('aria-hidden'),
+      pointerEvents: getComputedStyle(node).pointerEvents,
+    })));
+    expect(new Set(chapterArt.map(item => item.chapter)).size).toBe(chapterArt.length);
+    expect(new Set(chapterArt.map(item => item.graphic)).size).toBe(chapterArt.length);
+    expect(chapterArt.every(item => item.hidden === 'true' && item.pointerEvents === 'none' && item.graphic)).toBe(true);
+    for (const section of await page.locator('.invitation-open-content > .invitation-section').all()) {
+      await expect(section.locator(':scope > .postmark-postal-art')).toHaveCount(1);
+      expect(await section.evaluate(el => getComputedStyle(el, '::before').pointerEvents)).toBe('none');
+    }
+    await expect(art.first().locator('.postmark-botanical')).toHaveCSS('animation-name', reducedMotion === 'reduce' ? 'none' : 'PostmarkSprig');
     const floating = art.first().locator('.postmark-postal-float');
     await expect(floating).toHaveCSS('animation-name', reducedMotion === 'reduce' ? 'none' : 'PostmarkPostalFloat');
     if (reducedMotion === 'no-preference') {
@@ -61,7 +76,7 @@ for (const viewport of [{ width: 980, height: 1600 }, { width: 1280, height: 800
 }
 
 for (const width of [320, 390, 1280]) {
-  test('Postmark taped couple portraits at ' + width + 'px', async ({ page }) => {
+  test('Postmark taped couple portraits at ' + width + 'px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/demo/postmark');
@@ -69,6 +84,8 @@ for (const width of [320, 390, 1280]) {
     await page.getByRole('button', { name: 'Buka Undangan' }).click();
     const cards = page.locator('.invitation.postmark #mempelai .experience-couple article');
     await expect(cards).toHaveCount(2);
+    const panelWidth = await page.locator('.invitation-column').evaluate(el => el.clientWidth);
+    await expect(cards.first()).toHaveCSS('display', panelWidth >= 390 ? 'grid' : 'block');
     for (const index of [0, 1]) {
       const card = cards.nth(index);
       const photo = card.locator(':scope > img');
@@ -101,6 +118,9 @@ for (const width of [320, 390, 1280]) {
           tapePointerEvents: tape.pointerEvents,
           fits: frame.left >= cardRect.left - 1 && frame.right <= cardRect.right + 1,
           nameTransform: getComputedStyle(el.querySelector('h3')!).transform,
+          stamp: getComputedStyle(el.querySelector('.eyebrow')!, '::before').backgroundImage,
+          flower: getComputedStyle(el).backgroundImage,
+          nameFits: el.querySelector('h3')!.getBoundingClientRect().right <= cardRect.right + 1,
         };
       });
       expect(result.angle).toBeCloseTo(index === 0 ? -2 : 2, 1);
@@ -115,8 +135,14 @@ for (const width of [320, 390, 1280]) {
       expect(result.tapePointerEvents).toBe('none');
       expect(result.fits).toBe(true);
       expect(result.nameTransform).toBe('none');
+      expect(result.stamp).toContain('postmark-stamp.svg');
+      expect(result.flower).toContain('postmark-dried-flower.svg');
+      expect(result.nameFits).toBe(true);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (process.env.E2E_RESPONSIVE_SCREENSHOTS === '1') {
+      await testInfo.attach('postmark-couple-' + width, { body: await page.locator('#mempelai').screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+    }
     // An invitation without a portrait must not show a floating piece of tape.
     await cards.first().locator('img').evaluate(el => el.remove());
     await expect.poll(() => cards.first().evaluate(el => getComputedStyle(el, '::before').content)).toMatch(/^(none|normal)$/);
