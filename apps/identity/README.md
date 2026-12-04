@@ -21,6 +21,10 @@ Prepare a protected operator through private administrative ingress, verify that
 
 After deployment, run the read-only local preflight and follow the [staging Booking pilot](docs/pilot-booking.md). It checks loopback port isolation, HTTPS discovery/JWKS and product egress when explicitly requested; it does not prove SSO acceptance.
 
+## Integrasi empat produk
+
+Gunakan [runbook integrasi staging empat produk](docs/all-products-sso.md) untuk diagnostik seluruh egress dan persiapan client sekaligus. Aktivasi produksi tetap diblokir.
+
 ## Trusted proxy maintenance (protected ingress only)
 
 For the narrow trusted-proxy repair only, close Identity ingress (disable the Identity Proxy Host in NPM; leave other products alone) and retain NPM's identity_front connection. From the repository root, run:

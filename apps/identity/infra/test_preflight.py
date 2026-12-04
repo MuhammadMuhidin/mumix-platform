@@ -46,6 +46,13 @@ class PreflightTests(unittest.TestCase):
     def test_no_redirect(self):
         self.assertIsNone(p.NoRedirect().redirect_request(None, None, 302, "", {}, "https://invalid.example"))
 
+    def test_all_product_egress(self):
+        import json
+        with patch.object(p, "docker", return_value=json.dumps(document())) as docker:
+            for product, container in p.PRODUCT_CONTAINERS.items():
+                p.product_egress(product)
+                self.assertEqual(docker.call_args.args[:4], ("exec", container, "node", "-e"))
+
     def test_public_admin_redirect_fails(self):
         import json
         jwks = {"keys": [{"kty":"RSA","use":"sig","alg":"RS256","kid":"id","n":"n","e":"e"}]}
