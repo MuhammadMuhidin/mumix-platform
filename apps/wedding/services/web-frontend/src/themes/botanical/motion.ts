@@ -7,7 +7,7 @@ export const motionRules = [
   { selector: '[data-garden-person="bride"]', name: 'BotanicalBrideReveal' },
   { selector: '[data-garden-person="groom"]', name: 'BotanicalGroomReveal' },
   { selector: '#acara > h2, #acara .experience-events > article, #acara .invitation-countdown, #acara .garden-gate', name: 'BotanicalEventReveal' },
-  { selector: '#galeri > h2, #galeri .experience-gallery', name: 'BotanicalGalleryReveal' },
+  { selector: '#galeri > h2', name: 'BotanicalGalleryReveal' },
   { selector: '#kisah h2, #kisah .experience-story-body', name: 'BotanicalStoryReveal' },
   { selector: '#hadiah > :is(h2,p,.garden-gift-art)', name: 'BotanicalGiftReveal' },
   { selector: '#ucapan > h2, .experience-footer > :is(h2,strong)', name: 'BotanicalClosingReveal' },
