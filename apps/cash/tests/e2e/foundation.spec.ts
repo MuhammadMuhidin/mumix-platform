@@ -199,7 +199,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await cp.getByLabel("Nama kas untuk publik").fill(name);
   await cp.getByLabel("Slug portal").fill(slug);
   await cp.getByRole("button", { name: "Simpan identitas" }).click();
-  await expect(cp.getByRole("dialog",{name:/identitas kas/}).getByRole("status")).toContainText("tersimpan");
+  await expect(cp.getByRole("dialog",{name:/identitas kas/}).getByRole("status").filter({hasText:"tersimpan"})).toContainText("tersimpan");
   await cp.getByRole("dialog",{name:/identitas kas/}).getByRole("button",{name:"Tutup"}).click();
   await cp.getByRole("button", { name: "Publikasikan portal" }).click();
   await cp
@@ -440,7 +440,7 @@ test("admin mengganti kata sandi melalui menu akun",async({page})=>{
   await page.goto("/admin/change-password");
   await page.getByLabel("Kata sandi saat ini",{exact:true}).fill(admin.password);
   await page.getByLabel("Kata sandi baru",{exact:true}).fill(next);
-  await page.getByLabel("Ulangi kata sandi").fill(next);
+  await page.getByLabel("Ulangi kata sandi",{exact:true}).fill(next);
   await page.getByRole("button",{name:"Simpan kata sandi"}).click();
   await expect(page).toHaveURL(/\/admin$/);
 });

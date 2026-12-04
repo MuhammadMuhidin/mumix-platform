@@ -209,8 +209,6 @@ for (const size of sizes) {
       );
       try {
         await page.getByRole("button", { name: "Simpan identitas" }).click();
-        await expect(page.getByRole("dialog",{name:/identitas kas/}).getByRole("status")).toContainText("tersimpan");
-        await page.getByRole("dialog",{name:/identitas kas/}).getByRole("button",{name:"Tutup"}).click();
         await expect(
           page.getByRole("button", { name: "Memproses…" }),
         ).toBeDisabled();
@@ -218,6 +216,9 @@ for (const size of sizes) {
       } finally {
         continueSave();
       }
+      const identityDialog=page.getByRole("dialog",{name:/identitas kas/});
+      await expect(identityDialog.getByRole("status").filter({hasText:"tersimpan"})).toBeVisible();
+      await identityDialog.getByRole("button",{name:"Tutup"}).click();
       await expect(
         page.getByRole("button", { name: "Publikasikan portal" }),
       ).toBeVisible();

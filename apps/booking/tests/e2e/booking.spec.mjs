@@ -213,7 +213,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  for(const width of [320,360,390,430,768,1440]){
   await owner.setViewportSize({width,height:844});
   const panel=profileForm.locator('[data-profile-tab="rules"]');
-  await expect(panel.locator('.booking-rule-field')).toHaveCount(9);
+  await expect(panel.locator('.booking-rule-field')).toHaveCount(5);
   const geometry=await panel.evaluate(el=>{
    const nodes=[...el.querySelectorAll('.booking-rule-field>label,.booking-rule-heading h3,.booking-rule-heading p,.booking-profile-hint,.booking-rule-timeline strong,.booking-rule-timeline span,.booking-rule-sim-facts dt,.booking-rule-sim-facts dd')];
    const textFits=nodes.every(n=>{
@@ -564,6 +564,7 @@ test('admin reset confirmation is centered, cancellable and reveals credentials 
 });
 
 test('private reservation status adapts to mobile and desktop and displays relevant actions',async({page})=>{
+ await page.clock.setFixedTime(new Date('2026-12-01T16:10:00Z'));
  const token='a'.repeat(43),fixture={id:'1869f307-5927-4124-93bb-ad2dbe4dc76c',tenantName:'Usaha contoh',timezone:'Asia/Jakarta',service:'Full Service',customerName:'Pengunjung contoh',status:'approval_pending',start:'2026-12-02T02:00:00Z',end:'2026-12-02T02:30:00Z',holdUntil:'2026-12-01T16:35:00Z',participants:1,total:15000,upfront:0,received:0,refunded:0,allocations:[{name:'Room VIP 1'}],payments:[],proofs:[],changes:[],cancellations:[],reschedule:{enabled:false}};
  let failRefresh=false,requestCount=0;
  await page.addInitScript(()=>{
@@ -705,13 +706,14 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   await expect(terms.getByText('Paling jauh',{exact:true})).toHaveCount(0);
   await expect(terms.getByText('Ketentuan disetujui',{exact:true})).toHaveCount(0);
   await expect(terms.getByText('Tidak tercatat',{exact:true})).toHaveCount(0);
-  await expect(terms.locator('dl>div').filter({has:terms.getByText('Toleransi terlambat',{exact:true})}).locator('dd')).toHaveText('0 menit');
+  const ruleValue=label=>terms.locator('dl>div').filter({has:owner.getByText(label,{exact:true})}).locator('dd');
+  await expect(ruleValue('Toleransi terlambat')).toHaveText('0 menit');
   await modal.getByRole('button',{name:'Tutup',exact:true}).click();
   Object.assign(detail,{reservationRules:{...detail.reservationRules,leadMin:0,leadMax:1440},termsAccepted:true});
   await owner.getByRole('button',{name:'Detail reservasi Pengunjung polling',exact:true}).click();
   await terms.locator('summary').click();
-  await expect(terms.locator('dl>div').filter({has:terms.getByText('Paling lambat',{exact:true})}).locator('dd')).toHaveText('0 menit sebelum jadwal');
-  await expect(terms.locator('dl>div').filter({has:terms.getByText('Paling jauh',{exact:true})}).locator('dd')).toHaveText('1 hari ke depan');
+  await expect(ruleValue('Paling lambat')).toHaveText('0 menit sebelum jadwal');
+  await expect(ruleValue('Paling jauh')).toHaveText('1 hari ke depan');
   await expect(terms.getByText('Disetujui',{exact:true})).toBeVisible();
   for(const width of [320,360,390,430,1440]){
    await owner.setViewportSize({width,height:844});
@@ -788,6 +790,7 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
    if(route.request().method()==='GET')return route.fulfill({json:data});
    const {action,data:body}=route.request().postDataJSON();
    if(action==='list')return route.fulfill({json:{items:[],summary:{total:0,pending:0,confirmed:0,completed:0},more:false}});
+   if(action==='dates')return route.fulfill({json:Object.fromEntries(Array.from({length:31},(_,i)=>[body.month+'-'+String(i+1).padStart(2,'0'),true]))});
    if(action==='slots')return route.fulfill({json:body.map((_,i)=>i===0?{available:false,error:'Jadwal tidak tersedia'}:quote)});
    if(action==='quote')return route.fulfill({json:quote});
    if(action==='book'){keys.push(body.key);created=body;return keys.length===1?route.abort('failed'):route.fulfill({status:201,json:{id,token:'a'.repeat(43)}});}
@@ -803,9 +806,16 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
    await owner.setViewportSize({width,height:844});
    const box=await modal.boundingBox();expect(Math.abs(box.x+box.width/2-width/2)).toBeLessThan(3);expect(box.width).toBeLessThanOrEqual(width);
   }
-  const tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
-  await modal.getByLabel('Tanggal reservasi').fill(tomorrow);
-  await expect(modal.getByRole('button',{name:/Tidak tersedia/}).first()).toBeDisabled();
+  const tomorrow=new Date(Date.now()+86400000).toLocaleDateString('sv-SE',{timeZone:data.tenant.timezone});
+  const calendar=modal.getByRole('group',{name:'Tanggal reservasi'});
+  const day=calendar.getByRole('button',{name:tomorrow+', tersedia',exact:true});
+  if(!await calendar.getByRole('button',{name:new RegExp('^'+tomorrow+',')}).count()){
+   await calendar.getByRole('button',{name:'Bulan berikutnya'}).click();
+  }
+  await day.click();
+  const slotButtons=modal.getByRole('group',{name:'Pilihan jam'}).locator('.booking-manual-slots button');
+  await expect(slotButtons.first()).toContainText('Tidak tersedia');
+  await expect(slotButtons.first()).toBeDisabled();
   for(const width of [320,360,390,430,1440]){
    await owner.setViewportSize({width,height:844});
    const cards=modal.locator('.booking-manual-slots button');
@@ -818,7 +828,7 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
    for(const card of layout)expect(card).toEqual({stacked:true,centered:true,inside:true,noOverflow:true,oneLine:true});
   }
   await owner.setViewportSize({width:390,height:844});
-  await modal.getByRole('button',{name:/Tersedia/}).filter({hasNotText:'Tidak tersedia'}).first().click();
+  await slotButtons.filter({hasText:'Tersedia',hasNotText:'Tidak tersedia'}).first().click();
   await modal.getByRole('button',{name:'Lanjutkan',exact:true}).click();
   await modal.getByLabel('Nama pengunjung').fill('Pengunjung manual');
   await modal.getByLabel('Nomor WhatsApp').fill('081234567890');

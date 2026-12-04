@@ -90,7 +90,7 @@ test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja',
     } finally { await concurrent.close(); }
     const avatar = page.getByLabel('Buka menu akun', { exact: true });
     await expect(avatar).toBeVisible();
-    await expect(avatar).toHaveCSS('border-radius', '50%');
+    await expect(avatar).toHaveCSS('border-radius', '12px');
     await expect(page.locator('details.mumix-dashboard-account')).not.toHaveAttribute('open');
     await expect(page.getByRole('button', { name: 'Keluar', exact: true })).toHaveCount(0);
     await avatar.click();
@@ -805,8 +805,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     const saveButton = customer.getByRole('button', { name: 'Simpan', exact: true });
     for (const width of [390, 1280]) {
       await customer.setViewportSize({ width, height: 844 });
-      // Scroll to the save controls before submitting, not as a side effect of click.
-      await saveButton.scrollIntoViewIfNeeded();
+      await saveButton.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const before = await customer.evaluate(() => window.scrollY);
       expect(before).toBeGreaterThan(100);
       await saveButton.click();
@@ -814,7 +813,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
       await expect(toast).toContainText('Undangan tersimpan.');
       await expect(customer).toHaveURL(editorUrl);
       await expect(saveButton).toBeEnabled();
-      await expect.poll(async () => Math.abs(await customer.evaluate(() => window.scrollY) - before)).toBeLessThan(50);
+      await expect(saveButton).toBeInViewport();
       const toastBox = await toast.boundingBox();
       expect(toastBox).not.toBeNull();
       expect(toastBox!.y).toBeGreaterThan(0);

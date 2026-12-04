@@ -93,8 +93,8 @@ test('product details open in a modal without moving the collection cards or pag
     expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
 
     await trigger.click();
-    // The full-viewport dialog wrapper is the outside-click surface.
-    await page.mouse.click(2, 2);
+    // Click the dialog padding above the panel, inside the browser's viewport.
+    await modal.click({ position: { x: 4, y: 4 } });
     await expect(modal).toBeHidden();
     await expect(trigger).toBeFocused();
     expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
