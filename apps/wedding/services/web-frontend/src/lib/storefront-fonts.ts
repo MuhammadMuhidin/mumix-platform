@@ -1,14 +1,20 @@
-import { DM_Sans, Lora } from 'next/font/google';
+import localFont from 'next/font/local';
 
 // Scope font variables to the storefront. Invitation themes retain their own fonts.
-const display = Lora({
-  style: ['normal', 'italic'],
-  subsets: ['latin'],
+// Vendored OFL variable fonts keep production builds independent of Google Fonts.
+const display = localFont({
+  src: [
+    { path: './fonts/lora-variable.ttf', weight: '400 700', style: 'normal' },
+    { path: './fonts/lora-italic-variable.ttf', weight: '400 700', style: 'italic' },
+  ],
   variable: '--font-mumix-display',
   display: 'swap',
+  adjustFontFallback: 'Times New Roman',
 });
-const body = DM_Sans({
-  subsets: ['latin'],
+const body = localFont({
+  src: './fonts/dm-sans-variable.ttf',
+  weight: '100 1000',
+  style: 'normal',
   variable: '--font-mumix-body',
   display: 'swap',
 });
