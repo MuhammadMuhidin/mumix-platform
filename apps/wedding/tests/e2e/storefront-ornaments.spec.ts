@@ -3,8 +3,7 @@ import { expect, test } from '@playwright/test';
 const pages = [
   { url: '/', scenes: ['hero', 'featured', 'proof', 'steps', 'faq', 'final'] },
   { url: '/collections', scenes: ['collections'] },
-  { url: '/dashboard/login', scenes: ['customer'] },
-  { url: '/admin/login', scenes: ['admin'] },
+  { url: '/login', scenes: ['customer'] },
 ] as const;
 
 test('floral motifs appear throughout storefront without blocking controls or causing overflow', async ({ page }) => {
@@ -36,7 +35,7 @@ test('floral motifs appear throughout storefront without blocking controls or ca
     }
   }
 
-  await page.goto('/dashboard/login');
+  await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).click();
   await expect(page.getByLabel('Email', { exact: true })).toBeFocused();
 

@@ -1,12 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
-async function login(page: Page, url: string, email: string, password: string) {
-  await page.goto(url);
+async function login(page: Page, destination: string, email: string, password: string) {
+  await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Kata sandi', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`${url.replace('/login', '')}/?$`));
+  await expect(page).toHaveURL(new RegExp(`${destination}/?import { randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+
+async function login(page: Page, destination: string, email: string, password: string) {
+  await page.goto('/login');
+  await page.getByLabel('Email', { exact: true }).fill(email);
+  await page.getByLabel('Kata sandi', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(page).toHaveURL());
 }
 
 test('checkout WhatsApp uses only active themes from the browser cart', async ({ page }) => {
@@ -95,7 +103,7 @@ test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja',
   await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const width of [320, 390, 430, 1280]) {
     await page.setViewportSize({ width, height: 844 });
-    await login(page, '/admin/login', email, password);
+    await login(page, '/admin', email, password);
     const avatar = page.getByRole('button', { name: 'Buka menu akun' });
     await expect(avatar).toBeVisible();
     await expect(avatar).toHaveCSS('border-radius', '50%');
@@ -125,7 +133,7 @@ test('avatar menu akun admin responsif, dapat ditutup dan logout tetap bekerja',
     await menu.getByRole('button', { name: 'Keluar' }).click();
     await expect(page).toHaveURL(/\/$/);
     await page.goto('/admin');
-    await expect(page).toHaveURL(/\/admin\/login$/);
+    await expect(page).toHaveURL(/\/login$/);
   }
 });
 
@@ -135,7 +143,7 @@ test('menu admin mobile berupa hamburger dan drawer tanpa ruang kosong', async (
   if (!email || !password) throw new Error('Kredensial admin E2E wajib disediakan.');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await login(page, '/admin/login', email, password);
+  await login(page, '/admin', email, password);
 
   const toolbar = page.locator('.mumix-admin-mobile-toolbar');
   const toggle = page.getByRole('button', { name: 'Buka menu admin' });
@@ -192,7 +200,7 @@ test('menu admin mobile berupa hamburger dan drawer tanpa ruang kosong', async (
 
 test('login views keep their forms accessible with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/dashboard/login');
+  await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Masuk ke Mumix Wedding' })).toBeVisible();
   await expect(page.locator('.mumix-login-content h1')).toHaveCSS('animation-duration', '0s');
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
@@ -203,24 +211,14 @@ test('login views keep their forms accessible with reduced motion', async ({ pag
   await expect(page.getByRole('button', { name: /^(Lihat|Sembunyikan)$/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Lupa kata sandi?' })).toHaveCount(0);
 
-  await page.goto('/admin/login');
-  await expect(page.getByRole('heading', { name: 'Masuk Admin' })).toBeVisible();
-  await expect(page.locator('.mumix-admin-login-panel h1')).toHaveCSS('animation-duration', '0s');
-  const adminPassword = page.getByLabel('Kata sandi', { exact: true });
-  await expect(adminPassword).toHaveAttribute('type', 'password');
-  await expect(adminPassword).toHaveAttribute('autocomplete', 'current-password');
-  await expect(page.getByRole('button', { name: /^(Lihat|Sembunyikan)$/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Lupa kata sandi?' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeVisible();
 });
 
 
-test('mobile login admin dan pelanggan konsisten tanpa gambar atau overflow', async ({ page }) => {
+test('mobile login tunggal tanpa gambar atau overflow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const metrics: { width: number; inputHeight: number; buttonHeight: number }[] = [];
-  for (const url of ['/dashboard/login', '/admin/login']) {
+  for (const url of ['/login']) {
     await page.goto(url);
-    const card = page.locator(url.startsWith('/admin') ? '.mumix-admin-login-panel' : '.mumix-login-content > div');
+    const card = page.locator('.mumix-login-content > div');
     await expect(card).toBeVisible();
     await expect(card).toHaveCSS('border-radius', '16px');
     await expect(page.locator('.mumix-login-photo')).toBeHidden();
@@ -234,12 +232,11 @@ test('mobile login admin dan pelanggan konsisten tanpa gambar atau overflow', as
     expect(button).not.toBeNull();
     expect(bounds!.x).toBeGreaterThan(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
-    metrics.push({ width: bounds!.width, inputHeight: input!.height, buttonHeight: button!.height });
+    expect(input!.height).toBeGreaterThanOrEqual(40);
+    expect(button!.height).toBeGreaterThanOrEqual(40);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
-  expect(Math.abs(metrics[0].width - metrics[1].width)).toBeLessThan(2);
-  expect(Math.abs(metrics[0].inputHeight - metrics[1].inputHeight)).toBeLessThan(2);
-  expect(Math.abs(metrics[0].buttonHeight - metrics[1].buttonHeight)).toBeLessThan(2);
+
 });
 
 test('six theme demos display floating navigation and galleries without filler', async ({ page }) => {
@@ -311,7 +308,7 @@ test('admin data tema rejects a crossed-out price below displayed price', async 
   const email = process.env.E2E_ADMIN_EMAIL;
   const password = process.env.E2E_ADMIN_PASSWORD;
   if (!email || !password) throw new Error('Admin E2E credentials are required');
-  await login(page, '/admin/login', email, password);
+  await login(page, '/admin', email, password);
   await page.getByRole('link', { name: 'Data Tema' }).click();
   await expect(page.getByRole('heading', { name: 'Data Tema', level: 1 })).toBeVisible();
   const botanical = page.locator('.mumix-theme-management-card')
@@ -689,7 +686,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
   const guest = await guestContext.newPage();
 
   try {
-    await login(admin, '/admin/login', adminEmail, adminPassword);
+    await login(admin, '/admin', adminEmail, adminPassword);
     await expect(admin.locator('.mumix-dashboard-reveal')).toBeVisible();
     await admin.getByRole('link', { name: 'Data Pelanggan', exact: true }).click();
     await admin.getByLabel('Email pelanggan').fill(email);
@@ -711,8 +708,8 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     }
 
     await guest.goto('/admin');
-    await expect(guest).toHaveURL(/\/admin\/login$/);
-    await login(customer, '/dashboard/login', email, temporary);
+    await expect(guest).toHaveURL(/\/login$/);
+    await login(customer, '/dashboard/change-password', email, temporary);
     await expect(customer).toHaveURL(/\/dashboard\/change-password$/);
     await expect(customer.locator('.mumix-wedding-auth .mumix-auth-card')).toBeVisible();
     await expect(customer.locator('.mumix-dashboard-bar')).toHaveCount(0);
@@ -877,7 +874,7 @@ test('Admin assigns two orders, customer publishes, guests respond, and Admin ex
     await customer.getByRole('button', { name: 'Review', exact: true }).click();
     await expect(customer).toHaveURL(reviewUrl);
     await guest.goto(reviewUrl);
-    await expect(guest).toHaveURL(/\/dashboard\/login/);
+    await expect(guest).toHaveURL(/\/login/);
     await expect(guest.getByRole('heading', { name: 'Rika & Dimas' })).toHaveCount(0);
     await customer.getByRole('complementary', { name: 'Tindakan review' }).getByRole('button', { name: 'Publikasikan', exact: true }).click();
     const publish = customer.getByRole('dialog', { name: 'Konfirmasi tindakan' });
@@ -1131,7 +1128,7 @@ test('guest wish textarea cannot be resized in all six demos on mobile and deskt
 test('admin password change uses shared auth card', async ({page}) => {
   const email=process.env.E2E_ADMIN_EMAIL,password=process.env.E2E_ADMIN_PASSWORD;
   test.skip(!email||!password,'Seeded admin required');
-  await login(page,'/admin/login',email!,password!);
+  await login(page,'/admin',email!,password!);
   await page.goto('/admin/change-password');
   const card=page.locator('.mumix-wedding-auth .mumix-auth-card');
   await expect(card).toBeVisible();

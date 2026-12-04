@@ -6,7 +6,7 @@ test('Admin sets DEMO music and the selected LIVE track follows the invitation l
   const password = process.env.E2E_ADMIN_PASSWORD;
   if (!email || !password) throw new Error('Kredensial admin E2E wajib disediakan.');
 
-  await admin.goto('/admin/login');
+  await admin.goto('/login');
   await admin.getByLabel('Email', { exact: true }).fill(email);
   await admin.getByLabel('Kata sandi', { exact: true }).fill(password);
   await admin.getByRole('button', { name: 'Masuk', exact: true }).click();
@@ -134,7 +134,7 @@ test('Admin sets DEMO music and the selected LIVE track follows the invitation l
 
     const customer = await browser.newPage({ baseURL });
     try {
-      await customer.goto('/dashboard/login');
+      await customer.goto('/login');
       await customer.getByLabel('Email', { exact: true }).fill(customerEmail);
       await customer.getByLabel('Kata sandi', { exact: true }).fill(temporaryPassword);
       await customer.getByRole('button', { name: 'Masuk', exact: true }).click();

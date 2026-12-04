@@ -39,7 +39,7 @@ test('admin landing is a statistics-only summary with links in the sidebar', asy
   const email = process.env.E2E_ADMIN_EMAIL;
   const password = process.env.E2E_ADMIN_PASSWORD;
   test.skip(!email || !password, 'Admin credentials are required');
-  await page.goto('/admin/login');
+  await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill(email ?? '');
   await page.getByLabel('Kata sandi', { exact: true }).fill(password ?? '');
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();
@@ -68,7 +68,7 @@ test('admin theme list starts collapsed and expands one theme at a time without 
   const email = process.env.E2E_ADMIN_EMAIL;
   const password = process.env.E2E_ADMIN_PASSWORD;
   test.skip(!email || !password, 'Admin credentials are required');
-  await page.goto('/admin/login');
+  await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill(email ?? '');
   await page.getByLabel('Kata sandi', { exact: true }).fill(password ?? '');
   await page.getByRole('button', { name: 'Masuk', exact: true }).click();

@@ -4,32 +4,28 @@ import { redirect } from 'next/navigation';
 import { trustedClientIp } from './trusted-client-ip';
 import { z } from 'zod';
 import { call } from './backend';
-import { email, role, sessionToken, user } from './contracts';
+import { email, sessionToken, user } from './contracts';
 import { formError, type FormState } from './forms';
-import { clearSession, setSession, requireSession, type Role } from './session';
+import { clearSession, setSession, requireSession } from './session';
 
 const loginFields = z.strictObject({
   email, password: z.string().min(1).max(128), website: z.string().max(255),
 });
 const loginResult = z.strictObject({ user, sessionToken, expiresIn: z.int().positive().max(604800) });
 
-export async function login(expectedRole: Role, _state: FormState, data: FormData): Promise<FormState> {
+export async function login(_state: FormState, data: FormData): Promise<FormState> {
   const parsed = loginFields.safeParse({
     email: data.get('email'), password: data.get('password'), website: data.get('website') ?? '',
   });
-  if (!parsed.success || !role.safeParse(expectedRole).success) return { error: 'Masukkan email dan kata sandi yang valid.' };
+  if (!parsed.success) return { error: 'Masukkan email dan kata sandi yang valid.' };
 
   try {
     const session = await call('auth', '/auth/login', loginResult, { method: 'POST', body: parsed.data, clientIp: await trustedClientIp() });
-    if (session.user.role !== expectedRole) {
-      await call('auth', '/auth/logout', z.null(), { token: session.sessionToken, method: 'POST' });
-      return { error: 'Email atau kata sandi salah.' };
-    }
     await setSession(session.sessionToken, session.expiresIn);
   } catch (error) {
     return formError(error);
   }
-  redirect(expectedRole === 'ADMIN' ? '/admin' : '/dashboard');
+  redirect('/login');
 }
 
 export async function logout() {
@@ -50,7 +46,7 @@ export async function changeAdminPassword(_state: FormState, data: FormData): Pr
   } catch (error) {
     return formError(error);
   }
-  redirect('/admin');
+  redirect('/login');
 }
 
 export async function changeCustomerPassword(_state: FormState, data: FormData): Promise<FormState> {
@@ -64,5 +60,5 @@ export async function changeCustomerPassword(_state: FormState, data: FormData):
     const fresh = await call('auth', '/auth/customer-password', loginResult, { method: 'POST', body: parsed.data, token: session.token, clientIp: await trustedClientIp() });
     await setSession(fresh.sessionToken, fresh.expiresIn);
   } catch (error) { return formError(error); }
-  redirect('/dashboard');
+  redirect('/login');
 }

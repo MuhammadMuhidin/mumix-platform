@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-for (const route of ['/admin/login', '/dashboard/login']) {
+for (const route of ['/login']) {
   for (const viewport of [{ width: 360, height: 640 }, { width: 390, height: 844 }, { width: 430, height: 932 }]) {
     test(`${route} fits mobile viewport ${viewport.width}x${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport);

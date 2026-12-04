@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { login } from '@/lib/auth-actions';
-import { readSession, type Role } from '@/lib/session';
+import { readSession, resolveDestination } from '@/lib/session';
 import { ActionForm } from './action-form';
 import SecurePasswordField from './secure-password-field';
 import { Navigation } from './navigation';
@@ -9,13 +9,12 @@ import { ScrollReveal } from './scroll-reveal';
 import { StorefrontOrnaments } from './storefront-ornaments';
 import { storefrontFontClasses } from '@/lib/storefront-fonts';
 
-export async function Login({ role }: { role: Role }) {
+export async function Login() {
   const session = await readSession();
-  const isAdmin = role === 'ADMIN';
-  if (session?.user.role === role) redirect(isAdmin ? '/admin' : '/dashboard');
+  if (session) redirect(resolveDestination(session.user));
 
   const form = (
-    <ActionForm action={login.bind(null, role)} label="Masuk">
+    <ActionForm action={login} label="Masuk">
       <label>Email<input type="email" name="email" required maxLength={254} autoComplete="username"
         placeholder="Masukkan email" /></label>
       <SecurePasswordField label="Kata sandi" name="password" maxLength={128} autoComplete="current-password" placeholder="Masukkan kata sandi"/>
@@ -23,22 +22,6 @@ export async function Login({ role }: { role: Role }) {
     </ActionForm>
   );
 
-  if (isAdmin) {
-    return (
-      <>
-        <Navigation />
-        <ScrollReveal className={`shell narrow mumix-page mumix-admin-login ${storefrontFontClasses}`}>
-          <StorefrontOrnaments scene="admin" />
-          <section className="panel mumix-admin-login-panel" data-reveal>
-            <span className="mumix-section-eyebrow">Area pengelolaan</span>
-            <h1>Masuk Admin</h1>
-            <p>Kelola pelanggan dan pantau undangan dari satu tempat.</p>
-            {form}
-          </section>
-        </ScrollReveal>
-      </>
-    );
-  }
 
   return (
     <>
@@ -52,7 +35,7 @@ export async function Login({ role }: { role: Role }) {
           <div>
             <span className="mumix-section-eyebrow">Selamat datang kembali</span>
             <h1>Masuk ke Mumix Wedding</h1>
-            <p>Lihat dan kelola pesanan undanganmu.</p>
+            <p>Kelola akun dan layanan Mumix Wedding.</p>
             {form}
             <p className="mumix-login-note">Akun pelanggan disiapkan oleh admin setelah pesanan dikonfirmasi.</p>
           </div>

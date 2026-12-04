@@ -4,7 +4,7 @@ for (const width of [320, 390, 1280]) {
   test(`storefront uses Lora and DM Sans at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    for (const path of ['/', '/collections', '/cart', '/dashboard/login', '/admin/login']) {
+    for (const path of ['/', '/collections', '/cart', '/login']) {
       await page.goto(path);
       const heading = page.locator('.mumix-page h1').first();
       const brand = page.locator('.mumix-store-navigation .mumix-brand');

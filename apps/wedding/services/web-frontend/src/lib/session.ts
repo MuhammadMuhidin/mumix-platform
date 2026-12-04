@@ -9,12 +9,20 @@ import { sessionToken, user } from './contracts';
 const cookieName = 'wedding_session';
 export type Role = z.infer<typeof user>['role'];
 
+export function resolveDestination(account: { role: Role; mustChangePassword: boolean }) {
+  if (account.mustChangePassword && account.role === 'CUSTOMER') return '/dashboard/change-password';
+  return account.role === 'ADMIN' ? '/admin' : '/dashboard';
+}
+
 export const readSession = cache(async () => {
   const token = sessionToken.safeParse((await cookies()).get(cookieName)?.value);
   if (!token.success) return null;
   const requestId = randomUUID();
   try {
-    return { user: await call('auth', '/auth/password-session', user.extend({mustChangePassword:z.boolean()}), { token: token.data, requestId }), token: token.data, requestId };
+    const account = await call('auth', '/auth/password-session', user.extend({mustChangePassword:z.boolean()}), { token: token.data, requestId });
+    // Existing admin provisioning never issues temporary passwords. Reject an unsupported state rather than looping between role-specific routes.
+    if (account.role === 'ADMIN' && account.mustChangePassword) return null;
+    return { user: account, token: token.data, requestId };
   } catch (error) {
     if (error instanceof BackendError && error.status === 401) return null;
     throw error;
@@ -23,10 +31,8 @@ export const readSession = cache(async () => {
 
 export async function requireSession(role: Role, allowPasswordChange = false) {
   const session = await readSession();
-  if (!session || session.user.role !== role) {
-    redirect(role === 'ADMIN' ? '/admin/login' : '/dashboard/login');
-  }
-  if (session.user.mustChangePassword && !allowPasswordChange) redirect('/dashboard/change-password');
+  if (!session) redirect('/login');
+  if (session.user.role !== role || (session.user.mustChangePassword && !allowPasswordChange)) redirect(resolveDestination(session.user));
   return session;
 }
 
@@ -37,7 +43,7 @@ export async function confirmSession(token: string, role: Role) {
     if (error instanceof BackendError && error.status === 401) return null;
     throw error;
   });
-  if (!account || account.role !== role) redirect(role === 'ADMIN' ? '/admin/login' : '/dashboard/login');
+  if (!account || account.role !== role) redirect('/login');
 }
 
 export async function setSession(token: string, expiresIn: number) {
