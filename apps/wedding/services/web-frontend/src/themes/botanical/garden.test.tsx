@@ -2,44 +2,60 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BotanicalAtmosphere } from './ambient-scene';
+import { GardenSprig, GardenGate, GardenGift } from './garden-art';
+import { BotanicalCouple } from './couple';
 import { motionRules } from './motion';
+import { themeLabels } from '../presentation';
+import type { InvitationProps } from '../invitation';
 
-describe('Botanical living garden', () => {
-  it('renders distinct inert chapter scenery with the desktop motif budget', () => {
-    const chapters = ['salam', 'mempelai', 'acara', 'galeri', 'kisah', 'ucapan', 'hadiah', 'penutup'];
-    const scenes = chapters.map(chapter => renderToStaticMarkup(<BotanicalAtmosphere chapter={chapter} />));
-    for (const [index, scene] of scenes.entries()) {
-      expect(scene).toContain('data-chapter="' + chapters[index] + '"');
-      expect(scene).toContain('aria-hidden="true"');
-      expect(scene.match(/class="theme-atmosphere-item theme-atmosphere-item--/g)).toHaveLength(16);
-      expect(scene).toContain('theme-atmosphere-item--sprig');
+describe('Botanical cohesive garden', () => {
+  it('keeps leaves rooted to the stem and only petals, butterflies and light airborne', () => {
+    for (const chapter of [undefined,'salam','mempelai','acara','galeri','kisah','ucapan','hadiah','penutup']) {
+      const html = renderToStaticMarkup(<BotanicalAtmosphere chapter={chapter}/>);
+      expect(html).toContain('aria-hidden="true"');
+      expect(html.match(/data-garden-stem="main"/g)).toHaveLength(2);
+      expect(html).not.toMatch(/theme-atmosphere-item--(?:leaf|flower|sprig)/);
+      expect(html.match(/class="garden-petal garden-air-/g)).toHaveLength(4);
     }
-    expect(scenes[0]).toContain('theme-atmosphere-item--flower');
-    expect(scenes[1]).toContain('theme-atmosphere-item--butterfly');
-    expect(scenes[7]).toContain('theme-atmosphere-item--glint');
-    expect(renderToStaticMarkup(<BotanicalAtmosphere />).match(/class="theme-atmosphere-item theme-atmosphere-item--/g)).toHaveLength(30);
+    const sprig = renderToStaticMarkup(<GardenSprig/>);
+    expect(sprig).toContain('M132 174L119 150L102 126L91 104L78 82L69 60L60 38L54 23');
+    expect(sprig.match(/class="garden-leaf garden-phase-/g)).toHaveLength(9);
+    expect(sprig.match(/class="garden-blossom garden-phase-/g)).toHaveLength(5);
+    expect(renderToStaticMarkup(<GardenGate/>)).toContain('garden-lantern');
+    expect(renderToStaticMarkup(<GardenGift/>)).toContain('garden-gift-ribbon');
   });
 
-  it('never attaches reveal animations to photos, media frames or the fixed navigation', () => {
+  it('renders floral ornaments only for actual customer portraits, with demo and LIVE URLs', () => {
+    const id = '00000000-0000-4000-8000-000000000099';
+    const labels = themeLabels.parse(Object.fromEntries(Object.keys(themeLabels.shape).map(key=>[key,key])));
+    const props: InvitationProps = { labels, slug:'example', guestName:'Tamu', children:null, content:{
+      bride:'Laras',groom:'Bima',bridePhoto:id,events:[],story:'',gift:{bank:'',account:'',holder:''},
+      family:{brideFather:'Bapak Hendra',brideMother:'Ibu Ratna',brideChildOrder:'pertama',groomFather:'',groomMother:'',groomChildOrder:''},
+      media:[{id,kind:'PHOTO'}],
+    }};
+    const live = renderToStaticMarkup(<BotanicalCouple {...props}/>);
+    const demo = renderToStaticMarkup(<BotanicalCouple {...props} demoMedia={{[id]:'/demo.webp'}}/>);
+    expect(live).toContain('/api/media/example/'+id);
+    expect(demo).toContain('/demo.webp');
+    expect(live.match(/class="garden-portrait-flora"/g)).toHaveLength(1);
+    expect(renderToStaticMarkup(<BotanicalCouple {...props} content={{...props.content,media:[]}}/>)).not.toContain('garden-portrait-flora');
+  });
+
+  it('uses one controller and four stylesheets with real slide and fade keyframes', () => {
+    const read = (name:string) => readFileSync(new URL('./'+name,import.meta.url),'utf8');
+    const source = read('index.tsx');
+    expect(source.match(/import '\.\/[^']+\.css';/g)).toHaveLength(4);
+    expect(source).not.toContain('ThemeMotion');
+    expect(read('motion-controller.tsx').match(/new IntersectionObserver/g)).toHaveLength(1);
     expect(motionRules).toHaveLength(10);
     for (const rule of motionRules) {
-      expect(rule.selector).not.toMatch(/\b(?:img|figure|video)\b|experience-nav/);
+      expect(rule.selector).not.toMatch(/\b(?:img|figure|video|dialog)\b|experience-nav/);
+      expect(read('motion.css')).toContain('@keyframes '+rule.name);
     }
-  });
-});
-
-describe('Enchanted Botanical Garden art direction', () => {
-  it('ships distinct self-contained botanical assets without external resources', () => {
-    const css = readFileSync(new URL('./enchanted-garden.css', import.meta.url), 'utf8');
-    const assets = ['bouquet', 'divider', 'gate', 'vine', 'gift'];
-    const graphics = assets.map(name => {
-      const filename = 'botanical-' + name + '.svg';
-      expect(css).toContain('/storefront/ornaments/' + filename);
-      const svg = readFileSync(new URL('../../../public/storefront/ornaments/' + filename, import.meta.url), 'utf8');
-      expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox=/);
-      expect(svg).not.toMatch(/<(?:script|image|foreignObject)\b|(?:href|src)=/i);
-      return svg;
-    });
-    expect(new Set(graphics).size).toBe(assets.length);
+    expect(read('motion.css')).toContain('translate:-32px 0');
+    expect(read('motion.css')).toContain('translate:32px 0');
+    expect(read('motion.css')).toContain('prefers-reduced-motion:reduce');
+    expect(read('ambient-scene.css')).toContain('transform-origin:50% 100%');
+    expect(read('ambient-scene.css')).toContain('animation-play-state:paused');
   });
 });
