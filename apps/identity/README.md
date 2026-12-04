@@ -19,6 +19,8 @@ make verify PRODUCT=identity
 
 Prepare a protected operator through private administrative ingress, verify that the operator can administer the realm with MFA, and delete the temporary master administrator before opening public ingress. Never expose the master realm, admin console, admin REST API, PostgreSQL, or management port 9000. Use the ingress allowlist in [nginx-public.conf](infra/nginx-public.conf) for the public TLS host. If using Nginx Proxy Manager, render those locations into its HTTPS server and remove any generated catch-all upstream. Confirm the active configuration with `nginx -T`. Set `IDENTITY_PROXY_TRUSTED_ADDRESSES` to the exact source IPs observed at Keycloak. The reverse proxy must overwrite forwarded headers and disable access logs on the public Identity server and each product callback route. Verify the public route allowlist from outside the private ingress before enabling clients. The portal requires a separate upstream and explicit routes for `/portal`, `/portal/callback` and `/portal/`.
 
+After deployment, run the read-only local preflight and follow the [staging Booking pilot](docs/pilot-booking.md). It checks loopback port isolation, HTTPS discovery/JWKS and product egress when explicitly requested; it does not prove SSO acceptance.
+
 ## Maintenance and recovery
 
 Use `make images`, `make logs` and `make restart` with `PRODUCT=identity`. The reset commands require a short-lived token held by the protected operator and `IDENTITY_OPERATOR_ORIGIN` pointing to the private HTTPS admin ingress. Enter the token at the prompt. Capture it through the private operator workflow. Clear it when finished.
