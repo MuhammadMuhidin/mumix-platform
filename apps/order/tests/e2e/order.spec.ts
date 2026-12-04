@@ -241,6 +241,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  const ownerContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),ownerPage=await ownerContext.newPage();
  watch(ownerPage);
  await login(ownerPage,owner,ownerTemp);
+ await expect(ownerPage).toHaveURL(/\/change-password$/);
  for(const route of ["/admin","/dashboard","/login"]){await ownerPage.goto(route);await expect(ownerPage).toHaveURL(/\/change-password$/);}
  await change(ownerPage,ownerTemp,ownerPass);
  await ownerPage.goto("/admin");await expect(ownerPage).toHaveURL(/\/dashboard$/);
