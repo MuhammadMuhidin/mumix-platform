@@ -17,7 +17,10 @@ export function BotanicalMotion({children}: {children:ReactNode}) {
       for (const entry of entries) {
         const el = entry.target as HTMLElement;
         const active = entry.isIntersecting && entry.intersectionRect.height > 0;
-        if (chapters.includes(el)) el.toggleAttribute('data-garden-active',active);
+        if (chapters.includes(el)) {
+          if (active) el.setAttribute('data-garden-active','true');
+          else el.removeAttribute('data-garden-active');
+        }
         const name = targets.get(el);
         if (name) {
           // Reveal only once per entry. Do not hide text while scrolling,

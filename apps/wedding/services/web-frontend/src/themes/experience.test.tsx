@@ -130,7 +130,10 @@ describe('independent theme experiences', () => {
         expect(header).not.toMatch(/class="(?:gardenSeal|monogram|waxSeal|gunungan)"/);
         expect(header).toContain(labels.coverEyebrow);
         expect(header).toContain(labels.openingButton);
-        if (theme.id === 'singgasana-minang') {
+        if (theme.id === 'botanical') {
+          expect(header).toContain('class="theme-atmosphere"');
+          expect(header).toContain('garden-corner');
+        } else if (theme.id === 'singgasana-minang') {
           expect(header).toContain('class="royal-atmosphere" data-chapter="cover" aria-hidden="true"');
           expect(header).not.toContain('royal-object--crown');
         } else if (theme.id === 'surat-cinta-klasik') {
@@ -251,7 +254,7 @@ describe('independent theme experiences', () => {
 
   it('memeriksa detail interaktif pada tema yang memakai theme-microfield', async () => {
     const names = new Set<string>();
-    const microfieldThemes = themeCatalog.filter(theme => !['singgasana-minang', 'surat-cinta-klasik'].includes(theme.id));
+    const microfieldThemes = themeCatalog.filter(theme => !['botanical', 'singgasana-minang', 'surat-cinta-klasik'].includes(theme.id));
     for (const theme of microfieldThemes) {
       const source = readFileSync(new URL('./' + theme.id + '/index.tsx', import.meta.url), 'utf8');
       const css = readFileSync(new URL('./' + theme.id + '/micro-interactions.css', import.meta.url), 'utf8');

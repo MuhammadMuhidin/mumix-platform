@@ -21,7 +21,7 @@ function Blossom({ x, y, size, index }: { x:number; y:number; size:number; index
   </g></g>;
 }
 export function GardenSprig({ className = '' }: {className?:string}) {
-  return <svg className={className} viewBox="0 0 144 184" width="144" height="184" fill="none" aria-hidden="true" focusable="false">
+  return <svg className={className} viewBox="-6 -6 156 196" width="144" height="184" fill="none" aria-hidden="true" focusable="false">
     <g stroke="#617a50" strokeWidth="2" strokeLinecap="round">
       <path data-garden-stem="main" d="M132 174L119 150L102 126L91 104L78 82L69 60L60 38L54 23"/>
       <path d="M102 126L70 120L46 99M91 104L116 84L122 64M78 82L47 74L24 52M119 150L86 151L65 139"/>
