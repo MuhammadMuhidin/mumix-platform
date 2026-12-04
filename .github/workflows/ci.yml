@@ -13,6 +13,12 @@ on:
         required: true
         default: all
         options: [all, landing, wedding, cash, order, booking, operations]
+      image_candidates:
+        description: Uji kandidat image pada data sintetis (opsional; pilih operations atau all)
+        type: choice
+        required: false
+        default: none
+        options: [none, storage, postgres, all]
   workflow_call:
     inputs:
       product:
@@ -48,6 +54,17 @@ jobs:
           persist-credentials: false
       - name: Validate change detection
         run: python3 -B .github/scripts/test-detect-changes.py
+      - name: Validate candidate selection
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CANDIDATE_MODE: ${{ inputs.image_candidates || 'none' }}
+          PRODUCT: ${{ inputs.product }}
+        run: |
+          case "$CANDIDATE_MODE" in
+            none) ;;
+            storage|postgres|all) [[ "$PRODUCT" == operations || "$PRODUCT" == all ]] ;;
+            *) exit 2 ;;
+          esac
       - name: Select verification gates
         id: detect
         env:
@@ -514,7 +531,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.operations == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -533,6 +550,23 @@ jobs:
         run: python3 infra/deploy/test-resources.py
       - name: Verify shared Node base images
         run: python3 -B infra/docker/check-node-bases.py
+      - name: Verify candidate images on synthetic data
+        if: github.event_name == 'workflow_dispatch' && inputs.image_candidates != 'none' && inputs.image_candidates != ''
+        env:
+          MUMIX_DISPOSABLE: "1"
+          CANDIDATE_MODE: ${{ inputs.image_candidates }}
+          DHI_USERNAME: ${{ secrets.DHI_USERNAME }}
+          DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          if [[ "$CANDIDATE_MODE" == postgres || "$CANDIDATE_MODE" == all ]]; then
+            [[ -n "$DHI_USERNAME" && -n "$DHI_TOKEN" ]] || { echo 'DHI registry credentials are required for PostgreSQL candidate verification.' >&2; exit 2; }
+            printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
+          fi
+          unset DHI_USERNAME DHI_TOKEN
+          bash infra/docker/verify-image-candidates.sh "$CANDIDATE_MODE"
 
   security:
     needs: scope
