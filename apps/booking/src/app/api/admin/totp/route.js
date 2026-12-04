@@ -7,7 +7,7 @@ export const POST=handler(async req=>{
  checkOrigin(req);const admin=await actor(req,['admin'],true);
  await limit(req,'admin-totp-config',admin.id,{global:200,perIp:30,perSubject:10,seconds:900});
  const input=await json(req);
- const result=await configureTotp(admin,input?.password,input?.action,input?.code);
+ const result=await configureTotp(admin,input?.password,input?.action,input?.code,input?.enrollmentId);
  const res=reply(result);
  if(input.action!=='begin'){
   res.cookies.set(cookieName,'',{...cookieOptions(),maxAge:0});

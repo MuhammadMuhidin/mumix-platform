@@ -7,8 +7,10 @@ CREATE TABLE admin_totp (
  pending_secret text,
  pending_expires_at timestamptz,
  pending_session_hash text,
+ pending_id_hash text,
  CHECK((pending_secret IS NULL)=(pending_expires_at IS NULL)),
  CHECK((pending_secret IS NULL)=(pending_session_hash IS NULL)),
+ CHECK((pending_secret IS NULL)=(pending_id_hash IS NULL)),
  CHECK(active_secret IS NOT NULL OR (last_counter=-1 AND cardinality(recovery_hashes)=0)),
  CHECK(active_secret IS NULL OR pending_secret IS NULL)
 );

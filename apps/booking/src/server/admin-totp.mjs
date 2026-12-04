@@ -64,7 +64,7 @@ export async function totpStatus(actor){
  const row=(await db().query('SELECT active_secret IS NOT NULL AS enabled FROM admin_totp WHERE account_id=$1',[actor.id])).rows[0];
  return {enabled:row?.enabled??false};
 }
-export async function configureTotp(actor,password,action,code){
+export async function configureTotp(actor,password,action,code,enrollmentId){
  if(actor.role!=='admin'||actor.tenant_id!==null||actor.must_change_password)throw new HttpError(403,'Akses ditolak');
  if(!['begin','enable','disable'].includes(action)||typeof password!=='string'||password.length<1||password.length>256)throw new HttpError(400,'Data tidak valid');
  const initial=(await db().query("SELECT password_hash FROM accounts WHERE id=$1 AND role='admin' AND active",[actor.id])).rows[0];
@@ -78,21 +78,21 @@ export async function configureTotp(actor,password,action,code){
   if(factor?.active_secret&&!activeSession.totp_verified)throw denied();
   if(action==='begin'){
    if(factor?.active_secret)throw new HttpError(409,'Verifikasi sudah aktif');
-   const secret=newSecret(),sealed=sealSecret(secret,master(),product,actor.id);
-   await c.query(`INSERT INTO admin_totp(account_id,pending_secret,pending_expires_at,pending_session_hash)
-    VALUES($1,$2,clock_timestamp()+interval '5 minutes',$3)
-    ON CONFLICT(account_id) DO UPDATE SET pending_secret=excluded.pending_secret,pending_expires_at=excluded.pending_expires_at,pending_session_hash=excluded.pending_session_hash`,[actor.id,sealed,actor.sessionHash]);
-   return {enabled:false,secret:encodeBase32(secret),uri:enrollmentUri(secret,issuer,account.username)};
+   const secret=newSecret(),sealed=sealSecret(secret,master(),product,actor.id),enrollment=token();
+   await c.query(`INSERT INTO admin_totp(account_id,pending_secret,pending_expires_at,pending_session_hash,pending_id_hash)
+    VALUES($1,$2,clock_timestamp()+interval '5 minutes',$3,$4)
+    ON CONFLICT(account_id) DO UPDATE SET pending_secret=excluded.pending_secret,pending_expires_at=excluded.pending_expires_at,pending_session_hash=excluded.pending_session_hash,pending_id_hash=excluded.pending_id_hash`,[actor.id,sealed,actor.sessionHash,digest(enrollment)]);
+   return {enabled:false,enrollmentId:enrollment,secret:encodeBase32(secret),uri:enrollmentUri(secret,issuer,account.username)};
   }
   let recoveryCodes;
   if(action==='enable'){
-   if(factor?.active_secret||!factor?.fresh||factor.pending_session_hash!==actor.sessionHash)throw new HttpError(409,'Aktivasi kedaluwarsa. Mulai kembali.');
+   if(factor?.active_secret||!factor?.fresh||factor.pending_session_hash!==actor.sessionHash||!validToken(enrollmentId)||factor.pending_id_hash!==digest(enrollmentId))throw new HttpError(409,'Aktivasi kedaluwarsa. Mulai kembali.');
    const secret=openSecret(factor.pending_secret,master(),product,actor.id);
    const counter=matchingCounter(secret,code);
    if(counter===null)throw denied();
    recoveryCodes=newRecoveryCodes();
    const hashes=recoveryCodes.map(value=>recoveryDigest(value,master(),product,actor.id));
-   await c.query('UPDATE admin_totp SET active_secret=pending_secret,last_counter=$2,recovery_hashes=$3,pending_secret=NULL,pending_expires_at=NULL,pending_session_hash=NULL WHERE account_id=$1',[actor.id,counter,hashes]);
+   await c.query('UPDATE admin_totp SET active_secret=pending_secret,last_counter=$2,recovery_hashes=$3,pending_secret=NULL,pending_expires_at=NULL,pending_session_hash=NULL,pending_id_hash=NULL WHERE account_id=$1',[actor.id,counter,hashes]);
   }else{
    if(!factor?.active_secret||!consume(factor,code,actor.id))throw denied();
    await c.query('DELETE FROM admin_totp WHERE account_id=$1',[actor.id]);
