@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { hash } from 'argon2';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createAdminTotp } from '@/modules/auth/admin-totp';
 import { createApp } from '@/app';
 import { createAuthRepo, createAuthUseCases, createSessionStore } from '@/modules/auth';
 import { createUsersRepo, createUsersUseCases } from '@/modules/users';
@@ -45,7 +46,7 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
       async checkReadiness() {
         await Promise.all([prisma.$queryRaw`SELECT 1`, redis.ping()]);
       },
-      auth: createAuthUseCases(createAuthRepo(prisma), createSessionStore(redis, ttlSeconds, namespace)),
+      auth: createAuthUseCases(createAuthRepo(prisma), createSessionStore(redis, ttlSeconds, namespace),createAdminTotp(prisma,'a'.repeat(64))),
       users: createUsersUseCases(createUsersRepo(prisma)),
     }, false);
     const admin = await prisma.user.create({

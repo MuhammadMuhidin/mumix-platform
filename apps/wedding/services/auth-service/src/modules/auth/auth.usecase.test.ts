@@ -17,15 +17,15 @@ function setup(role: 'ADMIN' | 'CUSTOMER' = 'CUSTOMER') {
     findCredentials: vi.fn(async () => ({ ...user, deletedAt: null as Date | null, version: 2, passwordHash, mustChangePassword: false, temporaryPasswordExpiresAt: null as Date | null })),
     changeAdminPassword: vi.fn(async (_id: string, _version: number, _previous: string, _next: string) => true),
     changeCustomerPassword: vi.fn(async (_id: string, _version: number, _previous: string, _next: string, _required: boolean) => true),
-    findActiveUser: vi.fn(async () => ({...user,mustChangePassword:false}) as (typeof user & {mustChangePassword:boolean}) | null),
+    findActiveUser: vi.fn(async () => ({...user,mustChangePassword:false,totpSecret:null}) as (typeof user & {mustChangePassword:boolean;totpSecret:string|null}) | null),
   };
   const sessions = {
     create: vi.fn(async () => ({ sessionToken: 'token', expiresIn: 90 })),
-    find: vi.fn(async () => ({ userId, version: 2 })),
+    find: vi.fn(async () => ({ userId, version: 2, totpVerified: undefined })),
     allowLogin: vi.fn(async () => true),
     revoke: vi.fn(async () => undefined),
   };
-  return { auth: createAuthUseCases(repo, sessions), repo, sessions, user };
+  return { auth: createAuthUseCases(repo, sessions,{start:vi.fn(async()=>null),verifyChallenge:vi.fn(),configure:vi.fn()}), repo, sessions, user };
 }
 
 describe('auth use cases', () => {
@@ -67,7 +67,7 @@ describe('auth use cases', () => {
 
   it('requires an authenticated restricted session and rejects reusing a temporary password', async () => {
     const { auth, repo, sessions, user } = setup();
-    repo.findActiveUser.mockResolvedValue({...user,mustChangePassword:true});
+    repo.findActiveUser.mockResolvedValue({...user,mustChangePassword:true,totpSecret:null});
     repo.findCredentials.mockResolvedValue({...(await repo.findCredentials()),mustChangePassword:true,temporaryPasswordExpiresAt:new Date(Date.now()+60000)});
     await expect(auth.authenticate('token')).rejects.toMatchObject({statusCode:403});
     await expect(auth.authenticate('token',true)).resolves.toMatchObject({mustChangePassword:true});

@@ -23,6 +23,17 @@ model User {
   role         Role      @default(CUSTOMER)
   deletedAt    DateTime?
   version      Int       @default(1)
+  totpSecret String?
+  totpLastCounter BigInt @default(-1)
+  totpRecoveryHashes String[] @default([])
+  totpPendingSecret String?
+  totpPendingHash String?
+  totpPendingSessionHash String?
+  totpPendingExpires DateTime?
+  totpChallengeHash String? @unique
+  totpChallengeVersion Int?
+  totpChallengeExpires DateTime?
+  totpChallengeAttempts Int @default(0)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 }

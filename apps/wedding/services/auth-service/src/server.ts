@@ -1,3 +1,4 @@
+import { createAdminTotp } from '@/modules/auth/admin-totp';
 import { z } from 'zod';
 import { createApp } from '@/app';
 import { createAuthRepo, createAuthUseCases, createSessionStore } from '@/modules/auth';
@@ -20,7 +21,7 @@ const app = createApp({
   async checkReadiness() {
     await Promise.all([prisma.$queryRaw`SELECT 1`, redis.ping()]);
   },
-  auth: createAuthUseCases(createAuthRepo(prisma), createSessionStore(redis, config.SESSION_TTL_SECONDS)),
+  auth: createAuthUseCases(createAuthRepo(prisma), createSessionStore(redis, config.SESSION_TTL_SECONDS),createAdminTotp(prisma,process.env.WEDDING_TOTP_KEY)),
   users: createUsersUseCases(createUsersRepo(prisma)),
 });
 

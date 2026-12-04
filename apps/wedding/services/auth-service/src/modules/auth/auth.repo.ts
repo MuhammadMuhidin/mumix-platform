@@ -27,7 +27,7 @@ export function createAuthRepo(prisma: PrismaClient) {
     async findActiveUser(id: string, version: number) {
       return prisma.user.findUnique({
         where: { id, version, deletedAt: null, OR: [{ mustChangePassword: false }, { temporaryPasswordExpiresAt: { gt: new Date() } }] },
-        select: { id: true, email: true, role: true, mustChangePassword: true },
+        select: { id: true, email: true, role: true, mustChangePassword: true, totpSecret: true },
       });
     },
   };

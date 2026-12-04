@@ -37,10 +37,21 @@ export function registerAuthRoutes(app: FastifyInstance, auth: Auth) {
       request.log.warn({ event: 'login_failed' }, 'Login rejected');
       throw error;
     });
-    request.log.info({ userId: data.user.id }, 'User logged in');
+    if('user' in data && data.user)request.log.info({ userId: data.user.id }, 'User logged in');
     return reply.header('cache-control', 'no-store').send({ success: true, data });
   });
 
+  app.post('/auth/totp',async(request,reply)=>{
+    const {body}=parseRequest(z.strictObject({params:emptyObject,body:z.strictObject({challengeToken:z.string().regex(/^[A-Za-z0-9_-]{43}$/),code:z.string().min(6).max(32)})}),request);
+    const data=await auth.verifyTotp(body.challengeToken,body.code,request.ip);
+    return reply.header('cache-control','no-store').send({success:true,data});
+  });
+  app.post('/auth/admin-totp',async(request,reply)=>{
+    const {body}=parseRequest(z.strictObject({params:emptyObject,body:z.strictObject({operation:z.enum(['status','begin','enable','disable']),password:z.string().max(128).default(''),code:z.string().max(32).default(''),enrollmentId:z.string().max(43).default('')})}),request);
+    const token=/^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.authorization??'')?.[1];
+    const data=await auth.configureTotp(token,body.operation,body.password,body.code,body.enrollmentId,request.ip);
+    return reply.header('cache-control','no-store').send({success:true,data});
+  });
   app.post('/auth/change-password', async (request, reply) => {
     const { body } = parseRequest(z.object({ params: emptyObject, body: z.strictObject({
       current: z.string().min(1).max(128), password: newPasswordSchema, confirmation: newPasswordSchema,

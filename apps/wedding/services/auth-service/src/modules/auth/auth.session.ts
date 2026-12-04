@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type Redis from 'ioredis';
 import { z } from 'zod';
 
-const sessionSchema = z.object({ userId: z.uuid(), version: z.int().positive() }).strict();
+const sessionSchema = z.object({ userId: z.uuid(), version: z.int().positive(), totpVerified: z.boolean().optional() }).strict();
 
 const loginWindowMs = 60_000;
 const checkLoginAttempts = `
@@ -25,11 +25,11 @@ function digest(value: string) {
 
 export function createSessionStore(redis: Redis, ttlSeconds: number, namespace = 'auth') {
   return {
-    async create(userId: string, version: number) {
+    async create(userId: string, version: number, totpVerified = false) {
       const sessionToken = randomBytes(32).toString('base64url');
       await redis.set(
         `${namespace}:session:${digest(sessionToken)}`,
-        JSON.stringify({ userId, version }),
+        JSON.stringify({ userId, version, ...(totpVerified ? {totpVerified:true} : {}) }),
         'EX',
         ttlSeconds,
       );

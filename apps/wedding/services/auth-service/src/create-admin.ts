@@ -5,7 +5,8 @@ import { emailSchema, newPasswordSchema } from '@/shared/identity';
 import { createPrisma } from '@/shared/prisma';
 
 async function main() {
-  const reset = process.argv[2] === 'reset';
+  const resetTotp=process.argv[2]==='reset-totp';
+  const reset = process.argv[2] === 'reset'||resetTotp;
   if (process.argv.length > 2 && (!reset || process.argv.length !== 4 || process.stdin.isTTY)) throw new Error('Invalid operator command');
   const config = z.object({
     databaseUrl: z.url({ protocol: /^postgres(?:ql)?$/ }),
@@ -29,7 +30,7 @@ async function main() {
     if (reset) {
       const result = await prisma.user.updateMany({
         where: { email, role: 'ADMIN', deletedAt: null },
-        data: { passwordHash: await hash(password), version: { increment: 1 } },
+        data: { passwordHash: await hash(password), version: { increment: 1 }, ...(resetTotp?{totpSecret:null,totpLastCounter:BigInt(-1),totpRecoveryHashes:[],totpPendingSecret:null,totpPendingHash:null,totpPendingSessionHash:null,totpPendingExpires:null,totpChallengeHash:null,totpChallengeVersion:null,totpChallengeExpires:null,totpChallengeAttempts:0}:{}) },
       });
       if (result.count !== 1) throw new Error('Active admin not found');
       console.log('Password admin berhasil direset.');
