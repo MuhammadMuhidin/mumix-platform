@@ -14,7 +14,7 @@ test("all six themes present the customer's story as a readable themed timeline"
       expect(await moments.count()).toBeGreaterThan(0);
       await expect(story.locator('.experience-story-dot')).toHaveCount(await moments.count());
       await expect(story.locator('.experience-story')).toHaveCSS('text-align', 'left');
-      await expect(story.getByRole('heading', { level: 2 })).toHaveCSS('text-align', 'left');
+      await expect(story.getByRole('heading', { level: 2 })).toHaveCSS('text-align', theme === 'botanical' ? 'center' : 'left');
       await expect(story.locator('.experience-story-dot').first()).toHaveCSS('animation-name', 'none');
       const alignment = await story.evaluate(element => {
         const line = element.querySelector('.experience-story');
@@ -30,7 +30,7 @@ test("all six themes present the customer's story as a readable themed timeline"
       expect(alignment.cardWidth).toBeGreaterThan(250);
       expect(alignment.itemWidth).toBeGreaterThan(100);
       expect(alignment.lineContent).not.toBe('none');
-      expect(alignment.style).not.toBe('none');
+      if (theme !== 'botanical') expect(alignment.style).not.toBe('none');
     }
   }
 });

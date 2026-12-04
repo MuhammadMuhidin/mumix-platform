@@ -169,6 +169,8 @@ jobs:
           docker builder prune --all --force
           df -h /
           docker system df
+      - name: Reclaim runtime build cache on the CI runner
+        run: docker builder prune --all --force
       - name: Build migration images (2 parallel, shared cache)
         shell: bash
         run: |

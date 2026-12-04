@@ -8,8 +8,9 @@ export async function dashboardLink(page: Page, label: string) {
   }
   const name = label === "Cashflow" ? "Arus Kas" : label === "Iuran" ? "Iuran & tagihan" : label === "Verifikasi" ? "Verifikasi bukti" : label;
   const trigger = page.getByRole("button", { name: "Buka menu", exact: true });
-  const mobile = await trigger.isVisible();
-  if (mobile) {
+  const desktopLink = page.locator(".mumix-dashboard-side").getByRole("link", { name, exact: true });
+  await expect(trigger.or(desktopLink).filter({ visible: true })).toHaveCount(1);
+  if (await trigger.isVisible()) {
     await trigger.click();
     const drawer = page.getByRole("dialog", { name: "Menu utama" });
     await expect(drawer).toBeVisible();
@@ -22,9 +23,8 @@ export async function dashboardLink(page: Page, label: string) {
     await expect(drawer).toBeHidden();
     if (href) await expect(page).toHaveURL(new URL(href, page.url()).href);
   } else {
-    const link = page.locator(".mumix-dashboard-side").getByRole("link", { name, exact: true });
-    const href = await link.getAttribute("href");
-    await link.click();
+    const href = await desktopLink.getAttribute("href");
+    await desktopLink.click();
     if (href) await expect(page).toHaveURL(new URL(href, page.url()).href);
   }
 }

@@ -242,6 +242,8 @@ jobs:
           docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-minio-init")')" -T --entrypoint mc minio-init --version
           df -h /
           docker system df
+      - name: Reclaim runtime build cache on the CI runner
+        run: docker builder prune --all --force
       - name: Build migration images (2 parallel, shared cache)
         shell: bash
         run: |

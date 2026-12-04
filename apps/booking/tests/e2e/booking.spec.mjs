@@ -273,7 +273,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   expect(Math.abs(geometry[0].height-geometry[1].height)).toBeLessThanOrEqual(1);
   expect(Math.abs(geometry[0].y-geometry[1].y)).toBeLessThanOrEqual(1);
   await resourceCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
-  const resourceConfirm=owner.getByRole('dialog',{name:'Nonaktifkan sumber daya?'});
+  const resourceConfirm=owner.getByRole('dialog',{name:'Nonaktifkan Studio?',exact:true});
   await expect(resourceConfirm).toBeVisible();await expect(resourceConfirm.getByText('Studio',{exact:true})).toBeVisible();
   await resourceConfirm.getByRole('button',{name:'Batal',exact:true}).click();
   await expect(resourceCard.locator('.booking-work-status')).toHaveText('Aktif');
@@ -281,7 +281,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   const serviceCard=owner.locator('.booking-work-card').filter({has:owner.getByRole('heading',{name:'Studio reguler',exact:true})});
   await expect(serviceCard.locator('.booking-action-menu')).toHaveCount(0);
   await serviceCard.getByRole('button',{name:'Nonaktifkan',exact:true}).click();
-  const serviceConfirm=owner.getByRole('dialog',{name:'Nonaktifkan layanan?'});
+  const serviceConfirm=owner.getByRole('dialog',{name:'Nonaktifkan Studio reguler?',exact:true});
   await expect(serviceConfirm.getByText('Studio reguler',{exact:true})).toBeVisible();
   await serviceConfirm.getByRole('button',{name:'Batal',exact:true}).click();
   await expect(serviceCard.locator('.booking-work-status')).toHaveText('Aktif');
