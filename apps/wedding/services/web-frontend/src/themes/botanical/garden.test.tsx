@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BotanicalAtmosphere } from './ambient-scene';
@@ -24,5 +25,21 @@ describe('Botanical living garden', () => {
     for (const rule of motionRules) {
       expect(rule.selector).not.toMatch(/\b(?:img|figure|video)\b|experience-nav/);
     }
+  });
+});
+
+describe('Enchanted Botanical Garden art direction', () => {
+  it('ships distinct self-contained botanical assets without external resources', () => {
+    const css = readFileSync(new URL('./enchanted-garden.css', import.meta.url), 'utf8');
+    const assets = ['bouquet', 'divider', 'gate', 'vine', 'gift'];
+    const graphics = assets.map(name => {
+      const filename = 'botanical-' + name + '.svg';
+      expect(css).toContain('/storefront/ornaments/' + filename);
+      const svg = readFileSync(new URL('../../../public/storefront/ornaments/' + filename, import.meta.url), 'utf8');
+      expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox=/);
+      expect(svg).not.toMatch(/<(?:script|image|foreignObject)\b|(?:href|src)=/i);
+      return svg;
+    });
+    expect(new Set(graphics).size).toBe(assets.length);
   });
 });

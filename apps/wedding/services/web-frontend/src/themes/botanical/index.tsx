@@ -13,6 +13,7 @@ import './micro-interactions.css';
 import './ambient-scene.css';
 import './story.css';
 import './garden-editorial.css';
+import './enchanted-garden.css';
 import { BotanicalAtmosphere } from './ambient-scene';
 import { ThemeMotion } from '../theme-motion';
 
@@ -35,7 +36,7 @@ export function Botanical(props: InvitationProps) {
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
       {hasIntro && <section className="invitation-section experience-welcome" id="salam"><BotanicalAtmosphere chapter="salam" /><Welcome {...props}/><Prayer {...props}/></section>}
-      <section className="invitation-section experience-people" id="mempelai"><BotanicalAtmosphere chapter="mempelai" /><Couple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><BotanicalAtmosphere chapter="acara" /><Events {...props}/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><BotanicalAtmosphere chapter="galeri" /><Gallery {...props}/></section>}{hasStory && <section className="invitation-section experience-tale" id="kisah"><BotanicalAtmosphere chapter="kisah" /><Story {...props}/></section>}
+      <section className="invitation-section experience-people" id="mempelai"><BotanicalAtmosphere chapter="mempelai" /><h2>{props.labels.navCouple}</h2><Couple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><BotanicalAtmosphere chapter="acara" /><Events {...props}/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><BotanicalAtmosphere chapter="galeri" /><Gallery {...props}/></section>}{hasStory && <section className="invitation-section experience-tale" id="kisah"><BotanicalAtmosphere chapter="kisah" /><Story {...props}/></section>}
       <section className="invitation-section experience-guestbook" id="ucapan"><BotanicalAtmosphere chapter="ucapan" /><h2>{props.labels.responseHeading}</h2>{children}</section>
       {hasGift && <section className="invitation-section experience-gift" id="hadiah"><BotanicalAtmosphere chapter="hadiah" /><Gift {...props}/></section>}
       <footer className="invitation-section experience-footer"><BotanicalAtmosphere chapter="penutup" /><Thanks {...props}/></footer>
