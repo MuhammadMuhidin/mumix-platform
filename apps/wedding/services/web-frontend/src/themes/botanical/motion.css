@@ -20,7 +20,6 @@
 .invitation.botanical [data-garden-reveal="BotanicalStoryReveal"] {animation-name:BotanicalStoryReveal;}
 .invitation.botanical [data-garden-reveal="BotanicalGiftReveal"] {animation-name:BotanicalGiftReveal;}
 .invitation.botanical [data-garden-reveal="BotanicalClosingReveal"] {animation-name:BotanicalClosingReveal;}
-.invitation.botanical .experience-gallery > figure:nth-child(even) > [data-garden-reveal] {animation-delay:100ms;}
 .invitation.botanical .experience-story-item:nth-child(even) [data-garden-reveal] {animation-delay:90ms;}
 /* No hidden pre-reveal state, no animation on layout anchors or dialog ancestors. */
 .invitation.botanical [data-garden-reveal]:focus-within {animation:none;}

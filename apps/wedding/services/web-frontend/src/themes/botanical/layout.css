@@ -51,7 +51,7 @@
   .invitation.botanical .garden-person--photo[data-garden-person="groom"] .garden-person-copy {grid-column:1;}
   .invitation.botanical .garden-person-copy p:not(.eyebrow) {font-size:.88rem;}
 }
-.invitation.botanical .experience-events {position:relative;grid-template-columns:minmax(0,1fr);gap:.75rem;padding:clamp(5.5rem,30cqw,12rem) .25rem .5rem;margin:.6rem auto 0;}
+.invitation.botanical .experience-events {position:relative;grid-template-columns:minmax(0,1fr);gap:.75rem;padding:.25rem .25rem .5rem;margin:.6rem auto 0;}
 .invitation.botanical .experience-events article {position:relative;isolation:isolate;background:linear-gradient(145deg,#fffdf7,#f4f4e9);border:1px solid #cbb98d;border-radius:.9rem;text-align:center;padding:1rem .55rem;box-shadow:0 3px 10px #26483b13;}
 .invitation.botanical .experience-events h3 {font-size:clamp(1.15rem,5cqw,1.65rem);overflow-wrap:anywhere;line-height:1.25;}
 .invitation.botanical .experience-events article > :is(p,strong) {font-size:.9rem;line-height:1.5;overflow-wrap:anywhere;}
@@ -84,3 +84,9 @@
 .invitation.botanical .experience-footer h2,.invitation.botanical .experience-footer strong {color:#fffdf7;font-style:italic;}
 .invitation.botanical .experience-footer strong {display:block;overflow-wrap:anywhere;}
 .invitation.botanical :is(.invitation-hero-copy > button,.experience-map-link,.experience-guestbook button,.gallery-photo-trigger):focus-visible {outline:2px solid #b99b62;outline-offset:3px;}
+
+.invitation.botanical :is(.experience-ceremony,.experience-gift) {display:flex;flex-direction:column;align-items:stretch;}
+.invitation.botanical :is(.experience-ceremony,.experience-gift) > h2 {order:0;}
+.invitation.botanical .experience-ceremony > :is(.invitation-countdown,p) {order:1;}
+.invitation.botanical :is(.garden-gate,.garden-gift-art) {order:2;align-self:center;pointer-events:none;}
+.invitation.botanical :is(.experience-ceremony > .experience-events,.experience-gift > p) {order:3;}

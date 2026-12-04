@@ -21,7 +21,7 @@ function Blossom({ x, y, size, index }: { x:number; y:number; size:number; index
   </g></g>;
 }
 export function GardenSprig({ className = '' }: {className?:string}) {
-  return <svg className={className} viewBox="0 0 144 184" fill="none" aria-hidden="true" focusable="false">
+  return <svg className={className} viewBox="0 0 144 184" width="144" height="184" fill="none" aria-hidden="true" focusable="false">
     <g stroke="#617a50" strokeWidth="2" strokeLinecap="round">
       <path data-garden-stem="main" d="M132 174L119 150L102 126L91 104L78 82L69 60L60 38L54 23"/>
       <path d="M102 126L70 120L46 99M91 104L116 84L122 64M78 82L47 74L24 52M119 150L86 151L65 139"/>
@@ -39,11 +39,29 @@ export function GardenSprig({ className = '' }: {className?:string}) {
 }
 export function GardenDivider() {
   return <svg viewBox="0 0 144 34" fill="none" aria-hidden="true" focusable="false">
-    <path d="M5 18Q34 7 66 18M139 18Q110 7 78 18" stroke="#789267" strokeWidth="1.3"/>
+    <path d="M5 18L27 13L46 13L66 18M139 18L117 13L98 13L78 18" stroke="#789267" strokeWidth="1.3"/>
     <Leaf x={27} y={13} angle={-52} length={.27} index={0}/>
     <Leaf x={46} y={13} angle={45} length={.27} index={1}/>
     <Leaf x={117} y={13} angle={52} length={.27} index={2}/>
     <Leaf x={98} y={13} angle={-45} length={.27} index={3}/>
     <Blossom x={72} y={17} size={.43} index={4}/>
   </svg>;
+}
+
+export function GardenGate() {
+  return <div className="garden-gate" aria-hidden="true"><svg viewBox="0 0 360 210" fill="none" focusable="false">
+    <g stroke="#b99b62" strokeWidth="2"><path d="M44 194V120C44 46 100 24 180 24S316 46 316 120v74"/><path d="M55 194v-74c0-65 52-85 125-85s125 20 125 85v74"/><path d="M35 194h29m232 0h29M35 120h29m232 0h29"/></g>
+    <g transform="translate(129 10) scale(-.64 1)"><GardenSprig/></g>
+    <g transform="translate(231 10) scale(.64 1)"><GardenSprig/></g>
+    <path d="M180 24v18" stroke="#b99b62" strokeWidth="1.5"/>
+    <g transform="translate(180 42)"><g className="garden-lantern"><path d="M-9 8 0 0 9 8 7 26H-7Z" fill="#f2dfa9" stroke="#9e824c"/><path d="M0 8v18M-9 8H9M-7 26H7" stroke="#9e824c"/><circle cy="17" r="3" fill="#fff7d0"/></g></g>
+    <Blossom x={180} y={24} size={.6} index={0}/>
+  </svg></div>;
+}
+export function GardenGift() {
+  return <div className="garden-gift-art" aria-hidden="true"><svg viewBox="0 0 230 140" fill="none" focusable="false">
+    <g stroke="#b99b62" strokeWidth="1.3"><rect x="70" y="49" width="90" height="79" rx="4" fill="#f5efd9"/><rect x="64" y="44" width="102" height="16" rx="3" fill="#e6dec1"/><path d="M108 44h14v84h-14Z" fill="#8fa77c"/><g className="garden-gift-ribbon"><path d="M115 44Q77 37 90 20q15-12 25 24 10-36 25-24 13 17-25 24Z" fill="#bac69b"/></g></g>
+    <g transform="translate(18 47) scale(.42 .45)"><GardenSprig/></g>
+    <g transform="translate(212 47) scale(-.42 .45)"><GardenSprig/></g>
+  </svg></div>;
 }

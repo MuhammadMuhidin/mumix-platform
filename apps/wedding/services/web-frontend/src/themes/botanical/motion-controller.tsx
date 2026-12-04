@@ -22,12 +22,13 @@ export function BotanicalMotion({children}: {children:ReactNode}) {
         if (name) {
           // Reveal only once per entry. Do not hide text while scrolling,
           // and avoid transformed targets changing their own observation state.
-          if (active && !media.matches) {
+          const ready = active && (entry.intersectionRatio >= .65 || entry.intersectionRect.height >= 96);
+          if (ready && !media.matches) {
             if (!el.hasAttribute('data-garden-reveal')) el.setAttribute('data-garden-reveal',name);
-          } else el.removeAttribute('data-garden-reveal');
+          } else if (!active || media.matches) el.removeAttribute('data-garden-reveal');
         }
       }
-    }, { rootMargin:'0px 0px -16% 0px', threshold:[0, .01] });
+    }, { rootMargin:'0px 0px -12% 0px', threshold:[0, .1, .25, .4, .65, 1] });
     invitation.setAttribute('data-garden-observed','');
     for (const el of [...chapters,...targets.keys()]) observer.observe(el);
     const syncVisibility = () => invitation.toggleAttribute('data-garden-hidden',document.hidden);
