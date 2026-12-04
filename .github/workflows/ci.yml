@@ -1,10 +1,10 @@
 name: Platform CI
 
 on:
-  # Temporarily disabled while GitHub Actions quota is exhausted.
-  # pull_request:
-  # push:
-  #   branches: [main]
+  # Temporary testing for PR #218 only. Remove this push trigger before final review.
+  # Automatic CI on main and other PRs remains disabled.
+  push:
+    branches: [fix/verify-auth-stack]
   workflow_dispatch:
     inputs:
       product:
@@ -32,8 +32,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: platform-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: platform-ci-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack') }}
 
 jobs:
   scope:
