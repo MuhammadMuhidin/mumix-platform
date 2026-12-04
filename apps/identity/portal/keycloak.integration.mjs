@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { setTimeout } from 'node:timers/promises';
 import { test } from 'node:test';
 import * as oidc from 'openid-client';
 import { chromium } from 'playwright';
+import { totp } from './test-totp.mjs';
 
 const origin = 'https://auth.mumix.biz.id';
 const host = new URL(origin).hostname;
@@ -15,26 +16,6 @@ const tlsPort = Number(process.env.IDENTITY_TEST_PORT);
 const passwordFile = process.env.IDENTITY_TEST_OPERATOR_PASSWORD_FILE;
 const username = process.env.IDENTITY_TEST_OPERATOR;
 const caFile = process.env.IDENTITY_TEST_CA;
-
-function totp(secret, counter) {
-  let accumulator = 0;
-  let bits = 0;
-  const bytes = [];
-  for (const letter of secret.toUpperCase().replace(/[\s=]/g, '')) {
-    const value = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(letter);
-    assert(value >= 0);
-    accumulator = (accumulator << 5) | value;
-    bits += 5;
-    if (bits >= 8) {
-      bits -= 8;
-      bytes.push((accumulator >>> bits) & 255);
-    }
-  }
-  const step = Buffer.alloc(8);
-  step.writeBigUInt64BE(BigInt(counter));
-  const digest = createHmac('sha1', Buffer.from(bytes)).update(step).digest();
-  return String((digest.readUInt32BE(digest.at(-1) & 15) & 0x7fffffff) % 1e6).padStart(6, '0');
-}
 
 test('Keycloak imports MFA, enrolls TOTP and issues scoped MFA claims across products', { timeout: 150_000 }, async t => {
   assert.equal(process.env.IDENTITY_TEST_ONLY, 'disposable');
@@ -184,6 +165,8 @@ test('Keycloak imports MFA, enrolls TOTP and issues scoped MFA claims across pro
   await page.locator('input[name=userLabel]').fill('Disposable verification');
   await page.locator('#saveTOTPBtn').click();
 
+  const recoveryCode = await page.locator('#kc-recovery-codes-list li').first().textContent();
+  assert(recoveryCode?.trim(), 'Missing recovery codes');
   await page.locator('#kcRecoveryCodesConfirmationCheck').check();
   await page.locator('#saveRecoveryAuthnCodesBtn').click();
   const initial = await enrollmentClaims();
@@ -215,5 +198,31 @@ test('Keycloak imports MFA, enrolls TOTP and issues scoped MFA claims across pro
     assert.deepEqual(claims.mumix_roles, [product + '-admin']);
     assert(claims.amr?.includes('pwd') && claims.amr?.includes('otp'));
   }
+  await authorize(page, 'booking', true);
+  await submitPassword(page);
+  await page.locator('#otp').fill(code);
+  await page.locator('#kc-login').click();
+  await page.locator('#otp').waitFor({ timeout: 5_000 });
+  assert.equal(new URL(page.url()).origin, origin);
+
+  async function submitRecovery(page) {
+    await page.locator('#try-another-way').click();
+    await page.getByRole('button', { name: /recovery authentication code/i }).click();
+    await page.locator('input[name=recoveryCodeInput]').fill(recoveryCode.trim());
+    await page.locator('#kc-recovery-code-login-form button[type=submit], #kc-recovery-code-login-form input[type=submit]').click();
+  }
+  const recovered = await authorize(page, 'booking', true);
+  await submitPassword(page);
+  await submitRecovery(page);
+  const recoveredClaims = await recovered();
+  assert(recoveredClaims.amr?.includes('pwd') && recoveredClaims.amr?.includes('recovery_code'));
+  const recoveryRetry = await browser.newContext();
+  const retryPage = await pageFor(recoveryRetry);
+  await authorize(retryPage, 'booking', true);
+  await submitPassword(retryPage);
+  await submitRecovery(retryPage);
+  await retryPage.locator('input[name=recoveryCodeInput]').waitFor({ timeout: 5_000 });
+  assert.equal(new URL(retryPage.url()).origin, origin);
+  await recoveryRetry.close();
   await context.close();
 });

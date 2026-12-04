@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test test.mjs",
-    "test:integration": "node --test keycloak.integration.mjs"
+    "test:integration": "node --test keycloak.integration.mjs",
+    "test:products": "node --test products.e2e.mjs"
   },
   "dependencies": {
     "openid-client": "6.9.0"
