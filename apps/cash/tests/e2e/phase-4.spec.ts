@@ -237,7 +237,7 @@ for (const size of sizes) {
       await page.getByLabel("Cari", { exact: true }).fill("Tidak ditemukan");
       await page.getByRole("button", { name: "Terapkan", exact: true }).click();
       await expect(
-        page.getByText("Belum ada data yang sesuai dengan filter ini."),
+        page.getByText("Ubah filter atau tambahkan data untuk memulai.", { exact: true }),
       ).toBeVisible();
       await page.goto("/dashboard/ledger");
       await capture(page, "customer-cashflow", "Cashflow");

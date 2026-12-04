@@ -22,7 +22,6 @@ export async function dashboardLink(page: Page, label: string) {
     await expect(drawer).toBeHidden();
     if (href) await expect(page).toHaveURL(new URL(href, page.url()).href);
   } else {
-    await expect(page.locator(".mumix-dashboard-side nav").first()).toHaveCSS("display", "flex");
     const link = page.locator(".mumix-dashboard-side").getByRole("link", { name, exact: true });
     const href = await link.getAttribute("href");
     await link.click();

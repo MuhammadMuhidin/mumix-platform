@@ -317,6 +317,7 @@
 }
 @container (max-width:260px){
  [data-dashboard-product="booking"] .booking-rule-sim-facts>div{grid-template-columns:minmax(0,1fr);gap:2px}
+ [data-dashboard-product="booking"] .booking-rule-sim-facts dt{white-space:normal;overflow-wrap:anywhere}
  [data-dashboard-product="booking"] .booking-rule-sim-facts dd{text-align:left}
  [data-dashboard-product="booking"] .booking-rule-timeline li{grid-template-columns:minmax(0,1fr);gap:2px}
 }

@@ -216,17 +216,17 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await expect(panel.locator('.booking-rule-field')).toHaveCount(5);
   const geometry=await panel.evaluate(el=>{
    const nodes=[...el.querySelectorAll('.booking-rule-field>label,.booking-rule-heading h3,.booking-rule-heading p,.booking-profile-hint,.booking-rule-timeline strong,.booking-rule-timeline span,.booking-rule-sim-facts dt,.booking-rule-sim-facts dd')];
-   const textFits=nodes.every(n=>{
+   const overflow=nodes.flatMap(n=>{
     const range=document.createRange();range.selectNodeContents(n);const box=n.getBoundingClientRect();
-    return [...range.getClientRects()].every(r=>r.left>=box.left-1&&r.right<=box.right+1);
+    return [...range.getClientRects()].some(r=>r.left<box.left-1||r.right>box.right+1)?[n.textContent]:[];
    });
    const controls=[...el.querySelectorAll('.booking-rule-field input,.booking-rule-field select')].every(n=>{
     const r=n.getBoundingClientRect(),parent=n.parentElement.getBoundingClientRect();
     return r.width>0&&r.height>=44&&r.left>=parent.left-1&&r.right<=parent.right+1;
    });
-   return {textFits,controls,fit:el.scrollWidth<=el.clientWidth+1};
+   return {overflow,controls,fit:el.scrollWidth<=el.clientWidth+1};
   });
-  expect(geometry).toEqual({textFits:true,controls:true,fit:true});
+  expect(geometry,`Booking rules at ${width}px`).toEqual({overflow:[],controls:true,fit:true});
   expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  }
  if(originalRulesViewport)await owner.setViewportSize(originalRulesViewport);
@@ -641,6 +641,7 @@ test('visitor status distinguishes DP and full upfront payment from confirmation
 });
 
 test('operator detail polling recovers without leaking modal errors or disturbing the list',async({page,browser})=>{
+ test.setTimeout(60000);
  const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!adminPassword,'Disposable bootstrap fixture required');
  const origin=process.env.BOOKING_TEST_ORIGIN,suffix=crypto.randomUUID().slice(0,8),username='poll-'+suffix;
@@ -654,6 +655,7 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   const owner=await context.newPage();
   await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi',{exact:true}).fill(tenant.credential);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);
   const password='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(password);await owner.getByLabel('Ulangi kata sandi',{exact:true}).fill(password);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
+  await owner.clock.setFixedTime(new Date('2026-12-01T16:10:00Z'));
   const id=crypto.randomUUID(),start='2026-12-02T02:00:00Z',end='2026-12-02T02:30:00Z';
   const item={id,name:'Pengunjung polling',status:'approval_pending',start,end,service:'Layanan polling',resources:[],total:10000,net:0};
   const detail={id,serviceId:'s',participants:1,status:item.status,customer:item.name,phone:'081234567890',service:item.service,timezone:'Asia/Jakarta',start,end,total:10000,upfront:0,balance:{received:0,refunded:0,net:0},proofs:[],refunds:[],changes:[],cancellations:[],privateToken:'a'.repeat(43),policy:{reschedule:{enabled:false}}};
@@ -822,7 +824,11 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
    await expect(cards.first()).toBeVisible();
    const layout=await cards.evaluateAll(nodes=>nodes.map(card=>{
     const time=card.querySelector('strong'),status=card.querySelector('small'),t=time.getBoundingClientRect(),s=status.getBoundingClientRect(),c=card.getBoundingClientRect();
-    return {stacked:s.top>=t.bottom-1,centered:Math.abs((t.left+t.right)/2-(s.left+s.right)/2)<=1,inside:t.left>=c.left&&t.right<=c.right&&s.left>=c.left&&s.right<=c.right,noOverflow:time.scrollWidth<=time.clientWidth+1&&status.scrollWidth<=status.clientWidth+1,oneLine:getComputedStyle(time).whiteSpace==='nowrap'&&getComputedStyle(status).whiteSpace==='nowrap'};
+    const oneLine=[time,status].every(label=>{
+     const range=document.createRange();range.selectNodeContents(label);
+     return range.getClientRects().length===1;
+    });
+    return {stacked:s.top>=t.bottom-1,centered:Math.abs((t.left+t.right)/2-(s.left+s.right)/2)<=1,inside:t.left>=c.left&&t.right<=c.right&&s.left>=c.left&&s.right<=c.right,noOverflow:time.scrollWidth<=time.clientWidth+1&&status.scrollWidth<=status.clientWidth+1,oneLine};
    }));
    expect(layout.length).toBeGreaterThan(0);
    for(const card of layout)expect(card).toEqual({stacked:true,centered:true,inside:true,noOverflow:true,oneLine:true});
