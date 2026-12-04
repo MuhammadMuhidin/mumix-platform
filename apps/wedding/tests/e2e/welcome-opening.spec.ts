@@ -33,6 +33,11 @@ for (const theme of ['botanical', 'nocturne', 'velvet-rose', 'puspa-jawa', 'ivor
       await page.getByRole('button', { name: 'Buka Undangan' }).click();
       const first = page.locator('.invitation-open-content > .invitation-section').first();
       await expect(first).toBeInViewport({ ratio: 0.1 });
+      // Some themes transform the entire opened content during its entrance.
+      // Sample the scroll baseline after that entrance has finished.
+      await page.locator('.invitation-open-content').evaluate(async content => {
+        await Promise.allSettled(content.getAnimations().map(animation => animation.finished));
+      });
 
       // Verify the opened hero uses the large viewport as its stable minimum.
       // Browser emulation cannot reproduce a physical address bar collapsing.
