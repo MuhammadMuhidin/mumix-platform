@@ -112,7 +112,7 @@
     column-gap:.75rem;align-content:center;align-items:center;
   }
   .invitation.botanical .experience-couple article:has(> img) > img {
-    grid-column:1;grid-row:1 / span 3;align-self:center;
+    grid-column:1;grid-row:1 / span 3;align-self:end;
     width:100%;margin:0;
   }
   .invitation.botanical .experience-couple article:has(> img)::after {
@@ -185,7 +185,7 @@
   background:#fffdf7;overflow-wrap:anywhere;
 }
 .invitation.botanical .experience-footer {
-  width:100%;border-radius:2rem 2rem 0 0;border:0;
+  width:100%;margin-bottom:0;border-radius:2rem 2rem 0 0;border:0;
   background:radial-gradient(ellipse at 0 0,#52734d66,transparent 55%),linear-gradient(145deg,#26483b,#142f25);
   padding:5.3rem 1.25rem 6rem;box-shadow:none;
 }
