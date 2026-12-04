@@ -6,7 +6,7 @@ if(process.env.BOOKING_TEST_ONLY!=='1'||!url||!/^booking_test_[a-z0-9_]+$/.test(
 process.env.DATABASE_URL=url;process.env.BOOKING_TOKEN_SECRET=randomBytes(32).toString('hex');
 const {db}=await import('../../src/server/db.mjs');
 const {login,session,hashPassword,digest,changePassword}=await import('../../src/server/auth.mjs');
-const {configureTotp,totpStatus,verifyLoginChallenge}=await import('../../src/server/admin-totp.mjs');
+const {configureTotp,totpStatus,verifyLoginChallenge,cancelChallenge}=await import('../../src/server/admin-totp.mjs');
 const {openSecret,codeAt}=await import('../../src/server/totp-crypto.mjs');
 const key=process.env.BOOKING_TOKEN_SECRET;
 test.after(async()=>{await db().end();});
@@ -69,4 +69,21 @@ test('five failed challenge submissions persist and a sixth valid code is reject
  const row=(await db().query('SELECT attempts FROM admin_totp_challenges WHERE account_id=$1',[id])).rows[0];
  assert.equal(row.attempts,5);
  await assert.rejects(()=>verifyLoginChallenge(challenge,enabled.recoveryCodes[0]),e=>e.status===401);
+});
+
+test('cancelled and expired challenges never issue a session',async()=>{
+ const username='totp-'+randomUUID(),password='fixture-'+randomUUID();
+ const id=(await db().query("INSERT INTO accounts(role,username,password_hash) VALUES('admin',$1,$2) RETURNING id",[username,await hashPassword(password)])).rows[0].id;
+ const initial=await login(username,password),actor=await session(initial.raw,['admin']);
+ const pending=await configureTotp(actor,password,'begin');
+ const stored=(await db().query('SELECT pending_secret FROM admin_totp WHERE account_id=$1',[id])).rows[0].pending_secret;
+ const secret=openSecret(stored,key,'booking',id),code=codeAt(secret,Math.floor(Date.now()/30000));
+ const enabled=await configureTotp(actor,password,'enable',code,pending.enrollmentId);
+ const first=await login(username,password);await cancelChallenge(first.challenge);
+ await assert.rejects(()=>verifyLoginChallenge(first.challenge,enabled.recoveryCodes[0]),e=>e.status===401);
+ const next=await login(username,password);
+ await db().query("UPDATE admin_totp_challenges SET expires_at=now()-interval '1 second' WHERE account_id=$1",[id]);
+ await assert.rejects(()=>verifyLoginChallenge(next.challenge,enabled.recoveryCodes[0]),e=>e.status===401);
+ const third=await login(username,password);const full=await verifyLoginChallenge(third.challenge,enabled.recoveryCodes[0]);
+ assert.equal((await session(full,['admin'])).role,'admin');
 });
