@@ -22,7 +22,13 @@ RUN --mount=type=bind,target=/source \
     cp -R /source/prisma /source/prisma.config.ts /app/ && mkdir -p infra scripts src/modules/auth && \
     cp /source/infra/migrations.sha256 infra/ && cp /source/scripts/admin.ts scripts/ && \
     cp /source/src/modules/auth/secrets.ts src/modules/auth/ && sha256sum -c infra/migrations.sha256 && chmod -R a+rX prisma scripts src infra prisma.config.ts package.json
+# Production operations invoke the locked Prisma/tsx binaries directly.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 USER node
+RUN --network=none test ! -e /usr/local/lib/node_modules/npm \
+    && sha256sum -c infra/migrations.sha256 \
+    && node_modules/.bin/prisma --version \
+    && node_modules/.bin/tsx --version
 CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
 FROM base AS build
