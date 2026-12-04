@@ -425,7 +425,7 @@ for (const size of sizes) {
       const adminPage = await admins.newPage();
       try {
         await adminPage.goto("/admin");
-        await capture(adminPage, "admin-ringkasan", "Administrasi");
+        await capture(adminPage, "admin-ringkasan", "Ringkasan");
         for (const [key, title] of [
           ["pelanggan", "Pelanggan"],
           ["paket", "Paket Langganan"],

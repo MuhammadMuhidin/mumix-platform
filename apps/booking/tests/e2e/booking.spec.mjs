@@ -190,6 +190,7 @@ for(const width of [320,390,1440])test('authenticated admin sections and account
 
 
 test('active owner onboarding reflects saved resources, while admins and inactive owners do not see it',async({page,browser})=>{
+ test.setTimeout(90000);
  const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!adminPassword,'Disposable bootstrap fixture required');
  await openAdmin(page,adminPassword);
@@ -248,7 +249,10 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await period.getByLabel('Jam tutup').fill('02:00');await expect(period.getByLabel('Konfirmasi buka 24 jam')).toHaveCount(0);await expect(period.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();
  await period.getByRole('button',{name:'Terapkan jadwal'}).click();await expect(period).toHaveCount(0);
  await expect(profileForm.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();
- await profileForm.getByRole('button',{name:'Simpan profil'}).click();await expect(owner.getByRole('status')).toContainText('Tersimpan');
+ await profileForm.getByRole('button',{name:'Simpan profil',exact:true}).click();
+ const profileReview=owner.getByRole('dialog',{name:'Konfirmasi perubahan'});
+ await profileReview.getByRole('button',{name:'Simpan perubahan',exact:true}).click();
+ await expect(owner.getByRole('status').filter({hasText:'Tersimpan'})).toBeVisible();
  await owner.reload();await profileForm.getByRole('button',{name:'Aturan',exact:true}).click();await expect(maxUnit).toHaveValue('day');await expect(profileForm.locator('input[name="leadMax"]')).toHaveValue('45');await expect(minUnit).toHaveValue('hour');await expect(profileForm.locator('input[name="leadMin"]')).toHaveValue('2');await profileForm.getByRole('button',{name:'Jam buka',exact:true}).click();await expect(profileForm.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();await expect(profileForm.getByLabel('Tutup pada hari berikutnya')).toHaveCount(0);
  await profileForm.getByRole('button',{name:'Atur beberapa hari sekaligus'}).click();const bulk=owner.getByRole('dialog',{name:'Atur beberapa hari'});await bulk.getByLabel('Selasa',{exact:true}).check();await bulk.getByRole('button',{name:'Terapkan jadwal'}).click();await expect(profileForm.getByText('Selasa, 09:00 – 17:00 · 8 jam',{exact:true})).toBeVisible();
  await profileForm.getByRole('button',{name:'Salin jadwal'}).click();const copy=owner.getByRole('dialog',{name:'Salin jadwal'});await copy.getByLabel('Hari sumber').selectOption('5');await copy.getByLabel('Minggu',{exact:true}).check();await copy.getByRole('button',{name:'Terapkan jadwal'}).click();await expect(profileForm.getByText('Minggu, 22:00 – Senin, 02:00 · 4 jam',{exact:true})).toBeVisible();

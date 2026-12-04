@@ -11,7 +11,7 @@ async function issuedPassword(page:import("@playwright/test").Page){
 }
 function successfulAction(response:APIResponse){
  const headers=response.headers();
- const redirect=headers["x-action-redirect"]??headers.location??"";
+ const redirect=headers["x-action-redirect"]?.split(";")[0]??headers.location??"";
  return response.status()<400&&/[?&]success=1(?:&|$)/.test(redirect);
 }
 async function login(page:Page,user:string,pass:string){
@@ -413,7 +413,7 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  const replay=await Promise.all([post(original),post(original)]);
  for(const response of replay)expect(response.ok()).toBeTruthy();
  expect(await replay[0].json()).toEqual(await replay[1].json());
- await expect(guest.getByRole("heading",{name:"Total Rp20.000",exact:true})).toBeVisible();
+ await expect(guest.locator(".order-receipt-details > div").filter({has:guest.getByText("Total",{exact:true})}).locator("dd")).toHaveText("Rp20.000");
  await changeMenuPrice("20000","Rp20.000");
  const independent=await Promise.all(Array.from({length:4},(_,i)=>newOrder("Meja bersama "+i)));
  for(const response of independent)expect(response.ok()).toBeTruthy();
