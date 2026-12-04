@@ -7,6 +7,7 @@ const schema=z.object({
  STORAGE_BUCKET:z.string().regex(/^[a-z0-9-]{3,63}$/),
  STORAGE_ACCESS_KEY:z.string().min(16),
  STORAGE_SECRET_KEY:z.string().min(32),
+ ORDER_TOTP_KEY:z.preprocess(v=>v===""?undefined:v,z.string().regex(/^[0-9a-f]{64}$/).optional()),
  TRUST_PROXY_IP:z.enum(["yes","no"]).default("no"),
  WHATSAPP_NUMBER:z.preprocess(v=>v===""?undefined:v,z.string().regex(/^\d{8,15}$/).optional()),
 });

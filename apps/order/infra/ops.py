@@ -26,6 +26,7 @@ RESOURCE_ALIASES = {f"{name}_{kind}": f"ORDER_{old}_{kind}" for name, old in
 DEFAULTS = {"APP_ORIGIN": ORIGIN, "ORDER_PORT": "3140", "TRUST_PROXY_IP": "no",
             "WHATSAPP_NUMBER": "", "STORAGE_BUCKET": "order-menu",
             **dict.fromkeys(RESOURCE_KEYS, "")}
+OPTIONAL_SECRET_KEYS = {"ORDER_TOTP_KEY"}
 KEYS = set(DEFAULTS) | set(SECRET_KEYS)
 SHA = re.compile(r"[0-9a-f]{40}")
 os.chdir(ROOT)
@@ -54,7 +55,7 @@ def config(create=False):
         # A missing config with existing state must never regenerate credentials.
         if RELEASE.exists() or PENDING.exists() or run("docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project=order", capture=True) or run("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=order", capture=True):
             fail("State Order sudah ada; pulihkan konfigurasi asli, jangan buat secret baru.")
-        values = DEFAULTS | {k: secrets.token_hex(32) for k in SECRET_KEYS}
+        values = DEFAULTS | {k: secrets.token_hex(32) for k in (*SECRET_KEYS, *OPTIONAL_SECRET_KEYS)}
         names = {legacy: canonical for canonical, legacy in RESOURCE_ALIASES.items()}
         atomic(ENV, "".join(f"{names.get(k,k)}={v}\n" for k, v in values.items()))
         print("Konfigurasi dibuat:", ENV)
@@ -65,7 +66,7 @@ def config(create=False):
         if not line or line.startswith("#"):
             continue
         key, sep, value = line.partition("=")
-        if not sep or key not in KEYS | set(RESOURCE_ALIASES) or key in values or not re.fullmatch(r"[a-zA-Z0-9:/._-]*", value):
+        if not sep or key not in KEYS | OPTIONAL_SECRET_KEYS | set(RESOURCE_ALIASES) or key in values or not re.fullmatch(r"[a-zA-Z0-9:/._-]*", value):
             fail("Konfigurasi Order tidak valid/duplikat.")
         values[key] = value
     for canonical, legacy in RESOURCE_ALIASES.items():
@@ -73,8 +74,10 @@ def config(create=False):
             if legacy in values:
                 fail("Gunakan satu nama resource: " + canonical)
             values[legacy] = values.pop(canonical)
-    if set(values) != KEYS or any(not re.fullmatch(r"[a-f0-9]{64}", values[k]) for k in SECRET_KEYS) or len({values[k] for k in SECRET_KEYS}) != len(SECRET_KEYS):
+    if set(values) - OPTIONAL_SECRET_KEYS != KEYS or any(not re.fullmatch(r"[a-f0-9]{64}", values[k]) for k in SECRET_KEYS) or len({values[k] for k in SECRET_KEYS}) != len(SECRET_KEYS):
         fail("Konfigurasi atau secret Order tidak lengkap.")
+    if "ORDER_TOTP_KEY" in values and (not re.fullmatch(r"[a-f0-9]{64}", values["ORDER_TOTP_KEY"]) or values["ORDER_TOTP_KEY"] in {values[k] for k in SECRET_KEYS}):
+        fail("ORDER_TOTP_KEY harus secret hex 32 byte unik.")
     if values["APP_ORIGIN"] != ORIGIN or not values["ORDER_PORT"].isdigit() or not 1024 <= int(values["ORDER_PORT"]) <= 65535 or values["TRUST_PROXY_IP"] not in ("yes", "no") or values["STORAGE_BUCKET"] != "order-menu":
         fail("Origin, port atau pengaturan storage Order tidak valid.")
     missing = not re.fullmatch(r"[0-9]{8,15}", values["WHATSAPP_NUMBER"]) or any(not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", values[k]) or float(values[k]) <= 0 for k in RESOURCE_KEYS if k.endswith("CPUS")) or any(not re.fullmatch(r"[1-9][0-9]*[mg]", values[k]) for k in RESOURCE_KEYS if k.endswith("MEMORY"))
@@ -85,7 +88,7 @@ def config(create=False):
 def compose(revision, *args, capture=False, stdin=None):
     if not SHA.fullmatch(revision):
         fail("Revisi image tidak valid.")
-    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k != "ORDER_REVISION"}
+    env = {k: v for k, v in os.environ.items() if k not in KEYS | OPTIONAL_SECRET_KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k != "ORDER_REVISION"}
     env["COMPOSE_PROJECT_NAME"] = "order"
     env["COMPOSE_REMOVE_ORPHANS"] = "false"
     env["ORDER_REVISION"] = revision
