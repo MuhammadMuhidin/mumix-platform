@@ -247,14 +247,19 @@ def main(action):
                 try:
                     npm = source_ip()
                 except SystemExit:
+                    if os.environ.get("VERIFY_PUBLIC") == "1":
+                        fail("NPM belum terhubung ke identity_front")
                     print("SSO belum siap: NPM belum terhubung ke identity_front.")
                 else:
                     if npm != runtime_proxy():
                         fail("Trusted proxy belum sesuai. Tutup ingress lalu gunakan IDENTITY_PROXY_APPROVAL=ingress-closed make update PRODUCT=identity")
                     print("OK trusted proxy NPM")
                 if os.environ.get("VERIFY_PUBLIC") == "1":
-                    from preflight import tls_checks
-                    tls_checks()
+                    from preflight import tls_checks, CheckError
+                    try:
+                        tls_checks()
+                    except (CheckError, OSError, ValueError) as exc:
+                        fail("Verifikasi HTTPS belum lulus: " + str(exc))
                 print("Verifikasi infrastruktur saja; MFA dan SSO belum dinyatakan lulus.")
             compose("ps")
         elif action == "logs":

@@ -5,10 +5,11 @@ No production database is restored or modified.
 """
 import getpass
 import os
+import re
+import sys
 import secrets
 import subprocess
 import time
-from pathlib import Path
 import ops
 
 
@@ -43,8 +44,8 @@ def gpg_process(passphrase, args, **kwargs):
 
 def pipe_checked(producer, consumer):
     try:
-        consumer.wait()
-        producer.wait()
+        consumer.wait(timeout=600)
+        producer.wait(timeout=30)
         if producer.returncode != 0 or consumer.returncode != 0:
             ops.fail("Backup/restore stream gagal")
     finally:
@@ -80,13 +81,13 @@ def encrypt_env(path, phrase):
     with ops.ENV.open("rb") as source, path.open("xb") as target:
         proc = gpg_process(phrase, ["--symmetric", "--cipher-algo", "AES256", "--output", "-"],
                            stdin=source, stdout=target)
-        if proc.wait() != 0:
+        if proc.wait(timeout=60) != 0:
             ops.fail("Backup konfigurasi gagal")
         target.flush()
         os.fsync(target.fileno())
     # Confirm the encrypted configuration can be recovered, without printing secrets.
     proc = gpg_process(phrase, ["--decrypt", str(path)], stdout=subprocess.PIPE)
-    restored, _ = proc.communicate()
+    restored, _ = proc.communicate(timeout=60)
     if proc.returncode != 0 or not secrets.compare_digest(restored, ops.ENV.read_bytes()):
         ops.fail("Verifikasi backup konfigurasi gagal")
 
@@ -102,7 +103,7 @@ def restore_check(path, phrase, image):
              "--name", name, "--memory", "512m", "--cpus", "0.5",
              "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "-e", "POSTGRES_USER=identity",
              "-e", "POSTGRES_DB=identity", "--pull", "never", image], text=True).strip()
-        if not container or not all(c in "0123456789abcdef" for c in container):
+        if not re.fullmatch(r"[a-f0-9]{64}", container):
             ops.fail("ID container restore tidak valid")
         deadline = time.monotonic() + 90
         while True:
@@ -140,9 +141,9 @@ def restore_check(path, phrase, image):
 
 
 def create(values):
-    if not __import__("sys").stdin.isatty():
+    if not sys.stdin.isatty() or not sys.stderr.isatty():
         ops.fail("Terminal interaktif diperlukan untuk backup")
-    if not __import__("re").fullmatch(r"postgres:17-bookworm@sha256:[a-f0-9]{64}", values["POSTGRES_IMAGE"]):
+    if not re.fullmatch(r"postgres:17-bookworm@sha256:[a-f0-9]{64}", values["POSTGRES_IMAGE"]):
         ops.fail("Image PostgreSQL backup tidak valid")
     phrase = password()
     os.umask(0o077)
@@ -154,10 +155,13 @@ def create(values):
     folder.mkdir(mode=0o700)
     db = folder / "identity.gpg"
     print("Membuat backup terenkripsi database dan konfigurasi...", flush=True)
-    encrypt_dump(db, phrase)
-    encrypt_env(folder / "env.gpg", phrase)
-    print("Menguji restore PostgreSQL pada container tanpa network...", flush=True)
-    restore_check(db, phrase, values["POSTGRES_IMAGE"])
+    try:
+        encrypt_dump(db, phrase)
+        encrypt_env(folder / "env.gpg", phrase)
+        print("Menguji restore PostgreSQL pada container tanpa network...", flush=True)
+        restore_check(db, phrase, values["POSTGRES_IMAGE"])
+    except (OSError, subprocess.SubprocessError):
+        ops.fail("Backup atau restore gagal; konfigurasi Identity belum diubah")
     # Proof is written only after actual decryption and logical restore succeed.
     marker = folder / "logical-restore.sha256"
     with marker.open("x") as f:
