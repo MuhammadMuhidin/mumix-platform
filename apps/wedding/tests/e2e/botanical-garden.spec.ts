@@ -39,8 +39,10 @@ for (const width of [320,390,430,1280]) {
       } else expect(geometry.imageBottom).toBeLessThanOrEqual(geometry.copyTop);
     }
     for (const section of await theme.locator('.invitation-open-content > .invitation-section').all()) {
-      await expect(section.locator(':scope > .theme-atmosphere .garden-corner')).toHaveCount(2);
+      await expect(section.locator(':scope > .theme-atmosphere .garden-corner')).toHaveCount(4);
       await expect(section.locator(':scope > .theme-atmosphere')).toHaveCSS('pointer-events','none');
+      await expect(section.locator('.garden-object--crown [data-garden-crown]')).toHaveCount(1);
+      await expect(section.locator('.garden-object--hem')).toHaveCount(1);
       await expect(section.locator('[data-garden-reveal]')).toHaveCount(0);
     }
     await expect(theme.locator('.garden-gate .garden-lantern')).toBeVisible();
@@ -61,7 +63,7 @@ for (const width of [320,390,430,1280]) {
   });
 }
 
-test('Botanical reveals once per chapter visit without flicker and pauses ornaments',async({page})=>{
+test('Botanical reveals once per page visit without flicker and pauses ornaments',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('/demo/botanical');
@@ -80,9 +82,10 @@ test('Botanical reveals once per chapter visit without flicker and pauses orname
   await expect(card).toHaveAttribute('data-garden-reveal','BotanicalBrideReveal');
   await expect(card).toHaveAttribute('data-test-reveal-count','1');
   await expect(section).toHaveAttribute('data-garden-active','true');
+  await expect(section.locator('.garden-object--top-left')).toHaveAttribute('data-garden-art-shown','true');
   await expect(leaf).toHaveCSS('animation-play-state','running');
   await expect(card).toHaveCSS('opacity','1');
-  // Repeated scrolling inside the same chapter must not restart its reveal.
+  // Repeated scrolling, even after leaving a chapter, must not restart its reveal.
   await page.locator('[data-garden-person="groom"]').scrollIntoViewIfNeeded();
   await expect(section).toHaveAttribute('data-garden-active','true');
   await card.scrollIntoViewIfNeeded();
@@ -90,10 +93,10 @@ test('Botanical reveals once per chapter visit without flicker and pauses orname
   await expect(card).toHaveCSS('opacity','1');
   await page.locator('.experience-footer').scrollIntoViewIfNeeded();
   await expect(leaf).toHaveCSS('animation-play-state','paused');
-  await expect(card).not.toHaveAttribute('data-garden-reveal',/./);
+  await expect(card).toHaveAttribute('data-garden-shown','true');
   await card.scrollIntoViewIfNeeded();
   await expect(card).toHaveAttribute('data-garden-reveal','BotanicalBrideReveal');
-  await expect(card).toHaveAttribute('data-test-reveal-count','2');
+  await expect(card).toHaveAttribute('data-test-reveal-count','1');
   await expect(leaf).toHaveCSS('animation-play-state','running');
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(leaf).toHaveCSS('animation-name','none');

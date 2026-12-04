@@ -20,10 +20,11 @@ function Blossom({ x, y, size, index }: { x:number; y:number; size:number; index
     <circle r="5.5" fill="#bc9f58"/><circle r="2.4" fill="#f1dfa1"/>
   </g></g>;
 }
-export function GardenSprig({ className = '' }: {className?:string}) {
+export function GardenSprig({ className = '', edge = false }: {className?:string;edge?:boolean}) {
   return <svg className={className} viewBox="-6 -6 156 196" width="144" height="184" fill="none" aria-hidden="true" focusable="false">
     <g stroke="#617a50" strokeWidth="2" strokeLinecap="round">
       <path data-garden-stem="main" d="M132 174L119 150L102 126L91 104L78 82L69 60L60 38L54 23"/>
+      {edge && <path d="M150 190L132 174"/>}
       <path d="M102 126L70 120L46 99M91 104L116 84L122 64M78 82L47 74L24 52M119 150L86 151L65 139"/>
     </g>
     {branches.map((leaf,index)=><Leaf key={index} {...leaf} index={index}/>)}
@@ -64,4 +65,28 @@ export function GardenGift() {
     <g transform="translate(18 47) scale(.42 .45)"><GardenSprig/></g>
     <g transform="translate(212 47) scale(-.42 .45)"><GardenSprig/></g>
   </svg></div>;
+}
+
+/** A distinct small crown per chapter, in a shared botanical visual language.
+ * Each leaf and blossom is rooted on a continuous garland. */
+export function GardenChapterCrown({chapter}:{chapter:string}) {
+  const profiles: Record<string, readonly [number,number,number]> = {
+    salam:[12,1,0], doa:[17,2,1], mempelai:[8,3,2], acara:[4,2,3],
+    galeri:[15,3,4], kisah:[22,1,5], hadiah:[10,2,6], ucapan:[18,2,7], penutup:[6,3,8],
+  };
+  const [height, blooms, variation] = profiles[chapter] ?? profiles.salam;
+  return <svg viewBox="0 -14 200 70" fill="none" aria-hidden="true" focusable="false" data-garden-crown={chapter}>
+    <g stroke="#789267" strokeWidth="1.4" strokeLinecap="round">
+      <path d={`M10 43L40 ${height+12}L70 ${height}L100 30L130 ${height}L160 ${height+12}L190 43`}/>
+    </g>
+    <Leaf x={40} y={height+12} angle={-56} length={.38} index={variation%6}/>
+    <Leaf x={70} y={height} angle={-76} length={.28} index={1}/>
+    <Leaf x={130} y={height} angle={76} length={.28} index={3}/>
+    <Leaf x={160} y={height+12} angle={56} length={.38} index={4}/>
+    <Blossom x={100} y={30} size={.65} index={2}/>
+    {blooms>=2 && <Blossom x={70} y={height} size={.38} index={0}/>}
+    {blooms>=2 && <Blossom x={130} y={height} size={.38} index={4}/>}
+    {blooms>=3 && <Blossom x={40} y={height+12} size={.3} index={1}/>}
+    {blooms>=3 && <Blossom x={160} y={height+12} size={.3} index={3}/>}
+  </svg>;
 }

@@ -28,7 +28,7 @@ export function Botanical(props: InvitationProps) {
         ...(hasGift ? [{ href: '#hadiah', label: props.labels.giftHeading }] : [])]} />} cover={<>
       <Cover content={content} guestName={guestName} labels={props.labels} />
     </>}>
-      {hasIntro && <section className="invitation-section experience-welcome" id="salam"><BotanicalAtmosphere chapter="salam" /><Welcome {...props}/><Prayer {...props}/></section>}
+      {hasIntro && <section className="invitation-section experience-welcome" id="salam"><BotanicalAtmosphere chapter={hasWelcome ? "salam" : "doa"} /><Welcome {...props}/><Prayer {...props}/></section>}
       <section className="invitation-section experience-people" id="mempelai"><BotanicalAtmosphere chapter="mempelai" /><h2>{props.labels.navCouple}</h2><BotanicalCouple {...props}/></section><section className="invitation-section experience-ceremony" id="acara"><BotanicalAtmosphere chapter="acara" /><Events {...props}/><GardenGate/></section>{hasGallery && <section className="invitation-section experience-memories" id="galeri"><BotanicalAtmosphere chapter="galeri" /><Gallery {...props}/></section>}{hasStory && <section className="invitation-section experience-tale" id="kisah"><BotanicalAtmosphere chapter="kisah" /><Story {...props}/></section>}
       <section className="invitation-section experience-guestbook" id="ucapan"><BotanicalAtmosphere chapter="ucapan" /><h2>{props.labels.responseHeading}</h2>{children}</section>
       {hasGift && <section className="invitation-section experience-gift" id="hadiah"><BotanicalAtmosphere chapter="hadiah" /><Gift {...props}/><GardenGift/></section>}
