@@ -133,7 +133,7 @@ Report vulnerabilities privately to the repository owner via an agreed private c
 Prasyarat: Git, GNU Make, Docker + Compose v2, Python 3, flock (util-linux), reverse proxy HTTPS pada network proxy.
 
 ### Fresh deploy
-Baca [service-consolidation.md](#topologi-service-wedding) dan [SECURITY.md](#security-baseline). Topologi baru tidak memigrasikan empat database lama secara otomatis. Backup data yang dibutuhkan, dan lakukan reset khusus stack ini bila memang menghendaki fresh deploy. Jangan prune volume global pada host yang menjalankan aplikasi lain. Skrip menolak volume database lama berlabel project yang sama.
+Baca [topologi service](#topologi-service-wedding) dan [baseline keamanan](#security-baseline). Topologi baru tidak memigrasikan empat database lama secara otomatis. Backup data yang dibutuhkan, dan lakukan reset khusus stack ini bila memang menghendaki fresh deploy. Jangan prune volume global pada host yang menjalankan aplikasi lain. Skrip menolak volume database lama berlabel project yang sama.
 
 1. Clone `mumix-platform`. Untuk nomor WhatsApp produksi, salin `apps/wedding/.env.example` ke `apps/wedding/.env` dengan permission 0600 bila belum ada, lalu isi `ADMIN_WA` yang benar. Jangan menimpa `.env` existing.
 2. Dari root, jalankan `make config PRODUCT=wedding` untuk inisialisasi dan validasi tanpa rollout, lalu `make deploy PRODUCT=wedding` untuk build, instalasi dan verifikasi internal. Jika tidak ditemukan volume atau container Wedding existing, skrip menginisialisasi `.env` bila belum ada dan menghasilkan seluruh password/token internal yang kosong atau masih berupa contoh. Nilai valid yang sudah ada dipertahankan. Periksa `ADMIN_WA` sebelum membuka layanan publik.
@@ -277,7 +277,7 @@ Dari `apps/wedding`:
 ```sh
 node scripts/demo-photo-review.mjs validate /path/to/new-webp-assets
 node scripts/demo-photo-review.mjs preview /path/to/new-webp-assets
-## Hanya setelah review visual dan kualitas seluruh foto:
+# Hanya setelah review visual dan kualitas seluruh foto:
 node scripts/demo-photo-review.mjs install /path/to/new-webp-assets --visually-reviewed
 node scripts/demo-photo-review.mjs check
 ```

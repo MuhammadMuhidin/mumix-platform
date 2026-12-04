@@ -10,7 +10,7 @@ SaaS reservasi jasa/fasilitas: satu tenant, cabang, slug dan langganan; `booking
 - Resource manual, otomatis atau kombinasi, multi-resource satu transaksi. Eksklusif memakai seluruh resource; bersama hanya sesi terjadwal dalam jam usaha, kapasitas peserta per sesi dan resource (termasuk hold); sesi berbagi resource tidak boleh tumpang tindih, staf/fasilitas eksklusif terkait sesi dikunci sekali per sesi.
 - Durasi tetap/fleksibel min/max/step, buffer sebelum/sesudah; jam mingguan, lead time min/max terpusat, bukan shift independen. Waktu UTC, timezone IANA tenant, interval [start,end) termasuk buffer; perubahan konfigurasi/jam lintas hari menjaga reservasi aktif.
 - Harga all-in rupiah integer, tetap/per waktu, variasi hari/jam, per reservasi/peserta; min/max peserta, tarif lintas periode diprorata, rounding half-up, konfigurasi ambigu ditolak. Server menghitung total sebelum DP; snapshot tarif, peserta, kebijakan dan instruksi pembayaran.
-- Nama dan WhatsApp wajib. Kontrak lama mendukung field tambahan per layanan (teks/angka/pilihan, wajib/opsional, snapshot); hindari data sensitif dan cek perilaku form aktual sebelum mengubah kontrak. Nomor WA dinormalisasi untuk CRM tenant, bukan kredensial; agregat pembayaran hanya pemilik.
+- Nama dan WhatsApp wajib. Kontrak historis mendukung field tambahan per layanan (teks/angka/pilihan, wajib/opsional, snapshot); hindari data sensitif dan cek perilaku form aktual sebelum mengubah kontrak. Nomor WA dinormalisasi untuk CRM tenant, bukan kredensial; agregat pembayaran hanya pemilik.
 - Tautan status privat acak berentropi tinggi untuk satu reservasi; tanpa pencarian publik/login pengunjung, polling otomatis, tanpa notifikasi WA/manual wa.me/API; operator dapat menyalin tautan/QR saat reservasi manual. QR check-in terpisah, tanpa PII, idempoten dan tetap perlu login operator.
 - Publik/manual memakai engine, harga, lock, validasi yang sama; catat sumber/operator. Blok global/resource beralasan oleh pemilik, berlaku keduanya, tidak boleh bentrok booking aktif.
 - Pengunjung dapat membatalkan belum bayar tanpa bukti pending; pending memerlukan persetujuan; sudah bayar hanya operator; alasan dan histori, tidak untuk selesai. Refund nol/sebagian/penuh sesuai snapshot; dana dikembalikan di luar sistem, operator menandai sesudah dana keluar, tanpa kewajiban rekening tujuan/bukti baru. Histori lama kompatibel. Refund tidak melebihi dana terverifikasi dikurangi refund dibayar/dijanjikan.
@@ -56,7 +56,7 @@ Update biasa tanpa approval/verification.json. Schema berubah: backup/restore te
 
 ## Pengujian dan batas rilis
 
-Di apps/booking dengan Node 24, Docker, registry/browser:
+Di `apps/booking`, dengan Node 24, Docker, akses registry dan browser. Gunakan database dan stack disposable, bukan produksi, untuk seluruh perintah migrasi dan pengujian:
 ```sh
 npm ci
 npm run lint

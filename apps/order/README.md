@@ -1,5 +1,5 @@
 # Mumix Order
-Aplikasi pemesanan QR meja, pembayaran di kasir dan laporan outlet. Kontrak bisnis: [docs/business-process.md](docs/business-process.md). Aturan engineering: [AGENTS.md](AGENTS.md).
+Aplikasi pemesanan QR meja, pembayaran di kasir dan laporan outlet. [Kontrak bisnis](#kontrak-bisnis). Aturan engineering: [AGENTS.md](AGENTS.md).
 ## Implementasi saat ini
 - Admin: paket tanpa harga/deskripsi bawaan, harga normal opsional, satu paket unggulan aktif, aktivasi pelanggan, perpanjangan, reset password, suspend outlet.
 - Pemilik: katalog, foto privat MinIO, pilihan menu, QR meja, kasir, metode pembayaran, jadwal dan biaya.

@@ -34,7 +34,7 @@ Ganti `cash` dengan produk yang sesuai; untuk Order/Booking ikuti README masing-
 4. Untuk Wedding, rollback otomatis dibatasi pada kandidat monorepo dengan Compose, template ENV, definisi Redis/MinIO, schema dan migrasi yang sama. CLI membandingkan histori dan checksum pada empat database, memastikan image sudah ada, lalu mengganti container aplikasi. Frontend tetap berhenti bila smoke katalog gagal. Jika guard menolak atau target berada di checkout lama, gunakan prosedur pemulihan di runbook Wedding setelah review.
 5. Untuk Cash, gunakan state operator dan `release.json` existing. Jika histori schema berbeda, ikuti prosedur perbaikan maju atau restore terisolasi dan rekonsiliasi sesuai runbook Cash. Pertahankan ingress masing-masing saat mengembalikan image.
 
-Perubahan production memerlukan persetujuan pemilik. Jangan memakai fresh deploy sebagai pemulihan state yang hilang. Pertahankan volume dan image terdahulu selama periode rollback. [Konfigurasi Compose](../compose/README.md) · [Runbook Wedding](../apps/wedding/README.md) · [Runbook Cash](../apps/cash/README.md)
+Perubahan production memerlukan persetujuan pemilik. Jangan memakai fresh deploy sebagai pemulihan state yang hilang. Pertahankan volume dan image terdahulu selama periode rollback. [Konfigurasi Compose](#konfigurasi-compose-per-produk) · [Runbook Wedding](../apps/wedding/README.md) · [Runbook Cash](../apps/cash/README.md)
 
 ### Perintah operator bersama
 

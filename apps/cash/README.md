@@ -4,6 +4,8 @@
 
 Aplikasi kas bersama untuk bendahara. Dashboard pelanggan mencakup saldo kas, ledger, anggota, kategori, jenis iuran, riwayat tarif, tagihan, tunggakan dan aktivitas. Portal `/member/[slug]` menampilkan data kas yang dipilih bendahara. Laporan privat dan publik mendukung pemilihan periode serta unduhan PDF dan CSV. Spesifikasi produk dan batas peran ada di [AGENTS.md](AGENTS.md).
 
+**Panduan:** [Development](#menjalankan-dari-checkout-baru) · [Operasi VPS](#runbook-vps-mumix-cash) · [Kontrak bisnis](#proses-bisnis-dan-batas-produk) · [Arsitektur](#arsitektur) · [Desain data](#desain-data-db) · [Keamanan](#security-baseline-sec) · [UI/UX](#uiux) · [Pengujian](#testing-dan-verification) · [Kriteria rilis](#acceptance-criteria--release-gate) · [Atribusi](#atribusi-dan-batas-penggunaan-referensi).
+
 ## Menjalankan dari checkout baru
 
 Gunakan Linux atau macOS, Node.js 24, npm, Make, Docker dan Docker Compose v2. Jalankan dari `apps/cash` (root produk), bukan root monorepo.

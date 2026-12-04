@@ -1,6 +1,6 @@
 # AGENTS.md — Standar Engineering Wedding Invitation Store
 
-**Sumber aturan bisnis:** baca [docs/business-process.md](README.md#aturan-bisnis--wedding-invitation-store-b2c) sebelum mengubah domain, skema, API, atau alur. Semua perubahan harus sesuai kode terbaru dan lolos verifikasi.
+**Sumber aturan bisnis:** baca [aturan bisnis](README.md#aturan-bisnis--wedding-invitation-store-b2c) sebelum mengubah domain, skema, API, atau alur. Semua perubahan harus sesuai kode terbaru dan lolos verifikasi.
 
 ## 1. Arsitektur dan batas layanan
 
@@ -43,11 +43,11 @@
 - TypeScript strict; tanpa `any`, `@ts-ignore`, `@ts-expect-error`, non-null assertion tidak terverifikasi, impor rusak, atau kode mati. Gunakan `@/*` hanya di dalam service. Pino wajib menyamarkan password/hash, cookie, authorization, dan token sesi; teruskan `x-request-id`.
 - Kontrak respons API: `{ success: true, data, meta? }` atau `{ success: false, error: { code, message, details? } }`.
 
-- Baseline keamanan wajib: [SECURITY.md](README.md#security-baseline). Logout harus mencabut session server-side; rate limit login dan guest writes fail-closed, sedangkan public reads boleh fallback ke database. Jangan berikan kredensial bootstrap PostgreSQL/MinIO ke runtime aplikasi. Backend memvalidasi konten undangan dan kepemilikan data, media publik hanya hasil konversi. Batasi CPU, RAM, PID dan upload concurrency; jangan mengurangi proteksi demi lolos CI.
+- Baseline keamanan wajib: [baseline keamanan](README.md#security-baseline). Logout harus mencabut session server-side; rate limit login dan guest writes fail-closed, sedangkan public reads boleh fallback ke database. Jangan berikan kredensial bootstrap PostgreSQL/MinIO ke runtime aplikasi. Backend memvalidasi konten undangan dan kepemilikan data, media publik hanya hasil konversi. Batasi CPU, RAM, PID dan upload concurrency; jangan mengurangi proteksi demi lolos CI.
 - Jalankan `make security` untuk source/dependency/secret/config checks. Hasil scanner harus ditinjau dan temuan signifikan diperbaiki; jangan bypass otomatis atau menyatakan compliance tanpa verifikasi. MFA, backup, restore dan disaster recovery ditunda sesuai scope saat ini.
 
 ## 5. Verifikasi dan operasi
 
 Untuk setiap service yang terdampak jalankan `pnpm --dir services/<nama> typecheck`, `lint`, `test`, `knip`, dan `build`, tanpa error/peringatan. Untuk perubahan alur lintas layanan, jalankan Playwright `pnpm --dir tests/e2e test` terhadap stack yang sudah migrasi. Validasi `docker compose config` untuk perubahan Compose/infra. Jangan menyatakan tugas selesai jika gate yang relevan belum lulus.
 
-Deployment memakai `make deploy` / `make update` (lihat [docs/vps-deployment.md](README.md#deployment-vps)); migrasi memakai image di `infra/deploy/migrate.Dockerfile`. Jangan mengubah migrasi Prisma yang sudah diterapkan, memasukkan `.env` atau kredensial produksi ke Git, menjalankan `docker compose down -v`, `rm -rf` pada direktori/volume kritis, atau `DROP DATABASE/TABLE` tanpa persetujuan eksplisit.
+Deployment memakai `make deploy` / `make update` (lihat [deployment VPS](README.md#deployment-vps)); migrasi memakai image di `infra/deploy/migrate.Dockerfile`. Jangan mengubah migrasi Prisma yang sudah diterapkan, memasukkan `.env` atau kredensial produksi ke Git, menjalankan `docker compose down -v`, `rm -rf` pada direktori/volume kritis, atau `DROP DATABASE/TABLE` tanpa persetujuan eksplisit.
