@@ -45,6 +45,13 @@ test('product sessions coexist with a Booking owner session and are revoked glob
   }
 
   try {
+    // Customer entry points remain separate from admin SSO, even with SSO enabled.
+    for (const origin of productOrigins) {
+      const customerLogin = origin + (origin.includes('wedding.') ? '/dashboard/login' : '/login');
+      await page.goto(customerLogin);
+      assert.equal(await page.locator('a[href*="/api/admin/sso/start"]').count(), 0, 'Admin CTA in customer login');
+      assert(await page.locator('input[name=password]').isVisible(), 'Missing customer password form');
+    }
     await page.goto(booking + '/login');
     await fill('input[name=username]', bookingOwner.username);
     await fill('input[name=password]', bookingOwner.password);
@@ -55,7 +62,8 @@ test('product sessions coexist with a Booking owner session and are revoked glob
 
     for (const [index, product] of products.entries()) {
       const origin = productOrigins[index];
-      await page.goto(origin + '/api/admin/sso/start');
+      // Exercise the protected dashboard entry, matching the central portal.
+      await page.goto(origin + product.dashboard);
       if (index === 0) {
         await fill('#username', admin.username);
         await fill('#password', admin.password);
@@ -67,6 +75,7 @@ test('product sessions coexist with a Booking owner session and are revoked glob
       const dashboard = await page.reload();
       assert(dashboard?.ok(), 'Admin dashboard did not load in ' + product.name);
       assert.equal(new URL(page.url()).origin, origin);
+      assert(await page.getByRole('link', {name:'Portal admin MUMIX', exact:true}).count() > 0, 'Missing admin portal return link');
       const cookie = (await context.cookies(origin)).find(c => c.name === product.cookie);
       assert(cookie?.secure && cookie.httpOnly, 'Expected protected admin cookie in ' + product.name);
       assert.equal(cookie.domain, new URL(origin).hostname);

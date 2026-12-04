@@ -4,8 +4,14 @@ import {redirect} from 'next/navigation';
 import {currentSession} from '../../../server/page-session.mjs';
 import Logout from '../logout';
 import PasswordForm from './password-form';
-import {accountUrl} from '../../../server/admin-sso.mjs';
-export default async function ChangePasswordPage(){
+import {accountUrl,ssoRequired} from '../../../server/admin-sso.mjs';
+export default async function ChangePasswordPage({searchParams}){
+ const {area}=await searchParams;
+ if(area==='admin'&&ssoRequired()){
+  const admin=await currentSession(true);
+  if(!admin)redirect('/api/admin/sso/start');
+  redirect(accountUrl());
+ }
  const actor=await currentSession();
  if(!actor)redirect('/login');
  if(actor.role==='admin'&&actor.sso_sid)redirect(accountUrl());
