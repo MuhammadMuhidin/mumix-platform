@@ -22,7 +22,13 @@ COPY db db
 COPY scripts scripts
 COPY src src
 COPY tests tests
+# The operator and its integration tests run through Node, not global npm.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 USER node
+RUN --network=none test ! -e /usr/local/lib/node_modules/npm \
+    && node --check scripts/migrate.mjs \
+    && node --check scripts/admin.mjs \
+    && node --input-type=module -e "import pg from 'pg'; if (typeof pg.Pool !== 'function') process.exit(1)"
 ENTRYPOINT ["node"]
 CMD ["scripts/migrate.mjs"]
 FROM cgr.dev/chainguard/glibc-dynamic@sha256:a96ba3c8d5ffc646e1092c03d72000b5e2ccd9f6cda695d6342a0e31ce4d52ee AS runtime
