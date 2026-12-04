@@ -9,6 +9,10 @@ RUN --mount=type=bind,target=/source \
     npm run build && npm test
 
 FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+RUN apk upgrade --no-cache \
+    && sed -i -e '/^user[[:space:]]/d' -e 's@/var/run/nginx.pid@/tmp/nginx.pid@' /etc/nginx/nginx.conf \
+    && chown nginx:nginx /var/cache/nginx
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/ /usr/share/nginx/html/
+USER nginx
 EXPOSE 80

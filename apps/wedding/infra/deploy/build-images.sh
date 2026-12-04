@@ -34,6 +34,7 @@ migration_image() {
   fingerprint=$(git rev-parse "HEAD:${prefix}infra/deploy/migrate.Dockerfile" \
     "HEAD:${prefix}services/$service-service/package.json" \
     "HEAD:${prefix}services/$service-service/pnpm-lock.yaml" \
+    "HEAD:${prefix}services/$service-service/pnpm-workspace.yaml" \
     "HEAD:${prefix}services/$service-service/prisma.config.ts" \
     "HEAD:${prefix}services/$service-service/prisma" | git hash-object --stdin)
   printf 'wedding-migrate-%s:%s\n' "$service" "$fingerprint"

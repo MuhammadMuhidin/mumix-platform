@@ -6,7 +6,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates openssl \
     && rm -rf /var/lib/apt/lists/*
 RUN npm install --global pnpm@11.25.0
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY prisma.config.ts ./
@@ -24,6 +24,7 @@ COPY prisma ./prisma
 # Reject an incomplete build context before it can report a no-op deployment.
 RUN test -n "$(find /app/prisma/migrations -mindepth 2 -maxdepth 2 -name migration.sql -type f -print -quit)"
 # Every migration image must pass a schema-engine smoke test without egress.
+USER node
 RUN --network=none /usr/local/bin/prisma-schema-engine --version \
     && pnpm exec prisma --version \
     && pnpm exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null

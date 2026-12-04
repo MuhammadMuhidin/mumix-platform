@@ -33,7 +33,7 @@ function key(master:string,product:string){
  return Buffer.from(hkdfSync('sha256',Buffer.from(master),Buffer.from('mumix-totp-v1'),Buffer.from(product),32));
 }
 export function sealSecret(secret:Buffer,master:string,product:string,accountId:string){
- const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key(master,product),iv);
+ const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key(master,product),iv,{authTagLength:16});
  cipher.setAAD(Buffer.from(product+':'+accountId+':totp:v1'));
  const encrypted=Buffer.concat([cipher.update(secret),cipher.final()]);
  return ['v1',iv.toString('base64url'),encrypted.toString('base64url'),cipher.getAuthTag().toString('base64url')].join('.');
@@ -43,7 +43,7 @@ export function openSecret(value:string,master:string,product:string,accountId:s
  if(fields.length!==4||fields[0]!=='v1')throw new Error('Invalid encrypted TOTP secret');
  const [iv,encrypted,tag]=fields.slice(1).map(x=>Buffer.from(x,'base64url'));
  if(iv.length!==12||encrypted.length!==20||tag.length!==16)throw new Error('Invalid encrypted TOTP secret');
- const decipher=createDecipheriv('aes-256-gcm',key(master,product),iv);
+ const decipher=createDecipheriv('aes-256-gcm',key(master,product),iv,{authTagLength:16});
  decipher.setAAD(Buffer.from(product+':'+accountId+':totp:v1'));decipher.setAuthTag(tag);
  return Buffer.concat([decipher.update(encrypted),decipher.final()]);
 }

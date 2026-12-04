@@ -5,7 +5,7 @@ ENV PNPM_CONFIG_STORE_DIR=/pnpm/store
 RUN npm install --global pnpm@11.25.0
 
 FROM base AS orders
-COPY order-service/package.json order-service/pnpm-lock.yaml ./
+COPY order-service/package.json order-service/pnpm-lock.yaml order-service/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY order-service/prisma.config.ts ./
@@ -16,7 +16,7 @@ RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
 
 FROM base AS invitations
-COPY invitation-service/package.json invitation-service/pnpm-lock.yaml ./
+COPY invitation-service/package.json invitation-service/pnpm-lock.yaml invitation-service/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY invitation-service/prisma.config.ts ./
@@ -27,7 +27,7 @@ RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
 
 FROM base AS media
-COPY media-service/package.json media-service/pnpm-lock.yaml ./
+COPY media-service/package.json media-service/pnpm-lock.yaml media-service/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY media-service/prisma.config.ts ./
