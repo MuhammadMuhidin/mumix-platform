@@ -459,7 +459,7 @@ def bootstrap_admin(release):
        "scripts/admin.ts", "bootstrap", email, input=password, text=True)
 
 
-def reset_admin_password(release):
+def reset_admin_password(release, reset_factor=False):
     tag(release["revision"])
     image_id(env["OPERATOR_IMAGE"], release["revision"])
     require(history() == release["schema"], "Histori schema berbeda dari rilis sehat.")
@@ -470,6 +470,8 @@ def reset_admin_password(release):
         warnings.simplefilter("error", getpass.GetPassWarning)
         try:
             identity = input("Email Admin: ").strip().lower()
+            if reset_factor and input("Ketik RESET TOTP untuk melanjutkan: ") != "RESET TOTP":
+                raise SystemExit("Reset dibatalkan.")
             password = getpass.getpass("Password baru (minimal 15 karakter): ")
             confirm = getpass.getpass("Ulangi password: ")
         except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
@@ -477,7 +479,7 @@ def reset_admin_password(release):
     if not identity or not 15 <= len(password) <= 128 or password != confirm:
         raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
     dc("run", "--rm", "-T", "--no-deps", "--pull", "never", "migrate", "node_modules/.bin/tsx",
-       "scripts/admin.ts", "reset-password", identity, input=password, text=True)
+       "scripts/admin.ts", "reset-totp" if reset_factor else "reset-password", identity, input=password, text=True)
 
 
 def deploy(require_schema_match=False, create_admin=False):
@@ -702,11 +704,11 @@ if __name__ == "__main__":
             backup()
         elif action == "restore":
             restore()
-        elif action == "reset-password":
+        elif action in ("reset-password","reset-totp"):
             require(project == "cash" and record.get("current"), "Reset memerlukan rilis Cash produksi aktif.")
             require(record["current"]["revision"] == output(["git", "rev-parse", "HEAD"]), "Update ke revisi checkout terlebih dahulu.")
             verify()
-            reset_admin_password(record["current"])
+            reset_admin_password(record["current"], action=="reset-totp")
         elif action == "admin":
             verify()
             bootstrap_admin(record["current"])

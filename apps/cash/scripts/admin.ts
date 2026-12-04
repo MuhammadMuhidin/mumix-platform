@@ -5,7 +5,7 @@ import { hashPassword } from "../src/modules/auth/secrets";
 async function run() {
   const [command, address] = process.argv.slice(2);
   const email = z.email().max(254).parse(address).toLowerCase();
-  if (!["bootstrap", "reset", "reset-password"].includes(command))
+  if (!["bootstrap", "reset", "reset-password","reset-totp"].includes(command))
     throw Error("Gunakan bootstrap, reset atau reset-password.");
   const url = new URL(process.env.MIGRATION_DATABASE_URL ?? "");
   if (url.username !== "cash_migrator")
@@ -63,13 +63,14 @@ async function run() {
         [id],
       );
       await c.query("DELETE FROM credentials WHERE user_id=$1", [id]);
+      if(command==="reset-totp"){await c.query("DELETE FROM admin_totp WHERE account_id=$1",[id]);await c.query("DELETE FROM admin_totp_challenges WHERE account_id=$1",[id]);}
     }
     await c.query(
       "INSERT INTO platform_audit_events(actor_id,action,resource_id,request_id) VALUES($1,$2,$1,$3)",
-      [id, "OPERATOR_" + command.toUpperCase(), randomUUID()],
+      [id, "OPERATOR_" + command.toUpperCase().replaceAll("-","_"), randomUUID()],
     );
     await c.query("COMMIT");
-    console.log(command === "bootstrap" ? "Admin dibuat." : "Password admin berhasil direset.");
+    console.log(command === "bootstrap" ? "Admin dibuat." : command==="reset-totp"?"Password dan TOTP admin berhasil direset.":"Password admin berhasil direset.");
   } catch (e) {
     await c.query("ROLLBACK");
     throw e;

@@ -1,4 +1,7 @@
 import { z } from "zod";
+import {NextResponse} from "next/server";
+import {TOTP_CHALLENGE,cancelChallenge} from "@/modules/auth/admin-totp";
+import {SESSION,cookieOptions} from "@/modules/auth/secrets";
 import { mutation } from "@/shared/http";
 import { clientAddress } from "@/shared/rate-limit";
 import { emailSchema } from "@/modules/customer-admin/service";
@@ -13,6 +16,13 @@ export const POST = mutation(
       clientAddress(req.headers),
       token,
     );
-    return sessionResponse(session.role, session.token, session.mustChangePassword);
+    if(session.challenge){
+      const res=NextResponse.json({totpRequired:true});
+      res.cookies.set(SESSION,'',{...cookieOptions,maxAge:0});
+      res.cookies.set(TOTP_CHALLENGE,session.challenge,{...cookieOptions,maxAge:300});return res;
+    }
+    await cancelChallenge(req.cookies.get(TOTP_CHALLENGE)?.value);
+    const res=sessionResponse(session.role,session.token,session.mustChangePassword);
+    res.cookies.set(TOTP_CHALLENGE,'',{...cookieOptions,maxAge:0});return res;
   },
 );

@@ -1,10 +1,15 @@
 import { ActionForm } from "../forms";
+import {cookies} from "next/headers";
+import {TOTP_CHALLENGE} from "@/modules/auth/admin-totp";
+import {tokenPattern} from "@/modules/auth/secrets";
 import { redirect } from "next/navigation";
 import { sessionDashboard } from "@/shared/page-auth";
 
 export default async function Login() {
   const dashboard = await sessionDashboard();
   if (dashboard) redirect(dashboard);
+  const challenge=(await cookies()).get(TOTP_CHALLENGE)?.value;
+  if(challenge&&tokenPattern.test(challenge))return <div className="mumix-auth-wrap"><section className="mumix-auth-card"><div className="mumix-auth-heading"><h1>Verifikasi dua langkah</h1><p>Masukkan kode autentikator atau kode pemulihan.</p></div><ActionForm path="/api/auth/totp" login label="Verifikasi" fields={[{name:"code",label:"Kode verifikasi",maxLength:32,autoComplete:"one-time-code"}]}/><ActionForm path="/api/auth/logout" logout label="Kembali ke login"/></section></div>;
   return (
     <div className="mumix-auth-wrap">
       <section className="mumix-auth-card">
