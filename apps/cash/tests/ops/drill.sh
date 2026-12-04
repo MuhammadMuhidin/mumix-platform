@@ -41,11 +41,12 @@ settings=dict(line.split("=",1) for line in p.read_text().splitlines())
 settings.update(APP_PORT=port, APP_ORIGIN="http://localhost:"+port,
                 BACKUP_MODE="offsite", STAGING_DIR=scratch+"/staging", BACKUP_REMOTE="drill@drill-backup:/",
                 BACKUP_SSH_CONFIG=scratch+"/ssh_config", BACKUP_RECIPIENT=fingerprint)
-# Budgets for the disposable runner only.
-for names,mem in ((("APP","FRONTEND"),"512m"),(("DB","POSTGRES"),"256m"),
-                  (("STORAGE","MINIO"),"512m"),(("SCANNER",),"2g")):
-    for name in names:
-        settings.update({name+"_CPUS":"1",name+"_MEMORY":mem})
+# These keys also satisfy the fallback expressions when Compose reads stack.env directly.
+for name in ("FRONTEND","POSTGRES","MINIO"):
+    for suffix in ("CPUS","MEMORY"):
+        settings.pop(name+"_"+suffix, None)
+for name,mem in (("APP","512m"),("DB","256m"),("STORAGE","512m"),("SCANNER","2g")):
+    settings.update({name+"_CPUS":"1",name+"_MEMORY":mem})
 p.write_text("".join(k+"="+v+"\n" for k,v in settings.items()))
 PY
 }
