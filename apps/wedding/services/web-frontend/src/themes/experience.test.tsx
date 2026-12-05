@@ -53,15 +53,16 @@ describe('independent theme experiences', () => {
     if (result.success) expect(result.data.uniqueThemeCaption).toBe('TEKS_DARI_DB');
   });
 
-  it('memisahkan 10 animasi unik di folder masing-masing tema', () => {
+  it('memisahkan animasi unik di folder masing-masing tema', () => {
     const names = effects.flatMap(entries => entries.map(entry => entry.name));
     expect(effects).toHaveLength(themeCatalog.length - 1);
     for (const entries of effects) {
-      expect(entries).toHaveLength(10);
-      expect(new Set(entries.map(entry => entry.name)).size).toBe(10);
+      const count = entries === botanicalMotion ? 11 : 10;
+      expect(entries).toHaveLength(count);
+      expect(new Set(entries.map(entry => entry.name)).size).toBe(count);
       for (const entry of entries) expect(entry.selector.length).toBeGreaterThan(0);
     }
-    expect(new Set(names).size).toBe(effects.length * 10);
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it('merender semua tema dengan isi dan label yang disediakan, tanpa teks bawaan tema', async () => {

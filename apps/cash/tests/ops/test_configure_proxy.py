@@ -39,6 +39,12 @@ class ConfigureProxyTest(unittest.TestCase):
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
                 template = dict(line.split("=", 1) for line in (ROOT / ".env.example").read_text().splitlines()
                                 if line and not line.startswith("#"))
+                # Isolated drill/restore projects use legacy resource names.
+                if project != "cash":
+                    aliases = {"FRONTEND": "APP", "POSTGRES": "DB", "MINIO": "STORAGE"}
+                    for canonical, legacy in aliases.items():
+                        for measure in ("CPUS", "MEMORY"):
+                            template[f"{legacy}_{measure}"] = template.pop(f"{canonical}_{measure}")
                 self.assertEqual(set(settings), set(template))
                 self.assertEqual(len(settings["POSTGRES_PASSWORD"]), 64)
         self.assertFalse((self.state / "cash" / "stack.env").exists())
