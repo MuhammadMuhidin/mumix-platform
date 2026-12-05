@@ -41,10 +41,15 @@ concurrency:
 
 jobs:
   candidate_images:
-    name: Hardened product Compose integration (not release verification)
+    name: Hardened application - ${{ matrix.product }} (not release verification)
     if: github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        product: [wedding, cash, order, booking]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -53,7 +58,7 @@ jobs:
         run: |
           python3 -B infra/docker/test-install-postgres-image.py
           python3 -B .github/scripts/test-assess-silo-scan.py
-      - name: Verify all four hardened Compose stacks with synthetic data
+      - name: Verify hardened runtime with synthetic data
         env:
           MUMIX_DISPOSABLE: "1"
           DHI_USERNAME: ${{ secrets.DHI_USERNAME }}
@@ -66,7 +71,7 @@ jobs:
           [[ -n "$DHI_USERNAME" && -n "$DHI_TOKEN" ]]
           printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
           unset DHI_USERNAME DHI_TOKEN
-          python3 -B infra/docker/verify-hardened-compose.py
+          python3 -B infra/docker/verify-hardened-compose.py --application --product "${{ matrix.product }}"
 
   scope:
     if: github.event_name != 'push'

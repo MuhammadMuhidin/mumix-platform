@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify actual product Compose overlays on a disposable CI Docker daemon."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -74,10 +75,18 @@ def validate_model(model, product, project):
     require(all(m["target"] != "/var/lib/postgresql/data" for m in pg["volumes"]), "Legacy PGDATA mount still active")
 
 
-def verify(product):
+def verify(product, application=False):
     project = "mumix-hardened-" + product + "-" + secrets.token_hex(5)
     directory = ROOT / "apps" / product
     env = fixture_env(product, project)
+    env["COMPOSE_PARALLEL_LIMIT"] = "2"
+    revision = capture(["git", "rev-parse", "HEAD"], cwd=ROOT)
+    if application:
+        env.update(APP_IMAGE="mumix-cash-runtime:" + revision,
+                   OPERATOR_IMAGE="mumix-cash-operator:" + revision,
+                   ORDER_REVISION=revision, BOOKING_REVISION=revision,
+                   APP_CPUS="2", APP_MEMORY="1g", SCANNER_CPUS="1", SCANNER_MEMORY="2g",
+                   ORDER_APP_CPUS="2", ORDER_APP_MEMORY="1g")
     files = ["docker-compose.yml"]
     if product == "cash":
         files.append("docker-compose.runtime.yml")
@@ -136,6 +145,8 @@ def verify(product):
             require(query("SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL OR (type LIKE 'host%' AND auth_method NOT IN ('scram-sha-256','reject'))") == "0", "Unexpected host authentication rules")
         dc("run", "--rm", "-T", "--no-deps", "minio-init" if product == "wedding" else "storage-init")
         print(product + ": real merged Compose, external volume isolation, PostgreSQL 17 bootstrap and SILO provisioning passed", flush=True)
+        if application:
+            verify_application(product, directory, env, files, model, dc, revision)
     except Exception:
         # Synthetic disposable stack only. Capture diagnostics before teardown;
         # never print the resolved Compose environment or raw inspect output.
@@ -157,7 +168,63 @@ def verify(product):
                 run(["docker", "volume", "rm", name])
 
 
+def verify_application(product, directory, env, files, model, dc, revision):
+    """Run actual product images against the verified hardened fixture."""
+    migration_images = []
+    if product == "wedding":
+        dc("build", "frontend", "core", "backend", "redis-app")
+        dc("up", "-d", "--wait", "--no-build", "--no-deps", "redis-app", "redis-queue")
+        provision_env = {**env, "COMPOSE_FILE": ":".join(files)}
+        for domain in ("auth", "order", "invitation", "media"):
+            image = "mumix-hardened-wedding-migrate-" + domain + ":" + revision
+            run(["docker", "build", "-f", "infra/deploy/migrate.Dockerfile", "-t", image,
+                 "services/" + domain + "-service"], cwd=directory, env=env)
+            migration_images.append(image)
+            def provision(mode):
+                return capture(["bash", "infra/deploy/database-access.sh", mode, domain],
+                               cwd=directory, env=provision_env)
+            url = provision("migration-url")
+            # Supply the synthetic URL via inherited environment, not CLI arguments.
+            run(["docker", "run", "--rm", "--network", "wedding-database", "-e",
+                 "DATABASE_URL", image], env={**env, "DATABASE_URL": url})
+            run(["docker", "run", "--rm", "--network", "wedding-database", "-e",
+                 "DATABASE_URL", image], env={**env, "DATABASE_URL": url})
+            provision("verify-exact")
+            provision("provision")
+        dc("up", "-d", "--wait", "--wait-timeout", "240", "--no-build", "--no-deps",
+           "core", "backend", "worker")
+        dc("up", "-d", "--wait", "--wait-timeout", "240", "--no-build", "--no-deps", "frontend")
+        health = "/health"
+    else:
+        if product == "cash":
+            run(["bash", "infra/build.sh"], cwd=directory, env=env)
+        else:
+            targets = ["frontend", "migrate"]
+            if product == "booking":
+                targets.append("scanner")
+            dc("build", *targets)
+        for _ in range(2):
+            dc("run", "--rm", "-T", "--no-deps", "migrate")
+        if product in ("cash", "booking"):
+            dc("up", "-d", "--wait", "--wait-timeout", "240", "--no-build", "--no-deps", "scanner")
+        dc("up", "-d", "--wait", "--wait-timeout", "240", "--no-build", "--no-deps", "frontend")
+        health = "/api/health" if product == "booking" else "/api/health/ready"
+    # Run a genuine HTTP request from the frontend container. Health endpoints
+    # exercise database/storage permissions and scanner where applicable.
+    dc("exec", "-T", "frontend", "node", "-e",
+       "fetch('http://127.0.0.1:3000" + health + "').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))")
+    # Scan the exact complete image inventory, including provisioning/migration.
+    images = sorted({service["image"] for service in model["services"].values()} | set(migration_images))
+    run(["bash", str(ROOT / ".github/scripts/scan-images.sh"), *images], cwd=ROOT)
+    print(product + ": hardened application migrations, runtime readiness and image security passed", flush=True)
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--product", choices=PRODUCTS)
+    parser.add_argument("--application", action="store_true")
+    args = parser.parse_args()
+    require(not args.application or args.product, "Application verification requires one product per runner")
     require(os.environ.get("MUMIX_DISPOSABLE") == "1", "Disposable runner required")
     require(not capture(["docker", "ps", "-aq"]), "Expected a fresh Docker daemon")
     run(["docker", "pull", PG_SOURCE])
@@ -166,13 +233,18 @@ def main():
     # Wedding's canonical network names are not project-scoped.
     require(not capture(["docker", "network", "ls", "-q", "--filter", "name=^wedding-database$"]),
             "Existing Wedding database network")
+    if args.application:
+        require(not capture(["docker", "network", "ls", "-q", "--filter", "name=^proxy$"]), "Existing proxy network")
+        run(["docker", "network", "create", "proxy"])
     failed = []
-    for product in PRODUCTS:
+    for product in ((args.product,) if args.product else PRODUCTS):
         try:
-            verify(product)
+            verify(product, application=args.application)
         except (RuntimeError, subprocess.CalledProcessError, ValueError, KeyError) as exc:
             failed.append(product)
             print(f"{product}: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+    if args.application:
+        run(["docker", "network", "rm", "proxy"])
     require(not failed, "Hardened Compose failed for: " + ", ".join(failed))
 
 
