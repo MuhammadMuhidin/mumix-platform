@@ -35,7 +35,11 @@ class ClassifyTests(unittest.TestCase):
     def test_cash_only_excludes_wedding_and_landing(self):
         self.assertEqual(ci.classify(["apps/cash/src/cash.ts"]), {"cash"})
         self.assertEqual(ci.classify(["apps/cash/infra/ops.py"]), {"cash", "operations"})
-        self.assertEqual(ci.classify([".github/workflows/cash-verify.yml"]), {"cash"})
+        self.assertEqual(ci.classify([".github/workflows/ci.yml"]), ci.GATES)
+        for path in ("infra/scanner/Dockerfile", "prisma/migrations/001/migration.sql", "docker-compose.hardened.yml"):
+            self.assertEqual(ci.classify(["apps/cash/" + path]), {"cash", "operations"})
+        for path in ("infra/redis/Dockerfile", "infra/minio/provision.sh", "docker-compose.hardened.yml"):
+            self.assertEqual(ci.classify(["apps/wedding/" + path]), {"wedding", "operations"})
 
     def test_docker_context_and_migration_paths_preserve_specific_gates(self):
         self.assertEqual(ci.classify(["apps/wedding/services/backend/Dockerfile.dockerignore"]),

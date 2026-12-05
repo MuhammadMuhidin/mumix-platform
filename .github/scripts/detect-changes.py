@@ -14,12 +14,6 @@ MANUAL = {
     "operations": {"operations"},
 }
 WORKFLOWS = {
-    ".github/workflows/landing-ci.yml": {"landing"},
-    ".github/workflows/wedding-ci.yml": {"wedding"},
-    ".github/workflows/wedding-security.yml": {"wedding"},
-    ".github/workflows/wedding-docker-build-preflight.yml": {"wedding"},
-    ".github/workflows/cash-verify.yml": {"cash"},
-    ".github/workflows/operations.yml": {"operations"},
     ".github/workflows/ci.yml": GATES,
     ".github/workflows/security.yml": GATES,
     ".github/workflows/release.yml": GATES,
@@ -69,7 +63,8 @@ def classify(paths):
                 selected.add("operations")
         elif path.startswith("apps/cash/"):
             selected.add("cash")
-            if path in {"apps/cash/Dockerfile", "apps/cash/infra/ops.py", "apps/cash/infra/configure.py"} or path.startswith("apps/cash/docker-compose"):
+            if (path.startswith(("apps/cash/infra/", "apps/cash/prisma/migrations/", "apps/cash/docker-compose"))
+                    or path in {"apps/cash/Dockerfile", "apps/cash/.env.example"}):
                 selected.add("operations")
         elif path.startswith("apps/wedding/"):
             if path.startswith("apps/wedding/docs/") or path == "apps/wedding/AGENTS.md":
@@ -80,8 +75,8 @@ def classify(paths):
                     or path == "apps/wedding/infra/deploy/migrate.Dockerfile"):
                 if filename == "Dockerfile":
                     selected.add("operations")
-            if (path.startswith("apps/wedding/infra/deploy/") or "/prisma/migrations/" in path
-                    or path in {"apps/wedding/docker-compose.yml", "apps/wedding/.env.example"}):
+            if (path.startswith(("apps/wedding/infra/", "apps/wedding/docker-compose")) or "/prisma/migrations/" in path
+                    or path == "apps/wedding/.env.example"):
                 selected.add("operations")
         else:
             # Shared tooling and unclassified paths can affect every product.

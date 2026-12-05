@@ -10,12 +10,6 @@ on:
         required: true
         default: all
         options: [all, landing, wedding, cash, order, booking, operations]
-      image_candidates:
-        description: Uji kandidat image pada data sintetis (postgres menguji versi 16 dan 17)
-        type: choice
-        required: false
-        default: none
-        options: [none, storage, postgres, scanner, all]
   workflow_call:
     secrets:
       DHI_USERNAME:
@@ -34,11 +28,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: platform-ci-${{ github.run_id }}
+  group: platform-ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.product || 'all' }}
   cancel-in-progress: false
 
 jobs:
-  candidate_images:
+  hardened_runtime:
     name: Hardened application - ${{ matrix.product }}
     needs: scope
     if: needs.scope.outputs.hardened != '[]'
@@ -50,13 +44,9 @@ jobs:
       matrix:
         product: ${{ fromJSON(needs.scope.outputs.hardened) }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
           persist-credentials: false
-      - name: Validate offline installer and SILO assessment
-        run: |
-          python3 -B infra/docker/test-install-postgres-image.py
-          python3 -B .github/scripts/test-assess-silo-scan.py
       - name: Verify hardened runtime with synthetic data
         env:
           MUMIX_DISPOSABLE: "1"
@@ -85,23 +75,14 @@ jobs:
       operations: ${{ steps.detect.outputs.operations }}
       hardened: ${{ steps.hardened.outputs.products }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Validate change detection
-        run: python3 -B .github/scripts/test-detect-changes.py
-      - name: Validate candidate selection
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          CANDIDATE_MODE: ${{ inputs.image_candidates || 'none' }}
-          PRODUCT: ${{ inputs.product }}
+      - name: Validate CI selection and verdict
         run: |
-          case "$CANDIDATE_MODE" in
-            none) ;;
-            storage|postgres|scanner|all) [[ "$PRODUCT" == operations || "$PRODUCT" == all ]] ;;
-            *) exit 2 ;;
-          esac
+          python3 -B .github/scripts/test-detect-changes.py
+          python3 -B .github/scripts/test-verify-gates.py
       - name: Select verification gates
         id: detect
         env:
@@ -125,6 +106,11 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
               print('products=' + json.dumps(products, separators=(',', ':')), file=stream)
           PY
+      - name: Validate storage migration safety tooling once
+        if: steps.detect.outputs.operations == 'true' || steps.hardened.outputs.products != '[]'
+        run: |
+          python3 -B infra/docker/test-install-postgres-image.py
+          python3 -B .github/scripts/test-assess-silo-scan.py
 
   landing:
     needs: scope
@@ -133,8 +119,9 @@ jobs:
       run:
         working-directory: apps/landing
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
       - name: Validate and build
@@ -169,15 +156,15 @@ jobs:
       matrix:
         service: [auth-service, order-service, invitation-service, media-service, web-frontend]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.25.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: '24'
+          node-version: '24.22.3'
           cache: pnpm
           cache-dependency-path: apps/wedding/services/${{ matrix.service }}/pnpm-lock.yaml
       - name: Install dependencies (locked)
@@ -206,7 +193,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
       - name: Check shell script syntax
@@ -247,15 +234,15 @@ jobs:
       E2E_BASE_URL: http://127.0.0.1:3000
       E2E_ADMIN_EMAIL: ci-admin@example.test
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.25.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: '24'
+          node-version: '24.22.3'
           cache: pnpm
           cache-dependency-path: apps/wedding/tests/e2e/pnpm-lock.yaml
       - name: Install Playwright dependencies
@@ -546,7 +533,7 @@ jobs:
 
   order:
     needs: scope
-    if: always() && (needs.scope.result != 'success' || needs.scope.outputs.order == 'true')
+    if: needs.scope.outputs.order == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -584,7 +571,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -603,28 +590,6 @@ jobs:
         run: python3 -B infra/deploy/test-hardened-mode.py
       - name: Verify shared Node base images
         run: python3 -B infra/docker/check-node-bases.py
-      - name: Verify offline PostgreSQL image installer and SILO assessment
-        run: |
-          python3 -B infra/docker/test-install-postgres-image.py
-          python3 -B .github/scripts/test-assess-silo-scan.py
-      - name: Verify candidate images on synthetic data
-        if: github.event_name == 'workflow_dispatch' && inputs.image_candidates != 'none' && inputs.image_candidates != ''
-        env:
-          MUMIX_DISPOSABLE: "1"
-          CANDIDATE_MODE: ${{ inputs.image_candidates }}
-          DHI_USERNAME: ${{ secrets.DHI_USERNAME }}
-          DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
-        run: |
-          set -euo pipefail
-          export DOCKER_CONFIG="$(mktemp -d)"
-          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
-          if [[ "$CANDIDATE_MODE" == postgres || "$CANDIDATE_MODE" == all ]]; then
-            [[ -n "$DHI_USERNAME" && -n "$DHI_TOKEN" ]] || { echo 'DHI registry credentials are required for PostgreSQL candidate verification.' >&2; exit 2; }
-            printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
-          fi
-          unset DHI_USERNAME DHI_TOKEN
-          bash infra/docker/verify-image-candidates.sh "$CANDIDATE_MODE"
-
   security:
     needs: scope
     if: needs.scope.outputs.landing == 'true' || needs.scope.outputs.wedding == 'true' || needs.scope.outputs.cash == 'true'
@@ -636,36 +601,15 @@ jobs:
 
   verification:
     name: Verifikasi platform
-    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security, candidate_images]
+    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security, hardened_runtime]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
       - name: Require successful selected gates
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
-        run: |
-          python3 - <<'PY'
-          import json, os, sys
-          results = json.loads(os.environ['JOB_RESULTS'])
-          scope = results.pop('scope')
-          if scope['result'] != 'success':
-              sys.exit('Change detection failed.')
-          selected = dict(scope['outputs'])
-          hardened = json.loads(selected.pop('hardened'))
-          if set(selected) != {'landing', 'wedding', 'cash', 'order', 'booking', 'operations'} or any(v not in ('true', 'false') for v in selected.values()):
-              sys.exit('Gate selection is incomplete.')
-          required = {name: selected['wedding'] == 'true' for name in ('wedding_services', 'wedding_infrastructure', 'wedding_e2e')}
-          required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'order', 'booking', 'operations')})
-          required['security'] = any(selected[name] == 'true' for name in ('landing', 'wedding', 'cash'))
-          expected_hardened = [name for name in ('wedding', 'cash', 'order', 'booking') if selected[name] == 'true']
-          if hardened != expected_hardened:
-              sys.exit('Hardened matrix selection is incomplete.')
-          required['candidate_images'] = bool(hardened)
-          if set(required) != set(results):
-              sys.exit('Gate results are incomplete.')
-          failures = [f"{name}: expected {'success' if enabled else 'skipped'}, got {results[name]['result']}"
-                      for name, enabled in required.items() if results[name]['result'] != ('success' if enabled else 'skipped')]
-          if failures:
-              sys.exit('\n'.join(failures))
-          PY
+        run: python3 -B .github/scripts/verify-gates.py
