@@ -20,7 +20,7 @@ test('Booking sources parse and do not use blocking browser confirmations',async
  const errors=[];
  for(const path of await sources(root)){
   const name=relative(root,path),source=ts.createSourceFile(path,await readFile(path,'utf8'),ts.ScriptTarget.Latest,true);
-  for(const diagnostic of source.parseDiagnostics){
+  for(const diagnostic of /** @type {ts.SourceFile & {parseDiagnostics:readonly ts.Diagnostic[]}} */ (source).parseDiagnostics){
    const {line,character}=source.getLineAndCharacterOfPosition(diagnostic.start??0);
    errors.push(name+':'+(line+1)+':'+(character+1)+' '+ts.flattenDiagnosticMessageText(diagnostic.messageText,' '));
   }
