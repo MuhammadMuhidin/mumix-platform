@@ -189,7 +189,9 @@ def build_operators(product, prefix):
     return images
 
 
-def rehearse(product, major):
+def rehearse(product, major, source_major=None):
+    source_major = major if source_major is None else source_major
+    require(source_major <= major, "PostgreSQL downgrade is not supported")
     prefix = "mumix-pgrehearsal-" + secrets.token_hex(8)
     root_pw = password()
     if product == "wedding":
@@ -206,7 +208,7 @@ def rehearse(product, major):
             f = directory / (product + "-init.sh")
             f.write_bytes((ROOT / "apps" / product / "infra/init-db.sh").read_bytes())
             f.chmod(0o555)
-        old = Stack(directory, prefix + "-old", product, major, OLD[major], root_pw, creds, False)
+        old = Stack(directory, prefix + "-old", product, source_major, OLD[source_major], root_pw, creds, False)
         new = Stack(directory, prefix + "-new", product, major, DHI[major][0], root_pw, creds, True)
         images = {}
         try:
@@ -262,7 +264,17 @@ def rehearse(product, major):
             for db in dbs:
                 require(fingerprint(new, db) == before[db], "Product data changed after restart")
                 require(new.sql(db, "SELECT count(*) FROM mumix_rehearsal.fixture") == "2", "Persistent fixture lost")
-            print(f"{product}: real schema, role restore, repeated migration, authentication and persistence passed", flush=True)
+            # Roll back before admitting any target-side application writes.
+            # The source cluster remains untouched throughout the rehearsal.
+            new.dc("stop", "postgres")
+            old.dc("start", "postgres")
+            old.wait(dbs[0])
+            for db in dbs:
+                require(fingerprint(old, db) == before[db], "Original product data changed during cutover")
+                require(old.sql(db, "SELECT count(*) FROM mumix_rehearsal.fixture") == "1", "Original fixture changed")
+            for db, user, pw in logins:
+                auth(old, db, user, pw)
+            print(f"{product}: PostgreSQL {source_major} -> {major}: real schema, role restore, repeated migration, authentication, persistence and original-volume rollback passed", flush=True)
         finally:
             try:
                 new.cleanup()
@@ -276,22 +288,29 @@ def rehearse(product, major):
 
 def main():
     require(os.environ.get("MUMIX_DISPOSABLE") == "1", "Disposable runner required")
-    require(sys.argv[1:] in (["16"], ["17"]), "Specify 16 or 17")
-    major = int(sys.argv[1])
+    require(sys.argv[1:] in (["16"], ["17"], ["wedding17"]), "Specify 16, 17 or wedding17")
+    selection = sys.argv[1]
+    upgrade = selection == "wedding17"
+    major = 17 if upgrade else int(selection)
     image, tag = DHI[major]
     run(["docker", "pull", image])
     run(["docker", "pull", OLD[major]])
     run(["bash", ".github/scripts/scan-images.sh", image])
-    for product in ("wedding",) if major == 16 else ("cash", "order", "booking"):
-        rehearse(product, major)
+    if upgrade:
+        run(["docker", "pull", OLD[16]])
+        rehearse("wedding", 17, source_major=16)
+    else:
+        for product in ("wedding",) if major == 16 else ("cash", "order", "booking"):
+            rehearse(product, major)
     # Private CI candidate artifact only. Never push or deploy an image.
-    folder = Path(os.environ["RUNNER_TEMP"]) / ("mumix-postgres-" + str(major))
+    folder = Path(os.environ["RUNNER_TEMP"]) / ("mumix-postgres-" + selection)
     folder.mkdir(mode=0o700, exist_ok=False)
     run(["docker", "tag", image, tag])
     image_id = out(["docker", "image", "inspect", "--format", "{{.Id}}", image])
     require(image_id == out(["docker", "image", "inspect", "--format", "{{.Id}}", tag]), "Image identity mismatch")
     manifest = {"revision": out(["git", "rev-parse", "HEAD"]), "source": image, "local_tag": tag,
-                "image_id": image_id, "postgres_major": major, "scope": "candidate-only"}
+                "image_id": image_id, "postgres_major": major, "scope": "candidate-only",
+                "rehearsal": selection, "source_major": 16 if upgrade else major}
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     run(["docker", "save", "--output", str(folder / "image.tar"), tag])
     run(["zstd", "-T2", "--rm", str(folder / "image.tar")])
