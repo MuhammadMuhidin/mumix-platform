@@ -1,4 +1,5 @@
 'use client';
+import {useBookingClock} from './use-booking-clock';
 import {friendlyError} from '../../domain/visible-polling.mjs';
 import {useState,useRef} from 'react';
 import {Confirmation} from '../dashboard/work-ui';
@@ -7,7 +8,7 @@ import {dateBounds,durationOptions,durationLabel,slotCandidates} from '../../dom
 import {timeError} from '../../domain/public-booking-slots.mjs';
 
 export default function ChangeForm({data,send,endpoint,onBack}){
- const s=data.service,t=data.tenant,now=Date.now(),bounds=dateBounds(t,now);
+ const s=data.service,t=data.tenant,now=useBookingClock(),bounds=dateBounds(t,now);
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[pending,setPending]=useState(null);
  const [date,setDate]=useState(bounds.first),[month,setMonth]=useState(bounds.first.slice(0,7)),[duration,setDuration]=useState(s?.min??1);
  const [selected,setSelected]=useState({}),[chosen,setChosen]=useState(''),[custom,setCustom]=useState(''),[page,setPage]=useState(0),[retry,setRetry]=useState(0);

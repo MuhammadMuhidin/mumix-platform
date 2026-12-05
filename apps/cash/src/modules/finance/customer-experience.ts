@@ -62,6 +62,6 @@ export function customerSubscription(token:string|undefined){
   const actor=await authenticate(tx,token);
   if(actor.role!=="CUSTOMER"||!actor.tenant_id)throw denied();
   const [row]=await tx.$queryRaw<{email:string;plan:string|null;endsAt:Date|null;days:number|null}[]>`SELECT a.email,s.plan_name AS plan,s.ends_at AS "endsAt",s.days FROM accounts a JOIN tenants t ON t.owner_id=a.id LEFT JOIN subscriptions s ON s.tenant_id=t.id WHERE a.id=${actor.user_id}::uuid AND t.id=${actor.tenant_id}::uuid`;
-  return row;
+  return row ? {...row,remainingDays:row.endsAt?Math.max(0,Math.ceil((row.endsAt.getTime()-Date.now())/86400000)):0}:undefined;
  });
 }

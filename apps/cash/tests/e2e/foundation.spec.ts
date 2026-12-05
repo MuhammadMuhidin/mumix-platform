@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { digest, SESSION } from "../../src/modules/auth/secrets";
 
 async function expectDashboardHeader(page: Page, destination: "/admin" | "/dashboard") {
+  await expect(page).toHaveURL(new RegExp(destination + "(?:/|$|\\?)"));
   const original = page.viewportSize();
   try {
     for (const width of [390, 768, 1440]) {

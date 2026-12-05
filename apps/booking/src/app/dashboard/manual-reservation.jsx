@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Modal,Confirmation,WorkIcon} from './work-ui';
 import ReservationConsent from '../components/reservation-consent';
 import {BookingDateCalendar,useAvailabilityPreview} from '../components/booking-availability';
@@ -21,7 +21,8 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(id);},[]);
  const tenant=catalog?.tenant,s=catalog?.services.find(x=>x.id===selection?.serviceId),shared=s?.groups.some(r=>r.kind==='shared'),groups=s?Object.entries(Object.groupBy(s.groups,r=>r.key)):[];
  const bounds=tenant?dateBounds(tenant,now):null;
- const candidates=useMemo(()=>{const list=s&&selection?slotCandidates(s,tenant,selection,now,custom):[];if(custom&&!shared)list.sort((a,b)=>Number(b.key===custom)-Number(a.key===custom));return list;},[s,tenant,selection,now,custom,shared]);
+ const candidates=s&&selection?slotCandidates(s,tenant,selection,now,custom):[];
+ if(custom&&!shared)candidates.sort((a,b)=>Number(b.key===custom)-Number(a.key===custom));
  const pages=Math.max(1,Math.ceil(candidates.length/PAGE)),shownPage=Math.min(page,pages-1);
  const pageSlots=candidates.slice(shownPage*PAGE,(shownPage+1)*PAGE);
  const checkKey=pageSlots.length?JSON.stringify(pageSlots.map(x=>x.range)):'';
@@ -31,12 +32,13 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  const dateReady=!!s&&!!selection&&!participantError(selection.participants,s)&&(shared||!groups.some(([k,choices])=>choices[0].selection==='manual'&&!selection.selected[k]));
  const dates=useAvailabilityPreview('/api/operator','dates',dateReady?{serviceId:s.id,month,duration:selection.duration,participants:selection.participants,selected:shared?{}:selection.selected}:null,dateReady&&step===1&&catalog?.accepting,retry);
  useEffect(()=>{if(step!==1)return;const refresh=()=>{if(!document.hidden){setRetry(x=>x+1);setChecks(null);}};const id=setInterval(refresh,60000);document.addEventListener('visibilitychange',refresh);return()=>{clearInterval(id);document.removeEventListener('visibilitychange',refresh);};},[step]);
- useEffect(()=>{if(!slot||!current?.data)return;const i=pageSlots.findIndex(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range));if(i>=0&&current.data[i]?.available===false){setSlot(null);setMsg('Jadwal yang dipilih sudah tidak tersedia. Pilih jadwal lain.');}},[slot,current,pageSlots]);
+ useEffect(()=>{if(!slot||!current?.data)return;const i=pageSlots.findIndex(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range));if(i>=0&&current.data[i]?.available===false){const timer=setTimeout(()=>{setSlot(null);setMsg('Jadwal yang dipilih sudah tidak tersedia. Pilih jadwal lain.');},0);return()=>clearTimeout(timer);}},[slot,current,pageSlots]);
  useEffect(()=>{
   if(!checkKey||step!==1||!catalog?.accepting)return;
   const ctl=new AbortController();const timer=setTimeout(async()=>{try{const data=await request('slots',JSON.parse(checkKey),ctl.signal);if(!ctl.signal.aborted)setChecks({key:checkKey,retry,data});}catch(e){if(!ctl.signal.aborted)setChecks({key:checkKey,retry,error:friendlyError(e)});}},250);
   return()=>{clearTimeout(timer);ctl.abort();};
  },[checkKey,retry,step,catalog?.accepting]);
+ function updateQuote(q){if(q.quoteHash!==slot.quote.quoteHash){setVisitor(v=>({...v,consent:false}));attempt.current=null;setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setSlot(old=>({...old,quote:q}));}
  function resetSlot(){setSlot(null);setChecks(null);setPage(0);setRetry(x=>x+1);setMsg('');setVisitor(v=>({...v,methodId:'',consent:false}));attempt.current=null;}
  function update(patch){setDirty(true);setSelection(v=>({...v,...patch}));resetSlot();}
  function chooseService(next){if(next.id===s?.id)return;setDirty(true);setSelection(initialSelection(next,selection.date));setVisitor(blank);setCustom('');resetSlot();}
@@ -89,7 +91,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
      <p className="booking-manual-hint">{slot.quote.upfront>0?'Reservasi dikonfirmasi setelah pembayaran diterima.':(slot.quote.confirmation??s.confirmation)==='manual'?'Reservasi menunggu persetujuan operator.':'Reservasi dikonfirmasi otomatis.'} {slot.quote.total===0?'Gratis.':(slot.quote.paymentMode??s.paymentMode)==='onsite'?'Bayar di tempat.':(slot.quote.paymentMode??s.paymentMode)==='deposit'?'Pembayaran uang muka.':'Bayar penuh di muka.'}</p>
      {slot.quote.upfront>0&&<fieldset><legend>Metode pembayaran</legend><div className="booking-manual-options">{catalog.methods.map(m=><button type="button" key={m.id} disabled={busy||uncertain} className="booking-manual-choice" aria-pressed={visitor.methodId===m.id} onClick={()=>editVisitor({methodId:m.id})}>{m.label}</button>)}</div>{!catalog.methods.length&&<p role="alert">Belum ada metode pembayaran aktif.</p>}</fieldset>}
      
-     <ReservationConsent checked={visitor.consent} disabled={busy||uncertain||!slot} onChange={checked=>{setDirty(true);setVisitor(v=>({...v,consent:checked}));}} service={s} tenant={tenant} quote={slot.quote} internal refresh={signal=>request('quote',slot.range,signal)} onQuote={q=>{if(q.quoteHash!==slot.quote.quoteHash){setVisitor(v=>({...v,consent:false}));attempt.current=null;setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setSlot(old=>({...old,quote:q}));}}/>
+     <ReservationConsent checked={visitor.consent} disabled={busy||uncertain||!slot} onChange={checked=>{setDirty(true);setVisitor(v=>({...v,consent:checked}));}} service={s} tenant={tenant} quote={slot.quote} internal refresh={signal=>request('quote',slot.range,signal)} onQuote={updateQuote}/>
     </>}
     {msg&&<p role="alert" className="booking-manual-error">{msg}</p>}
     </fieldset>
