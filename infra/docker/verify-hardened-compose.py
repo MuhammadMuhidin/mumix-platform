@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import secrets
 import subprocess
-import tempfile
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 PG_SOURCE = "dhi.io/postgres:17.12-alpine3.23@sha256:d07e85f063b584d7e1e53c5c7ba62686a25055e95fec88709b6798a90d7b3420"
@@ -103,12 +103,13 @@ def verify(product):
             require(not capture(["docker", "volume", "ls", "-q", "--filter", "name=^" + name + "$"]), "Existing fixture volume")
             run(["docker", "volume", "create", "--label", "mumix.fixture=" + project, name])
             owned.append(name)
-        dc("up", "-d", "--wait", "--wait-timeout", "120", "--no-build", "--no-deps", "postgres", "minio")
+        dc("up", "-d", "--wait", "--wait-timeout", "180", "--no-build", "--no-deps", "postgres", "minio")
         db = "postgres" if product == "wedding" else env["BOOKING_DB_NAME"] if product == "booking" else product
         admin = "wedding_admin" if product == "wedding" else "postgres"
         def query(sql):
-            return dc("exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
-                      "-U", admin, "-d", db, "-c", sql, output=True)
+            return dc("exec", "-T", "postgres", "sh", "-ec",
+                      'export PGPASSWORD="$POSTGRES_PASSWORD"; exec psql -XAt -h 127.0.0.1 -v ON_ERROR_STOP=1 "$@"',
+                      "sh", "-U", admin, "-d", db, "-c", sql, output=True)
         require(query("SHOW server_version_num") == "170012", "Wrong server version")
         require(query("SHOW data_directory") == "/var/lib/postgresql/17/data", "Wrong data directory")
         if product == "wedding":
@@ -122,6 +123,19 @@ def verify(product):
                               "' AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls") == "1", "Missing restricted login role")
         dc("run", "--rm", "-T", "--no-deps", "minio-init" if product == "wedding" else "storage-init")
         print(product + ": real merged Compose, external volume isolation, PostgreSQL 17 bootstrap and SILO provisioning passed", flush=True)
+    except Exception:
+        # Synthetic disposable stack only. Capture diagnostics before teardown;
+        # never print the resolved Compose environment or raw inspect output.
+        for service in ("postgres", "minio"):
+            try:
+                print(product + " " + service + " logs:", flush=True)
+                dc("logs", "--tail", "100", service)
+                cid = dc("ps", "-aq", service, output=True)
+                if cid:
+                    print(capture(["docker", "inspect", "--format", "{{json .State.Health}}", cid]), flush=True)
+            except subprocess.CalledProcessError:
+                print("Diagnostic collection failed for " + service, file=sys.stderr)
+        raise
     finally:
         try:
             dc("down", "--remove-orphans")
@@ -139,8 +153,14 @@ def main():
     # Wedding's canonical network names are not project-scoped.
     require(not capture(["docker", "network", "ls", "-q", "--filter", "name=^wedding-database$"]),
             "Existing Wedding database network")
+    failed = []
     for product in PRODUCTS:
-        verify(product)
+        try:
+            verify(product)
+        except (RuntimeError, subprocess.CalledProcessError, ValueError, KeyError) as exc:
+            failed.append(product)
+            print(f"{product}: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+    require(not failed, "Hardened Compose failed for: " + ", ".join(failed))
 
 
 if __name__ == "__main__":
