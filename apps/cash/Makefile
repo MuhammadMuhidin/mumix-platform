@@ -10,16 +10,25 @@ dev: migrate
 	sh infra/local.sh runtime npm run dev
 build:
 	bash infra/build.sh
-test: migrate
-	python3 -m unittest discover -s tests/ops
+test-static:
 	npm run lint
 	npm run typecheck
+test-unit:
+	python3 -m unittest discover -s tests/ops
 	npm run test:unit
+test-integration:
 	sh infra/local.sh test npm run test:integration
 	sh infra/local.sh test npm run test:security
-	npm run build
+test-e2e:
 	sh infra/local.sh test npm run test:e2e
-.PHONY: services migrate dev build test
+test:
+	$(MAKE) test-static
+	$(MAKE) test-unit
+	npm run build
+	$(MAKE) migrate
+	$(MAKE) test-integration
+	$(MAKE) test-e2e
+.PHONY: services migrate dev build test test-static test-unit test-integration test-e2e
 
 deploy update status logs backup restore rollback:
 	python3 infra/ops.py $@

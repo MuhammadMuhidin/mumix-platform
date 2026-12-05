@@ -12,7 +12,7 @@ on:
         type: choice
         required: true
         default: all
-        options: [all, landing, wedding, cash, order, booking, operations]
+        options: [all, landing, wedding, cash, order, booking]
   workflow_call:
     inputs:
       product:
@@ -70,14 +70,20 @@ jobs:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
-      - name: Validate and build
+      - name: 01 · Preflight
         run: |
+          docker info >/dev/null
           docker network create proxy
           docker compose config --quiet
-          docker compose build frontend
-          docker compose up -d --wait --no-build
-      - name: Smoke test through isolated proxy network
+      - name: 02 · Install locked dependencies
+        run: docker build --target dependencies .
+      - name: 04 · Unit test
+        run: docker build --target unit .
+      - name: 05 · Production build and built-output tests
+        run: docker compose build frontend
+      - name: 07 · Smoke test through isolated proxy network
         run: |
+          docker compose up -d --wait --no-build
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/healthz
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/assets/wedding-illustration.svg
@@ -93,7 +99,7 @@ jobs:
               }
             }).catch(error => { console.error(error); process.exitCode = 1; });
           '
-      - name: Scan tested runtime image
+      - name: 08 · Scan tested runtime image
         run: bash ../../.github/scripts/scan-images.sh mumix-store-frontend:local
       - if: always()
         run: docker compose down
@@ -123,21 +129,29 @@ jobs:
           node-version: '24.22.3'
           cache: pnpm
           cache-dependency-path: apps/wedding/services/${{ matrix.service }}/pnpm-lock.yaml
-      - name: Install dependencies (locked)
+      - name: 01 · Preflight
+        run: test "$(node --version)" = v24.22.3
+      - name: 02 · Install dependencies (locked)
         run: pnpm --dir services/${{ matrix.service }} install --frozen-lockfile --ignore-scripts
       - name: Install native media test tools
         if: matrix.service == 'media-service'
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: Typecheck
-        run: pnpm --dir services/${{ matrix.service }} typecheck
-      - name: Lint
+      - name: 03 · Lint
         run: pnpm --dir services/${{ matrix.service }} lint
-      - name: Unit and integration tests
-        run: pnpm --dir services/${{ matrix.service }} test
-      - name: Unused code and dependencies
+      - name: 03 · Typecheck
+        run: pnpm --dir services/${{ matrix.service }} typecheck
+      - name: 03 · Unused code and dependencies
         run: pnpm --dir services/${{ matrix.service }} knip
-      - name: Production build
+      - name: 04 · Unit test
+        run: pnpm --dir services/${{ matrix.service }} test --exclude '**/*.integration.test.ts'
+      - name: 05 · Production build
         run: pnpm --dir services/${{ matrix.service }} build
+      - name: 06 · Service integration test
+        if: matrix.service != 'auth-service' && matrix.service != 'web-frontend'
+        run: pnpm --dir services/${{ matrix.service }} test .integration.test.ts
+      - name: 06 · Auth integration with isolated PostgreSQL and Redis
+        if: matrix.service == 'auth-service'
+        run: bash ../../.github/scripts/wedding-auth-integration.sh
 
   wedding_infrastructure:
     needs: scope
@@ -152,7 +166,10 @@ jobs:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
-      - name: Check shell script syntax
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '24.22.3'
+      - name: 01 · Check shell script syntax
         run: |
           bash -n infra/deploy/vps.sh
           bash -n infra/deploy/build-images.sh
@@ -201,10 +218,8 @@ jobs:
           node-version: '24.22.3'
           cache: pnpm
           cache-dependency-path: apps/wedding/tests/e2e/pnpm-lock.yaml
-      - name: Install Playwright dependencies
-        run: |
-          pnpm --dir tests/e2e install --frozen-lockfile --ignore-scripts
-          pnpm --dir tests/e2e exec playwright install --with-deps chromium
+      - name: 02 · Install locked E2E dependencies
+        run: pnpm --dir tests/e2e install --frozen-lockfile --ignore-scripts
       - name: Create isolated CI configuration
         shell: bash
         run: |
@@ -397,7 +412,9 @@ jobs:
           curl --fail --silent --show-error --retry 15 --retry-connrefused \
             --retry-delay 2 http://127.0.0.1:3000/health
           curl --fail --silent --show-error http://127.0.0.1:3000/collections > /dev/null
-      - name: Run browser end-to-end suite
+      - name: 07 · Install Playwright browser
+        run: pnpm --dir tests/e2e exec playwright install --with-deps chromium
+      - name: 07 · Run browser end-to-end suite
         run: pnpm --dir tests/e2e test
       - name: Scan exact runtime and migration images
         run: |
@@ -426,9 +443,8 @@ jobs:
         run: docker compose down --remove-orphans || true
 
   cash:
-    needs: [scope, cash_security]
-    # Collect Cash test evidence even when its source scan fails; release still requires both.
-    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.cash == 'true' }}
+    needs: scope
+    if: needs.scope.outputs.cash == 'true'
     defaults:
       run:
         working-directory: apps/cash
@@ -441,12 +457,31 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/cash/package-lock.json }
-      - run: npm ci
-      - run: npm exec -- playwright install --with-deps chromium
-      - run: make migrate
-      - name: Verifikasi bootstrap pada database kosong
+      - name: 01 · Preflight
+        run: |
+          test "$(node --version)" = v24.22.3
+          docker info >/dev/null
+          docker compose version
+      - name: 02 · Install locked dependencies
+        run: npm ci
+      - name: 03 · Static checks
+        run: make test-static
+      - name: 04 · Unit test
+        run: make test-unit
+      - name: 05 · Production build
+        run: |
+          npm run build
+          make build
+      - name: 06 · Prepare database and services
+        run: make migrate
+      - name: 06 · Verifikasi bootstrap pada database kosong
         run: TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
-      - run: make test
+      - name: 06 · Integration and security regression tests
+        run: make test-integration
+      - name: 07 · Install Playwright browser
+        run: npm exec -- playwright install --with-deps chromium
+      - name: 07 · E2E test
+        run: make test-e2e
       - name: Simpan tangkapan layar browser
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -456,11 +491,16 @@ jobs:
           if-no-files-found: ignore
       - name: Hentikan stack dev dengan volume tetap tersimpan
         run: COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop
-      - run: make build
-      - run: sudo apt-get update && sudo apt-get install -y rclone
-      - run: bash tests/ops/drill.sh
-      - name: Scan dependencies, source and already built images
-        run: bash infra/security.sh
+      - name: 07 · Backup and restore drill
+        run: |
+          sudo apt-get update && sudo apt-get install -y rclone
+          bash tests/ops/drill.sh
+      - name: 08 · Security gate (source, dependencies, secrets and images)
+        run: |
+          failed=0
+          bash ../../.github/scripts/scan-source.sh cash || failed=1
+          bash infra/security.sh || failed=1
+          exit "$failed"
       - name: Simpan laporan pemindaian
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -470,13 +510,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
       - name: Kemas image dari revisi main yang diuji
-        if: inputs.package_release && needs.cash_security.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         run: |
           set -o pipefail
           docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" | zstd -T2 > release.tar.zst
           sha256sum release.tar.zst > release.sha256
       - name: Serahkan paket ke operator
-        if: inputs.package_release && needs.cash_security.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mumix-cash-${{ github.sha }}
@@ -543,27 +583,29 @@ jobs:
       - name: Verify shared Node base images
         run: python3 -B infra/docker/check-node-bases.py
 
-  security:
-    needs: scope
-    if: needs.scope.outputs.landing == 'true' || needs.scope.outputs.wedding == 'true'
+  landing_security:
+    name: Landing - 08 · Source security gate
+    needs: [scope, landing]
+    if: needs.scope.outputs.landing == 'true'
     uses: ./.github/workflows/security.yml
     with:
-      landing: ${{ needs.scope.outputs.landing == 'true' }}
-      wedding: ${{ needs.scope.outputs.wedding == 'true' }}
+      landing: true
+      wedding: false
       cash: false
 
-  cash_security:
-    needs: scope
-    if: needs.scope.outputs.cash == 'true'
+  wedding_security:
+    name: Wedding - 08 · Source security gate
+    needs: [scope, wedding_e2e]
+    if: needs.scope.outputs.wedding == 'true'
     uses: ./.github/workflows/security.yml
     with:
       landing: false
-      wedding: false
-      cash: true
+      wedding: true
+      cash: false
 
   verification:
     name: Verifikasi platform
-    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security, cash_security]
+    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, landing_security, wedding_security]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -583,8 +625,8 @@ jobs:
               sys.exit('Gate selection is incomplete.')
           required = {name: selected['wedding'] == 'true' for name in ('wedding_services', 'wedding_infrastructure', 'wedding_e2e')}
           required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'order', 'booking', 'operations')})
-          required['security'] = any(selected[name] == 'true' for name in ('landing', 'wedding'))
-          required['cash_security'] = selected['cash'] == 'true'
+          required['landing_security'] = selected['landing'] == 'true'
+          required['wedding_security'] = selected['wedding'] == 'true'
           if set(required) != set(results):
               sys.exit('Gate results are incomplete.')
           failures = [f"{name}: expected {'success' if enabled else 'skipped'}, got {results[name]['result']}"
