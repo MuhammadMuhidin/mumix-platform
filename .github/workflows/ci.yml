@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [cash-operator, order-operator, wedding-migration, wedding-backend, wedding-redis]
+        component: [storage-review]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

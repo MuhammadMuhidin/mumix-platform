@@ -194,6 +194,9 @@ DOCKERFILE
       fi
     done
     ;;
+  storage-review)
+    bash infra/docker/verify-image-candidates.sh storage
+    ;;
   *) echo 'Unknown runtime component' >&2; exit 2 ;;
 esac
 echo 'Targeted runtime checks passed. Full integration and release gates remain required.'

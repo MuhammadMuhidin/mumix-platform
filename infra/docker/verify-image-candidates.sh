@@ -124,7 +124,15 @@ probe_s3() {
 verify_storage() {
   local product old new host network source copy bucket key root_user root_password app_user app_password
   docker pull "$new_s3" >/dev/null
-  bash .github/scripts/scan-images.sh "$new_s3"
+  # Verify the source release from the binary, not only its image tag.
+  local version scan_rc=0
+  version=$(docker run --rm --network none --entrypoint /usr/bin/silo "$new_s3" --version)
+  printf '%s\n' "$version"
+  grep -F 'RELEASE.2026-11-12T00-00-00Z' <<< "$version"
+  grep -F '44e848fedf8c' <<< "$version"
+  # The upstream advisory is still visible in raw Trivy. Do not let it prevent
+  # the independent compatibility rehearsal, but retain the failing exit code.
+  bash .github/scripts/scan-images.sh "$new_s3" || scan_rc=$?
   docker pull "$old_s3" >/dev/null
   for product in order cash booking; do
     old="$prefix-$product-old"; new="$prefix-$product-new"
@@ -166,8 +174,21 @@ verify_storage() {
       --mount "type=bind,src=$PWD/apps/$product/infra/storage-init.sh,dst=/fixture-init.sh,readonly" "$new_s3" /fixture-init.sh
     probe_s3 "$new_s3" "$network" "$host" "$bucket" "$key" "$app_user" "$app_password" post-provision
     docker stop "$new" >/dev/null
-    echo "$product: Silo fixture cutover and scoped IAM smoke passed."
+    docker rm "$new" >/dev/null
+    containers=("${containers[@]:0:${#containers[@]}-1}")
+    # Roll back by starting the unmodified original volume, not by downgrading
+    # the candidate's mutated metadata. This checks the rollback boundary.
+    create_container "$old" --network "$network" --network-alias "$host" \
+      -e "MINIO_ROOT_USER=$root_user" -e "MINIO_ROOT_PASSWORD=$root_password" -e MINIO_BROWSER=off \
+      -v "$source:/data" "$old_s3" server /data
+    probe_s3 "$old_s3" "$network" "$host" "$bucket" "$key" "$app_user" "$app_password" rollback
+    docker stop "$old" >/dev/null
+    echo "$product: Silo fixture cutover, scoped IAM and original-volume rollback passed."
   done
+  if (( scan_rc != 0 )); then
+    echo 'Storage compatibility passed; raw security scan remains blocking.' >&2
+    return "$scan_rc"
+  fi
 }
 verify_scanner() {
   local name="$prefix-scanner" ready=0
