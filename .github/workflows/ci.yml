@@ -52,10 +52,21 @@ jobs:
         run: python3 -B infra/docker/test-install-postgres-image.py
       - name: Validate candidate script
         run: bash -n infra/docker/verify-image-candidates.sh
-      - name: Rehearse Wedding object storage migration and enforce raw scan
+      - name: Test narrow SILO vulnerability assessment
+        run: python3 -B .github/scripts/test-assess-silo-scan.py
+      - name: Rehearse Wedding object storage and assess security findings
         env:
           MUMIX_DISPOSABLE: "1"
+          SILO_REPORT_DIR: ${{ runner.temp }}/silo-scan
         run: bash infra/docker/verify-image-candidates.sh wedding-storage
+      - name: Retain unmodified Trivy report and assessment
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: silo-security-${{ github.sha }}
+          path: ${{ runner.temp }}/silo-scan/
+          if-no-files-found: warn
+          retention-days: 7
 
   scope:
     if: github.event_name != 'push'

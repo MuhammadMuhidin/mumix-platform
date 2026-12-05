@@ -168,7 +168,7 @@ verify_storage() {
   printf '%s\n' "$version"
   grep -F 'RELEASE.2026-11-12T00-00-00Z' <<< "$version"
   grep -F '44e848fedf8c' <<< "$version"
-  # The upstream advisory is still visible in raw Trivy. Do not let it prevent
+  # The pinned-image assessment retains raw findings. Do not let a security failure prevent
   # the independent compatibility rehearsal, but retain the failing exit code.
   bash .github/scripts/scan-images.sh "$new_s3" || scan_rc=$?
   docker pull "$old_s3" >/dev/null
@@ -224,7 +224,7 @@ verify_storage() {
     echo "$product: Silo fixture cutover, scoped IAM and original-volume rollback passed."
   done
   if (( scan_rc != 0 )); then
-    echo 'Storage compatibility passed; raw security scan remains blocking.' >&2
+    echo 'Storage compatibility passed; unresolved security findings remain blocking.' >&2
     return "$scan_rc"
   fi
 }
@@ -240,7 +240,7 @@ verify_wedding_storage() {
   version=$(docker run --rm --network none --entrypoint /usr/bin/silo "$new_s3" --version)
   grep -F 'RELEASE.2026-11-12T00-00-00Z' <<< "$version"
   grep -F '44e848fedf8c' <<< "$version"
-  # Keep the raw HIGH/CRITICAL result blocking, even if compatibility passes.
+  # Keep unresolved HIGH/CRITICAL findings blocking, even if compatibility passes.
   bash .github/scripts/scan-images.sh "$new_s3" || scan_rc=$?
   docker build -t "$legacy" apps/wedding/infra/minio
   create_network "$network"
@@ -271,7 +271,7 @@ verify_wedding_storage() {
   docker stop "$old" >/dev/null
   echo 'Wedding: Silo fixture cutover, scoped IAM and original-volume rollback passed.'
   if (( scan_rc != 0 )); then
-    echo 'Wedding storage compatibility passed; raw security scan remains blocking.' >&2
+    echo 'Wedding storage compatibility passed; unresolved security findings remain blocking.' >&2
     return "$scan_rc"
   fi
 }
