@@ -115,8 +115,20 @@ class Stack:
         raise RuntimeError("PostgreSQL fixture failed readiness")
 
     def pg(self, tool, db, *args, **kw):
-        return self.dc("exec", "-T", "-e", "PGPASSWORD=" + self.root_password, "postgres",
-                       tool, "-h", "127.0.0.1", "-U", self.admin, "-d", db, *args, **kw)
+        # pg_dumpall uses -d for a libpq connection string, not a database
+        # name. Its initial database is selected with -l (PostgreSQL 16/17).
+        database_flag = "-l" if tool == "pg_dumpall" else "-d"
+        try:
+            return self.dc("exec", "-T", "-e", "PGPASSWORD=" + self.root_password, "postgres",
+                           tool, "-h", "127.0.0.1", "-U", self.admin, database_flag, db, *args, **kw)
+        except subprocess.CalledProcessError as exc:
+            # Captured stderr was hidden by the original traceback. Report
+            # diagnostic text for role export without printing credential-bearing
+            # command arguments or any role dump/restore SQL.
+            detail = ""
+            if tool == "pg_dumpall" and exc.stderr:
+                detail = ": " + re.sub(r"(?i)[0-9a-f]{48,}", "[redacted]", exc.stderr.decode(errors="replace").strip())
+            raise RuntimeError(f"{self.product}: {tool} on {db} failed (exit {exc.returncode}){detail}") from None
 
     def sql(self, db, sql):
         return self.pg("psql", db, "-XAt", "-v", "ON_ERROR_STOP=1", "-c", sql, capture=True).stdout.decode().strip()
