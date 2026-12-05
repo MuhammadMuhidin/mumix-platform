@@ -41,6 +41,7 @@ while IFS='=' read -r key _; do unset "$key"; done <"$envfile"
 while IFS= read -r key; do unset "$key"; done < <(compgen -A variable COMPOSE_ || true)
 npm ci
 npm run lint
+npm run typecheck
 python3 -B infra/test-ops.py
 npm test
 npm run build
@@ -59,12 +60,13 @@ fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex
 printf '%s\n' "$fixture_password" | dc --profile provision run --rm -T --no-deps migrate scripts/admin.mjs fixture-admin
 dc up -d --no-build --wait --wait-timeout 240 frontend
 curl --fail --silent --show-error "http://127.0.0.1:$port/api/health"
-npx playwright install chromium
+npx playwright install --with-deps chromium
 BOOKING_TEST_ONLY=1 BOOKING_TEST_ORIGIN="http://127.0.0.1:$port" BOOKING_TEST_ADMIN_PASSWORD="$fixture_password" npm run test:e2e
 unset fixture_password
 npm audit --audit-level=high
 bash ../../.github/scripts/scan-source.sh booking
-mapfile -t images < <(dc --profile provision config --images | sort -u)
+image_list=$(dc --profile provision config --images | sort -u)
+mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 5 ]]
 bash ../../.github/scripts/scan-images.sh "${images[@]}"
 dc --profile provision down --volumes --remove-orphans

@@ -22,7 +22,13 @@ mapfile -t services < <(sed -nE 's/^(x-minio: \&minio |    image: )([^ ]+@sha256
 images=("mumix-cash-runtime:$revision" "mumix-cash-operator:$revision" "${services[@]}")
 for image in "${images[@]}"; do
   name=${image%%:*}
-  "$cache/trivy-0.76.2" image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+  printf '\n=== Scan tested image: %s ===\n' "$image"
+  if ! docker image inspect "$image" >/dev/null; then
+    echo "Missing tested local image: $image" >&2
+    failed=1
+    continue
+  fi
+  "$cache/trivy-0.76.2" image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
       --format json --output "$reports/${name##*/}.json" "$image" || failed=1
 done
 exit "$failed"
