@@ -487,7 +487,7 @@ jobs:
         run: docker compose down --remove-orphans || true
 
   cash:
-    needs: [scope, security]
+    needs: scope
     if: needs.scope.outputs.cash == 'true'
     defaults:
       run:

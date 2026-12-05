@@ -83,6 +83,11 @@ def verify(product, application=False):
     directory = ROOT / "apps" / product
     env = fixture_env(product, project)
     env["COMPOSE_PARALLEL_LIMIT"] = "2"
+    if product == "wedding":
+        cpus = int(capture(["docker", "info", "--format", "{{.NCPU}}"]))
+        require(cpus >= 1, "Invalid Docker CPU capacity")
+        env.update(BACKEND_CPUS=str(min(3, cpus)), WORKER_CPUS=str(min(2, cpus)),
+                   CORE_CPUS=str(min(1.5, cpus)), FRONTEND_CPUS=str(min(1.5, cpus)))
     revision = capture(["git", "rev-parse", "HEAD"], cwd=ROOT)
     if application:
         env.update(APP_IMAGE="mumix-cash-runtime:" + revision,
