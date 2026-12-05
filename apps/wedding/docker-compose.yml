@@ -182,9 +182,7 @@ services:
     mem_limit: ${REDIS_APP_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-app
-    image: ${COMPOSE_PROJECT_NAME:-wedding}-redis:${WEDDING_REDIS_IMAGE_TAG:-local}
-    build: ./infra/redis
-    pull_policy: never
+    image: redis:7-alpine
     environment:
       AUTH_REDIS_PASSWORD: ${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}
       INVITATION_REDIS_PASSWORD: ${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}
@@ -206,8 +204,7 @@ services:
     mem_limit: ${REDIS_QUEUE_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-queue
-    image: ${COMPOSE_PROJECT_NAME:-wedding}-redis:${WEDDING_REDIS_IMAGE_TAG:-local}
-    pull_policy: never
+    image: redis:7-alpine
     environment:
       REDIS_PASSWORD: ${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}
     command: [sh, /usr/local/bin/wedding-redis.sh, persistent]

@@ -5,15 +5,14 @@ prepare_build_tags() {
   local context key prefix value revision=${1:-HEAD}
   prefix=$(git rev-parse --show-prefix) || return 1
   revision=$(git rev-parse --verify "$revision^{commit}") || return 1
-  if [[ -n $(git status --porcelain --untracked-files=normal -- services infra/minio infra/redis infra/deploy/migrate.Dockerfile) ]]; then
+  if [[ -n $(git status --porcelain --untracked-files=normal -- services infra/minio infra/deploy/migrate.Dockerfile) ]]; then
     echo 'Commit or remove untracked/modified build-context files before deploying.' >&2
     return 1
   fi
-  for key in FRONTEND AUTH BACKEND MINIO REDIS; do
+  for key in FRONTEND AUTH BACKEND MINIO; do
     case "$key" in
       FRONTEND) context=services/web-frontend ;;
       AUTH) context=services/auth-service ;;
-      REDIS) context=infra/redis/Dockerfile ;;
       BACKEND)
         value=$(set -o pipefail; git rev-parse "$revision:${prefix}services/backend" "$revision:${prefix}services/order-service" "$revision:${prefix}services/invitation-service" "$revision:${prefix}services/media-service" | git hash-object --stdin) || return 1
         export WEDDING_BACKEND_IMAGE_TAG="$value"
@@ -55,11 +54,8 @@ build_release_images() {
   images=$(docker compose --profile provision config --format json | python3 -c '
 import json, sys
 services = json.load(sys.stdin)["services"]
-for name in ("frontend", "core", "backend", "minio", "minio-init", "redis-app"):
-    if "build" in services[name]:
-        print(name, services[name]["image"])
-    elif name not in ("minio", "minio-init"):
-        raise SystemExit("Missing required build definition: " + name)
+for name in ("frontend", "core", "backend", "minio", "minio-init"):
+    print(name, services[name]["image"])
 ')
   while read -r service image; do
     if [[ ${FORCE_BUILD:-0} == 1 ]] || ! docker image inspect "$image" >/dev/null 2>&1; then

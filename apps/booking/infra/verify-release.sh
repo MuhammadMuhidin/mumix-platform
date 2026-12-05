@@ -45,7 +45,7 @@ python3 -B infra/test-ops.py
 npm test
 npm run build
 dc --profile provision config --quiet
-dc --profile provision build frontend migrate scanner
+dc --profile provision build frontend migrate
 owned=1
 dc up -d --no-build --wait postgres minio scanner
 dc --profile provision run --rm -T --no-deps storage-init

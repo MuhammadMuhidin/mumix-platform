@@ -49,8 +49,7 @@ def image(revision):
 def compose(*args, rev=None, **kw):
     e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES}
     e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking", WHATSAPP_NUMBER=settings.get("WHATSAPP_NUMBER",""))
-    overlays = ["-f", "docker-compose.hardened.yml"] if globals().get("hardened_storage", False) else []
-    return run(["docker","compose","--env-file","/dev/null","-p","booking","-f","docker-compose.yml","-f","docker-compose.prod.yml",*overlays,*args], env=e, **kw)
+    return run(["docker","compose","--env-file","/dev/null","-p","booking","-f","docker-compose.yml","-f","docker-compose.prod.yml",*args], env=e, **kw)
 def validate_mounts(model):
     mounts=model["services"]["frontend"].get("tmpfs",[])
     require(isinstance(mounts,list) and all(isinstance(m,str) and m.startswith("/") for m in mounts),
@@ -63,7 +62,7 @@ def validate_compose():
 def build():
     clean()
     validate_compose()
-    compose("--profile","provision","build","frontend","migrate","scanner")
+    compose("--profile","provision","build","frontend","migrate")
 def capture(*args, rev=None):
     return compose(*args, rev=rev, capture_output=True, text=True).stdout.strip()
 
@@ -188,7 +187,7 @@ def rollout(action, prior, pending, record_path, pending_path):
     print("Booking release ready:",revision)
 
 def main():
-    global revision,settings,hardened_storage
+    global revision,settings
     os.chdir(ROOT)
     require(len(sys.argv)==2,"Satu target diperlukan.")
     action=sys.argv[1]
@@ -237,9 +236,6 @@ def main():
         require(settings["APP_PORT"].isdigit() and 1024<=int(settings["APP_PORT"])<=65535,"Port tidak valid.")
         for k in BUDGETS:
             require(bool(re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?)",settings[k])) and float(settings[k])>0 if k.endswith("CPUS") else bool(re.fullmatch(r"[1-9][0-9]*[mMgG]",settings[k])),"Isi anggaran "+k)
-        sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
-        import hardened_mode
-        hardened_storage = hardened_mode.resolve("booking")
         record=STATE/"release.json"
         prior=read_record(record)
         pending_path=STATE/"pending.json"

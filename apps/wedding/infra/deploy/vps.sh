@@ -53,12 +53,6 @@ else
   exit 2
 fi
 
-# Select only an already verified, active hardened pair. A staged or mixed pair blocks rollout.
-mode_storage=$(python3 ../../infra/deploy/hardened_mode.py wedding)
-if [[ $mode_storage == hardened ]]; then
-  export COMPOSE_FILE=docker-compose.yml:docker-compose.hardened.yml
-fi
-
 # Updates never initialize or rotate credentials for existing state.
 if [[ $mode == update ]]; then
   python3 infra/deploy/prepare-secrets.py --validate-only
@@ -81,11 +75,7 @@ fi
 
 check_existing_schema() {
   local running domain service
-  if [[ $mode_storage == hardened ]]; then
-    docker volume inspect wedding_postgres17_dhi wedding_auth-redis-data wedding_redis-data wedding_silo >/dev/null
-  else
-    docker volume inspect wedding_postgres-data wedding_auth-redis-data wedding_redis-data wedding_minio-data >/dev/null
-  fi
+  docker volume inspect wedding_postgres-data wedding_auth-redis-data wedding_redis-data wedding_minio-data >/dev/null
   running=$(docker compose ps --status running --services)
   for service in postgres redis-app redis-queue minio; do
     if ! grep -Fxq "$service" <<< "$running"; then

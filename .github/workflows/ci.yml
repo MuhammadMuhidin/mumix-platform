@@ -1,5 +1,4 @@
 name: Platform CI
-run-name: Platform CI — selected verification gates
 
 on:
   workflow_dispatch:
@@ -11,11 +10,6 @@ on:
         default: all
         options: [all, landing, wedding, cash, order, booking, operations]
   workflow_call:
-    secrets:
-      DHI_USERNAME:
-        required: false
-      DHI_TOKEN:
-        required: false
     inputs:
       product:
         type: string
@@ -32,36 +26,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  hardened_runtime:
-    name: Hardened application - ${{ matrix.product }}
-    needs: scope
-    if: needs.scope.outputs.hardened != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        product: ${{ fromJSON(needs.scope.outputs.hardened) }}
-    steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
-        with:
-          persist-credentials: false
-      - name: Verify hardened runtime with synthetic data
-        env:
-          MUMIX_DISPOSABLE: "1"
-          DHI_USERNAME: ${{ secrets.DHI_USERNAME }}
-          DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
-        run: |
-          set -euo pipefail
-          umask 077
-          export DOCKER_CONFIG="$(mktemp -d)"
-          trap 'docker logout dhi.io >/dev/null 2>&1 || true; rm -rf -- "$DOCKER_CONFIG"' EXIT
-          [[ -n "$DHI_USERNAME" && -n "$DHI_TOKEN" ]]
-          printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
-          unset DHI_USERNAME DHI_TOKEN
-          python3 -B infra/docker/verify-hardened-compose.py --application --product "${{ matrix.product }}"
-
   scope:
     name: Deteksi perubahan
     runs-on: ubuntu-24.04
@@ -73,7 +37,6 @@ jobs:
       order: ${{ steps.detect.outputs.order }}
       booking: ${{ steps.detect.outputs.booking }}
       operations: ${{ steps.detect.outputs.operations }}
-      hardened: ${{ steps.hardened.outputs.products }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
@@ -92,25 +55,6 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           MANUAL_PRODUCT: ${{ inputs.product || 'all' }}
         run: python3 .github/scripts/detect-changes.py
-      - name: Select hardened product matrix
-        id: hardened
-        env:
-          WEDDING: ${{ steps.detect.outputs.wedding }}
-          CASH: ${{ steps.detect.outputs.cash }}
-          ORDER: ${{ steps.detect.outputs.order }}
-          BOOKING: ${{ steps.detect.outputs.booking }}
-        run: |
-          python3 - <<'PY'
-          import json, os
-          products = [p for p in ('wedding', 'cash', 'order', 'booking') if os.environ[p.upper()] == 'true']
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
-              print('products=' + json.dumps(products, separators=(',', ':')), file=stream)
-          PY
-      - name: Validate storage migration safety tooling once
-        if: steps.detect.outputs.operations == 'true' || steps.hardened.outputs.products != '[]'
-        run: |
-          python3 -B infra/docker/test-install-postgres-image.py
-          python3 -B .github/scripts/test-assess-silo-scan.py
 
   landing:
     needs: scope
@@ -119,7 +63,6 @@ jobs:
       run:
         working-directory: apps/landing
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
@@ -205,7 +148,7 @@ jobs:
       - name: Validate Docker Compose configuration
         run: |
           docker compose --env-file .env.example --profile provision config --quiet
-          docker compose --env-file .env.example --profile provision config --format json | python3 -c 'import json,sys; cfg=json.load(sys.stdin); assert cfg["name"]=="wedding", cfg["name"]; s=cfg["services"]; assert set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}, sorted(s); assert s["backend"]["image"]==s["worker"]["image"] and "build" not in s["worker"] and s["redis-app"]["image"]==s["redis-queue"]["image"] and "build" not in s["redis-queue"]; assert all(service["container_name"] == cfg["name"]+"-"+name for name,service in s.items()), "Use explicit project-prefixed container names without replica suffix"'
+          docker compose --env-file .env.example --profile provision config --format json | python3 -c 'import json,sys; cfg=json.load(sys.stdin); assert cfg["name"]=="wedding", cfg["name"]; s=cfg["services"]; assert set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}, sorted(s); assert s["backend"]["image"]==s["worker"]["image"] and "build" not in s["worker"]; assert all(service["container_name"] == cfg["name"]+"-"+name for name,service in s.items()), "Use explicit project-prefixed container names without replica suffix"'
       - name: Validate security deployment scripts
         run: |
           bash -n infra/deploy/database-access.sh
@@ -293,7 +236,7 @@ jobs:
           set -euo pipefail
           docker compose --parallel 2 build
           docker compose --profile provision build minio-init
-          docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["backend"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and s["redis-app"]["image"] == s["redis-queue"]["image"] and "build" not in s["redis-queue"] and set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}'
+          docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["backend"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}'
           docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-minio-init")')" -T --entrypoint mc minio-init --version
           df -h /
           docker system df
@@ -333,7 +276,7 @@ jobs:
       - name: Verify migration engine without internet
         run: |
           docker run --rm --network none --entrypoint /usr/local/bin/prisma-schema-engine wedding-ci-migrate-order --version
-          docker run --rm --network none --entrypoint /app/node_modules/.bin/prisma wedding-ci-migrate-order migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
+          docker run --rm --network none --entrypoint pnpm wedding-ci-migrate-order exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
       - name: Start databases, Redis and MinIO
         run: |
           docker compose up -d --wait --no-build postgres redis-app redis-queue minio
@@ -520,7 +463,7 @@ jobs:
         if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         run: |
           set -o pipefail
-          docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" "mumix-cash-scanner:1.5.5-busybox-r32-openssl-3.5.10-r0-nonroot1" | zstd -T2 > release.tar.zst
+          docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" | zstd -T2 > release.tar.zst
           sha256sum release.tar.zst > release.sha256
       - name: Serahkan paket ke operator
         if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
@@ -586,10 +529,9 @@ jobs:
         run: python3 infra/deploy/test-make-contract.py
       - name: Resource operator tests
         run: python3 infra/deploy/test-resources.py
-      - name: Hardened cutover topology safety
-        run: python3 -B infra/deploy/test-hardened-mode.py
       - name: Verify shared Node base images
         run: python3 -B infra/docker/check-node-bases.py
+
   security:
     needs: scope
     if: needs.scope.outputs.landing == 'true' || needs.scope.outputs.wedding == 'true' || needs.scope.outputs.cash == 'true'
@@ -601,7 +543,7 @@ jobs:
 
   verification:
     name: Verifikasi platform
-    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security, hardened_runtime]
+    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5

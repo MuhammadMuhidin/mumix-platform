@@ -19,9 +19,7 @@ if ! [[ -x "$cache/trivy-0.76.2" ]]; then
   install -m 0755 "$tmp/trivy" "$cache/trivy-0.76.2"
 fi
 mapfile -t services < <(sed -nE 's/^(x-minio: \&minio |    image: )([^ ]+@sha256:[a-f0-9]+)$/\2/p' docker-compose.yml)
-scanner=$(sed -nE 's/^    image: (mumix-cash-scanner:[^ ]+)$/\1/p' docker-compose.yml)
-[[ ${#services[@]} -eq 2 && "$scanner" =~ ^mumix-cash-scanner:[a-zA-Z0-9_.-]+$ ]] || { echo 'Incomplete Cash image inventory' >&2; exit 1; }
-images=("mumix-cash-runtime:$revision" "mumix-cash-operator:$revision" "${services[@]}" "$scanner")
+images=("mumix-cash-runtime:$revision" "mumix-cash-operator:$revision" "${services[@]}")
 for image in "${images[@]}"; do
   name=${image%%:*}
   report="$reports/${name##*/}.json"

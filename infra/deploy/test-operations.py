@@ -167,7 +167,7 @@ class OperationsTests(unittest.TestCase):
         result = self.run_make("verify", "wedding")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("wedding-worker", result.stderr)
-        self.assertTrue(all(project == "wedding" and command[0] in ("compose", "inspect", "volume")
+        self.assertTrue(all(project == "wedding" and command[0] in ("compose", "inspect")
                             for project, command in self.calls()))
 
     def test_cash_only_change_never_updates_wedding(self):
@@ -316,7 +316,7 @@ class OperationsTests(unittest.TestCase):
         ) + "\n")
         original_env = env_file.read_bytes()
         for service in ("frontend", "core", "backend", "minio", "minio-init"):
-            self.config["compose"]["services"][service] = {"image": f"fixture/{service}", "build": {"context": "fixture"}}
+            self.config["compose"]["services"][service] = {"image": f"fixture/{service}"}
         self.config["extra_migration"] = True
         self.scenario.write_text(json.dumps(self.config))
         result = self.run_make("update", "wedding", root, REQUIRE_SCHEMA_MATCH="1")

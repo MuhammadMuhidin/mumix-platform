@@ -18,8 +18,6 @@ import warnings
 import object_backup
 from state_paths import state_directory
 
-hardened_storage = False
-
 RESOURCE_ALIASES = {f"{name}_{kind}": f"{old}_{kind}" for name, old in
                     (("FRONTEND","APP"),("POSTGRES","DB"),("MINIO","STORAGE"))
                     for kind in ("CPUS","MEMORY")}
@@ -98,8 +96,6 @@ def compose_command(project, settings):
     require(settings.get("PROXY_NETWORK", "") in ("", "proxy"), "Network ingress lama tidak cocok dengan proxy.")
     if project == "cash":
         command.extend(["-f", "docker-compose.prod.yml"])
-        if hardened_storage:
-            command.extend(["-f", "docker-compose.hardened.yml"])
     else:
         require(not settings.get("PROXY_NETWORK"), "Network proxy hanya untuk project produksi cash.")
     return command
@@ -366,7 +362,7 @@ def existing_services(current, expected, require_schema_match=False):
     """Check persistent state before Compose can create or replace it."""
     if not current:
         return False
-    for suffix in (("postgres17_dhi", "silo") if hardened_storage else ("postgres", "objects")):
+    for suffix in ("postgres", "objects"):
         run(["docker", "volume", "inspect", project+"_"+suffix], stdout=subprocess.DEVNULL)
 
     # A changed storage engine or schema needs a snapshot from the old binaries.
@@ -424,10 +420,6 @@ def build_release():
         if os.environ.get("BUILD_CA"):
             build_env["BUILD_CA"] = os.environ["BUILD_CA"]
         run(["bash", "infra/build.sh"], env=build_env)
-    # CASH_BUILD=0 must require the scanner from the verified release package.
-    scanner = dc("config", "--images", "scanner", text=True, stdout=subprocess.PIPE).stdout.strip()
-    require(bool(scanner) and "\n" not in scanner, "Referensi image scanner Cash tidak valid.")
-    run(["docker", "image", "inspect", scanner], stdout=subprocess.DEVNULL)
 
 
 def admin_credentials():
@@ -493,7 +485,7 @@ def reset_admin_password(release, reset_factor=False):
 def deploy(require_schema_match=False, create_admin=False):
     revision = output(["git", "rev-parse", "HEAD"])
     tag(revision)
-    require(subprocess.run(["git","diff","--quiet","HEAD","--","infra","Dockerfile","docker-compose.yml","docker-compose.runtime.yml","docker-compose.prod.yml","docker-compose.hardened.yml","prisma"]).returncode == 0, "Checkout operasional berubah.")
+    require(subprocess.run(["git","diff","--quiet","HEAD","--","infra","Dockerfile","docker-compose.yml","docker-compose.runtime.yml","docker-compose.prod.yml","prisma"]).returncode == 0, "Checkout operasional berubah.")
     if project == "cash":
         require(run(["docker", "network", "inspect", "proxy"], check=False,
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0,
@@ -671,7 +663,6 @@ if __name__ == "__main__":
     # Compose shell precedence must never substitute inherited DB credentials or volume names.
     env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
     env.update(settings, TRUST_PROXY_IP="yes", COMPOSE_PROJECT_NAME=project)
-    hardened_storage = False
     compose = compose_command(project, settings)
     record_path = directory/"release.json"
     schema_match = os.environ.get("REQUIRE_SCHEMA_MATCH", "0") or "0"
@@ -692,14 +683,6 @@ if __name__ == "__main__":
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 sys.exit("Operasi lain masih berjalan.")
-        if project == "cash":
-            sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "infra/deploy"))
-            import hardened_mode
-            try:
-                hardened_storage = hardened_mode.resolve(project, env)
-            except (ValueError, KeyError, OSError, subprocess.CalledProcessError):
-                sys.exit("Cutover hardened Cash belum lengkap; operasi dihentikan.")
-            compose = compose_command(project, settings)
         record = json.loads(record_path.read_text()) if record_path.exists() else {}
         tag(record.get("current", {}).get("revision") or output(["git","rev-parse","HEAD"]))
         if action == "resources":

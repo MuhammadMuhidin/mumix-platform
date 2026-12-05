@@ -9,7 +9,7 @@ export FORCE_BUILD=0
 export MISSING=""
 docker() {
   if [[ $1 == compose && $2 == --profile && $4 == config ]]; then
-    python3 -c 'import json; print(json.dumps({"services":{s:{"image":s+":test","build":{"context":"fixture"}} for s in ("frontend","core","backend","minio","minio-init","redis-app")}}))'
+    python3 -c 'import json; print(json.dumps({"services":{s:{"image":s+":test"} for s in ("frontend","core","backend","minio","minio-init")}}))'
   elif [[ $1 == image && $2 == inspect ]]; then
     [[ $3 != "$MISSING" ]]
   else
@@ -22,11 +22,6 @@ build_release_images
 export MISSING=backend:test
 build_release_images
 grep -Fx 'compose --profile provision build --parallel backend' "$LOG"
-[[ $(wc -l < "$LOG") == 1 ]]
-: > "$LOG"
-export MISSING=redis-app:test
-build_release_images
-grep -Fx 'compose --profile provision build --parallel redis-app' "$LOG"
 [[ $(wc -l < "$LOG") == 1 ]]
 : > "$LOG"
 export MISSING="$(migration_image order)"

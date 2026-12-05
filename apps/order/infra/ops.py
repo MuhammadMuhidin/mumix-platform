@@ -93,8 +93,6 @@ def compose(revision, *args, capture=False, stdin=None):
     env["COMPOSE_REMOVE_ORPHANS"] = "false"
     env["ORDER_REVISION"] = revision
     build_files = ["-f", "infra/compose.build-ca.yml"] if env.get("BUILD_CA") else []
-    if globals().get("hardened_storage", False):
-        build_files.extend(["-f", "docker-compose.hardened.yml"])
     return run("docker", "compose", "--project-name", "order", "--env-file", str(ENV),
                "-f", "docker-compose.yml", "-f", "docker-compose.prod.yml", *build_files, *args,
                capture=capture, stdin=stdin, env=env)
@@ -190,7 +188,7 @@ def validate_initial_resume(action, rev, active, pending):
         fail("Recovery ditolak: checksum migrasi database berbeda atau belum lengkap.")
 
 def main(action):
-    global ENV, hardened_storage
+    global ENV
     if any(k in os.environ for k in KEYS | OPTIONAL_SECRET_KEYS | set(RESOURCE_ALIASES) | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE"}):
         fail("Gunakan .env produk (atau stack.env lama), bukan override environment.")
     if os.environ.get("COMPOSE_PROJECT_NAME", "order") != "order":
@@ -211,9 +209,6 @@ def main(action):
             fail("Dua file konfigurasi produksi Order ditemukan. Pilih file asli; jangan timpa secret.")
         ENV = legacy if legacy.exists() or legacy.is_symlink() else current
         values = config(create=action in ("config","deploy"))
-        sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
-        import hardened_mode
-        hardened_storage = hardened_mode.resolve("order")
         rev = current_revision()
         compose(rev, "--profile", "provision", "config", "--quiet")
         old = state()

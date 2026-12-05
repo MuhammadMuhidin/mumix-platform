@@ -12,14 +12,9 @@ def docker(*args):
 def check_identity(config, volumes, containers, mode):
     project = config["name"]
     expected = config["volumes"]["postgres-data"]["name"]
-    hardened = expected == "wedding_postgres17_dhi"
-    if project != "wedding" or expected not in {"wedding_postgres-data", "wedding_postgres17_dhi"}:
+    if project != "wedding" or expected != "wedding_postgres-data":
         raise ValueError("Unexpected Wedding project or PostgreSQL volume.")
-    if hardened and (not config["volumes"]["postgres-data"].get("external") or
-                     config["volumes"]["minio-data"]["name"] != "wedding_silo" or
-                     not config["volumes"]["minio-data"].get("external")):
-        raise ValueError("Invalid hardened volume model.")
-    if (mode == "update" or hardened) and expected not in volumes:
+    if mode == "update" and expected not in volumes:
         raise ValueError("Production PostgreSQL volume missing; update cannot initialize it.")
     legacy = {v for v in volumes if v.startswith(("wedding_", "mumix-wedding_"))
               and v.endswith(("_postgres-data", "_auth-db-data", "_order-db-data",
@@ -38,7 +33,7 @@ def check_identity(config, volumes, containers, mode):
         name = container["Name"].lstrip("/")
         if name == "wedding-postgres" or (owner == project and service == "postgres"):
             mounts = [m for m in container.get("Mounts", [])
-                      if m["Destination"] == ("/var/lib/postgresql" if hardened else "/var/lib/postgresql/data")]
+                      if m["Destination"] == "/var/lib/postgresql/data"]
             if owner != project or len(mounts) != 1 or mounts[0].get("Name") != expected:
                 raise ValueError("Existing PostgreSQL container uses unexpected storage.")
         if not container["State"]["Running"]:
