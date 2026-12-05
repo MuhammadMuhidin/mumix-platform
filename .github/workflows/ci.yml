@@ -7,7 +7,7 @@ on:
   push:
     branches: [fix/verify-auth-stack]
     paths:
-      - 'infra/docker/verify-image-candidates.sh'
+      - 'infra/docker/rehearse-postgres-products.py'
   workflow_dispatch:
     inputs:
       product:
@@ -43,23 +43,24 @@ jobs:
     name: Candidate image - ${{ matrix.component }} (not release verification)
     if: github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        component: [postgres16, postgres17]
+        component: ['16', '17']
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - name: Validate candidate and operational scripts
         run: |
+          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path("infra/docker/rehearse-postgres-products.py").read_text())'
           bash -n infra/docker/verify-image-candidates.sh
           bash -n apps/cash/infra/build.sh
           bash -n apps/cash/infra/security.sh
           bash -n apps/booking/infra/verify-release.sh
           python3 -B infra/docker/check-node-bases.py
-      - name: Authenticate and verify PostgreSQL DHI
+      - name: Authenticate and rehearse real product PostgreSQL migration
         env:
           MUMIX_DISPOSABLE: "1"
           COMPONENT: ${{ matrix.component }}
@@ -73,7 +74,14 @@ jobs:
           [[ -n "$DHI_USERNAME" && -n "$DHI_TOKEN" ]] || { echo 'DHI registry credentials are required.' >&2; exit 2; }
           printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
           unset DHI_USERNAME DHI_TOKEN
-          bash infra/docker/verify-image-candidates.sh "$COMPONENT"
+          python3 -B infra/docker/rehearse-postgres-products.py "$COMPONENT"
+      - name: Upload verified candidate image bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mumix-postgres-${{ matrix.component }}-candidate-${{ github.sha }}
+          path: ${{ runner.temp }}/mumix-postgres-${{ matrix.component }}/
+          if-no-files-found: error
+          retention-days: 3
 
   scope:
     if: github.event_name != 'push'
