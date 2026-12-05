@@ -1,14 +1,7 @@
 name: Platform CI
-run-name: ${{ github.event_name == 'push' && 'PR 218 — candidate image checks only' || 'Platform CI — selected verification gates' }}
+run-name: Platform CI — selected verification gates
 
 on:
-  # Temporary, targeted candidate checks for PR #218. Restore manual-only CI before merge.
-  # Full Platform CI remains available through workflow_dispatch/workflow_call.
-  push:
-    branches: [fix/verify-auth-stack]
-    paths:
-      - 'infra/docker/verify-hardened-compose.py'
-      - 'apps/*/docker-compose.hardened.yml'
   workflow_dispatch:
     inputs:
       product:
@@ -24,6 +17,11 @@ on:
         default: none
         options: [none, storage, postgres, scanner, all]
   workflow_call:
+    secrets:
+      DHI_USERNAME:
+        required: false
+      DHI_TOKEN:
+        required: false
     inputs:
       product:
         type: string
@@ -36,20 +34,21 @@ permissions:
   contents: read
 
 concurrency:
-  group: platform-ci-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref) || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack') }}
+  group: platform-ci-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   candidate_images:
-    name: Hardened application - ${{ matrix.product }} (not release verification)
-    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack'
+    name: Hardened application - ${{ matrix.product }}
+    needs: scope
+    if: needs.scope.outputs.hardened != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        product: [wedding, cash, order, booking]
+        product: ${{ fromJSON(needs.scope.outputs.hardened) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -74,7 +73,6 @@ jobs:
           python3 -B infra/docker/verify-hardened-compose.py --application --product "${{ matrix.product }}"
 
   scope:
-    if: github.event_name != 'push'
     name: Deteksi perubahan
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -85,6 +83,7 @@ jobs:
       order: ${{ steps.detect.outputs.order }}
       booking: ${{ steps.detect.outputs.booking }}
       operations: ${{ steps.detect.outputs.operations }}
+      hardened: ${{ steps.hardened.outputs.products }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -112,6 +111,20 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           MANUAL_PRODUCT: ${{ inputs.product || 'all' }}
         run: python3 .github/scripts/detect-changes.py
+      - name: Select hardened product matrix
+        id: hardened
+        env:
+          WEDDING: ${{ steps.detect.outputs.wedding }}
+          CASH: ${{ steps.detect.outputs.cash }}
+          ORDER: ${{ steps.detect.outputs.order }}
+          BOOKING: ${{ steps.detect.outputs.booking }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          products = [p for p in ('wedding', 'cash', 'order', 'booking') if os.environ[p.upper()] == 'true']
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
+              print('products=' + json.dumps(products, separators=(',', ':')), file=stream)
+          PY
 
   landing:
     needs: scope
@@ -533,7 +546,7 @@ jobs:
 
   order:
     needs: scope
-    if: always() && github.event_name != 'push' && (needs.scope.result != 'success' || needs.scope.outputs.order == 'true')
+    if: always() && (needs.scope.result != 'success' || needs.scope.outputs.order == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -588,8 +601,10 @@ jobs:
         run: python3 infra/deploy/test-resources.py
       - name: Verify shared Node base images
         run: python3 -B infra/docker/check-node-bases.py
-      - name: Verify offline PostgreSQL image installer
-        run: python3 -B infra/docker/test-install-postgres-image.py
+      - name: Verify offline PostgreSQL image installer and SILO assessment
+        run: |
+          python3 -B infra/docker/test-install-postgres-image.py
+          python3 -B .github/scripts/test-assess-silo-scan.py
       - name: Verify candidate images on synthetic data
         if: github.event_name == 'workflow_dispatch' && inputs.image_candidates != 'none' && inputs.image_candidates != ''
         env:
@@ -619,8 +634,8 @@ jobs:
 
   verification:
     name: Verifikasi platform
-    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security]
-    if: always() && github.event_name != 'push'
+    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security, candidate_images]
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -634,12 +649,17 @@ jobs:
           scope = results.pop('scope')
           if scope['result'] != 'success':
               sys.exit('Change detection failed.')
-          selected = scope['outputs']
+          selected = dict(scope['outputs'])
+          hardened = json.loads(selected.pop('hardened'))
           if set(selected) != {'landing', 'wedding', 'cash', 'order', 'booking', 'operations'} or any(v not in ('true', 'false') for v in selected.values()):
               sys.exit('Gate selection is incomplete.')
           required = {name: selected['wedding'] == 'true' for name in ('wedding_services', 'wedding_infrastructure', 'wedding_e2e')}
           required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'order', 'booking', 'operations')})
           required['security'] = any(selected[name] == 'true' for name in ('landing', 'wedding', 'cash'))
+          expected_hardened = [name for name in ('wedding', 'cash', 'order', 'booking') if selected[name] == 'true']
+          if hardened != expected_hardened:
+              sys.exit('Hardened matrix selection is incomplete.')
+          required['candidate_images'] = bool(hardened)
           if set(required) != set(results):
               sys.exit('Gate results are incomplete.')
           failures = [f"{name}: expected {'success' if enabled else 'skipped'}, got {results[name]['result']}"

@@ -13,6 +13,9 @@ permissions:
 jobs:
   verify:
     uses: ./.github/workflows/ci.yml
+    secrets:
+      DHI_USERNAME: ${{ secrets.DHI_USERNAME }}
+      DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
     with:
       product: ${{ inputs.product }}
       package_release: ${{ github.ref == 'refs/heads/main' }}
