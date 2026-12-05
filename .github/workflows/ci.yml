@@ -325,7 +325,7 @@ jobs:
       - name: Verify migration engine without internet
         run: |
           docker run --rm --network none --entrypoint /usr/local/bin/prisma-schema-engine wedding-ci-migrate-order --version
-          docker run --rm --network none --entrypoint pnpm wedding-ci-migrate-order exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
+          docker run --rm --network none --entrypoint /app/node_modules/.bin/prisma wedding-ci-migrate-order migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
       - name: Start databases, Redis and MinIO
         run: |
           docker compose up -d --wait --no-build postgres redis-app redis-queue minio

@@ -7,7 +7,7 @@ COPY prisma/schema.prisma ./prisma/schema.prisma
 RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 
-FROM base AS operator
+FROM base AS operator-source
 COPY infra/operator/package*.json ./
 # Prisma's native migration engine needs OpenSSL 3 on Debian Bookworm.
 RUN --mount=type=secret,id=build_ca,mode=0444 \
@@ -29,6 +29,22 @@ RUN --network=none test ! -e /usr/local/lib/node_modules/npm \
     && sha256sum -c infra/migrations.sha256 \
     && node_modules/.bin/prisma --version \
     && node_modules/.bin/tsx --version
+CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
+
+# Public Wolfi base and package versions verified by candidate CI 47477892090.
+FROM cgr.dev/chainguard/wolfi-base@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
+USER 0
+RUN apk add --no-cache openssl-3.6-libcrypto=3.6.5-r7 openssl-3.6-libssl=3.6.5-r7 libstdc++=16.2.0-r5 libgcc=16.2.0-r5 zlib=1.4-r0
+COPY --from=operator-source /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+COPY --from=operator-source --chown=65532:65532 /app /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+USER 65532:65532
+RUN --network=none node --version \
+    && node_modules/.bin/prisma --version \
+    && node_modules/.bin/prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null \
+    && node --input-type=module -e "import argon2 from 'argon2'; import {Pool} from 'pg'; const hash = await argon2.hash('operator-build-smoke'); if (!await argon2.verify(hash, 'operator-build-smoke') || typeof Pool !== 'function') process.exit(1)"
+RUN --network=none sha256sum -c infra/migrations.sha256 && node_modules/.bin/tsx --version
 CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
 FROM base AS build
