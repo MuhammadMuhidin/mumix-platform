@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 [[ ${MUMIX_DISPOSABLE:-} == 1 ]] || { echo 'Set MUMIX_DISPOSABLE=1 on a disposable runner.' >&2; exit 2; }
 mode=${1:-}
-case "$mode" in storage|postgres|postgres16|postgres17|scanner|all) ;; *) echo 'Usage: verify-image-candidates.sh storage|postgres|postgres16|postgres17|scanner|all' >&2; exit 2;; esac
+case "$mode" in storage|wedding-storage|postgres|postgres16|postgres17|scanner|all) ;; *) echo 'Usage: verify-image-candidates.sh storage|wedding-storage|postgres|postgres16|postgres17|scanner|all' >&2; exit 2;; esac
 umask 077
 old_pg17='postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7'
 # Resolve catalog minor tags to an immutable digest during candidate discovery.
@@ -228,6 +228,68 @@ verify_storage() {
     return "$scan_rc"
   fi
 }
+# Exercise Wedding's actual legacy server build, bucket policy and provisioning
+# on a cloned volume. Never mutate the source volume after cutover.
+verify_wedding_storage() {
+  local old="$prefix-wedding-old" new="$prefix-wedding-new" network="$prefix-wedding"
+  local source="$prefix-wedding-source" copy="$prefix-wedding-copy"
+  local legacy="$prefix-wedding-minio:local" root_user=fixture-root app_user=fixture-app
+  local root_password app_password scan_rc=0 version
+  root_password=$(secret); app_password=$(secret)
+  docker pull "$new_s3" >/dev/null
+  version=$(docker run --rm --network none --entrypoint /usr/bin/silo "$new_s3" --version)
+  grep -F 'RELEASE.2026-11-12T00-00-00Z' <<< "$version"
+  grep -F '44e848fedf8c' <<< "$version"
+  # Keep the raw HIGH/CRITICAL result blocking, even if compatibility passes.
+  bash .github/scripts/scan-images.sh "$new_s3" || scan_rc=$?
+  docker build -t "$legacy" apps/wedding/infra/minio
+  create_network "$network"
+  create_volume "$source"; create_volume "$copy"
+  create_container "$old" --network "$network" --network-alias minio \
+    -e "MINIO_ROOT_USER=$root_user" -e "MINIO_ROOT_PASSWORD=$root_password" \
+    -v "$source:/data" "$legacy" server /data
+  provision_wedding_fixture "$network" "$root_user" "$root_password" "$app_user" "$app_password"
+  probe_s3 "$new_s3" "$network" minio wedding-media orders/probe "$app_user" "$app_password" seed
+  docker stop "$old" >/dev/null
+  docker rm "$old" >/dev/null
+  containers=("${containers[@]:0:${#containers[@]}-1}")
+  docker run --rm --network none --user 0:0 --entrypoint /bin/sh \
+    -v "$source:/from:ro" -v "$copy:/to" "$legacy" -ec 'cp -a /from/. /to/'
+  create_container "$new" --network "$network" --network-alias minio \
+    -e "MINIO_ROOT_USER=$root_user" -e "MINIO_ROOT_PASSWORD=$root_password" \
+    -v "$copy:/data" "$new_s3" server /data
+  probe_s3 "$new_s3" "$network" minio wedding-media orders/probe "$app_user" "$app_password" restored
+  provision_wedding_fixture "$network" "$root_user" "$root_password" "$app_user" "$app_password"
+  probe_s3 "$new_s3" "$network" minio wedding-media orders/probe "$app_user" "$app_password" post-provision
+  docker stop "$new" >/dev/null
+  docker rm "$new" >/dev/null
+  containers=("${containers[@]:0:${#containers[@]}-1}")
+  create_container "$old" --network "$network" --network-alias minio \
+    -e "MINIO_ROOT_USER=$root_user" -e "MINIO_ROOT_PASSWORD=$root_password" \
+    -v "$source:/data" "$legacy" server /data
+  probe_s3 "$new_s3" "$network" minio wedding-media orders/probe "$app_user" "$app_password" rollback
+  docker stop "$old" >/dev/null
+  echo 'Wedding: Silo fixture cutover, scoped IAM and original-volume rollback passed.'
+  if (( scan_rc != 0 )); then
+    echo 'Wedding storage compatibility passed; raw security scan remains blocking.' >&2
+    return "$scan_rc"
+  fi
+}
+provision_wedding_fixture() {
+  local network=$1 root_user=$2 root_password=$3 app_user=$4 app_password=$5
+  docker run --rm --network "$network" --entrypoint /bin/sh \
+    -e "MINIO_ROOT_USER=$root_user" -e "MINIO_ROOT_PASSWORD=$root_password" \
+    -e "MINIO_APP_USER=$app_user" -e "MINIO_APP_PASSWORD=$app_password" \
+    --mount "type=bind,src=$PWD/apps/wedding/infra/minio/provision.sh,dst=/fixture-init.sh,readonly" \
+    --mount "type=bind,src=$PWD/apps/wedding/infra/minio/runtime-policy.json,dst=/policy.json,readonly" \
+    "$new_s3" -ec '
+      export MC_CONFIG_DIR="$(mktemp -d)"
+      i=0
+      until mc alias set wait http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do
+        i=$((i+1)); [ "$i" -lt 60 ] || exit 1; sleep 2
+      done
+      exec /bin/sh /fixture-init.sh'
+}
 verify_scanner() {
   local name="$prefix-scanner" ready=0
   # Rebuild the official patch release with the fixed Alpine packages reported
@@ -251,6 +313,7 @@ DOCKERFILE
   echo 'Candidate ClamAV daemon and clean-stream scan passed.'
 }
 # Each component scans its actual candidate before running expensive fixtures.
+if [[ $mode == wedding-storage ]]; then verify_wedding_storage; fi
 if [[ $mode == storage || $mode == all ]]; then verify_storage; fi
 if [[ $mode == postgres || $mode == postgres16 || $mode == all ]]; then verify_postgres 16; fi
 if [[ $mode == postgres || $mode == postgres17 || $mode == all ]]; then verify_postgres 17; fi

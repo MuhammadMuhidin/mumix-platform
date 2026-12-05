@@ -7,7 +7,7 @@ on:
   push:
     branches: [fix/verify-auth-stack]
     paths:
-      - 'infra/docker/rehearse-postgres-products.py'
+      - 'infra/docker/verify-image-candidates.sh'
   workflow_dispatch:
     inputs:
       product:
@@ -40,48 +40,22 @@ concurrency:
 
 jobs:
   candidate_images:
-    name: Candidate image - ${{ matrix.component }} (not release verification)
+    name: Wedding storage candidate and offline installer (not release verification)
     if: github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        component: ['wedding17']
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Validate candidate and operational scripts
-        run: |
-          python3 -c 'import ast,pathlib; ast.parse(pathlib.Path("infra/docker/rehearse-postgres-products.py").read_text())'
-          bash -n infra/docker/verify-image-candidates.sh
-          bash -n apps/cash/infra/build.sh
-          bash -n apps/cash/infra/security.sh
-          bash -n apps/booking/infra/verify-release.sh
-          python3 -B infra/docker/check-node-bases.py
-      - name: Authenticate and rehearse real product PostgreSQL migration
+      - name: Test offline PostgreSQL image installer
+        run: python3 -B infra/docker/test-install-postgres-image.py
+      - name: Validate candidate script
+        run: bash -n infra/docker/verify-image-candidates.sh
+      - name: Rehearse Wedding object storage migration and enforce raw scan
         env:
           MUMIX_DISPOSABLE: "1"
-          COMPONENT: ${{ matrix.component }}
-          DHI_USERNAME: ${{ secrets.DHI_USERNAME }}
-          DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
-        run: |
-          set -euo pipefail
-          umask 077
-          export DOCKER_CONFIG="$(mktemp -d)"
-          trap 'docker logout dhi.io >/dev/null 2>&1 || true; rm -rf -- "$DOCKER_CONFIG"' EXIT
-          [[ -n "$DHI_USERNAME" && -n "$DHI_TOKEN" ]] || { echo 'DHI registry credentials are required.' >&2; exit 2; }
-          printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
-          unset DHI_USERNAME DHI_TOKEN
-          python3 -B infra/docker/rehearse-postgres-products.py "$COMPONENT"
-      - name: Upload verified candidate image bundle
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: mumix-postgres-${{ matrix.component }}-candidate-${{ github.sha }}
-          path: ${{ runner.temp }}/mumix-postgres-${{ matrix.component }}/
-          if-no-files-found: error
-          retention-days: 3
+        run: bash infra/docker/verify-image-candidates.sh wedding-storage
 
   scope:
     if: github.event_name != 'push'
