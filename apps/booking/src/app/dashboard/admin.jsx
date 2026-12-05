@@ -48,9 +48,9 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   if(action==='suspend'){
    const tenant=data.tenants.find(t=>t.id===x.tenantId);
    if(!tenant){setMessage('Pilih pelanggan.');return;}
-   const states={none:'Normal',limited:'Terbatas',blocked:'Terblokir'},label={none:'Pulihkan akses',limited:'Batasi akses',blocked:'Blokir pelanggan'}[x.state];
-   const description={none:'Pembatasan dicabut. Akses tetap mengikuti masa aktif langganan dan aturan publikasi.',limited:'Pelanggan tidak dapat membuat reservasi baru atau mengubah konfigurasi. Pembacaan dan penyelesaian transaksi tetap tersedia.',blocked:'Akses pelanggan dihentikan dan seluruh sesi akun dalam usaha ini dicabut.'}[x.state];
-   setMessage('');setSuspendConfirmation({form,x,intent:{impact:{endpoint:'/api/admin',body:{action:'suspend',...x}},title:label+'?',label,danger:x.state!=='none',icon:'users',description,rows:[['Pelanggan',tenant.name+' — '+tenant.username],['Status saat ini',states[tenant.suspension]],['Status baru',states[x.state]],['Alasan',x.reason]]}});setModal('suspend');return;
+   const states={none:'Normal',limited:'Terbatas',blocked:'Terblokir'},label={none:'Pulihkan akses',limited:'Batasi akses',blocked:'Blokir pelanggan'}[String(x.state)];
+   const description={none:'Pembatasan dicabut. Akses tetap mengikuti masa aktif langganan dan aturan publikasi.',limited:'Pelanggan tidak dapat membuat reservasi baru atau mengubah konfigurasi. Pembacaan dan penyelesaian transaksi tetap tersedia.',blocked:'Akses pelanggan dihentikan dan seluruh sesi akun dalam usaha ini dicabut.'}[String(x.state)];
+   setMessage('');setSuspendConfirmation({form,x,intent:{impact:{endpoint:'/api/admin',body:{action:'suspend',...x}},title:label+'?',label,danger:x.state!=='none',icon:'users',description,rows:[['Pelanggan',tenant.name+' — '+tenant.username],['Status saat ini',states[tenant.suspension]],['Status baru',states[String(x.state)]],['Alasan',x.reason]]}});setModal('suspend');return;
   }
   await execute(form,action,x);
  }

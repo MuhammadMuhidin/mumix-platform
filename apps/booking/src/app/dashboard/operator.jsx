@@ -88,7 +88,7 @@ export default function Operator(){
   if(data.action==='approve_change')rows.push(['Selisih diterima',money(data.amount)],['Metode',methodLabel(data.method)]);
   beginReview({title,label,description,danger,icon:'calendar',rows},()=>act(action,data,path));
  }
- function pay(e,action,extra={}){e.preventDefault();const fd=Object.fromEntries(new FormData(e.currentTarget));
+ function pay(e,action,extra={}){e.preventDefault();const fd=Object.fromEntries(Array.from(new FormData(e.currentTarget),([k,v])=>[k,String(v)]));
   /** @type {{action:string,bookingId:string,amount?:number,operationKey?:string,method?:string,reason?:string}} */
   const data={...fd,...extra,action,bookingId:detail.id,...('amount'in fd?{amount:Number(fd.amount)}:{})};
   if(action==='onsite')data.operationKey=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
