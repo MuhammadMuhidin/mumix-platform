@@ -17,7 +17,6 @@ psql_test < tests/integration/foundation.sql
 apply_migration prisma/migrations/20261130000100_checkout/migration.sql
 psql_test < tests/integration/checkout.sql
 apply_migration prisma/migrations/20261130000200_auth/migration.sql
-psql_test < tests/integration/auth.sql
 apply_migration prisma/migrations/20261130000300_operations/migration.sql
 apply_migration prisma/migrations/20261130000400_payment_recovery/migration.sql
 apply_migration prisma/migrations/20261130000500_release_guards/migration.sql
@@ -32,6 +31,8 @@ apply_migration prisma/migrations/20261130000800_collection_attempt/migration.sq
 apply_migration prisma/migrations/20261130000900_collection_version/migration.sql
 apply_migration prisma/migrations/20261130001000_photo_cleanup/migration.sql
 apply_migration prisma/migrations/20261130001100_plan_presentation/migration.sql
+apply_migration prisma/migrations/20261201001200_password_lifecycle/migration.sql
+psql_test < tests/integration/auth.sql
 psql_test < tests/integration/plan-presentation.sql
 psql_test < tests/integration/concurrency.sql
 tmp="$(mktemp -d)"

@@ -16,6 +16,7 @@ async function request(action,data,signal){return responseJson(await fetch('/api
 const PAGE=12;
 export default function ManualReservation({initialDate,onClose,onCreated}){
  const [catalog,setCatalog]=useState(null),[loadError,setLoadError]=useState(''),[loadRetry,setLoadRetry]=useState(0),[selection,setSelection]=useState(null),[visitor,setVisitor]=useState(blank),[step,setStep]=useState(1),[page,setPage]=useState(0),[custom,setCustom]=useState(''),[slot,setSlot]=useState(null),[checks,setChecks]=useState(null),[retry,setRetry]=useState(0),[now,setNow]=useState(()=>Date.now()),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[discard,setDiscard]=useState(false),[dirty,setDirty]=useState(false),[msg,setMsg]=useState(''),[calendarMonth,setCalendarMonth]=useState('');
+ const [attemptEpoch,setAttemptEpoch]=useState(0);
  const attempt=useRef(null),lock=useRef(false),heading=useRef(null);
  useEffect(()=>{const ctl=new AbortController();fetch('/api/operator',{cache:'no-store',signal:ctl.signal}).then(responseJson).then(d=>{if(ctl.signal.aborted)return;const bounds=dateBounds(d.tenant,Date.now()),date=initialDate>=bounds.first&&initialDate<=bounds.last?initialDate:bounds.first;setCatalog(d);setSelection(initialSelection(d.services.length===1?d.services[0]:null,date));setLoadError('');}).catch(e=>{if(!ctl.signal.aborted)setLoadError(friendlyError(e));});return()=>ctl.abort();},[initialDate,loadRetry]);
  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(id);},[]);
@@ -38,23 +39,23 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
   const ctl=new AbortController();const timer=setTimeout(async()=>{try{const data=await request('slots',JSON.parse(checkKey),ctl.signal);if(!ctl.signal.aborted)setChecks({key:checkKey,retry,data});}catch(e){if(!ctl.signal.aborted)setChecks({key:checkKey,retry,error:friendlyError(e)});}},250);
   return()=>{clearTimeout(timer);ctl.abort();};
  },[checkKey,retry,step,catalog?.accepting]);
- function updateQuote(q){if(q.quoteHash!==slot.quote.quoteHash){setVisitor(v=>({...v,consent:false}));attempt.current=null;setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setSlot(old=>({...old,quote:q}));}
- function resetSlot(){setSlot(null);setChecks(null);setPage(0);setRetry(x=>x+1);setMsg('');setVisitor(v=>({...v,methodId:'',consent:false}));attempt.current=null;}
+ function updateQuote(q){if(q.quoteHash!==slot.quote.quoteHash){setVisitor(v=>({...v,consent:false}));setAttemptEpoch(n=>n+1);setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setSlot(old=>({...old,quote:q}));}
+ function resetSlot(){setSlot(null);setChecks(null);setPage(0);setRetry(x=>x+1);setMsg('');setVisitor(v=>({...v,methodId:'',consent:false}));setAttemptEpoch(n=>n+1);}
  function update(patch){setDirty(true);setSelection(v=>({...v,...patch}));resetSlot();}
  function chooseService(next){if(next.id===s?.id)return;setDirty(true);setSelection(initialSelection(next,selection.date));setVisitor(blank);setCustom('');resetSlot();}
  function changeDate(date){setCustom('');update({date});}
  function editVisitor(patch){setDirty(true);setVisitor(v=>({...v,...patch,consent:false}));setMsg('');}
  function go(next){setStep(next);setMsg('');if(next===1){setVisitor(v=>({...v,consent:false}));setRetry(x=>x+1);setChecks(null);}requestAnimationFrame(()=>heading.current?.focus());}
  function close(){if(lock.current||uncertain)return;if(dirty)setDiscard(true);else onClose();}
- function selectSlot(candidate,quote){if(!quote?.available)return;setDirty(true);setSlot({...candidate,quote});setVisitor(v=>({...v,methodId:'',consent:false}));setMsg('');attempt.current=null;}
+ function selectSlot(candidate,quote){if(!quote?.available)return;setDirty(true);setSlot({...candidate,quote});setVisitor(v=>({...v,methodId:'',consent:false}));setMsg('');setAttemptEpoch(n=>n+1);}
  async function next(e){e.preventDefault();if(lock.current)return;if(step===1){if(!slot||!candidates.some(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range))){setMsg('Pilih jadwal yang tersedia terlebih dahulu.');return;}lock.current=true;setBusy(true);setMsg('');try{const q=await request('quote',slot.range);setSlot({...slot,quote:q});go(2);}catch(e){setSlot(null);setChecks(null);setRetry(x=>x+1);setMsg(bookingError(friendlyError(e)));}finally{lock.current=false;setBusy(false);}return;}
  }
  async function book(e){e.preventDefault();if(lock.current||!visitor.consent||!slot)return;if(!uncertain){try{normalizePhone(visitor.phone);if(!visitor.name.trim())throw Error('Nama pengunjung wajib diisi.');}catch(e){setMsg(bookingError(e.message));return;}}if(!uncertain&&slot.quote.upfront>0&&!catalog.methods.some(m=>m.id===visitor.methodId)){setMsg('Pilih metode pembayaran.');return;}
   const payload=uncertain?attempt.current?.payload:{...slot.range,quoteHash:slot.quote.quoteHash,customerName:visitor.name.trim(),phone:visitor.phone,answers:{},methodId:slot.quote.upfront>0?visitor.methodId:null,consent:true};
-  if(!payload)return;const signature=JSON.stringify(payload);if(attempt.current?.signature!==signature)attempt.current={signature,payload,key:secureKey()};
+  if(!payload)return;const signature=JSON.stringify([attemptEpoch,payload]);if(attempt.current?.signature!==signature)attempt.current={signature,payload,key:secureKey()};
   lock.current=true;setBusy(true);setMsg('');
   try{const b=await request('book',{...attempt.current.payload,key:attempt.current.key});setUncertain(false);void onCreated(b);}
-  catch(e){if(e.status&&e.status<500&&!uncertain){setMsg(bookingError(e.message));if(e.status===409){setVisitor(v=>({...v,consent:false}));setSlot(null);setStep(1);setChecks(null);setRetry(x=>x+1);attempt.current=null;}}else{setUncertain(true);setMsg('Hasil pengajuan belum dapat dipastikan. Gunakan Coba lagi untuk memeriksa pengajuan yang sama.');}}
+  catch(e){if(e.status&&e.status<500&&!uncertain){setMsg(bookingError(e.message));if(e.status===409){setVisitor(v=>({...v,consent:false}));setSlot(null);setStep(1);setChecks(null);setRetry(x=>x+1);setAttemptEpoch(n=>n+1);}}else{setUncertain(true);setMsg('Hasil pengajuan belum dapat dipastikan. Gunakan Coba lagi untuk memeriksa pengajuan yang sama.');}}
   finally{lock.current=false;setBusy(false);}
  }
  const summary=slot&&s?<dl className="booking-manual-facts"><div><dt>Layanan</dt><dd>{s.name}</dd></div><div><dt>Jadwal</dt><dd>{dateLabel(slot.range.start,tenant.timezone)}<small>{clock(slot.range.start,tenant.timezone)} – {clock(slot.range.end,tenant.timezone)}{localDate(Date.parse(slot.range.start),tenant.timezone)!==localDate(Date.parse(slot.range.end),tenant.timezone)?' (hari berikutnya)':''}</small></dd></div><div><dt>Durasi</dt><dd>{durationLabel((Date.parse(slot.range.end)-Date.parse(slot.range.start))/minute)}</dd></div><div><dt>Peserta</dt><dd>{slot.range.participants}</dd></div>{Object.entries(slot.range.selected).map(([k,id])=><div key={k}><dt>{k}</dt><dd>{s.groups.find(g=>g.id===id)?.name}</dd></div>)}<div><dt>Pembayaran awal</dt><dd>{money(slot.quote.upfront)}</dd></div><div><dt>Sisa pembayaran</dt><dd>{money(slot.quote.total-slot.quote.upfront)}</dd></div></dl>:null;

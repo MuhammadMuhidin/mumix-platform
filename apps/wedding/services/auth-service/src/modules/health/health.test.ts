@@ -5,7 +5,7 @@ function setup(checkReadiness: () => Promise<void>, trustProxy = false) {
   return createApp({
     checkReadiness,
     trustProxy,
-    auth: { login: vi.fn(), authenticate: vi.fn(), allowLogin: vi.fn(), logout: vi.fn() },
+    auth: { login: vi.fn(), authenticate: vi.fn(), allowLogin: vi.fn(), logout: vi.fn(), changeAdminPassword: vi.fn(), changeCustomerPassword: vi.fn() },
     users: { create: vi.fn(), deactivate: vi.fn(), resetPassword: vi.fn(), list: vi.fn(), activate: vi.fn() },
   }, false);
 }

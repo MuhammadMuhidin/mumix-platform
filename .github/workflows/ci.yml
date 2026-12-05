@@ -63,9 +63,8 @@ jobs:
       - name: Validate shared operations (All only)
         id: operations
         if: steps.detect.outputs.operations == 'true'
-        continue-on-error: true
         run: |
-          # The final gate requires this step's actual outcome, even if products proceed.
+          # Aggregate all preparation checks; fail before any product jobs start.
           failed=0
           for script in infra/deploy/*.sh apps/wedding/infra/deploy/{vps,build-images,database-access}.sh; do
             bash -n "$script" || failed=1
@@ -102,7 +101,11 @@ jobs:
         run: docker compose build frontend
       - name: 07 · Smoke test through isolated proxy network
         run: |
-          docker compose up -d --wait --no-build
+          if ! docker compose up -d --wait --no-build; then
+            docker compose ps -a
+            docker compose logs --no-color frontend
+            exit 1
+          fi
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/healthz
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/assets/wedding-illustration.svg
@@ -661,7 +664,7 @@ jobs:
           results = json.loads(os.environ['JOB_RESULTS'])
           scope = results.pop('scope')
           if scope['result'] != 'success':
-              sys.exit('Change detection failed.')
+              sys.exit('Preparation failed; selected product jobs must not proceed.')
           selected = scope['outputs']
           products = {'landing', 'wedding', 'cash', 'order', 'booking'}
           operations_result = selected.pop('operations_result', None)

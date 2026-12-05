@@ -233,13 +233,13 @@ class OperationsTests(unittest.TestCase):
         self.assertIn("checksum migrasi", result.stderr)
         self.assertFalse(any(args[:2] in (["compose", "stop"], ["compose", "up"]) for _, args in self.calls()))
 
-    def cash_state(self, current):
+    def cash_state(self, root, current):
         state = self.fixture / "cash"
-        subprocess.run(["python3", "infra/configure.py"], cwd=ROOT / "apps/cash",
+        subprocess.run(["python3", "infra/configure.py"], cwd=root / "apps/cash",
                        env=self.env | {"CASH_STATE_ROOT": str(self.fixture)}, check=True, stdout=subprocess.DEVNULL)
-        config = state / "stack.env"
+        config = root / "apps/cash/.env"
         settings = config.read_text()
-        for service in ("APP", "DB", "STORAGE", "SCANNER"):
+        for service in ("FRONTEND", "POSTGRES", "MINIO", "SCANNER"):
             settings = settings.replace(f"{service}_CPUS=\n", f"{service}_CPUS=1\n")
             settings = settings.replace(f"{service}_MEMORY=\n", f"{service}_MEMORY=256m\n")
         config.write_text(settings)
@@ -248,36 +248,38 @@ class OperationsTests(unittest.TestCase):
         return release
 
     def test_cash_restart_requires_live_image_matching_release(self):
-        release = self.cash_state({"revision": "a" * 40, "image": AFTER})
-        wrong_image = self.run_make("restart", "cash", CASH_STATE_ROOT=str(self.fixture))
+        root = self.release_checkout("cash")
+        release = self.cash_state(root, {"revision": "a" * 40, "image": AFTER})
+        wrong_image = self.run_make("restart", "cash", root, CASH_STATE_ROOT=str(self.fixture))
         self.assertNotEqual(wrong_image.returncode, 0)
         self.assertFalse(any("restart" in args for _, args in self.calls()))
         release.write_text(json.dumps({"current": {"revision": "a" * 40, "image": BEFORE}}))
-        result = self.run_make("restart", "cash", CASH_STATE_ROOT=str(self.fixture))
+        result = self.run_make("restart", "cash", root, CASH_STATE_ROOT=str(self.fixture))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(all(project == "cash" for project, _ in self.calls()))
         self.assertEqual([args[-3:] for _, args in self.calls() if "restart" in args],
                          [["restart", "--no-deps", "frontend"]])
 
     def test_cash_verify_requires_scanner_and_frontend_readiness(self):
-        self.cash_state({"revision": "a" * 40, "image": BEFORE})
+        root = self.release_checkout("cash")
+        self.cash_state(root, {"revision": "a" * 40, "image": BEFORE})
         self.config["running"] = ["postgres", "minio"]
         self.scenario.write_text(json.dumps(self.config))
-        result = self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture))
+        result = self.run_make("verify", "cash", root, CASH_STATE_ROOT=str(self.fixture))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("scanner", result.stderr)
         self.config["running"].append("scanner")
         self.config["readiness_exit"] = 1
         self.scenario.write_text(json.dumps(self.config))
-        self.assertNotEqual(self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture)).returncode, 0)
+        self.assertNotEqual(self.run_make("verify", "cash", root, CASH_STATE_ROOT=str(self.fixture)).returncode, 0)
         self.config["readiness_exit"] = 0
         self.scenario.write_text(json.dumps(self.config))
-        self.assertEqual(self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture)).returncode, 0)
+        self.assertEqual(self.run_make("verify", "cash", root, CASH_STATE_ROOT=str(self.fixture)).returncode, 0)
 
     def test_cash_schema_preserving_update_rejects_drift_then_only_updates_frontend(self):
         root = self.release_checkout("cash")
         manifest = (ROOT / "apps/cash/infra/migrations.sha256").read_text().splitlines()
-        self.cash_state({"revision": "a" * 40, "image": BEFORE, "schema": manifest})
+        self.cash_state(root, {"revision": "a" * 40, "image": BEFORE, "schema": manifest})
         self.config["cash_history"] = manifest[:-1]
         self.scenario.write_text(json.dumps(self.config))
         options = {"CASH_STATE_ROOT": str(self.fixture), "REQUIRE_SCHEMA_MATCH": "1"}
@@ -338,36 +340,39 @@ class OperationsTests(unittest.TestCase):
                              for _, args in self.calls()))
 
     def test_cash_config_initializes_once_and_requires_operator_budget(self):
+        root = self.release_checkout("cash")
         options = {"CASH_STATE_ROOT": str(self.fixture)}
-        result = self.run_make("config", "cash", **options)
+        result = self.run_make("config", "cash", root, **options)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("anggaran CPU", result.stderr)
-        config = self.fixture / "cash/stack.env"
+        config = root / "apps/cash/.env"
         original = config.read_bytes()
         self.assertEqual(config.stat().st_mode & 0o777, 0o600)
-        self.assertNotEqual(self.run_make("config", "cash", **options).returncode, 0)
+        self.assertNotEqual(self.run_make("config", "cash", root, **options).returncode, 0)
         self.assertEqual(config.read_bytes(), original)
         settings = original.decode()
-        for service in ("APP", "DB", "STORAGE", "SCANNER"):
+        for service in ("FRONTEND", "POSTGRES", "MINIO", "SCANNER"):
             settings = settings.replace(f"{service}_CPUS=\n", f"{service}_CPUS=1\n")
             settings = settings.replace(f"{service}_MEMORY=\n", f"{service}_MEMORY=256m\n")
         config.write_text(settings)
-        self.assertEqual(self.run_make("config", "cash", **options).returncode, 0)
+        self.assertEqual(self.run_make("config", "cash", root, **options).returncode, 0)
         self.assertFalse(any(set(("up", "run", "stop", "start", "build")) & set(args)
                              for _, args in self.calls()))
 
     def test_cash_config_refuses_missing_credentials_with_existing_volume(self):
+        root = self.release_checkout("cash")
         self.config["volumes"] = ["cash_postgres"]
         self.scenario.write_text(json.dumps(self.config))
-        result = self.run_make("config", "cash", CASH_STATE_ROOT=str(self.fixture))
+        result = self.run_make("config", "cash", root, CASH_STATE_ROOT=str(self.fixture))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Resource Cash existing", result.stderr)
+        self.assertFalse((root / "apps/cash/.env").exists())
         self.assertFalse((self.fixture / "cash/stack.env").exists())
 
     def test_cash_update_stops_on_build_failure_before_rollout(self):
         root = self.release_checkout("cash")
         manifest = (ROOT / "apps/cash/infra/migrations.sha256").read_text().splitlines()
-        self.cash_state({"revision": "a" * 40, "image": BEFORE, "schema": manifest})
+        self.cash_state(root, {"revision": "a" * 40, "image": BEFORE, "schema": manifest})
         self.config.update(missing_image=True, build_exit=7)
         self.scenario.write_text(json.dumps(self.config))
         result = self.run_make("update", "cash", root, CASH_STATE_ROOT=str(self.fixture))
