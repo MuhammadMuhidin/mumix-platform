@@ -64,10 +64,10 @@ SQL
 }
 verify_postgres() {
   local major=$1 old="$prefix-pg$1-old" new="$prefix-pg$1-new" app_password root_password
-  local old_pg candidate_tag new_pg pgvolume="$prefix-pg$1-volume" scan_rc=0
+  local old_pg candidate_tag new_pg pgvolume="$prefix-pg$1-volume" network="$prefix-pg$1-network" scan_rc=0
   case "$major" in
-    16) old_pg=postgres:16-alpine; candidate_tag=dhi.io/postgres:16.16-debian13 ;;
-    17) old_pg=$old_pg17; candidate_tag=dhi.io/postgres:17.12-debian13 ;;
+    16) old_pg=postgres:16-alpine; candidate_tag=dhi.io/postgres:16.16-alpine3.23 ;;
+    17) old_pg=$old_pg17; candidate_tag=dhi.io/postgres:17.12-alpine3.23 ;;
     *) return 2 ;;
   esac
   app_password=$(secret); root_password=$(secret)
@@ -96,8 +96,10 @@ SQL
   test -s "$scratch/fixture-$major.dump"
   docker stop "$old" >/dev/null
   create_volume "$pgvolume"
-  create_container "$new" --network none -e POSTGRES_USER=postgres -e POSTGRES_DB=mumix_fixture -e "POSTGRES_PASSWORD=$root_password" \
-    -e POSTGRES_HOST_AUTH_METHOD=scram-sha-256 -v "$pgvolume:/var/lib/postgresql" "$new_pg"
+  create_network "$network"
+  create_container "$new" --network "$network" --network-alias database -e POSTGRES_USER=postgres -e POSTGRES_DB=mumix_fixture -e "POSTGRES_PASSWORD=$root_password" \
+    -e POSTGRES_HOST_AUTH_METHOD=scram-sha-256 -e POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256 \
+    -v "$pgvolume:/var/lib/postgresql" "$new_pg"
   wait_pg "$new"
   [[ $(sql "$new" -Atc "SELECT current_setting('server_version_num')::int / 10000") == "$major" ]]
   [[ $(sql "$new" -Atc 'SHOW data_directory') == "/var/lib/postgresql/$major/data" ]]
@@ -108,16 +110,26 @@ SQL
   [[ $(sql "$new" -Atc 'SELECT count(*) FROM public.fixture') == 2 ]]
   [[ $(sql "$new" -Atc "SELECT checksum FROM public.migration_history WHERE name='synthetic'") == sha-fixture ]]
   [[ $(sql "$new" -Atc "INSERT INTO public.fixture(payload) VALUES ('sequence-proof') RETURNING id" | head -1) == 3 ]]
-  [[ $(docker exec -e "PGPASSWORD=$app_password" "$new" psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U mumix_fixture_app -d mumix_fixture -Atc 'SELECT payload FROM public.fixture ORDER BY id') == restore-proof ]]
-  if docker exec -e "PGPASSWORD=$app_password" "$new" psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U mumix_fixture_app -d mumix_fixture -c 'DELETE FROM public.fixture' >/dev/null 2>&1; then
+  # Verify network authentication from a separate container, not localhost
+  # (which can use a distinct pg_hba rule). No host ports are exposed.
+  sql "$new" -c 'SELECT line_number,type,address,auth_method,error FROM pg_hba_file_rules ORDER BY line_number'
+  [[ $(sql "$new" -Atc "SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL OR (type LIKE 'host%' AND auth_method NOT IN ('scram-sha-256','reject'))") == 0 ]]
+  [[ $(sql "$new" -Atc "SELECT count(*) FROM pg_authid WHERE rolname='mumix_fixture_app' AND rolpassword LIKE 'SCRAM-SHA-256$%'") == 1 ]]
+  local -a client=(docker run --rm --network "$network" --entrypoint psql)
+  [[ $("${client[@]}" -e "PGPASSWORD=$app_password" -e PGCONNECT_TIMEOUT=5 "$old_pg" -X -v ON_ERROR_STOP=1 -h database -U mumix_fixture_app -d mumix_fixture -Atc 'SELECT payload FROM public.fixture ORDER BY id') == restore-proof ]]
+  if "${client[@]}" -e "PGPASSWORD=$app_password" -e PGCONNECT_TIMEOUT=5 "$old_pg" -X -v ON_ERROR_STOP=1 -h database -U mumix_fixture_app -d mumix_fixture -c 'DELETE FROM public.fixture' >"$scratch/denied-$major.log" 2>&1; then
     echo 'Unexpected write privilege after restore.' >&2; return 1
   fi
-  if docker exec -e PGPASSWORD=deliberately-wrong "$new" psql -X -h 127.0.0.1 -U mumix_fixture_app -d mumix_fixture -Atc 'SELECT 1' >/dev/null 2>&1; then
-    echo 'Unexpected authentication with incorrect password.' >&2; return 1
+  grep -qi 'permission denied' "$scratch/denied-$major.log"
+  if "${client[@]}" -e PGPASSWORD=deliberately-wrong -e PGCONNECT_TIMEOUT=5 "$old_pg" -X -h database -U mumix_fixture_app -d mumix_fixture -Atc 'SELECT 1' >"$scratch/auth-$major.log" 2>&1; then
+    echo 'Unexpected network authentication with incorrect password.' >&2; return 1
   fi
+  grep -qi 'password authentication failed' "$scratch/auth-$major.log"
+  echo 'Remote SCRAM authentication and role restrictions passed.'
   docker restart "$new" >/dev/null
   wait_pg "$new"
   [[ $(sql "$new" -Atc 'SELECT count(*) FROM public.fixture') == 3 ]]
+  [[ $("${client[@]}" -e "PGPASSWORD=$app_password" -e PGCONNECT_TIMEOUT=5 "$old_pg" -X -v ON_ERROR_STOP=1 -h database -U mumix_fixture_app -d mumix_fixture -Atc 'SELECT payload FROM public.fixture ORDER BY id') == restore-proof ]]
   docker stop "$new" >/dev/null
   echo "PostgreSQL $major logical restore, role, RLS, sequence and persistence smoke passed."
   (( scan_rc == 0 )) || return "$scan_rc"
