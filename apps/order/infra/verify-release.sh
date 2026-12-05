@@ -2,7 +2,7 @@
 # Run on a disposable checkout/host with Docker and Node 24, never a production DB.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-stage=preflight
+stage='01 · Preflight'
 owned=0
 finish(){
   local result=$?
@@ -31,24 +31,24 @@ containers=$(docker ps -aq --filter "$filter")
 [[ -z "$containers" ]] || { echo 'Existing order-dev containers'; exit 1; }
 changes=$(git status --porcelain -- . ../../.github/scripts)
 [[ -z "$changes" ]] || { echo 'Commit changes before verifying the release revision'; exit 1; }
-step dependencies npm ci
-step lint npm run lint
-step typecheck npm run typecheck
-step unit npm run test:unit
-step build npm run build
-step sql bash tests/integration/run.sh
-step operator python3 -B infra/test-ops.py
-step config make config
+step '02 · Install locked dependencies' npm ci
+step '03 · Lint' npm run lint
+step '03 · Typecheck' npm run typecheck
+step '04 · Unit test' npm run test:unit
+step '04 · Operator unit tests' python3 -B infra/test-ops.py
+step '05 · Production build' npm run build
+step '06 · Database integration' bash tests/integration/run.sh
+step '06 · Configuration' make config
 owned=1
-step stack make dev
-step readiness curl --fail --silent --show-error http://localhost:3140/api/health/ready
-step browser-install npx playwright install --with-deps chromium
-step browser bash tests/e2e/run.sh
-step dependency-audit npm audit --audit-level=high
-step source-scan bash ../../.github/scripts/scan-source.sh order
-stage=image-scan
+step '06 · Stack' make dev
+step '06 · Readiness' curl --fail --silent --show-error http://localhost:3140/api/health/ready
+step '07 · Playwright browser install' npx playwright install --with-deps chromium
+step '07 · Browser E2E' bash tests/e2e/run.sh
+step '08 · Dependency audit' npm audit --audit-level=high
+step '08 · Source scan' bash ../../.github/scripts/scan-source.sh order
+stage='08 · Image scan'
 image_list=$(bash infra/local.sh --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 4 ]] || { printf 'Unexpected image count: %s\n' "${#images[@]}"; exit 1; }
-step image-scan bash ../../.github/scripts/scan-images.sh "${images[@]}"
+step '08 · Image scan' bash ../../.github/scripts/scan-images.sh "${images[@]}"
 stage=completed
