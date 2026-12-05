@@ -28,7 +28,9 @@ test('booking lead time bounds remain enforced',()=>{
 });
 
 test('time parser accepts valid HH:mm and rejects malformed or out-of-range time',()=>{
- for(const [time,minute] of [['00:00',0],['01:05',65],['09:00',540],['17:00',1020],['23:59',1439]])assert.equal(timeToMinute(time),minute,time);
+ /** @type {[string,number][]} */
+ const cases=[['00:00',0],['01:05',65],['09:00',540],['17:00',1020],['23:59',1439]];
+ for(const [time,minute] of cases)assert.equal(timeToMinute(time),minute,time);
  for(const time of ['24:00','12:60','9:00','09:0','','ab:cd','09:00:00'])assert.ok(Number.isNaN(timeToMinute(time)),time);
 });
 test('normal, overnight and midnight infer next day; full day requires explicit confirmation',()=>{
