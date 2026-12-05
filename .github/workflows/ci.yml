@@ -48,6 +48,8 @@ jobs:
           persist-credentials: false
       - name: Validate change detection
         run: python3 -B .github/scripts/test-detect-changes.py
+      - name: Validate ordered CI contract
+        run: python3 -B .github/scripts/test-ci-flow.py
       - name: Select verification gates
         id: detect
         env:
@@ -105,7 +107,7 @@ jobs:
         run: docker compose down
 
   wedding_services:
-    needs: scope
+    needs: [scope, wedding_infrastructure]
     if: needs.scope.outputs.wedding == 'true'
     defaults:
       run:
@@ -416,7 +418,7 @@ jobs:
         run: pnpm --dir tests/e2e exec playwright install --with-deps chromium
       - name: 07 · Run browser end-to-end suite
         run: pnpm --dir tests/e2e test
-      - name: Scan exact runtime and migration images
+      - name: 08 · Scan exact runtime and migration images
         run: |
           set -euo pipefail
           refs=$(docker compose --profile provision config --images | sort -u)
@@ -538,7 +540,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3" }
-      - name: Verify Order release (same command as local verification)
+      - name: 01–08 · Order verification (numbered phases in log)
         run: bash infra/verify-release.sh
 
   booking:
@@ -556,7 +558,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/booking/package-lock.json }
-      - name: Verify Booking release (same command as local verification)
+      - name: 01–08 · Booking verification (numbered phases in log)
         run: bash infra/verify-release.sh
 
   operations:
@@ -610,7 +612,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require successful selected gates
+      - name: 09 · Require successful selected gates
         env:
           JOB_RESULTS: ${{ toJSON(needs) }}
         run: |

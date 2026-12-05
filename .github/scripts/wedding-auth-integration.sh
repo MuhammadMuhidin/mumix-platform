@@ -2,8 +2,10 @@
 # Only on the disposable CI runner; never connect to a deployed database.
 set -euo pipefail
 cd "$(dirname "$0")/../../apps/wedding"
-pg=wedding-ci-auth-pg
-redis=wedding-ci-auth-redis
+[[ ${GITHUB_ACTIONS:-} == true ]] || { echo 'Disposable GitHub Actions runner required' >&2; exit 2; }
+suffix=$(python3 -c 'import secrets; print(secrets.token_hex(6))')
+pg="wedding-ci-auth-pg-$suffix"
+redis="wedding-ci-auth-redis-$suffix"
 cleanup(){ docker rm -fv "$pg" "$redis" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 password=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
