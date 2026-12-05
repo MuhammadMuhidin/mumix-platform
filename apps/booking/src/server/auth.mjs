@@ -6,6 +6,7 @@ export const digest=v=>createHash('sha256').update(v).digest('hex');
 export const token=()=>randomBytes(32).toString('base64url');
 export const hashPassword=v=>argon2.hash(v,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});
 export function checkOrigin(req){const expected=process.env.APP_ORIGIN;if(!expected||req.headers.get('origin')!==new URL(expected).origin)throw new HttpError(403,'Permintaan ditolak');}
+/** @returns {{httpOnly:boolean,secure:boolean,sameSite:'lax',path:string,maxAge:number}} */
 export function cookieOptions(){return {httpOnly:true,secure:new URL(process.env.APP_ORIGIN).protocol==='https:',sameSite:'lax',path:'/',maxAge:28800};}
 export async function login(username,password){
  if(typeof username!=='string'||typeof password!=='string'||username.length>150||password.length>256)throw new HttpError(400,'Data tidak valid');
