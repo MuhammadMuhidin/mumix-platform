@@ -7,7 +7,7 @@ on:
   push:
     branches: [fix/verify-auth-stack]
     paths:
-      - 'infra/docker/verify-runtime-images.sh'
+      - 'infra/docker/verify-image-candidates.sh'
   workflow_dispatch:
     inputs:
       product:
@@ -17,7 +17,7 @@ on:
         default: all
         options: [all, landing, wedding, cash, order, booking, operations]
       image_candidates:
-        description: Uji kandidat image (all = storage + scanner; postgres ditunda, pilih eksplisit jika diperlukan)
+        description: Uji kandidat image pada data sintetis (postgres menguji versi 16 dan 17)
         type: choice
         required: false
         default: none
@@ -47,23 +47,33 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        component: [storage-review]
+        component: [postgres16, postgres17]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - name: Validate candidate and operational scripts
         run: |
-          bash -n infra/docker/verify-runtime-images.sh
+          bash -n infra/docker/verify-image-candidates.sh
           bash -n apps/cash/infra/build.sh
           bash -n apps/cash/infra/security.sh
           bash -n apps/booking/infra/verify-release.sh
           python3 -B infra/docker/check-node-bases.py
-      - name: Build and scan exact product runtime
+      - name: Authenticate and verify PostgreSQL DHI
         env:
           MUMIX_DISPOSABLE: "1"
           COMPONENT: ${{ matrix.component }}
-        run: bash infra/docker/verify-runtime-images.sh "$COMPONENT"
+          DHI_USERNAME: ${{ secrets.DHI_USERNAME }}
+          DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'docker logout dhi.io >/dev/null 2>&1 || true; rm -rf -- "$DOCKER_CONFIG"' EXIT
+          [[ -n "$DHI_USERNAME" && -n "$DHI_TOKEN" ]] || { echo 'DHI registry credentials are required.' >&2; exit 2; }
+          printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
+          unset DHI_USERNAME DHI_TOKEN
+          bash infra/docker/verify-image-candidates.sh "$COMPONENT"
 
   scope:
     if: github.event_name != 'push'
@@ -591,7 +601,7 @@ jobs:
           set -euo pipefail
           export DOCKER_CONFIG="$(mktemp -d)"
           trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
-          if [[ "$CANDIDATE_MODE" == postgres ]]; then
+          if [[ "$CANDIDATE_MODE" == postgres || "$CANDIDATE_MODE" == all ]]; then
             [[ -n "$DHI_USERNAME" && -n "$DHI_TOKEN" ]] || { echo 'DHI registry credentials are required for PostgreSQL candidate verification.' >&2; exit 2; }
             printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
           fi
