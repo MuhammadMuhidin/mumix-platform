@@ -13,12 +13,15 @@ COPY . .
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
 
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+# Keep the compiler and package managers in the build stage only.
+FROM cgr.dev/chainguard/glibc-dynamic@sha256:a96ba3c8d5ffc646e1092c03d72000b5e2ccd9f6cda695d6342a0e31ce4d52ee
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
 ENV NODE_ENV=production
 ENV PORT=4001
 WORKDIR /app
-COPY --from=build --chown=node:node /app/node_modules ./node_modules
-COPY --from=build --chown=node:node /app/dist ./dist
-USER node
+COPY --from=build --chown=65532:65532 /app/node_modules ./node_modules
+COPY --from=build --chown=65532:65532 /app/dist ./dist
+USER 65532:65532
+RUN --network=none ["/usr/local/bin/node","-e","const a=require('argon2'); const pg=require('@prisma/adapter-pg'); (async()=>{const h=await a.hash('wedding-runtime-smoke');if(!await a.verify(h,'wedding-runtime-smoke')||typeof pg.PrismaPg!=='function')process.exit(1)})().catch(()=>process.exit(1))"]
 EXPOSE 4001
 CMD ["node", "dist/server.js"]

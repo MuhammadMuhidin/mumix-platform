@@ -19,15 +19,15 @@ def single_pin(path, variant):
 def main():
     single_pin(ROOT / "apps/landing/Dockerfile", "alpine")
     bookworm = single_pin(ROOT / "apps/cash/Dockerfile", "bookworm-slim")
-    order = ROOT / "apps/order/Dockerfile"
-    if single_pin(order, "bookworm-slim") != bookworm:
-        raise SystemExit("Order must use the same Node base as Cash.")
+    for product in ("order", "booking"):
+        if single_pin(ROOT / "apps" / product / "Dockerfile", "bookworm-slim") != bookworm:
+            raise SystemExit(f"{product} must use the same Node build base as Cash.")
     wedding = ROOT / "apps/wedding"
     dockerfiles = sorted(wedding.glob("services/*/Dockerfile")) + [wedding / "infra/deploy/migrate.Dockerfile"]
     for path in dockerfiles:
         if single_pin(path, "bookworm-slim") != bookworm:
             raise SystemExit(f"{path.relative_to(ROOT)} must use the same Node base as apps/cash/Dockerfile.")
-    print("Pinned Node bases verified for Landing, Wedding, Cash and Order.")
+    print("Pinned Node build bases verified for all five products.")
 
 
 if __name__ == "__main__":

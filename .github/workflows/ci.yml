@@ -7,7 +7,7 @@ on:
   push:
     branches: [fix/verify-auth-stack]
     paths:
-      - 'infra/docker/verify-image-candidates.sh'
+      - 'infra/docker/verify-runtime-images.sh'
   workflow_dispatch:
     inputs:
       product:
@@ -43,22 +43,27 @@ jobs:
     name: Candidate image - ${{ matrix.component }} (not release verification)
     if: github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
-        component: [storage, scanner]
+        component: [wedding-core, wedding-frontend, scanner-integration]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Validate candidate script
-        run: bash -n infra/docker/verify-image-candidates.sh
-      - name: Scan and smoke-test candidate
+      - name: Validate candidate and operational scripts
+        run: |
+          bash -n infra/docker/verify-runtime-images.sh
+          bash -n apps/cash/infra/build.sh
+          bash -n apps/cash/infra/security.sh
+          bash -n apps/booking/infra/verify-release.sh
+          python3 -B infra/docker/check-node-bases.py
+      - name: Build and scan exact product runtime
         env:
           MUMIX_DISPOSABLE: "1"
           COMPONENT: ${{ matrix.component }}
-        run: bash infra/docker/verify-image-candidates.sh "$COMPONENT"
+        run: bash infra/docker/verify-runtime-images.sh "$COMPONENT"
 
   scope:
     if: github.event_name != 'push'
