@@ -7,7 +7,8 @@ on:
   push:
     branches: [fix/verify-auth-stack]
     paths:
-      - 'infra/docker/verify-image-candidates.sh'
+      - 'infra/docker/verify-hardened-compose.py'
+      - 'apps/*/docker-compose.hardened.yml'
   workflow_dispatch:
     inputs:
       product:
@@ -40,33 +41,32 @@ concurrency:
 
 jobs:
   candidate_images:
-    name: Wedding storage candidate and offline installer (not release verification)
+    name: Hardened product Compose integration (not release verification)
     if: github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Test offline PostgreSQL image installer
-        run: python3 -B infra/docker/test-install-postgres-image.py
-      - name: Validate candidate script
-        run: bash -n infra/docker/verify-image-candidates.sh
-      - name: Test narrow SILO vulnerability assessment
-        run: python3 -B .github/scripts/test-assess-silo-scan.py
-      - name: Rehearse Wedding object storage and assess security findings
+      - name: Validate offline installer and SILO assessment
+        run: |
+          python3 -B infra/docker/test-install-postgres-image.py
+          python3 -B .github/scripts/test-assess-silo-scan.py
+      - name: Verify all four hardened Compose stacks with synthetic data
         env:
           MUMIX_DISPOSABLE: "1"
-          SILO_REPORT_DIR: ${{ runner.temp }}/silo-scan
-        run: bash infra/docker/verify-image-candidates.sh wedding-storage
-      - name: Retain unmodified Trivy report and assessment
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: silo-security-${{ github.sha }}
-          path: ${{ runner.temp }}/silo-scan/
-          if-no-files-found: warn
-          retention-days: 7
+          DHI_USERNAME: ${{ secrets.DHI_USERNAME }}
+          DHI_TOKEN: ${{ secrets.DHI_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'docker logout dhi.io >/dev/null 2>&1 || true; rm -rf -- "$DOCKER_CONFIG"' EXIT
+          [[ -n "$DHI_USERNAME" && -n "$DHI_TOKEN" ]]
+          printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
+          unset DHI_USERNAME DHI_TOKEN
+          python3 -B infra/docker/verify-hardened-compose.py
 
   scope:
     if: github.event_name != 'push'

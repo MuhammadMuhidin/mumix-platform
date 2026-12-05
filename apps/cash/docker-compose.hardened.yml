@@ -1,0 +1,29 @@
+# Staged cutover configuration, not enabled by normal deployment yet.
+# Both external volumes must be explicitly prepared and verified first.
+services:
+  postgres:
+    image: mumix-postgres:17.12-alpine3.23-dhi-d07e85f0
+    pull_policy: never
+    entrypoint: !reset null
+    environment:
+      PGDATA: /var/lib/postgresql/17/data
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    volumes: !override
+      - postgres:/var/lib/postgresql
+      - ./infra/init-db.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+  minio:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    pull_policy: missing
+    volumes: !override
+      - objects:/data
+  storage-init:
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
+    pull_policy: missing
+volumes:
+  postgres:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME:-cash}_postgres17_dhi
+  objects:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME:-cash}_silo
