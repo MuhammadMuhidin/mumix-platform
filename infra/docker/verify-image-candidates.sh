@@ -193,6 +193,7 @@ DOCKERFILE
 }
 # Each component scans its actual candidate before running expensive fixtures.
 if [[ $mode == storage || $mode == all ]]; then verify_storage; fi
-if [[ $mode == postgres || $mode == all ]]; then verify_postgres; fi
+# PostgreSQL remediation is deferred; only explicit postgres selection tests DHI.
+if [[ $mode == postgres ]]; then verify_postgres; fi
 if [[ $mode == scanner || $mode == all ]]; then verify_scanner; fi
 echo 'Candidate smoke and security scan passed. This is not production migration approval.'

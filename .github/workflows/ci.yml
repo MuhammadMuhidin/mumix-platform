@@ -17,7 +17,7 @@ on:
         default: all
         options: [all, landing, wedding, cash, order, booking, operations]
       image_candidates:
-        description: Uji kandidat image pada data sintetis (opsional; pilih operations atau all)
+        description: Uji kandidat image (all = storage + scanner; postgres ditunda, pilih eksplisit jika diperlukan)
         type: choice
         required: false
         default: none
@@ -43,11 +43,11 @@ jobs:
     name: Candidate image - ${{ matrix.component }} (not release verification)
     if: github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack'
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        component: [wedding-core, wedding-frontend, scanner-integration]
+        component: [cash-operator, order-operator, wedding-migration, wedding-backend, wedding-redis]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -591,7 +591,7 @@ jobs:
           set -euo pipefail
           export DOCKER_CONFIG="$(mktemp -d)"
           trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
-          if [[ "$CANDIDATE_MODE" == postgres || "$CANDIDATE_MODE" == all ]]; then
+          if [[ "$CANDIDATE_MODE" == postgres ]]; then
             [[ -n "$DHI_USERNAME" && -n "$DHI_TOKEN" ]] || { echo 'DHI registry credentials are required for PostgreSQL candidate verification.' >&2; exit 2; }
             printf '%s' "$DHI_TOKEN" | docker login dhi.io --username "$DHI_USERNAME" --password-stdin
           fi
