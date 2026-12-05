@@ -118,9 +118,22 @@ def verify(product):
                 provision_env = {**env, "COMPOSE_FILE": ":".join(files)}
                 run(["bash", "infra/deploy/database-access.sh", "init", domain], cwd=directory, env=provision_env)
         else:
+            # DHI may not execute the official image's init hook. Explicitly
+            # provision only an empty fixture, never overwrite existing roles.
+            # A partial bootstrap is a hard error, not a reason to reset data.
+            names = [product + "_" + role for role in ROLES[product]]
+            count = int(query("SELECT count(*) FROM pg_roles WHERE rolname IN (" +
+                              ",".join("'" + name + "'" for name in names) + ")"))
+            require(count in (0, len(names)), "Partial database role bootstrap")
+            if count == 0:
+                require(query("SELECT count(*) FROM pg_tables WHERE schemaname='public'") == "0",
+                        "Refusing to bootstrap non-empty database")
+                dc("exec", "-T", "postgres", "sh", "-ec",
+                   'export POSTGRES_USER="${POSTGRES_USER:-postgres}"; exec /bin/sh /docker-entrypoint-initdb.d/01-roles.sh')
             for role in ROLES[product]:
                 require(query("SELECT count(*) FROM pg_roles WHERE rolname='" + product + "_" + role +
                               "' AND rolcanlogin AND NOT rolsuper AND NOT rolbypassrls") == "1", "Missing restricted login role")
+            require(query("SELECT count(*) FROM pg_hba_file_rules WHERE error IS NOT NULL OR (type LIKE 'host%' AND auth_method NOT IN ('scram-sha-256','reject'))") == "0", "Unexpected host authentication rules")
         dc("run", "--rm", "-T", "--no-deps", "minio-init" if product == "wedding" else "storage-init")
         print(product + ": real merged Compose, external volume isolation, PostgreSQL 17 bootstrap and SILO provisioning passed", flush=True)
     except Exception:
