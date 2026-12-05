@@ -56,7 +56,10 @@ build_release_images() {
 import json, sys
 services = json.load(sys.stdin)["services"]
 for name in ("frontend", "core", "backend", "minio", "minio-init", "redis-app"):
-    print(name, services[name]["image"])
+    if "build" in services[name]:
+        print(name, services[name]["image"])
+    elif name not in ("minio", "minio-init"):
+        raise SystemExit("Missing required build definition: " + name)
 ')
   while read -r service image; do
     if [[ ${FORCE_BUILD:-0} == 1 ]] || ! docker image inspect "$image" >/dev/null 2>&1; then

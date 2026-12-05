@@ -11,6 +11,10 @@ if [[ $action == verify ]]; then
 fi
 exec 9>>/run/lock/wedding-deploy.lock
 flock -n 9 || { echo 'Operasi Wedding lain sedang berjalan.' >&2; exit 1; }
+mode_storage=$(python3 ../../infra/deploy/hardened_mode.py wedding)
+if [[ $mode_storage == hardened ]]; then
+  export COMPOSE_FILE=docker-compose.yml:docker-compose.hardened.yml
+fi
 source infra/deploy/build-images.sh
 case "$action" in
   resources)

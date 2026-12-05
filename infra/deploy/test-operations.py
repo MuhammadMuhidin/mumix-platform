@@ -167,7 +167,7 @@ class OperationsTests(unittest.TestCase):
         result = self.run_make("verify", "wedding")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("wedding-worker", result.stderr)
-        self.assertTrue(all(project == "wedding" and command[0] in ("compose", "inspect")
+        self.assertTrue(all(project == "wedding" and command[0] in ("compose", "inspect", "volume")
                             for project, command in self.calls()))
 
     def test_cash_only_change_never_updates_wedding(self):

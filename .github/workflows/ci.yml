@@ -599,6 +599,8 @@ jobs:
         run: python3 infra/deploy/test-make-contract.py
       - name: Resource operator tests
         run: python3 infra/deploy/test-resources.py
+      - name: Hardened cutover topology safety
+        run: python3 -B infra/deploy/test-hardened-mode.py
       - name: Verify shared Node base images
         run: python3 -B infra/docker/check-node-bases.py
       - name: Verify offline PostgreSQL image installer and SILO assessment
