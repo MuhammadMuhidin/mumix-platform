@@ -44,6 +44,9 @@ def fixture_env(product, project):
                 "AUTH_REDIS_PASSWORD", "INVITATION_REDIS_PASSWORD", "MEDIA_REDIS_PASSWORD",
                 "ORDER_STATUS_SYNC_TOKEN", "MEDIA_DELIVERY_TOKEN"):
         values[key] = secrets.token_hex(32)
+    if product == "order":
+        # Order requires at least 16 characters in its runtime storage key.
+        values["STORAGE_ACCESS_KEY"] = "fixture-order-" + secrets.token_hex(8)
     for domain in ("AUTH", "ORDER", "INVITATION", "MEDIA"):
         values[domain + "_DB_USER"] = domain.lower() + "_owner"
         values[domain + "_DB_NAME"] = domain.lower() + "_db"
@@ -150,7 +153,9 @@ def verify(product, application=False):
     except Exception:
         # Synthetic disposable stack only. Capture diagnostics before teardown;
         # never print the resolved Compose environment or raw inspect output.
-        for service in ("postgres", "minio"):
+        for service in ("postgres", "minio", "frontend", "core", "backend", "worker", "redis-app", "redis-queue", "scanner"):
+            if service not in model["services"]:
+                continue
             try:
                 print(product + " " + service + " logs:", flush=True)
                 dc("logs", "--tail", "100", service)
@@ -173,6 +178,11 @@ def verify_application(product, directory, env, files, model, dc, revision):
     migration_images = []
     if product == "wedding":
         dc("build", "frontend", "core", "backend", "redis-app")
+        # Same cache reclamation as the existing Wedding full-stack job.
+        # This script requires a fresh, explicitly disposable CI daemon.
+        run(["docker", "builder", "prune", "--all", "--force"])
+        run(["df", "-h", "/"])
+        run(["docker", "system", "df"])
         dc("up", "-d", "--wait", "--no-build", "--no-deps", "redis-app", "redis-queue")
         provision_env = {**env, "COMPOSE_FILE": ":".join(files)}
         for domain in ("auth", "order", "invitation", "media"):
@@ -191,6 +201,10 @@ def verify_application(product, directory, env, files, model, dc, revision):
                  "DATABASE_URL", image], env={**env, "DATABASE_URL": url})
             provision("verify-exact")
             provision("provision")
+            # Retain the built images for the final security scan but release
+            # intermediate build layers before the next migration build.
+            run(["docker", "builder", "prune", "--all", "--force"])
+            run(["df", "-h", "/"])
         dc("up", "-d", "--wait", "--wait-timeout", "240", "--no-build", "--no-deps",
            "core", "backend", "worker")
         dc("up", "-d", "--wait", "--wait-timeout", "240", "--no-build", "--no-deps", "frontend")
