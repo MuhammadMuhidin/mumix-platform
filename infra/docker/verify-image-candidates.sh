@@ -65,8 +65,9 @@ SQL
 verify_postgres() {
   local old="$prefix-pg-old" new="$prefix-pg-new" app_password root_password
   app_password=$(secret); root_password=$(secret)
-  docker pull "$old_pg" >/dev/null
   docker pull "$new_pg" >/dev/null
+  bash .github/scripts/scan-images.sh "$new_pg"
+  docker pull "$old_pg" >/dev/null
   create_container "$old" --network none -e POSTGRES_USER=postgres -e POSTGRES_DB=mumix_fixture -e "POSTGRES_PASSWORD=$root_password" "$old_pg"
   wait_pg "$old"
   pg_role "$old"
@@ -122,8 +123,9 @@ probe_s3() {
 }
 verify_storage() {
   local product old new host network source copy bucket key root_user root_password app_user app_password
-  docker pull "$old_s3" >/dev/null
   docker pull "$new_s3" >/dev/null
+  bash .github/scripts/scan-images.sh "$new_s3"
+  docker pull "$old_s3" >/dev/null
   for product in order cash booking; do
     old="$prefix-$product-old"; new="$prefix-$product-new"
     network="$prefix-$product"; source="$prefix-$product-source"; copy="$prefix-$product-copy"
@@ -176,11 +178,12 @@ verify_scanner() {
 FROM clamav/clamav:1.5.5@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
 RUN apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
 DOCKERFILE
+  bash .github/scripts/scan-images.sh "$scanner_image"
   # Use the image's bundled signatures without network access; never reuse
   # a production signature volume or disable application malware scanning.
   create_container "$name" --network none -e CLAMAV_NO_FRESHCLAMD=true -e CLAMD_STARTUP_TIMEOUT=300 "$scanner_image"
   for ((i=0;i<90;i++)); do
-    if docker exec "$name" clamdcheck.sh >/dev/null 2>&1; then ready=1; break; fi
+    if [[ $(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$name") == healthy ]]; then ready=1; break; fi
     sleep 2
   done
   [[ $ready == 1 ]] || { echo 'Candidate ClamAV daemon failed readiness.' >&2; return 1; }
@@ -188,10 +191,8 @@ DOCKERFILE
   docker stop "$name" >/dev/null
   echo 'Candidate ClamAV daemon and clean-stream scan passed.'
 }
-images=()
-if [[ $mode == storage || $mode == all ]]; then verify_storage; images+=("$new_s3"); fi
-if [[ $mode == postgres || $mode == all ]]; then verify_postgres; images+=("$new_pg"); fi
-if [[ $mode == scanner || $mode == all ]]; then verify_scanner; images+=("$scanner_image"); fi
-# The existing strict gate is authoritative; no CVE exemptions.
-bash .github/scripts/scan-images.sh "${images[@]}"
+# Each component scans its actual candidate before running expensive fixtures.
+if [[ $mode == storage || $mode == all ]]; then verify_storage; fi
+if [[ $mode == postgres || $mode == all ]]; then verify_postgres; fi
+if [[ $mode == scanner || $mode == all ]]; then verify_scanner; fi
 echo 'Candidate smoke and security scan passed. This is not production migration approval.'

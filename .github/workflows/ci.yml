@@ -1,10 +1,13 @@
 name: Platform CI
+run-name: ${{ github.event_name == 'push' && 'PR 218 — candidate image checks only' || 'Platform CI — selected verification gates' }}
 
 on:
-  # Temporary testing for PR #218 only. Remove this push trigger before final review.
-  # Automatic CI on main and other PRs remains disabled.
+  # Temporary, targeted candidate checks for PR #218. Restore manual-only CI before merge.
+  # Full Platform CI remains available through workflow_dispatch/workflow_call.
   push:
     branches: [fix/verify-auth-stack]
+    paths:
+      - 'infra/docker/verify-image-candidates.sh'
   workflow_dispatch:
     inputs:
       product:
@@ -36,7 +39,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack') }}
 
 jobs:
+  candidate_images:
+    name: Candidate image - ${{ matrix.component }} (not release verification)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/fix/verify-auth-stack'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [storage, scanner]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate candidate script
+        run: bash -n infra/docker/verify-image-candidates.sh
+      - name: Scan and smoke-test candidate
+        env:
+          MUMIX_DISPOSABLE: "1"
+          COMPONENT: ${{ matrix.component }}
+        run: bash infra/docker/verify-image-candidates.sh "$COMPONENT"
+
   scope:
+    if: github.event_name != 'push'
     name: Deteksi perubahan
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -495,7 +520,7 @@ jobs:
 
   order:
     needs: scope
-    if: always() && (needs.scope.result != 'success' || needs.scope.outputs.order == 'true')
+    if: always() && github.event_name != 'push' && (needs.scope.result != 'success' || needs.scope.outputs.order == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -580,7 +605,7 @@ jobs:
   verification:
     name: Verifikasi platform
     needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security]
-    if: always()
+    if: always() && github.event_name != 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
