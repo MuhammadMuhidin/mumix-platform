@@ -51,7 +51,10 @@ services:
     networks: [private]
   scanner:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-scanner
-    image: clamav/clamav:stable@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
+    image: mumix-cash-scanner:1.5.5-busybox-r32-openssl-3.5.10-r0
+    build:
+      context: ./infra/scanner
+    pull_policy: never
     networks: [private, front]
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-frontend

@@ -507,7 +507,7 @@ jobs:
         if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         run: |
           set -o pipefail
-          docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" | zstd -T2 > release.tar.zst
+          docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" "mumix-cash-scanner:1.5.5-busybox-r32-openssl-3.5.10-r0" | zstd -T2 > release.tar.zst
           sha256sum release.tar.zst > release.sha256
       - name: Serahkan paket ke operator
         if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'

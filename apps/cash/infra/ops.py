@@ -420,6 +420,10 @@ def build_release():
         if os.environ.get("BUILD_CA"):
             build_env["BUILD_CA"] = os.environ["BUILD_CA"]
         run(["bash", "infra/build.sh"], env=build_env)
+    # CASH_BUILD=0 must require the scanner from the verified release package.
+    scanner = dc("config", "--images", "scanner", text=True, stdout=subprocess.PIPE).stdout.strip()
+    require(bool(scanner) and "\n" not in scanner, "Referensi image scanner Cash tidak valid.")
+    run(["docker", "image", "inspect", scanner], stdout=subprocess.DEVNULL)
 
 
 def admin_credentials():

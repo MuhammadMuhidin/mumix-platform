@@ -37,7 +37,7 @@ SaaS reservasi jasa/fasilitas: satu tenant, cabang, slug dan langganan; `booking
 
 ## Operasi
 
-Compose booking: booking-frontend/postgres/minio/scanner, provisioner storage-init/migrate; COMPOSE_PROJECT_NAME mengisolasi stack disposable, run --rm memakai nama sementara; perubahan nama container menjaga volume. NPM network proxy → booking-frontend:3000, origin https://booking.mumix.biz.id, loopback 3150. Jangan expose DB/MinIO/scanner/token log.
+Compose booking: booking-frontend/postgres/minio/scanner, provisioner storage-init/migrate; scanner dibangun lokal dari ClamAV resmi dengan patch paket terkunci, tanpa mengubah volume signature; COMPOSE_PROJECT_NAME mengisolasi stack disposable, run --rm memakai nama sementara; perubahan nama container menjaga volume. NPM network proxy → booking-frontend:3000, origin https://booking.mumix.biz.id, loopback 3150. Jangan expose DB/MinIO/scanner/token log.
 
 Dari root (Python 3, Git, Make, Compose v2; Node host tidak diperlukan):
 ```sh

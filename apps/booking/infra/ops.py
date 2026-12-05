@@ -62,7 +62,7 @@ def validate_compose():
 def build():
     clean()
     validate_compose()
-    compose("--profile","provision","build","frontend","migrate")
+    compose("--profile","provision","build","frontend","migrate","scanner")
 def capture(*args, rev=None):
     return compose(*args, rev=rev, capture_output=True, text=True).stdout.strip()
 

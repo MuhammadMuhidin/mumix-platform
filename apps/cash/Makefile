@@ -2,7 +2,8 @@ COMPOSE = COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .l
 .local/stack.env:
 	node scripts/dev-env.mjs
 services: .local/stack.env
-	$(COMPOSE) up -d --wait postgres minio scanner
+	$(COMPOSE) build scanner
+	$(COMPOSE) up -d --no-build --wait postgres minio scanner
 	$(COMPOSE) run --rm storage-init
 migrate: services
 	sh infra/local.sh migrate npm run db:migrate

@@ -89,7 +89,7 @@ Target domain adalah `cash.mumix.biz.id`. Dari root monorepo, `make config PRODU
 | Perintah | Hasil |
 |---|---|
 | `make dev`, `make test` | Lingkungan lokal dan regresi sintetis |
-| `make build` | Dua image bertag SHA untuk runtime dan operator |
+| `make build` | Image bertag SHA untuk runtime dan operator, serta image ClamAV lokal dengan versi paket terkunci |
 | `make deploy`, `make update` | Menjalankan rilis dari checkout dan image yang cocok, memeriksa schema dan readiness |
 | `make status`, `make logs` | Kesehatan service, ringkasan operasional dan log frontend |
 | `make backup` | Snapshot konsisten terenkripsi yang diverifikasi di SFTP |
@@ -393,7 +393,7 @@ Jika stack.env lama ikut dipindahkan, gunakan isinya untuk memulihkan apps/cash/
 
 ### Rilis dan update
 
-Workflow CI menguji aplikasi/operasi dengan fixture sintetis; trigger PR/push sementara nonaktif. Dispatch manual di main yang lulus seluruh gate menghasilkan paket image dan checksum. Operator mengambil artefak dari run untuk SHA yang disetujui, membandingkan SHA Git dan digest artefak GitHub, lalu menjalankan `sha256sum -c release.sha256` dan `zstd -dc release.tar.zst | docker load` dengan `set -o pipefail`. Pada host build, `make build` menghasilkan pasangan `mumix-cash-runtime:<SHA>` dan `mumix-cash-operator:<SHA>`. Simpan paket rilis sebelumnya dan backup key di lokasi terpisah.
+Workflow CI menguji aplikasi/operasi dengan fixture sintetis; trigger PR/push sementara nonaktif. Dispatch manual di main yang lulus seluruh gate menghasilkan paket image dan checksum. Operator mengambil artefak dari run untuk SHA yang disetujui, membandingkan SHA Git dan digest artefak GitHub, lalu menjalankan `sha256sum -c release.sha256` dan `zstd -dc release.tar.zst | docker load` dengan `set -o pipefail`. Pada host build, `make build` menghasilkan `mumix-cash-runtime:<SHA>`, `mumix-cash-operator:<SHA>`, dan image ClamAV lokal sesuai Compose. Paket rilis juga memuat ketiganya; `CASH_BUILD=0` memerlukan semua image sudah dimuat. Simpan paket rilis sebelumnya dan backup key di lokasi terpisah.
 
 Jalankan `make deploy` pada instalasi kosong dan `make update` dari checkout SHA tujuan saat memperbarui. Keduanya membangun image yang belum tersedia (atau gunakan `CASH_BUILD=0` untuk mewajibkan artefak terverifikasi), memakai lock nonblocking per project, memverifikasi label image, checksum SQL, urutan histori Prisma dan hasil readiness. Wrapper hanya memperbarui penunjuk rilis sesudah frontend sehat. Pada deploy project produksi cash, setelah readiness berhasil, operator diminta email dan password 15–128 karakter hanya jika belum ada admin. Jika bootstrap gagal atau dibatalkan, rilis sehat tetap tercatat; ulangi deploy atau jalankan make admin PRODUCT=cash. Update, restart, rollback, drill dan restore tidak menjalankan bootstrap otomatis. Dev memakai `npm ci && make dev`. Untuk regresi, pasang Chromium Playwright dan jalankan `make test` pada stack dev sintetis. `make security` memasang Trivy 0.76.2 terverifikasi untuk Linux x86-64, mengaudit kedua lockfile, menjalankan aturan ESLint untuk sink berbahaya dan Gitleaks, lalu memindai lima image. Exit nonzero memblokir paket.
 
