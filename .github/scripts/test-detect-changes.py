@@ -35,7 +35,7 @@ class ClassifyTests(unittest.TestCase):
     def test_cash_only_excludes_wedding_and_landing(self):
         self.assertEqual(ci.classify(["apps/cash/src/cash.ts"]), {"cash"})
         self.assertEqual(ci.classify(["apps/cash/infra/ops.py"]), {"cash", "operations"})
-        self.assertEqual(ci.classify([".github/workflows/cash-verify.yml"]), {"cash"})
+        self.assertEqual(ci.classify([".github/workflows/cash-verify.yml"]), ci.GATES)
 
     def test_docker_context_and_migration_paths_preserve_specific_gates(self):
         self.assertEqual(ci.classify(["apps/wedding/services/backend/Dockerfile.dockerignore"]),

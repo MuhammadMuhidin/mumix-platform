@@ -14,12 +14,6 @@ MANUAL = {
     "operations": {"operations"},
 }
 WORKFLOWS = {
-    ".github/workflows/landing-ci.yml": {"landing"},
-    ".github/workflows/wedding-ci.yml": {"wedding"},
-    ".github/workflows/wedding-security.yml": {"wedding"},
-    ".github/workflows/wedding-docker-build-preflight.yml": {"wedding"},
-    ".github/workflows/cash-verify.yml": {"cash"},
-    ".github/workflows/operations.yml": {"operations"},
     ".github/workflows/ci.yml": GATES,
     ".github/workflows/security.yml": GATES,
     ".github/workflows/release.yml": GATES,

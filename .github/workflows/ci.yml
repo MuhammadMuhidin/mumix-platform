@@ -42,7 +42,7 @@ jobs:
       booking: ${{ steps.detect.outputs.booking }}
       operations: ${{ steps.detect.outputs.operations }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -65,8 +65,9 @@ jobs:
       run:
         working-directory: apps/landing
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
       - name: Validate and build
@@ -81,7 +82,17 @@ jobs:
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/healthz
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/assets/wedding-illustration.svg
           docker compose exec -T frontend nginx -t
-          docker run --rm --network proxy curlimages/curl:latest -fsS -o /dev/null -D - 'http://landing-frontend/demo/old?to=Nama%20Tamu' | grep -i '^location: https://wedding.mumix.biz.id/demo/old?to=Nama%20Tamu'
+          # Use the same digest-pinned Node base as Landing's build, not a floating probe image.
+          probe=$(awk '$1=="FROM" && $2 ~ /^node:24-alpine@sha256:/ {print $2}' Dockerfile)
+          test -n "$probe"
+          docker run --rm --network proxy "$probe" node -e '
+            const url = "http://landing-frontend/demo/old?to=Nama%20Tamu";
+            fetch(url, {redirect:"manual", signal:AbortSignal.timeout(10000)}).then(r => {
+              if (r.status !== 308 || r.headers.get("location") !== "https://wedding.mumix.biz.id/demo/old?to=Nama%20Tamu") {
+                throw new Error("Unexpected redirect: " + r.status + " " + r.headers.get("location"));
+              }
+            }).catch(error => { console.error(error); process.exitCode = 1; });
+          '
       - name: Scan tested runtime image
         run: bash ../../.github/scripts/scan-images.sh mumix-store-frontend:local
       - if: always()
@@ -101,15 +112,15 @@ jobs:
       matrix:
         service: [auth-service, order-service, invitation-service, media-service, web-frontend]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: '24'
+          node-version: '24.22.3'
           cache: pnpm
           cache-dependency-path: apps/wedding/services/${{ matrix.service }}/pnpm-lock.yaml
       - name: Install dependencies (locked)
@@ -138,7 +149,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
       - name: Check shell script syntax
@@ -179,15 +190,15 @@ jobs:
       E2E_BASE_URL: http://127.0.0.1:3000
       E2E_ADMIN_EMAIL: ci-admin@example.test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: '24'
+          node-version: '24.22.3'
           cache: pnpm
           cache-dependency-path: apps/wedding/tests/e2e/pnpm-lock.yaml
       - name: Install Playwright dependencies
@@ -397,7 +408,7 @@ jobs:
           bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media
       - name: Upload Playwright diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-e2e-diagnostics
           path: |
@@ -415,8 +426,9 @@ jobs:
         run: docker compose down --remove-orphans || true
 
   cash:
-    needs: [scope, security]
-    if: needs.scope.outputs.cash == 'true'
+    needs: [scope, cash_security]
+    # Collect Cash test evidence even when its source scan fails; release still requires both.
+    if: ${{ !cancelled() && needs.scope.result == 'success' && needs.scope.outputs.cash == 'true' }}
     defaults:
       run:
         working-directory: apps/cash
@@ -458,23 +470,24 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
       - name: Kemas image dari revisi main yang diuji
-        if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: inputs.package_release && needs.cash_security.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         run: |
           set -o pipefail
           docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" | zstd -T2 > release.tar.zst
           sha256sum release.tar.zst > release.sha256
       - name: Serahkan paket ke operator
-        if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+        if: inputs.package_release && needs.cash_security.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mumix-cash-${{ github.sha }}
           path: |
             apps/cash/release.tar.zst
             apps/cash/release.sha256
+          if-no-files-found: error
 
   order:
     needs: scope
-    if: always() && (needs.scope.result != 'success' || needs.scope.outputs.order == 'true')
+    if: needs.scope.outputs.order == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -512,7 +525,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
@@ -532,16 +545,25 @@ jobs:
 
   security:
     needs: scope
-    if: needs.scope.outputs.landing == 'true' || needs.scope.outputs.wedding == 'true' || needs.scope.outputs.cash == 'true'
+    if: needs.scope.outputs.landing == 'true' || needs.scope.outputs.wedding == 'true'
     uses: ./.github/workflows/security.yml
     with:
       landing: ${{ needs.scope.outputs.landing == 'true' }}
       wedding: ${{ needs.scope.outputs.wedding == 'true' }}
-      cash: ${{ needs.scope.outputs.cash == 'true' }}
+      cash: false
+
+  cash_security:
+    needs: scope
+    if: needs.scope.outputs.cash == 'true'
+    uses: ./.github/workflows/security.yml
+    with:
+      landing: false
+      wedding: false
+      cash: true
 
   verification:
     name: Verifikasi platform
-    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security]
+    needs: [scope, landing, wedding_services, wedding_infrastructure, wedding_e2e, cash, order, booking, operations, security, cash_security]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -561,11 +583,18 @@ jobs:
               sys.exit('Gate selection is incomplete.')
           required = {name: selected['wedding'] == 'true' for name in ('wedding_services', 'wedding_infrastructure', 'wedding_e2e')}
           required.update({name: selected[name] == 'true' for name in ('landing', 'cash', 'order', 'booking', 'operations')})
-          required['security'] = any(selected[name] == 'true' for name in ('landing', 'wedding', 'cash'))
+          required['security'] = any(selected[name] == 'true' for name in ('landing', 'wedding'))
+          required['cash_security'] = selected['cash'] == 'true'
           if set(required) != set(results):
               sys.exit('Gate results are incomplete.')
           failures = [f"{name}: expected {'success' if enabled else 'skipped'}, got {results[name]['result']}"
                       for name, enabled in required.items() if results[name]['result'] != ('success' if enabled else 'skipped')]
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+              print('## Platform CI — selected gates', file=summary)
+              print('| Gate | Expected | Actual |', file=summary)
+              print('| --- | --- | --- |', file=summary)
+              for name, enabled in required.items():
+                  print(f"| {name} | {'success' if enabled else 'skipped'} | {results[name]['result']} |", file=summary)
           if failures:
               sys.exit('\n'.join(failures))
           PY
