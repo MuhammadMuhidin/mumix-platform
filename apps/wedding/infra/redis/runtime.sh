@@ -6,8 +6,7 @@ set -eu
 case "${1:-}" in
   persistent)
     : "${REDIS_PASSWORD:?Redis password must not be empty}"
-    # Re-enter the official image entrypoint so Redis keeps its normal
-    # data-directory ownership setup and non-root runtime user.
+    # Keep the official entrypoint. The production image already runs as redis.
     exec docker-entrypoint.sh redis-server --appendonly yes --maxmemory-policy noeviction --requirepass "$REDIS_PASSWORD"
     ;;
   app)
@@ -19,7 +18,8 @@ case "${1:-}" in
     printf '%s\n' 'user default off' \
       "user auth on #$auth_hash ~auth:* +ping +get +set +del +eval +zremrangebyscore +zcard +zadd +pexpire +client|setname +client|setinfo +info +select" \
       "user invitation on #$invitation_hash ~inv:* ~limit:inv:* +ping +get +set +del +eval +time +zremrangebyscore +zcard +zadd +pexpire +client|setname +client|setinfo +info +select" > "$acl"
-    chown redis:redis "$acl"
+    # Compatibility with the upstream root-started image used by older fixtures.
+    if [ "$(id -u)" = 0 ]; then chown redis:redis "$acl"; fi
     exec docker-entrypoint.sh redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction --aclfile "$acl"
     ;;
   app-health)

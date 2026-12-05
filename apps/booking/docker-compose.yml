@@ -74,7 +74,7 @@ services:
         aliases: [booking-minio]
   scanner:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-scanner
-    image: mumix-booking-scanner:1.5.5-busybox-r32-openssl-3.5.10-r0
+    image: mumix-booking-scanner:1.5.5-busybox-r32-openssl-3.5.10-r0-nonroot1
     build:
       context: ./infra/scanner
     pull_policy: never

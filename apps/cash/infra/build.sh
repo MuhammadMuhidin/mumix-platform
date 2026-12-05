@@ -9,8 +9,8 @@ fi
 options=()
 if [[ -n ${BUILD_CA:-} ]]; then options+=(--secret "id=build_ca,src=$BUILD_CA"); fi
 # Scanner has an independently versioned, product-local image tag. Keep its
-# original entrypoint and signature-volume contract.
-scanner="mumix-cash-scanner:1.5.5-busybox-r32-openssl-3.5.10-r0"
+# signature-volume contract; change tag when the runtime contract changes.
+scanner="mumix-cash-scanner:1.5.5-busybox-r32-openssl-3.5.10-r0-nonroot1"
 if ! docker image inspect "$scanner" >/dev/null 2>&1; then
   docker build -t "$scanner" infra/scanner
 fi

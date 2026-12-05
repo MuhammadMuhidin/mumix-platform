@@ -36,6 +36,8 @@ case "$component" in
       if docker image inspect "$image" >/dev/null 2>&1; then echo 'Unexpected existing release image' >&2; exit 1; fi
       docker build --tag "$image" "apps/$product/infra/scanner"
       images+=("$image")
+      [[ $(docker image inspect --format '{{.Config.User}}' "$image") == clamav ]]
+      docker run --rm --network none --entrypoint /bin/sh "$image" -ec 'test "$(id -u)" != 0; test -w /var/lib/clamav'
     done
     bash .github/scripts/scan-images.sh "${images[@]}"
     for image in "${images[@]}"; do
@@ -142,17 +144,11 @@ DOCKERFILE
     (( scan_rc == 0 )) || exit "$scan_rc"
     ;;
   wedding-redis)
-    docker pull redis:7-alpine
-    redis_base=$(docker image inspect --format '{{index .RepoDigests 0}}' redis:7-alpine)
-    [[ "$redis_base" =~ ^(redis|docker\.io/library/redis)@sha256:[a-f0-9]{64}$ ]]
-    printf 'Candidate Redis base: %s\n' "$redis_base"
     image="$tag:redis"
-    docker build --tag "$image" - <<DOCKERFILE
-FROM $redis_base
-RUN apk add --no-cache 'busybox>=1.37.0-r21' 'busybox-binsh>=1.37.0-r21' 'ssl_client>=1.37.0-r21' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'
-DOCKERFILE
+    docker build --tag "$image" apps/wedding/infra/redis
+    [[ $(docker image inspect --format '{{.Config.User}}' "$image") == redis:redis ]]
     images+=("$image")
-    docker run --rm --network none --entrypoint /bin/sh "$image" -ec 'apk info -v; redis-server --version | grep "v=7\."'
+    docker run --rm --network none --entrypoint /bin/sh "$image" -ec 'test "$(id -u)" != 0; test -w /data; apk info -v; redis-server --version | grep "v=7\."'
     bash .github/scripts/scan-images.sh "$image"
     for kind in app persistent; do
       name="$tag-$kind"
