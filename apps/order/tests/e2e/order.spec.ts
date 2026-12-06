@@ -229,7 +229,11 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  const activate=section(page,"Aktifkan outlet");
  await activate.locator("select[name=planId]").selectOption({label:"Paket E2E "+suffix+" · Rp50.000"});
  await activate.getByLabel("Nama outlet").fill("Outlet E2E");
- await activate.getByLabel("Slug permanen").fill(slug);
+ const slugField=activate.getByLabel("Slug permanen",{exact:true});
+ await slugField.fill("invalid--slug");
+ expect(await slugField.evaluate((input:HTMLInputElement)=>input.validity.patternMismatch)).toBe(true);
+ await slugField.fill(slug);
+ expect(await slugField.evaluate((input:HTMLInputElement)=>input.validity.patternMismatch)).toBe(false);
  await activate.getByLabel("Username pemilik").fill(owner);
  
  await activate.getByLabel("Pembayaran langganan telah diterima").check();
@@ -525,58 +529,62 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  expect(successfulAction(settingsResponse),`Settings action did not redirect to success (HTTP ${settingsResponse.status()})`).toBe(true);
  await ownerPage.reload();
  await expect(serviceRate).toHaveValue("0");await expect(taxRate).toHaveValue("0");
- for(const width of [58,80]){
-  await ownerPage.goto("/dashboard/manage?bagian=identitas");
- await ownerPage.getByLabel("Lebar struk").selectOption(String(width));
-  await ownerPage.getByRole("button",{name:"Simpan pengaturan"}).click();
-  await expect(ownerPage).toHaveURL(/success/);
-  await cashierPage.goto(detail+"/print?kind=receipt");await cashierPage.emulateMedia({media:"print"});
-  const receipt=cashierPage.locator(".receipt");
-  await expect(receipt).toBeVisible();
-  expect((await receipt.boundingBox())!.width).toBeCloseTo((width-4)*96/25.4,0);
-   // Stress the actual print layout with long unbroken values and a large amount.
-   await receipt.locator(".order-receipt-item").first().evaluate(el=>{el.textContent="Menu".repeat(80);});
-   await receipt.locator(".order-receipt-amount").first().evaluate(el=>{el.textContent="Rp9.223.372.036.854.775.807";});
-   await expect.poll(()=>receipt.evaluate(el=>Math.max(0,...[el,...el.querySelectorAll<HTMLElement>(".order-receipt-item,.order-receipt-amount,dd")].map(node=>node.scrollWidth-node.clientWidth)))).toBeLessThanOrEqual(1);
-  await receipt.screenshot({path:test.info().outputPath("thermal-"+width+".png")});
- }
+ await test.step("Print paid receipts at 58 mm and 80 mm",async()=>{
+  for(const width of [58,80]){
+   await ownerPage.goto("/dashboard/manage?bagian=identitas");
+  await ownerPage.getByLabel("Lebar struk").selectOption(String(width));
+   await ownerPage.getByRole("button",{name:"Simpan pengaturan"}).click();
+   await expect(ownerPage).toHaveURL(/success/);
+   await cashierPage.goto(detail+"/print?kind=receipt");await cashierPage.emulateMedia({media:"print"});
+   const receipt=cashierPage.locator(".receipt");
+   await expect(receipt).toBeVisible();
+   expect((await receipt.boundingBox())!.width).toBeCloseTo((width-4)*96/25.4,0);
+    // Stress the actual print layout with long unbroken values and a large amount.
+    await receipt.locator(".order-receipt-item").first().evaluate(el=>{el.textContent="Menu".repeat(80);});
+    await receipt.locator(".order-receipt-amount").first().evaluate(el=>{el.textContent="Rp9.223.372.036.854.775.807";});
+    await expect.poll(()=>receipt.evaluate(el=>Math.max(0,...[el,...el.querySelectorAll<HTMLElement>(".order-receipt-item,.order-receipt-amount,dd")].map(node=>node.scrollWidth-node.clientWidth)))).toBeLessThanOrEqual(1);
+   await receipt.screenshot({path:test.info().outputPath("thermal-"+width+".png")});
+  }
+ });
  await cashierPage.emulateMedia({media:"screen"});
- await ownerPage.goto("/dashboard/orders");
- await ownerPage.getByRole("link",{name:"Riwayat transaksi",exact:true}).click();
- await expect(ownerPage.getByRole("heading",{name:"Riwayat transaksi"})).toBeVisible();
- await expect(ownerPage.getByRole("heading",{name:"Menunggu pembayaran"})).toHaveCount(0);
- await ownerPage.goto("/dashboard/reports");await inspectPage(ownerPage,"reports");
- await expect(ownerPage.getByRole("navigation",{name:"Periode cepat"}).getByRole("link")).toHaveCount(4);
- const presets=ownerPage.getByRole("navigation",{name:"Periode cepat"});
- for(const label of ["Hari ini","Kemarin","7 hari terakhir","Bulan ini"]){
-  const choice=presets.getByRole("link",{name:label,exact:true});
-  await choice.click();
-  await expect(choice).toHaveAttribute("aria-current","page");
-  await expect(presets.locator('[aria-current="page"]')).toHaveCount(1);
-  await ownerPage.reload();
-  await expect(choice).toHaveAttribute("aria-current","page");
-  await expect(presets.locator('[aria-current="page"]')).toHaveCount(1);
- }
- const todayLink=await presets.getByRole("link",{name:"Hari ini",exact:true}).getAttribute("href");
- const today=new URL(todayLink!,"http://localhost").searchParams.get("to")!;
- const monthEndDate=new Date(today+"T00:00:00Z");
- monthEndDate.setUTCMonth(monthEndDate.getUTCMonth()+1,0);
- const end=monthEndDate.toISOString().slice(0,10);
- await expect(ownerPage.getByLabel("Dari",{exact:true})).toHaveValue(today.slice(0,8)+"01");
- await expect(ownerPage.getByLabel("Sampai",{exact:true})).toHaveValue(end);
- const exportLink=await ownerPage.getByRole("link",{name:"Ekspor Excel"}).getAttribute("href");
- expect(new URL(exportLink!,"http://localhost").searchParams.get("to")).toBe(end);
- await ownerPage.setViewportSize({width:390,height:844});
- await expect(presets).toHaveCSS("display","grid");
- expect(await presets.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(2);
- await ownerPage.getByRole("button",{name:"Terapkan filter"}).click();
- await expect(ownerPage).toHaveURL(/period=custom/);
- await expect(presets.locator('[aria-current="page"]')).toHaveCount(0);
- await noHorizontalOverflow(ownerPage);
-
- await ownerPage.setViewportSize({width:1440,height:900});await noHorizontalOverflow(ownerPage);await expect(ownerPage.getByRole("heading",{name:"Rp20.000",exact:true}).first()).toBeVisible();
- const download=await ownerPage.request.get(await ownerPage.getByRole("link",{name:"Ekspor Excel"}).getAttribute("href")??"");
- expect(download.ok()).toBeTruthy();expect((await download.body()).subarray(0,2).toString()).toBe("PK");
+ await test.step("Check transaction history, report filters, and Excel export",async()=>{
+  await ownerPage.goto("/dashboard/orders");
+  await ownerPage.getByRole("link",{name:"Riwayat transaksi",exact:true}).click();
+  await expect(ownerPage.getByRole("heading",{name:"Riwayat transaksi"})).toBeVisible();
+  await expect(ownerPage.getByRole("heading",{name:"Menunggu pembayaran"})).toHaveCount(0);
+  await ownerPage.goto("/dashboard/reports");await inspectPage(ownerPage,"reports");
+  await expect(ownerPage.getByRole("navigation",{name:"Periode cepat"}).getByRole("link")).toHaveCount(4);
+  const presets=ownerPage.getByRole("navigation",{name:"Periode cepat"});
+  for(const label of ["Hari ini","Kemarin","7 hari terakhir","Bulan ini"]){
+   const choice=presets.getByRole("link",{name:label,exact:true});
+   await choice.click();
+   await expect(choice).toHaveAttribute("aria-current","page");
+   await expect(presets.locator('[aria-current="page"]')).toHaveCount(1);
+   await ownerPage.reload();
+   await expect(choice).toHaveAttribute("aria-current","page");
+   await expect(presets.locator('[aria-current="page"]')).toHaveCount(1);
+  }
+  const todayLink=await presets.getByRole("link",{name:"Hari ini",exact:true}).getAttribute("href");
+  const today=new URL(todayLink!,"http://localhost").searchParams.get("to")!;
+  const monthEndDate=new Date(today+"T00:00:00Z");
+  monthEndDate.setUTCMonth(monthEndDate.getUTCMonth()+1,0);
+  const end=monthEndDate.toISOString().slice(0,10);
+  await expect(ownerPage.getByLabel("Dari",{exact:true})).toHaveValue(today.slice(0,8)+"01");
+  await expect(ownerPage.getByLabel("Sampai",{exact:true})).toHaveValue(end);
+  const exportLink=await ownerPage.getByRole("link",{name:"Ekspor Excel"}).getAttribute("href");
+  expect(new URL(exportLink!,"http://localhost").searchParams.get("to")).toBe(end);
+  await ownerPage.setViewportSize({width:390,height:844});
+  await expect(presets).toHaveCSS("display","grid");
+  expect(await presets.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(2);
+  await ownerPage.getByRole("button",{name:"Terapkan filter"}).click();
+  await expect(ownerPage).toHaveURL(/period=custom/);
+  await expect(presets.locator('[aria-current="page"]')).toHaveCount(0);
+  await noHorizontalOverflow(ownerPage);
+ 
+  await ownerPage.setViewportSize({width:1440,height:900});await noHorizontalOverflow(ownerPage);await expect(ownerPage.getByRole("heading",{name:"Rp20.000",exact:true}).first()).toBeVisible();
+  const download=await ownerPage.request.get(await ownerPage.getByRole("link",{name:"Ekspor Excel"}).getAttribute("href")??"");
+  expect(download.ok()).toBeTruthy();expect((await download.body()).subarray(0,2).toString()).toBe("PK");
+ });
  const photoPath="/api/menu-photo/"+original.order.lines[0].menuId;
  const photo=await sharp({create:{width:32,height:24,channels:3,background:"#94693f"}}).png().toBuffer();
  const uploads=await Promise.all([1,2].map(()=>ownerPage.request.put(photoPath,{headers:{origin:base,"content-type":"image/png"},data:photo})));
@@ -584,26 +592,28 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  const image=await ownerPage.request.get(photoPath);
  expect(image.headers()["cache-control"]).toContain("no-store");
  expect((await sharp(await image.body()).metadata()).format).toBe("jpeg");
- // Measure real requests at modest concurrency while the fixture photo exists.
- const timings:Record<string,number[]>={};
- for(const [label,request,url] of [
-  ["queue",cashierPage.request,"/dashboard/orders"],
-  ["report",ownerPage.request,"/dashboard/reports"],
-  ["photo",ownerPage.request,photoPath]
- ] as const){
-  timings[label]=[];
-  for(let batch=0;batch<3;batch++){
-   await Promise.all(Array.from({length:4},async()=>{
-    const start=performance.now();
-    const response=await request.get(url);
-    expect(response.status()).toBe(200);
-    await response.body();
-    timings[label].push(Math.round(performance.now()-start));
-   }));
+ await test.step("Measure Order queue, report and photo requests",async()=>{
+  // Measure real requests at modest concurrency while the fixture photo exists.
+  const timings:Record<string,number[]>={};
+  for(const [label,request,url] of [
+   ["queue",cashierPage.request,"/dashboard/orders"],
+   ["report",ownerPage.request,"/dashboard/reports"],
+   ["photo",ownerPage.request,photoPath]
+  ] as const){
+   timings[label]=[];
+   for(let batch=0;batch<3;batch++){
+    await Promise.all(Array.from({length:4},async()=>{
+     const start=performance.now();
+     const response=await request.get(url);
+     expect(response.status()).toBe(200);
+     await response.body();
+     timings[label].push(Math.round(performance.now()-start));
+    }));
+   }
   }
- }
- await test.info().attach("parallel-http-ms",{body:JSON.stringify(timings),contentType:"application/json"});
- console.log("parallel-http-ms",JSON.stringify(timings));
+  await test.info().attach("parallel-http-ms",{body:JSON.stringify(timings),contentType:"application/json"});
+  console.log("parallel-http-ms",JSON.stringify(timings));
+ });
  const otherUser="other-"+suffix,otherName="Kedai Pesisir "+suffix;
  const shortPlan="Paket Tujuh Hari "+suffix;
  await page.goto("/admin?bagian=paket");
