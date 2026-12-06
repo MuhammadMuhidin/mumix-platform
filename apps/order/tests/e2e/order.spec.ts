@@ -9,7 +9,7 @@ async function issuedPassword(page:import("@playwright/test").Page){
  const credential=await region.getByText(/^[0-9a-f]{64}$/).textContent();expect(credential).toMatch(/^[0-9a-f]{64}$/);
  await region.getByRole("button",{name:"Tutup",exact:true}).click();return credential!;
 }
-function successfulAction(response:APIResponse){
+function successfulAction(response:Pick<APIResponse,"headers"|"status"|"url">){
  const headers=response.headers();
  // The Next.js action header carries a navigation mode after the destination URL.
  const redirect=headers["x-action-redirect"]?.replace(/;(?:push|replace)$/,"")??headers.location;
@@ -516,8 +516,14 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await serviceRate.fill("2,55");await taxRate.fill("10");
  await ownerPage.getByRole("button",{name:"Simpan pengaturan"}).click();await expect(ownerPage).toHaveURL(/success/);
  await ownerPage.reload();await expect(serviceRate).toHaveValue("2.55");await expect(taxRate).toHaveValue("10");
+ await expect(ownerPage.getByRole("status").filter({hasText:"Perubahan disimpan."})).toBeVisible();
  await serviceRate.fill("0");await taxRate.fill("0");
- await ownerPage.getByRole("button",{name:"Simpan pengaturan"}).click();await expect(ownerPage).toHaveURL(/success/);
+ const [settingsResponse]=await Promise.all([
+  ownerPage.waitForResponse(response=>response.request().method()==="POST"&&new URL(response.url()).pathname==="/dashboard/manage",{timeout:15000}),
+  ownerPage.getByRole("button",{name:"Simpan pengaturan",exact:true}).click({timeout:10000}),
+ ]);
+ expect(successfulAction(settingsResponse),`Settings action did not redirect to success (HTTP ${settingsResponse.status()})`).toBe(true);
+ await ownerPage.reload();
  await expect(serviceRate).toHaveValue("0");await expect(taxRate).toHaveValue("0");
  for(const width of [58,80]){
   await ownerPage.goto("/dashboard/manage?bagian=identitas");
