@@ -1,6 +1,8 @@
 import { expect, type Page } from "@playwright/test";
 
 export async function dashboardLink(page: Page, label: string) {
+  // App Router may still be showing the route skeleton after a navigation.
+  await expect(page.locator('.mumix-shared-dashboard[data-dashboard-product="cash"] .mumix-dashboard-bar')).toBeVisible();
   const subnav = page.getByRole("navigation", { name: "Bagian iuran" });
   const invoice = label === "Tagihan dan tunggakan";
   if (invoice && await subnav.isVisible()) {
@@ -13,7 +15,8 @@ export async function dashboardLink(page: Page, label: string) {
     : customer && (label === "Iuran" || invoice) ? "Iuran & tagihan"
     : label === "Verifikasi" ? "Verifikasi bukti" : label;
   const trigger = page.getByRole("button", { name: "Buka menu", exact: true });
-  if (await trigger.isVisible()) {
+  if (await page.evaluate(() => matchMedia("(max-width: 44rem)").matches)) {
+    await expect(trigger).toBeVisible();
     await trigger.click();
     const drawer = page.getByRole("dialog", { name: "Menu utama" });
     await expect(drawer).toBeVisible();

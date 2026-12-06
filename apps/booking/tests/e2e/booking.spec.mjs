@@ -1,4 +1,22 @@
 import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+
+// Admin setup uses the disposable suite's shared session; login tests still enter credentials.
+async function setupAdmin(page,password){
+ const path=process.env.BOOKING_TEST_ADMIN_STATE;
+ if(path){
+  const {cookies}=JSON.parse(await readFile(path,'utf8'));
+  await page.context().addCookies(cookies);
+  await page.goto('/dashboard');
+ }else{
+  await page.goto('/login');
+  await page.getByLabel('Nama pengguna').fill('fixture-admin');
+  await page.getByLabel('Kata sandi',{exact:true}).fill(password);
+  await page.getByRole('button',{name:'Masuk',exact:true}).click();
+ }
+ await expect(page).toHaveURL(/\/dashboard$/);
+}
+
 test('public landing and login validation',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:/Atur jadwal.*Terima reservasi/})).toBeVisible();await page.getByRole('link',{name:'Masuk'}).click();await expect(page.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();await page.getByLabel('Nama pengguna').fill('invalid-fixture');await page.getByLabel('Kata sandi',{exact:true}).fill('invalid-fixture-password');await page.getByRole('button',{name:'Masuk'}).click();await expect(page.getByRole('alert').filter({hasText:'Nama pengguna atau kata sandi salah'})).toBeVisible();});
 test('unknown tenant and private token do not disclose records',async({request})=>{const p=await request.get('/api/public/not-a-real-tenant');expect(p.status()).toBe(404);const t=await request.get('/api/status/'+'a'.repeat(43));expect(t.status()).toBe(404);});
 
@@ -21,11 +39,7 @@ for(const width of [360,390,1440])test('landing responsive '+width,async({page})
 test('admin controls real public package presentation and inactive plans are hidden',async({page,request})=>{
  const password=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!password,'Disposable bootstrap fixture required');
- await page.goto('/login');
- await page.getByLabel('Nama pengguna').fill('fixture-admin');
- await page.getByLabel('Kata sandi',{exact:true}).fill(password);
- await page.getByRole('button',{name:'Masuk'}).click();
- await expect(page).toHaveURL(/\/dashboard$/);
+ await setupAdmin(page,password);
  const origin=process.env.BOOKING_TEST_ORIGIN;
  const create={action:'create_package',name:'Fixture semester',description:'',price:427200,regularPrice:534000,durationDays:180,featured:true};
  const invalid=await page.request.post('/api/admin',{headers:{Origin:origin},data:{...create,regularPrice:427200}});
@@ -112,7 +126,8 @@ for(const width of [390,1440])test('canonical store navigation '+width,async({pa
  await page.setViewportSize({width,height:844});
  await page.goto('/');
  await expect(page.locator('.booking-hero a[href^="https://wa.me/"]')).toHaveCount(0);
- await expect(page.locator('main footer')).toHaveCount(0);
+ await expect(page.locator('main footer:not(.mumix-ecosystem-footer)')).toHaveCount(0);
+ await expect(page.locator('main .mumix-ecosystem-footer a')).toHaveAttribute('href','https://www.mumix.biz.id/');
  await expect(page.locator('body > .mumix-work-footer')).not.toBeVisible();
  await expect(page.getByRole('heading',{name:'Pertanyaan umum',exact:true})).toBeVisible();
  const nav=page.getByRole('navigation',{name:'Navigasi utama'});
@@ -177,7 +192,7 @@ for(const width of [320,390,1440])test('authenticated admin sections and account
 test('active owner onboarding reflects saved resources, while admins and inactive owners do not see it',async({page,browser})=>{
  const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!adminPassword,'Disposable bootstrap fixture required');
- await page.goto('/login');await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByLabel('Kata sandi',{exact:true}).fill(adminPassword);await page.getByRole('button',{name:'Masuk'}).click();await expect(page).toHaveURL(/\/dashboard$/);
+ await setupAdmin(page,adminPassword);
  await expect(page.locator('.mumix-onboarding')).toHaveCount(0);
  const suffix=crypto.randomUUID().slice(0,8),username='setup-'+suffix,origin=process.env.BOOKING_TEST_ORIGIN;
  const send=async data=>{const r=await page.request.post('/api/admin',{headers:{Origin:origin},data});expect(r.ok()).toBe(true);return r.json();};
@@ -186,7 +201,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  const plan=await send({action:'create_package',name:'Setup '+suffix,description:'',price:1000,durationDays:30,featured:false});
  await send({action:'activate',tenantId:tenant.id,packageId:plan.id,reference:'setup-'+suffix});
  const context=await browser.newContext({baseURL:origin});
- try{const owner=await context.newPage();await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi',{exact:true}).fill(password);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);await expect(owner.getByLabel('Kata sandi saat ini')).toHaveCount(0);const next='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(next);await owner.getByLabel('Ulangi kata sandi').fill(next);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
+ try{const owner=await context.newPage();await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi',{exact:true}).fill(password);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);await expect(owner.getByLabel('Kata sandi saat ini',{exact:true})).toHaveCount(0);const next='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(next);await owner.getByLabel('Ulangi kata sandi',{exact:true}).fill(next);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
  const setup=owner.getByRole('region',{name:'Siapkan layanan reservasi Anda'});await expect(setup).toBeVisible();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Belum selesai');
  await owner.goto('/dashboard?bagian=usaha');
  const profileForm=owner.locator('.booking-profile-form');await expect(profileForm).toBeVisible();
@@ -526,7 +541,7 @@ test('admin reset confirmation is centered, cancellable and reveals credentials 
  const password=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!password,'Disposable bootstrap fixture required');
  await page.setViewportSize({width:390,height:844});
- await page.goto('/login');await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByLabel('Kata sandi',{exact:true}).fill(password);await page.getByRole('button',{name:'Masuk'}).click();await expect(page).toHaveURL(/\/dashboard$/);
+ await setupAdmin(page,password);
  const suffix=crypto.randomUUID().slice(0,8);
  const res=await page.request.post('/api/admin',{headers:{Origin:process.env.BOOKING_TEST_ORIGIN},data:{action:'create_owner',name:'Reset '+suffix,username:'reset-'+suffix}});
  expect(res.ok()).toBe(true);const tenant=await res.json();
@@ -569,7 +584,7 @@ test('private reservation status adapts to mobile and desktop and displays relev
   await page.getByRole('button',{name:'Ajukan pembatalan',exact:true}).click();
   await expect(page.getByLabel('Alasan pembatalan')).toBeVisible();
   await page.getByLabel('Alasan pembatalan').fill('Rencana berubah');
-  await page.getByRole('button',{name:'Ajukan pembatalan',exact:true}).click();
+  await page.locator('.booking-cancel-panel form').getByRole('button',{name:'Lanjutkan',exact:true}).click();
   const cancellationReview=page.locator('.booking-confirmation');
   await expect(cancellationReview.getByRole('heading',{name:'Ajukan pembatalan?'})).toBeVisible();
   await expect(cancellationReview.getByText('Rencana berubah',{exact:true})).toBeVisible();
@@ -631,7 +646,7 @@ test('operator detail polling recovers without leaking modal errors or disturbin
  const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!adminPassword,'Disposable bootstrap fixture required');
  const origin=process.env.BOOKING_TEST_ORIGIN,suffix=crypto.randomUUID().slice(0,8),username='poll-'+suffix;
- await page.goto('/login');await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByLabel('Kata sandi',{exact:true}).fill(adminPassword);await page.getByRole('button',{name:'Masuk'}).click();await expect(page).toHaveURL(/\/dashboard$/);
+ await setupAdmin(page,adminPassword);
  const send=async data=>{const r=await page.request.post('/api/admin',{headers:{Origin:origin},data});expect(r.ok()).toBe(true);return r.json();};
  const tenant=await send({action:'create_owner',name:'Polling '+suffix,username});
  const plan=await send({action:'create_package',name:'Polling '+suffix,description:'',price:1000,durationDays:30,featured:false});
@@ -640,7 +655,7 @@ test('operator detail polling recovers without leaking modal errors or disturbin
  try{
   const owner=await context.newPage();
   await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi',{exact:true}).fill(tenant.credential);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);
-  const password='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(password);await owner.getByLabel('Ulangi kata sandi').fill(password);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
+  const password='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(password);await owner.getByLabel('Ulangi kata sandi',{exact:true}).fill(password);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
   const id=crypto.randomUUID(),start='2026-12-02T02:00:00Z',end='2026-12-02T02:30:00Z';
   const item={id,name:'Pengunjung polling',status:'approval_pending',start,end,service:'Layanan polling',resources:[],total:10000,net:0};
   const detail={id,serviceId:'s',participants:1,status:item.status,customer:item.name,phone:'081234567890',service:item.service,timezone:'Asia/Jakarta',start,end,total:10000,upfront:0,balance:{received:0,refunded:0,net:0},proofs:[],refunds:[],changes:[],cancellations:[],privateToken:'a'.repeat(43),policy:{reschedule:{enabled:false}}};
@@ -757,7 +772,7 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
  const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!adminPassword,'Disposable bootstrap fixture required');
  const origin=process.env.BOOKING_TEST_ORIGIN,suffix=crypto.randomUUID().slice(0,8),username='manual-'+suffix;
- await page.goto('/login');await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByLabel('Kata sandi',{exact:true}).fill(adminPassword);await page.getByRole('button',{name:'Masuk'}).click();await expect(page).toHaveURL(/\/dashboard$/);
+ await setupAdmin(page,adminPassword);
  const send=async data=>{const r=await page.request.post('/api/admin',{headers:{Origin:origin},data});expect(r.ok()).toBe(true);return r.json();};
  const tenant=await send({action:'create_owner',name:'Manual '+suffix,username});
  const plan=await send({action:'create_package',name:'Manual '+suffix,description:'',price:1000,durationDays:30});
@@ -766,7 +781,7 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
  try{
   const owner=await context.newPage();
   await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi',{exact:true}).fill(tenant.credential);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);
-  await owner.getByLabel('Kata sandi baru',{exact:true}).fill('Permanent-'+suffix+'-password');await owner.getByLabel('Ulangi kata sandi').fill('Permanent-'+suffix+'-password');await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
+  await owner.getByLabel('Kata sandi baru',{exact:true}).fill('Permanent-'+suffix+'-password');await owner.getByLabel('Ulangi kata sandi',{exact:true}).fill('Permanent-'+suffix+'-password');await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
   const serviceId=crypto.randomUUID(),resourceId=crypto.randomUUID(),id=crypto.randomUUID(),keys=[];
   let created=null;
   const service={id:serviceId,name:'Ruang rapat',price:75000,pricing:'hour',perParticipant:false,confirmation:'auto',paymentMode:'onsite',min:30,max:120,step:30,minParticipants:1,maxParticipants:1,bufferBefore:0,bufferAfter:0,groups:[{id:resourceId,key:'ruang',name:'Ruang A',selection:'auto',kind:'exclusive'}],sessions:[],fields:[],refundRules:[],reschedule:{enabled:false},settleBefore:'complete'};

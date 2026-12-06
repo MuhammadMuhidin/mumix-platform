@@ -270,14 +270,14 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await ownerPage.getByRole("button",{name:"Buka menu"}).click();await expect(ownerPage.getByRole("dialog").getByRole("link",{name:"Laporan"})).toBeVisible();await ownerPage.keyboard.press("Escape");
  const category=section(ownerPage,"Kategori");
  await category.getByRole("button",{name:"+ Tambah kategori",exact:true}).click();
- await category.getByLabel("Nama kategori").fill("Makanan");await category.getByRole("button",{name:"Tambah kategori"}).click();
+ await category.getByLabel("Nama kategori").fill("Makanan");await category.getByRole("button",{name:"Tambah kategori",exact:true}).click();
  await expect(category.getByText("Makanan",{exact:true})).toBeVisible();
  await ownerPage.goto("/dashboard");
  await expect(onboarding.locator("li").filter({hasText:"Buat kategori menu"})).toContainText("Selesai");
  await ownerPage.goto("/dashboard/manage?bagian=menu");
  const menu=section(ownerPage,"Menu");
  await menu.getByRole("button",{name:"+ Tambah menu",exact:true}).click();
- await menu.getByLabel("Nama menu").fill("Nasi Goreng");await menu.getByLabel("Harga (Rp)",{exact:true}).first().fill("20000");await menu.getByRole("button",{name:"Tambah menu"}).click();
+ await menu.getByLabel("Nama menu").fill("Nasi Goreng");await menu.getByLabel("Harga (Rp)",{exact:true}).first().fill("20000");await menu.getByRole("button",{name:"Tambah menu",exact:true}).click();
  await expect(menu.getByText(/Nasi Goreng · Rp20.000/)).toBeVisible();
  const availability=menu.getByRole("switch",{name:"Tersedia",exact:true});
  await expect(availability).toHaveAttribute("aria-checked","true");
@@ -286,7 +286,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await ownerPage.goto("/dashboard/manage?bagian=meja");
  const tables=section(ownerPage,"Meja");
  await tables.getByRole("button",{name:"+ Tambah meja",exact:true}).click();
- await tables.getByLabel("Nama meja",{exact:true}).fill("Meja 01");await tables.getByRole("button",{name:"Tambah meja"}).click();
+ await tables.getByLabel("Nama meja",{exact:true}).fill("Meja 01");await tables.getByRole("button",{name:"Tambah meja",exact:true}).click();
  await tables.locator("article").filter({hasText:"Meja 01"}).getByRole("button",{name:"Pengaturan meja"}).click();
  const qr=await tables.getByRole("link",{name:"Buka tautan pemesanan"}).getAttribute("href");
  expect(qr).toMatch(new RegExp("/"+slug+"/t/[0-9a-f]{64}"));
@@ -296,7 +296,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await ownerPage.goto("/dashboard/manage?bagian=meja");
  await tables.getByRole("button",{name:"+ Tambah meja",exact:true}).click();
  await tables.getByLabel("Nama meja",{exact:true}).fill("Meja 02");
- await tables.getByRole("button",{name:"Tambah meja"}).click();
+ await tables.getByRole("button",{name:"Tambah meja",exact:true}).click();
  const otherTableSummary=tables.locator("article").filter({hasText:"Meja 02"}).getByRole("button",{name:"Pengaturan meja"});
  await otherTableSummary.click();
  const otherTableToken=(await ownerPage.getByRole("dialog",{name:"Pengaturan Meja 02"}).getByRole("link",{name:"Buka tautan pemesanan"}).getAttribute("href"))?.split("/").at(-1);

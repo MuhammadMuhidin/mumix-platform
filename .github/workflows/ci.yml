@@ -244,9 +244,11 @@ jobs:
       - name: 05 · Create isolated CI configuration
         shell: bash
         run: |
-          python3 - <<'PY'
+          python3 - "$(docker info --format '{{.NCPU}}')" <<'PY'
           from pathlib import Path
+          import re
           import secrets
+          import sys
 
           source = Path('.env.example').read_text()
           source = source.replace(
@@ -256,6 +258,16 @@ jobs:
               'MEDIA_DELIVERY_TOKEN=replace-with-random-url-safe-media-delivery-token',
               'MEDIA_DELIVERY_TOKEN=' + secrets.token_urlsafe(32),
           )
+          # CI runners can have fewer CPUs than the production defaults.
+          runner_cpus = int(sys.argv[1])
+          assert runner_cpus > 0, 'Docker CPU capacity unavailable'
+          source, count = re.subn(
+              r'^(FRONTEND|CORE|BACKEND|WORKER)_CPUS=(\d+(?:\.\d+)?)$',
+              lambda match: f'{match[1]}_CPUS={min(float(match[2]), runner_cpus):g}',
+              source,
+              flags=re.MULTILINE,
+          )
+          assert count == 4, 'Unexpected Wedding CPU configuration'
           config = Path('.env')
           config.write_text(source)
           config.chmod(0o600)

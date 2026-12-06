@@ -207,17 +207,16 @@ for (const size of sizes) {
         },
         { times: 1 },
       );
+      const identity = page.getByRole("dialog",{name:/identitas kas/});
       try {
-        await page.getByRole("button", { name: "Simpan identitas" }).click();
-        await expect(page.getByRole("dialog",{name:/identitas kas/}).getByRole("status")).toContainText("tersimpan");
-        await page.getByRole("dialog",{name:/identitas kas/}).getByRole("button",{name:"Tutup"}).click();
-        await expect(
-          page.getByRole("button", { name: "Memproses…" }),
-        ).toBeDisabled();
+        await identity.getByRole("button", { name: "Simpan identitas", exact: true }).click();
+        await expect(identity.getByRole("button", { name: "Memproses…", exact: true })).toBeDisabled();
         await capture(page, "customer-menyimpan-identitas");
       } finally {
         continueSave();
       }
+      await expect(identity.getByRole("status").filter({hasText:"Identitas kas tersimpan."})).toBeVisible();
+      await identity.getByRole("button",{name:"Tutup",exact:true}).click();
       await expect(
         page.getByRole("button", { name: "Publikasikan portal" }),
       ).toBeVisible();
@@ -239,7 +238,7 @@ for (const size of sizes) {
         page.getByText("Belum ada data yang sesuai dengan filter ini."),
       ).toBeVisible();
       await page.goto("/dashboard/ledger");
-      await capture(page, "customer-cashflow", "Cashflow");
+      await capture(page, "customer-cashflow", "Arus Kas");
 
       await dashboardLink(page, "Transparansi");
       await expect(page.getByRole("checkbox")).toHaveCount(8);

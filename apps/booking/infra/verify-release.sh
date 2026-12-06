@@ -99,9 +99,29 @@ load_booking
 fixture_password=$(cat "$phase_root/admin-password")
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$fixture_password"; fi
 npx playwright install --with-deps chromium
-BOOKING_TEST_ONLY=1 BOOKING_TEST_ORIGIN="http://127.0.0.1:$port" BOOKING_TEST_ADMIN_PASSWORD="$fixture_password" npm run test:e2e
+(
+ export BOOKING_TEST_ONLY=1 BOOKING_TEST_ORIGIN="http://127.0.0.1:$port"
+ export BOOKING_TEST_ADMIN_PASSWORD="$fixture_password" BOOKING_TEST_ADMIN_STATE="$phase_root/admin-session.json"
+ trap 'rm -f -- "$BOOKING_TEST_ADMIN_STATE" "$phase_root/admin-password"' EXIT
+ umask 077
+ node --input-type=module <<'JS'
+import {request} from '@playwright/test';
+import {writeFile} from 'node:fs/promises';
+const origin=process.env.BOOKING_TEST_ORIGIN;
+const client=await request.newContext({baseURL:origin,extraHTTPHeaders:{Origin:origin}});
+try {
+  const response=await client.post('/api/login',{data:{username:'fixture-admin',password:process.env.BOOKING_TEST_ADMIN_PASSWORD}});
+  if(!response.ok())throw Error('Booking E2E fixture login failed (HTTP '+response.status()+')');
+  const state=await client.storageState();
+  if(!state.cookies.some(c=>c.name==='mumix_booking_session'&&c.httpOnly))throw Error('Booking E2E fixture session missing');
+  await writeFile(process.env.BOOKING_TEST_ADMIN_STATE,JSON.stringify(state),{mode:0o600,flag:'wx'});
+} finally {
+  await client.dispose();
+}
+JS
+ npm run test:e2e
+)
 unset fixture_password
-rm -f "$phase_root/admin-password"
 }
 phase_dependency() {
 npm audit --audit-level=high
