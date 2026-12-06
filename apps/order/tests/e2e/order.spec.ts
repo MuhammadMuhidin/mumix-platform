@@ -48,7 +48,7 @@ async function change(page:Page,old:string,next:string){
  await page.getByRole("button",{name:"Simpan kata sandi"}).click();
  await expect(page).toHaveURL(/\/dashboard/);
 }
-async function noHorizontalOverflow(page:Page){await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);}
+async function noHorizontalOverflow(page:Page,context=""){await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),{message:context||"Page fits the viewport"}).toBeLessThanOrEqual(1);}
 const viewports=[{width:360,height:800},{width:390,height:844},{width:768,height:1024},{width:1440,height:900}];
 async function inspectPage(page:Page,label:string){
  const original=page.viewportSize();
@@ -349,7 +349,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  for(const [width,fontSize] of [[320,""],[390,""],[600,""],[320,"150%"]] as const){
   await guest.setViewportSize({width,height:650});
   await guest.evaluate(size=>{document.documentElement.style.fontSize=size;},fontSize);
-  await noHorizontalOverflow(guest);
+  await noHorizontalOverflow(guest,`QR cart fits ${width}px at ${fontSize||"100%"} text size`);
   await guest.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
   await expect(guest.getByRole("link",{name:/Lihat keranjang/})).toBeInViewport({ratio:1});
   await guest.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:"instant"}));
