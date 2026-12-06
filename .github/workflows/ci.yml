@@ -275,8 +275,13 @@ jobs:
           echo "E2E_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
           docker network create proxy
           docker compose config --quiet
-      - name: 05 · Inspect available Docker build storage
+      - name: 05 · Prepare Docker build storage
         run: |
+          set -euo pipefail
+          # Wedding does not use the Android SDK preinstalled on GitHub-hosted Linux runners.
+          if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted && -d /usr/local/lib/android/sdk ]]; then
+            sudo rm -rf -- /usr/local/lib/android/sdk
+          fi
           df -h /
           docker system df
       - name: 05 · Build production containers (max 2 parallel)
@@ -289,6 +294,11 @@ jobs:
           docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-minio-init")')" -T --entrypoint mc minio-init --version
           df -h /
           docker system df
+          # Reclaim build cache only; tagged images are still used by tests and Trivy.
+          if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+            docker builder prune --all --force
+            df -h /
+          fi
       - name: 05 · Build migration images (2 parallel, shared cache)
         shell: bash
         run: |
@@ -320,6 +330,11 @@ jobs:
           done
           df -h /
           docker system df
+          # Reclaim build cache only; tagged images are still used by tests and Trivy.
+          if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+            docker builder prune --all --force
+            df -h /
+          fi
       - name: 06 · Service integration tests
         run: |
           failed=0

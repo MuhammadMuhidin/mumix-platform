@@ -17,8 +17,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await post(page.request, "/api/customer/portal", { action: "PUBLISH", profileId: profile.id });
     const visitor = await browser.newPage({ baseURL: process.env.APP_ORIGIN, viewport });
     try {
-      expect((await visitor.request.get("/member/" + slug + "/anggota")).status()).toBe(404);
-      expect((await visitor.request.get("/member/" + slug + "/bukti")).status()).toBe(404);
+      // The loading shell can stream before Next renders the not-found boundary.
+      for (const path of ["anggota", "bukti"]) {
+        await visitor.goto("/member/" + slug + "/" + path);
+        await expect(visitor.getByRole("heading", { name: "Halaman tidak tersedia", exact: true })).toBeVisible();
+        await expect(visitor.getByLabel("Kode anggota", { exact: true })).toHaveCount(0);
+        await expect(visitor.getByText("Anggota Mandiri", { exact: true })).toHaveCount(0);
+      }
       await page.goto("/dashboard/transparency");
       for (const flag of ["allow_proofs", "show_member_details"])
         await page.locator('input[name="' + flag + '"]').check();
@@ -63,7 +68,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await page.getByRole("button", { name: "Simpan visibilitas" }).click();
       await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
       expect((await visitor.request.get(href)).status()).toBe(404);
-      expect((await visitor.request.get("/member/" + slug + "/bukti")).status()).toBe(404);
+      await visitor.goto("/member/" + slug + "/bukti");
+      await expect(visitor.getByRole("heading", { name: "Halaman tidak tersedia", exact: true })).toBeVisible();
+      await expect(visitor.getByLabel("Kode anggota", { exact: true })).toHaveCount(0);
     } finally {
       await visitor.close();
     }

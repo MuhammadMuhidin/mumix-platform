@@ -29,7 +29,7 @@ async function change(page:Page,old:string,next:string){
  await page.getByLabel("Kata sandi baru",{exact:true}).fill(old);
  await page.getByLabel("Ulangi kata sandi",{exact:true}).fill(old);
  await page.getByRole("button",{name:"Simpan kata sandi"}).click();
- await expect(page.getByRole("alert")).toContainText("Kata sandi tidak valid");
+ await expect(page.getByRole("alert").filter({hasText:"Kata sandi tidak valid"})).toBeVisible();
  for(const [label,value] of [["Kata sandi baru",next],["Ulangi kata sandi",next]]){
   const field=page.getByLabel(label,{exact:true});
   await expect(field).toHaveAttribute("type","password");
@@ -256,7 +256,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await ownerPage.getByLabel("Kata sandi baru",{exact:true}).fill(unauthorizedPassword);
  await ownerPage.getByLabel("Ulangi kata sandi",{exact:true}).fill(unauthorizedPassword);
  await ownerPage.getByRole("button",{name:"Simpan kata sandi"}).click();
- await expect(ownerPage.getByRole("alert")).toContainText("Kata sandi tidak valid");
+ await expect(ownerPage.getByRole("alert").filter({hasText:"Kata sandi tidak valid"})).toBeVisible();
  await ownerPage.goto("/dashboard");
  await inspectPage(ownerPage,"dashboard");
  const onboarding=ownerPage.getByRole("region",{name:"Siapkan outlet Anda"});

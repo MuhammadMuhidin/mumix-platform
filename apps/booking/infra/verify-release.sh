@@ -84,13 +84,13 @@ dc --profile provision run --rm -T --no-deps storage-init
 dc --profile provision run --rm -T --no-deps migrate
 # Running again must preserve the migration history and succeed.
 dc --profile provision run --rm -T --no-deps migrate
-runtime_password=$(sed -n 's/^RUNTIME_PASSWORD=//p' "$envfile")
-dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@booking-postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs
-# Bootstrap only the disposable test stack; password stays on stdin.
+# Bootstrap before integration fixtures create other admins; the bootstrap is intentionally idempotent.
 fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 printf '%s\n' "$fixture_password" > "$phase_root/admin-password"
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$fixture_password"; fi
 printf '%s\n' "$fixture_password" | dc --profile provision run --rm -T --no-deps migrate scripts/admin.mjs fixture-admin
+runtime_password=$(sed -n 's/^RUNTIME_PASSWORD=//p' "$envfile")
+dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@booking-postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs
 dc up -d --no-build --wait --wait-timeout 240 frontend
 curl --fail --silent --show-error "http://127.0.0.1:$port/api/health"
 }
