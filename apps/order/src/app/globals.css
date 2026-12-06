@@ -16,14 +16,14 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1,h2,h3{line-height:1.22;letter-spac
 
 .hours-time{border:0;padding:0;margin:0;min-width:0;display:grid;gap:10px}.hours-time:disabled{opacity:.65}.hours-time input[type=time]{font-variant-numeric:tabular-nums}.cart-jump{touch-action:manipulation}.cart-summary{scroll-margin-bottom:90px}.cart-page:has(.cart-jump) .cart-summary{padding-bottom:20px}.menu-card .menu-price{font-variant-numeric:tabular-nums}
 @media(max-width:600px){.workspace-sidebar{gap:6px}.workspace-role{padding-bottom:6px}.workspace-account{padding:2px 0 0}.workspace-nav .nav-item{min-width:64px}.cart-jump{font-size:.84rem}.cart-jump strong{white-space:nowrap}.cart-page:has(.cart-jump){padding-bottom:84px}
- /* The public QR cart uses one bottom reservation for the fixed dock. */
+ /* Keep the QR dock in the grid so its real height is reserved, even when text wraps. */
  body[data-mumix-product="order"]>main:has(>.cart-page>.cart-jump){padding-bottom:0}
  body[data-mumix-product="order"]>main:has(>.cart-page>.cart-jump)+footer.mumix-work-footer{display:none}
  body[data-mumix-product="order"]>main>.cart-page:has(>.cart-jump){
   --cart-dock-bottom:max(12px,env(safe-area-inset-bottom));
-  padding-bottom:calc(52px + var(--cart-dock-bottom) + 12px)
+  padding-bottom:var(--cart-dock-bottom)
  }
- body[data-mumix-product="order"]>main>.cart-page>.cart-jump{bottom:var(--cart-dock-bottom)}
+ body[data-mumix-product="order"]>main>.cart-page>.cart-jump{position:sticky;inset-inline:auto;bottom:var(--cart-dock-bottom)}
  body[data-mumix-product="order"]>main>.cart-page>.cart-jump>span{min-width:0}
  body[data-mumix-product="order"]>main>.cart-page:has(>.cart-jump) .cart-summary{padding-bottom:15px}}
 
