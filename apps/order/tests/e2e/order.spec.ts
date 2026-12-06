@@ -11,8 +11,11 @@ async function issuedPassword(page:import("@playwright/test").Page){
 }
 function successfulAction(response:APIResponse){
  const headers=response.headers();
- const redirect=headers["x-action-redirect"]??headers.location??"";
- return response.status()<400&&/[?&]success=1(?:&|$)/.test(redirect);
+ // The Next.js action header carries a navigation mode after the destination URL.
+ const redirect=headers["x-action-redirect"]?.replace(/;(?:push|replace)$/,"")??headers.location;
+ if(!redirect||response.status()<200||response.status()>=400)return false;
+ const url=new URL(redirect,response.url());
+ return url.origin===new URL(response.url()).origin&&url.searchParams.get("success")==="1"&&!url.searchParams.has("error");
 }
 async function login(page:Page,user:string,pass:string){
  await page.goto("/login");
@@ -488,11 +491,12 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
   if(route.request().method()!=="POST")return route.continue();
   // The first HTTP response is withheld after PostgreSQL commits.
   const first=await route.fetch({maxRedirects:0});
-  expect(successfulAction(first)).toBe(true);
+  expect(successfulAction(first),`Initial payment action did not redirect to success (HTTP ${first.status()})`).toBe(true);
   const receipt=await guest.request.get(guest.url());
   committedBeforeReplay=receipt.ok()&&(await receipt.text()).includes(">Lunas<");
+  expect(committedBeforeReplay,"Guest receipt must show Lunas before retrying payment").toBe(true);
   const replay=await route.fetch({maxRedirects:0});
-  expect(successfulAction(replay)).toBe(true);
+  expect(successfulAction(replay),`Payment replay did not redirect to success (HTTP ${replay.status()})`).toBe(true);
   await route.fulfill({response:replay});
  });
  await cashierPage.getByRole("button",{name:"Konfirmasi lunas"}).click();
