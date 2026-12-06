@@ -392,7 +392,11 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await expect(secondTab.getByLabel("Nama panggilan (opsional)")).toHaveValue("");
  await expect(secondTab.getByRole("button",{name:"Lihat pesanan terakhir",exact:true})).toHaveCount(0);
  expect(await secondTab.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("mumix-order:cart:")&&k.endsWith(":last")))).toEqual([]);
- const original=(await submitted).postDataJSON();
+ const originalRequest=await submitted;
+ const originalResponse=await originalRequest.response();
+ expect(originalResponse?.ok()).toBe(true);
+ const originalOrder=await originalResponse!.json();
+ const original=originalRequest.postDataJSON();
  const post=(data:typeof original)=>guest.request.post("/api/orders",{headers:{origin:base},data});
  const newOrder=(guestName:string,token=original.token)=>post({...original,token,order:{...original.order,guestName,requestKey:randomUUID(),receiptToken:randomBytes(32).toString("hex")}});
  const changeMenuPrice=async(price:string,formatted:string)=>{
@@ -409,8 +413,12 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  // Previously committed retries must retain the confirmed price.
  const replay=await Promise.all([post(original),post(original)]);
  for(const response of replay)expect(response.ok()).toBeTruthy();
- expect(await replay[0].json()).toEqual(await replay[1].json());
- await expect(guest.getByRole("heading",{name:"Total Rp20.000",exact:true})).toBeVisible();
+ for(const response of replay)expect(await response.json()).toEqual(originalOrder);
+ // Reload to verify the persisted receipt, not the page rendered before the retries.
+ await guest.reload();
+ const receiptTotal=guest.locator(".order-receipt-pair").filter({has:guest.locator("dt").filter({hasText:/^Total$/})}).locator("dd");
+ await expect(receiptTotal).toBeVisible();
+ await expect(receiptTotal).toHaveText("Rp20.000");
  await changeMenuPrice("20000","Rp20.000");
  const independent=await Promise.all(Array.from({length:4},(_,i)=>newOrder("Meja bersama "+i)));
  for(const response of independent)expect(response.ok()).toBeTruthy();
