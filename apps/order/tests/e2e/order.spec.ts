@@ -334,7 +334,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await ownerPage.goto("/dashboard/manage?bagian=kasir");
  const cash=section(ownerPage,"Akun kasir");
  await cash.getByRole("button",{name:"+ Buat kasir",exact:true}).click();
- await cash.getByLabel("Username",{exact:true}).fill(cashier);await cash.getByRole("button",{name:"Buat kasir"}).click();
+ await cash.getByLabel("Username",{exact:true}).fill(cashier);await cash.getByRole("button",{name:"Buat kasir",exact:true}).click();
  const cashTemp=await issuedPassword(ownerPage);await ownerPage.goto("/dashboard/manage?bagian=kasir");await expect(cash.getByText(cashier,{exact:true})).toBeVisible();
  const guestContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),guest=await guestContext.newPage();
  watch(guest);
