@@ -209,15 +209,17 @@ for (const size of sizes) {
       );
       try {
         await page.getByRole("button", { name: "Simpan identitas" }).click();
-        await expect(page.getByRole("dialog",{name:/identitas kas/}).getByRole("status")).toContainText("tersimpan");
-        await page.getByRole("dialog",{name:/identitas kas/}).getByRole("button",{name:"Tutup"}).click();
-        await expect(
-          page.getByRole("button", { name: "Memproses…" }),
-        ).toBeDisabled();
+        const identity = page.getByRole("dialog",{name:/identitas kas/});
+        await expect(identity.getByRole("button", { name: "Memproses…" })).toBeDisabled();
+        await expect(identity.getByText("Identitas kas tersimpan.", {exact:true})).toHaveCount(0);
         await capture(page, "customer-menyimpan-identitas");
       } finally {
         continueSave();
       }
+      const identity = page.getByRole("dialog",{name:/identitas kas/});
+      await expect(identity.getByRole("status").filter({hasText:"Identitas kas tersimpan."})).toBeVisible();
+      await identity.getByRole("button",{name:"Tutup",exact:true}).click();
+      await expect(identity).toBeHidden();
       await expect(
         page.getByRole("button", { name: "Publikasikan portal" }),
       ).toBeVisible();
@@ -239,7 +241,7 @@ for (const size of sizes) {
         page.getByText("Belum ada data yang sesuai dengan filter ini."),
       ).toBeVisible();
       await page.goto("/dashboard/ledger");
-      await capture(page, "customer-cashflow", "Cashflow");
+      await capture(page, "customer-cashflow", "Arus Kas");
 
       await dashboardLink(page, "Transparansi");
       await expect(page.getByRole("checkbox")).toHaveCount(8);
@@ -274,10 +276,12 @@ for (const size of sizes) {
         .getByRole("dialog")
         .getByRole("button", { name: "Konfirmasi", exact: true })
         .click();
-      await expect(page.getByLabel("Slug portal")).toHaveAttribute(
-        "readonly",
-        "",
-      );
+      await page.getByRole("button",{name:"Edit identitas kas"}).click();
+      const lockedIdentity=page.getByRole("dialog",{name:"Edit identitas kas"});
+      await expect(lockedIdentity.getByLabel("Slug portal")).toHaveAttribute("readonly","");
+      await expect(lockedIdentity.getByLabel("Slug portal")).toHaveValue(slug);
+      await lockedIdentity.getByRole("button",{name:"Tutup",exact:true}).click();
+      await expect(lockedIdentity).toBeHidden();
       await expect(page.getByLabel("Alamat publik")).toHaveValue(
         process.env.APP_ORIGIN + "/member/" + slug,
       );
@@ -424,7 +428,7 @@ for (const size of sizes) {
       const adminPage = await admins.newPage();
       try {
         await adminPage.goto("/admin");
-        await capture(adminPage, "admin-ringkasan", "Administrasi");
+        await capture(adminPage, "admin-ringkasan", "Ringkasan");
         for (const [key, title] of [
           ["pelanggan", "Pelanggan"],
           ["paket", "Paket Langganan"],

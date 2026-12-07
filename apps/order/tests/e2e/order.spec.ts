@@ -230,6 +230,7 @@ test("admin activation, owner catalog, guest order, cashier conflict and paid re
  await activate.getByLabel("Username pemilik").fill(owner);
  
  await activate.getByLabel("Pembayaran langganan telah diterima").check();
+ await expect.poll(()=>activate.locator("form").evaluate((form:HTMLFormElement)=>form.checkValidity())).toBe(true);
  await activate.getByRole("button",{name:"Buat akun dan aktifkan"}).click();
  const ownerTemp=await issuedPassword(page);await page.goto("/admin?bagian=pelanggan");await expect(page.getByText(slug+" · "+owner)).toBeVisible();
  const ownerContext=await browser.newContext({baseURL:"http://localhost:3140",viewport:{width:390,height:844}}),ownerPage=await ownerContext.newPage();
@@ -598,6 +599,7 @@ await expect(guest.getByRole("heading",{name:"Total Rp40.000"})).toBeVisible();
  await activate.getByLabel("Username pemilik").fill(otherUser);
  
  await activate.getByLabel("Pembayaran langganan telah diterima").check();
+ await expect.poll(()=>activate.locator("form").evaluate((form:HTMLFormElement)=>form.checkValidity())).toBe(true);
  await activate.getByRole("button",{name:"Buat akun dan aktifkan"}).click();
  const otherTemp=await issuedPassword(page);await page.goto("/admin?bagian=pelanggan");await expect(page.getByText("pesisir-"+suffix+" · "+otherUser)).toBeVisible();
  const other=await browser.newContext({baseURL:base});
@@ -740,7 +742,11 @@ for(const width of [390,1440])test('canonical store navigation '+width,async({pa
  await page.setViewportSize({width,height:844});
  await page.goto('/');
  await expect(page.locator('.hero a[href^="https://wa.me/"]')).toHaveCount(0);
- await expect(page.locator('main footer')).toHaveCount(0);
+ const footer=page.locator('main footer');
+ await expect(footer).toHaveCount(1);
+ await expect(footer).toHaveClass('mumix-ecosystem-footer');
+ await expect(footer.getByRole('link')).toHaveCount(1);
+ await expect(footer.getByRole('link')).toHaveAttribute('href','https://www.mumix.biz.id/');
  await expect(page.locator('body > .mumix-work-footer')).not.toBeVisible();
  await expect(page.getByRole('heading',{name:'Pertanyaan umum',exact:true})).toBeVisible();
  const nav=page.getByRole('navigation',{name:'Navigasi utama'});

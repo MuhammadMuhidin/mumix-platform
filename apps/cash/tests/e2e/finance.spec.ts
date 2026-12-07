@@ -109,7 +109,7 @@ test("retry DIRECT setelah respons hilang dan reload tidak menggandakan ledger; 
   await page.getByRole("button", { name: "Terapkan" }).click();
   await expect(page.getByRole("heading", { name: "Retry sintetis" })).toBeVisible();
   await expect(page).not.toHaveURL(/Retry|[?&]q=/);
-  await page.getByRole("textbox", { name: "Cari" }).fill("Pencarian berbeda");
+  await page.getByRole("searchbox", { name: "Cari" }).fill("Pencarian berbeda");
   await page.getByRole("button", { name: "Terapkan" }).click();
   await expect(page.getByText("Belum ada data",{exact:true})).toBeVisible();
   await expect(page).not.toHaveURL(/Pencarian|[?&]q=/);

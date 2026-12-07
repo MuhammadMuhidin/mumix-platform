@@ -11,7 +11,8 @@ export async function dashboardLink(page: Page, label: string) {
   const names: Record<string,string> = {Cashflow:"Arus Kas",Iuran:"Iuran & tagihan","Tagihan dan tunggakan":"Iuran & tagihan",Verifikasi:"Verifikasi bukti"};
   const name = names[label] ?? label;
   const trigger = page.getByRole("button", { name: "Buka menu", exact: true });
-  if (await trigger.isVisible()) {
+  if (await page.evaluate(() => matchMedia('(max-width:44rem)').matches)) {
+    await expect(trigger).toBeVisible();
     await trigger.click();
     const drawer = page.getByRole("dialog", { name: "Menu utama" });
     await expect(drawer).toBeVisible();
@@ -23,7 +24,8 @@ export async function dashboardLink(page: Page, label: string) {
   } else {
     const nav=page.locator(".mumix-dashboard-side nav").first();
     await expect(nav).toBeVisible();
-    await expect(nav).toHaveCSS("display", "grid");
+    await expect(trigger).toBeHidden();
+    await expect(nav).toHaveCSS("display", "flex");
     await nav.getByRole("link", { name, exact: true }).click();
   }
   if (invoice) {
