@@ -6,7 +6,10 @@ const {availability,createBooking}=await import('../../src/server/engine.mjs');c
 const dbAdmin=new pg.Client({connectionString:url});await dbAdmin.connect();
 const config={schedule:Array.from({length:7},(_,day)=>({day,start:0,end:1440})),leadMin:0,leadMax:43200,holdMinutes:30,retryMinutes:15,maxRetries:2,lateMinutes:15};
 const policy={pricing:'session',perParticipant:false,rates:[],depositKind:'percent',depositValue:50,settleBefore:'complete',refundRules:[],reschedule:{enabled:false,cutoffMinutes:0,maxChanges:0,confirmation:'manual'},fields:[],description:''};
-const q=(sql,params)=>dbAdmin.query(sql,params);
+/** @param {string} sql @param {unknown[]} [params] */
+const q=(sql,params)=>dbAdmin.query({text:sql,values:params});
+/** @param {unknown} error @param {number} status */
+const hasStatus=(error,status)=>typeof error==='object'&&error!==null&&'status'in error&&error.status===status;
 async function fixture(kind='exclusive'){
  const slug='test-'+randomUUID(),t=(await q("INSERT INTO tenants(slug,name,publication,published_at,expires_at,config) VALUES($1,'Fixture','live',now(),now()+interval '2 days',$2) RETURNING id",[slug,JSON.stringify(config)])).rows[0].id;
  const s=(await q("INSERT INTO services(tenant_id,name,confirmation,payment_mode,duration_min,duration_max,duration_step,min_participants,max_participants,price,config) VALUES($1,'Fixture','auto','onsite',60,60,60,1,4,10000,$2) RETURNING id",[t,JSON.stringify(policy)])).rows[0].id;
@@ -20,10 +23,10 @@ async function request(f,range=f.range){const v=await availability(f.slug,range)
 test('concurrent exclusive booking is serialized and replay is idempotent',async()=>{
  const f=await fixture(),x=await request(f),y=await request(f);
  const all=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(all.filter(v=>v.status==='fulfilled').length,1);
- const index=all.findIndex(v=>v.status==='fulfilled'),ok=all[index].value,replay=await createBooking(f.slug,index===0?x:y);assert.equal(replay.id,ok.id);assert.equal(replay.token,ok.token);assert.equal((await status(ok.token)).id,ok.id);
+ const index=all.findIndex(v=>v.status==='fulfilled'),result=all[index];assert.ok(result&&result.status==='fulfilled');const ok=result.value,replay=await createBooking(f.slug,index===0?x:y);assert.equal(replay.id,ok.id);assert.equal(replay.token,ok.token);assert.equal((await status(ok.token)).id,ok.id);
 });
 test('shared capacity counts holds/confirmed bookings across connections',async()=>{const f=await fixture('shared'),x=await request(f),y=await request(f);const res=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(res.filter(v=>v.status==='fulfilled').length,1);});
-test('foreign service from another tenant and stale prices are rejected',async()=>{const f=await fixture(),g=await fixture();await assert.rejects(()=>availability(f.slug,{...f.range,serviceId:g.s}));const x=await request(f);await q('UPDATE services SET price=20000 WHERE tenant_id=$1 AND id=$2',[f.t,f.s]);await assert.rejects(()=>createBooking(f.slug,x),e=>e.status===409);});
+test('foreign service from another tenant and stale prices are rejected',async()=>{const f=await fixture(),g=await fixture();await assert.rejects(()=>availability(f.slug,{...f.range,serviceId:g.s}));const x=await request(f);await q('UPDATE services SET price=20000 WHERE tenant_id=$1 AND id=$2',[f.t,f.s]);await assert.rejects(()=>createBooking(f.slug,x),e=>hasStatus(e,409));});
 test('migration history exists and runtime cannot mutate it',async()=>{
  const result=await q(`SELECT count(*)::int AS applied,
  has_table_privilege(current_user,'public.schema_migrations','SELECT') AS can_read,
@@ -42,11 +45,11 @@ test('admin password change revokes old sessions and verifies the old password',
  const username='admin-'+randomUUID(), password='original test password', next='replacement test password';
  await q("INSERT INTO accounts(username,password_hash,role) VALUES($1,$2,'admin')",[username,await hashPassword(password)]);
  const first=await login(username,password),second=await login(username,password),actor=await session(first.raw,['admin']);
- await assert.rejects(()=>changeAdminPassword(first.raw,actor,'incorrect',next),e=>e.status===400);
+ await assert.rejects(()=>changeAdminPassword(first.raw,actor,'incorrect',next),e=>hasStatus(e,400));
  const fresh=await changeAdminPassword(first.raw,actor,password,next);
- for(const raw of [first.raw,second.raw])await assert.rejects(()=>session(raw,['admin']),e=>e.status===401);
+ for(const raw of [first.raw,second.raw])await assert.rejects(()=>session(raw,['admin']),e=>hasStatus(e,401));
  await session(fresh,['admin']);
- await assert.rejects(()=>login(username,password),e=>e.status===401);
+ await assert.rejects(()=>login(username,password),e=>hasStatus(e,401));
  await login(username,next);
 });
 async function accountFor(tenant,role='owner'){
@@ -62,7 +65,7 @@ test('profile changes cannot invalidate an active scheduled session',async()=>{
  const {localParts}=await import('../../src/domain/availability.mjs');
  const local=localParts(Date.parse(f.range.start),'Asia/Jakarta');
  const next={...config,slug:f.slug,name:'Fixture',timezone:'Asia/Jakarta',description:'',address:'',contact:'',maps:'',accent:'#7856b8',schedule:[{day:(local.day+3)%7,start:540,end:600}]};
- await assert.rejects(()=>catalogCommand(owner.actor,{action:'profile',data:next}),e=>e.status===409&&/berbenturan dengan sesi/.test(e.message));
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'profile',data:next}),e=>hasStatus(e,409)&&/berbenturan dengan sesi/.test(e instanceof Error?e.message:''));
  await deactivateSession(owner.actor,f.range.sessionId);
  await catalogCommand(owner.actor,{action:'profile',data:next});
  assert.deepEqual((await q('SELECT config FROM tenants WHERE id=$1',[f.t])).rows[0].config.schedule,next.schedule);
@@ -83,7 +86,7 @@ test('public catalog exposes only business closure intervals and blocks booking'
  assert.equal(data.tenant.closures.length,1);
  assert.deepEqual(Object.keys(data.tenant.closures[0]).sort(),['ends_at','starts_at']);
  assert.ok(isClosedDate(date,data.tenant));
- await assert.rejects(()=>availability(f.slug,{...f.range,start:new Date(Date.parse(closure.start)+3600000).toISOString(),end:new Date(Date.parse(closure.start)+7200000).toISOString()}),e=>e.status===409);
+ await assert.rejects(()=>availability(f.slug,{...f.range,start:new Date(Date.parse(closure.start)+3600000).toISOString(),end:new Date(Date.parse(closure.start)+7200000).toISOString()}),e=>hasStatus(e,409));
  await catalogCommand(owner.actor,{action:'publication',state:'paused'});
  assert.equal((await publicCatalog(f.slug)).accepting,false);
 });
@@ -93,17 +96,17 @@ test('owner initial credentials are restricted, expire and cannot be reused',asy
  const username='first-'+randomUUID(),password='temporary-'+randomUUID(),next='permanent-'+randomUUID();
  const account=(await q("INSERT INTO accounts(tenant_id,username,password_hash,role,must_change_password,temporary_password_expires_at) VALUES($1,$2,$3,'owner',true,now()+interval '24 hours') RETURNING id",[f.t,username,await hashPassword(password)])).rows[0];
  const first=await login(username,password),second=await login(username,password);
- await assert.rejects(()=>session(first.raw,['owner']),e=>e.status===403);
+ await assert.rejects(()=>session(first.raw,['owner']),e=>hasStatus(e,403));
  const actor=await session(first.raw,['owner'],true);assert.equal(actor.must_change_password,true);
- await assert.rejects(()=>changePassword(first.raw,actor,'',password),e=>e.status===400);
+ await assert.rejects(()=>changePassword(first.raw,actor,'',password),e=>hasStatus(e,400));
  const fresh=await changePassword(first.raw,actor,'',next);
  await session(fresh,['owner']);
- for(const raw of [first.raw,second.raw])await assert.rejects(()=>session(raw,['owner']),e=>e.status===401);
- await assert.rejects(()=>login(username,password),e=>e.status===401);
+ for(const raw of [first.raw,second.raw])await assert.rejects(()=>session(raw,['owner']),e=>hasStatus(e,401));
+ await assert.rejects(()=>login(username,password),e=>hasStatus(e,401));
  const again=await login(username,next);
  await q("UPDATE accounts SET must_change_password=true,temporary_password_expires_at=now()-interval '1 second' WHERE id=$1",[account.id]);
- await assert.rejects(()=>session(again.raw,['owner'],true),e=>e.status===401);
- await assert.rejects(()=>login(username,next),e=>e.status===401);
+ await assert.rejects(()=>session(again.raw,['owner'],true),e=>hasStatus(e,401));
+ await assert.rejects(()=>login(username,next),e=>hasStatus(e,401));
 });
 test('reservation summary is tenant scoped and independent of page offset',async()=>{
  const f=await fixture(),g=await fixture();await createBooking(f.slug,await request(f));await createBooking(g.slug,await request(g));
@@ -116,19 +119,19 @@ test('reservation summary is tenant scoped and independent of page offset',async
 test('owner staff reset revokes sessions and rejects foreign tenant staff',async()=>{
  const f=await fixture(),g=await fixture(),owner=await accountFor(f.t),staff=await accountFor(f.t,'staff'),foreign=await accountFor(g.t,'staff');
  const {catalogCommand}=await import('../../src/server/catalog.mjs');const {session,login}=await import('../../src/server/auth.mjs');
- await assert.rejects(()=>catalogCommand(owner.actor,{action:'staff_reset',id:foreign.actor.id}),e=>e.status===404);
- await assert.rejects(()=>catalogCommand(owner.actor,{action:'staff_reset',id:staff.actor.id,password:'manual override forbidden'}),e=>e.status===400);
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'staff_reset',id:foreign.actor.id}),e=>hasStatus(e,404));
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'staff_reset',id:staff.actor.id,password:'manual override forbidden'}),e=>hasStatus(e,400));
  const {credential:password}=await catalogCommand(owner.actor,{action:'staff_reset',id:staff.actor.id});
  assert.match(password,/^[0-9a-f]{64}$/);
- await assert.rejects(()=>session(staff.raw,['staff']),e=>e.status===401);
+ await assert.rejects(()=>session(staff.raw,['staff']),e=>hasStatus(e,401));
  await login(staff.username,password);await session(foreign.raw,['staff']);
 });
 test('owner asset preview rejects foreign QRIS and staff roles',async()=>{
  const f=await fixture(),g=await fixture(),owner=await accountFor(f.t),staff=await accountFor(f.t,'staff');
  const {ownerAsset}=await import('../../src/server/assets.mjs');
  const id=(await q("INSERT INTO media_assets(tenant_id,purpose,object_key) VALUES($1,'qris',$2) RETURNING id",[g.t,g.t+'/fixture.webp'])).rows[0].id;
- await assert.rejects(()=>ownerAsset(owner.actor,id),e=>e.status===404);
- await assert.rejects(()=>ownerAsset(staff.actor,id),e=>e.status===403);
+ await assert.rejects(()=>ownerAsset(owner.actor,id),e=>hasStatus(e,404));
+ await assert.rejects(()=>ownerAsset(staff.actor,id),e=>hasStatus(e,403));
 });
 test('QRIS replacement keeps historical image and refuses preview of unreferenced old QRIS',async()=>{
  const f=await fixture(),owner=await accountFor(f.t);
@@ -142,7 +145,7 @@ test('QRIS replacement keeps historical image and refuses preview of unreference
  const row=(await q('SELECT details FROM payment_methods WHERE tenant_id=$1 AND id=$2',[f.t,method])).rows[0];
  assert.equal(row.details.qrAssetId,next);
  assert.equal((await q('SELECT active FROM media_assets WHERE tenant_id=$1 AND id=$2',[f.t,old])).rows[0].active,true);
- await assert.rejects(()=>ownerAsset(owner.actor,old),e=>e.status===404);
+ await assert.rejects(()=>ownerAsset(owner.actor,old),e=>hasStatus(e,404));
 });
 test('weekly schedule calendar scopes overlapping historical records by tenant and validates dates',async()=>{
  const f=await fixture(),g=await fixture(),owner=await accountFor(f.t);
@@ -150,7 +153,7 @@ test('weekly schedule calendar scopes overlapping historical records by tenant a
  const start='2026-12-01T15:00:00Z',end='2026-12-01T19:00:00Z';
  await q("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$3,$4,'Own'),($2,$3,$4,'Foreign')",[f.t,g.t,start,end]);
  const result=await catalogCalendar(owner.actor,'2026-12-01','blocks');assert.equal(result.entries.length,1);assert.equal(result.entries[0].reason,'Own');
- await assert.rejects(()=>catalogCalendar(owner.actor,'2026-02-31','blocks'),e=>e.status===400);
+ await assert.rejects(()=>catalogCalendar(owner.actor,'2026-02-31','blocks'),e=>hasStatus(e,400));
 });
 test.after(async()=>{await dbAdmin.end();await db().end();});
 
@@ -161,15 +164,15 @@ test('guard blocks last required resource and warns if an alternative exists',as
  const id=(await q('SELECT id FROM resources WHERE tenant_id=$1',[f.t])).rows[0].id;
  const cmd={action:'master_state',data:{kind:'resource',id,operation:'deactivate'}};
  const impact=await catalogCommand(owner.actor,cmd,true);assert.equal(impact.decision,'BLOCK');assert.equal(impact.facts.find(x=>x.label==='Layanan kehilangan sumber daya wajib').count,1);
- await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
+ await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>hasStatus(e,409));
  const other=(await q("INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,'Alternate','exclusive',1) RETURNING id",[f.t])).rows[0].id;
  await q("INSERT INTO service_resources(tenant_id,service_id,resource_id,group_key,selection) VALUES($1,$2,$3,'main','auto')",[f.t,f.s,other]);
  assert.equal((await catalogCommand(owner.actor,cmd,true)).decision,'WARN');
  const booking=await createBooking(f.slug,await request(f));assert.ok(booking.id);
  const allocated=(await q('SELECT resource_id FROM allocations WHERE tenant_id=$1 AND booking_id=$2',[f.t,booking.id])).rows[0].resource_id;
- await assert.rejects(()=>catalogCommand(owner.actor,{...cmd,data:{...cmd.data,id:allocated}}),e=>e.status===409);
+ await assert.rejects(()=>catalogCommand(owner.actor,{...cmd,data:{...cmd.data,id:allocated}}),e=>hasStatus(e,409));
  const foreignId=(await q('SELECT id FROM resources WHERE tenant_id=$1',[foreign.t])).rows[0].id;
- await assert.rejects(()=>catalogCommand(owner.actor,{...cmd,data:{...cmd.data,id:foreignId}},true),e=>e.status===404);
+ await assert.rejects(()=>catalogCommand(owner.actor,{...cmd,data:{...cmd.data,id:foreignId}},true),e=>hasStatus(e,404));
 });
 test('last required payment method is protected and preview does not change it',async()=>{
  const f=await fixture(),owner=await accountFor(f.t);const {catalogCommand}=await import('../../src/server/catalog.mjs');
@@ -177,14 +180,14 @@ test('last required payment method is protected and preview does not change it',
  const m=(await q("INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,'bank','Bank',$2) RETURNING id",[f.t,JSON.stringify({bank:'Bank',accountName:'Fixture',accountNumber:'123'})])).rows[0].id;
  const cmd={action:'master_state',data:{kind:'method',id:m,operation:'deactivate'}};
  assert.equal((await catalogCommand(owner.actor,cmd,true)).decision,'BLOCK');
- await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
+ await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>hasStatus(e,409));
  assert.equal((await q('SELECT active FROM payment_methods WHERE tenant_id=$1 AND id=$2',[f.t,m])).rows[0].active,true);
 });
 test('admin cannot block tenant with active booking; limited remains available',async()=>{
  const f=await fixture(),admin=await accountFor(null,'admin'),b=await createBooking(f.slug,await request(f));const {adminCommand}=await import('../../src/server/admin.mjs');
  const cmd={action:'suspend',tenantId:f.t,state:'blocked',reason:'Fixture'};
  assert.equal((await adminCommand(admin.actor,cmd,true)).decision,'BLOCK');
- await assert.rejects(()=>adminCommand(admin.actor,cmd),e=>e.status===409);
+ await assert.rejects(()=>adminCommand(admin.actor,cmd),e=>hasStatus(e,409));
  await adminCommand(admin.actor,{...cmd,state:'limited'});
  assert.equal((await status(b.token)).id,b.id);
 });
@@ -193,7 +196,7 @@ test('guard previews schedule conflicts and prevents the last live service from 
  const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));const {catalogCommand}=await import('../../src/server/catalog.mjs');
  const cmd={action:'block',data:{resourceId:null,start:f.range.start,end:f.range.end,reason:'Conflict'}};
  const impact=await catalogCommand(owner.actor,cmd,true);assert.equal(impact.decision,'BLOCK');assert.equal(impact.facts.find(x=>x.label==='Reservasi berbenturan').count,1);
- await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
+ await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>hasStatus(e,409));
  const g=await fixture(),other=await accountFor(g.t);
  const service={action:'master_state',data:{kind:'service',id:g.s,operation:'deactivate'}};
  assert.equal((await catalogCommand(other.actor,service,true)).decision,'BLOCK');
@@ -210,7 +213,7 @@ test('payment continuity must be confirmed before changing a method used by acti
  const b=await createBooking(f.slug,{...await request(f),methodId:m});
  const cmd={action:'payment_method',data:{id:m,kind:'bank',label:'Bank',details:{...details,accountNumber:'456'}}};
  const impact=await catalogCommand(owner.actor,cmd,true);assert.equal(impact.decision,'WARN');assert.equal(impact.requiresPaymentContinuity,true);
- await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
+ await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>hasStatus(e,409));
  await catalogCommand(owner.actor,{...cmd,confirmPreviousPayment:true});
  assert.equal((await status(b.token)).method.details.accountNumber,'123');
 });
@@ -232,7 +235,7 @@ test('manual slot previews are scoped and report actual allocation conflicts',as
  const [before]=await manualSlots(owner.actor,[f.range]);assert.equal(before.available,true);assert.ok(before.quoteHash);
  await createBooking(f.slug,await request(f));
  const [after,other]=await manualSlots(owner.actor,[f.range,foreign.range]);assert.equal(after.available,false);assert.equal(other.available,false);
- await assert.rejects(()=>manualSlots(owner.actor,Array(13).fill(f.range)),e=>e.status===400);
+ await assert.rejects(()=>manualSlots(owner.actor,Array(13).fill(f.range)),e=>hasStatus(e,400));
 });
 
 test('reconciliation is tenant isolated, idempotent and retains history',async()=>{
@@ -255,7 +258,9 @@ test('automatic completion requires snapshot opt-in, check-in and actual settlem
  const f=await fixture(),g=await fixture();
  const {tx,tenantLock}=await import('../../src/server/db.mjs');
  const {reconcileTenant}=await import('../../src/server/reconcile.mjs');
- for(const [fixtureData,price] of [[f,0],[g,10000]]){
+ /** @type {[Awaited<ReturnType<typeof fixture>>, number][]} */
+ const cases=[[f,0],[g,10000]];
+ for(const [fixtureData,price] of cases){
   await q("UPDATE services SET price=$3,config=jsonb_set(config,'{autoComplete}','true'::jsonb) WHERE tenant_id=$1 AND id=$2",[fixtureData.t,fixtureData.s,price]);
   const b=await createBooking(fixtureData.slug,await request(fixtureData));
   await q("UPDATE bookings SET status='checked_in',checked_in_at=now()-interval '2 hours',starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND id=$2",[fixtureData.t,b.id]);
@@ -273,18 +278,18 @@ test('pending cancellation cannot be replaced, bypassed, or resolved by a stale 
  const repeats=await Promise.all([publicCancel(b.token,{reason:'Ulang 1'}),publicCancel(b.token,{reason:'Ulang 2'})]);
  for(const result of repeats)assert.deepEqual(result,{id:first,status:'pending',reason:'Alasan awal'});
  assert.equal((await status(b.token)).cancellations.length,1);
- await assert.rejects(()=>lifecycleCommand(owner.actor,{action:'cancel',bookingId:b.id,reason:'Lewati pengajuan',business:false}),e=>e.status===409);
+ await assert.rejects(()=>lifecycleCommand(owner.actor,{action:'cancel',bookingId:b.id,reason:'Lewati pengajuan',business:false}),e=>hasStatus(e,409));
  await lifecycleCommand(owner.actor,{action:'reject_cancel',bookingId:b.id,cancellationId:first,reason:'Ditolak'});
  const second=await seed('Pengajuan baru');
- await assert.rejects(()=>lifecycleCommand(owner.actor,{action:'approve_cancel',bookingId:b.id,cancellationId:first}),e=>e.status===409);
- await assert.rejects(()=>lifecycleCommand(owner.actor,{action:'reject_cancel',bookingId:b.id,cancellationId:first,reason:'Lama'}),e=>e.status===409);
+ await assert.rejects(()=>lifecycleCommand(owner.actor,{action:'approve_cancel',bookingId:b.id,cancellationId:first}),e=>hasStatus(e,409));
+ await assert.rejects(()=>lifecycleCommand(owner.actor,{action:'reject_cancel',bookingId:b.id,cancellationId:first,reason:'Lama'}),e=>hasStatus(e,409));
  const result=await lifecycleCommand(owner.actor,{action:'approve_cancel',bookingId:b.id,cancellationId:second});
  assert.equal(result.status,'cancelled');
  const current=await status(b.token);
  assert.equal(current.status,'cancelled');assert.equal(current.cancellations.find(c=>c.id===first).state,'rejected');assert.equal(current.cancellations.find(c=>c.id===second).state,'approved');
 });
 
-test('public consent and cancellation policy are enforced using the booking snapshot',async()=>{const f=await fixture();await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','false') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const x=await request(f);await assert.rejects(()=>createBooking(f.slug,{...x,consent:false}),e=>e.status===400);const b=await createBooking(f.slug,x);await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','true') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const {publicCancel}=await import('../../src/server/lifecycle.mjs');await assert.rejects(()=>publicCancel(b.token,{reason:'Uji'}),e=>e.status===409);assert.equal((await status(b.token)).cancellationEnabled,false);});
+test('public consent and cancellation policy are enforced using the booking snapshot',async()=>{const f=await fixture();await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','false') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const x=await request(f);await assert.rejects(()=>createBooking(f.slug,{...x,consent:false}),e=>hasStatus(e,400));const b=await createBooking(f.slug,x);await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','true') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const {publicCancel}=await import('../../src/server/lifecycle.mjs');await assert.rejects(()=>publicCancel(b.token,{reason:'Uji'}),e=>hasStatus(e,409));assert.equal((await status(b.token)).cancellationEnabled,false);});
 
 test('automatic payment references, historical exceptional receipts and refund settlement are replay safe',async()=>{
  const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));
@@ -308,9 +313,9 @@ test('automatic payment references, historical exceptional receipts and refund s
  assert.equal(refunds[0].ledgerId,refunds[1].ledgerId);
  assert.equal((await status(b.token)).refundDestination,null);
  assert.equal((await receipt(b.token,refunds[0].ledgerId)).documentKind,'refund');
- await assert.rejects(()=>saveRefundDestination(b.token,{bank:'Bank Uji',accountNumber:'1234567890',accountName:'Fixture'}),e=>e.status===409);
+ await assert.rejects(()=>saveRefundDestination(b.token,{bank:'Bank Uji',accountNumber:'1234567890',accountName:'Fixture'}),e=>hasStatus(e,409));
  const late={action:'late_receipt',bookingId:b.id,evidenceId:await evidence(),amount:2500,method:'bank',issue:'duplicate'};
- await assert.rejects(()=>paymentCommand(owner.actor,late),e=>e.status===410);
+ await assert.rejects(()=>paymentCommand(owner.actor,late),e=>hasStatus(e,410));
  const unchanged=await status(b.token);
  assert.equal(unchanged.status,'cancelled');assert.equal(unchanged.received,10000);assert.equal(unchanged.refunded,10000);assert.equal(unchanged.refunds.filter(o=>o.state==='due').length,0);
  // Seed a historical extra receipt and an outstanding refund, as recorded by the previous release.
@@ -337,7 +342,7 @@ test('public proof rejects a changed amount before accepting image data',async()
  const {uploadProof}=await import('../../src/server/payments.mjs');
  for(const amount of [1,4999,5001]){
   const req=new Request('http://localhost/proof',{method:'POST',headers:{'x-payment-amount':String(amount),'x-request-key':randomBytes(32).toString('hex')},body:'not an image'});
-  await assert.rejects(()=>uploadProof(b.token,req),e=>e.status===409&&/Nominal pembayaran berubah/.test(e.message));
+  await assert.rejects(()=>uploadProof(b.token,req),e=>hasStatus(e,409)&&/Nominal pembayaran berubah/.test(e instanceof Error?e.message:''));
  }
 });
 
@@ -374,7 +379,7 @@ test('booking-first proof rejection requires a reason and does not record funds'
  const {owner,b,proofId}=await paidBookingFixture();
  const {paymentCommand}=await import('../../src/server/payments.mjs');
  const cmd={action:'verify_exact',bookingId:b.id,proofId,accept:false};
- await assert.rejects(()=>paymentCommand(owner.actor,cmd),e=>e.status===400);
+ await assert.rejects(()=>paymentCommand(owner.actor,cmd),e=>hasStatus(e,400));
  await paymentCommand(owner.actor,{...cmd,reason:'Dana belum diterima'});
  const current=await status(b.token);
  assert.equal(current.status,'correction');assert.equal(current.received,0);
@@ -393,7 +398,7 @@ test('booking-first expiry releases the slot while pending proof and refund rema
  assert.equal((await paymentCommand(owner.actor,cmd)).ledgerId,accepted.ledgerId);
  const closed=await status(b.token),ob=closed.refunds.find(o=>o.state==='due');
  assert.equal(closed.status,'expired');assert.equal(Number(ob.amount),10000);
- await assert.rejects(()=>saveRefundDestination(b.token,{bank:'Bank Uji',accountNumber:'1234567890',accountName:'Fixture'}),e=>e.status===410);
+ await assert.rejects(()=>saveRefundDestination(b.token,{bank:'Bank Uji',accountNumber:'1234567890',accountName:'Fixture'}),e=>hasStatus(e,410));
  const refund={action:'refund_simple',bookingId:b.id,obligationId:ob.id};
  const results=await Promise.all([paymentCommand(owner.actor,refund),paymentCommand(owner.actor,refund)]);
  assert.ok(results[0].ledgerId);assert.equal(results[0].ledgerId,results[1].ledgerId);
@@ -403,4 +408,4 @@ test('booking-first expiry releases the slot while pending proof and refund rema
  assert.equal(settled.status,'expired');assert.equal(settled.refunded,10000);
 });
 
-test('legacy visitor questions no longer block booking; consent is required on both channels',async()=>{const f=await fixture(),owner=await accountFor(f.t);await q("UPDATE services SET config=jsonb_set(config,'{fields}',$3::jsonb) WHERE tenant_id=$1 AND id=$2",[f.t,f.s,JSON.stringify([{key:'team',label:'Nama tim',type:'text',required:true,options:[]}])]);const {publicCatalog}=await import('../../src/server/public.mjs');const catalog=await publicCatalog(f.slug);assert.deepEqual(catalog.services.find(s=>s.id===f.s).fields,[]);const x=await request(f);await assert.rejects(()=>createBooking(null,{...x,consent:false},owner.actor),e=>e.status===400);const b=await createBooking(f.slug,x);const row=(await q('SELECT answers,snapshot FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,b.id])).rows[0];assert.deepEqual(row.answers,{});assert.deepEqual(row.snapshot.policy.fields,[]);assert.equal(row.snapshot.termsAccepted,true);const y=await request(f,{...f.range,start:new Date(Date.parse(f.range.start)+7200000).toISOString(),end:new Date(Date.parse(f.range.end)+7200000).toISOString()});const manual=await createBooking(null,{...y,answers:{team:'ignored'}},owner.actor);assert.deepEqual((await q('SELECT answers FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,manual.id])).rows[0].answers,{});});
+test('legacy visitor questions no longer block booking; consent is required on both channels',async()=>{const f=await fixture(),owner=await accountFor(f.t);await q("UPDATE services SET config=jsonb_set(config,'{fields}',$3::jsonb) WHERE tenant_id=$1 AND id=$2",[f.t,f.s,JSON.stringify([{key:'team',label:'Nama tim',type:'text',required:true,options:[]}])]);const {publicCatalog}=await import('../../src/server/public.mjs');const catalog=await publicCatalog(f.slug);assert.deepEqual(catalog.services.find(s=>s.id===f.s).fields,[]);const x=await request(f);await assert.rejects(()=>createBooking(null,{...x,consent:false},owner.actor),e=>hasStatus(e,400));const b=await createBooking(f.slug,x);const row=(await q('SELECT answers,snapshot FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,b.id])).rows[0];assert.deepEqual(row.answers,{});assert.deepEqual(row.snapshot.policy.fields,[]);assert.equal(row.snapshot.termsAccepted,true);const y=await request(f,{...f.range,start:new Date(Date.parse(f.range.start)+7200000).toISOString(),end:new Date(Date.parse(f.range.end)+7200000).toISOString()});const manual=await createBooking(null,{...y,answers:{team:'ignored'}},owner.actor);assert.deepEqual((await q('SELECT answers FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,manual.id])).rows[0].answers,{});});
