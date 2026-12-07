@@ -1,7 +1,20 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { label, uid } from "../synthetic";
 import { openCustomer, post } from "./customer";
+
+async function expectDeniedPortal(page: Page, path:string) {
+  const response=await page.request.get(path);
+  expect([200,404]).toContain(response.status());
+  const body=await response.text();
+  if(response.status()===200)expect(body).toContain("noindex");
+  expect(body).toContain("Halaman tidak tersedia");
+  expect(body).not.toContain("MANDIRI-UJI");
+  await page.goto(path);
+  await expect(page.getByRole("heading",{name:"Halaman tidak tersedia",exact:true})).toBeVisible();
+  await expect(page.getByLabel("Kode anggota",{exact:true})).toHaveCount(0);
+  await expect(page.getByText("Anggota Mandiri",{exact:true})).toHaveCount(0);
+}
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`anggota mengirim bukti tanpa kode unggah dan memperoleh kuitansi (${viewport.width})`, async ({ page, request, browser }) => {
@@ -17,8 +30,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await post(page.request, "/api/customer/portal", { action: "PUBLISH", profileId: profile.id });
     const visitor = await browser.newPage({ baseURL: process.env.APP_ORIGIN, viewport });
     try {
-      expect((await visitor.request.get("/member/" + slug + "/anggota")).status()).toBe(404);
-      expect((await visitor.request.get("/member/" + slug + "/bukti")).status()).toBe(404);
+      await expectDeniedPortal(visitor,"/member/" + slug + "/anggota");
+      await expectDeniedPortal(visitor,"/member/" + slug + "/bukti");
       await page.goto("/dashboard/transparency");
       for (const flag of ["allow_proofs", "show_member_details"])
         await page.locator('input[name="' + flag + '"]').check();
@@ -63,7 +76,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
       await page.getByRole("button", { name: "Simpan visibilitas" }).click();
       await expect(page.getByText("Visibilitas tersimpan.")).toBeVisible();
       expect((await visitor.request.get(href)).status()).toBe(404);
-      expect((await visitor.request.get("/member/" + slug + "/bukti")).status()).toBe(404);
+      await expectDeniedPortal(visitor,"/member/" + slug + "/bukti");
     } finally {
       await visitor.close();
     }

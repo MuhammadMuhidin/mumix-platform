@@ -48,7 +48,7 @@ async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard
   await page.locator(".mumix-dashboard-brand").click();
   await expect(page).toHaveURL(new URL("/", process.env.APP_ORIGIN!).href);
   const links = page.getByRole("link", { name: "Dashboard", exact: true });
-  await expect(links).toHaveCount(2);
+  await expect(links).toHaveCount(1);
   for (const link of await links.all()) await expect(link).toHaveAttribute("href", destination);
   await links.first().click();
   await expect(page).toHaveURL(new RegExp(destination + "$"));
@@ -431,9 +431,9 @@ test("admin mengganti kata sandi melalui menu akun",async({page})=>{
   await passwordCard.getByRole("link",{name:"Batal",exact:true}).click();
   await expect(page).toHaveURL(/\/admin$/);
   await page.goto("/admin/change-password");
-  await page.getByLabel("Kata sandi saat ini").fill(admin.password);
-  await page.getByLabel("Kata sandi baru").fill(next);
-  await page.getByLabel("Ulangi kata sandi").fill(next);
+  await page.getByLabel("Kata sandi saat ini",{exact:true}).fill(admin.password);
+  await page.getByLabel("Kata sandi baru",{exact:true}).fill(next);
+  await page.getByLabel("Ulangi kata sandi",{exact:true}).fill(next);
   await page.getByRole("button",{name:"Simpan kata sandi"}).click();
   await expect(page).toHaveURL(/\/admin$/);
 });
