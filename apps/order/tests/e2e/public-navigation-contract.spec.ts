@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 for (const width of [390, 1440]) {
   test("public navigation tracks visible sections and login at " + width + "px", async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     const nav = page.getByRole("navigation", { name: "Navigasi utama" });

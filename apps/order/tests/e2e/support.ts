@@ -91,7 +91,7 @@ export async function createPlan(page: Page, name: string, days: number, price: 
   return { name, days, price, selection: name + " · Rp" + price.toLocaleString("id-ID") };
 }
 export type Plan = Awaited<ReturnType<typeof createPlan>>;
-export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, name: string, slug: string, username: string) {
+export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, name: string, slug: string, username: string, observe?: (page: Page) => void) {
   await admin.goto("/admin?bagian=aktivasi");
   const form = section(admin, "Aktifkan outlet");
   await form.getByLabel("Paket", { exact: true }).selectOption({ label: plan.selection });
@@ -106,6 +106,7 @@ export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, 
   const context = await browser.newContext({ baseURL: origin, viewport: mobile });
   try {
     const page = await context.newPage();
+    observe?.(page);
     const secret = await activatePassword(page, username, temporary, true);
     return { context, page, secret, username, slug, name };
   } catch (error) {

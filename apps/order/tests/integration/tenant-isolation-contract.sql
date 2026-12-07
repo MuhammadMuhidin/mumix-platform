@@ -17,9 +17,9 @@ BEGIN
   RAISE EXCEPTION 'Cross-tenant reference accepted';
  EXCEPTION WHEN foreign_key_violation THEN NULL;
  END;
- IF next_order_number('10000000-0000-4000-8000-000000000001','2026-11-30')<>1 OR next_order_number('10000000-0000-4000-8000-000000000001','2026-11-30')<>2 OR next_order_number('10000000-0000-4000-8000-000000000001','2026-12-01')<>1 THEN
-  RAISE EXCEPTION 'Daily numbering is not isolated';
- END IF;
+ IF next_order_number('10000000-0000-4000-8000-000000000001','2026-11-30')<>1 THEN RAISE EXCEPTION 'First daily number incorrect'; END IF;
+ IF next_order_number('10000000-0000-4000-8000-000000000001','2026-11-30')<>2 THEN RAISE EXCEPTION 'Daily number did not advance'; END IF;
+ IF next_order_number('10000000-0000-4000-8000-000000000001','2026-12-01')<>1 THEN RAISE EXCEPTION 'Daily number did not reset'; END IF;
 END $$;
 SELECT set_config('mumix.tenant_id','',true);
 DO $$ BEGIN

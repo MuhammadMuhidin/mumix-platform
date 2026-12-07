@@ -230,10 +230,9 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       return result;
     });
 
-    const ownerFixture = await provisionOwner(admin, browser, plan, outletName, slug, username);
+    const ownerFixture = await provisionOwner(admin, browser, plan, outletName, slug, username, watch);
     contexts.push(ownerFixture.context);
     const owner = ownerFixture.page;
-    watch(owner);
     const { table, secondTable, cashierTemporary } = await test.step("owner password, onboarding, catalog, operating schedule and staff", async () => {
       await assertPasswordGuard(owner);
       await inspectLayout(owner, "dashboard");
@@ -494,9 +493,8 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       }
       await test.info().attach("parallel-http-ms", { body: JSON.stringify(timings), contentType: "application/json" });
       const short = await createPlan(admin, "Paket Tujuh Hari " + suffix, 7, 15000);
-      const other = await provisionOwner(admin, browser, short, "Kedai Pesisir " + suffix, "pesisir-" + suffix, "other-" + suffix);
+      const other = await provisionOwner(admin, browser, short, "Kedai Pesisir " + suffix, "pesisir-" + suffix, "other-" + suffix, watch);
       contexts.push(other.context);
-      watch(other.page);
       const outsider = other.page;
       await expect(outsider.getByText(/Langganan berakhir dalam 7 hari/)).toBeVisible();
       await outsider.goto("/dashboard/orders");
