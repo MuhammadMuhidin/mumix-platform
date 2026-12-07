@@ -126,12 +126,12 @@ jobs:
         run: docker compose down
 
   wedding:
+    needs: scope
     if: needs.scope.outputs.wedding == 'true'
     defaults:
       run:
         working-directory: apps/wedding
     name: Wedding
-    needs: scope
     # Playwright 1.57.0 cannot install Chromium dependencies on ubuntu-26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 150
