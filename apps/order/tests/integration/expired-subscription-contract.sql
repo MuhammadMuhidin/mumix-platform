@@ -1,0 +1,29 @@
+-- Expiring and renewing a subscription must not revive a released collection.
+SET LOCAL ROLE order_tenant;
+SELECT set_config('mumix.tenant_id','10000000-0000-4000-8000-000000000001',true);
+
+DO $$
+DECLARE m uuid; k uuid;
+BEGIN
+ SELECT id INTO STRICT m FROM payment_methods WHERE tenant_id='10000000-0000-4000-8000-000000000001' AND kind='CASH';
+ IF NOT reserve_checkout('10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002',repeat('b',64)) THEN RAISE EXCEPTION 'Reservation failed'; END IF;
+ IF NOT start_payment('10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002',repeat('b',64),1,m) THEN RAISE EXCEPTION 'Collection failed'; END IF;
+ SELECT collection_key INTO STRICT k FROM orders WHERE id='60000000-0000-4000-8000-000000000001';
+ IF k IS NULL THEN RAISE EXCEPTION 'Missing collection key'; END IF;
+ IF reconcile_received_payment('10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',k,20000,'Verified funds') THEN RAISE EXCEPTION 'Recovery accepted during live lease'; END IF;
+END $$;
+RESET ROLE;
+
+UPDATE orders SET lock_expires_at=clock_timestamp()-interval '1 second' WHERE id='60000000-0000-4000-8000-000000000001';
+UPDATE outlets SET subscription_end=clock_timestamp()-interval '1 second' WHERE id='10000000-0000-4000-8000-000000000001';
+UPDATE outlets SET subscription_end=clock_timestamp()+interval '1 day' WHERE id='10000000-0000-4000-8000-000000000001';
+SET LOCAL ROLE order_tenant;
+DO $$
+DECLARE k uuid;
+BEGIN
+ SELECT collection_key INTO STRICT k FROM orders WHERE id='60000000-0000-4000-8000-000000000001';
+ IF NOT reconcile_no_payment('10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001',k,'Verified no funds') THEN RAISE EXCEPTION 'No-funds recovery failed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM orders WHERE id='60000000-0000-4000-8000-000000000001' AND status='EXPIRED' AND lock_owner IS NULL AND collection_key IS NULL) THEN RAISE EXCEPTION 'Expired subscription revived order'; END IF;
+ IF reserve_checkout('10000000-0000-4000-8000-000000000001','60000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000002',repeat('a',64)) THEN RAISE EXCEPTION 'Expired order accepted reservation'; END IF;
+END $$;
+ROLLBACK;

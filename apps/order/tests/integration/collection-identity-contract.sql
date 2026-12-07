@@ -5,8 +5,8 @@ SELECT set_config('mumix.tenant_id','10000000-0000-4000-8000-000000000009',true)
 SET LOCAL ROLE order_tenant;
 DO $$
 DECLARE reserved orders%ROWTYPE;
-DECLARE collecting orders%ROWTYPE;
-DECLARE method uuid;
+ collecting orders%ROWTYPE;
+ method uuid;
 BEGIN
  SELECT * INTO STRICT reserved FROM orders WHERE tenant_id=tenant_scope();
  SELECT id INTO STRICT method FROM payment_methods WHERE tenant_id=tenant_scope() AND kind='CASH';
@@ -34,8 +34,8 @@ UPDATE orders SET lock_expires_at=clock_timestamp()-interval '1 second' WHERE te
 SET LOCAL ROLE order_tenant;
 DO $$
 DECLARE old_attempt orders%ROWTYPE;
-DECLARE new_attempt orders%ROWTYPE;
-DECLARE owner_id uuid;
+ new_attempt orders%ROWTYPE;
+ owner_id uuid;
 BEGIN
  SELECT * INTO STRICT old_attempt FROM orders WHERE tenant_id=tenant_scope();
  SELECT id INTO STRICT owner_id FROM accounts WHERE tenant_id=tenant_scope() AND role='OWNER';

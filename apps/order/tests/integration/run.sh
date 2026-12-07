@@ -18,36 +18,30 @@ fi
 psql_test() { docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d order_test "$@"; }
 psql_test -c 'CREATE ROLE order_migrator NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE order_control NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE order_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS; ALTER SCHEMA public OWNER TO order_migrator; REVOKE ALL ON SCHEMA public FROM PUBLIC;'
 apply_migration() { { printf "SET ROLE order_migrator;\\n"; cat "$1"; } | psql_test; }
-apply_migration prisma/migrations/20261130000000_foundation/migration.sql
-psql_test < tests/integration/foundation.sql
-apply_migration prisma/migrations/20261130000100_checkout/migration.sql
-psql_test < tests/integration/checkout.sql
-apply_migration prisma/migrations/20261130000200_auth/migration.sql
-apply_migration prisma/migrations/20261130000300_operations/migration.sql
-apply_migration prisma/migrations/20261130000400_payment_recovery/migration.sql
-apply_migration prisma/migrations/20261130000500_release_guards/migration.sql
-psql_test < tests/integration/recovery.sql
-apply_migration prisma/migrations/20261130000600_business_invariants/migration.sql
-psql_test < tests/integration/business-invariants.sql
-psql_test < tests/integration/no-payment-expiry.sql
-apply_migration prisma/migrations/20261130000700_production_guards/migration.sql
-psql_test < tests/integration/recovery-reset.sql
-psql_test < tests/integration/production-guards.sql
-apply_migration prisma/migrations/20261130000800_collection_attempt/migration.sql
-apply_migration prisma/migrations/20261130000900_collection_version/migration.sql
-apply_migration prisma/migrations/20261130001000_photo_cleanup/migration.sql
-apply_migration prisma/migrations/20261130001100_plan_presentation/migration.sql
-psql_test < tests/integration/plan-presentation.sql
-apply_migration prisma/migrations/20261201001200_password_lifecycle/migration.sql
-psql_test < tests/integration/identity-contract.sql
-## All current migration files must be represented in this runner.
-# Historical checkpoints intentionally precede subsequent signature changes.
-mapfile -t expected_migrations < <(printf '%s\n' prisma/migrations/*/migration.sql | LC_ALL=C sort)
-mapfile -t tested_migrations < <(awk '/^apply_migration prisma\// {print $2}' tests/integration/run.sh | LC_ALL=C sort)
-if [[ "${expected_migrations[*]}" != "${tested_migrations[*]}" ]]; then
-  echo 'Integration runner migration coverage is incomplete.' >&2
+# Apply the complete current migration chain before testing application contracts.
+# Bash glob ordering is lexical under LC_ALL=C; each migration runs as order_migrator.
+export LC_ALL=C
+shopt -s nullglob
+migrations=(prisma/migrations/*/migration.sql)
+if (( ${#migrations[@]} == 0 )); then
+  echo 'No database migrations found.' >&2
   exit 1
 fi
+for migration in "${migrations[@]}"; do
+  printf 'Applying %s\n' "$migration"
+  apply_migration "$migration"
+done
+run_contract() {
+  printf 'Testing %s\n' "$1"
+  { cat tests/integration/contract-fixture.sql; cat "tests/integration/$1"; } | psql_test
+}
+psql_test < tests/integration/identity-contract.sql
+psql_test < tests/integration/runtime-privileges-contract.sql
+psql_test < tests/integration/subscription-plan-contract.sql
+for suite in tenant-isolation-contract.sql payment-finality-contract.sql catalog-history-contract.sql \
+    received-payment-contract.sql disabled-cashier-recovery-contract.sql expired-subscription-contract.sql photo-cleanup-contract.sql; do
+  run_contract "$suite"
+done
 psql_test < tests/integration/concurrent-checkout-fixture.sql
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"; docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
