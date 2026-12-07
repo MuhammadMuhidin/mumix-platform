@@ -1,0 +1,95 @@
+import { test, expect, type Page } from "@playwright/test";
+
+function adminFixture() {
+  const username = process.env.E2E_ADMIN_USERNAME;
+  const password = process.env.E2E_ADMIN_PASSWORD;
+  if (!username || !password) throw new Error("Use tests/e2e/run.sh with a disposable stack.");
+  return { username, password };
+}
+async function fieldStyle(page: Page, label: string) {
+  const field = page.getByLabel(label, { exact: true });
+  const wrapper = page.locator(".mumix-password-field").filter({ has: field });
+  await expect(field).toBeVisible();
+  await expect(wrapper.getByRole("button")).toBeVisible();
+  return wrapper.evaluate(el => {
+    const input = el.querySelector("input")!;
+    const button = el.querySelector("button")!;
+    const icon = button.querySelector("svg")!;
+    const i = getComputedStyle(input), b = getComputedStyle(button), s = getComputedStyle(icon);
+    return { input: [i.height, i.padding, i.borderRadius, i.borderColor, i.backgroundColor, i.fontSize, i.lineHeight],
+      toggle: [b.position, b.width, b.height, b.padding, b.borderRadius, b.backgroundColor, b.color, b.borderTopWidth],
+      icon: [s.width, s.height] };
+  });
+}
+async function assertToggle(page: Page, label: string, width: number) {
+  const field = page.getByLabel(label, { exact: true });
+  const toggle = page.locator(".mumix-password-field").filter({ has: field }).getByRole("button");
+  const value = "fixture-password-123!";
+  await expect(field).toHaveAttribute("type", "password");
+  await expect(toggle).toHaveAccessibleName("Tampilkan " + label.toLowerCase());
+  await field.fill(value);
+  const original = await field.boundingBox(), icon = await toggle.boundingBox();
+  if (!original || !icon) throw new Error("Password controls must be measurable");
+  for (const visible of [true, false]) {
+    await toggle.click();
+    await expect(field).toHaveAttribute("type", visible ? "text" : "password");
+    await expect(toggle).toHaveAttribute("aria-pressed", String(visible));
+    await expect(toggle).toHaveAccessibleName((visible ? "Sembunyikan " : "Tampilkan ") + label.toLowerCase());
+    await expect(field).toHaveValue(value);
+    const next = await field.boundingBox(), nextIcon = await toggle.boundingBox();
+    if (!next || !nextIcon) throw new Error("Password controls disappeared");
+    for (const key of ["x", "y", "width", "height"] as const) {
+      expect(Math.abs(next[key] - original[key])).toBeLessThanOrEqual(1);
+      expect(Math.abs(nextIcon[key] - icon[key])).toBeLessThanOrEqual(1);
+    }
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+}
+for (const width of [360, 390, 1440]) {
+  test("login password reveal keeps layout and resets on reload at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/login");
+    await assertToggle(page, "Kata sandi", width);
+    await page.reload();
+    await expect(page.getByLabel("Kata sandi", { exact: true })).toHaveAttribute("type", "password");
+  });
+  test("authenticated password form matches login controls at " + width, async ({ page }) => {
+    const fixture = adminFixture();
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/login");
+    const expected = await fieldStyle(page, "Kata sandi");
+    expect(expected.input[0]).toBe("48px");
+    expect(expected.toggle.slice(0, 3)).toEqual(["absolute", "44px", "44px"]);
+    expect(expected.icon).toEqual(["18px", "18px"]);
+    await page.getByLabel("Nama pengguna", { exact: true }).fill(fixture.username);
+    await page.getByLabel("Kata sandi", { exact: true }).fill(fixture.password);
+    await page.getByRole("button", { name: "Masuk", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
+    await page.getByLabel("Buka menu akun").click();
+    await page.getByRole("link", { name: "Ganti kata sandi", exact: true }).click();
+    await expect(page).toHaveURL(/\/change-password$/);
+    await expect(page.locator(".mumix-shared-dashboard .mumix-auth-card")).toBeVisible();
+    await expect(page.getByLabel("Buka menu akun")).toBeVisible();
+    for (const label of ["Kata sandi saat ini", "Kata sandi baru", "Ulangi kata sandi"]) {
+      expect(await fieldStyle(page, label)).toEqual(expected);
+      await assertToggle(page, label, width);
+    }
+    const card = page.locator(".mumix-auth-card");
+    await expect(card.getByRole("button", { name: "Simpan kata sandi", exact: true })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Keluar", exact: true })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/change-password$/);
+    await card.getByRole("link", { name: "Batal", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+    await page.goto("/login");
+    await expect(page).toHaveURL(/\/admin$/);
+  });
+}
+test("anonymous sessions cannot access privileged pages", async ({ page }) => {
+  for (const path of ["/admin", "/dashboard", "/dashboard/manage", "/dashboard/orders", "/dashboard/reports", "/change-password"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
+  }
+});
