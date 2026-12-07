@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {visiblePolling,beginRead,cancelRead,currentRead,finishRead,friendlyError,mutationError,responseJson} from '../src/domain/visible-polling.mjs';
 function fixture(){
- const doc=new EventTarget();doc.visibilityState='visible';
- const win=new EventTarget();win.navigator={onLine:true};let timer;
- win.setInterval=fn=>{timer=fn;return 1;};win.clearInterval=()=>{timer=null;};
+ const doc=Object.assign(new EventTarget(),{visibilityState:'visible'});
+ let timer;
+ const win=Object.assign(new EventTarget(),{navigator:{onLine:true},setInterval:fn=>{timer=fn;return 1;},clearInterval:()=>{timer=null;}});
  return {doc,win,tick:()=>timer?.()};
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -25,8 +25,8 @@ test('a forced read invalidates the old response and cleanup never clears the re
 test('read errors are friendly and uncertain mutation results are never described as failed',async()=>{
  assert.match(friendlyError(new TypeError('fetch failed')),/Koneksi terganggu/);
  assert.match(mutationError(new TypeError('Failed to fetch')),/belum dapat dipastikan/);
- await assert.rejects(responseJson(new Response(JSON.stringify({error:'Jadwal tidak tersedia'}),{status:409})),e=>e.status===409&&mutationError(e)==='Jadwal tidak tersedia');
- await assert.rejects(responseJson(new Response('bad gateway',{status:502})),e=>e.status===502&&/belum dapat dipastikan/.test(mutationError(e)));
+ await assert.rejects(responseJson(new Response(JSON.stringify({error:'Jadwal tidak tersedia'}),{status:409})),e=>typeof e==='object'&&e!==null&&'status'in e&&e.status===409&&mutationError(e)==='Jadwal tidak tersedia');
+ await assert.rejects(responseJson(new Response('bad gateway',{status:502})),e=>typeof e==='object'&&e!==null&&'status'in e&&e.status===502&&/belum dapat dipastikan/.test(mutationError(e)));
 });
 
 test('pagehide pauses even when visibility is still visible; pageshow resumes',async()=>{

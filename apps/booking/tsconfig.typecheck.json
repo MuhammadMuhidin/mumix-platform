@@ -28,6 +28,7 @@
     "src/**/*.mjs",
     "scripts/**/*.js",
     "scripts/**/*.mjs",
+    "tests/**/*.d.ts",
     "tests/**/*.js",
     "tests/**/*.jsx",
     "tests/**/*.mjs",

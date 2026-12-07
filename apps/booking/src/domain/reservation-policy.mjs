@@ -5,7 +5,9 @@ export const rescheduleAllowed=p=>Boolean(p?.reschedule?.enabled&&p.reschedule.m
 export function policyView(p){return {cancellationEnabled:cancellationAllowed(p),refundEnabled:refundRulesFor(p).some(r=>r.percent>0),refundRules:refundRulesFor(p),reschedule:p?.reschedule??{enabled:false,maxChanges:0,cutoffMinutes:0},noShowRefundPercent:p?.noShowRefundPercent??null};}
 export function durationText(minutes){const d=Math.floor(minutes/1440),h=Math.floor(minutes%1440/60),m=minutes%60;return [d&&d+' hari',h&&h+' jam',m&&m+' menit'].filter(Boolean).join(' ')||'0 menit';}
 export function reservationTerms(p,total){
- const v=policyView(p),rows=[
+ const v=policyView(p);
+ /** @type {[string,string,boolean][]} */
+ const rows=[
  ['Pembatalan',v.cancellationEnabled?'Pengunjung dapat mengajukan sesuai status.':'Pengunjung tidak dapat membatalkan.',!v.cancellationEnabled],
  ['Ubah jadwal',rescheduleAllowed(v)?'Maks. '+v.reschedule.maxChanges+' kali; paling lambat '+durationText(v.reschedule.cutoffMinutes)+' sebelum jadwal.':'Pengunjung tidak dapat mengubah jadwal.',!rescheduleAllowed(v)]];
  if(Number(total)>0){
