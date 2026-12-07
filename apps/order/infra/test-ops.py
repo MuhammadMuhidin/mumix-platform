@@ -1,67 +1,159 @@
-"""Offline checks for production config and migration manifest."""
+"""Contract tests for the production operator, using temporary files and mocked Docker."""
+import hashlib
 import importlib.util
+import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
-spec=importlib.util.spec_from_file_location("ops",Path(__file__).with_name("ops.py"))
-ops=importlib.util.module_from_spec(spec)
-spec.loader.exec_module(ops)
-class ConfigTests(unittest.TestCase):
-    def test_missing_config_never_regenerates_existing_volume(self):
-        with tempfile.TemporaryDirectory() as d:
-            path=Path(d)
-            with patch.object(ops,"STATE",path),patch.object(ops,"ENV",path/"stack.env"),patch.object(ops,"run",return_value="order_postgres"):
-                with self.assertRaises(SystemExit):
-                    ops.config(create=True)
-                self.assertFalse((path/"stack.env").exists())
-    def test_config_is_private_and_preserves_secrets(self):
-        with tempfile.TemporaryDirectory() as d:
-            path=Path(d)
-            with patch.object(ops,"STATE",path),patch.object(ops,"ENV",path/"stack.env"),patch.object(ops,"run",return_value=""):
-                with self.assertRaises(SystemExit):
-                    ops.config(create=True)
-                before=(path/"stack.env").read_bytes()
-                self.assertEqual((path/"stack.env").stat().st_mode&0o777,0o600)
-                with self.assertRaises(SystemExit):
-                    ops.config(create=True)
-                self.assertEqual((path/"stack.env").read_bytes(),before)
-    def test_migration_manifest_sorted(self):
-        entries=ops.expected_schema()
-        self.assertGreaterEqual(len(entries),6)
-        self.assertEqual(entries,sorted(entries))
-        for entry in entries:self.assertRegex(entry,r"^\d{14}_[a-z_]+:[0-9a-f]{64}$")
-class ResumeTests(unittest.TestCase):
-    old = "a"*40
-    new = "b"*40
-    pending = {"revision": old, "action": "deploy"}
-    def test_initial_resume_same_schema(self):
-        with patch.object(ops,"run") as run,patch.object(ops,"compose",return_value="") as compose,patch.object(ops,"database_schema",return_value=["migration"]),patch.object(ops,"expected_schema",return_value=["migration"]):
-            ops.validate_initial_resume("deploy",self.new,None,self.pending)
-            run.assert_called_once_with("git","merge-base","--is-ancestor",self.old,self.new)
-            compose.assert_called_once_with(self.new,"ps","--status","running","-q","frontend",capture=True)
-    def test_reject_active_release_or_wrong_action(self):
-        for action,active,pending in [("deploy",{"revision":self.old},self.pending),("update",None,self.pending),("deploy",None,{"revision":self.old,"action":"update"}),("deploy",None,{"revision":"invalid","action":"deploy"})]:
-            with self.assertRaises(SystemExit):
-                ops.validate_initial_resume(action,self.new,active,pending)
-    def test_reject_running_frontend(self):
-        with patch.object(ops,"run"),patch.object(ops,"compose",return_value="container"),self.assertRaises(SystemExit):
-            ops.validate_initial_resume("deploy",self.new,None,self.pending)
-    def test_reject_schema_mismatch(self):
-        with patch.object(ops,"run"),patch.object(ops,"compose",return_value=""),patch.object(ops,"database_schema",return_value=["FAILED:migration"]),patch.object(ops,"expected_schema",return_value=["migration"]),self.assertRaises(SystemExit):
-            ops.validate_initial_resume("deploy",self.new,None,self.pending)
-    def test_reject_unrelated_revision(self):
-        with patch.object(ops,"run",side_effect=ops.subprocess.CalledProcessError(1,["git"])),self.assertRaises(ops.subprocess.CalledProcessError):
-            ops.validate_initial_resume("deploy",self.new,None,self.pending)
 
-class NetworkTests(unittest.TestCase):
-    def test_runtime_and_provision_use_project_hostnames(self):
-        compose=(ops.ROOT/"docker-compose.yml").read_text()
-        self.assertNotIn("@postgres:5432",compose)
-        self.assertNotIn("http://minio:9000",compose)
-        self.assertEqual(compose.count("@${COMPOSE_PROJECT_NAME:-order}-postgres:5432"),3)
-        self.assertIn("http://${COMPOSE_PROJECT_NAME:-order}-minio:9000",compose)
-        self.assertIn("STORAGE_HOST: ${COMPOSE_PROJECT_NAME:-order}-minio",compose)
-        script=(ops.ROOT/"infra/storage-init.sh").read_text()
-        self.assertEqual(script.count("http://$STORAGE_HOST:9000"),2)
-if __name__=="__main__":unittest.main()
+ORIGINAL_CWD = Path.cwd()
+SPEC = importlib.util.spec_from_file_location("order_ops", Path(__file__).with_name("ops.py"))
+ops = importlib.util.module_from_spec(SPEC)
+try:
+    SPEC.loader.exec_module(ops)
+finally:
+    os.chdir(ORIGINAL_CWD)
+
+
+class ConfigContract(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name)
+        self.env = self.path / ".env"
+        paths = patch.multiple(ops, STATE=self.path, ENV=self.env,
+                               RELEASE=self.path / "release.json", PENDING=self.path / "pending.json")
+        paths.start()
+        self.addCleanup(paths.stop)
+
+    def test_missing_config_is_not_recreated_if_durable_state_exists(self):
+        for filename in ("release.json", "pending.json"):
+            with self.subTest(filename=filename):
+                marker = self.path / filename
+                marker.write_text("{}")
+                with patch.object(ops, "run") as docker, self.assertRaises(SystemExit):
+                    ops.config(create=True)
+                docker.assert_not_called()
+                self.assertFalse(self.env.exists())
+                marker.unlink()
+        for replies in (["volume"], ["", "container"]):
+            with self.subTest(replies=replies), patch.object(ops, "run", side_effect=replies):
+                with self.assertRaises(SystemExit):
+                    ops.config(create=True)
+                self.assertFalse(self.env.exists())
+
+    def test_initial_credentials_are_private_distinct_and_not_rotated(self):
+        with patch.object(ops, "run", return_value=""):
+            # Initial creation requires the operator to supply resource limits and WhatsApp.
+            with self.assertRaises(SystemExit):
+                ops.config(create=True)
+            original = self.env.read_bytes()
+            self.assertEqual(self.env.stat().st_mode & 0o777, 0o600)
+            entries = dict(line.split("=", 1) for line in original.decode().splitlines())
+            secrets = [entries[key] for key in ops.SECRET_KEYS]
+            self.assertEqual(len(secrets), len(set(secrets)))
+            for value in secrets:
+                self.assertRegex(value, r"^[0-9a-f]{64}$")
+            with self.assertRaises(SystemExit):
+                ops.config(create=True)
+            self.assertEqual(self.env.read_bytes(), original)
+            entries["WHATSAPP_NUMBER"] = "6281234567890"
+            for alias in ops.RESOURCE_ALIASES:
+                entries[alias] = "0.5" if alias.endswith("CPUS") else "256m"
+            self.env.write_text("".join(f"{k}={v}\n" for k, v in entries.items()))
+            values = ops.config()
+            self.assertEqual(set(values), ops.KEYS)
+            for key, value in zip(ops.SECRET_KEYS, secrets):
+                self.assertEqual(values[key], value)
+
+    def test_insecure_config_and_symlink_are_rejected(self):
+        self.env.write_text("fixture")
+        self.env.chmod(0o644)
+        with self.assertRaises(SystemExit):
+            ops.config()
+        self.env.unlink()
+        target = self.path / "target"
+        target.write_text("fixture")
+        target.chmod(0o600)
+        self.env.symlink_to(target)
+        with self.assertRaises(SystemExit):
+            ops.config(create=True)
+
+
+class ResumeContract(unittest.TestCase):
+    old = "a" * 40
+    new = "b" * 40
+
+    def setUp(self):
+        self.pending = {"revision": self.old, "action": "deploy"}
+
+    def test_only_stopped_initial_deploy_with_matching_schema_can_resume(self):
+        with patch.object(ops, "run") as git, \
+             patch.object(ops, "compose", return_value="") as compose, \
+             patch.object(ops, "database_schema", return_value=["migration"]), \
+             patch.object(ops, "expected_schema", return_value=["migration"]):
+            ops.validate_initial_resume("deploy", self.new, None, self.pending)
+            git.assert_called_once_with("git", "merge-base", "--is-ancestor", self.old, self.new)
+            compose.assert_called_once_with(self.new, "ps", "--status", "running", "-q", "frontend", capture=True)
+
+    def test_rejects_active_release_wrong_action_and_invalid_revision(self):
+        invalid = [
+            ("deploy", {"revision": self.old}, self.pending),
+            ("update", None, self.pending),
+            ("deploy", None, {"revision": self.old, "action": "update"}),
+            ("deploy", None, {"revision": "invalid", "action": "deploy"}),
+        ]
+        for action, active, pending in invalid:
+            with self.subTest(action=action, pending=pending), patch.object(ops, "run") as git:
+                with self.assertRaises(SystemExit):
+                    ops.validate_initial_resume(action, self.new, active, pending)
+                git.assert_not_called()
+
+    def test_running_frontend_and_schema_mismatch_fail_closed(self):
+        for running, schema in (("container", ["migration"]), ("", ["FAILED:migration"])):
+            with self.subTest(running=running, schema=schema), \
+                 patch.object(ops, "run"), patch.object(ops, "compose", return_value=running), \
+                 patch.object(ops, "database_schema", return_value=schema), \
+                 patch.object(ops, "expected_schema", return_value=["migration"]):
+                with self.assertRaises(SystemExit):
+                    ops.validate_initial_resume("deploy", self.new, None, self.pending)
+
+    def test_unrelated_git_revision_cannot_resume(self):
+        with patch.object(ops, "run", side_effect=ops.subprocess.CalledProcessError(1, ["git"])), \
+             patch.object(ops, "compose") as compose:
+            with self.assertRaises(ops.subprocess.CalledProcessError):
+                ops.validate_initial_resume("deploy", self.new, None, self.pending)
+            compose.assert_not_called()
+
+
+class ReleaseContract(unittest.TestCase):
+    def test_manifest_contains_every_current_migration_and_exact_checksum(self):
+        migrations = sorted((ops.ROOT / "prisma/migrations").glob("*/migration.sql"))
+        self.assertGreaterEqual(len(migrations), 13)
+        expected = [f"{p.parent.name}:{hashlib.sha256(p.read_bytes()).hexdigest()}" for p in migrations]
+        self.assertEqual(ops.expected_schema(), expected)
+        for entry in expected:
+            self.assertRegex(entry, r"^\d{14}_[a-z_]+:[0-9a-f]{64}$")
+
+    def test_service_hosts_are_project_scoped(self):
+        compose = (ops.ROOT / "docker-compose.yml").read_text()
+        self.assertNotIn("@postgres:5432", compose)
+        self.assertNotIn("http://minio:9000", compose)
+        self.assertEqual(compose.count("@\u0024{COMPOSE_PROJECT_NAME:-order}-postgres:5432"), 3)
+        self.assertIn("http://\u0024{COMPOSE_PROJECT_NAME:-order}-minio:9000", compose)
+        self.assertIn("STORAGE_HOST: \u0024{COMPOSE_PROJECT_NAME:-order}-minio", compose)
+        script = (ops.ROOT / "infra/storage-init.sh").read_text()
+        self.assertEqual(script.count("http://$STORAGE_HOST:9000"), 2)
+
+    def test_compose_never_uses_a_caller_supplied_project_name(self):
+        with patch.object(ops, "run") as run, patch.dict(os.environ, {"COMPOSE_PROJECT_NAME": "foreign", "ORDER_REVISION": "foreign"}):
+            ops.compose("a" * 40, "ps", capture=True)
+        args, kwargs = run.call_args
+        self.assertEqual(args[:4], ("docker", "compose", "--project-name", "order"))
+        self.assertEqual(kwargs["env"]["COMPOSE_PROJECT_NAME"], "order")
+        self.assertEqual(kwargs["env"]["ORDER_REVISION"], "a" * 40)
+
+
+if __name__ == "__main__":
+    unittest.main()
