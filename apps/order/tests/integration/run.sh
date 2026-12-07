@@ -48,7 +48,7 @@ if [[ "${expected_migrations[*]}" != "${tested_migrations[*]}" ]]; then
   echo 'Integration runner migration coverage is incomplete.' >&2
   exit 1
 fi
-psql_test < tests/integration/concurrency.sql
+psql_test < tests/integration/concurrent-checkout-fixture.sql
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"; docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
 tenant=10000000-0000-4000-8000-000000000009
@@ -65,7 +65,7 @@ for index in 1 2; do
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
 [[ "$(cat "$tmp"/lock-* | sort | paste -sd,)" == "f,t" ]]
-psql_test < tests/integration/collection-attempt.sql
+psql_test < tests/integration/collection-identity-contract.sql
 # Both requests carry the same details captured before either request commits.
 payment_args=$(psql_test -qAt -c "SELECT format('%L,%L,%L,%L,%L,%L,20000',tenant_id,id,lock_owner,lock_token_hash,collection_key,collection_method_id) FROM orders WHERE tenant_id='$tenant'")
 
@@ -76,4 +76,4 @@ for index in 1 2; do
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
 [[ "$(cat "$tmp"/paid-* | sort | paste -sd,)" == "t,t" ]]
-[[ "$(psql_test -qAt -c "SELECT count(*) FROM audit_events WHERE tenant_id='$tenant' AND action='PAYMENT_CONFIRMED'")" == 1 ]]
+psql_test < tests/integration/concurrent-payment-contract.sql
