@@ -22,7 +22,7 @@ retain_active() {
   [[ $id =~ ^sha256:[a-f0-9]{64}$ ]] || { echo 'ID image Landing tidak valid.' >&2; return 1; }
   retained="$rollback_prefix${id#sha256:}"
   docker image tag "$id" "$retained"
-  printf 'Image Landing sebelumnya %s\n' "$retained"
+  printf '[Landing] Image rollback tersimpan.\n'
 }
 
 case "$action" in
