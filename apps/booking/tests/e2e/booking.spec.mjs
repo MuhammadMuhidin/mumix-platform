@@ -113,7 +113,12 @@ for(const width of [390,1440])test('canonical store navigation '+width,async({pa
  await page.setViewportSize({width,height:844});
  await page.goto('/');
  await expect(page.locator('.booking-hero a[href^="https://wa.me/"]')).toHaveCount(0);
- await expect(page.locator('main footer')).toHaveCount(0);
+ const footer=page.locator('main footer');
+ await expect(footer).toHaveCount(1);
+ await expect(footer).toHaveClass('mumix-ecosystem-footer');
+ await expect(footer.getByRole('link')).toHaveCount(1);
+ await expect(footer.getByRole('link')).toHaveAttribute('href','https://www.mumix.biz.id/');
+ await expect(footer.locator('nav')).toHaveCount(0);
  await expect(page.locator('body > .mumix-work-footer')).not.toBeVisible();
  await expect(page.getByRole('heading',{name:'Pertanyaan umum',exact:true})).toBeVisible();
  const nav=page.getByRole('navigation',{name:'Navigasi utama'});

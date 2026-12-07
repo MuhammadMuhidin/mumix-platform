@@ -191,9 +191,12 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await cp.getByRole("button",{name:"Atur identitas kas"}).click();
   await cp.getByLabel("Nama kas untuk publik").fill(name);
   await cp.getByLabel("Slug portal").fill(slug);
-  await cp.getByRole("button", { name: "Simpan identitas" }).click();
-  await expect(cp.getByRole("dialog",{name:/identitas kas/}).getByRole("status")).toContainText("tersimpan");
-  await cp.getByRole("dialog",{name:/identitas kas/}).getByRole("button",{name:"Tutup"}).click();
+  const identity = cp.getByRole("dialog",{name:/identitas kas/});
+  await expect(identity.getByRole("status").filter({hasText:"Tersedia saat diperiksa."})).toBeVisible();
+  await identity.getByRole("button", { name: "Simpan identitas",exact:true }).click();
+  await expect(identity.getByRole("status").filter({hasText:"Identitas kas tersimpan."})).toBeVisible();
+  await identity.getByRole("button",{name:"Tutup",exact:true}).click();
+  await expect(identity).toBeHidden();
   await cp.getByRole("button", { name: "Publikasikan portal" }).click();
   await cp
     .getByRole("dialog")
