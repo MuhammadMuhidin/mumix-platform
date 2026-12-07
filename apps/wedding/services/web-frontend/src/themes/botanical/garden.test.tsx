@@ -48,13 +48,12 @@ describe('Botanical cohesive garden', () => {
     expect(source.match(/import '\.\/[^']+\.css';/g)).toHaveLength(4);
     expect(source).not.toContain('ThemeMotion');
     expect(read('motion-controller.tsx').match(/new IntersectionObserver/g)).toHaveLength(3);
-    expect(motionRules).toHaveLength(11);
+    expect(motionRules).toHaveLength(10);
     for (const rule of motionRules) {
       expect(rule.selector).not.toMatch(/\b(?:img|dialog)\b|experience-nav/);
       expect(read('motion.css')).toContain('@keyframes '+rule.name);
     }
-    expect(read('motion.css')).toContain('translate:-24px 0');
-    expect(read('motion.css')).toContain('translate:24px 0');
+    expect(read('motion.css')).toContain('translate:0 24px');
     expect(read('motion.css')).toContain('prefers-reduced-motion:reduce');
     expect(read('ambient-scene.css')).toContain('transform-origin:50% 100%');
     expect(read('ambient-scene.css')).toContain('animation-play-state:paused');
