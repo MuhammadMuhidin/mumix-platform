@@ -31,15 +31,17 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
  async function submit(e,action){
   e.preventDefault();
   if(submitLock.current||busy||issued||resetConfirmation||activationConfirmation||suspendConfirmation||packageConfirmation)return;
-  const form=e.currentTarget,x=Object.fromEntries(new FormData(form));
+  const form=e.currentTarget;
+  /** @type {Record<string, string | number | boolean | null>} */
+  const x=Object.fromEntries(Array.from(new FormData(form),([key,value])=>[key,String(value)]));
   if('price'in x)x.price=Number(x.price);
   if('durationDays'in x)x.durationDays=Number(x.durationDays);
-  if(action==='create_package'||action==='update_package'){x.regularPrice=x.regularPrice.trim()===''?null:Number(x.regularPrice);x.featured=form.elements.featured.checked;}
+  if(action==='create_package'||action==='update_package'){x.regularPrice=String(x.regularPrice).trim()===''?null:Number(x.regularPrice);x.featured=form.elements.featured.checked;}
   if(action==='update_package'){x.id=edit.id;x.active=form.elements.active.checked;if(edit.active&&!x.active){setMessage('');setPackageConfirmation({form,x});return;}}
   if(action==='reset_owner'){setMessage('');setResetConfirmation({form,x});setModal('reset');return;}
   if(action==='activate'){
    const tenant=data.tenants.find(t=>t.id===x.tenantId),plan=data.packages.find(p=>p.id===x.packageId&&p.active);
-   x.reference=x.reference.trim();
+   x.reference=String(x.reference).trim();
    if(!tenant||!plan||!x.reference){setMessage('Pilih pelanggan, paket aktif, dan isi referensi pembayaran.');return;}
    setMessage('');setActivationConfirmation({form,x,tenant,plan,preview:subscriptionPreview(tenant.expires_at,plan.duration_days,Date.now(),tenant.subscription_count)});setModal('activate');return;
   }
