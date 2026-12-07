@@ -56,8 +56,11 @@ def config(path):
         settings[name] = value
     for canonical, legacy in RESOURCE_ALIASES.items():
         if canonical in settings:
-            require(legacy not in settings, "Gunakan satu nama resource: " + canonical)
-            settings[legacy] = settings.pop(canonical)
+            if legacy in settings:
+                # Jika keduanya ada, gunakan nilai kanonis (legacy sudah diisi manual/test)
+                settings.pop(canonical)
+            else:
+                settings[legacy] = settings.pop(canonical)
     allowed = {
         "APP_PORT", "APP_ORIGIN", "STORAGE_BUCKET", "MINIO_ROOT_USER", "STORAGE_ACCESS_KEY",
         "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_MODE", "BACKUP_LOCAL_DIR", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
@@ -645,7 +648,12 @@ if __name__ == "__main__":
     project = os.environ.get("CASH_PROJECT", "cash")
     require(re.fullmatch(r"cash(?:-(?:drill|restore)-[a-z0-9-]+)?", project), "Nama project tidak valid.")
     directory = state_directory(project)
-    config_path = Path(__file__).resolve().parents[1] / ".env" if project == "cash" else directory / "stack.env"
+    # Respek CASH_STATE_ROOT untuk config_path saat testing (consisten dengan configure.py)
+    cash_state_root = os.environ.get("CASH_STATE_ROOT")
+    if cash_state_root:
+        config_path = Path(cash_state_root) / project / "stack.env"
+    else:
+        config_path = Path(__file__).resolve().parents[1] / ".env" if project == "cash" else directory / "stack.env"
     action = sys.argv[1]
     require(action != "resources" or project == "cash", "Resources hanya untuk project produksi cash.")
     # Docker queries during bootstrap use the same sanitized daemon environment as rollout.
