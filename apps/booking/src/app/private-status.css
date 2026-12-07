@@ -1,5 +1,5 @@
 /* Private status page: scoped to avoid changing public reservation and dashboard UI. */
-.booking-private-status{--private-ink:#253746;--private-muted:#56636e;--private-line:#e0e4eb;--private-accent:#7856b8;display:grid;gap:14px;max-width:1040px;margin:auto;color:var(--private-ink);min-width:0}
+.booking-private-status{--private-ink:#253746;--private-muted:#56636e;--private-line:#e0e4eb;--private-accent:#7856b8;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:1040px;margin:auto;color:var(--private-ink);min-width:0}
 .booking-private-status :is(section,form){margin:0;min-width:0;box-shadow:none}
 .booking-private-status section{padding:clamp(14px,3vw,22px);border:1px solid var(--private-line);border-radius:16px;background:white}
 .booking-private-status :is(h1,h2,h3,p,dl){margin:0;overflow-wrap:anywhere}
@@ -22,7 +22,7 @@
 .booking-private-banner p{font-size:.9rem}
 .booking-private-deadline{border-top:1px solid currentColor;padding-top:8px;margin-top:4px!important}
 .booking-private-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}
-.booking-private-column,.booking-private-card{display:grid;gap:14px;min-width:0}
+.booking-private-column,.booking-private-card{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0}
 .booking-private-service,.booking-private-total,.booking-private-schedule{display:grid;gap:4px;padding:12px;background:#f7f4fb;border-radius:12px}
 .booking-private-schedule span{font-size:.92rem;color:var(--private-muted)}
 .booking-private-total strong{font-size:clamp(1.5rem,5vw,2rem);color:#6845a7;line-height:1.2}
@@ -49,6 +49,7 @@
 .booking-private-status form{display:grid;gap:10px;padding:0;border:0;background:transparent}
 .booking-private-status form label{display:grid;gap:5px;margin:0;font-size:.88rem;font-weight:600}
 .booking-private-status form :is(input,textarea,select){min-width:0;max-width:100%;width:100%;font-size:16px;background:white;color:var(--private-ink)}
+.booking-private-status form[hidden]{display:none}
 .booking-private-status form button{width:100%}
 .booking-private-status .booking-private-danger{color:#982424;border-color:#e8bfc4}
 .booking-private-documents{display:grid;gap:8px}

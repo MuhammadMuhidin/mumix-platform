@@ -243,10 +243,25 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
+          from decimal import Decimal
           from pathlib import Path
           import secrets
+          import subprocess
 
           source = Path('.env.example').read_text()
+          # GitHub-hosted private runners may expose only two CPUs.
+          # Keep production budgets unchanged; clamp only the disposable CI copy.
+          available = Decimal(subprocess.check_output(
+              ['docker', 'info', '--format', '{{.NCPU}}'], text=True).strip())
+          assert available >= 1
+          keys = {'FRONTEND_CPUS', 'CORE_CPUS', 'BACKEND_CPUS', 'WORKER_CPUS'}
+          lines = []
+          for line in source.splitlines():
+              key, sep, value = line.partition('=')
+              if sep and key in keys:
+                  line = key + '=' + str(min(Decimal(value), available))
+              lines.append(line)
+          source = '\n'.join(lines) + '\n'
           source = source.replace(
               'ORDER_STATUS_SYNC_TOKEN=replace-with-random-url-safe-sync-token',
               'ORDER_STATUS_SYNC_TOKEN=' + secrets.token_urlsafe(32),
@@ -273,6 +288,7 @@ jobs:
           echo "E2E_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
           docker network create proxy
           docker compose config --quiet
+          docker compose --profile provision config --format json | python3 infra/deploy/check-cpu-limits.py "$(docker info --format '{{.NCPU}}')"
       - name: 05 · Inspect available Docker build storage
         run: |
           df -h /

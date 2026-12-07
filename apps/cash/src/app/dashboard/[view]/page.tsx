@@ -175,7 +175,7 @@ export default async function FinancePage(
         </details>
       )}
       {rows.length === 0 && (
-        <div className="cash-customer-empty"><span aria-hidden="true">▤</span><strong>Belum ada data</strong><p>Ubah filter atau tambahkan data untuk memulai.</p></div>
+        <div className="cash-customer-empty"><span aria-hidden="true">▤</span><strong>Belum ada data</strong><p>{query.q||query.filter||query.period?"Belum ada data yang sesuai dengan filter ini.":"Ubah filter atau tambahkan data untuk memulai."}</p></div>
       )}
       <div className={view==="activity"?"cash-customer-timeline":"cash-customer-list"}>{rows.map((r) => (
         <article key={r.id} data-view={view}>

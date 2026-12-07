@@ -13,6 +13,11 @@ FROM unit AS build
 RUN npm run build && node --test tests/portal.test.mjs
 
 FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
+# Apply signed Alpine security updates to the digest-pinned base. Keep minimum
+# fixed versions from the previous image scan; newer security releases remain valid.
+RUN apk add --no-cache --upgrade \
+    'busybox>=1.37.0-r32' 'ssl_client>=1.37.0-r32' \
+    'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' 'libxml2>=2.13.9-r5'
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist/ /usr/share/nginx/html/

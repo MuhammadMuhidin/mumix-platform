@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {addDate,localDate,monthCells} from '../../src/domain/public-booking-slots.mjs';
 test('public landing and login validation',async({page})=>{await page.goto('/');await expect(page.getByRole('heading',{name:/Atur jadwal.*Terima reservasi/})).toBeVisible();await page.getByRole('link',{name:'Masuk'}).click();await expect(page.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();await page.getByLabel('Nama pengguna').fill('invalid-fixture');await page.getByLabel('Kata sandi').fill('invalid-fixture-password');await page.getByRole('button',{name:'Masuk'}).click();await expect(page.getByRole('alert')).toContainText('Nama pengguna atau kata sandi salah');});
 test('unknown tenant and private token do not disclose records',async({request})=>{const p=await request.get('/api/public/not-a-real-tenant');expect(p.status()).toBe(404);const t=await request.get('/api/status/'+'a'.repeat(43));expect(t.status()).toBe(404);});
 
@@ -194,10 +195,16 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await profileForm.getByRole('button',{name:'Aturan',exact:true}).click();
  const minUnit=profileForm.getByLabel('Satuan pemesanan paling lambat',{exact:true}),maxUnit=profileForm.getByLabel('Satuan pemesanan paling jauh',{exact:true});
  const originalRulesViewport=owner.viewportSize();
+ const hiddenRules=['retryMinutes','maxRetries','verificationMinutes','approvalMinutes'];
+ const initialCatalog=await owner.request.get('/api/catalog');
+ expect(initialCatalog.ok()).toBe(true);
+ const originalRuleConfig=(await initialCatalog.json()).tenant.config;
  for(const width of [320,360,390,430,768,1440]){
   await owner.setViewportSize({width,height:844});
   const panel=profileForm.locator('[data-profile-tab="rules"]');
-  await expect(panel.locator('.booking-rule-field')).toHaveCount(9);
+  await expect(panel.locator('.booking-rule-field')).toHaveCount(5);
+  for(const key of ['leadMin','leadMax','holdMinutes','earlyMinutes','lateMinutes'])await expect(panel.locator('input[name="'+key+'"]')).toBeVisible();
+  for(const key of hiddenRules)await expect(panel.locator('[name="'+key+'"]')).toHaveCount(0);
   const geometry=await panel.evaluate(el=>{
    const nodes=[...el.querySelectorAll('.booking-rule-field>label,.booking-rule-heading h3,.booking-rule-heading p,.booking-profile-hint,.booking-rule-timeline strong,.booking-rule-timeline span,.booking-rule-sim-facts dt,.booking-rule-sim-facts dd')];
    const textFits=nodes.every(n=>{
@@ -233,6 +240,9 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await period.getByRole('button',{name:'Terapkan jadwal'}).click();await expect(period).toHaveCount(0);
  await expect(profileForm.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();
  await profileForm.getByRole('button',{name:'Simpan profil'}).click();await expect(owner.getByRole('status')).toContainText('Tersimpan');
+ const savedCatalog=await owner.request.get('/api/catalog');expect(savedCatalog.ok()).toBe(true);
+ const savedRuleConfig=(await savedCatalog.json()).tenant.config;
+ for(const key of hiddenRules)expect(savedRuleConfig[key]).toBe(originalRuleConfig[key]);
  await owner.reload();await profileForm.getByRole('button',{name:'Aturan',exact:true}).click();await expect(maxUnit).toHaveValue('day');await expect(profileForm.locator('input[name="leadMax"]')).toHaveValue('45');await expect(minUnit).toHaveValue('hour');await expect(profileForm.locator('input[name="leadMin"]')).toHaveValue('2');await profileForm.getByRole('button',{name:'Jam buka',exact:true}).click();await expect(profileForm.getByText('Jumat, 22:00 – Sabtu, 02:00 · 4 jam',{exact:true})).toBeVisible();await expect(profileForm.getByLabel('Tutup pada hari berikutnya')).toHaveCount(0);
  await profileForm.getByRole('button',{name:'Atur beberapa hari sekaligus'}).click();const bulk=owner.getByRole('dialog',{name:'Atur beberapa hari'});await bulk.getByLabel('Selasa',{exact:true}).check();await bulk.getByRole('button',{name:'Terapkan jadwal'}).click();await expect(profileForm.getByText('Selasa, 09:00 – 17:00 · 8 jam',{exact:true})).toBeVisible();
  await profileForm.getByRole('button',{name:'Salin jadwal'}).click();const copy=owner.getByRole('dialog',{name:'Salin jadwal'});await copy.getByLabel('Hari sumber').selectOption('5');await copy.getByLabel('Minggu',{exact:true}).check();await copy.getByRole('button',{name:'Terapkan jadwal'}).click();await expect(profileForm.getByText('Minggu, 22:00 – Senin, 02:00 · 4 jam',{exact:true})).toBeVisible();
@@ -552,7 +562,8 @@ test('admin reset confirmation is centered, cancellable and reveals credentials 
 });
 
 test('private reservation status adapts to mobile and desktop and displays relevant actions',async({page})=>{
- const token='a'.repeat(43),fixture={id:'1869f307-5927-4124-93bb-ad2dbe4dc76c',tenantName:'Usaha contoh',timezone:'Asia/Jakarta',service:'Full Service',customerName:'Pengunjung contoh',status:'approval_pending',start:'2026-12-02T02:00:00Z',end:'2026-12-02T02:30:00Z',holdUntil:'2026-12-01T16:35:00Z',participants:1,total:15000,upfront:0,received:0,refunded:0,allocations:[{name:'Room VIP 1'}],payments:[],proofs:[],changes:[],cancellations:[],reschedule:{enabled:false}};
+ const date=addDate(localDate(Date.now(),'Asia/Jakarta'),1);
+ const token='a'.repeat(43),fixture={id:'1869f307-5927-4124-93bb-ad2dbe4dc76c',tenantName:'Usaha contoh',timezone:'Asia/Jakarta',service:'Full Service',customerName:'Pengunjung contoh',status:'approval_pending',start:new Date(date+'T09:00:00+07:00').toISOString(),end:new Date(date+'T09:30:00+07:00').toISOString(),holdUntil:new Date(Date.now()+3600000).toISOString(),participants:1,total:15000,upfront:0,received:0,refunded:0,allocations:[{name:'Room VIP 1'}],payments:[],proofs:[],changes:[],cancellations:[],reschedule:{enabled:false}};
  let failRefresh=false,requestCount=0;
  await page.addInitScript(()=>{
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{if(window.__rejectCopy)throw Error('Clipboard blocked');window.__copiedValue=value;}}});
@@ -565,11 +576,11 @@ test('private reservation status adapts to mobile and desktop and displays relev
   await expect(page.getByText('Belum ada dokumen yang tersedia.',{exact:false})).toBeVisible();
   await expect(page.getByRole('heading',{name:'Ketentuan penting',exact:true})).toHaveCount(0);
   await expect(page.locator('.booking-policy-notice')).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Ajukan pembatalan'})).not.toBeVisible();
-  await page.getByText('Ajukan pembatalan',{exact:true}).first().click();
+  await expect(page.getByLabel('Alasan pembatalan')).toHaveCount(0);
+  await page.getByRole('button',{name:'Ajukan pembatalan',exact:true}).click();
   await expect(page.getByLabel('Alasan pembatalan')).toBeVisible();
   await page.getByLabel('Alasan pembatalan').fill('Rencana berubah');
-  await page.getByRole('button',{name:'Ajukan pembatalan',exact:true}).click();
+  await page.getByRole('button',{name:'Lanjutkan',exact:true}).click();
   const cancellationReview=page.locator('.booking-confirmation');
   await expect(cancellationReview.getByRole('heading',{name:'Ajukan pembatalan?'})).toBeVisible();
   await expect(cancellationReview.getByText('Rencana berubah',{exact:true})).toBeVisible();
@@ -603,7 +614,7 @@ test('private reservation status adapts to mobile and desktop and displays relev
  expect(requestCount).toBeGreaterThan(before);
  await expect(toast).toHaveCount(0);
  failRefresh=false;
- fixture.status='confirmed';fixture.confirmedAt='2026-12-01T16:00:00Z';
+ fixture.status='confirmed';fixture.confirmedAt=new Date().toISOString();
  await expect(page.getByRole('heading',{name:'Terkonfirmasi',exact:true})).toBeVisible({timeout:10000});
  await expect(page.getByText('Diperbarui otomatis',{exact:true})).toBeVisible();
  await expect(page.getByText(/Sistem akan mencoba kembali secara otomatis/)).toHaveCount(0);
@@ -641,7 +652,8 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   const owner=await context.newPage();
   await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(tenant.credential);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);
   const password='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(password);await owner.getByLabel('Ulangi kata sandi').fill(password);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
-  const id=crypto.randomUUID(),start='2026-12-02T02:00:00Z',end='2026-12-02T02:30:00Z';
+  const date=addDate(localDate(Date.now(),'Asia/Jakarta'),1);
+  const id=crypto.randomUUID(),start=new Date(date+'T09:00:00+07:00').toISOString(),end=new Date(date+'T09:30:00+07:00').toISOString();
   const item={id,name:'Pengunjung polling',status:'approval_pending',start,end,service:'Layanan polling',resources:[],total:10000,net:0};
   const detail={id,serviceId:'s',participants:1,status:item.status,customer:item.name,phone:'081234567890',service:item.service,timezone:'Asia/Jakarta',start,end,total:10000,upfront:0,balance:{received:0,refunded:0,net:0},proofs:[],refunds:[],changes:[],cancellations:[],privateToken:'a'.repeat(43),policy:{reschedule:{enabled:false}}};
   Object.assign(detail,{paymentMode:'onsite',confirmation:'manual',reservationRules:{leadMin:null,leadMax:null,holdMinutes:15,retryMinutes:15,maxRetries:2,verificationMinutes:60,approvalMinutes:60,earlyMinutes:15,lateMinutes:0},termsAccepted:null});
@@ -678,7 +690,7 @@ test('operator detail polling recovers without leaking modal errors or disturbin
    await expect(tile.locator('small')).toHaveText('09.30');
    const times=await tile.evaluate(el=>[...el.children].map(n=>{const range=document.createRange();range.selectNodeContents(n);return {lines:range.getClientRects().length,fit:n.scrollWidth<=n.clientWidth,nowrap:getComputedStyle(n).whiteSpace};}));
    for(const t of times){expect(t.lines).toBe(1);expect(t.fit).toBe(true);expect(t.nowrap).toBe('nowrap');}
-   await expect(card.locator('.booking-reservation-person small').last()).toHaveText('2 Des 2026');
+   await expect(card.locator('.booking-reservation-person small').last()).toHaveText(new Date(start).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium'}));
    expect(await owner.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
   await owner.setViewportSize({width:390,height:844});
@@ -693,13 +705,13 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   await expect(terms.getByText('Paling jauh',{exact:true})).toHaveCount(0);
   await expect(terms.getByText('Ketentuan disetujui',{exact:true})).toHaveCount(0);
   await expect(terms.getByText('Tidak tercatat',{exact:true})).toHaveCount(0);
-  await expect(terms.locator('dl>div').filter({has:terms.getByText('Toleransi terlambat',{exact:true})}).locator('dd')).toHaveText('0 menit');
+  await expect(terms.locator('dl>div').filter({has:owner.getByText('Toleransi terlambat',{exact:true})}).locator('dd')).toHaveText('0 menit');
   await modal.getByRole('button',{name:'Tutup',exact:true}).click();
   Object.assign(detail,{reservationRules:{...detail.reservationRules,leadMin:0,leadMax:1440},termsAccepted:true});
   await owner.getByRole('button',{name:'Detail reservasi Pengunjung polling',exact:true}).click();
   await terms.locator('summary').click();
-  await expect(terms.locator('dl>div').filter({has:terms.getByText('Paling lambat',{exact:true})}).locator('dd')).toHaveText('0 menit sebelum jadwal');
-  await expect(terms.locator('dl>div').filter({has:terms.getByText('Paling jauh',{exact:true})}).locator('dd')).toHaveText('1 hari ke depan');
+  await expect(terms.locator('dl>div').filter({has:owner.getByText('Paling lambat',{exact:true})}).locator('dd')).toHaveText('0 menit sebelum jadwal');
+  await expect(terms.locator('dl>div').filter({has:owner.getByText('Paling jauh',{exact:true})}).locator('dd')).toHaveText('1 hari ke depan');
   await expect(terms.getByText('Disetujui',{exact:true})).toBeVisible();
   for(const width of [320,360,390,430,1440]){
    await owner.setViewportSize({width,height:844});
@@ -727,17 +739,18 @@ test('operator detail polling recovers without leaking modal errors or disturbin
   await modal.getByRole('button',{name:'Konfirmasi',exact:true}).click();
   await expect(modal.getByRole('alert')).toContainText('Reservasi tidak dapat dikonfirmasi.');
   await modal.getByRole('button',{name:'Tutup notifikasi'}).click();
-  await modal.getByText('Pembatalan dan perubahan jadwal',{exact:true}).click();
-  const cancelForm=modal.locator('form').filter({has:owner.getByRole('button',{name:'Proses pembatalan',exact:true})});
-  await cancelForm.getByLabel('Alasan',{exact:true}).fill('Uji pembatalan');
-  await cancelForm.getByRole('button',{name:'Proses pembatalan',exact:true}).click();
+  await expect(modal.getByRole('heading',{name:'Pembatalan dan perubahan jadwal',exact:true})).toBeVisible();
+  await modal.getByRole('button',{name:'Batalkan reservasi',exact:true}).click();
+  const cancelForm=modal.locator('form').filter({has:owner.getByLabel('Alasan pembatalan',{exact:true})});
+  await cancelForm.getByLabel('Alasan pembatalan',{exact:true}).fill('Uji pembatalan');
+  await cancelForm.getByRole('button',{name:'Lanjutkan',exact:true}).click();
   await expect(modal.getByRole('heading',{name:'Batalkan reservasi?'})).toBeVisible();
   await expect(owner.locator('dialog[open]')).toHaveCount(1);
   expect(mutations).toBe(0);
   await modal.getByRole('button',{name:'Batal',exact:true}).click();
-  await expect(cancelForm.getByLabel('Alasan',{exact:true})).toHaveValue('Uji pembatalan');
+  await expect(cancelForm.getByLabel('Alasan pembatalan',{exact:true})).toHaveValue('Uji pembatalan');
   expect(mutations).toBe(0);
-  await cancelForm.getByRole('button',{name:'Proses pembatalan',exact:true}).click();
+  await cancelForm.getByRole('button',{name:'Lanjutkan',exact:true}).click();
   await modal.getByRole('button',{name:'Batalkan reservasi',exact:true}).click();
   await expect(modal.getByRole('alert')).toContainText('Reservasi tidak dapat dibatalkan.');
   expect(mutations).toBe(1);
@@ -776,6 +789,10 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
    if(route.request().method()==='GET')return route.fulfill({json:data});
    const {action,data:body}=route.request().postDataJSON();
    if(action==='list')return route.fulfill({json:{items:[],summary:{total:0,pending:0,confirmed:0,completed:0},more:false}});
+   if(action==='dates'){
+    const first=localDate(Date.now(),'Asia/Jakarta'),last=addDate(first,7);
+    return route.fulfill({json:Object.fromEntries(monthCells(body.month).map(date=>[date,date>=first&&date<=last]))});
+   }
    if(action==='slots')return route.fulfill({json:body.map((_,i)=>i===0?{available:false,error:'Jadwal tidak tersedia'}:quote)});
    if(action==='quote')return route.fulfill({json:quote});
    if(action==='book'){keys.push(body.key);created=body;return keys.length===1?route.abort('failed'):route.fulfill({status:201,json:{id,token:'a'.repeat(43)}});}
@@ -791,9 +808,12 @@ test('manual reservation uses a centered wizard, verified slots and stable retry
    await owner.setViewportSize({width,height:844});
    const box=await modal.boundingBox();expect(Math.abs(box.x+box.width/2-width/2)).toBeLessThan(3);expect(box.width).toBeLessThanOrEqual(width);
   }
-  const tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
-  await modal.getByLabel('Tanggal reservasi').fill(tomorrow);
-  await expect(modal.getByRole('button',{name:/Tidak tersedia/}).first()).toBeDisabled();
+  const today=localDate(Date.now(),'Asia/Jakarta'),tomorrow=addDate(today,1);
+  if(today.slice(0,7)!==tomorrow.slice(0,7))await modal.getByRole('button',{name:'Bulan berikutnya'}).click();
+  await modal.getByRole('button',{name:tomorrow+', tersedia',exact:true}).click();
+  const firstSlot=modal.locator('.booking-manual-slots button').first();
+  await expect(firstSlot).toContainText('Tidak tersedia');
+  await expect(firstSlot).toBeDisabled();
   for(const width of [320,360,390,430,1440]){
    await owner.setViewportSize({width,height:844});
    const cards=modal.locator('.booking-manual-slots button');
