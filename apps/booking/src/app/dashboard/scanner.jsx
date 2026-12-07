@@ -15,8 +15,9 @@ export default function Scanner({onScan,disabled=false}){
   if(disabled||starting.current||stream.current)return;
   starting.current=true;const seq=++generation.current;setPending(true);setError('');
   try{
-   if(!window.BarcodeDetector||!navigator.mediaDevices?.getUserMedia)throw Error('Pemindai kamera tidak didukung. Gunakan kode manual atau scanner USB.');
-   const det=new window.BarcodeDetector({formats:['qr_code']});
+   const BarcodeDetector=/** @type {Window & {BarcodeDetector?: new (options: {formats: string[]}) => {detect(source: HTMLVideoElement): Promise<{rawValue: string}[]>}}} */ (window).BarcodeDetector;
+   if(!BarcodeDetector||!navigator.mediaDevices?.getUserMedia)throw Error('Pemindai kamera tidak didukung. Gunakan kode manual atau scanner USB.');
+   const det=new BarcodeDetector({formats:['qr_code']});
    const camera=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
    if(seq!==generation.current||!video.current){camera.getTracks().forEach(t=>t.stop());return;}
    stream.current=camera;video.current.srcObject=camera;await video.current.play();
