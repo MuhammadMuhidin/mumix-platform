@@ -154,7 +154,7 @@ async function assertReports(owner: Page) {
   await noOverflow(owner);
   await owner.setViewportSize({ width: 1440, height: 900 });
   await noOverflow(owner);
-  await expect(owner.getByRole("heading", { name: "Rp20.000", exact: true }).first()).toBeVisible();
+  await expect(owner.locator(".dashboard-hero .owner-hero-value")).toHaveText("Rp20.000");
   const file = await owner.request.get((await link(owner, "Ekspor Excel").getAttribute("href"))!);
   expect(file.ok()).toBe(true);
   expect((await file.body()).subarray(0, 2).toString()).toBe("PK");
@@ -514,7 +514,7 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       const row = admin.getByRole("row").filter({ hasText: other.username });
       await row.getByRole("button", { name: "Perpanjang", exact: true }).click();
       const renewal = admin.getByRole("dialog", { name: "Perpanjang " + other.name });
-      await renewal.getByRole("combobox", { name: "Paket perpanjangan" }).selectOption({ label: plan.selection });
+      await renewal.getByRole("combobox", { name: "Paket perpanjangan" }).selectOption({ label: plan.name });
       await renewal.getByLabel("Pembayaran diterima", { exact: true }).check();
       const renewalRoute = (url: URL) => url.pathname === "/admin";
       let successful = 0;

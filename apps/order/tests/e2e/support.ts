@@ -96,9 +96,19 @@ export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, 
   const form = section(admin, "Aktifkan outlet");
   await form.getByLabel("Paket", { exact: true }).selectOption({ label: plan.selection });
   await form.getByLabel("Nama outlet").fill(name);
-  await form.getByLabel("Slug permanen").fill(slug);
-  await form.getByLabel("Username pemilik").fill(username);
+  const slugField = form.getByLabel("Slug permanen");
+  const userField = form.getByLabel("Username pemilik");
+  // Exercise native HTML constraints before provisioning, not just the server path.
+  await slugField.fill("invalid--slug");
+  expect(await slugField.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
+  await slugField.fill(slug);
+  expect(await slugField.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(true);
+  await userField.fill("invalid username");
+  expect(await userField.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
+  await userField.fill(username);
+  expect(await userField.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(true);
   await form.getByLabel("Pembayaran langganan telah diterima").check();
+  expect(await form.locator("form").evaluate((el: HTMLFormElement) => el.checkValidity())).toBe(true);
   await form.getByRole("button", { name: "Buat akun dan aktifkan" }).click();
   const temporary = await temporaryCredential(admin);
   await admin.goto("/admin?bagian=pelanggan");
