@@ -9,6 +9,9 @@ services:
     cpus: ${FRONTEND_CPUS:-0.5}
     mem_limit: ${FRONTEND_MEMORY:-128m}
     pids_limit: 64
+    cap_drop: [ALL]
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: '80'
     security_opt:
       - no-new-privileges:true
     networks:

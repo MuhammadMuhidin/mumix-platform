@@ -107,6 +107,7 @@ jobs:
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/healthz
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/assets/wedding-illustration.svg
           docker compose exec -T frontend nginx -t
+          docker compose exec -T frontend sh -ec 'test "$(id -u)" -ne 0; grep -q "^CapEff:[[:space:]]*0000000000000000$" /proc/1/status'
           # Use the same digest-pinned Node base as Landing's build, not a floating probe image.
           probe=$(awk '$1=="FROM" && $2 ~ /^node:24-alpine@sha256:/ {print $2}' Dockerfile)
           test -n "$probe"

@@ -56,11 +56,9 @@ def config(path):
         settings[name] = value
     for canonical, legacy in RESOURCE_ALIASES.items():
         if canonical in settings:
-            if legacy in settings:
-                # Jika keduanya ada, gunakan nilai kanonis (legacy sudah diisi manual/test)
-                settings.pop(canonical)
-            else:
-                settings[legacy] = settings.pop(canonical)
+            value = settings.pop(canonical)
+            if value or legacy not in settings:
+                settings[legacy] = value
     allowed = {
         "APP_PORT", "APP_ORIGIN", "STORAGE_BUCKET", "MINIO_ROOT_USER", "STORAGE_ACCESS_KEY",
         "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_MODE", "BACKUP_LOCAL_DIR", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
@@ -638,7 +636,9 @@ def initialize_config():
             require(not any(volume.startswith(name + "_") for volume in volumes)
                     and not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=" + name]),
                     "Resource Cash existing ditemukan; pulihkan konfigurasi asli.")
-        generator_env = {**env, "CASH_STATE_ROOT": str(directory.parent)}
+        generator_env = dict(env)
+        if os.environ.get("CASH_STATE_ROOT"):
+            generator_env["CASH_STATE_ROOT"] = str(directory.parent)
         run(["python3", "infra/configure.py", project], env=generator_env)
         print("Konfigurasi awal dibuat. Isi CPU/memori dan konfigurasi operator, lalu ulangi perintah.")
 
@@ -651,7 +651,7 @@ if __name__ == "__main__":
     # Respek CASH_STATE_ROOT untuk config_path saat testing (consisten dengan configure.py)
     cash_state_root = os.environ.get("CASH_STATE_ROOT")
     if cash_state_root:
-        config_path = Path(cash_state_root) / project / "stack.env"
+        config_path = directory / "stack.env"
     else:
         config_path = Path(__file__).resolve().parents[1] / ".env" if project == "cash" else directory / "stack.env"
     action = sys.argv[1]
