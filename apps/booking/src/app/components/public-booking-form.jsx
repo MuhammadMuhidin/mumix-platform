@@ -75,7 +75,8 @@ export default function PublicBookingForm({data,endpoint,preview=false}){
  const pages=Math.max(1,Math.ceil(candidates.length/12)),shownPage=Math.min(slotPage,pages-1),shownSlots=candidates.slice(shownPage*12,(shownPage+1)*12);
  const slots=useAvailabilityPreview(endpoint,'slots',shownSlots.length?shownSlots.map(c=>c.range):null,!preview&&accepting&&step===1&&criteriaReady,availabilityRetry);
  const selectedSlot=shownSlots.findIndex(c=>shared?c.key===selection.sessionId:c.key===selection.time);
- useEffect(()=>{if(step!==1||preview||!slots.data||selectedSlot<0||slots.data[selectedSlot]?.available!==false)return;setSelection(v=>({...v,time:'',sessionId:''}));setQuote(null);setMsg('Jadwal yang dipilih sudah tidak tersedia. Pilih jadwal lain.');},[step,preview,slots.data,selectedSlot]);
+ // Reconcile a selection invalidated by the latest availability response before rendering it.
+ if(step===1&&!preview&&selectedSlot>=0&&slots.data?.[selectedSlot]?.available===false){setSelection({...selection,time:'',sessionId:''});setQuote(null);setMsg('Jadwal yang dipilih sudah tidak tersedia. Pilih jadwal lain.');}
  const cover=tenant.assets?.find(x=>x.purpose==='cover'),logo=tenant.assets?.find(x=>x.purpose==='logo');
  const accent=/^#[0-9a-fA-F]{6}$/.test(tenant.accent||'')?tenant.accent:'#7856b8';
  const summary=<dl className="booking-public-summary"><div><dt>Layanan</dt><dd>{s?.name}</dd></div>{range&&<><div><dt>Jadwal</dt><dd>{fmt(range.start,tenant.timezone)} – {fmt(range.end,tenant.timezone)}</dd></div><div><dt>Durasi</dt><dd>{durationLabel((Date.parse(range.end)-Date.parse(range.start))/minute)}</dd></div><div><dt>Peserta</dt><dd>{range.participants}</dd></div></>}{estimate&&<><div><dt>Total biaya</dt><dd>{rupiah(estimate.total)}</dd></div><div><dt>Pembayaran awal</dt><dd>{rupiah(estimate.upfront)}</dd></div></>}{preview&&<div><dt>Harga final</dt><dd>Pratinjau saja</dd></div>}</dl>;

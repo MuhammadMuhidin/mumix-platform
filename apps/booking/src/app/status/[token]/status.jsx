@@ -1,6 +1,7 @@
 'use client';
 import PageSkeleton from '../../components/page-skeleton';
 import {useCallback,useEffect,useRef,useState} from 'react';
+import {useBookingClock} from '../../components/booking-clock';
 import Proof from './proof';
 import {visiblePolling,activeRead,readSignal,friendlyError} from '../../../domain/visible-polling.mjs';
 import Changes from './changes';
@@ -15,6 +16,7 @@ function Info({label,children}){return <div><dt>{label}</dt><dd>{children}</dd><
 function Icon({kind}){return <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{kind==='success'?<path d="m5 12 4 4L19 6"/>:kind==='warning'?<><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></>:kind==='danger'?<><circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/></>:<><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8"/></>}</svg>;}
 export default function Status({token}){
  const [data,setData]=useState(null),[error,setError]=useState(''),[toast,setToast]=useState(null),[lastChecked,setLastChecked]=useState(null);
+ const now=useBookingClock();
  const generation=useRef(0),inflight=useRef(null);
  const notify=useCallback((message,success)=>setToast({message,success}),[]);
  useEffect(()=>{if(!toast)return;const timer=setTimeout(()=>setToast(null),5000);return()=>clearTimeout(timer);},[toast]);
@@ -44,7 +46,7 @@ export default function Status({token}){
  return <div className="booking-private-status">
  <section className="booking-private-heading"><div><small>Status reservasi privat</small><h1>{d.tenantName}</h1></div><div className="booking-private-sync" data-stale={Boolean(error)}><span><i aria-hidden="true"/>{error?'Pembaruan terganggu':'Diperbarui otomatis'}</span>{lastChecked!==null&&<small>Terakhir diperiksa {new Date(lastChecked).toLocaleTimeString('id-ID',{timeZone:d.timezone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).replaceAll('.',':')} ({({'Asia/Jakarta':'WIB','Asia/Pontianak':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'})[d.timezone]??d.timezone})</small>}</div></section>
  {error&&<p className="booking-private-error" role="alert">{error} Data yang ditampilkan mungkin belum terbaru. Sistem akan mencoba kembali secara otomatis.</p>}
- <section className="booking-private-banner" data-tone={tone}><span className="booking-private-symbol"><Icon kind={tone}/></span><div><h2>{d.flowVersion===2?label:operationState({...d,net:d.received-d.refunded}).label??label}</h2><p>{d.status==='confirmed'&&Date.parse(d.end)<=Date.now()?'Jadwal telah berakhir. Pengelola sedang menyelesaikan status reservasi.':description}</p>{d.status==='confirmed'&&<p>Toleransi keterlambatan: {Math.min(d.lateMinutes??15,Math.max(0,(Date.parse(d.end)-Date.parse(d.start))/60000))} menit. Keterlambatan tidak memperpanjang jadwal.</p>}{activeDeadline&&<p className="booking-private-deadline">Batas waktu: <strong>{fmt(d.holdUntil)}</strong></p>}</div></section>
+ <section className="booking-private-banner" data-tone={tone}><span className="booking-private-symbol"><Icon kind={tone}/></span><div><h2>{d.flowVersion===2?label:operationState({...d,net:d.received-d.refunded},now).label??label}</h2><p>{d.status==='confirmed'&&Date.parse(d.end)<=now?'Jadwal telah berakhir. Pengelola sedang menyelesaikan status reservasi.':description}</p>{d.status==='confirmed'&&<p>Toleransi keterlambatan: {Math.min(d.lateMinutes??15,Math.max(0,(Date.parse(d.end)-Date.parse(d.start))/60000))} menit. Keterlambatan tidak memperpanjang jadwal.</p>}{activeDeadline&&<p className="booking-private-deadline">Batas waktu: <strong>{fmt(d.holdUntil)}</strong></p>}</div></section>
  <div className="booking-private-grid">
  <div className="booking-private-column">
  <section className="booking-private-card"><h2>Detail reservasi</h2><div className="booking-private-service"><small>Layanan</small><h3>{d.service}</h3></div><div className="booking-private-schedule"><strong>{schedule.date}</strong><span>{schedule.time}</span></div><dl className="booking-private-details"><Info label="Pengunjung">{d.customerName}</Info><Info label="Jumlah peserta">{d.participants} peserta</Info>{d.allocations.length>0&&<Info label="Fasilitas">{d.allocations.map(x=>x.name).join(', ')}</Info>}<Info label="Nomor reservasi"><span className="booking-private-id">{d.id}</span><button type="button" className="booking-private-text-button" onClick={()=>copy(d.id,'Nomor reservasi')}>Salin nomor</button></Info></dl></section>

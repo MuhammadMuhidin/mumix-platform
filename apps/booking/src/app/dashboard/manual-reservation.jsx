@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Modal,Confirmation,WorkIcon} from './work-ui';
 import ReservationConsent from '../components/reservation-consent';
 import {BookingDateCalendar,useAvailabilityPreview} from '../components/booking-availability';
@@ -21,7 +21,8 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(id);},[]);
  const tenant=catalog?.tenant,s=catalog?.services.find(x=>x.id===selection?.serviceId),shared=s?.groups.some(r=>r.kind==='shared'),groups=s?Object.entries(Object.groupBy(s.groups,r=>r.key)):[];
  const bounds=tenant?dateBounds(tenant,now):null;
- const candidates=useMemo(()=>{const list=s&&selection?slotCandidates(s,tenant,selection,now,custom):[];if(custom&&!shared)list.sort((a,b)=>Number(b.key===custom)-Number(a.key===custom));return list;},[s,tenant,selection,now,custom,shared]);
+ const availableCandidates=s&&selection?slotCandidates(s,tenant,selection,now,custom):[];
+ const candidates=custom&&!shared?availableCandidates.toSorted((a,b)=>Number(b.key===custom)-Number(a.key===custom)):availableCandidates;
  const pages=Math.max(1,Math.ceil(candidates.length/PAGE)),shownPage=Math.min(page,pages-1);
  const pageSlots=candidates.slice(shownPage*PAGE,(shownPage+1)*PAGE);
  const checkKey=pageSlots.length?JSON.stringify(pageSlots.map(x=>x.range)):'';
@@ -31,7 +32,9 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  const dateReady=!!s&&!!selection&&!participantError(selection.participants,s)&&(shared||!groups.some(([k,choices])=>choices[0].selection==='manual'&&!selection.selected[k]));
  const dates=useAvailabilityPreview('/api/operator','dates',dateReady?{serviceId:s.id,month,duration:selection.duration,participants:selection.participants,selected:shared?{}:selection.selected}:null,dateReady&&step===1&&catalog?.accepting,retry);
  useEffect(()=>{if(step!==1)return;const refresh=()=>{if(!document.hidden){setRetry(x=>x+1);setChecks(null);}};const id=setInterval(refresh,60000);document.addEventListener('visibilitychange',refresh);return()=>{clearInterval(id);document.removeEventListener('visibilitychange',refresh);};},[step]);
- useEffect(()=>{if(!slot||!current?.data)return;const i=pageSlots.findIndex(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range));if(i>=0&&current.data[i]?.available===false){setSlot(null);setMsg('Jadwal yang dipilih sudah tidak tersedia. Pilih jadwal lain.');}},[slot,current,pageSlots]);
+ // A new availability response can invalidate a previously chosen slot.
+ const selectedIndex=slot?pageSlots.findIndex(c=>c.key===slot.key&&JSON.stringify(c.range)===JSON.stringify(slot.range)):-1;
+ if(selectedIndex>=0&&current?.data?.[selectedIndex]?.available===false){setSlot(null);setMsg('Jadwal yang dipilih sudah tidak tersedia. Pilih jadwal lain.');}
  useEffect(()=>{
   if(!checkKey||step!==1||!catalog?.accepting)return;
   const ctl=new AbortController();const timer=setTimeout(async()=>{try{const data=await request('slots',JSON.parse(checkKey),ctl.signal);if(!ctl.signal.aborted)setChecks({key:checkKey,retry,data});}catch(e){if(!ctl.signal.aborted)setChecks({key:checkKey,retry,error:friendlyError(e)});}},250);
@@ -72,7 +75,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
      {s&&<>
      {!shared&&<fieldset><legend>Durasi</legend>{durationOptions(s).length===1?<p className="booking-manual-fixed">{durationLabel(s.min)}</p>:durationOptions(s).length<=8?<div className="booking-manual-options">{durationOptions(s).map(n=><button type="button" key={n} className="booking-manual-choice" aria-pressed={selection.duration===n} onClick={()=>update({duration:n})}>{durationLabel(n)}</button>)}</div>:<select aria-label="Durasi" value={selection.duration} onChange={e=>update({duration:Number(e.target.value)})}>{durationOptions(s).map(n=><option key={n} value={n}>{durationLabel(n)}</option>)}</select>}</fieldset>}
      {s.minParticipants!==s.maxParticipants&&<fieldset><legend>Jumlah peserta</legend><div className="booking-manual-counter"><button type="button" className="booking-work-secondary" aria-label="Kurangi peserta" disabled={selection.participants<=s.minParticipants} onClick={()=>update({participants:Math.max(s.minParticipants,selection.participants-1)})}>−</button><input aria-label="Jumlah peserta" type="number" min={s.minParticipants} max={s.maxParticipants} value={selection.participants||''} onChange={e=>update({participants:Number(e.target.value)})}/><button type="button" className="booking-work-secondary" aria-label="Tambah peserta" disabled={selection.participants>=s.maxParticipants} onClick={()=>update({participants:Math.min(s.maxParticipants,selection.participants+1)})}>+</button></div></fieldset>}
-     {!shared&&groups.filter(([,choices])=>choices[0].selection!=='auto').map(([k,choices])=><fieldset key={k}><legend>{k}</legend><div className="booking-manual-options">{choices[0].selection==='either'&&<button type="button" className="booking-manual-choice" aria-pressed={!selection.selected[k]} onClick={()=>{const selected={...selection.selected};delete selected[k];update({selected});}}>Otomatis</button>}{choices.map(r=><button type="button" className="booking-manual-choice" key={r.id} aria-pressed={selection.selected[k]===r.id} onClick={()=>update({selected:{...selection.selected,[k]:r.id}})}>{r.name}</button>)}</div></fieldset>)}
+     {!shared&&groups.filter(([,choices])=>choices[0].selection!=='auto').map(([k,choices])=><fieldset key={k}><legend>{k}</legend><div className="booking-manual-options">{choices[0].selection==='either'&&<button type="button" className="booking-manual-choice" aria-pressed={!selection.selected[k]} onClick={()=>{update({selected:Object.fromEntries(Object.entries(selection.selected).filter(([key])=>key!==k))});}}>Otomatis</button>}{choices.map(r=><button type="button" className="booking-manual-choice" key={r.id} aria-pressed={selection.selected[k]===r.id} onClick={()=>update({selected:{...selection.selected,[k]:r.id}})}>{r.name}</button>)}</div></fieldset>)}
      <fieldset><legend>Tanggal reservasi</legend><BookingDateCalendar month={month} setMonth={setCalendarMonth} date={selection.date} first={bounds.first} last={bounds.last} availability={dates} disabled={!dateReady} onRetry={()=>setRetry(x=>x+1)} onSelect={changeDate}/>{dates.data?.[selection.date]===false&&<small>Tanggal ini tidak memiliki jadwal yang tersedia. Pilih tanggal lain.</small>}{!dateReady&&<small>Lengkapi pilihan peserta dan fasilitas terlebih dahulu.</small>}</fieldset>
      {dateProblem&&<p role="alert" className="booking-manual-error">{dateProblem}</p>}{peopleProblem&&<p role="alert" className="booking-manual-error">{peopleProblem}</p>}
      {!shared&&!dateProblem&&!resourceMissing&&!peopleProblem&&<details className="booking-manual-custom"><summary>Pilih jam lain</summary><label>Jam mulai<input type="time" value={custom} onChange={e=>{setCustom(e.target.value);setDirty(true);resetSlot();}}/></label>{custom&&timeError(selection.date,custom,selection.duration,tenant,s,now)&&<p className="booking-manual-error" role="alert">{timeError(selection.date,custom,selection.duration,tenant,s,now)}</p>}</details>}
