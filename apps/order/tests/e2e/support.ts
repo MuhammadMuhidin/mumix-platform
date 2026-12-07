@@ -93,8 +93,15 @@ export async function createPlan(page: Page, name: string, days: number, price: 
 export type Plan = Awaited<ReturnType<typeof createPlan>>;
 export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, name: string, slug: string, username: string, observe?: (page: Page) => void) {
   await admin.goto("/admin?bagian=aktivasi");
+  await expect(admin).toHaveURL(/\/admin\?bagian=aktivasi$/);
   const form = section(admin, "Aktifkan outlet");
-  await form.getByLabel("Paket", { exact: true }).selectOption({ label: plan.selection });
+  await expect(form).toBeVisible();
+  // The implicit label also contains the option text; use the form field contract.
+  const packageSelect = form.locator('select[name="planId"]');
+  await expect(packageSelect).toBeVisible();
+  await expect(packageSelect.locator("option").filter({ hasText: plan.selection })).toHaveCount(1);
+  await packageSelect.selectOption({ label: plan.selection });
+  await expect(packageSelect.locator("option:checked")).toHaveText(plan.selection);
   await form.getByLabel("Nama outlet").fill(name);
   const slugField = form.getByLabel("Slug permanen");
   const userField = form.getByLabel("Username pemilik");

@@ -181,7 +181,10 @@ async function assertThermal(owner: Page, cashier: Page, detail: string) {
   await expect(tax).toHaveValue("0");
   for (const width of [58, 80]) {
     await owner.goto("/dashboard/manage?bagian=identitas");
-    await owner.getByLabel("Lebar struk").selectOption(String(width));
+    const paper = owner.locator('select[name="paperWidth"]');
+    await expect(paper).toBeVisible();
+    await paper.selectOption(String(width));
+    await expect(paper).toHaveValue(String(width));
     await button(owner, "Simpan pengaturan").click();
     await expect(owner).toHaveURL(/success/);
     await cashier.goto(detail + "/print?kind=receipt");
@@ -263,6 +266,7 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       await menu.getByRole("button", { name: "Tambah menu", exact: true }).click();
       await expect(menu.getByText(/Nasi Goreng · Rp20.000/)).toBeVisible();
       const available = menu.getByRole("switch", { name: "Tersedia", exact: true });
+      await expect(available).toHaveAttribute("aria-checked", "true");
       for (const value of [false, true]) {
         await available.click();
         await expect(available).toHaveAttribute("aria-checked", String(value));
@@ -398,7 +402,14 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       await cashier.reload();
       await expect(on).toHaveAttribute("aria-pressed", "false");
       expect(await dimensions()).toEqual(before);
-      await expect(cashier.getByRole("navigation", { name: "Menu utama" }).getByText("Laporan")).toHaveCount(0);
+      // Open the mobile drawer so the permission assertion cannot pass on hidden navigation.
+      await button(cashier, "Buka menu").click();
+      const cashierNav = cashier.getByRole("dialog", { name: "Menu utama" }).getByRole("navigation", { name: "Menu utama" });
+      await expect(cashierNav).toBeVisible();
+      await expect(cashierNav.getByRole("link", { name: "Pesanan", exact: true })).toBeVisible();
+      await expect(cashierNav.getByRole("link", { name: "Laporan", exact: true })).toHaveCount(0);
+      await cashier.keyboard.press("Escape");
+      await expect(cashier.getByRole("dialog", { name: "Menu utama" })).not.toBeVisible();
       await cashier.getByRole("link").filter({ hasText: "Meja bersama 0" }).click();
       await cashier.getByLabel("Alasan pembatalan").fill("Pengunjung membatalkan pesanan");
       await button(cashier, "Batalkan pesanan").click();
@@ -514,7 +525,10 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       const row = admin.getByRole("row").filter({ hasText: other.username });
       await row.getByRole("button", { name: "Perpanjang", exact: true }).click();
       const renewal = admin.getByRole("dialog", { name: "Perpanjang " + other.name });
-      await renewal.getByRole("combobox", { name: "Paket perpanjangan" }).selectOption({ label: plan.name });
+      const renewalPlan = renewal.locator('select[name="planId"]');
+      await expect(renewalPlan).toBeVisible();
+      await renewalPlan.selectOption({ label: plan.name });
+      await expect(renewalPlan.locator("option:checked")).toHaveText(plan.name);
       await renewal.getByLabel("Pembayaran diterima", { exact: true }).check();
       const renewalRoute = (url: URL) => url.pathname === "/admin";
       let successful = 0;

@@ -12,6 +12,9 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:3140",
     browserName: "chromium",
+    // A missing control must fail promptly, not consume the full lifecycle budget.
+    actionTimeout: 15000,
+    navigationTimeout: 30000,
     trace: "retain-on-failure",
     viewport: { width: 390, height: 844 },
   },

@@ -20,7 +20,13 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/");
     await expect(page.locator('.hero a[href^="https://wa.me/"]')).toHaveCount(0);
-    await expect(page.locator("main footer")).toHaveCount(0);
+    // The current landing contains the minimal ecosystem footer, not a workspace footer.
+    const footer = page.locator("footer.mumix-ecosystem-footer");
+    await expect(footer).toHaveCount(1);
+    await expect(footer).toBeVisible();
+    await expect(footer.getByRole("link")).toHaveCount(1);
+    await expect(footer.getByRole("link", { name: "© MUMIX — Jelajahi ekosistem MUMIX" })).toHaveAttribute("href", "https://www.mumix.biz.id/");
+    await expect(page.locator("main footer:not(.mumix-ecosystem-footer)")).toHaveCount(0);
     await expect(page.locator("body > .mumix-work-footer")).not.toBeVisible();
     await expect(page.getByRole("heading", { name: "Pertanyaan umum", exact: true })).toBeVisible();
     const nav = page.getByRole("navigation", { name: "Navigasi utama" });
@@ -44,6 +50,7 @@ for (const width of [390, 1440]) {
     await expect(card.locator(".mumix-auth-icon svg")).toBeVisible();
     await expect(card.getByRole("button", { name: "Masuk", exact: true })).toBeVisible();
     await expect(page.getByText(/Powered by/i)).not.toBeVisible();
+    await expect(page.locator("footer.mumix-ecosystem-footer")).toHaveCount(0);
     await noOverflow(page);
     const bounds = await card.boundingBox();
     if (!bounds) throw new Error("Login card missing");
