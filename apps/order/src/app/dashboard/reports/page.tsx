@@ -10,8 +10,8 @@ function Bars({title,rows,money=true}:{title:string;rows:{name:string;value:bigi
 }
 function PaymentMix({rows}:{rows:{name:string;value:bigint}[]}){
  const total=rows.reduce((sum,r)=>sum+r.value,0n),colors=["#14654c","#74aa91","#bd9a5b","#7291bb","#ab81b5"];
- let cursor=0;
- const segments=rows.map((r,i)=>{const start=cursor;cursor+=total?Number(r.value*10000n/total)/100:0;return {color:colors[i%colors.length],start,end:cursor};});
+ const widths=rows.map(r=>total?Number(r.value*10000n/total)/100:0);
+ const segments=widths.map((width,i)=>{const start=widths.slice(0,i).reduce((sum,value)=>sum+value,0);return {color:colors[i%colors.length],start,end:start+width};});
  const gradient=segments.map((s,i)=>s.color+" "+s.start+"% "+(i===segments.length-1?100:s.end)+"%").join(",");
  return <section className="panel stack"><h2>Metode pembayaran</h2>{total>0n?<div className="owner-payment-mix"><div className="owner-donut" aria-hidden="true" style={{background:"conic-gradient("+gradient+")"}}/><div className="stack">{rows.map((r,i)=><div key={r.name} className="summary"><span><span className="owner-dot" style={{background:colors[i%colors.length]}}/>{r.name}</span><strong>{rp(r.value)} · {Number(r.value*1000n/total)/10}%</strong></div>)}</div></div>:<p>Belum ada data.</p>}</section>;
 }

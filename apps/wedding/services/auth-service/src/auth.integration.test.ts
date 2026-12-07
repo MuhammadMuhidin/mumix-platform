@@ -216,7 +216,9 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     }
     const oldLogin = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password:user.credential } });
     expect(oldLogin.statusCode).toBe(401);
-    const issued=responses.find(r=>r.statusCode===200)!.json().data.credential;
+    const successfulReset = responses.find(r => r.statusCode === 200);
+    if (!successfulReset) throw new Error('Expected a successful password reset');
+    const issued = successfulReset.json().data.credential;
     expect(issued).toMatch(/^[0-9a-f]{64}$/);expect(issued).not.toBe(user.credential);
     await login(email, issued);
   });
