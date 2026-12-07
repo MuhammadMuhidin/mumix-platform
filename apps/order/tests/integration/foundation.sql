@@ -50,6 +50,13 @@ UPDATE menu_items SET price=25000;
 DO $$ BEGIN
  IF (SELECT unit_price FROM order_lines)<>20000 THEN RAISE EXCEPTION 'Snapshot changed'; END IF;
 END $$;
+-- Check order and order-line visibility under a different valid tenant context.
+SELECT set_config('mumix.tenant_id','10000000-0000-4000-8000-000000000002',true);
+DO $ BEGIN
+ IF EXISTS(SELECT 1 FROM orders WHERE id='60000000-0000-4000-8000-000000000001')
+ OR EXISTS(SELECT 1 FROM order_lines WHERE order_id='60000000-0000-4000-8000-000000000001')
+ THEN RAISE EXCEPTION 'Cross-tenant order data leaked'; END IF;
+END $;
 SELECT set_config('mumix.tenant_id','',true);
 DO $$ BEGIN IF EXISTS(SELECT 1 FROM orders) THEN RAISE EXCEPTION 'Missing context leaks data'; END IF; END $$;
 RESET ROLE;
