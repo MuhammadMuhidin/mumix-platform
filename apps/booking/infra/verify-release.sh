@@ -72,9 +72,8 @@ npm test
 }
 phase_build() {
 load_booking
-npm run build
 dc --profile provision config --quiet
-dc --profile provision build frontend migrate
+dc --profile provision build postgres minio scanner frontend migrate
 }
 phase_integration() {
 load_booking

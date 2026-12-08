@@ -34,7 +34,12 @@ for image in "${images[@]}"; do
     failed=1
     continue
   fi
-  docker image inspect --format '{{.Id}} {{join .RepoTags " "}}' "$image" | tee -a "$reports/image-identities.txt"
+  if image_id=$(docker image inspect --format '{{.Id}}' "$image") && [[ $image_id =~ ^sha256:[a-f0-9]{64}$ ]]; then
+    printf '%s %s\n' "$image_id" "$image" | tee -a "$reports/image-identities.txt"
+  else
+    echo "Cannot record image identity: $image" >&2
+    failed=1
+  fi
   report="$reports/${name##*/}.json"
   "$cache/trivy-0.76.2" image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
       --format json --output "$report" "$image" || failed=1

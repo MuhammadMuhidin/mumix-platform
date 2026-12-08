@@ -324,21 +324,16 @@ jobs:
           done
           exit "$failed"
           )
+      - name: Restore Wedding storage build cache
+        id: storage_cache
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/wedding-storage-cache
+          key: wedding-storage-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/wedding/infra/minio/**') }}
       - name: 05 · Build
+        id: build
         shell: bash
         run: |
-          # 05 · Production service build
-          printf '%s\n' '=== Production service build ==='
-          (
-          failed=0
-          for service in auth-service order-service invitation-service media-service web-frontend; do
-            echo "::group::$service"
-            pnpm --dir "services/$service" build || failed=1
-            echo "::endgroup::"
-          done
-          exit "$failed"
-          )
-
           # 05 · Create isolated CI configuration
           printf '%s\n' '=== Create isolated CI configuration ==='
           python3 - <<'PY'
@@ -371,6 +366,12 @@ jobs:
           echo "ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
           docker network create proxy
           docker compose config --quiet
+          # Production defaults remain unchanged. Fit CI ceilings to this daemon.
+          daemon_cpus=$(docker info --format '{{.NCPU}}')
+          [[ "$daemon_cpus" =~ ^[1-9][0-9]*$ ]]
+          export FRONTEND_CPUS=1 CORE_CPUS=1 BACKEND_CPUS=1 WORKER_CPUS=1
+          for key in FRONTEND_CPUS CORE_CPUS BACKEND_CPUS WORKER_CPUS; do printf '%s=1\n' "$key" >> "$GITHUB_ENV"; done
+          docker compose config --format json | python3 infra/deploy/check-cpu-limits.py "$daemon_cpus"
           # Keep the same variables available both now and in subsequent workflow steps.
           export ADMIN_EMAIL="$CI_ADMIN_EMAIL" ADMIN_PASSWORD="$admin_password"
 
@@ -382,7 +383,10 @@ jobs:
           df -h /
           # Wedding uses Node, Docker and Go, not the preinstalled Android/.NET/Haskell SDKs.
           # Only touch explicitly listed, unused toolchains on disposable hosted runners.
+          # Do not remove large SDKs when adequate space is already available.
           for directory in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost; do
+            available=$(df -Pk / | awk 'NR==2 {print $4}')
+            (( available < 22 * 1024 * 1024 )) || break
             if [[ -d "$directory" && ! -L "$directory" ]]; then
               sudo rm -rf -- "$directory"
             fi
@@ -398,8 +402,17 @@ jobs:
           test "$RUNNER_ENVIRONMENT" = github-hosted
           # MinIO compilation has the largest transient Go build footprint.
           # Build both storage images first with the shared Go caches, without competing Node builds.
-          docker compose build minio
-          docker compose --profile provision build minio-init
+          # Reuse only images built from this exact reviewed storage context.
+          cache="$RUNNER_TEMP/wedding-storage-cache"
+          if [[ -s "$cache/images.tar.zst" && -s "$cache/images.sha256" ]] && (cd "$cache" && sha256sum -c images.sha256) && zstd -dc "$cache/images.tar.zst" | docker load && docker image inspect wedding-minio:local wedding-minio-init:local >/dev/null; then
+            echo 'Reused Wedding storage images; integration and fresh Trivy scan remain mandatory.'
+          else
+            docker compose build minio
+            docker compose --profile provision build minio-init
+            mkdir -p "$cache"
+            docker save wedding-minio:local wedding-minio-init:local | zstd -T2 -3 > "$cache/images.tar.zst"
+            (cd "$cache" && sha256sum images.tar.zst > images.sha256)
+          fi
           # Keep the tagged tested images; discard intermediate build cache on this disposable runner.
           docker builder prune --all --force
           df -h /
@@ -446,6 +459,12 @@ jobs:
           df -h /
           docker system df
           )
+      - name: Save Wedding storage build cache
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.storage_cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/wedding-storage-cache
+          key: wedding-storage-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/wedding/infra/minio/**') }}
       - name: 06 · Integration Test
         shell: bash
         run: |
@@ -620,6 +639,7 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:3000/collections > /dev/null
           )
       - name: 07 · Security Scan
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
           # 07 · Scan exact runtime and migration images

@@ -62,7 +62,7 @@ def validate_compose():
 def build():
     clean()
     validate_compose()
-    compose("--profile","provision","build","frontend","migrate")
+    compose("--profile","provision","build","postgres","minio","scanner","frontend","migrate")
 def capture(*args, rev=None):
     return compose(*args, rev=rev, capture_output=True, text=True).stdout.strip()
 
@@ -147,6 +147,16 @@ def pending_compatible(pending,rev,action,expected):
     if pending["revision"]!=rev:
         run(["git","merge-base","--is-ancestor",pending["revision"],rev])
 
+def verify_existing_engines():
+    model=json.loads(capture("config","--format","json"))["services"]
+    for service in ("postgres","minio"):
+        container=capture("ps","--all","-q",service)
+        require(bool(re.fullmatch(r"[a-f0-9]{12,64}",container)),
+                "Container database/storage existing tidak ditemukan; lakukan recovery terverifikasi.")
+        actual=output(["docker","inspect","--format","{{.Config.Image}}",container])
+        require(actual==model[service]["image"],
+                "Perubahan engine Booking memerlukan backup dan cutover terverifikasi; jangan ganti image di volume produksi lama.")
+
 def rollout(action, prior, pending, record_path, pending_path):
     clean()
     expected=schema()
@@ -161,6 +171,8 @@ def rollout(action, prior, pending, record_path, pending_path):
     if prior and prior["schema"]!=expected:
         # A schema-changing update retains the existing explicit backup safeguard.
         require(os.environ.get("BOOKING_MIGRATION_BACKUP_APPROVAL")==revision,"Backup terverifikasi dan persetujuan migrasi diperlukan (BOOKING_MIGRATION_BACKUP_APPROVAL=SHA).")
+    if prior:
+        verify_existing_engines()
     build()
     runtime=checked_image(revision)
     run(["docker","network","inspect","proxy"],stdout=subprocess.DEVNULL)

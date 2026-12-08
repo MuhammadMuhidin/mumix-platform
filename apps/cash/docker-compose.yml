@@ -52,7 +52,7 @@ services:
     networks: [private]
   scanner:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-scanner
-    image: mumix-cash-scanner:20261208
+    image: mumix-scanner:20261209
     pull_policy: never
     networks: [private, front]
   frontend:

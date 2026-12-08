@@ -55,7 +55,7 @@ class FlowTests(unittest.TestCase):
             self.assertNotIn("continue-on-error:", source)
         ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
         ordered(job("wedding"), "01 · Setup — Check shell", "01 · Setup — Install locked service",
-                "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production",
+                "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Create isolated CI configuration",
                 "05 · Prepare disposable runner build storage", "05 · Build production containers", "06 · Service integration", "06 · Apply independent",
                 "07 · Scan", "07 · Source security", "08 · Cleanup")
         ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
@@ -110,6 +110,11 @@ class FlowTests(unittest.TestCase):
                 'docker compose --parallel 2 build frontend core backend',
                 "06 · Service integration")
         self.assertNotIn("docker system prune", source)
+        self.assertNotIn('pnpm --dir "services/$service" build', source)
+        ordered(source, "daemon_cpus=", "export FRONTEND_CPUS=1 CORE_CPUS=1 BACKEND_CPUS=1 WORKER_CPUS=1",
+                'check-cpu-limits.py "$daemon_cpus"', "docker compose build minio")
+        self.assertIn("actions/cache/restore@", source)
+        self.assertIn("sha256sum -c images.sha256", source)
         self.assertIn("07 · Scan exact runtime and migration images", source)
 
     def test_core_ci_has_no_extended_steps(self):

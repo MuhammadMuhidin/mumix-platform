@@ -68,14 +68,21 @@ class BookingOps(unittest.TestCase):
     def test_routine_update_without_approval_or_proof(self):
         expected={"a":"b"}
         prior={"revision":"a"*40,"schema":expected,"image":"old"}
-        with patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"verify_release") as verified,patch.object(ops,"build"),patch.object(ops,"checked_image",return_value="new"),patch.object(ops,"run"),patch.object(ops,"write") as write,patch.object(ops,"compose") as compose,patch.object(ops,"applied_schema",return_value=expected),patch.object(ops,"admin"),patch.object(ops,"start"):
+        with patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"verify_existing_engines"),patch.object(ops,"verify_release") as verified,patch.object(ops,"build"),patch.object(ops,"checked_image",return_value="new"),patch.object(ops,"run"),patch.object(ops,"write") as write,patch.object(ops,"compose") as compose,patch.object(ops,"applied_schema",return_value=expected),patch.object(ops,"admin"),patch.object(ops,"start"):
             ops.rollout("update",prior,None,Mock(),Mock())
             verified.assert_called_once_with(prior)
             self.assertEqual(write.call_args.args[1]["previous"],prior)
             self.assertIn(("stop","frontend"),[c.args for c in compose.call_args_list])
+    def test_existing_engine_change_blocks_before_build(self):
+        expected={"a":"b"}
+        prior={"revision":"a"*40,"schema":expected,"image":"old"}
+        with patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"verify_release"),patch.object(ops,"verify_existing_engines",side_effect=SystemExit("engine changed")),patch.object(ops,"build") as build:
+            with self.assertRaises(SystemExit): ops.rollout("update",prior,None,Mock(),Mock())
+            build.assert_not_called()
+
     def test_changed_schema_requires_backup_before_build(self):
         prior={"revision":"a"*40,"schema":{"a":"b"},"image":"old"}
-        with patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value={"a":"b","c":"d"}),patch.object(ops,"verify_release"),patch.object(ops,"build") as build:
+        with patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value={"a":"b","c":"d"}),patch.object(ops,"verify_existing_engines"),patch.object(ops,"verify_release"),patch.object(ops,"build") as build:
             with self.assertRaises(SystemExit): ops.rollout("update",prior,None,Mock(),Mock())
             build.assert_not_called()
 

@@ -15,14 +15,25 @@ RUN mkdir -p .next/standalone/.pdf-smoke/src/server .next/standalone/.pdf-smoke/
     cp tests/pdf-document.test.mjs .next/standalone/.pdf-smoke/tests/ && \
     (cd .next/standalone && node --test .pdf-smoke/tests/pdf-document.test.mjs) && \
     rm -rf .next/standalone/.pdf-smoke
-FROM deps AS operator
+# Match the verified Cash Wolfi Node 24 and OpenSSL 3 ABI, not Debian npm.
+FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
+USER root
+RUN apk add --no-cache nodejs-24 npm libssl3 libcrypto3 libstdc++ \
+    && node --version | grep -E '^v24\.' \
+    && test -s /usr/lib/libssl.so.3 \
+    && mkdir -p /tmp && chmod 1777 /tmp
+WORKDIR /app
 ARG BOOKING_REVISION
 LABEL org.opencontainers.image.revision=$BOOKING_REVISION
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY db db
 COPY scripts scripts
 COPY src src
 COPY tests tests
-USER node
+ENV HOME=/tmp
+USER 65532:65532
+RUN --network=none node --input-type=module -e 'import argon2 from "argon2"; import sharp from "sharp"; const p="synthetic-build-probe"; if (!await argon2.verify(await argon2.hash(p),p)) throw Error("argon2"); await sharp({create:{width:1,height:1,channels:3,background:"white"}}).webp().toBuffer()'
 ENTRYPOINT ["node"]
 CMD ["scripts/migrate.mjs"]
 FROM cgr.dev/chainguard/glibc-dynamic@sha256:a96ba3c8d5ffc646e1092c03d72000b5e2ccd9f6cda695d6342a0e31ce4d52ee AS runtime
