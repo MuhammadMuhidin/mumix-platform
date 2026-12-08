@@ -28,7 +28,9 @@ const durationLabel=n=>n===0?'Tanpa jeda':n%60===0?n/60+' jam':n+' menit';
 function DurationControl({value,onChange,label,min=1,max=1440,presets=[15,30,45,60,90,120,180,240,360,480,720,1440]}){const options=presets.filter(n=>n>=min&&n<=max),[custom,setCustom]=useState(!options.includes(value));return <div className="booking-service-duration-control"><label>{label}<select value={custom||!options.includes(value)?'custom':String(value)} onChange={e=>{if(e.target.value==='custom')setCustom(true);else{setCustom(false);onChange(Number(e.target.value));}}}>{options.map(n=><option key={n} value={n}>{durationLabel(n)}</option>)}<option value="custom">Durasi lain</option></select></label>{(custom||!options.includes(value))&&number(value,onChange,label+' (menit)',min,max)}</div>}
 export default function ServiceEditor({data,existing,onSave,busy,onDirtyChange,onCancel}){
  const [v,setV]=useState(()=>initial(data,existing)),[step,setStep]=useState(0),[error,setError]=useState(''),[sampleMinutes,setSampleMinutes]=useState(null),[samplePeople,setSamplePeople]=useState(null),[fixed,setFixed]=useState(v.durationMin===v.durationMax),[advanced,setAdvanced]=useState(Boolean(v.bufferBefore||v.bufferAfter));
- const baseline=useRef(JSON.stringify(v)),content=useRef(null);const dirty=baseline.current!==JSON.stringify(v);
+ const baseline=useRef(JSON.stringify(v));
+ const content=useRef(null);
+ const dirty=useMemo(() => baseline.current!==JSON.stringify(v), [v, baseline]);
  useEffect(()=>{onDirtyChange?.(dirty);},[dirty,onDirtyChange]);
  useEffect(()=>{if(!dirty)return;const warn=e=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
  function go(i){setStep(i);setError('');content.current?.scrollTo({top:0});}

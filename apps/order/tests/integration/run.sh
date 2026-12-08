@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../.."
 container="order-test-$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
 password="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
 trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
-docker run -d --rm --name "$container" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=order_test postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7 >/dev/null
+docker run -d --rm --name "$container" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=order_test cgr.dev/chainguard/postgres:latest >/dev/null
 ready=0
 for i in {1..45}; do
   if docker exec "$container" pg_isready -U postgres -d order_test -h 127.0.0.1 >/dev/null 2>&1; then ready=1; break; fi
