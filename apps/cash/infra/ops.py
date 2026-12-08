@@ -350,6 +350,7 @@ def restore():
             require(name.endswith("-"+digest(path/"encrypted")+".gpg"), "Digest arsip SFTP berbeda dari bukti backup.")
             run(["gpg", "--batch", "--output", str(path/"plain.tar"), "--decrypt", str(path/"encrypted")])
         manifest = read_backup_tar(path/"plain.tar", path)
+        build_release()
         databases()
         dc("run", "--rm", "-T", "storage-init")
         with (path/"database.dump").open("rb") as stream:
@@ -380,6 +381,10 @@ def existing_services(current, expected, require_schema_match=False):
         require(prior, "Jalankan service rilis lama untuk memverifikasi image dan mengambil backup.")
         engine_changed = engine_changed or prior != wanted
         containers.append(cid)
+    # A switch of storage distribution requires a separately verified logical
+    # backup/restore and cutover; never open production volumes with candidate engines.
+    if project == "cash" and engine_changed:
+        require(False, "Image PostgreSQL/MinIO berubah. Cutover engine produksi memerlukan restore terverifikasi; volume lama tidak disentuh.")
     if require_schema_match:
         require(not engine_changed, "Image PostgreSQL atau MinIO berbeda. Update tanpa migrasi dihentikan.")
         return False

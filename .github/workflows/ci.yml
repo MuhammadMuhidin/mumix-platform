@@ -562,7 +562,10 @@ jobs:
           npm run build
           make build
       - name: 06 · Prepare database and services
-        run: make migrate
+        run: |
+          make migrate
+          COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T postgres psql -XAt -U postgres -d cash -c 'SHOW server_version_num' | grep -Ex '17[0-9]{4}'
+          COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T minio mc --version
       - name: 06 · Verifikasi bootstrap pada database kosong
         run: |
           TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs

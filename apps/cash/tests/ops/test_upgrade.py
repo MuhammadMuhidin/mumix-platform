@@ -80,6 +80,18 @@ class UpgradeTest(unittest.TestCase):
 
     @patch.object(ops, "backup")
     @patch.object(ops, "run")
+    def test_production_engine_switch_requires_separate_cutover(self, run, backup):
+        self.wanted["minio"] = "store-new"
+        with patch.object(ops, "project", "cash", create=True), \
+                patch.object(ops, "dc", side_effect=self.dc), \
+                patch.object(ops, "output", side_effect=lambda cmd: "db-old" if cmd[-1] == "db-cid" else "store"):
+            with self.assertRaisesRegex(SystemExit, "Cutover engine produksi"):
+                ops.existing_services(self.current, ["a"])
+        backup.assert_not_called()
+        self.assertFalse(any(call.args[0][:2] == ["docker", "start"] for call in run.call_args_list))
+
+    @patch.object(ops, "backup")
+    @patch.object(ops, "run")
     def test_missing_container_or_volume_blocks_upgrade(self, run, backup):
         self.ids["minio"] = ""
         self.assertFalse(self.preflight(["a"]))

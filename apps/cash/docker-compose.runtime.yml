@@ -14,7 +14,7 @@ services:
     cpus: ${MINIO_CPUS:-${STORAGE_CPUS:?}}
     mem_limit: ${MINIO_MEMORY:-${STORAGE_MEMORY:?}}
     healthcheck:
-      test: ["CMD-SHELL", "NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 mc ready local"]
+      test: ["CMD-SHELL", "NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 MC_HOST_local=http://127.0.0.1:9000 mc ready local"]
       interval: 10s
       timeout: 4s
       retries: 12
