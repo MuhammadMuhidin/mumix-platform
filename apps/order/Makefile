@@ -5,8 +5,8 @@ help:
 config:
 	python3 infra/configure.py
 dev: config
-	bash infra/local.sh --profile provision build migrate frontend
-	bash infra/local.sh up -d --wait postgres minio
+	bash infra/local.sh --profile provision build scanner migrate frontend
+	bash infra/local.sh up -d --wait --wait-timeout 420 postgres minio scanner
 	bash infra/local.sh --profile provision run --rm -T postgres-init
 	bash infra/local.sh exec -T postgres sh -s -- order-dev-postgres order order_migrator MIGRATOR_PASSWORD order_control CONTROL_PASSWORD order_tenant TENANT_PASSWORD < ../../infra/docker/verify-postgres-roles.sh
 	bash infra/local.sh --profile provision run --rm -T migrate

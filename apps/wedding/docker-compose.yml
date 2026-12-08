@@ -101,7 +101,9 @@ services:
       app-cache: {}
       queue: {}
       media-storage: {}
+      shared-scanner: {}
     environment:
+      CLAMAV_HOST: mumix-scanner
       ORDER_DATABASE_URL: postgresql://order_runtime:${ORDER_DB_RUNTIME_PASSWORD:?set ORDER_DB_RUNTIME_PASSWORD}@postgres:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
       INVITATION_DATABASE_URL: postgresql://invitation_runtime:${INVITATION_DB_RUNTIME_PASSWORD:?set INVITATION_DB_RUNTIME_PASSWORD}@postgres:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
       REDIS_URL: redis://invitation:${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}@redis-app:6379
@@ -277,6 +279,9 @@ networks:
     internal: true
   proxy:
     external: true
+  shared-scanner:
+    external: true
+    name: mumix-scanner
 
 volumes:
   postgres-data:
