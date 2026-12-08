@@ -60,7 +60,7 @@ bash ../../.github/scripts/scan-source.sh order
 phase_image() {
 image_list=$(bash infra/local.sh --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
-[[ ${#images[@]} -eq 4 ]] || { printf 'Unexpected image count: %s\n' "${#images[@]}"; exit 1; }
+[[ ${#images[@]} -eq 5 ]] || { printf 'Unexpected image count: %s\n' "${#images[@]}"; exit 1; }
 bash ../../.github/scripts/scan-images.sh "${images[@]}"
 }
 phase_cleanup() {

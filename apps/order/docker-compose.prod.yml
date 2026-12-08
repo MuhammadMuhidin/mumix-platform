@@ -1,4 +1,6 @@
 services:
+  scanner:
+    profiles: [local-scanner]
   postgres:
     restart: unless-stopped
     cpus: ${POSTGRES_CPUS:-${ORDER_DB_CPUS:?}}
@@ -13,8 +15,13 @@ services:
     cap_drop: [ALL]
     cpus: ${FRONTEND_CPUS:-${ORDER_APP_CPUS:?}}
     mem_limit: ${FRONTEND_MEMORY:-${ORDER_APP_MEMORY:?}}
-    networks: [private, front, proxy]
+    environment:
+      CLAMAV_HOST: mumix-scanner
+    networks: [private, front, proxy, mumix-scanner]
 networks:
   proxy:
     external: true
     name: proxy
+  mumix-scanner:
+    external: true
+    name: mumix-scanner

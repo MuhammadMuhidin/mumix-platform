@@ -1,6 +1,7 @@
 import {identity} from "@/modules/auth/guards";
 import {sessionToken,checkOrigin} from "@/shared/page-auth";
 import {menuPhoto,uploadPhoto,deletePhoto} from "@/modules/catalog/photo";
+import {ScannerError} from "@/shared/scanner";
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){
  try{
   const {id}=await params,q=new URL(request.url).searchParams,slug=q.get("slug"),token=q.get("token");
@@ -21,7 +22,7 @@ export async function PUT(request:Request,{params}:{params:Promise<{id:string}>}
   const {id}=await params;
   await uploadPhoto(session,id,Buffer.concat(chunks));
   return Response.json({ok:true});
- }catch{return new Response("Foto gagal disimpan.",{status:400});}
+ }catch(error){if(error instanceof ScannerError)return new Response(error.message,{status:error.status});return new Response("Foto gagal disimpan.",{status:400});}
 }
 export async function DELETE(_request:Request,{params}:{params:Promise<{id:string}>}){
  try{await checkOrigin();await deletePhoto(await sessionToken(),(await params).id);return Response.json({ok:true});}catch{return new Response("Foto gagal dihapus.",{status:400});}

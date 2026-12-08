@@ -5,8 +5,8 @@ help:
 config:
 	python3 infra/configure.py
 dev: config
-	bash infra/local.sh --profile provision build migrate frontend
-	bash infra/local.sh up -d --wait postgres minio
+	bash infra/local.sh --profile provision build migrate frontend scanner
+	bash infra/local.sh up -d --wait --wait-timeout 420 postgres minio scanner
 	bash infra/local.sh --profile provision run --rm -T postgres-init
 	bash infra/local.sh --profile provision run --rm -T migrate
 	bash infra/local.sh --profile provision run --rm -T storage-init

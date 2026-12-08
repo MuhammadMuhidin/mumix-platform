@@ -4,6 +4,7 @@ import { createApp } from '@/app';
 import { createMediaUseCases, registerMediaRoutes } from '@/modules/media';
 import { createMusicStorage, registerMusicRoutes } from '@/modules/music';
 import { validateUpload } from '@/shared/codecs';
+import { scanUpload, ScannerError } from '@/shared/scanner';
 import { createOrderGuard } from '@/shared/order-client';
 import { createRuntime, startServer } from '@/shared/runtime';
 
@@ -15,7 +16,19 @@ const jobs = createJobs(app);
 const deliveryToken = z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional()
   .parse(process.env.MEDIA_DELIVERY_TOKEN || undefined);
 const invitationUrl = z.url({ protocol: /^https?$/ }).default('http://invitation-service:4003').parse(process.env.INVITATION_SERVICE_URL);
-registerMediaRoutes(app, createMediaUseCases(repo, storage, createOrderGuard(orderUrl, invitationUrl), validateUpload,
+async function requireClean(bytes: Buffer) {
+  try { await scanUpload(bytes); }
+  catch (error) {
+    if (error instanceof ScannerError) throw new ApiError(error.status,
+      error.status === 422 ? 'INVALID_MEDIA' : 'SERVICE_UNAVAILABLE', error.message);
+    throw error;
+  }
+}
+
+registerMediaRoutes(app, createMediaUseCases(repo, storage, createOrderGuard(orderUrl, invitationUrl), async (bytes, type) => {
+  await requireClean(bytes);
+  await validateUpload(bytes, type);
+},
   async (access, invitationVersion) => {
     if (!deliveryToken) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Publication credential is unavailable');
     const response = await fetch(new URL(`/orders/${access.orderId}/invitation/publish`, invitationUrl), {
@@ -37,7 +50,14 @@ registerMediaRoutes(app, createMediaUseCases(repo, storage, createOrderGuard(ord
     return result.data.data;
   }), jobs.enqueue, deliveryToken);
 
-registerMusicRoutes(app, createMusicStorage(storage), deliveryToken);
+const music = createMusicStorage(storage);
+registerMusicRoutes(app, {
+  ...music,
+  async upload(id, bytes) {
+    await requireClean(bytes);
+    await music.upload(id, bytes);
+  },
+}, deliveryToken);
 
 app.addHook('onClose', async () => {
   storage.close();

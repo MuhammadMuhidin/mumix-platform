@@ -485,6 +485,8 @@ jobs:
           SQL
       - name: 06 · Start and health-check full stack
         run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          make -C ../.. scanner-deploy
           docker compose up -d --wait --no-build
           curl --fail --silent --show-error --retry 15 --retry-connrefused \
             --retry-delay 2 http://127.0.0.1:3000/health
@@ -501,7 +503,7 @@ jobs:
           refs=$(docker compose --profile provision config --images | sort -u)
           test -n "$refs"
           mapfile -t images <<< "$refs"
-          bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media
+          bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media mumix-scanner:20261208
       - name: 07 · Source security
         run: |
           bash infra/security/scan.test.sh
@@ -526,6 +528,9 @@ jobs:
         run: |
           if [[ -f .env && -f ci.compose.override.yml ]]; then
             docker compose --profile provision down --volumes --remove-orphans
+          fi
+          if [[ "$RUNNER_ENVIRONMENT" = github-hosted ]]; then
+            docker compose --project-name mumix-scanner --env-file /dev/null --file ../../infra/scanner/docker-compose.yml down --volumes --remove-orphans
           fi
 
   cash:
