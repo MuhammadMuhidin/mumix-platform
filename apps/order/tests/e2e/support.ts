@@ -15,8 +15,9 @@ export async function login(page: Page, username: string, secret: string) {
   await page.getByLabel("Kata sandi", { exact: true }).fill(secret);
   await button(page, "Masuk").click();
 }
-export async function loginAdmin(page: Page) {
-  const username = process.env.E2E_ADMIN_USERNAME, secret = process.env.E2E_ADMIN_PASSWORD;
+export async function loginAdmin(page: Page, scope: "layout" | "lifecycle" = "layout") {
+  const username = scope === "lifecycle" ? process.env.E2E_LIFECYCLE_ADMIN_USERNAME : process.env.E2E_ADMIN_USERNAME;
+  const secret = scope === "lifecycle" ? process.env.E2E_LIFECYCLE_ADMIN_PASSWORD : process.env.E2E_ADMIN_PASSWORD;
   if (!username || !secret) throw new Error("Disposable admin fixture required; run tests/e2e/run.sh");
   await login(page, username, secret);
   await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
