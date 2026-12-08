@@ -19,7 +19,7 @@ export async function scanUpload(
   await new Promise<void>((resolve, reject) => {
     const socket = createConnection({ host, port });
     const timer = setTimeout(() => finish(new ScannerError(503)), 30_000);
-    let settled = false, reply = "", offset = 0;
+    let settled = false, reply = "", offset = 0, sent = false;
     function finish(error?: ScannerError) {
       if (settled) return;
       settled = true;
@@ -38,19 +38,19 @@ export async function scanUpload(
           return;
         }
       }
-      if (!settled) socket.write(Buffer.alloc(4));
+      if (!settled) { sent = true; socket.write(Buffer.alloc(4)); }
     }
     socket.once("connect", () => {
       if (socket.write("zINSTREAM\0")) writeChunks();
       else socket.once("drain", writeChunks);
     });
     socket.on("data", (part: Buffer) => {
-      reply += part.toString("ascii");
+      reply += part.toString("latin1");
       if (reply.length > 4096) return finish(new ScannerError(503));
       const terminator = reply.indexOf("\0");
       if (terminator < 0) return;
       if (terminator !== reply.length - 1) return finish(new ScannerError(503));
-      if (reply === "stream: OK\0") finish();
+      if (reply === "stream: OK\0" && sent) finish();
       else if (reply.startsWith("stream: ") && reply.endsWith(" FOUND\0")) finish(new ScannerError(422));
       else finish(new ScannerError(503));
     });

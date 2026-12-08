@@ -1,5 +1,5 @@
 import {S3Client,PutObjectCommand,GetObjectCommand} from '@aws-sdk/client-s3';
-import {createConnection} from 'node:net';
+import {scanUpload,ScannerError} from './scanner.mjs';
 import {createHash,randomUUID} from 'node:crypto';
 import sharp from 'sharp';
 import {HttpError} from './db.mjs';
@@ -12,15 +12,8 @@ export async function readImage(req){
  if(!total)throw new HttpError(400,'File kosong');return Buffer.concat(chunks);
 }
 export async function scan(buf){
- const host=process.env.CLAMAV_HOST;if(!host)throw new HttpError(503,'Pemindai tidak tersedia');
- const answer=await new Promise((resolve,reject)=>{
- const s=createConnection({host,port:Number(process.env.CLAMAV_PORT||3310)});let output='';
- s.setTimeout(20000);s.on('timeout',()=>s.destroy(Error('timeout')));s.on('error',reject);
- s.on('connect',()=>{s.write(Buffer.from('zINSTREAM\0'));for(let off=0;off<buf.length;off+=65536){const chunk=buf.subarray(off,off+65536),n=Buffer.alloc(4);n.writeUInt32BE(chunk.length);s.write(n);s.write(chunk);}s.write(Buffer.alloc(4));});
- s.on('data',v=>{output+=v.toString('utf8');if(output.length>4096)s.destroy(Error('invalid scan response'));else if(output.includes('\0')){resolve(output);s.destroy();}});
- s.on('end',()=>resolve(output));
- }).catch(()=>{throw new HttpError(503,'Pemindai tidak tersedia');});
- if(!/^stream: OK\x00?$/.test(answer.trim()))throw new HttpError(422,'File ditolak oleh pemindai');
+ try{await scanUpload(buf);}
+ catch(error){if(error instanceof ScannerError)throw new HttpError(error.status,error.message);throw error;}
 }
 let client;
 function storage(){const {S3_ENDPOINT,S3_ACCESS_KEY,S3_SECRET_KEY,S3_BUCKET}=process.env;if(!S3_ENDPOINT||!S3_ACCESS_KEY||!S3_SECRET_KEY||!S3_BUCKET)throw new HttpError(503,'Penyimpanan tidak tersedia');return {s3:client??=new S3Client({endpoint:S3_ENDPOINT,region:'us-east-1',forcePathStyle:true,credentials:{accessKeyId:S3_ACCESS_KEY,secretAccessKey:S3_SECRET_KEY}}),bucket:S3_BUCKET};}

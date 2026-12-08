@@ -4,7 +4,7 @@ import { createServer } from "node:net";
 import { scanUpload, ScannerError } from "./scanner";
 
 test("scanner accepts only complete clean responses and rejects infections and truncated responses", async () => {
-  for (const [reply, status] of [["stream: OK\0", 0], ["stream: test FOUND\0", 422], ["stream: OK", 503], ["stream: ERROR\0", 503]] as const) {
+  for (const [reply, status] of [["stream: OK\0", 0], ["stream: test FOUND\0", 422], ["stream: OK", 503], ["stream: ERROR\0", 503], ["stream: OK\0junk", 503]] as const) {
     const server = createServer(socket => {
       let received = Buffer.alloc(0);
       socket.on("data", part => {
