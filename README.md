@@ -37,3 +37,7 @@ Berlaku untuk Wedding, Cash, Order dan Booking, dengan autentikasi, data dan ses
 - Sesi login pertama terbatas sampai password pribadi 15–128 karakter, berbeda dan dikonfirmasi; tidak perlu input ulang password sementara. Akun aktif lama tidak dipaksa ganti melalui migrasi.
 - Ganti mandiri melalui menu akun memerlukan password saat ini dan konfirmasi password baru. Reset/ganti mencabut sesi lama dan dicatat dalam audit; jangan simpan atau log credential plaintext.
 - Pemulihan admin produksi mengikuti [runbook operator](infra/README.md#pemulihan-admin).
+
+### Shared scanner
+
+Wedding, Order, Booking dan Cash menggunakan satu ClamAV produksi. Jalankan `make scanner-deploy` dan `make scanner-verify` sebelum rollout. Landing tidak memakai scanner. Lihat [panduan operasi dan cutover](infra/scanner/README.md). CI manual tetap memiliki delapan tahap per produk; tiap runner menggunakan scanner disposable dengan image yang sama dan pengujian file bersih/EICAR.

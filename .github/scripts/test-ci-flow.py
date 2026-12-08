@@ -269,6 +269,8 @@ esac
         self.assertIn("internal: true", scanner)
         self.assertNotIn("ports:", scanner)
         self.assertIn("cap_drop: [ALL]", scanner)
+        self.assertIn("MUMIX_SCANNER_MEMORY:-4g", scanner)
+        self.assertIn("infra/scanner/manage.sh", (ROOT / "infra/deploy/product.sh").read_text())
         self.assertIn("USER clamav", (root / "Dockerfile").read_text())
         for product in ("cash", "order", "booking"):
             base = (ROOT / f"apps/{product}/docker-compose.yml").read_text()

@@ -27,6 +27,8 @@ class MakeContract(unittest.TestCase):
             dest = self.root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text('printf "%s|%s|%s|%s\\n" "$PWD" "${COMPOSE_PROJECT_NAME:-}" "${BASH_SOURCE[0]##*/}" "$*"\n')
+        (self.root / 'infra/scanner').mkdir()
+        (self.root / 'infra/scanner/manage.sh').write_text('test "$1" = verify\n')
         (self.root / 'apps/landing').mkdir()
         (self.root / 'apps/cash/infra/ops.py').write_text(
             'import os, sys\nprint("|".join((os.getcwd(), os.getenv("COMPOSE_PROJECT_NAME", ""), "ops.py", sys.argv[1])))\n')
