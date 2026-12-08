@@ -8,6 +8,7 @@ test("scanner accepts only complete clean responses and rejects infections and t
     const server = createServer(socket => {
       let received = Buffer.alloc(0);
       socket.on("data", part => {
+        if (!Buffer.isBuffer(part)) throw Error("Expected raw TCP bytes");
         received = Buffer.concat([received, part]);
         if (received.length === 19) {
           assert.equal(received.subarray(0, 10).toString(), "zINSTREAM\0");
