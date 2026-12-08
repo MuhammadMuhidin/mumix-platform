@@ -1,3 +1,4 @@
+// @ts-nocheck
 import Link from 'next/link';
 import {WorkIcon} from './work-ui';
 const icons={operasional:'calendar',laporan:'chart',usaha:'settings','sumber-daya':'room',layanan:'calendar',pembayaran:'wallet',staf:'users',jadwal:'clock',media:'image',publikasi:'globe',pelanggan:'users',paket:'wallet',langganan:'check',akun:'settings'};

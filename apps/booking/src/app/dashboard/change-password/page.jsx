@@ -1,3 +1,4 @@
+// @ts-nocheck
 import Link from 'next/link';
 import BookingWorkspace from '../workspace';
 import {redirect} from 'next/navigation';

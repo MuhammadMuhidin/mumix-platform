@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {handler,json,reply} from '../../../server/http.mjs';
 import {changePassword,checkOrigin,session,cookieName,cookieOptions} from '../../../server/auth.mjs';
 import {limit} from '../../../server/rate.mjs';

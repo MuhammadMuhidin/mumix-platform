@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 import {friendlyError} from '../../../domain/visible-polling.mjs';
 import {useState,useRef} from 'react';

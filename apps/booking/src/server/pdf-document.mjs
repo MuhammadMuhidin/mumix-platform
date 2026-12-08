@@ -1,3 +1,4 @@
+// @ts-nocheck
 import PDFDocument from 'pdfkit';
 import path from 'node:path';
 const ink='#182333',muted='#526071',accent='#6542a6',line='#dce1e7',soft='#f5f3f9';

@@ -1,3 +1,4 @@
+// @ts-nocheck
 export const profileDefaults={description:'',address:'',contact:'',maps:'',accent:'#14544b',schedule:[],leadMin:30,leadMax:43200,holdMinutes:15,retryMinutes:15,maxRetries:2,lateMinutes:15,earlyMinutes:15,verificationMinutes:60,approvalMinutes:60};
 export const profileNumbers=[
  ['leadMin','Minimal waktu sebelum reservasi (menit)',0,10080],

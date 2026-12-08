@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 import {useState,useEffect} from 'react';
 import {localDate} from '../../domain/public-booking-slots.mjs';

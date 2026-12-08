@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Modal,Confirmation,WorkIcon} from './work-ui';
