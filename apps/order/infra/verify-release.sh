@@ -46,6 +46,7 @@ make config
 touch "$phase_root/owned"
 make dev
 curl --fail --silent --show-error http://localhost:3140/api/health/ready
+bash infra/local.sh exec -T frontend node --input-type=module < ../../infra/scanner/probe.mjs
 }
 phase_e2e() {
 npx playwright install --with-deps chromium

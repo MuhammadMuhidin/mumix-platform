@@ -22,6 +22,7 @@ help:
 		'  reset-password  Reset password admin existing; cabut sesi lama (terminal interaktif).' \
 		'  logs      Lihat 100 baris log terakhir per service.' \
 		'  images    Lihat daftar tag dan ID image lokal produk.' \
+		'  scanner-deploy | scanner-verify | scanner-status | scanner-logs  Kelola antivirus bersama.' \
 		'' \
 		'Instalasi awal (contoh Wedding):' \
 		'  make config PRODUCT=wedding' \
