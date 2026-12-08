@@ -38,7 +38,7 @@ services:
       start_period: 30s
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-postgres
-    image: mumix-booking-postgres:17-wolfi-20261209
+    image: mumix-booking-postgres:17.12-alpine-20261209
     build: {context: ./infra, dockerfile: postgres.Dockerfile}
     pull_policy: never
     restart: unless-stopped

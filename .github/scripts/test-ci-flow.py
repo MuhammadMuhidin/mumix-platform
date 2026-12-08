@@ -263,6 +263,18 @@ esac
         security = (ROOT / "apps/cash/infra/security.sh").read_text()
         ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
 
+    def test_postgres_17_security_candidate(self):
+        for product in ("cash", "booking"):
+            root = ROOT / "apps" / product
+            source = (root / "infra/postgres.Dockerfile").read_text()
+            ordered(source, "FROM postgres:17.12-alpine3.24@sha256:",
+                    "apk upgrade --no-cache", "rm -f /usr/local/bin/gosu",
+                    "COPY --chmod=0555 init-db.sh /docker-entrypoint-initdb.d/01-roles.sh",
+                    "USER 70:70", "RUN --network=none", "postgres (PostgreSQL) 17.12")
+            self.assertIn("17.12-alpine-20261209", (root / "docker-compose.yml").read_text())
+        self.assertIn("17.12-alpine-20261209", (ROOT / "apps/cash/infra/build-dependencies.sh").read_text())
+        self.assertIn("grep -Ex '170012'", job("cash"))
+
     def test_shared_scanner_contract(self):
         root = ROOT / "infra/scanner"
         scanner = (root / "docker-compose.yml").read_text()

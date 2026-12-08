@@ -3,7 +3,7 @@ x-minio: &minio mumix-cash-minio:chainguard-20261208
 services:
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-postgres
-    image: mumix-cash-postgres:17-wolfi-20261209
+    image: mumix-cash-postgres:17.12-alpine-20261209
     pull_policy: never
     # The image embeds the reviewed init script, independent of host checkout permissions.
     # Keep database errors observable without logging SQL text or row contents.

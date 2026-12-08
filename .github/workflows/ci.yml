@@ -647,8 +647,10 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
+          failed=0
           # 07 · Scan exact runtime and migration images
           printf '%s\n' '=== Scan exact runtime and migration images ==='
+          set +e
           (
           set -euo pipefail
           refs=$(docker compose --profile provision config --images | sort -u)
@@ -656,13 +658,14 @@ jobs:
           mapfile -t images <<< "$refs"
           bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media mumix-scanner:20261209-shared1
           )
+          if [[ $? != 0 ]]; then failed=1; fi
+          set -e
 
           # 07 · Source security
           printf '%s\n' '=== Source security ==='
-          (
-          bash infra/security/scan.test.sh
-          make -k security
-          )
+          bash infra/security/scan.test.sh || failed=1
+          make -k security || failed=1
+          exit "$failed"
       - name: Show container diagnostics on failure
         if: failure()
         run: |
@@ -756,7 +759,7 @@ jobs:
           printf '%s\n' '=== Prepare database and services ==='
           (
           make migrate
-          COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T postgres psql -XAt -U postgres -d cash -c 'SHOW server_version_num' | grep -Ex '17[0-9]{4}'
+          COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T postgres psql -XAt -U postgres -d cash -c 'SHOW server_version_num' | grep -Ex '170012'
           COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T minio mc --version
           sh infra/local.sh runtime node --input-type=module <<'JS'
           import { createConnection } from 'node:net';
