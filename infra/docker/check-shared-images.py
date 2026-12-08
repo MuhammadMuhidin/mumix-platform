@@ -20,8 +20,8 @@ def same(paths, pattern):
 
 def main():
     compose = [f"apps/{name}/docker-compose.yml" for name in ("cash", "booking")]
-    same(compose, r"postgres:17-bookworm@sha256:[0-9a-f]{64}")
-    same(compose, r"coollabsio/minio:[^\s]+@sha256:[0-9a-f]{64}")
+    same(compose, r"(?:[\w.-]+(?::\d+)?/)*postgres:(?:v)?17(?:[.-][\w.-]+)?@sha256:[0-9a-f]{64}")
+    same(compose, r"(?:[\w.-]+(?::\d+)?/)*minio:[^\s]+@sha256:[0-9a-f]{64}")
     same([f"apps/{name}/Dockerfile" for name in ("cash", "booking")],
          r"cgr\.dev/chainguard/glibc-dynamic@sha256:[0-9a-f]{64}")
     same([f"apps/{name}/Dockerfile" for name in ("cash", "order")],

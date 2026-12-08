@@ -47,9 +47,11 @@ export async function scanUpload(
     socket.on("data", (part: Buffer) => {
       reply += part.toString("ascii");
       if (reply.length > 4096) return finish(new ScannerError(503));
-      if (!reply.includes("\0")) return;
+      const terminator = reply.indexOf("\0");
+      if (terminator < 0) return;
+      if (terminator !== reply.length - 1) return finish(new ScannerError(503));
       if (reply === "stream: OK\0") finish();
-      else if (/^stream: [^\x00]+ FOUND\x00$/.test(reply)) finish(new ScannerError(422));
+      else if (reply.startsWith("stream: ") && reply.endsWith(" FOUND\0")) finish(new ScannerError(422));
       else finish(new ScannerError(503));
     });
     socket.once("error", () => finish(new ScannerError(503)));
