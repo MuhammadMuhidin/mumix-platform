@@ -44,6 +44,15 @@ class FlowTests(unittest.TestCase):
         self.assertNotIn("continue-on-error:", job("scope"))
         for name in GATES[:-1]:
             self.assertIn("!cancelled() && needs.scope.outputs." + name, job(name))
+        stages = ("Setup", "Lint", "Typecheck", "Unit Test", "Build",
+                  "Integration Test", "Security Scan", "Cleanup")
+        expected = [f"{index:02d} · {name}" for index, name in enumerate(stages, 1)]
+        for product in GATES[:-1]:
+            source = job(product)
+            self.assertEqual(re.findall(r"(?m)^      - name: (0[1-8] · .+)$", source),
+                             expected, product)
+            self.assertRegex(source, r"(?m)^      - name: 08 · Cleanup\n        if: always\(\)")
+            self.assertNotIn("continue-on-error:", source)
         ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
         ordered(job("wedding"), "01 · Setup — Check shell", "01 · Setup — Install locked service",
                 "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production",
@@ -120,7 +129,10 @@ class FlowTests(unittest.TestCase):
 
     def test_order_collects_tail_failures_without_passing_them(self):
         source = job("order")
-        self.assertEqual(source.count("!cancelled() && steps.integration.outcome == 'success'"), 3)
+        self.assertEqual(source.count("!cancelled() && steps.integration.outcome == 'success'"), 1)
+        for phase in ("dependency", "source", "image"):
+            self.assertIn(f"--ci-phase {phase} || failed=1", source)
+        self.assertIn('exit "$failed"', source)
         self.assertNotIn("continue-on-error:", source)
         runner = ROOT / ".github/scripts/run-product-phases.sh"
         shell = r'''
