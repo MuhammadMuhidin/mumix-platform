@@ -47,7 +47,7 @@ class FlowTests(unittest.TestCase):
         ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
         ordered(job("wedding"), "01 · Setup — Check shell", "01 · Setup — Install locked service",
                 "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production",
-                "05 · Build production containers", "06 · Service integration", "06 · Apply independent",
+                "05 · Prepare disposable runner build storage", "05 · Build production containers", "06 · Service integration", "06 · Apply independent",
                 "Extended · Run browser", "07 · Scan", "07 · Source security", "08 · Cleanup")
         ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
                 "04 · Unit", "05 · Production", "06 · Prepare", "06 · Integration",
@@ -56,6 +56,17 @@ class FlowTests(unittest.TestCase):
             ordered(job(name), *(f"--ci-phase {phase}" for phase in
                 ("preflight", "install", "lint", "typecheck", "unit", "build", "integration",
                  "e2e", "dependency", "source", "image", "cleanup")))
+
+    def test_wedding_storage_build_keeps_all_images_and_is_disposable(self):
+        source = job("wedding")
+        ordered(source, 'test "$RUNNER_ENVIRONMENT" = github-hosted',
+                'sudo rm -rf -- "$directory"', 'docker compose build minio',
+                'docker compose --profile provision build minio-init',
+                'docker builder prune --all --force',
+                'docker compose --parallel 2 build frontend core backend',
+                "06 · Service integration")
+        self.assertNotIn("docker system prune", source)
+        self.assertIn("07 · Scan exact runtime and migration images", source)
 
     def test_extended_gates_are_opt_in(self):
         for product in ("wedding", "cash", "order", "booking"):

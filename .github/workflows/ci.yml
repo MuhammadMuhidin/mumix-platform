@@ -288,16 +288,34 @@ jobs:
           echo "ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
           docker network create proxy
           docker compose config --quiet
-      - name: 05 · Inspect available Docker build storage
+      - name: 05 · Prepare disposable runner build storage
+        shell: bash
         run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          df -h /
+          # Wedding uses Node, Docker and Go, not the preinstalled Android/.NET/Haskell SDKs.
+          # Only touch explicitly listed, unused toolchains on disposable hosted runners.
+          for directory in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost; do
+            if [[ -d "$directory" && ! -L "$directory" ]]; then
+              sudo rm -rf -- "$directory"
+            fi
+          done
           df -h /
           docker system df
       - name: 05 · Build production containers (max 2 parallel)
         shell: bash
         run: |
           set -euo pipefail
-          docker compose --parallel 2 build
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # MinIO compilation has the largest transient Go build footprint.
+          # Build both storage images first with the shared Go caches, without competing Node builds.
+          docker compose build minio
           docker compose --profile provision build minio-init
+          # Keep the tagged tested images; discard intermediate build cache on this disposable runner.
+          docker builder prune --all --force
+          df -h /
+          docker compose --parallel 2 build frontend core backend
           docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["backend"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}'
           docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-minio-init")')" -T --entrypoint mc minio-init --version
           df -h /
@@ -306,6 +324,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # Release intermediate production build cache before creating the migration images.
+          docker builder prune --all --force
+          df -h /
           # Two at a time limits disk/RAM pressure and reuses BuildKit layers.
           for group in "auth order" "invitation media"; do
             read -r -a services <<< "$group"
