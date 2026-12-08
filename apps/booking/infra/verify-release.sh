@@ -80,6 +80,7 @@ phase_integration() {
 load_booking
 touch "$phase_root/owned"
 dc up -d --no-build --wait postgres minio scanner
+dc exec -T postgres sh -s -- booking-postgres "$db" booking_migrator MIGRATOR_PASSWORD booking_runtime RUNTIME_PASSWORD < ../../infra/docker/verify-postgres-roles.sh
 dc --profile provision run --rm -T --no-deps storage-init
 dc --profile provision run --rm -T --no-deps migrate
 # Running again must preserve the migration history and succeed.

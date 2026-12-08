@@ -44,6 +44,7 @@ services:
     mem_limit: ${POSTGRES_MEMORY:-${DB_MEMORY:?}}
     environment:
       POSTGRES_DB: ${BOOKING_DB_NAME:?}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?}
       RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?}
@@ -54,7 +55,7 @@ services:
       private:
         aliases: [booking-postgres]
     healthcheck:
-      test: ["CMD-SHELL","pg_isready -U postgres -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d \"$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 20

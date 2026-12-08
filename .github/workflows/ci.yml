@@ -495,6 +495,22 @@ jobs:
           (
           docker compose up -d --wait --no-build postgres redis-app redis-queue minio
           for service in auth order invitation media; do bash infra/deploy/database-access.sh init "$service"; done
+          # Check actual TCP authentication for the four migration owners.
+          for domain in AUTH ORDER INVITATION MEDIA; do
+            # Resolve the configured database and user inside the container.
+            docker compose exec -T postgres sh -ec '
+              domain="$1"
+              db=$(printenv "${domain}_DB_NAME")
+              role=$(printenv "${domain}_DB_USER")
+              password=$(printenv "${domain}_DB_PASSWORD")
+              test -n "$db" && test -n "$role" && test -n "$password"
+              test "$(PGPASSWORD="$password" psql -XAt -w -v ON_ERROR_STOP=1 -h postgres -U "$role" -d "$db" -c "SELECT current_user")" = "$role"
+              if PGPASSWORD="${password}-invalid" psql -XAt -w -h postgres -U "$role" -d "$db" -c "SELECT 1" >/dev/null 2>&1; then
+                echo "Invalid credentials accepted for $domain" >&2; exit 1
+              fi
+              echo "PostgreSQL owner verified: $domain"
+            ' sh "$domain"
+          done
           )
 
           # 06 · Verify Redis authentication boundaries
