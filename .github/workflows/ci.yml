@@ -13,20 +13,6 @@ on:
         required: true
         default: all
         options: [all, landing, wedding, cash, order, booking]
-  workflow_call:
-    inputs:
-      product:
-        type: string
-        default: all
-      package_release:
-        type: boolean
-        default: false
-      run_e2e:
-        type: boolean
-        default: false
-      run_drill:
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -57,11 +43,6 @@ jobs:
         run: python3 -B .github/scripts/test-detect-changes.py
       - name: Validate ordered CI contract
         run: python3 -B .github/scripts/test-ci-flow.py
-      - name: Require extended verification for release packaging
-        if: inputs.package_release && (!inputs.run_e2e || !inputs.run_drill)
-        run: |
-          echo 'Release packaging requires browser and recovery verification.' >&2
-          exit 1
       - name: Select verification gates
         id: detect
         env:
@@ -211,7 +192,6 @@ jobs:
       run:
         working-directory: apps/wedding
     name: Wedding
-    # Playwright 1.57.0 cannot install Chromium dependencies on ubuntu-26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
@@ -288,9 +268,6 @@ jobs:
           (
           sudo apt-get update && sudo apt-get install -y ffmpeg
           )
-      - name: Extended · Install locked E2E dependencies
-        if: inputs.run_e2e
-        run: pnpm --dir tests/e2e install --frozen-lockfile --ignore-scripts
       - name: 02 · Lint
         shell: bash
         run: |
@@ -640,12 +617,6 @@ jobs:
             --retry-delay 2 http://127.0.0.1:3000/health
           curl --fail --silent --show-error http://127.0.0.1:3000/collections > /dev/null
           )
-      - name: Extended · Install Playwright browser
-        if: inputs.run_e2e
-        run: pnpm --dir tests/e2e exec playwright install --with-deps chromium
-      - name: Extended · Run browser end-to-end suite
-        if: inputs.run_e2e
-        run: E2E_BASE_URL=http://127.0.0.1:3000 E2E_ADMIN_EMAIL="$ADMIN_EMAIL" E2E_ADMIN_PASSWORD="$ADMIN_PASSWORD" pnpm --dir tests/e2e test
       - name: 07 · Security Scan
         shell: bash
         run: |
@@ -665,16 +636,6 @@ jobs:
           bash infra/security/scan.test.sh
           make -k security
           )
-      - name: Upload Playwright diagnostics on failure
-        if: failure() && inputs.run_e2e
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: playwright-e2e-diagnostics
-          path: |
-            apps/wedding/tests/e2e/test-results/
-            apps/wedding/tests/e2e/playwright-report/
-          if-no-files-found: ignore
-          retention-days: 7
       - name: Show container diagnostics on failure
         if: failure()
         run: |
@@ -755,8 +716,10 @@ jobs:
           # 05 · Production build
           printf '%s\n' '=== Production build ==='
           (
-          npm run build
-          make build
+          failed=0
+          npm run build || failed=1
+          make build || failed=1
+          exit "$failed"
           )
       - name: 06 · Integration Test
         shell: bash
@@ -797,13 +760,7 @@ jobs:
           printf '%s\n' '=== Verifikasi bootstrap pada database kosong ==='
           (
           TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
-          # Exercise the real release operator against the same disposable database.
-          sh infra/local.sh operator docker run --rm --network host --env MIGRATION_DATABASE_URL \
-            "mumix-cash-operator:$GITHUB_SHA" node_modules/.bin/prisma migrate status
-          # Re-run the production deploy command to prove it is idempotent.
-          sh infra/local.sh operator docker run --rm --network host --env MIGRATION_DATABASE_URL \
-            "mumix-cash-operator:$GITHUB_SHA" node_modules/.bin/prisma migrate deploy
-          docker run --rm --network none "mumix-cash-operator:$GITHUB_SHA" cat infra/migrations.sha256 | diff - infra/migrations.sha256
+          bash infra/verify-runtime.sh
           )
 
           # 06 · Integration and security regression tests
@@ -811,27 +768,6 @@ jobs:
           (
           make test-integration
           )
-      - name: Extended · Install Playwright browser
-        if: inputs.run_e2e
-        run: npm exec -- playwright install --with-deps chromium
-      - name: Extended · E2E test
-        if: inputs.run_e2e
-        run: make test-e2e
-      - name: Simpan tangkapan layar browser
-        if: ${{ always() && inputs.run_e2e }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: mumix-phase-4-visual
-          path: apps/cash/test-results/phase-4-*/*.png
-          if-no-files-found: ignore
-      - name: Extended · Stop dev stack before drill
-        if: inputs.run_drill
-        run: COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop
-      - name: Extended · Backup and restore drill
-        if: inputs.run_drill
-        run: |
-          sudo apt-get update && sudo apt-get install -y rclone
-          bash tests/ops/drill.sh
       - name: 07 · Security Scan
         # Scan available images even when one build or integration check failed.
         # Missing required images still fail infra/security.sh; no errors are ignored.
@@ -857,22 +793,6 @@ jobs:
             apps/cash/.local/security/image-identities.txt
           include-hidden-files: true
           if-no-files-found: warn
-      - name: Kemas image dari revisi main yang diuji
-        if: inputs.package_release && inputs.run_e2e && inputs.run_drill && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (needs.scope.outputs.operations != 'true' || needs.scope.outputs.operations_result == 'success')
-        run: |
-          set -o pipefail
-          docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" | zstd -T2 > release.tar.zst
-          sha256sum release.tar.zst > release.sha256
-      - name: Serahkan paket ke operator
-        if: inputs.package_release && inputs.run_e2e && inputs.run_drill && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (needs.scope.outputs.operations != 'true' || needs.scope.outputs.operations_result == 'success')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: mumix-cash-${{ github.sha }}
-          path: |
-            apps/cash/release.tar.zst
-            apps/cash/release.sha256
-          if-no-files-found: error
-
       - name: 08 · Cleanup
         if: always()
         shell: bash
@@ -881,7 +801,7 @@ jobs:
           printf '%s\n' '=== Cleanup isolated test resources ==='
           (
           if [[ -f .local/stack.env ]]; then
-            docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml down --volumes --remove-orphans
+            bash infra/verify-runtime.sh cleanup
           fi
           )
 
@@ -895,7 +815,7 @@ jobs:
       run:
         working-directory: apps/order
     env:
-      CI_RUN_E2E: ${{ inputs.run_e2e || false }}
+      CI_RUN_E2E: "false"
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with: { persist-credentials: false }
@@ -956,9 +876,6 @@ jobs:
           (
           bash infra/verify-release.sh --ci-phase integration
           )
-      - name: Extended · E2E test
-        if: inputs.run_e2e
-        run: bash infra/verify-release.sh --ci-phase e2e
       - name: 07 · Security Scan
         if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
         shell: bash
@@ -997,7 +914,7 @@ jobs:
       run:
         working-directory: apps/booking
     env:
-      CI_RUN_E2E: ${{ inputs.run_e2e || false }}
+      CI_RUN_E2E: "false"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -1058,9 +975,6 @@ jobs:
           (
           bash infra/verify-release.sh --ci-phase integration
           )
-      - name: Extended · E2E test
-        if: inputs.run_e2e
-        run: bash infra/verify-release.sh --ci-phase e2e
       - name: 07 · Security Scan
         shell: bash
         run: |

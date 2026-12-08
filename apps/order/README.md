@@ -21,7 +21,7 @@ python3 infra/test-ops.py
 npx playwright install --with-deps chromium
 bash tests/e2e/run.sh
 ```
-E2E membutuhkan stack development kosong. Jangan jalankan fixture terhadap database produksi. Gate CI menjalankan lint, typecheck, unit, integrasi SQL, build, smoke dan scan; E2E melalui Browser Verification atau Release manual; trigger otomatis sementara nonaktif, gunakan workflow_dispatch atau gate lokal.
+E2E membutuhkan stack development kosong. Jangan jalankan fixture terhadap database produksi. Gate CI menjalankan lint, typecheck, unit, integrasi SQL, build, smoke dan scan; E2E lokal pada stack disposable, bukan GitHub Actions; trigger otomatis sementara nonaktif, gunakan workflow_dispatch atau gate lokal.
 ## Release verification (tanpa GitHub Actions)
 Gunakan checkout baru pada host pengujian yang menyediakan Node 24, Docker Compose, akses registry npm/Docker, Chromium dependencies dan Trivy download. Jangan gunakan VPS produksi atau stack order-dev existing.
 

@@ -36,7 +36,7 @@ services:
     cpus: ${FRONTEND_CPUS:-${APP_CPUS:?}}
     mem_limit: ${FRONTEND_MEMORY:-${APP_MEMORY:?}}
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 6s
       retries: 9

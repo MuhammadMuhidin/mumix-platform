@@ -30,10 +30,10 @@ def ordered(source, *markers):
 
 class FlowTests(unittest.TestCase):
     def test_workflow_manual_selection(self):
-        for name in ("ci", "release"):
-            source = (ROOT / f".github/workflows/{name}.yml").read_text()
-            self.assertIn("options: [all, landing, wedding, cash, order, booking]", source)
-            self.assertNotRegex(source, r"(?m)^  (push|pull_request|schedule):")
+        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci.yml"])
+        self.assertIn("options: [all, landing, wedding, cash, order, booking]", WORKFLOW)
+        self.assertNotRegex(WORKFLOW, r"(?m)^  (push|pull_request|schedule|workflow_call):")
+        self.assertNotRegex(WORKFLOW, r"inputs\.(run_e2e|run_drill|package_release)")
 
     def test_product_order(self):
         jobs = re.findall(r"(?m)^  ([a-z0-9_]+):$", WORKFLOW.split("\njobs:\n", 1)[1])
@@ -57,14 +57,14 @@ class FlowTests(unittest.TestCase):
         ordered(job("wedding"), "01 · Setup — Check shell", "01 · Setup — Install locked service",
                 "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production",
                 "05 · Prepare disposable runner build storage", "05 · Build production containers", "06 · Service integration", "06 · Apply independent",
-                "Extended · Run browser", "07 · Scan", "07 · Source security", "08 · Cleanup")
+                "07 · Scan", "07 · Source security", "08 · Cleanup")
         ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
                 "04 · Unit", "05 · Production", "06 · Prepare", "06 · Integration",
-                "Extended · E2E", "07 · Security", "08 · Cleanup")
+                "07 · Security", "08 · Cleanup")
         for name in ("order", "booking"):
             ordered(job(name), *(f"--ci-phase {phase}" for phase in
                 ("preflight", "install", "lint", "typecheck", "unit", "build", "integration",
-                 "e2e", "dependency", "source", "image", "cleanup")))
+                 "dependency", "source", "image", "cleanup")))
 
     def test_landing_runtime_port_and_unprivileged_nginx_contract(self):
         landing = ROOT / "apps/landing"
@@ -112,20 +112,12 @@ class FlowTests(unittest.TestCase):
         self.assertNotIn("docker system prune", source)
         self.assertIn("07 · Scan exact runtime and migration images", source)
 
-    def test_extended_gates_are_opt_in(self):
-        for product in ("wedding", "cash", "order", "booking"):
-            source = job(product)
-            for step in re.split(r"(?m)^      - ", source):
-                if re.search(r"(?i)name:.*(?:E2E|Playwright|end-to-end|tangkapan layar browser)", step):
-                    self.assertIn("inputs.run_e2e", step, (product, step.splitlines()[0]))
-        self.assertIn("if: inputs.run_drill", job("cash"))
-        self.assertIn("run_e2e: true", (ROOT / ".github/workflows/browser.yml").read_text())
-        self.assertIn("run_drill: true", (ROOT / ".github/workflows/operations.yml").read_text())
-        release = (ROOT / ".github/workflows/release.yml").read_text()
-        self.assertIn("run_e2e: true", release)
-        self.assertIn("run_drill: true", release)
+    def test_core_ci_has_no_extended_steps(self):
+        for product in GATES[:-1]:
+            self.assertNotRegex(job(product), r"(?im)^      - name:.*(?:extended|E2E|Playwright|backup and restore drill)")
         for product in ("order", "booking"):
-            self.assertIn("CI_RUN_E2E:", job(product))
+            self.assertIn('CI_RUN_E2E: "false"', job(product))
+            self.assertNotIn("--ci-phase e2e", job(product))
 
     def test_order_collects_tail_failures_without_passing_them(self):
         source = job("order")
@@ -252,8 +244,11 @@ esac
                 "test ! -w /usr/local/bin/prisma-schema-engine", "prisma migrate diff",
                 "test ! -w node_modules/@prisma/engines")
         self.assertNotIn("chmod -R 777", operator)
-        self.assertIn("node_modules/.bin/prisma migrate status", job("cash"))
-        self.assertIn("node_modules/.bin/prisma migrate deploy", job("cash"))
+        self.assertIn("bash infra/verify-runtime.sh", job("cash"))
+        runtime = (ROOT / "apps/cash/infra/verify-runtime.sh").read_text()
+        ordered(runtime, "docker-compose.runtime.yml", "migrate status", "--pull never migrate\n",
+                "up -d --no-deps --no-build --wait", "ReadonlyRootfs", "/api/health/live", "/api/health/ready")
+        self.assertIn("bash infra/verify-runtime.sh cleanup", job("cash"))
         self.assertNotIn("apk add --no-cache nodejs-24 npm openssl ", operator)
         self.assertIn("!cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure')", job("cash"))
         build = (ROOT / "apps/cash/infra/build.sh").read_text()
