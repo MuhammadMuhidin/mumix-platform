@@ -564,7 +564,12 @@ jobs:
       - name: 06 · Prepare database and services
         run: make migrate
       - name: 06 · Verifikasi bootstrap pada database kosong
-        run: TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
+        run: |
+          TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
+          # Exercise the real release operator against the same disposable database.
+          sh infra/local.sh operator docker run --rm --network host --env MIGRATION_DATABASE_URL \
+            "mumix-cash-operator:$GITHUB_SHA" node_modules/.bin/prisma migrate status
+          docker run --rm "mumix-cash-operator:$GITHUB_SHA" cat infra/migrations.sha256 | diff - infra/migrations.sha256
       - name: 06 · Integration and security regression tests
         run: make test-integration
       - name: Extended · Install Playwright browser

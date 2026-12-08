@@ -18,7 +18,11 @@ if ! [[ -x "$cache/trivy-0.76.2" ]]; then
   tar -xzf "$tmp/archive" -C "$tmp" trivy
   install -m 0755 "$tmp/trivy" "$cache/trivy-0.76.2"
 fi
-mapfile -t services < <(sed -nE 's/^(x-minio: \&minio |    image: )([^ ]+@sha256:[a-f0-9]+)$/\2/p' docker-compose.yml)
+# Resolve every actual dependency image, including the locally built scanner.
+# A missing or extra service image is an error, not a silent skip.
+service_list=$(COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml config --images postgres minio storage-init scanner | sort -u)
+mapfile -t services <<<"$service_list"
+[[ ${#services[@]} -eq 3 && -n "${services[0]}" ]] || { echo "Unexpected Cash dependency image list" >&2; exit 1; }
 images=("mumix-cash-runtime:$revision" "mumix-cash-operator:$revision" "${services[@]}")
 for image in "${images[@]}"; do
   name=${image%%:*}
@@ -28,7 +32,15 @@ for image in "${images[@]}"; do
     failed=1
     continue
   fi
+  report="$reports/${name##*/}.json"
   "$cache/trivy-0.76.2" image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
-      --format json --output "$reports/${name##*/}.json" "$image" || failed=1
+      --format json --output "$report" "$image" || failed=1
+  if [[ -s "$report" ]]; then
+    # Keep the complete JSON artifact, and make the failure visible in the workflow log.
+    "$cache/trivy-0.76.2" convert --format table "$report" || failed=1
+  else
+    echo "Missing security report: $report" >&2
+    failed=1
+  fi
 done
 exit "$failed"

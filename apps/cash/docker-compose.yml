@@ -51,7 +51,12 @@ services:
     networks: [private]
   scanner:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-scanner
-    image: clamav/clamav:stable@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
+    image: mumix-cash-scanner:20261208
+    build:
+      context: .
+      dockerfile: infra/scanner.Dockerfile
+    # The service image is built from the pinned upstream base and explicit security fixes.
+    pull_policy: build
     networks: [private, front]
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-frontend
