@@ -52,8 +52,10 @@ services:
     networks: [private]
   scanner:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-scanner
-    image: mumix-scanner:20261209
+    image: mumix-scanner:20261209-shared1
     pull_policy: never
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     networks: [private, front]
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-frontend

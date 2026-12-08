@@ -62,7 +62,7 @@ def validate_compose():
 def build():
     clean()
     validate_compose()
-    compose("--profile","provision","build","postgres","minio","scanner","frontend","migrate")
+    compose("--profile","provision","build","postgres","minio","frontend","migrate")
 def capture(*args, rev=None):
     return compose(*args, rev=rev, capture_output=True, text=True).stdout.strip()
 
@@ -177,7 +177,7 @@ def rollout(action, prior, pending, record_path, pending_path):
     runtime=checked_image(revision)
     run(["docker","network","inspect","proxy"],stdout=subprocess.DEVNULL)
     write(pending_path,{"revision":revision,"action":action,"schema":expected})
-    compose("up","-d","--no-build","--wait","postgres","minio","scanner")
+    compose("up","-d","--no-build","--wait","postgres","minio")
     applied=applied_schema()
     check_prefix(applied,expected)
     if prior:

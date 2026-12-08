@@ -508,7 +508,6 @@ def deploy(require_schema_match=False, create_admin=False):
     check_project_identity()
     backed_up = existing_services(current, expected, require_schema_match)
     if require_schema_match:
-        run(["docker", "volume", "inspect", project+"_signatures"], stdout=subprocess.DEVNULL)
         check_data_services_running()
         require(history() == expected, "Histori database Cash berbeda. Update tanpa migrasi dihentikan.")
     else:
@@ -526,7 +525,8 @@ def deploy(require_schema_match=False, create_admin=False):
             dc("stop", "-t", "45", "frontend")
             dc("run", "--rm", "-T", "--no-deps", "migrate")
             require(history() == expected, "Histori setelah migrasi berbeda.")
-        dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
+        if project != "cash":
+            dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
     start_app()
     check_data_services_running()
     check_readiness()
@@ -544,7 +544,8 @@ def deploy(require_schema_match=False, create_admin=False):
 
 def check_data_services_running():
     running = dc("ps", "--status", "running", "--services", text=True, stdout=subprocess.PIPE).stdout.split()
-    missing = {"postgres", "minio", "scanner"} - set(running)
+    required = {"postgres", "minio"} if project == "cash" else {"postgres", "minio", "scanner"}
+    missing = required - set(running)
     require(not missing, "Layanan existing Cash belum berjalan: " + ", ".join(sorted(missing)))
 
 
@@ -552,7 +553,7 @@ def check_readiness():
     result = dc("exec", "-T", "frontend", "node", "-e",
                 "fetch('http://127.0.0.1:3000/api/health/ready', {signal: AbortSignal.timeout(10000)})"
                 ".then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))", check=False)
-    require(result.returncode == 0, "Cash belum siap. Periksa frontend, database, penyimpanan dan ClamAV.")
+    require(result.returncode == 0, "Cash belum siap. Periksa frontend, database dan penyimpanan.")
 
 
 def status():
@@ -592,7 +593,7 @@ def verify():
     check_data_services_running()
     active_frontend()
     check_readiness()
-    print(project + " frontend siap (database, penyimpanan dan ClamAV).")
+    print(project + " frontend siap (database dan penyimpanan).")
 
 
 def restart():

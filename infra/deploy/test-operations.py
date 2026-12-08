@@ -259,14 +259,14 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual([args[-3:] for _, args in self.calls() if "restart" in args],
                          [["restart", "--no-deps", "frontend"]])
 
-    def test_cash_verify_requires_scanner_and_frontend_readiness(self):
+    def test_cash_verify_requires_storage_and_frontend_readiness(self):
         self.cash_state({"revision": "a" * 40, "image": BEFORE})
-        self.config["running"] = ["postgres", "minio"]
+        self.config["running"] = ["postgres"]
         self.scenario.write_text(json.dumps(self.config))
         result = self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture))
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("scanner", result.stderr)
-        self.config["running"].append("scanner")
+        self.assertIn("minio", result.stderr)
+        self.config["running"].append("minio")
         self.config["readiness_exit"] = 1
         self.scenario.write_text(json.dumps(self.config))
         self.assertNotEqual(self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture)).returncode, 0)
