@@ -39,12 +39,12 @@ python3 -B infra/test-ops.py
 }
 phase_build() {
 npm run build
+make build
 }
 phase_integration() {
 bash tests/integration/run.sh
-make config
 touch "$phase_root/owned"
-make dev
+make start-dev
 curl --fail --silent --show-error http://localhost:3140/api/health/ready
 bash infra/local.sh exec -T frontend node --input-type=module < ../../infra/scanner/probe.mjs
 }

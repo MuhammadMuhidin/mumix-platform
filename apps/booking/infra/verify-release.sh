@@ -78,7 +78,7 @@ dc --profile provision build postgres minio scanner frontend migrate
 phase_integration() {
 load_booking
 touch "$phase_root/owned"
-dc up -d --no-build --wait postgres minio scanner
+dc up -d --no-build --wait --wait-timeout 420 postgres minio scanner
 dc exec -T postgres sh -s -- booking-postgres "$db" booking_migrator MIGRATOR_PASSWORD booking_runtime RUNTIME_PASSWORD < ../../infra/docker/verify-postgres-roles.sh
 dc --profile provision run --rm -T --no-deps storage-init
 dc --profile provision run --rm -T --no-deps migrate
@@ -93,6 +93,7 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$fixture_password";
 printf '%s\n' "$fixture_password" | dc --profile provision run --rm -T --no-deps migrate scripts/admin.mjs fixture-admin
 dc up -d --no-build --wait --wait-timeout 240 frontend
 curl --fail --silent --show-error "http://127.0.0.1:$port/api/health"
+dc exec -T frontend /usr/local/bin/node --input-type=module < ../../infra/scanner/probe.mjs
 }
 phase_e2e() {
 load_booking

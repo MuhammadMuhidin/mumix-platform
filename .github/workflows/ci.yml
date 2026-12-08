@@ -395,6 +395,9 @@ jobs:
           docker system df
           )
 
+          # Build the shared scanner image before integration.
+          bash ../../infra/scanner/manage.sh build
+
           # 05 · Build production containers (max 2 parallel)
           printf '%s\n' '=== Build production containers (max 2 parallel) ==='
           (
@@ -468,6 +471,8 @@ jobs:
       - name: 06 · Integration Test
         shell: bash
         run: |
+          bash ../../infra/scanner/manage.sh start-ci
+
           # 06 · Service integration tests
           printf '%s\n' '=== Service integration tests ==='
           (
@@ -634,6 +639,7 @@ jobs:
           printf '%s\n' '=== Start and health-check full stack ==='
           (
           docker compose up -d --wait --no-build
+          docker compose exec -T backend node --input-type=module < ../../infra/scanner/probe.mjs
           curl --fail --silent --show-error --retry 15 --retry-connrefused \
             --retry-delay 2 http://127.0.0.1:3000/health
           curl --fail --silent --show-error http://127.0.0.1:3000/collections > /dev/null
@@ -649,7 +655,7 @@ jobs:
           refs=$(docker compose --profile provision config --images | sort -u)
           test -n "$refs"
           mapfile -t images <<< "$refs"
-          bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media
+          bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media mumix-scanner:20261209-shared1
           )
 
           # 07 · Source security
@@ -673,6 +679,7 @@ jobs:
           if [[ -f .env && -f ci.compose.override.yml ]]; then
             docker compose --profile provision down --volumes --remove-orphans
           fi
+          bash ../../infra/scanner/manage.sh cleanup-ci
           )
 
   cash:
@@ -776,6 +783,7 @@ jobs:
           }
           console.log('ClamAV ready');
           JS
+          sh infra/local.sh runtime node ../../infra/scanner/probe.mjs
           )
 
           # 06 · Verifikasi bootstrap pada database kosong

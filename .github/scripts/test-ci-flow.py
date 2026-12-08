@@ -263,6 +263,25 @@ esac
         security = (ROOT / "apps/cash/infra/security.sh").read_text()
         ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
 
+    def test_shared_scanner_contract(self):
+        root = ROOT / "infra/scanner"
+        scanner = (root / "docker-compose.yml").read_text()
+        self.assertIn("internal: true", scanner)
+        self.assertNotIn("ports:", scanner)
+        self.assertIn("cap_drop: [ALL]", scanner)
+        self.assertIn("USER clamav", (root / "Dockerfile").read_text())
+        for product in ("cash", "order", "booking"):
+            base = (ROOT / f"apps/{product}/docker-compose.yml").read_text()
+            prod = (ROOT / f"apps/{product}/docker-compose.prod.yml").read_text()
+            self.assertIn("image: mumix-scanner:20261209-shared1", base)
+            self.assertIn("profiles: [local-scanner]", prod)
+            self.assertIn("name: mumix-scanner", prod)
+        self.assertNotIn("mumix-scanner", job("landing"))
+        self.assertIn("infra/scanner/probe.mjs", job("cash"))
+        self.assertIn("infra/scanner/probe.mjs", job("wedding"))
+        for product in ("booking", "order"):
+            self.assertIn("infra/scanner/probe.mjs", (ROOT / f"apps/{product}/infra/verify-release.sh").read_text())
+
     def test_final_gate(self):
         gate = job("verification")
         program = textwrap.dedent(gate.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
