@@ -88,7 +88,7 @@ runtime_password=$(sed -n 's/^RUNTIME_PASSWORD=//p' "$envfile")
 dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@booking-postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs
 # Bootstrap only the disposable test stack; password stays on stdin.
 fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
-printf '%s\n' "$fixture_password" > "$phase_root/admin-password"
+if [[ $CI_RUN_E2E == true ]]; then printf '%s\n' "$fixture_password" > "$phase_root/admin-password"; fi
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$fixture_password"; fi
 printf '%s\n' "$fixture_password" | dc --profile provision run --rm -T --no-deps migrate scripts/admin.mjs fixture-admin
 dc up -d --no-build --wait --wait-timeout 240 frontend
@@ -118,18 +118,19 @@ bash ../../.github/scripts/scan-images.sh "${images[@]}"
 dc --profile provision down --volumes --remove-orphans
 rm -f "$phase_root/owned"
 # Only successful gates produce an attestation for the exact checkout.
-python3 - "$revision" <<'PY'
+python3 - "$revision" "$CI_RUN_E2E" <<'PY'
 import hashlib,json,sys,os
 from pathlib import Path
 p=Path(".state/booking");p.mkdir(parents=True,exist_ok=True)
 assert not p.is_symlink() and not p.parent.is_symlink() and p.stat().st_mode & 0o077 == 0
-data={"revision":sys.argv[1],"result":"pass","schema":{f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(Path("db/migrations").glob("*.sql"))}}
+data={"revision":sys.argv[1],"result":"pass","browser":"passed" if sys.argv[2]=="true" else "not_run","schema":{f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in sorted(Path("db/migrations").glob("*.sql"))}}
 tmp=p/"verification.tmp"
 fd=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
 with os.fdopen(fd,"w") as f: json.dump(data,f)
 os.replace(tmp,p/"verification.json")
 PY
-echo 'Automated gates passed. Manual acceptance/security/restore gates are still required.'
+if [[ $CI_RUN_E2E == false ]]; then echo 'Routine CI passed; browser verification was not run.'; fi
+echo 'Manual acceptance/security/restore gates are still required.'
 }
 phase_cleanup() {
 if [[ -f $phase_root/owned ]]; then

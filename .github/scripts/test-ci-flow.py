@@ -147,6 +147,8 @@ run_product_phases --ci-phase "$2"
                 self.assertNotEqual(run("dependency").returncode, 0)
                 self.assertEqual(run("integration").returncode, 0)
                 self.assertNotEqual(run("e2e").returncode, 0)
+                self.assertNotEqual(run("e2e", CI_RUN_E2E="true").returncode, 0)
+                self.assertNotEqual(run("dependency", CI_RUN_E2E="true").returncode, 0)
                 for phase in ("dependency", "source", "image", "cleanup"):
                     self.assertEqual(run(phase).returncode, 0, phase)
 

@@ -8,5 +8,9 @@
     "dist",
     "node_modules",
     "tooling"
-  ]
+  ],
+  "compilerOptions": {
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  }
 }

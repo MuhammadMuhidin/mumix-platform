@@ -57,6 +57,11 @@ jobs:
         run: python3 -B .github/scripts/test-detect-changes.py
       - name: Validate ordered CI contract
         run: python3 -B .github/scripts/test-ci-flow.py
+      - name: Require extended verification for release packaging
+        if: inputs.package_release && (!inputs.run_e2e || !inputs.run_drill)
+        run: |
+          echo 'Release packaging requires browser and recovery verification.' >&2
+          exit 1
       - name: Select verification gates
         id: detect
         env:
@@ -150,8 +155,7 @@ jobs:
     timeout-minutes: 150
     env:
       CI: 'true'
-      E2E_BASE_URL: http://127.0.0.1:3000
-      E2E_ADMIN_EMAIL: ci-admin@example.test
+      CI_ADMIN_EMAIL: ci-admin@example.test
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
@@ -279,11 +283,10 @@ jobs:
           YAML
           export COMPOSE_FILE=docker-compose.yml:ci.compose.override.yml
           echo "COMPOSE_FILE=$COMPOSE_FILE" >> "$GITHUB_ENV"
-          echo "ADMIN_EMAIL=$E2E_ADMIN_EMAIL" >> "$GITHUB_ENV"
+          echo "ADMIN_EMAIL=$CI_ADMIN_EMAIL" >> "$GITHUB_ENV"
           admin_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
           echo "::add-mask::$admin_password"
           echo "ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
-          echo "E2E_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
           docker network create proxy
           docker compose config --quiet
       - name: 05 · Inspect available Docker build storage
@@ -461,7 +464,7 @@ jobs:
         run: pnpm --dir tests/e2e exec playwright install --with-deps chromium
       - name: Extended · Run browser end-to-end suite
         if: inputs.run_e2e
-        run: pnpm --dir tests/e2e test
+        run: E2E_BASE_URL=http://127.0.0.1:3000 E2E_ADMIN_EMAIL="$ADMIN_EMAIL" E2E_ADMIN_PASSWORD="$ADMIN_PASSWORD" pnpm --dir tests/e2e test
       - name: 07 · Scan exact runtime and migration images
         run: |
           set -euo pipefail
@@ -570,13 +573,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
       - name: Kemas image dari revisi main yang diuji
-        if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (needs.scope.outputs.operations != 'true' || needs.scope.outputs.operations_result == 'success')
+        if: inputs.package_release && inputs.run_e2e && inputs.run_drill && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (needs.scope.outputs.operations != 'true' || needs.scope.outputs.operations_result == 'success')
         run: |
           set -o pipefail
           docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" | zstd -T2 > release.tar.zst
           sha256sum release.tar.zst > release.sha256
       - name: Serahkan paket ke operator
-        if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (needs.scope.outputs.operations != 'true' || needs.scope.outputs.operations_result == 'success')
+        if: inputs.package_release && inputs.run_e2e && inputs.run_drill && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (needs.scope.outputs.operations != 'true' || needs.scope.outputs.operations_result == 'success')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: mumix-cash-${{ github.sha }}

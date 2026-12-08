@@ -28,7 +28,7 @@ RUN npm run typecheck
 FROM dependencies AS unit
 USER root
 RUN --mount=type=bind,target=/source \
-    cp -R /source/astro.config.mjs /source/src /source/public /source/tests . && \
+    cp -R /source/astro.config.mjs /source/tsconfig.json /source/src /source/public /source/tests . && \
     chown -R node:node .
 USER node
 RUN node --test tests/media.test.mjs tests/navigation.test.mjs

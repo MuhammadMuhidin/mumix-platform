@@ -21,6 +21,7 @@ phase_local_exit() {
 }
 run_product_phases() {
   if (( $# == 0 )); then
+    CI_RUN_E2E=true
     umask 077
     phase_root=$(mktemp -d)
     phase_current=preflight
@@ -36,7 +37,8 @@ run_product_phases() {
     return 2
   }
   # Manual release/local verification retains E2E; routine CI has no browser phase.
-  case ${CI_RUN_E2E:-true} in
+  CI_RUN_E2E=${CI_RUN_E2E:-true}
+  case $CI_RUN_E2E in
     true) ;;
     false) PRODUCT_PHASES=(preflight install lint typecheck unit build integration dependency source image) ;;
     *) echo 'Invalid CI_RUN_E2E' >&2; return 2 ;;
@@ -60,9 +62,13 @@ run_product_phases() {
   if (( index == 0 )); then
     mkdir -m 700 -- "$phase_root"
     git rev-parse HEAD > "$phase_root/revision"
+    printf '%s\n' "$CI_RUN_E2E" > "$phase_root/browser-mode"
   else
     [[ -d $phase_root && ! -L $phase_root && -f $phase_root/revision ]]
     [[ $(cat "$phase_root/revision") == "$(git rev-parse HEAD)" ]]
+    [[ -f $phase_root/browser-mode && $(cat "$phase_root/browser-mode") == "$CI_RUN_E2E" ]] || {
+      echo 'Browser verification mode changed within the same run' >&2; return 2;
+    }
     local predecessor="$phase_root/completed"
     if [[ $collect_tail == true ]]; then
       [[ -f $phase_root/integration-ok ]] || { echo 'Integration did not succeed' >&2; return 2; }
