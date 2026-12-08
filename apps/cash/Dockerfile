@@ -11,9 +11,13 @@ RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=04
 # Node 24 and OpenSSL 3 dependencies needed by Prisma's native schema engine.
 FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
 USER root
-RUN apk add --no-cache nodejs-24 npm openssl libssl3 libcrypto3 libstdc++ \
+# Prisma needs the OpenSSL 3 shared-library ABI, not the OpenSSL CLI.
+# The unversioned openssl package now resolves to OpenSSL 4 (CI 213).
+RUN apk add --no-cache nodejs-24 npm libssl3 libcrypto3 libstdc++ \
     && node --version | grep -E '^v24\.' \
-    && openssl version | grep -E '^OpenSSL 3\.'
+    && test -s /usr/lib/libssl.so.3 \
+    && test -s /usr/lib/libcrypto.so.3 \
+    && apk info -v | grep -E '^(openssl-3\.[0-9]+-lib(ssl|crypto)|libssl3|libcrypto3)-'
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY infra/operator/package*.json ./
@@ -26,7 +30,7 @@ RUN --mount=type=bind,target=/source \
 # Resolve the matching engine at build time; do not fetch or write engines
 # at runtime on the isolated database network. Keep node_modules root-owned.
 RUN node_modules/.bin/prisma --version \
-    && engine="$(find node_modules/@prisma/engines -type f -name 'schema-engine-*' -print -quit)" \
+    && engine="$(find node_modules/@prisma/engines -type f -name 'schema-engine-*openssl-3.0.x' -print -quit)" \
     && test -n "$engine" \
     && install -m 0755 "$engine" /usr/local/bin/prisma-schema-engine \
     && /usr/local/bin/prisma-schema-engine --version \

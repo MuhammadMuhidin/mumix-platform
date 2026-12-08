@@ -749,6 +749,7 @@ jobs:
           make test-unit
           )
       - name: 05 · Build
+        id: build
         shell: bash
         run: |
           # 05 · Production build
@@ -832,11 +833,14 @@ jobs:
           sudo apt-get update && sudo apt-get install -y rclone
           bash tests/ops/drill.sh
       - name: 07 · Security Scan
+        # Independent of integration results; a failed test still fails the job.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
           # 07 · Security gate (source, dependencies, secrets and images)
           printf '%s\n' '=== Security gate (source, dependencies, secrets and images) ==='
           (
+          if [[ ! -f .local/stack.env ]]; then node scripts/dev-env.mjs; fi
           failed=0
           bash ../../.github/scripts/scan-source.sh cash || failed=1
           bash infra/security.sh || failed=1

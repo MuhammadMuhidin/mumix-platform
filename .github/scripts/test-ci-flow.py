@@ -243,13 +243,16 @@ esac
     def test_cash_operator_engine_is_prepared_before_nonroot_runtime(self):
         source = (ROOT / "apps/cash/Dockerfile").read_text()
         operator = source.split(" AS operator", 1)[1].split("FROM base AS build", 1)[0]
-        ordered(operator, "apk add --no-cache nodejs-24 npm openssl libssl3 libcrypto3",
-                "npm ci", "install -m 0755", "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine",
+        ordered(operator, "apk add --no-cache nodejs-24 npm libssl3 libcrypto3",
+                "test -s /usr/lib/libssl.so.3", "test -s /usr/lib/libcrypto.so.3",
+                "npm ci", "schema-engine-*openssl-3.0.x", "install -m 0755", "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine",
                 "USER 65532:65532", "RUN --network=none", "prisma migrate diff",
                 "test ! -w node_modules/@prisma/engines")
         self.assertNotIn("chmod -R 777", operator)
         self.assertIn("node_modules/.bin/prisma migrate status", job("cash"))
         self.assertIn("node_modules/.bin/prisma migrate deploy", job("cash"))
+        self.assertNotIn("apk add --no-cache nodejs-24 npm openssl ", operator)
+        self.assertIn("!cancelled() && steps.build.outcome == 'success'", job("cash"))
 
     def test_final_gate(self):
         gate = job("verification")
