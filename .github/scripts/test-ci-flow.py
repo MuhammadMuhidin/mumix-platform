@@ -30,10 +30,10 @@ def ordered(source, *markers):
 
 class FlowTests(unittest.TestCase):
     def test_workflow_manual_selection(self):
-        for name in ("ci", "release"):
-            source = (ROOT / f".github/workflows/{name}.yml").read_text()
-            self.assertIn("options: [all, landing, wedding, cash, order, booking]", source)
-            self.assertNotRegex(source, r"(?m)^  (push|pull_request|schedule):")
+        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci.yml"])
+        self.assertIn("options: [all, landing, wedding, cash, order, booking]", WORKFLOW)
+        self.assertNotRegex(WORKFLOW, r"(?m)^  (push|pull_request|schedule|workflow_call):")
+        self.assertNotRegex(WORKFLOW, r"inputs\.(run_e2e|run_drill|package_release)")
 
     def test_product_order(self):
         jobs = re.findall(r"(?m)^  ([a-z0-9_]+):$", WORKFLOW.split("\njobs:\n", 1)[1])
@@ -41,22 +41,95 @@ class FlowTests(unittest.TestCase):
         for name in GATES[:-1]:
             self.assertIn("needs: scope", job(name))
         self.assertIn("id: operations", job("scope"))
-        ordered(job("landing"), "01 · Preflight", "02 · Install", "04 · Unit", "05 · Production", "07 · Smoke", "08 · Source", "08 · Scan")
-        ordered(job("wedding"), "01 · Check shell", "02 · Install locked service",
-                "03 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production",
-                "05 · Build production containers", "06 · Service integration", "06 · Apply independent",
-                "07 · Run browser", "08 · Scan", "08 · Source security")
-        ordered(job("cash"), "01 · Preflight", "02 · Install", "03 · Static",
+        self.assertNotIn("continue-on-error:", job("scope"))
+        for name in GATES[:-1]:
+            self.assertIn("!cancelled() && needs.scope.outputs." + name, job(name))
+        stages = ("Setup", "Lint", "Typecheck", "Unit Test", "Build",
+                  "Integration Test", "Security Scan", "Cleanup")
+        expected = [f"{index:02d} · {name}" for index, name in enumerate(stages, 1)]
+        for product in GATES[:-1]:
+            source = job(product)
+            self.assertEqual(re.findall(r"(?m)^      - name: (0[1-8] · .+)$", source),
+                             expected, product)
+            self.assertRegex(source, r"(?m)^      - name: 08 · Cleanup\n        if: always\(\)")
+            self.assertNotIn("continue-on-error:", source)
+        ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
+        ordered(job("wedding"), "01 · Setup — Check shell", "01 · Setup — Install locked service",
+                "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Create isolated CI configuration",
+                "05 · Prepare disposable runner build storage", "05 · Build production containers", "06 · Service integration", "06 · Apply independent",
+                "07 · Scan", "07 · Source security", "08 · Cleanup")
+        ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
                 "04 · Unit", "05 · Production", "06 · Prepare", "06 · Integration",
-                "07 · E2E", "08 · Security")
+                "07 · Security", "08 · Cleanup")
         for name in ("order", "booking"):
             ordered(job(name), *(f"--ci-phase {phase}" for phase in
                 ("preflight", "install", "lint", "typecheck", "unit", "build", "integration",
-                 "e2e", "dependency", "source", "image", "cleanup")))
+                 "dependency", "source", "image", "cleanup")))
+
+    def test_landing_runtime_port_and_unprivileged_nginx_contract(self):
+        landing = ROOT / "apps/landing"
+        dockerfile = (landing / "Dockerfile").read_text()
+        main = (landing / "nginx/nginx.conf").read_text()
+        server = (landing / "nginx/default.conf").read_text()
+        compose = (landing / "docker-compose.yml").read_text()
+        deploy = (ROOT / "infra/deploy/landing.sh").read_text()
+        ordered(dockerfile, "COPY nginx/nginx.conf /etc/nginx/nginx.conf",
+                "USER nginx", "RUN nginx -t", "EXPOSE 8080")
+        self.assertNotRegex(main, r"(?m)^\\s*user\\s")
+        self.assertIn("pid /tmp/nginx.pid;", main)
+        for name in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"):
+            self.assertIn(f"{name}_temp_path /tmp/", main)
+        self.assertIn("listen 8080;", server)
+        self.assertIn("http://127.0.0.1:8080/healthz", compose)
+        self.assertIn("http://127.0.0.1:8080/", deploy)
+        self.assertIn("http://landing-frontend:8080/demo/old", job("landing"))
+        ordered(job("landing"), "Show Landing runtime diagnostics on failure", "08 · Cleanup")
+
+    def test_landing_runtime_security_patch_contract(self):
+        dockerfile = (ROOT / "apps/landing/Dockerfile").read_text()
+        runtime = dockerfile.split("FROM nginx:stable-alpine@", 1)[1]
+        ordered(runtime, "USER root", "RUN apk add --no-cache --upgrade",
+                "'busybox>=1.37.0-r32'",
+                "'busybox-binsh>=1.37.0-r32'",
+                "'ssl_client>=1.37.0-r32'",
+                "'libcrypto3>=3.5.10-r0'",
+                "'libssl3>=3.5.10-r0'",
+                "'libxml2>=2.13.9-r5'",
+                "USER nginx", "RUN nginx -t")
+        source = job("landing")
+        ordered(source, "05 · Production build", "06 · Integration",
+                "07 · Source security", "07 · Scan tested runtime image", "08 · Cleanup")
+        self.assertIn("scan-images.sh mumix-store-frontend:local", source)
+
+    def test_wedding_storage_build_keeps_all_images_and_is_disposable(self):
+        source = job("wedding")
+        ordered(source, 'test "$RUNNER_ENVIRONMENT" = github-hosted',
+                'sudo rm -rf -- "$directory"', 'docker compose build minio',
+                'docker compose --profile provision build minio-init',
+                'docker builder prune --all --force',
+                'docker compose --parallel 2 build frontend core backend',
+                "06 · Service integration")
+        self.assertNotIn("docker system prune", source)
+        self.assertNotIn('pnpm --dir "services/$service" build', source)
+        ordered(source, "daemon_cpus=", "export FRONTEND_CPUS=1 CORE_CPUS=1 BACKEND_CPUS=1 WORKER_CPUS=1",
+                'check-cpu-limits.py "$daemon_cpus"', "docker compose build minio")
+        self.assertIn("actions/cache/restore@", source)
+        self.assertIn("sha256sum -c images.sha256", source)
+        self.assertIn("07 · Scan exact runtime and migration images", source)
+
+    def test_core_ci_has_no_extended_steps(self):
+        for product in GATES[:-1]:
+            self.assertNotRegex(job(product), r"(?im)^      - name:.*(?:extended|E2E|Playwright|backup and restore drill)")
+        for product in ("order", "booking"):
+            self.assertIn('CI_RUN_E2E: "false"', job(product))
+            self.assertNotIn("--ci-phase e2e", job(product))
 
     def test_order_collects_tail_failures_without_passing_them(self):
         source = job("order")
-        self.assertEqual(source.count("!cancelled() && steps.integration.outcome == 'success'"), 3)
+        self.assertEqual(source.count("!cancelled() && steps.integration.outcome == 'success'"), 1)
+        for phase in ("dependency", "source", "image"):
+            self.assertIn(f"--ci-phase {phase} || failed=1", source)
+        self.assertIn('exit "$failed"', source)
         self.assertNotIn("continue-on-error:", source)
         runner = ROOT / ".github/scripts/run-product-phases.sh"
         shell = r'''
@@ -81,7 +154,7 @@ run_product_phases --ci-phase "$2"
         for product in ("order", "booking"):
             with tempfile.TemporaryDirectory() as directory:
                 env = dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted",
-                           RUNNER_TEMP=directory, FAIL_INTEGRATION="0")
+                           RUNNER_TEMP=directory, FAIL_INTEGRATION="0", CI_RUN_E2E="true")
                 def run(phase, **overrides):
                     return subprocess.run(["bash", "-c", shell, "_", str(runner), phase, product],
                                           cwd=ROOT, env=dict(env, **overrides), capture_output=True, text=True)
@@ -105,6 +178,91 @@ run_product_phases --ci-phase "$2"
                     self.assertNotEqual(run("image").returncode, 0)
                 self.assertEqual(run("cleanup").returncode, 0)
 
+    def test_routine_phases_skip_browser_but_require_integration(self):
+        runner = ROOT / ".github/scripts/run-product-phases.sh"
+        shell = r'''
+set -euo pipefail
+phase_product="$3"
+phase_collect_tail_failures=true
+source "$1"
+for phase in preflight install lint typecheck unit build dependency source image cleanup; do
+  eval "phase_$phase() { :; }"
+done
+phase_integration() { test "${FAIL_INTEGRATION:-0}" = 0; }
+phase_e2e() { return 99; }
+run_product_phases --ci-phase "$2"
+'''
+        for product in ("order", "booking"):
+            with tempfile.TemporaryDirectory() as directory:
+                env = dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted",
+                           RUNNER_TEMP=directory, CI_RUN_E2E="false")
+                def run(phase, **overrides):
+                    return subprocess.run(["bash", "-c", shell, "_", str(runner), phase, product],
+                                          cwd=ROOT, env=dict(env, **overrides), capture_output=True, text=True)
+                for phase in ("preflight", "install", "lint", "typecheck", "unit", "build"):
+                    self.assertEqual(run(phase).returncode, 0, phase)
+                self.assertNotEqual(run("integration", FAIL_INTEGRATION="1").returncode, 0)
+                self.assertNotEqual(run("dependency").returncode, 0)
+                self.assertEqual(run("integration").returncode, 0)
+                self.assertNotEqual(run("e2e").returncode, 0)
+                self.assertNotEqual(run("e2e", CI_RUN_E2E="true").returncode, 0)
+                self.assertNotEqual(run("dependency", CI_RUN_E2E="true").returncode, 0)
+                for phase in ("dependency", "source", "image", "cleanup"):
+                    self.assertEqual(run(phase).returncode, 0, phase)
+
+    def test_postgres_role_probe_fails_closed(self):
+        probe = ROOT / "infra/docker/verify-postgres-roles.sh"
+        with tempfile.TemporaryDirectory() as directory:
+            fake = Path(directory) / "psql"
+            fake.write_text("""#!/bin/sh
+case "$PGPASSWORD" in
+  fixture-invalid) [ "$MODE" = trust ] && echo 1 && exit 0; exit 1 ;;
+  fixture) ;;
+  *) exit 1 ;;
+esac
+case "$MODE" in
+  missing) exit 1 ;;
+  privileged) echo f ;;
+  *) echo t ;;
+esac
+""")
+            fake.chmod(0o700)
+            env = dict(os.environ, PATH=directory + ":" + os.environ["PATH"],
+                       ROLE_PASSWORD="fixture")
+            for mode in ("normal", "trust", "missing", "privileged"):
+                result = subprocess.run(["sh", str(probe), "postgres", "test", "fixture_role", "ROLE_PASSWORD"],
+                                        env=dict(env, MODE=mode), capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, mode == "normal", mode)
+                self.assertNotIn("fixture-invalid", result.stdout + result.stderr)
+            result = subprocess.run(["sh", str(probe), "postgres", "test"], env=env, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+
+    def test_cash_operator_engine_is_prepared_before_nonroot_runtime(self):
+        source = (ROOT / "apps/cash/Dockerfile").read_text()
+        operator = source.split(" AS operator", 1)[1].split("FROM base AS build", 1)[0]
+        ordered(operator, "apk add --no-cache nodejs-24 npm libssl3 libcrypto3",
+                "test -s /usr/lib/libssl.so.3", "test -s /usr/lib/libcrypto.so.3",
+                "npm ci", "schema-engine-*openssl-3.0.x",
+                "mkdir -p /usr/local/bin /tmp", "chmod 1777 /tmp", "install -m 0755",
+                "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine",
+                "USER 65532:65532", "RUN --network=none test -w /tmp",
+                "test ! -w /usr/local/bin/prisma-schema-engine", "prisma migrate diff",
+                "test ! -w node_modules/@prisma/engines")
+        self.assertNotIn("chmod -R 777", operator)
+        self.assertIn("bash infra/verify-runtime.sh", job("cash"))
+        runtime = (ROOT / "apps/cash/infra/verify-runtime.sh").read_text()
+        ordered(runtime, "docker-compose.runtime.yml", "migrate status", "--pull never migrate\n",
+                "up -d --no-deps --no-build --wait", "ReadonlyRootfs", "/api/health/live", "/api/health/ready")
+        self.assertIn("bash infra/verify-runtime.sh cleanup", job("cash"))
+        self.assertNotIn("apk add --no-cache nodejs-24 npm openssl ", operator)
+        self.assertIn("!cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure')", job("cash"))
+        build = (ROOT / "apps/cash/infra/build.sh").read_text()
+        ordered(build, "for target in operator runtime", "if ! docker build",
+                "failed=1", 'exit "$failed"')
+        self.assertIn("RUNNER_ENVIRONMENT:-", build)
+        security = (ROOT / "apps/cash/infra/security.sh").read_text()
+        ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
+
     def test_final_gate(self):
         gate = job("verification")
         program = textwrap.dedent(gate.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
@@ -120,6 +278,7 @@ run_product_phases --ci-phase "$2"
                     return subprocess.run([sys.executable, "-c", program],
                         env=dict(env, JOB_RESULTS=json.dumps(data)), capture_output=True).returncode
                 self.assertEqual(run(results), 0, product)
+                self.assertNotEqual(run(dict(results, scope={'result': 'failure', 'outputs': selected})), 0)
                 wrong = dict(selected, operations_result='failure')
                 self.assertNotEqual(run(dict(results, scope={'result': 'success', 'outputs': wrong})), 0)
                 for key, enabled in required.items():

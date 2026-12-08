@@ -19,10 +19,14 @@ def single_pin(path, variant):
 def main():
     single_pin(ROOT / "apps/landing/Dockerfile", "alpine")
     bookworm = single_pin(ROOT / "apps/cash/Dockerfile", "bookworm-slim")
-    for product in ("order", "booking"):
-        path = ROOT / "apps" / product / "Dockerfile"
-        if single_pin(path, "bookworm-slim") != bookworm:
-            raise SystemExit(f"{product} must use the same Node base as Cash.")
+    booking = ROOT / "apps/booking/Dockerfile"
+    if single_pin(booking, "bookworm-slim") != bookworm:
+        raise SystemExit("booking must use the same Node base as Cash.")
+    # Order intentionally uses a separate Chainguard Node build/runtime base.
+    order = ROOT / "apps/order/Dockerfile"
+    order_images = {image for image in FROM.findall(order.read_text()) if "/" in image or image.startswith("node:")}
+    if len(order_images) != 1 or not re.fullmatch(r"cgr\.dev/chainguard/node:[a-zA-Z0-9._-]+@sha256:[0-9a-f]{64}", next(iter(order_images))):
+        raise SystemExit("Order requires one digest-pinned Chainguard Node base.")
     wedding = ROOT / "apps/wedding"
     dockerfiles = sorted(wedding.glob("services/*/Dockerfile")) + [wedding / "infra/deploy/migrate.Dockerfile"]
     for path in dockerfiles:

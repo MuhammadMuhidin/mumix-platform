@@ -1,4 +1,4 @@
-FROM cgr.dev/chainguard/node:latest AS base
+FROM cgr.dev/chainguard/node:latest@sha256:b294512285f1dac39e1d3413a223dc9e01567d6832ea8a22193a2ac3b0d1e37f AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 FROM base AS dependencies
@@ -19,7 +19,7 @@ COPY scripts/bundle-static.mjs ./scripts/bundle-static.mjs
 COPY next.config.ts tsconfig.json ./
 RUN npm run build
 
-FROM cgr.dev/chainguard/node:latest AS runtime
+FROM cgr.dev/chainguard/node:latest@sha256:b294512285f1dac39e1d3413a223dc9e01567d6832ea8a22193a2ac3b0d1e37f AS runtime
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
 COPY --from=build --chown=65532:65532 /app/.next/standalone ./

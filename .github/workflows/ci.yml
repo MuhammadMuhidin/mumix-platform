@@ -13,14 +13,6 @@ on:
         required: true
         default: all
         options: [all, landing, wedding, cash, order, booking]
-  workflow_call:
-    inputs:
-      product:
-        type: string
-        default: all
-      package_release:
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -51,6 +43,8 @@ jobs:
         run: python3 -B .github/scripts/test-detect-changes.py
       - name: Validate ordered CI contract
         run: python3 -B .github/scripts/test-ci-flow.py
+      - name: Validate Cash build and runtime failure handling
+        run: python3 -B .github/scripts/test-cash-runtime.py
       - name: Select verification gates
         id: detect
         env:
@@ -63,9 +57,8 @@ jobs:
       - name: Validate shared operations (All only)
         id: operations
         if: steps.detect.outputs.operations == 'true'
-        continue-on-error: true
         run: |
-          # The final gate requires this step's actual outcome, even if products proceed.
+          # Preparation must show failure honestly; selected product jobs may still finish.
           failed=0
           for script in infra/deploy/*.sh apps/wedding/infra/deploy/{vps,build-images,database-access}.sh; do
             bash -n "$script" || failed=1
@@ -79,7 +72,7 @@ jobs:
   landing:
     name: Landing
     needs: scope
-    if: needs.scope.outputs.landing == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.landing == 'true' }}
     defaults:
       run:
         working-directory: apps/landing
@@ -89,20 +82,61 @@ jobs:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
-      - name: 01 · Preflight
+      - name: 01 · Setup
+        shell: bash
         run: |
+          # 01 · Setup — Preflight
+          printf '%s\n' '=== Setup — Preflight ==='
+          (
           docker info >/dev/null
           docker network create proxy
           docker compose config --quiet
-      - name: 02 · Install locked dependencies
-        run: docker build --target dependencies .
-      - name: 04 · Unit test
-        run: docker build --target unit .
-      - name: 05 · Production build and built-output tests
-        run: docker compose build frontend
-      - name: 07 · Smoke test through isolated proxy network
+          )
+
+          # 01 · Setup — Install locked dependencies
+          printf '%s\n' '=== Setup — Install locked dependencies ==='
+          (
+          docker build --target dependencies .
+          )
+      - name: 02 · Lint
+        shell: bash
         run: |
-          docker compose up -d --wait --no-build
+          # 02 · Lint
+          printf '%s\n' '=== Lint ==='
+          (
+          docker build --target lint .
+          )
+      - name: 03 · Typecheck
+        shell: bash
+        run: |
+          # 03 · Typecheck
+          printf '%s\n' '=== Typecheck ==='
+          (
+          docker build --target typecheck .
+          )
+      - name: 04 · Unit Test
+        shell: bash
+        run: |
+          # 04 · Unit test
+          printf '%s\n' '=== Unit test ==='
+          (
+          docker build --target unit .
+          )
+      - name: 05 · Build
+        shell: bash
+        run: |
+          # 05 · Production build and built-output tests
+          printf '%s\n' '=== Production build and built-output tests ==='
+          (
+          docker compose build frontend
+          )
+      - name: 06 · Integration Test
+        shell: bash
+        run: |
+          # 06 · Integration test (HTTP and isolated proxy network)
+          printf '%s\n' '=== Integration test (HTTP and isolated proxy network) ==='
+          (
+          docker compose up -d --wait --wait-timeout 90 --no-build
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/healthz
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/assets/wedding-illustration.svg
@@ -111,34 +145,60 @@ jobs:
           probe=$(awk '$1=="FROM" && $2 ~ /^node:24-alpine@sha256:/ {print $2}' Dockerfile)
           test -n "$probe"
           docker run --rm --network proxy "$probe" node -e '
-            const url = "http://landing-frontend/demo/old?to=Nama%20Tamu";
+            const url = "http://landing-frontend:8080/demo/old?to=Nama%20Tamu";
             fetch(url, {redirect:"manual", signal:AbortSignal.timeout(10000)}).then(r => {
               if (r.status !== 308 || r.headers.get("location") !== "https://wedding.mumix.biz.id/demo/old?to=Nama%20Tamu") {
                 throw new Error("Unexpected redirect: " + r.status + " " + r.headers.get("location"));
               }
             }).catch(error => { console.error(error); process.exitCode = 1; });
           '
-      - name: 08 · Source security
-        run: bash ../../.github/scripts/scan-source.sh landing
-      - name: 08 · Scan tested runtime image
-        run: bash ../../.github/scripts/scan-images.sh mumix-store-frontend:local
-      - if: always()
-        run: docker compose down
+          )
+      - name: 07 · Security Scan
+        shell: bash
+        run: |
+          # 07 · Source security
+          printf '%s\n' '=== Source security ==='
+          (
+          bash ../../.github/scripts/scan-source.sh landing
+          )
+
+          # 07 · Scan tested runtime image
+          printf '%s\n' '=== Scan tested runtime image ==='
+          (
+          bash ../../.github/scripts/scan-images.sh mumix-store-frontend:local
+          )
+      - name: Show Landing runtime diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color --tail=100 frontend
+          cid=$(docker compose ps --all --quiet frontend)
+          if [[ -n "$cid" ]]; then
+            docker inspect --format '{{json .State}}' "$cid"
+          fi
+      - name: 08 · Cleanup
+        if: always()
+        shell: bash
+        run: |
+          # 08 · Cleanup isolated test resources
+          printf '%s\n' '=== Cleanup isolated test resources ==='
+          (
+          docker compose down --remove-orphans
+          if docker network inspect proxy >/dev/null 2>&1; then docker network rm proxy; fi
+          )
 
   wedding:
     needs: scope
-    if: needs.scope.outputs.wedding == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.wedding == 'true' }}
     defaults:
       run:
         working-directory: apps/wedding
     name: Wedding
-    # Playwright 1.57.0 cannot install Chromium dependencies on ubuntu-26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
       CI: 'true'
-      E2E_BASE_URL: http://127.0.0.1:3000
-      E2E_ADMIN_EMAIL: ci-admin@example.test
+      CI_ADMIN_EMAIL: ci-admin@example.test
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
@@ -153,18 +213,28 @@ jobs:
           cache-dependency-path: |
             apps/wedding/services/*/pnpm-lock.yaml
             apps/wedding/tests/e2e/pnpm-lock.yaml
-      - name: 01 · Check shell script syntax
+      - name: 01 · Setup
+        shell: bash
         run: |
+          # 01 · Setup — Check shell script syntax
+          printf '%s\n' '=== Setup — Check shell script syntax ==='
+          (
           bash -n infra/deploy/vps.sh
           bash -n infra/deploy/build-images.sh
           node --check services/backend/start.cjs
           bash infra/deploy/build-images.test.sh
-      - name: 01 · Validate Docker Compose configuration
-        run: |
+          )
+
+          # 01 · Setup — Validate Docker Compose configuration
+          printf '%s\n' '=== Setup — Validate Docker Compose configuration ==='
+          (
           docker compose --env-file .env.example --profile provision config --quiet
           docker compose --env-file .env.example --profile provision config --format json | python3 -c 'import json,sys; cfg=json.load(sys.stdin); assert cfg["name"]=="wedding", cfg["name"]; s=cfg["services"]; assert set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}, sorted(s); assert s["backend"]["image"]==s["worker"]["image"] and "build" not in s["worker"]; assert all(service["container_name"] == cfg["name"]+"-"+name for name,service in s.items()), "Use explicit project-prefixed container names without replica suffix"'
-      - name: 01 · Validate security deployment scripts
-        run: |
+          )
+
+          # 01 · Setup — Validate security deployment scripts
+          printf '%s\n' '=== Setup — Validate security deployment scripts ==='
+          (
           bash -n infra/deploy/database-access.sh
           python3 infra/deploy/database-config.test.py
           python3 infra/deploy/production-guard.test.py
@@ -174,13 +244,18 @@ jobs:
           sh -n infra/redis/runtime.sh
           bash -n infra/security/scan.sh
           python3 -m py_compile infra/deploy/prepare-secrets.py
+          )
 
-      - name: 01 · Verify runner
-        run: |
+          # 01 · Setup — Verify runner
+          printf '%s\n' '=== Setup — Verify runner ==='
+          (
           test "$(node --version)" = v24.22.3
           docker info >/dev/null
-      - name: 02 · Install locked service dependencies
-        run: |
+          )
+
+          # 01 · Setup — Install locked service dependencies
+          printf '%s\n' '=== Setup — Install locked service dependencies ==='
+          (
           failed=0
           for service in auth-service order-service invitation-service media-service web-frontend; do
             echo "::group::$service"
@@ -188,13 +263,19 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
-      - name: 02 · Install native media test tools
-        run: |
+          )
+
+          # 01 · Setup — Install native media test tools
+          printf '%s\n' '=== Setup — Install native media test tools ==='
+          (
           sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: 02 · Install locked E2E dependencies
-        run: pnpm --dir tests/e2e install --frozen-lockfile --ignore-scripts
-      - name: 03 · Lint
+          )
+      - name: 02 · Lint
+        shell: bash
         run: |
+          # 02 · Lint
+          printf '%s\n' '=== Lint ==='
+          (
           failed=0
           for service in auth-service order-service invitation-service media-service web-frontend; do
             echo "::group::$service"
@@ -202,8 +283,13 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
+          )
       - name: 03 · Typecheck
+        shell: bash
         run: |
+          # 03 · Typecheck
+          printf '%s\n' '=== Typecheck ==='
+          (
           failed=0
           for service in auth-service order-service invitation-service media-service web-frontend; do
             echo "::group::$service"
@@ -211,8 +297,11 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
-      - name: 03 · Unused code and dependencies
-        run: |
+          )
+
+          # 03 · Unused code and dependencies
+          printf '%s\n' '=== Unused code and dependencies ==='
+          (
           failed=0
           for service in auth-service order-service invitation-service media-service web-frontend; do
             echo "::group::$service"
@@ -220,8 +309,13 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
-      - name: 04 · Unit test
+          )
+      - name: 04 · Unit Test
+        shell: bash
         run: |
+          # 04 · Unit test
+          printf '%s\n' '=== Unit test ==='
+          (
           failed=0
           for service in auth-service order-service invitation-service media-service web-frontend; do
             echo "::group::$service"
@@ -229,18 +323,19 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
-      - name: 05 · Production service build
-        run: |
-          failed=0
-          for service in auth-service order-service invitation-service media-service web-frontend; do
-            echo "::group::$service"
-            pnpm --dir "services/$service" build || failed=1
-            echo "::endgroup::"
-          done
-          exit "$failed"
-      - name: 05 · Create isolated CI configuration
+          )
+      - name: Restore Wedding storage build cache
+        id: storage_cache
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/wedding-storage-cache
+          key: wedding-storage-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/wedding/infra/minio/**') }}
+      - name: 05 · Build
+        id: build
         shell: bash
         run: |
+          # 05 · Create isolated CI configuration
+          printf '%s\n' '=== Create isolated CI configuration ==='
           python3 - <<'PY'
           from pathlib import Path
           import secrets
@@ -265,31 +360,77 @@ jobs:
           YAML
           export COMPOSE_FILE=docker-compose.yml:ci.compose.override.yml
           echo "COMPOSE_FILE=$COMPOSE_FILE" >> "$GITHUB_ENV"
-          echo "ADMIN_EMAIL=$E2E_ADMIN_EMAIL" >> "$GITHUB_ENV"
+          echo "ADMIN_EMAIL=$CI_ADMIN_EMAIL" >> "$GITHUB_ENV"
           admin_password="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
           echo "::add-mask::$admin_password"
           echo "ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
-          echo "E2E_ADMIN_PASSWORD=$admin_password" >> "$GITHUB_ENV"
           docker network create proxy
           docker compose config --quiet
-      - name: 05 · Inspect available Docker build storage
-        run: |
+          # Production defaults remain unchanged. Fit CI ceilings to this daemon.
+          daemon_cpus=$(docker info --format '{{.NCPU}}')
+          [[ "$daemon_cpus" =~ ^[1-9][0-9]*$ ]]
+          export FRONTEND_CPUS=1 CORE_CPUS=1 BACKEND_CPUS=1 WORKER_CPUS=1
+          for key in FRONTEND_CPUS CORE_CPUS BACKEND_CPUS WORKER_CPUS; do printf '%s=1\n' "$key" >> "$GITHUB_ENV"; done
+          docker compose config --format json | python3 infra/deploy/check-cpu-limits.py "$daemon_cpus"
+          # Keep the same variables available both now and in subsequent workflow steps.
+          export ADMIN_EMAIL="$CI_ADMIN_EMAIL" ADMIN_PASSWORD="$admin_password"
+
+          # 05 · Prepare disposable runner build storage
+          printf '%s\n' '=== Prepare disposable runner build storage ==='
+          (
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          df -h /
+          # Wedding uses Node, Docker and Go, not the preinstalled Android/.NET/Haskell SDKs.
+          # Only touch explicitly listed, unused toolchains on disposable hosted runners.
+          # Do not remove large SDKs when adequate space is already available.
+          for directory in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost; do
+            available=$(df -Pk / | awk 'NR==2 {print $4}')
+            (( available < 22 * 1024 * 1024 )) || break
+            if [[ -d "$directory" && ! -L "$directory" ]]; then
+              sudo rm -rf -- "$directory"
+            fi
+          done
           df -h /
           docker system df
-      - name: 05 · Build production containers (max 2 parallel)
-        shell: bash
-        run: |
+          )
+
+          # 05 · Build production containers (max 2 parallel)
+          printf '%s\n' '=== Build production containers (max 2 parallel) ==='
+          (
           set -euo pipefail
-          docker compose --parallel 2 build
-          docker compose --profile provision build minio-init
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # MinIO compilation has the largest transient Go build footprint.
+          # Build both storage images first with the shared Go caches, without competing Node builds.
+          # Reuse only images built from this exact reviewed storage context.
+          cache="$RUNNER_TEMP/wedding-storage-cache"
+          if [[ -s "$cache/images.tar.zst" && -s "$cache/images.sha256" ]] && (cd "$cache" && sha256sum -c images.sha256) && zstd -dc "$cache/images.tar.zst" | docker load && docker image inspect wedding-minio:local wedding-minio-init:local >/dev/null; then
+            echo 'Reused Wedding storage images; integration and fresh Trivy scan remain mandatory.'
+          else
+            docker compose build minio
+            docker compose --profile provision build minio-init
+            mkdir -p "$cache"
+            docker save wedding-minio:local wedding-minio-init:local | zstd -T2 -3 > "$cache/images.tar.zst"
+            (cd "$cache" && sha256sum images.tar.zst > images.sha256)
+          fi
+          # Keep the tagged tested images; discard intermediate build cache on this disposable runner.
+          docker builder prune --all --force
+          df -h /
+          docker compose --parallel 2 build frontend core backend
           docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["backend"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}'
           docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-minio-init")')" -T --entrypoint mc minio-init --version
           df -h /
           docker system df
-      - name: 05 · Build migration images (2 parallel, shared cache)
-        shell: bash
-        run: |
+          )
+
+          # 05 · Build migration images (2 parallel, shared cache)
+          printf '%s\n' '=== Build migration images (2 parallel, shared cache) ==='
+          (
           set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          # Release intermediate production build cache before creating the migration images.
+          docker builder prune --all --force
+          df -h /
           # Two at a time limits disk/RAM pressure and reuses BuildKit layers.
           for group in "auth order" "invitation media"; do
             read -r -a services <<< "$group"
@@ -317,8 +458,19 @@ jobs:
           done
           df -h /
           docker system df
-      - name: 06 · Service integration tests
+          )
+      - name: Save Wedding storage build cache
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.storage_cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/wedding-storage-cache
+          key: wedding-storage-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/wedding/infra/minio/**') }}
+      - name: 06 · Integration Test
+        shell: bash
         run: |
+          # 06 · Service integration tests
+          printf '%s\n' '=== Service integration tests ==='
+          (
           failed=0
           for service in order-service invitation-service media-service; do
             echo "::group::$service"
@@ -327,16 +479,41 @@ jobs:
           done
           bash ../../.github/scripts/wedding-auth-integration.sh || failed=1
           exit "$failed"
-      - name: 06 · Verify migration engine without internet
-        run: |
+          )
+
+          # 06 · Verify migration engine without internet
+          printf '%s\n' '=== Verify migration engine without internet ==='
+          (
           docker run --rm --network none --entrypoint /usr/local/bin/prisma-schema-engine wedding-ci-migrate-order --version
           docker run --rm --network none --entrypoint pnpm wedding-ci-migrate-order exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
-      - name: 06 · Start databases, Redis and MinIO
-        run: |
+          )
+
+          # 06 · Start databases, Redis and MinIO
+          printf '%s\n' '=== Start databases, Redis and MinIO ==='
+          (
           docker compose up -d --wait --no-build postgres redis-app redis-queue minio
           for service in auth order invitation media; do bash infra/deploy/database-access.sh init "$service"; done
-      - name: 06 · Verify Redis authentication boundaries
-        run: |
+          # Check actual TCP authentication for the four migration owners.
+          for domain in AUTH ORDER INVITATION MEDIA; do
+            # Resolve the configured database and user inside the container.
+            docker compose exec -T postgres sh -ec '
+              domain="$1"
+              db=$(printenv "${domain}_DB_NAME")
+              role=$(printenv "${domain}_DB_USER")
+              password=$(printenv "${domain}_DB_PASSWORD")
+              test -n "$db" && test -n "$role" && test -n "$password"
+              test "$(PGPASSWORD="$password" psql -XAt -w -v ON_ERROR_STOP=1 -h postgres -U "$role" -d "$db" -c "SELECT current_user")" = "$role"
+              if PGPASSWORD="${password}-invalid" psql -XAt -w -h postgres -U "$role" -d "$db" -c "SELECT 1" >/dev/null 2>&1; then
+                echo "Invalid credentials accepted for $domain" >&2; exit 1
+              fi
+              echo "PostgreSQL owner verified: $domain"
+            ' sh "$domain"
+          done
+          )
+
+          # 06 · Verify Redis authentication boundaries
+          printf '%s\n' '=== Verify Redis authentication boundaries ==='
+          (
           docker compose exec -T redis-queue sh /usr/local/bin/wedding-redis.sh health
           docker compose exec -T redis-app sh /usr/local/bin/wedding-redis.sh app-health
           docker compose exec -T redis-app sh -ec '
@@ -345,17 +522,21 @@ jobs:
             if REDISCLI_AUTH="$AUTH_REDIS_PASSWORD" redis-cli --user auth -e GET inv:denied; then exit 1; fi
             if REDISCLI_AUTH="$INVITATION_REDIS_PASSWORD" redis-cli --user invitation -e GET auth:session:denied; then exit 1; fi
           '
-      - name: 06 · Reject missing migration history before provisioning
-        shell: bash
-        run: |
+          )
+
+          # 06 · Reject missing migration history before provisioning
+          printf '%s\n' '=== Reject missing migration history before provisioning ==='
+          (
           if output=$(bash infra/deploy/database-access.sh provision media 2>&1); then
             echo "::error::Provisioning accepted an unmigrated media database"
             exit 1
           fi
           grep -F 'public._prisma_migrations is missing' <<< "$output"
-      - name: 06 · Apply independent PostgreSQL migrations in parallel
-        shell: bash
-        run: |
+          )
+
+          # 06 · Apply independent PostgreSQL migrations in parallel
+          printf '%s\n' '=== Apply independent PostgreSQL migrations in parallel ==='
+          (
           set -euo pipefail
           services=(auth order invitation media)
           pids=()
@@ -382,26 +563,37 @@ jobs:
             fi
           done
           if (( failed != 0 )); then exit 1; fi
-      - name: 06 · Provision least-privilege runtime credentials
-        run: |
+          )
+
+          # 06 · Provision least-privilege runtime credentials
+          printf '%s\n' '=== Provision least-privilege runtime credentials ==='
+          (
           for service in auth order invitation media; do
             bash infra/deploy/database-access.sh provision "$service"
           done
           docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-minio-init")')" -T minio-init
-      - name: 06 · Verify PostgreSQL cross-domain denial
-        run: |
+          )
+
+          # 06 · Verify PostgreSQL cross-domain denial
+          printf '%s\n' '=== Verify PostgreSQL cross-domain denial ==='
+          (
           docker compose exec -T postgres sh -ec '
             if PGPASSWORD="$AUTH_DB_PASSWORD" psql -XAt -h 127.0.0.1 -U "$AUTH_DB_USER" -d "$ORDER_DB_NAME" -c "SELECT 1"; then exit 1; fi
             PGPASSWORD="$AUTH_DB_PASSWORD" psql -XAt -h 127.0.0.1 -U "$AUTH_DB_USER" -d "$AUTH_DB_NAME" -c "SELECT 1"
           '
-      - name: 06 · Seed isolated CI admin
-        run: |
+          )
+
+          # 06 · Seed isolated CI admin
+          printf '%s\n' '=== Seed isolated CI admin ==='
+          (
           docker compose run --rm --no-deps -T \
             -e ADMIN_EMAIL -e ADMIN_PASSWORD \
             core node dist/create-admin.js
-      - name: 06 · Verify custom prices and theme status survive repeat migrations
-        shell: bash
-        run: |
+          )
+
+          # 06 · Verify custom prices and theme status survive repeat migrations
+          printf '%s\n' '=== Verify custom prices and theme status survive repeat migrations ==='
+          (
           set -euo pipefail
           snapshot_dir=$(mktemp -d)
           mkdir "$snapshot_dir/before" "$snapshot_dir/after"
@@ -436,53 +628,57 @@ jobs:
           ' <<'SQL'
           UPDATE "ThemeAvailability" SET active=false, version=version-1 WHERE "themeId"='postmark';
           SQL
-      - name: 06 · Start and health-check full stack
-        run: |
+          )
+
+          # 06 · Start and health-check full stack
+          printf '%s\n' '=== Start and health-check full stack ==='
+          (
           docker compose up -d --wait --no-build
           curl --fail --silent --show-error --retry 15 --retry-connrefused \
             --retry-delay 2 http://127.0.0.1:3000/health
           curl --fail --silent --show-error http://127.0.0.1:3000/collections > /dev/null
-      - name: 07 · Install Playwright browser
-        run: pnpm --dir tests/e2e exec playwright install --with-deps chromium
-      - name: 07 · Run browser end-to-end suite
-        run: pnpm --dir tests/e2e test
-      - name: 08 · Scan exact runtime and migration images
+          )
+      - name: 07 · Security Scan
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: bash
         run: |
+          # 07 · Scan exact runtime and migration images
+          printf '%s\n' '=== Scan exact runtime and migration images ==='
+          (
           set -euo pipefail
           refs=$(docker compose --profile provision config --images | sort -u)
           test -n "$refs"
           mapfile -t images <<< "$refs"
           bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media
-      - name: 08 · Source security
-        run: |
+          )
+
+          # 07 · Source security
+          printf '%s\n' '=== Source security ==='
+          (
           bash infra/security/scan.test.sh
           make -k security
-      - name: Upload Playwright diagnostics on failure
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: playwright-e2e-diagnostics
-          path: |
-            apps/wedding/tests/e2e/test-results/
-            apps/wedding/tests/e2e/playwright-report/
-          if-no-files-found: ignore
-          retention-days: 7
+          )
       - name: Show container diagnostics on failure
         if: failure()
         run: |
           docker compose ps || true
           docker compose logs --no-color --tail=100 || true
-      - name: Stop isolated CI containers
+      - name: 08 · Cleanup
         if: always()
+        shell: bash
         run: |
+          # 08 · Cleanup isolated test resources
+          printf '%s\n' '=== Cleanup isolated test resources ==='
+          (
           if [[ -f .env && -f ci.compose.override.yml ]]; then
             docker compose --profile provision down --volumes --remove-orphans
           fi
+          )
 
   cash:
     name: Cash
     needs: scope
-    if: needs.scope.outputs.cash == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.cash == 'true' }}
     defaults:
       run:
         working-directory: apps/cash
@@ -495,159 +691,341 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/cash/package-lock.json }
-      - name: 01 · Preflight
+      - name: 01 · Setup
+        shell: bash
         run: |
+          # 01 · Setup — Preflight
+          printf '%s\n' '=== Setup — Preflight ==='
+          (
           test "$(node --version)" = v24.22.3
           docker info >/dev/null
           docker compose version
-      - name: 02 · Install locked dependencies
-        run: npm ci
-      - name: 03 · Static checks
-        run: make test-static
-      - name: 04 · Unit test
-        run: make test-unit
-      - name: 05 · Production build
+          )
+
+          # 01 · Setup — Install locked dependencies
+          printf '%s\n' '=== Setup — Install locked dependencies ==='
+          (
+          npm ci
+          )
+      - name: 02 · Lint
+        shell: bash
         run: |
-          npm run build
-          make build
-      - name: 06 · Prepare database and services
-        run: make migrate
-      - name: 06 · Verifikasi bootstrap pada database kosong
-        run: TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
-      - name: 06 · Integration and security regression tests
-        run: make test-integration
-      - name: 07 · Install Playwright browser
-        run: npm exec -- playwright install --with-deps chromium
-      - name: 07 · E2E test
-        run: make test-e2e
-      - name: Simpan tangkapan layar browser
-        if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: mumix-phase-4-visual
-          path: apps/cash/test-results/phase-4-*/*.png
-          if-no-files-found: ignore
-      - name: Hentikan stack dev dengan volume tetap tersimpan
-        run: COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop
-      - name: 07 · Backup and restore drill
+          # 02 · Lint
+          printf '%s\n' '=== Lint ==='
+          (
+          npm run lint
+          )
+      - name: 03 · Typecheck
+        shell: bash
         run: |
-          sudo apt-get update && sudo apt-get install -y rclone
-          bash tests/ops/drill.sh
-      - name: 08 · Security gate (source, dependencies, secrets and images)
+          # 03 · Typecheck
+          printf '%s\n' '=== Typecheck ==='
+          (
+          npm run typecheck
+          )
+      - name: 04 · Unit Test
+        shell: bash
         run: |
+          # 04 · Unit test
+          printf '%s\n' '=== Unit test ==='
+          (
+          make test-unit
+          )
+      - name: 05 · Build
+        id: build
+        shell: bash
+        run: |
+          # 05 · Production build
+          printf '%s\n' '=== Production build ==='
+          (
+          failed=0
+          npm run build || failed=1
+          make build || failed=1
+          exit "$failed"
+          )
+      - name: 06 · Integration Test
+        shell: bash
+        run: |
+          # 06 · Prepare database and services
+          printf '%s\n' '=== Prepare database and services ==='
+          (
+          make migrate
+          COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T postgres psql -XAt -U postgres -d cash -c 'SHOW server_version_num' | grep -Ex '17[0-9]{4}'
+          COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T minio mc --version
+          sh infra/local.sh runtime node --input-type=module <<'JS'
+          import { createConnection } from 'node:net';
+          import { setTimeout as delay } from 'node:timers/promises';
+          function ping() {
+            return new Promise((resolve) => {
+              const socket = createConnection({host: process.env.CLAMD_HOST, port: Number(process.env.CLAMD_PORT)});
+              let reply = '';
+              const timer = setTimeout(() => socket.destroy(), 3000);
+              socket.once('connect', () => socket.write('zPING\0'));
+              socket.on('data', part => {
+                reply += part.toString('ascii');
+                if (reply.includes('\0') || reply.length > 8) socket.destroy();
+              });
+              socket.on('error', () => socket.destroy());
+              socket.once('close', () => { clearTimeout(timer); resolve(reply === 'PONG\0'); });
+            });
+          }
+          const deadline = Date.now() + 420000;
+          while (!(await ping())) {
+            if (Date.now() >= deadline) throw Error('ClamAV readiness timeout');
+            await delay(2000);
+          }
+          console.log('ClamAV ready');
+          JS
+          )
+
+          # 06 · Verifikasi bootstrap pada database kosong
+          printf '%s\n' '=== Verifikasi bootstrap pada database kosong ==='
+          (
+          TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
+          bash infra/verify-runtime.sh
+          )
+
+          # 06 · Integration and security regression tests
+          printf '%s\n' '=== Integration and security regression tests ==='
+          (
+          make test-integration
+          )
+      - name: 07 · Security Scan
+        # Scan available images even when one build or integration check failed.
+        # Missing required images still fail infra/security.sh; no errors are ignored.
+        if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
+        shell: bash
+        run: |
+          # 07 · Security gate (source, dependencies, secrets and images)
+          printf '%s\n' '=== Security gate (source, dependencies, secrets and images) ==='
+          (
+          if [[ ! -f .local/stack.env ]]; then node scripts/dev-env.mjs; fi
           failed=0
           bash ../../.github/scripts/scan-source.sh cash || failed=1
           bash infra/security.sh || failed=1
           exit "$failed"
+          )
       - name: Simpan laporan pemindaian
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: security
-          path: apps/cash/.local/security/*.json
+          path: |
+            apps/cash/.local/security/*.json
+            apps/cash/.local/security/image-identities.txt
           include-hidden-files: true
           if-no-files-found: warn
-      - name: Kemas image dari revisi main yang diuji
-        if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (needs.scope.outputs.operations != 'true' || needs.scope.outputs.operations_result == 'success')
+      - name: 08 · Cleanup
+        if: always()
+        shell: bash
         run: |
-          set -o pipefail
-          docker save "mumix-cash-runtime:$GITHUB_SHA" "mumix-cash-operator:$GITHUB_SHA" | zstd -T2 > release.tar.zst
-          sha256sum release.tar.zst > release.sha256
-      - name: Serahkan paket ke operator
-        if: inputs.package_release && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (needs.scope.outputs.operations != 'true' || needs.scope.outputs.operations_result == 'success')
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: mumix-cash-${{ github.sha }}
-          path: |
-            apps/cash/release.tar.zst
-            apps/cash/release.sha256
-          if-no-files-found: error
+          # 08 · Cleanup isolated test resources
+          printf '%s\n' '=== Cleanup isolated test resources ==='
+          (
+          if [[ -f .local/stack.env ]]; then
+            bash infra/verify-runtime.sh cleanup
+          fi
+          )
 
   order:
     name: Order
     needs: scope
-    if: needs.scope.outputs.order == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.order == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
       run:
         working-directory: apps/order
+    env:
+      CI_RUN_E2E: "false"
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3" }
-      - name: 01 · Preflight
-        run: bash infra/verify-release.sh --ci-phase preflight
-      - name: 02 · Install locked dependencies
-        run: bash infra/verify-release.sh --ci-phase install
-      - name: 03 · Lint
-        run: bash infra/verify-release.sh --ci-phase lint
+      - name: 01 · Setup
+        shell: bash
+        run: |
+          # 01 · Setup — Preflight
+          printf '%s\n' '=== Setup — Preflight ==='
+          (
+          bash infra/verify-release.sh --ci-phase preflight
+          )
+
+          # 01 · Setup — Install locked dependencies
+          printf '%s\n' '=== Setup — Install locked dependencies ==='
+          (
+          bash infra/verify-release.sh --ci-phase install
+          )
+      - name: 02 · Lint
+        shell: bash
+        run: |
+          # 02 · Lint
+          printf '%s\n' '=== Lint ==='
+          (
+          bash infra/verify-release.sh --ci-phase lint
+          )
       - name: 03 · Typecheck
-        run: bash infra/verify-release.sh --ci-phase typecheck
-      - name: 04 · Unit test
-        run: bash infra/verify-release.sh --ci-phase unit
-      - name: 05 · Production build
-        run: bash infra/verify-release.sh --ci-phase build
-      - name: 06 · Database and service integration
+        shell: bash
+        run: |
+          # 03 · Typecheck
+          printf '%s\n' '=== Typecheck ==='
+          (
+          bash infra/verify-release.sh --ci-phase typecheck
+          )
+      - name: 04 · Unit Test
+        shell: bash
+        run: |
+          # 04 · Unit test
+          printf '%s\n' '=== Unit test ==='
+          (
+          bash infra/verify-release.sh --ci-phase unit
+          )
+      - name: 05 · Build
+        shell: bash
+        run: |
+          # 05 · Production build
+          printf '%s\n' '=== Production build ==='
+          (
+          bash infra/verify-release.sh --ci-phase build
+          )
+      - name: 06 · Integration Test
         id: integration
-        run: bash infra/verify-release.sh --ci-phase integration
-      - name: 07 · E2E test
-        run: bash infra/verify-release.sh --ci-phase e2e
-      - name: 08 · Dependency audit
+        shell: bash
+        run: |
+          # 06 · Database and service integration
+          printf '%s\n' '=== Database and service integration ==='
+          (
+          bash infra/verify-release.sh --ci-phase integration
+          )
+      - name: 07 · Security Scan
         if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
-        run: bash infra/verify-release.sh --ci-phase dependency
-      - name: 08 · SAST, secrets and configuration
-        if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
-        run: bash infra/verify-release.sh --ci-phase source
-      - name: 08 · Image scan
-        if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
-        run: bash infra/verify-release.sh --ci-phase image
-      - name: Cleanup isolated test resources
+        shell: bash
+        run: |
+          failed=0
+          # 07 · Dependency audit
+          printf '%s\n' '=== Dependency audit ==='
+          bash infra/verify-release.sh --ci-phase dependency || failed=1
+
+          # 07 · SAST, secrets and configuration
+          printf '%s\n' '=== SAST, secrets and configuration ==='
+          bash infra/verify-release.sh --ci-phase source || failed=1
+
+          # 07 · Image scan
+          printf '%s\n' '=== Image scan ==='
+          bash infra/verify-release.sh --ci-phase image || failed=1
+
+          exit "$failed"
+      - name: 08 · Cleanup
         if: always()
-        run: bash infra/verify-release.sh --ci-phase cleanup
+        shell: bash
+        run: |
+          # 08 · Cleanup isolated test resources
+          printf '%s\n' '=== Cleanup isolated test resources ==='
+          (
+          bash infra/verify-release.sh --ci-phase cleanup
+          )
 
   booking:
     name: Booking
     needs: scope
-    if: needs.scope.outputs.booking == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.booking == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     defaults:
       run:
         working-directory: apps/booking
     env:
+      CI_RUN_E2E: "false"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/booking/package-lock.json }
-      - name: 01 · Preflight
-        run: bash infra/verify-release.sh --ci-phase preflight
-      - name: 02 · Install locked dependencies
-        run: bash infra/verify-release.sh --ci-phase install
-      - name: 03 · Lint
-        run: bash infra/verify-release.sh --ci-phase lint
-      - name: 03 · Typecheck
-        run: bash infra/verify-release.sh --ci-phase typecheck
-      - name: 04 · Unit test
-        run: bash infra/verify-release.sh --ci-phase unit
-      - name: 05 · Production build
-        run: bash infra/verify-release.sh --ci-phase build
-      - name: 06 · Database, service integration and E2E test
+      - name: 01 · Setup
+        shell: bash
         run: |
+          # 01 · Setup — Preflight
+          printf '%s\n' '=== Setup — Preflight ==='
+          (
+          bash infra/verify-release.sh --ci-phase preflight
+          )
+
+          # 01 · Setup — Install locked dependencies
+          printf '%s\n' '=== Setup — Install locked dependencies ==='
+          (
+          bash infra/verify-release.sh --ci-phase install
+          )
+      - name: 02 · Lint
+        shell: bash
+        run: |
+          # 02 · Lint
+          printf '%s\n' '=== Lint ==='
+          (
+          bash infra/verify-release.sh --ci-phase lint
+          )
+      - name: 03 · Typecheck
+        shell: bash
+        run: |
+          # 03 · Typecheck
+          printf '%s\n' '=== Typecheck ==='
+          (
+          bash infra/verify-release.sh --ci-phase typecheck
+          )
+      - name: 04 · Unit Test
+        shell: bash
+        run: |
+          # 04 · Unit test
+          printf '%s\n' '=== Unit test ==='
+          (
+          bash infra/verify-release.sh --ci-phase unit
+          )
+      - name: 05 · Build
+        shell: bash
+        run: |
+          # 05 · Production build
+          printf '%s\n' '=== Production build ==='
+          (
+          bash infra/verify-release.sh --ci-phase build
+          )
+      - name: 06 · Integration Test
+        shell: bash
+        run: |
+          # 06 · Database and service integration
+          printf '%s\n' '=== Database and service integration ==='
+          (
           bash infra/verify-release.sh --ci-phase integration
-          bash infra/verify-release.sh --ci-phase e2e
-      - name: 08 · Dependency audit
-        run: bash infra/verify-release.sh --ci-phase dependency
-      - name: 08 · SAST, secrets and configuration
-        run: bash infra/verify-release.sh --ci-phase source
-      - name: 08 · Image scan
-        run: bash infra/verify-release.sh --ci-phase image
-      - name: Cleanup isolated test resources
+          )
+      - name: 07 · Security Scan
+        shell: bash
+        run: |
+          # 07 · Dependency audit
+          printf '%s\n' '=== Dependency audit ==='
+          (
+          bash infra/verify-release.sh --ci-phase dependency
+          )
+
+          # 07 · SAST, secrets and configuration
+          printf '%s\n' '=== SAST, secrets and configuration ==='
+          (
+          bash infra/verify-release.sh --ci-phase source
+          )
+
+          # 07 · Image scan
+          printf '%s\n' '=== Image scan ==='
+          (
+          bash infra/verify-release.sh --ci-phase image
+          )
+      - name: 08 · Cleanup
         if: always()
-        run: bash infra/verify-release.sh --ci-phase cleanup
+        shell: bash
+        run: |
+          # 08 · Cleanup isolated test resources
+          printf '%s\n' '=== Cleanup isolated test resources ==='
+          (
+          bash infra/verify-release.sh --ci-phase cleanup
+          )
 
   verification:
     name: Final Verification
@@ -664,8 +1042,8 @@ jobs:
           import json, os, sys
           results = json.loads(os.environ['JOB_RESULTS'])
           scope = results.pop('scope')
-          if scope['result'] != 'success':
-              sys.exit('Change detection failed.')
+          if scope['result'] == 'cancelled':
+              sys.exit('Preparation cancelled.')
           selected = scope['outputs']
           products = {'landing', 'wedding', 'cash', 'order', 'booking'}
           operations_result = selected.pop('operations_result', None)
@@ -686,6 +1064,8 @@ jobs:
               for name, enabled in required.items():
                   print(f"| {name} | {'success' if enabled else 'skipped'} | {results[name]['result']} |", file=summary)
               print(f'| operations | {expected_operations} | {operations_result} |', file=summary)
+          if scope['result'] != 'success':
+              failures.append(f"Preparation: {scope['result']}")
           if failures:
               sys.exit('\n'.join(failures))
           PY

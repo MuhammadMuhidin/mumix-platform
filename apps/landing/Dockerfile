@@ -5,10 +5,30 @@ RUN --mount=type=cache,id=mumix-landing-npm,target=/root/.npm --mount=type=secre
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
     npm ci --no-audit --no-fund
 USER node
+# Static analysis tooling is locked separately and never shipped in runtime images.
+FROM dependencies AS static-dependencies
+USER root
+COPY tooling/package.json tooling/package-lock.json ./tooling/
+RUN --mount=type=cache,id=mumix-landing-npm,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
+    if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
+    npm ci --prefix tooling --no-audit --no-fund
+FROM static-dependencies AS static-source
+COPY --chown=node:node astro.config.mjs tsconfig.json ./
+COPY --chown=node:node tooling/eslint.config.mjs ./tooling/
+COPY --chown=node:node src ./src
+COPY --chown=node:node public ./public
+COPY --chown=node:node tests ./tests
+RUN chown -R node:node /app
+USER node
+FROM static-source AS lint
+RUN npm run lint
+FROM lint AS typecheck
+RUN npm run typecheck
+
 FROM dependencies AS unit
 USER root
 RUN --mount=type=bind,target=/source \
-    cp -R /source/astro.config.mjs /source/src /source/public /source/tests . && \
+    cp -R /source/astro.config.mjs /source/tsconfig.json /source/src /source/public /source/tests . && \
     chown -R node:node .
 USER node
 RUN node --test tests/media.test.mjs tests/navigation.test.mjs
@@ -18,7 +38,21 @@ USER node
 RUN npm run build && node --test tests/portal.test.mjs
 
 FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
-COPY --chown=nginx:nginx nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY --chown=nginx:nginx --from=build /app/dist/ /usr/share/nginx/html/
+# Keep the reviewed base digest and require the Alpine fixes identified by CI 207.
+USER root
+RUN apk add --no-cache --upgrade \
+    'busybox>=1.37.0-r32' \
+    'busybox-binsh>=1.37.0-r32' \
+    'ssl_client>=1.37.0-r32' \
+    'libcrypto3>=3.5.10-r0' \
+    'libssl3>=3.5.10-r0' \
+    'libxml2>=2.13.9-r5'
+COPY nginx/nginx.conf /etc/nginx/nginx.conf
+COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist/ /usr/share/nginx/html/
 USER nginx
+# Validate the real runtime configuration as the unprivileged user during Build.
+RUN nginx -t
 EXPOSE 8080
+ENTRYPOINT ["nginx"]
+CMD ["-g", "daemon off;"]

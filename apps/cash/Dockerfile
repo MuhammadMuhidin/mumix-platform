@@ -7,22 +7,52 @@ COPY prisma/schema.prisma ./prisma/schema.prisma
 RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 
-FROM base AS operator
+# Use the same public Wolfi base as Cash PostgreSQL. Install the explicit
+# Node 24 and OpenSSL 3 dependencies needed by Prisma's native schema engine.
+FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
+USER root
+# Prisma needs the OpenSSL 3 shared-library ABI, not the OpenSSL CLI.
+# The unversioned openssl package now resolves to OpenSSL 4 (CI 213).
+RUN apk add --no-cache nodejs-24 npm libssl3 libcrypto3 libstdc++ \
+    && node --version | grep -E '^v24\.' \
+    && test -s /usr/lib/libssl.so.3 \
+    && test -s /usr/lib/libcrypto.so.3 \
+    && apk info -v | grep -E '^(openssl-3\.[0-9]+-lib(ssl|crypto)|libssl3|libcrypto3)-'
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
 COPY infra/operator/package*.json ./
-# Prisma's native migration engine needs OpenSSL 3 on Debian Bookworm.
-RUN --mount=type=secret,id=build_ca,mode=0444 \
-    ca=/etc/ssl/certs/ca-certificates.crt; \
-    if [ -f /run/secrets/build_ca ]; then ca=/run/secrets/build_ca; sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources; fi; \
-    apt-get -o "Acquire::https::CaInfo=$ca" update && \
-    apt-get -o "Acquire::https::CaInfo=$ca" install -y --no-install-recommends openssl ca-certificates && \
-    rm -rf /var/lib/apt/lists/*
 RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 RUN --mount=type=bind,target=/source \
     cp -R /source/prisma /source/prisma.config.ts /app/ && mkdir -p infra scripts src/modules/auth && \
     cp /source/infra/migrations.sha256 infra/ && cp /source/scripts/admin.ts scripts/ && \
     cp /source/src/modules/auth/secrets.ts src/modules/auth/ && sha256sum -c infra/migrations.sha256 && chmod -R a+rX prisma scripts src infra prisma.config.ts package.json
-USER node
+# Resolve the matching engine at build time; do not fetch or write engines
+# at runtime on the isolated database network. Keep node_modules root-owned.
+RUN node_modules/.bin/prisma --version \
+    && engine="$(find node_modules/@prisma/engines -type f -name 'schema-engine-*openssl-3.0.x' -print -quit)" \
+    && test -n "$engine" \
+    && mkdir -p /usr/local/bin /tmp \
+    && chmod 1777 /tmp \
+    && install -m 0755 "$engine" /usr/local/bin/prisma-schema-engine \
+    && /usr/local/bin/prisma-schema-engine --version \
+    && if ! grep -Eq '^[^:]+:[^:]*:65532:' /etc/passwd; then adduser -D -H -u 65532 -s /bin/sh cashoperator; fi
+ENV PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine HOME=/tmp
+# The operator is invoked with Prisma, tsx and cat by infra/ops.py.
+ENTRYPOINT []
+USER 65532:65532
+# Exercise the exact production engine, CLI, native password hashing and tsx
+# as the final non-root user, with no internet and no package writes.
+RUN --network=none test -w /tmp \
+    && test ! -w /usr/local/bin/prisma-schema-engine \
+    && /usr/local/bin/prisma-schema-engine --version \
+    && node_modules/.bin/prisma --version \
+    && node_modules/.bin/prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /tmp/cash-schema-check.sql \
+    && test -s /tmp/cash-schema-check.sql \
+    && rm /tmp/cash-schema-check.sql \
+    && node_modules/.bin/tsx --version \
+    && node -e 'const a=require("argon2"); (async()=>{const h=await a.hash("synthetic-build-probe");if(!await a.verify(h,"synthetic-build-probe"))process.exitCode=1})().catch(()=>{process.exitCode=1})' \
+    && test ! -w node_modules/@prisma/engines
 CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
 FROM base AS build

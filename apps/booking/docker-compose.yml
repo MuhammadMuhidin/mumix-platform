@@ -38,29 +38,35 @@ services:
       start_period: 30s
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-postgres
-    image: postgres:17-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    image: mumix-booking-postgres:17-wolfi-20261209
+    build: {context: ./infra, dockerfile: postgres.Dockerfile}
+    pull_policy: never
     restart: unless-stopped
     cpus: ${POSTGRES_CPUS:-${DB_CPUS:?}}
     mem_limit: ${POSTGRES_MEMORY:-${DB_MEMORY:?}}
     environment:
       POSTGRES_DB: ${BOOKING_DB_NAME:?}
+      POSTGRES_USER: postgres
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=trust
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?}
       RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?}
     volumes:
       - database:/var/lib/postgresql/data
-      - ./infra/init-db.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
     networks:
       private:
         aliases: [booking-postgres]
     healthcheck:
-      test: ["CMD-SHELL","pg_isready -U postgres -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d \"$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 20
   minio:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-minio
-    image: coollabsio/minio:RELEASE.2025-10-15T17-29-55Z@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
+    image: mumix-booking-minio:chainguard-20261209
+    build: {context: ./infra, dockerfile: minio.Dockerfile}
+    pull_policy: never
     command: ["server","/data"]
     restart: unless-stopped
     cpus: ${MINIO_CPUS:-${STORAGE_CPUS:?}}
@@ -74,7 +80,9 @@ services:
         aliases: [booking-minio]
   scanner:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-scanner
-    image: clamav/clamav:stable@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
+    image: mumix-scanner:20261209
+    build: {context: ./infra, dockerfile: scanner.Dockerfile}
+    pull_policy: never
     restart: unless-stopped
     cpus: ${SCANNER_CPUS:?}
     mem_limit: ${SCANNER_MEMORY:?}
@@ -85,13 +93,13 @@ services:
       front: {}
   storage-init:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-storage-init
-    image: coollabsio/minio:RELEASE.2025-10-15T17-29-55Z@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
+    image: mumix-booking-minio:chainguard-20261209
+    pull_policy: never
     profiles: [provision]
-    entrypoint: ["/bin/sh","/setup.sh"]
+    entrypoint: ["/bin/sh","/init/setup.sh"]
     environment:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
       STORAGE_PASSWORD: ${STORAGE_PASSWORD:?}
-    volumes: ["./infra/storage-init.sh:/setup.sh:ro"]
     networks: [private]
   migrate:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-migrate

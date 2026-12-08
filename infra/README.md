@@ -58,7 +58,7 @@ Dari root, jalankan `make reset-password PRODUCT=wedding` (atau `cash`, `order`,
 
 | Produk | Compose dan konfigurasi | Identitas dan ingress | Data persisten |
 | --- | --- | --- | --- |
-| Landing | `apps/landing/docker-compose.yml`. Build statis tanpa kredensial runtime. | Project `landing`. `www.mumix.biz.id` menuju `landing-frontend:80` pada network `proxy`. Alias `mumix-frontend` dan `store-frontend` tetap tersedia. Ikuti [transisi container lama](../apps/landing/README.md#transisi-dari-container-lama) saat upgrade identitas. | Tanpa volume. |
+| Landing | `apps/landing/docker-compose.yml`. Build statis tanpa kredensial runtime. | Project `landing`. `www.mumix.biz.id` menuju `landing-frontend:8080` pada network `proxy`. Alias `mumix-frontend` dan `store-frontend` tetap tersedia. Ikuti [transisi container lama](../apps/landing/README.md#transisi-dari-container-lama) saat upgrade identitas. | Tanpa volume. |
 | Wedding | `apps/wedding/docker-compose.yml`. `.env` dari `.env.example` untuk instalasi baru. Gunakan `.env` existing saat berpindah checkout. | Project `wedding`. `wedding.mumix.biz.id` menuju `wedding-frontend:3000` pada `proxy`. Network privat, alias, serta profile `provision` tetap dikelola produk. | `wedding_postgres-data`, `wedding_auth-redis-data`, `wedding_redis-data`, `wedding_minio-data`. |
 | Cash | `apps/cash/docker-compose.yml`, `docker-compose.runtime.yml`, dan `docker-compose.prod.yml` (ingress produksi). | Project `cash`, domain `cash.mumix.biz.id`. Ingress `cash-frontend:3000` di network `proxy`; drill/restore memakai runtime terisolasi. | `cash_postgres`, `cash_objects`, `cash_signatures` dan state `apps/cash/.state/cash`. |
 

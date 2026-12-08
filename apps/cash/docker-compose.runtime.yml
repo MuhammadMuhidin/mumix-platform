@@ -14,7 +14,7 @@ services:
     cpus: ${MINIO_CPUS:-${STORAGE_CPUS:?}}
     mem_limit: ${MINIO_MEMORY:-${STORAGE_MEMORY:?}}
     healthcheck:
-      test: ["CMD-SHELL", "NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 mc ready local"]
+      test: ["CMD-SHELL", "NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 MC_HOST_local=http://127.0.0.1:9000 mc ready local"]
       interval: 10s
       timeout: 4s
       retries: 12
@@ -36,7 +36,7 @@ services:
     cpus: ${FRONTEND_CPUS:-${APP_CPUS:?}}
     mem_limit: ${FRONTEND_MEMORY:-${APP_MEMORY:?}}
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 10s
       timeout: 6s
       retries: 9

@@ -38,7 +38,7 @@ case "$action" in
     fi
     docker compose build frontend
     docker compose up -d --wait --no-build frontend
-    page=$(docker compose exec -T frontend wget -qO- http://127.0.0.1/)
+    page=$(docker compose exec -T frontend wget -qO- http://127.0.0.1:8080/)
     if [[ $page != *'class="mumix-unified-header"'* || $page != *'class="mumix-product-nav"'* ]]; then
         echo 'Landing aktif belum menyajikan header/navigasi kanonis.' >&2; exit 1
     fi

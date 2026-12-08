@@ -15,8 +15,6 @@ MANUAL = {
 }
 WORKFLOWS = {
     ".github/workflows/ci.yml": GATES,
-    ".github/workflows/security.yml": GATES,
-    ".github/workflows/release.yml": GATES,
 }
 
 
