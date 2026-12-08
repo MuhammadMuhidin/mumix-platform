@@ -74,7 +74,6 @@ services:
       MIGRATION_DATABASE_URL: postgresql://order_migrator:***@${COMPOSE_PROJECT_NAME:-order}-postgres:5432/order
     depends_on:
       postgres: {condition: service_healthy}
-      postgres-init: {condition: service_completed_successfully}
     networks: [private]
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-order}-frontend
@@ -98,7 +97,7 @@ services:
     ports: ["127.0.0.1:${ORDER_PORT:-3140}:3000"]
     networks: [private,front]
     healthcheck:
-      test: ["CMD","/usr/local/bin/node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})"]
+      test: ["CMD","/usr/bin/node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})"]
       interval: 5s
       timeout: 10s
       retries: 30

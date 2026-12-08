@@ -4,7 +4,7 @@ import { syntheticAdmin, label, operator } from "../synthetic";
 import { randomBytes } from "node:crypto";
 import { digest, SESSION } from "../../src/modules/auth/secrets";
 
-async function expectDashboardHeader(page: Page, destination: "/admin" | "/dashboard") {
+async function expectDashboardHeader(page: Page) {
   const original = page.viewportSize();
   try {
     for (const width of [390, 768, 1440]) {
@@ -44,7 +44,7 @@ async function expectDashboardHeader(page: Page, destination: "/admin" | "/dashb
 }
 
 async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard") {
-  await expectDashboardHeader(page, destination);
+  await expectDashboardHeader(page);
   await page.locator(".mumix-dashboard-brand").click();
   await expect(page).toHaveURL(new URL("/", process.env.APP_ORIGIN!).href);
   const links = page.getByRole("link", { name: "Dashboard", exact: true });

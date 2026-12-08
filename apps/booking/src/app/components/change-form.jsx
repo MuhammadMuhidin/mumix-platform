@@ -7,7 +7,10 @@ import {dateBounds,durationOptions,durationLabel,slotCandidates} from '../../dom
 import {timeError} from '../../domain/public-booking-slots.mjs';
 
 export default function ChangeForm({data,send,endpoint,onBack}){
- const s=data.service,t=data.tenant,now=Date.now(),bounds=dateBounds(t,now);
+ const s=data.service,t=data.tenant;
+ const [now, setNow] = useState(() => Date.now());
+ useEffect(() => { const id = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(id); }, []);
+ const [bounds] = useState(() => dateBounds(t, now));
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[pending,setPending]=useState(null);
  const [date,setDate]=useState(bounds.first),[month,setMonth]=useState(bounds.first.slice(0,7)),[duration,setDuration]=useState(s?.min??1);
  const [selected,setSelected]=useState({}),[chosen,setChosen]=useState(''),[custom,setCustom]=useState(''),[page,setPage]=useState(0),[retry,setRetry]=useState(0);

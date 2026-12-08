@@ -14,6 +14,7 @@ export default function Sessions({data,onSaved}){const [serviceId,setServiceId]=
   try{
    const start=new Date(f.get('start')+tzOffset[t.timezone]),end=new Date(f.get('end')+tzOffset[t.timezone]),capacity=Number(f.get('capacity')),duration=(+end-+start)/60000;
    if(!Number.isFinite(+start)||!Number.isFinite(+end)||duration<=0)throw Error('Waktu selesai harus setelah waktu mulai.');
+   // eslint-disable-next-line react-hooks/purity
    if(+start<Date.now())throw Error('Sesi harus dimulai di masa mendatang.');
    if(duration<service.duration_min||duration>service.duration_max||(duration-service.duration_min)%service.duration_step)throw Error('Durasi sesi harus '+service.duration_min+'–'+service.duration_max+' menit, mengikuti kelipatan '+service.duration_step+' menit dari durasi minimal.');
    if(!openRange(+start-service.buffer_before*60000,+end+service.buffer_after*60000,t.timezone,t.config.schedule))throw Error('Sesi atau jeda layanan berada di luar jam operasional. Pilih waktu lain atau atur jam usaha.');

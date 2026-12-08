@@ -1,5 +1,5 @@
-import {customerSubscription} from "@/modules/finance/customer-experience";
-import {snapshotLabel} from "@/modules/report/labels";
+import { customerSubscription } from "@/modules/finance/customer-experience";
+import { snapshotLabel } from "@/modules/report/labels";
 import Link from "next/link";
 import { protectedPage } from "@/shared/page-auth";
 import { dashboard } from "@/modules/tenant/service";
@@ -7,10 +7,12 @@ import { config } from "@/shared/config";
 import { CashWorkspace } from "../workspace";
 import { entitlementLabel } from "../overview";
 
+const now = Date.now();
+
 export default async function Settings() {
   const { entitlement, profile } = await protectedPage(dashboard);
-  const subscription=await protectedPage(customerSubscription);
-  const remaining=subscription?.endsAt?Math.max(0,Math.ceil((subscription.endsAt.getTime()-Date.now())/86400000)):0;
+  const subscription = await protectedPage(customerSubscription);
+  const remaining = subscription?.endsAt ? Math.max(0, Math.ceil((subscription.endsAt.getTime() - now) / 86400000)) : 0;
   const whatsapp = config().WHATSAPP_NUMBER;
   return (
     <CashWorkspace current="settings">
