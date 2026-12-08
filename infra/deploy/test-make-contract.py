@@ -202,6 +202,9 @@ class WeddingDeployPreflight(unittest.TestCase):
             dest = self.root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, dest)
+        # This fixture exercises secret/admin preflight after the scanner preflight.
+        (self.root / 'infra/scanner').mkdir()
+        (self.root / 'infra/scanner/manage.sh').write_text('test "$1" = verify\n')
         shutil.copyfile(ROOT / 'apps/wedding/.env.example', self.wedding / '.env.example')
         shutil.copyfile(ROOT / 'apps/wedding/infra/deploy/prepare-secrets.py', scripts / 'prepare-secrets.py')
         # Use a disposable host lock instead of competing with a real operator.

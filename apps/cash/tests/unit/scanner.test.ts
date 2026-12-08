@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:net";
-import { scanUpload, ScannerError } from "../../src/shared/scanner.ts";
+import { scanUpload, ScannerError } from "../../src/shared/scanner";
 
 test("scanner accepts only complete clean responses and rejects infections and truncated responses", async () => {
   for (const [reply, status] of [["stream: OK\0", 0], ["stream: test FOUND\0", 422], ["stream: OK", 503], ["stream: ERROR\0", 503], ["stream: OK\0junk", 503]] as const) {
