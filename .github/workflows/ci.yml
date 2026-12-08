@@ -635,10 +635,10 @@ jobs:
         run: bash infra/verify-release.sh --ci-phase unit
       - name: 05 · Production build
         run: bash infra/verify-release.sh --ci-phase build
-      - name: 06 · Database and service integration
-        run: bash infra/verify-release.sh --ci-phase integration
-      - name: 07 · E2E test
-        run: bash infra/verify-release.sh --ci-phase e2e
+      - name: 06 · Database, service integration and E2E test
+        run: |
+          bash infra/verify-release.sh --ci-phase integration
+          bash infra/verify-release.sh --ci-phase e2e
       - name: 08 · Dependency audit
         run: bash infra/verify-release.sh --ci-phase dependency
       - name: 08 · SAST, secrets and configuration
