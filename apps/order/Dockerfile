@@ -1,12 +1,6 @@
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS base
+FROM cgr.dev/chainguard/node:latest AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN --mount=type=secret,id=build_ca,mode=0444 \
-    ca=/etc/ssl/certs/ca-certificates.crt; \
-    if [ -f /run/secrets/build_ca ]; then ca=/run/secrets/build_ca; sed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources; fi; \
-    apt-get -o "Acquire::https::CaInfo=$ca" update && \
-    apt-get -o "Acquire::https::CaInfo=$ca" install -y --no-install-recommends openssl ca-certificates && \
-    rm -rf /var/lib/apt/lists/*
 FROM base AS dependencies
 COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma/schema.prisma ./prisma/schema.prisma
@@ -25,13 +19,12 @@ COPY scripts/bundle-static.mjs ./scripts/bundle-static.mjs
 COPY next.config.ts tsconfig.json ./
 RUN npm run build
 
-FROM cgr.dev/chainguard/glibc-dynamic@sha256:a96ba3c8d5ffc646e1092c03d72000b5e2ccd9f6cda695d6342a0e31ce4d52ee AS runtime
+FROM cgr.dev/chainguard/node:latest AS runtime
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
-COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build --chown=65532:65532 /app/.next/standalone ./
 USER 65532:65532
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=10s --start-period=20s CMD ["/usr/local/bin/node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})"]
-ENTRYPOINT ["/usr/local/bin/node"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=20s CMD ["/usr/bin/node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})"]
+ENTRYPOINT ["/usr/bin/node"]
 CMD ["server.js"]
