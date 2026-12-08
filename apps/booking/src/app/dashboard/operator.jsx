@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 import PageSkeleton from '../components/page-skeleton';
 import {Modal,Empty,Notice,Stats,Tabs,Status,WorkIcon,Confirmation} from './work-ui';

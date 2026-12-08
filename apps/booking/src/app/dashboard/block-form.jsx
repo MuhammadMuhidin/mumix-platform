@@ -12,7 +12,7 @@ export default function BlockForm({data,busy,message,onSave}){
    const range=allDay?allDayRange(f.get('date'),t.timezone):{start:new Date(f.get('start')+offsets[t.timezone]).toISOString(),end:new Date(f.get('end')+offsets[t.timezone]).toISOString()};
    if(Date.parse(range.start)<now)throw Error('Waktu mulai blokir harus di masa mendatang. Untuk menutup hari ini, pilih waktu mulai yang belum lewat.');
    if(Date.parse(range.end)<=Date.parse(range.start))throw Error('Waktu selesai harus setelah waktu mulai.');
-   onSave({action:'block',data:{resourceId:f.get('resourceId')||null,...range,reason:f.get('reason').trim()}});
+   onSave({action:'block',data:{resourceId:f.get('resourceId')||null,...range,reason:f.get('reason')?.trim?.()||''}});
   }catch(e){setError(e instanceof RangeError?'Isi tanggal dan jam yang valid.':e.message);}
  }
  return <form className="booking-work-form booking-guided-schedule" onSubmit={submit}><p>Blokir menutup reservasi sementara tanpa mengubah jam operasional reguler.</p><label>Sumber daya<select name="resourceId"><option value="">Seluruh usaha</option>{data.resources.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select><small>Pilih seluruh usaha untuk libur atau fasilitas tertentu untuk perawatan.</small></label>

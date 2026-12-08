@@ -2,9 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {visiblePolling,beginRead,cancelRead,currentRead,finishRead,friendlyError,mutationError,responseJson} from '../src/domain/visible-polling.mjs';
 function fixture(){
- const doc=new EventTarget();doc.visibilityState='visible';
- const win=new EventTarget();win.navigator={onLine:true};let timer;
- win.setInterval=fn=>{timer=fn;return 1;};win.clearInterval=()=>{timer=null;};
+ const doc=new EventTarget();
+ // @ts-expect-error - test fixture extends EventTarget with visibilityState
+ doc.visibilityState='visible';
+ const win=new EventTarget();
+ // @ts-expect-error - test fixture extends EventTarget with navigator/setInterval/clearInterval
+ win.navigator={onLine:true};
+ let timer;
+ // @ts-expect-error - test fixture extends EventTarget with setInterval/clearInterval
+ win.setInterval=fn=>{timer=fn;return 1;};
+ // @ts-expect-error - test fixture extends EventTarget with setInterval/clearInterval
+ win.clearInterval=()=>{timer=null;};
  return {doc,win,tick:()=>timer?.()};
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));

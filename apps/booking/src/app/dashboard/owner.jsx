@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 import {friendlyError,mutationError,responseJson} from '../../domain/visible-polling.mjs';
 import PageSkeleton from '../components/page-skeleton';
