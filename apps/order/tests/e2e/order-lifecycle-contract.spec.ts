@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import sharp from "sharp";
 import type { OrderInput } from "../../src/modules/order/input";
-import { activatePassword, button, createPlan, inspectLayout, link, loginAdmin, mobile, noOverflow, nonce, origin, password, provisionOwner, section, success, temporaryCredential } from "./support";
+import { activatePassword, button, createPlan, expectPasswordRejected, inspectLayout, link, loginAdmin, mobile, noOverflow, nonce, origin, password, provisionOwner, section, success, temporaryCredential } from "./support";
 
 type QRPayload = { mode: "QR"; slug: string; token: string; order: OrderInput };
 type EditPayload = { mode: "EDIT"; orderId: string; version: number; order: OrderInput };
@@ -114,7 +114,7 @@ async function assertPasswordGuard(owner: Page) {
   await owner.getByLabel("Kata sandi baru", { exact: true }).fill(secret);
   await owner.getByLabel("Ulangi kata sandi", { exact: true }).fill(secret);
   await button(owner, "Simpan kata sandi").click();
-  await expect(owner.getByRole("alert")).toContainText("Kata sandi tidak valid");
+  await expectPasswordRejected(owner);
   await owner.goto("/dashboard");
 }
 

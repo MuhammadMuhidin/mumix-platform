@@ -45,6 +45,13 @@ export async function temporaryCredential(page: Page) {
   await region.getByRole("button", { name: "Tutup", exact: true }).click();
   return value;
 }
+export async function expectPasswordRejected(page: Page) {
+  await expect(page).toHaveURL(/\/change-password\?error=1$/);
+  // Next.js also renders a document-level route announcer with role="alert".
+  const alert = page.locator(".mumix-auth-card").getByRole("alert");
+  await expect(alert).toBeVisible();
+  await expect(alert).toHaveText("Kata sandi tidak valid atau tidak cocok.");
+}
 export async function activatePassword(page: Page, username: string, temporary: string, capture = false) {
   await login(page, username, temporary);
   await expect(page).toHaveURL(/\/change-password(?:[/?]|$)/);
@@ -54,7 +61,7 @@ export async function activatePassword(page: Page, username: string, temporary: 
   const labels = ["Kata sandi baru", "Ulangi kata sandi"];
   for (const label of labels) await page.getByLabel(label, { exact: true }).fill(temporary);
   await button(page, "Simpan kata sandi").click();
-  await expect(page.getByRole("alert")).toContainText("Kata sandi tidak valid");
+  await expectPasswordRejected(page);
   const secret = password();
   for (const label of labels) {
     const field = page.getByLabel(label, { exact: true });
