@@ -39,3 +39,10 @@ def state_directory(project):
     except OSError as exc:
         raise SystemExit(f"Tidak dapat mengakses state Cash: {exc}. Periksa kepemilikan dan runbook.") from None
     return directory
+
+
+def configuration_path(project, directory):
+    """Use one path for generator and operator, including explicit fixture roots."""
+    if project == "cash" and not os.environ.get("CASH_STATE_ROOT"):
+        return PRODUCT / ".env"
+    return directory / "stack.env"

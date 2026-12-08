@@ -41,6 +41,9 @@ class FlowTests(unittest.TestCase):
         for name in GATES[:-1]:
             self.assertIn("needs: scope", job(name))
         self.assertIn("id: operations", job("scope"))
+        self.assertNotIn("continue-on-error:", job("scope"))
+        for name in GATES[:-1]:
+            self.assertIn("!cancelled() && needs.scope.outputs." + name, job(name))
         ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
         ordered(job("wedding"), "01 · Setup — Check shell", "01 · Setup — Install locked service",
                 "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production",
@@ -167,6 +170,7 @@ run_product_phases --ci-phase "$2"
                     return subprocess.run([sys.executable, "-c", program],
                         env=dict(env, JOB_RESULTS=json.dumps(data)), capture_output=True).returncode
                 self.assertEqual(run(results), 0, product)
+                self.assertNotEqual(run(dict(results, scope={'result': 'failure', 'outputs': selected})), 0)
                 wrong = dict(selected, operations_result='failure')
                 self.assertNotEqual(run(dict(results, scope={'result': 'success', 'outputs': wrong})), 0)
                 for key, enabled in required.items():

@@ -74,9 +74,8 @@ jobs:
       - name: Validate shared operations (All only)
         id: operations
         if: steps.detect.outputs.operations == 'true'
-        continue-on-error: true
         run: |
-          # The final gate requires this step's actual outcome, even if products proceed.
+          # Preparation must show failure honestly; selected product jobs may still finish.
           failed=0
           for script in infra/deploy/*.sh apps/wedding/infra/deploy/{vps,build-images,database-access}.sh; do
             bash -n "$script" || failed=1
@@ -90,7 +89,7 @@ jobs:
   landing:
     name: Landing
     needs: scope
-    if: needs.scope.outputs.landing == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.landing == 'true' }}
     defaults:
       run:
         working-directory: apps/landing
@@ -145,7 +144,7 @@ jobs:
 
   wedding:
     needs: scope
-    if: needs.scope.outputs.wedding == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.wedding == 'true' }}
     defaults:
       run:
         working-directory: apps/wedding
@@ -501,7 +500,7 @@ jobs:
   cash:
     name: Cash
     needs: scope
-    if: needs.scope.outputs.cash == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.cash == 'true' }}
     defaults:
       run:
         working-directory: apps/cash
@@ -598,7 +597,7 @@ jobs:
   order:
     name: Order
     needs: scope
-    if: needs.scope.outputs.order == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.order == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -645,7 +644,7 @@ jobs:
   booking:
     name: Booking
     needs: scope
-    if: needs.scope.outputs.booking == 'true'
+    if: ${{ !cancelled() && needs.scope.outputs.booking == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     defaults:
@@ -701,8 +700,8 @@ jobs:
           import json, os, sys
           results = json.loads(os.environ['JOB_RESULTS'])
           scope = results.pop('scope')
-          if scope['result'] != 'success':
-              sys.exit('Change detection failed.')
+          if scope['result'] == 'cancelled':
+              sys.exit('Preparation cancelled.')
           selected = scope['outputs']
           products = {'landing', 'wedding', 'cash', 'order', 'booking'}
           operations_result = selected.pop('operations_result', None)
@@ -723,6 +722,8 @@ jobs:
               for name, enabled in required.items():
                   print(f"| {name} | {'success' if enabled else 'skipped'} | {results[name]['result']} |", file=summary)
               print(f'| operations | {expected_operations} | {operations_result} |', file=summary)
+          if scope['result'] != 'success':
+              failures.append(f"Preparation: {scope['result']}")
           if failures:
               sys.exit('\n'.join(failures))
           PY

@@ -1,7 +1,7 @@
 import js from '@eslint/js';
 import globals from 'globals';
 import astro from 'eslint-plugin-astro';
-import astroParser from 'astro-eslint-parser';
+import * as astroParser from 'astro-eslint-parser';
 import tsParser from '@typescript-eslint/parser';
 
 export default [

@@ -16,7 +16,7 @@ import tempfile
 import time
 import warnings
 import object_backup
-from state_paths import state_directory
+from state_paths import configuration_path, state_directory
 
 RESOURCE_ALIASES = {f"{name}_{kind}": f"{old}_{kind}" for name, old in
                     (("FRONTEND","APP"),("POSTGRES","DB"),("MINIO","STORAGE"))
@@ -627,7 +627,7 @@ def initialize_config():
         if config_path.exists() or config_path.is_symlink():
             return
         legacy = directory / "stack.env"
-        require(project != "cash" or not (legacy.exists() or legacy.is_symlink()),
+        require(config_path == legacy or not (legacy.exists() or legacy.is_symlink()),
                 "Konfigurasi Cash lama ditemukan; salin stack.env asli ke apps/cash/.env (0600). Secret tidak dibuat ulang.")
         require(not any((directory / name).exists() for name in
                         ("deployment-started", "release.json", "last-backup.json")),
@@ -638,7 +638,9 @@ def initialize_config():
             require(not any(volume.startswith(name + "_") for volume in volumes)
                     and not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=" + name]),
                     "Resource Cash existing ditemukan; pulihkan konfigurasi asli.")
-        generator_env = {**env, "CASH_STATE_ROOT": str(directory.parent)}
+        generator_env = dict(env)
+        if os.environ.get("CASH_STATE_ROOT"):
+            generator_env["CASH_STATE_ROOT"] = str(directory.parent)
         run(["python3", "infra/configure.py", project], env=generator_env)
         print("Konfigurasi awal dibuat. Isi CPU/memori dan konfigurasi operator, lalu ulangi perintah.")
 
@@ -648,19 +650,14 @@ if __name__ == "__main__":
     project = os.environ.get("CASH_PROJECT", "cash")
     require(re.fullmatch(r"cash(?:-(?:drill|restore)-[a-z0-9-]+)?", project), "Nama project tidak valid.")
     directory = state_directory(project)
-    # Respek CASH_STATE_ROOT untuk config_path saat testing (consisten dengan configure.py)
-    cash_state_root = os.environ.get("CASH_STATE_ROOT")
-    if cash_state_root:
-        config_path = Path(cash_state_root) / project / "stack.env"
-    else:
-        config_path = Path(__file__).resolve().parents[1] / ".env" if project == "cash" else directory / "stack.env"
+    config_path = configuration_path(project, directory)
     action = sys.argv[1]
     require(action != "resources" or project == "cash", "Resources hanya untuk project produksi cash.")
     # Docker queries during bootstrap use the same sanitized daemon environment as rollout.
     env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
     if action in ("config", "deploy") and not (config_path.exists() or config_path.is_symlink()):
         initialize_config()
-    if project == "cash" and not config_path.exists() and (directory / "stack.env").exists():
+    if config_path != directory / "stack.env" and not config_path.exists() and (directory / "stack.env").exists():
         sys.exit("Salin konfigurasi Cash lama ke apps/cash/.env (0600) sebelum menjalankan operasi.")
     settings = config(config_path)
     expected_origin = "https://cash.mumix.biz.id" if project == "cash" else "http://localhost:"+settings["APP_PORT"]
