@@ -8,7 +8,7 @@ export default function Assets({data,onSaved}){
  const [purpose,setPurpose]=useState('logo'),[target,setTarget]=useState(''),[method,setMethod]=useState(''),[label,setLabel]=useState(''),[merchant,setMerchant]=useState(''),[msg,setMsg]=useState(''),[success,setSuccess]=useState(false),[busy,setBusy]=useState(false),[file,setFile]=useState(null),[preview,setPreview]=useState(''),[version,setVersion]=useState(0);
  const [zoom,setZoom]=useState(null),[pending,setPending]=useState(null);const [uploadOpen,setUploadOpen]=useState(false);const lock=useRef(false);
  const methods=data.methods.filter(m=>m.kind==='qris');
- useEffect(()=>{if(!file)return;const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url);},[file]);
+ useEffect(()=>{if(!file)return;const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url);},[file]); // eslint-disable-line react-hooks/set-state-in-effect -- legitimate: create object URL from file input
  function chooseMethod(id){const m=methods.find(x=>x.id===id);setMethod(id);setLabel(m?.label||'');setMerchant(m?.details.accountName||'');}
  function chooseImage(p,id='',mid=''){setUploadOpen(true);setPurpose(p);setTarget(id);chooseMethod(mid);setFile(null);setPreview('');setVersion(v=>v+1);setMsg('');
  }

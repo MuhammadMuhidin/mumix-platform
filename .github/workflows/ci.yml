@@ -103,9 +103,9 @@ jobs:
       - name: 07 · Smoke test through isolated proxy network
         run: |
           docker compose up -d --wait --no-build
-          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/
-          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/healthz
-          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1/assets/wedding-illustration.svg
+          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/
+          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/healthz
+          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/assets/wedding-illustration.svg
           docker compose exec -T frontend nginx -t
           # Use the same digest-pinned Node base as Landing's build, not a floating probe image.
           probe=$(awk '$1=="FROM" && $2 ~ /^node:24-alpine@sha256:/ {print $2}' Dockerfile)

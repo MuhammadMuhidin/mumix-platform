@@ -7,6 +7,7 @@ config:
 dev: config
 	bash infra/local.sh --profile provision build migrate frontend
 	bash infra/local.sh up -d --wait postgres minio
+	bash infra/local.sh --profile provision run --rm -T postgres-init
 	bash infra/local.sh --profile provision run --rm -T migrate
 	bash infra/local.sh --profile provision run --rm -T storage-init
 	bash infra/local.sh up -d --no-build --wait frontend

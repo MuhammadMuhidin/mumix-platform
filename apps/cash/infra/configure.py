@@ -14,7 +14,7 @@ directory = state_directory(project)
 # Gunakan state directory untuk config ketika CASH_STATE_ROOT diset (testing/fixture),
 # gunakan .env real project hanya untuk production.
 cash_state_root = os.environ.get("CASH_STATE_ROOT")
-if cash_state_root:
+if cash_state_root and project != "cash":
     path = Path(cash_state_root) / project / "stack.env"
 else:
     path = Path(__file__).resolve().parents[1] / ".env" if project == "cash" else directory / "stack.env"

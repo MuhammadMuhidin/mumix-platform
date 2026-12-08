@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[4]
 
 
 class ConfigureProxyTest(unittest.TestCase):
@@ -19,8 +19,8 @@ class ConfigureProxyTest(unittest.TestCase):
         self.product.mkdir(parents=True)
         (self.product / "infra").mkdir()
         self.script = self.product / "infra" / "configure.py"
-        shutil.copyfile(ROOT / "infra" / "configure.py", self.script)
-        shutil.copyfile(ROOT / "infra" / "state_paths.py", self.product / "infra" / "state_paths.py")
+        shutil.copyfile(ROOT / "apps" / "cash" / "infra" / "configure.py", self.script)
+        shutil.copyfile(ROOT / "apps" / "cash" / "infra" / "state_paths.py", self.product / "infra" / "state_paths.py")
         self.state = self.root / "state"
         self.env = dict(os.environ, CASH_STATE_ROOT=str(self.state))
 
@@ -37,7 +37,7 @@ class ConfigureProxyTest(unittest.TestCase):
                 settings = dict(line.split("=", 1) for line in path.read_text().splitlines())
                 self.assertNotIn("PROXY_NETWORK", settings)
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
-                template = dict(line.split("=", 1) for line in (ROOT / ".env.example").read_text().splitlines()
+                template = dict(line.split("=", 1) for line in (ROOT / "apps" / "cash" / ".env.example").read_text().splitlines()
                                 if line and not line.startswith("#"))
                 self.assertEqual(set(settings), set(template))
                 self.assertEqual(len(settings["POSTGRES_PASSWORD"]), 64)
