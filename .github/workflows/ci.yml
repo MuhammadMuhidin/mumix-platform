@@ -43,6 +43,8 @@ jobs:
         run: python3 -B .github/scripts/test-detect-changes.py
       - name: Validate ordered CI contract
         run: python3 -B .github/scripts/test-ci-flow.py
+      - name: Validate Cash build and runtime failure handling
+        run: python3 -B .github/scripts/test-cash-runtime.py
       - name: Select verification gates
         id: detect
         env:
