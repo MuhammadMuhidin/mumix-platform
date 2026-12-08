@@ -1,7 +1,8 @@
 #!/bin/sh
 set -eu
-# Official postgres entrypoint executes this only on an empty PGDATA.
-psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
+# Wolfi entrypoint executes this only on an empty PGDATA.
+# Keep all grants and role creation atomic. No password or SQL echo.
+psql -X --single-transaction -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname "$POSTGRES_DB" <<'SQL'
 \getenv migrator MIGRATOR_PASSWORD
 \getenv control CONTROL_PASSWORD
 \getenv tenant TENANT_PASSWORD
