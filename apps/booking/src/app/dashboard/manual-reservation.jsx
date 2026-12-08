@@ -19,7 +19,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  const attempt=useRef(null),lock=useRef(false),heading=useRef(null);
  useEffect(()=>{const ctl=new AbortController();fetch('/api/operator',{cache:'no-store',signal:ctl.signal}).then(responseJson).then(d=>{if(ctl.signal.aborted)return;const bounds=dateBounds(d.tenant,Date.now()),date=initialDate>=bounds.first&&initialDate<=bounds.last?initialDate:bounds.first;setCatalog(d);setSelection(initialSelection(d.services.length===1?d.services[0]:null,date));setLoadError('');}).catch(e=>{if(!ctl.signal.aborted)setLoadError(friendlyError(e));});return()=>ctl.abort();},[initialDate,loadRetry]);
  useEffect(()=>{const id=setInterval(()=>setNow(Date.now()),60000);return()=>clearInterval(id);},[]);
- const tenant=catalog?.tenant,s=catalog?.services.find(x=>x.id===selection?.serviceId),shared=s?.groups.some(r=>r.kind==='shared'),groups=s?Object.entries(Object.groupBy(s.groups,r=>r.key)):[];const bounds=tenant?dateBounds(tenant,now):null;const {serviceId,date,duration,participants,selected}=selection||{};const candidates=useMemo(()=>{const list=s&&selection?slotCandidates(s,tenant,selection,now,custom):[];if(custom&&!shared)list.sort((a,b)=>Number(b.key===custom)-Number(a.key===custom));return list;},[s,tenant,serviceId,date,duration,participants,selected,now,custom,shared]);
+ const tenant=catalog?.tenant,s=catalog?.services.find(x=>x.id===selection?.serviceId),shared=s?.groups.some(r=>r.kind==='shared'),groups=s?Object.entries(Object.groupBy(s.groups,r=>r.key)):[];const bounds=tenant?dateBounds(tenant,now):null;const {serviceId,date,duration,participants,selected}=selection||{};const list=s&&selection?slotCandidates(s,tenant,selection,now,custom):[];if(custom&&!shared)list.sort((a,b)=>Number(b.key===custom)-Number(a.key===custom));const candidates=list;
  const pages=Math.max(1,Math.ceil(candidates.length/PAGE)),shownPage=Math.min(page,pages-1);
  const pageSlots=candidates.slice(shownPage*PAGE,(shownPage+1)*PAGE);
  const checkKey=pageSlots.length?JSON.stringify(pageSlots.map(x=>x.range)):'';
@@ -34,7 +34,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
   if(!checkKey||step!==1||!catalog?.accepting)return;
   const ctl=new AbortController();const timer=setTimeout(async()=>{try{const data=await request('slots',JSON.parse(checkKey),ctl.signal);if(!ctl.signal.aborted)setChecks({key:checkKey,retry,data});}catch(e){if(!ctl.signal.aborted)setChecks({key:checkKey,retry,error:friendlyError(e)});}},250);
   return()=>{clearTimeout(timer);ctl.abort();};
- },[checkKey,retry,step,catalog?.accepting]); // eslint-disable-line react-hooks/set-state-in-effect -- legitimate: fetch external slot data and update state
+ },[checkKey,retry,step,catalog?.accepting]);
  function resetSlot(){setSlot(null);setChecks(null);setPage(0);setRetry(x=>x+1);setMsg('');setVisitor(v=>({...v,methodId:'',consent:false}));attempt.current=null;}
  function update(patch){setDirty(true);setSelection(v=>({...v,...patch}));resetSlot();}
  function chooseService(next){if(next.id===s?.id)return;setDirty(true);setSelection(initialSelection(next,selection.date));setVisitor(blank);setCustom('');resetSlot();}

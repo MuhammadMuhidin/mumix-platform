@@ -1,14 +1,16 @@
 'use client';
 import {useRef,useState} from 'react';
+import {useRouter} from 'next/navigation';
 import SecurePasswordField from '../../components/secure-password-field';
 export default function PasswordForm({requiredChange=false}){
+ const router=useRouter();
  const submitting=useRef(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  async function submit(e){
   e.preventDefault();if(submitting.current)return;
   const data=Object.fromEntries(new FormData(e.currentTarget));if(requiredChange)data.current='';
   if(data.password!==data.confirmation||data.current===data.password){setError('Kata sandi baru harus berbeda dan konfirmasi harus cocok.');return;}
   submitting.current=true;setBusy(true);setError('');
-  try{const r=await fetch('/api/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok){setError(result.error||'Perubahan belum tersimpan.');return;}location.assign('/dashboard');}
+  try{const r=await fetch('/api/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok){setError(result.error||'Perubahan belum tersimpan.');return;}router.push('/dashboard');}
   catch{setError('Perubahan belum dapat dikonfirmasi. Coba masuk kembali.');}
   finally{submitting.current=false;setBusy(false);}
  }
