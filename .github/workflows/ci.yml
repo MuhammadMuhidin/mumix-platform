@@ -799,7 +799,10 @@ jobs:
           # Exercise the real release operator against the same disposable database.
           sh infra/local.sh operator docker run --rm --network host --env MIGRATION_DATABASE_URL \
             "mumix-cash-operator:$GITHUB_SHA" node_modules/.bin/prisma migrate status
-          docker run --rm "mumix-cash-operator:$GITHUB_SHA" cat infra/migrations.sha256 | diff - infra/migrations.sha256
+          # Re-run the production deploy command to prove it is idempotent.
+          sh infra/local.sh operator docker run --rm --network host --env MIGRATION_DATABASE_URL \
+            "mumix-cash-operator:$GITHUB_SHA" node_modules/.bin/prisma migrate deploy
+          docker run --rm --network none "mumix-cash-operator:$GITHUB_SHA" cat infra/migrations.sha256 | diff - infra/migrations.sha256
           )
 
           # 06 · Integration and security regression tests

@@ -7,9 +7,13 @@ COPY prisma/schema.prisma ./prisma/schema.prisma
 RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 
-# Use the same digest-pinned Wolfi Node image verified by Order CI 205.
-FROM cgr.dev/chainguard/node:latest@sha256:b294512285f1dac39e1d3413a223dc9e01567d6832ea8a22193a2ac3b0d1e37f AS operator
+# Use the same public Wolfi base as Cash PostgreSQL. Install the explicit
+# Node 24 and OpenSSL 3 dependencies needed by Prisma's native schema engine.
+FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
 USER root
+RUN apk add --no-cache nodejs-24 npm openssl libssl3 libcrypto3 libstdc++ \
+    && node --version | grep -E '^v24\.' \
+    && openssl version | grep -E '^OpenSSL 3\.'
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY infra/operator/package*.json ./
@@ -19,9 +23,28 @@ RUN --mount=type=bind,target=/source \
     cp -R /source/prisma /source/prisma.config.ts /app/ && mkdir -p infra scripts src/modules/auth && \
     cp /source/infra/migrations.sha256 infra/ && cp /source/scripts/admin.ts scripts/ && \
     cp /source/src/modules/auth/secrets.ts src/modules/auth/ && sha256sum -c infra/migrations.sha256 && chmod -R a+rX prisma scripts src infra prisma.config.ts package.json
+# Resolve the matching engine at build time; do not fetch or write engines
+# at runtime on the isolated database network. Keep node_modules root-owned.
+RUN node_modules/.bin/prisma --version \
+    && engine="$(find node_modules/@prisma/engines -type f -name 'schema-engine-*' -print -quit)" \
+    && test -n "$engine" \
+    && install -m 0755 "$engine" /usr/local/bin/prisma-schema-engine \
+    && /usr/local/bin/prisma-schema-engine --version \
+    && if ! grep -Eq '^[^:]+:[^:]*:65532:' /etc/passwd; then adduser -D -H -u 65532 -s /bin/sh cashoperator; fi
+ENV PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine HOME=/tmp
 # The operator is invoked with Prisma, tsx and cat by infra/ops.py.
 ENTRYPOINT []
-USER node
+USER 65532:65532
+# Exercise the exact production engine, CLI, native password hashing and tsx
+# as the final non-root user, with no internet and no package writes.
+RUN --network=none /usr/local/bin/prisma-schema-engine --version \
+    && node_modules/.bin/prisma --version \
+    && node_modules/.bin/prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /tmp/cash-schema-check.sql \
+    && test -s /tmp/cash-schema-check.sql \
+    && rm /tmp/cash-schema-check.sql \
+    && node_modules/.bin/tsx --version \
+    && node -e 'const a=require("argon2"); (async()=>{const h=await a.hash("synthetic-build-probe");if(!await a.verify(h,"synthetic-build-probe"))process.exitCode=1})().catch(()=>{process.exitCode=1})' \
+    && test ! -w node_modules/@prisma/engines
 CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 
 FROM base AS build

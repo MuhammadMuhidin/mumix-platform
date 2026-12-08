@@ -240,6 +240,17 @@ esac
             result = subprocess.run(["sh", str(probe), "postgres", "test"], env=env, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
 
+    def test_cash_operator_engine_is_prepared_before_nonroot_runtime(self):
+        source = (ROOT / "apps/cash/Dockerfile").read_text()
+        operator = source.split(" AS operator", 1)[1].split("FROM base AS build", 1)[0]
+        ordered(operator, "apk add --no-cache nodejs-24 npm openssl libssl3 libcrypto3",
+                "npm ci", "install -m 0755", "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine",
+                "USER 65532:65532", "RUN --network=none", "prisma migrate diff",
+                "test ! -w node_modules/@prisma/engines")
+        self.assertNotIn("chmod -R 777", operator)
+        self.assertIn("node_modules/.bin/prisma migrate status", job("cash"))
+        self.assertIn("node_modules/.bin/prisma migrate deploy", job("cash"))
+
     def test_final_gate(self):
         gate = job("verification")
         program = textwrap.dedent(gate.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])

@@ -1,4 +1,4 @@
 # Cash — candidate images, CI qualification only
 The PR tests the same three dependency images referenced by the Cash Compose model: PostgreSQL 17 assembled from Wolfi, MinIO from the published Chainguard image, and patched ClamAV. The production engine change is blocked by ops.py until a separate verified logical restore and cutover is available. Do not deploy to an existing Cash VPS from this candidate revision. No database major upgrade, volume deletion, vulnerability exception, or CI test reduction is included.
-Base references are pinned to published Docker Hub index digests. The PostgreSQL package assembly resolves signed Wolfi packages at build time; capture the tested image IDs and installed package versions before promoting an immutable release.
+Base references are pinned to published Docker Hub index digests. The PostgreSQL and Cash operator package assemblies resolve signed Wolfi packages at build time; capture the tested image IDs and installed package versions before promoting an immutable release.
 Run Platform CI with product=cash on ci/standardize-product-core-gates. All HIGH/CRITICAL findings still fail the gate.
