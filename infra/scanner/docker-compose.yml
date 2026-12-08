@@ -6,7 +6,7 @@ services:
     build: .
     restart: unless-stopped
     cpus: ${MUMIX_SCANNER_CPUS:-1.5}
-    mem_limit: ${MUMIX_SCANNER_MEMORY:-3g}
+    mem_limit: ${MUMIX_SCANNER_MEMORY:-4g}
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     volumes: [signatures:/var/lib/clamav]

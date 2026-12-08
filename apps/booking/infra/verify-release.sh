@@ -50,7 +50,7 @@ DB_MEMORY=512m
 STORAGE_CPUS=0.5
 STORAGE_MEMORY=512m
 SCANNER_CPUS=1
-SCANNER_MEMORY=2g
+SCANNER_MEMORY=3g
 EOF
 # Compose interpolation must not inherit production credentials or overrides.
 while IFS='=' read -r key _; do unset "$key"; done <"$envfile"

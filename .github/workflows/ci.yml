@@ -471,8 +471,6 @@ jobs:
       - name: 06 · Integration Test
         shell: bash
         run: |
-          bash ../../infra/scanner/manage.sh start-ci
-
           # 06 · Service integration tests
           printf '%s\n' '=== Service integration tests ==='
           (
@@ -638,6 +636,7 @@ jobs:
           # 06 · Start and health-check full stack
           printf '%s\n' '=== Start and health-check full stack ==='
           (
+          bash ../../infra/scanner/manage.sh start-ci
           docker compose up -d --wait --no-build
           docker compose exec -T backend node --input-type=module < ../../infra/scanner/probe.mjs
           curl --fail --silent --show-error --retry 15 --retry-connrefused \

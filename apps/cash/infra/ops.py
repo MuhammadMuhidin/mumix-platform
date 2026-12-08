@@ -80,7 +80,8 @@ def config(path):
             "Bucket tidak valid.")
     require(re.fullmatch("[0-9]{1,5}", settings.get("APP_PORT", "")) and
             1024 <= int(settings["APP_PORT"]) <= 65535, "Port tidak valid.")
-    for service in ("APP", "DB", "STORAGE", "SCANNER"):
+    for service in ("APP", "DB", "STORAGE"):
+        # Production scanner resources are configured centrally; legacy keys remain accepted.
         require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", settings.get(service+"_CPUS", ""))
                 and float(settings[service+"_CPUS"]) > 0 and
                 re.fullmatch("[1-9][0-9]*[mMgG]", settings.get(service+"_MEMORY", "")),

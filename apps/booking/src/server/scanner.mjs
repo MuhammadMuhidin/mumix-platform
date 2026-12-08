@@ -19,12 +19,12 @@ export async function scanUpload(
     const socket = createConnection({ host, port });
     const timer = setTimeout(() => finish(new ScannerError(503)), 30_000);
     let settled = false, reply = "", offset = 0, sent = false;
-    function finish(error) {
+    function finish(error = undefined) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       socket.destroy();
-      if (error) reject(error); else resolve();
+      if (error) reject(error); else resolve(undefined);
     }
     function writeChunks() {
       while (!settled && offset < bytes.length) {
