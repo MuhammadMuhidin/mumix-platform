@@ -521,7 +521,8 @@ def deploy(require_schema_match=False, create_admin=False):
             dc("stop", "-t", "45", "frontend")
             dc("run", "--rm", "-T", "--no-deps", "migrate")
             require(history() == expected, "Histori setelah migrasi berbeda.")
-        dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
+        if project != "cash":
+            dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
     start_app()
     check_data_services_running()
     check_readiness()
@@ -539,7 +540,8 @@ def deploy(require_schema_match=False, create_admin=False):
 
 def check_data_services_running():
     running = dc("ps", "--status", "running", "--services", text=True, stdout=subprocess.PIPE).stdout.split()
-    missing = {"postgres", "minio", "scanner"} - set(running)
+    required = {"postgres", "minio"} if project == "cash" else {"postgres", "minio", "scanner"}
+    missing = required - set(running)
     require(not missing, "Layanan existing Cash belum berjalan: " + ", ".join(sorted(missing)))
 
 

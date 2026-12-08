@@ -74,7 +74,7 @@ phase_build() {
 load_booking
 npm run build
 dc --profile provision config --quiet
-dc --profile provision build frontend migrate
+dc --profile provision build frontend migrate scanner
 }
 phase_integration() {
 load_booking

@@ -51,3 +51,7 @@ help:
 
 config status verify build deploy update resources restart rollback admin reset-password logs images:
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
+
+.PHONY: scanner-deploy scanner-status scanner-verify scanner-logs
+scanner-deploy scanner-status scanner-verify scanner-logs:
+	@bash infra/scanner/manage.sh "$(@:scanner-%=%)"

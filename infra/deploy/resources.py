@@ -9,9 +9,9 @@ from decimal import Decimal
 SERVICES = {
     "landing": ("frontend",),
     "wedding": ("frontend", "core", "backend", "worker", "postgres", "redis-app", "redis-queue", "minio"),
-    "cash": ("frontend", "postgres", "minio", "scanner"),
+    "cash": ("frontend", "postgres", "minio"),
     "order": ("frontend", "postgres", "minio"),
-    "booking": ("frontend", "postgres", "minio", "scanner"),
+    "booking": ("frontend", "postgres", "minio"),
 }
 
 def require(condition, message):

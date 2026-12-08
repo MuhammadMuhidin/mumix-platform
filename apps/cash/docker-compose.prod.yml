@@ -1,9 +1,20 @@
 # Production ingress: same external network as Landing and Wedding.
 # Load after docker-compose.yml and docker-compose.runtime.yml.
 services:
+  # Keep the local scanner only for disposable development/drill models.
+  scanner:
+    profiles: [local-scanner]
   frontend:
-    networks: [private, front, proxy]
+    depends_on: !override
+      postgres: { condition: service_healthy }
+      storage-init: { condition: service_completed_successfully }
+    environment:
+      CLAMD_HOST: mumix-scanner
+    networks: [private, front, proxy, mumix-scanner]
 networks:
   proxy:
     external: true
     name: proxy
+  mumix-scanner:
+    external: true
+    name: mumix-scanner

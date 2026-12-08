@@ -1,0 +1,25 @@
+name: mumix-scanner
+services:
+  scanner:
+    container_name: mumix-scanner
+    image: mumix-scanner:20261208
+    build: .
+    restart: unless-stopped
+    cpus: ${MUMIX_SCANNER_CPUS:-1.5}
+    mem_limit: ${MUMIX_SCANNER_MEMORY:-3g}
+    security_opt: [no-new-privileges:true]
+    volumes: [signatures:/var/lib/clamav]
+    networks:
+      scanner:
+        aliases: [mumix-scanner]
+      updates: {}
+    logging:
+      driver: local
+      options: {max-size: "10m", max-file: "3"}
+networks:
+  scanner:
+    name: mumix-scanner
+    internal: true
+  updates: {}
+volumes:
+  signatures: {}

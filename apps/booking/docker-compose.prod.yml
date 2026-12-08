@@ -1,6 +1,11 @@
 services:
+  scanner:
+    profiles: [local-scanner]
   frontend:
+    environment:
+      CLAMAV_HOST: mumix-scanner
     networks:
+      mumix-scanner: {}
       private: {}
       front: {}
       proxy:
@@ -9,3 +14,6 @@ networks:
   proxy:
     external: true
     name: proxy
+  mumix-scanner:
+    external: true
+    name: mumix-scanner

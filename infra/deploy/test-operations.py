@@ -261,12 +261,9 @@ class OperationsTests(unittest.TestCase):
 
     def test_cash_verify_requires_scanner_and_frontend_readiness(self):
         self.cash_state({"revision": "a" * 40, "image": BEFORE})
+        # The shared scanner is not a member of the Cash Compose project.
+        # Its availability is still required through the real frontend readiness gate.
         self.config["running"] = ["postgres", "minio"]
-        self.scenario.write_text(json.dumps(self.config))
-        result = self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture))
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("scanner", result.stderr)
-        self.config["running"].append("scanner")
         self.config["readiness_exit"] = 1
         self.scenario.write_text(json.dumps(self.config))
         self.assertNotEqual(self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture)).returncode, 0)
