@@ -10,7 +10,8 @@ RUN apk add --no-cache --upgrade \
 # Official unprivileged entrypoint preserves signature updates and clamd.
 RUN test -x /init-unprivileged && id clamav && chown -R clamav:clamav /var/lib/clamav
 RUN test -f /etc/clamav/clamd.conf \
-    && sed -i -E '/^[[:space:]#]*(StreamMaxLength|MaxFileSize|MaxScanSize|AlertExceedsMax|MaxThreads|MaxQueue)[[:space:]]/d' /etc/clamav/clamd.conf \
-    && printf '%s\n' 'StreamMaxLength 64M' 'MaxFileSize 64M' 'MaxScanSize 128M' 'AlertExceedsMax yes' 'MaxThreads 2' 'MaxQueue 8' >> /etc/clamav/clamd.conf
+    && sed -i -E '/^[[:space:]#]*(StreamMaxLength|MaxFileSize|MaxScanSize|AlertExceedsMax|MaxThreads|MaxQueue|EnableShutdownCommand)[[:space:]]/d' /etc/clamav/clamd.conf \
+    && printf '%s\n' 'StreamMaxLength 64M' 'MaxFileSize 64M' 'MaxScanSize 128M' 'AlertExceedsMax yes' 'MaxThreads 2' 'MaxQueue 8' 'EnableShutdownCommand no' >> /etc/clamav/clamd.conf
 USER clamav
+RUN test -r /etc/clamav/clamd.conf && test -w /var/lib/clamav && test -w /tmp
 ENTRYPOINT ["/init-unprivileged"]

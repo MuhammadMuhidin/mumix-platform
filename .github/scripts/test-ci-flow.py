@@ -271,7 +271,10 @@ esac
         self.assertIn("cap_drop: [ALL]", scanner)
         self.assertIn("MUMIX_SCANNER_MEMORY:-4g", scanner)
         self.assertIn("infra/scanner/manage.sh", (ROOT / "infra/deploy/product.sh").read_text())
-        self.assertIn("USER clamav", (root / "Dockerfile").read_text())
+        dockerfile = (root / "Dockerfile").read_text()
+        self.assertIn("USER clamav", dockerfile)
+        self.assertIn("EnableShutdownCommand no", dockerfile)
+        self.assertIn("test -w /var/lib/clamav", dockerfile)
         for product in ("cash", "order", "booking"):
             base = (ROOT / f"apps/{product}/docker-compose.yml").read_text()
             prod = (ROOT / f"apps/{product}/docker-compose.prod.yml").read_text()

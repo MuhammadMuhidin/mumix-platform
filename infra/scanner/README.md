@@ -1,6 +1,6 @@
 # Mumix Shared Scanner
 
-Satu ClamAV/FreshClam untuk produksi Wedding, Order, Booking dan Cash. Landing tidak menerima upload. Tidak ada port host, mount database aplikasi, socket Docker atau akses NPM. Hanya backend Wedding dan frontend server Order/Booking/Cash yang bergabung ke jaringan internal `mumix-scanner`. Jaringan update terpisah diperlukan FreshClam. ClamD TCP tidak memiliki autentikasi/enkripsi; semua anggota jaringan ini harus dipercaya, dan anggota tetap dapat berkomunikasi satu sama lain. Jangan sambungkan container lain.
+Satu ClamAV/FreshClam untuk produksi Wedding, Order, Booking dan Cash. Landing tidak menerima upload. Tidak ada port host, mount database aplikasi, socket Docker atau akses NPM. Hanya backend Wedding dan frontend server Order/Booking/Cash yang bergabung ke jaringan internal `mumix-scanner`. Jaringan update terpisah diperlukan FreshClam. ClamD TCP tidak memiliki autentikasi/enkripsi; semua anggota jaringan ini harus dipercaya, dan anggota tetap dapat berkomunikasi satu sama lain. Jangan sambungkan container lain. Perintah SHUTDOWN melalui protokol ClamD dinonaktifkan; reload signature tetap tersedia untuk FreshClam.
 
 ## Operasi dan cutover
 
