@@ -833,8 +833,9 @@ jobs:
           sudo apt-get update && sudo apt-get install -y rclone
           bash tests/ops/drill.sh
       - name: 07 · Security Scan
-        # Independent of integration results; a failed test still fails the job.
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        # Scan available images even when one build or integration check failed.
+        # Missing required images still fail infra/security.sh; no errors are ignored.
+        if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
         shell: bash
         run: |
           # 07 · Security gate (source, dependencies, secrets and images)

@@ -9,9 +9,17 @@ if [[ -n $(git ls-files --others --exclude-standard -- src prisma) ]]; then
 fi
 options=()
 if [[ -n ${BUILD_CA:-} ]]; then options+=(--secret "id=build_ca,src=$BUILD_CA"); fi
+failed=0
 for target in operator runtime; do
   image="mumix-cash-$target:$release"
   if ! docker image inspect "$image" >/dev/null 2>&1; then
-    docker build "${options[@]}" --target "$target" --label "org.opencontainers.image.revision=$release" -t "$image" .
+    if ! docker build "${options[@]}" --target "$target" --label "org.opencontainers.image.revision=$release" -t "$image" .; then
+      printf 'Cash image build failed: %s\n' "$target" >&2
+      # Only disposable hosted CI may collect independent build failures.
+      # Production remains fail-fast.
+      if [[ ${GITHUB_ACTIONS:-} != true || ${RUNNER_ENVIRONMENT:-} != github-hosted ]]; then exit 1; fi
+      failed=1
+    fi
   fi
 done
+exit "$failed"

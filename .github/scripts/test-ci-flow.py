@@ -245,14 +245,23 @@ esac
         operator = source.split(" AS operator", 1)[1].split("FROM base AS build", 1)[0]
         ordered(operator, "apk add --no-cache nodejs-24 npm libssl3 libcrypto3",
                 "test -s /usr/lib/libssl.so.3", "test -s /usr/lib/libcrypto.so.3",
-                "npm ci", "schema-engine-*openssl-3.0.x", "install -m 0755", "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine",
-                "USER 65532:65532", "RUN --network=none", "prisma migrate diff",
+                "npm ci", "schema-engine-*openssl-3.0.x",
+                "mkdir -p /usr/local/bin /tmp", "chmod 1777 /tmp", "install -m 0755",
+                "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine",
+                "USER 65532:65532", "RUN --network=none test -w /tmp",
+                "test ! -w /usr/local/bin/prisma-schema-engine", "prisma migrate diff",
                 "test ! -w node_modules/@prisma/engines")
         self.assertNotIn("chmod -R 777", operator)
         self.assertIn("node_modules/.bin/prisma migrate status", job("cash"))
         self.assertIn("node_modules/.bin/prisma migrate deploy", job("cash"))
         self.assertNotIn("apk add --no-cache nodejs-24 npm openssl ", operator)
-        self.assertIn("!cancelled() && steps.build.outcome == 'success'", job("cash"))
+        self.assertIn("!cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure')", job("cash"))
+        build = (ROOT / "apps/cash/infra/build.sh").read_text()
+        ordered(build, "for target in operator runtime", "if ! docker build",
+                "failed=1", 'exit "$failed"')
+        self.assertIn("RUNNER_ENVIRONMENT:-", build)
+        security = (ROOT / "apps/cash/infra/security.sh").read_text()
+        ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
 
     def test_final_gate(self):
         gate = job("verification")

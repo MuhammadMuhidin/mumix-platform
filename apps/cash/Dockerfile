@@ -32,6 +32,8 @@ RUN --mount=type=bind,target=/source \
 RUN node_modules/.bin/prisma --version \
     && engine="$(find node_modules/@prisma/engines -type f -name 'schema-engine-*openssl-3.0.x' -print -quit)" \
     && test -n "$engine" \
+    && mkdir -p /usr/local/bin /tmp \
+    && chmod 1777 /tmp \
     && install -m 0755 "$engine" /usr/local/bin/prisma-schema-engine \
     && /usr/local/bin/prisma-schema-engine --version \
     && if ! grep -Eq '^[^:]+:[^:]*:65532:' /etc/passwd; then adduser -D -H -u 65532 -s /bin/sh cashoperator; fi
@@ -41,7 +43,9 @@ ENTRYPOINT []
 USER 65532:65532
 # Exercise the exact production engine, CLI, native password hashing and tsx
 # as the final non-root user, with no internet and no package writes.
-RUN --network=none /usr/local/bin/prisma-schema-engine --version \
+RUN --network=none test -w /tmp \
+    && test ! -w /usr/local/bin/prisma-schema-engine \
+    && /usr/local/bin/prisma-schema-engine --version \
     && node_modules/.bin/prisma --version \
     && node_modules/.bin/prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /tmp/cash-schema-check.sql \
     && test -s /tmp/cash-schema-check.sql \
