@@ -4,7 +4,10 @@ set -eu
 host=$1
 db=$2
 shift 2
-[ "$#" -gt 0 ] && [ $(( $# % 2 )) -eq 0 ]
+if [ "$#" -eq 0 ] || [ $(( $# % 2 )) -ne 0 ]; then
+  echo "Expected one or more role and credential-variable pairs" >&2
+  exit 2
+fi
 while [ "$#" -gt 0 ]; do
   role=$1
   key=$2

@@ -27,12 +27,19 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        export PGPASSWORD="${POSTGRES_PASSWORD}"
-        until pg_isready -U postgres -d order -h ${COMPOSE_PROJECT_NAME:-order}-postgres; do sleep 1; done
-        psql -X -v ON_ERROR_STOP=1 -U postgres -d order -h ${COMPOSE_PROJECT_NAME:-order}-postgres -c "CREATE ROLE order_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '${MIGRATOR_PASSWORD}';"
-        psql -X -v ON_ERROR_STOP=1 -U postgres -d order -h ${COMPOSE_PROJECT_NAME:-order}-postgres -c "CREATE ROLE order_control LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '${CONTROL_PASSWORD}';"
-        psql -X -v ON_ERROR_STOP=1 -U postgres -d order -h ${COMPOSE_PROJECT_NAME:-order}-postgres -c "CREATE ROLE order_tenant LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD '${TENANT_PASSWORD}';"
-        psql -X -v ON_ERROR_STOP=1 -U postgres -d order -h ${COMPOSE_PROJECT_NAME:-order}-postgres -c "REVOKE ALL ON DATABASE \"order\" FROM PUBLIC; GRANT CONNECT ON DATABASE \"order\" TO order_migrator,order_control,order_tenant; REVOKE ALL ON SCHEMA public FROM PUBLIC; ALTER SCHEMA public OWNER TO order_migrator;"
+        export PGPASSWORD="$(printenv POSTGRES_PASSWORD)"
+        psql -X -w -v ON_ERROR_STOP=1 --single-transaction -U postgres -d order -h ${COMPOSE_PROJECT_NAME:-order}-postgres -f - <<'SQL'
+        \getenv migrator MIGRATOR_PASSWORD
+        \getenv control CONTROL_PASSWORD
+        \getenv tenant TENANT_PASSWORD
+        CREATE ROLE order_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'migrator';
+        CREATE ROLE order_control LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'control';
+        CREATE ROLE order_tenant LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'tenant';
+        REVOKE ALL ON DATABASE "order" FROM PUBLIC;
+        GRANT CONNECT ON DATABASE "order" TO order_migrator,order_control,order_tenant;
+        REVOKE ALL ON SCHEMA public FROM PUBLIC;
+        ALTER SCHEMA public OWNER TO order_migrator;
+        SQL
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?}

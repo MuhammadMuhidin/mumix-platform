@@ -213,6 +213,33 @@ run_product_phases --ci-phase "$2"
                 for phase in ("dependency", "source", "image", "cleanup"):
                     self.assertEqual(run(phase).returncode, 0, phase)
 
+    def test_postgres_role_probe_fails_closed(self):
+        probe = ROOT / "infra/docker/verify-postgres-roles.sh"
+        with tempfile.TemporaryDirectory() as directory:
+            fake = Path(directory) / "psql"
+            fake.write_text("""#!/bin/sh
+case "$PGPASSWORD" in
+  fixture-invalid) [ "$MODE" = trust ] && echo 1 && exit 0; exit 1 ;;
+  fixture) ;;
+  *) exit 1 ;;
+esac
+case "$MODE" in
+  missing) exit 1 ;;
+  privileged) echo f ;;
+  *) echo t ;;
+esac
+""")
+            fake.chmod(0o700)
+            env = dict(os.environ, PATH=directory + ":" + os.environ["PATH"],
+                       ROLE_PASSWORD="fixture")
+            for mode in ("normal", "trust", "missing", "privileged"):
+                result = subprocess.run(["sh", str(probe), "postgres", "test", "fixture_role", "ROLE_PASSWORD"],
+                                        env=dict(env, MODE=mode), capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, mode == "normal", mode)
+                self.assertNotIn("fixture-invalid", result.stdout + result.stderr)
+            result = subprocess.run(["sh", str(probe), "postgres", "test"], env=env, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+
     def test_final_gate(self):
         gate = job("verification")
         program = textwrap.dedent(gate.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
