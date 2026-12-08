@@ -15,4 +15,6 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       product: ${{ inputs.product }}
+      run_e2e: true
+      run_drill: true
       package_release: ${{ github.ref == 'refs/heads/main' }}

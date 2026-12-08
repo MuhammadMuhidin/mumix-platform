@@ -21,6 +21,12 @@ on:
       package_release:
         type: boolean
         default: false
+      run_e2e:
+        type: boolean
+        default: false
+      run_drill:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -89,18 +95,22 @@ jobs:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
-      - name: 01 · Preflight
+      - name: 01 · Setup — Preflight
         run: |
           docker info >/dev/null
           docker network create proxy
           docker compose config --quiet
-      - name: 02 · Install locked dependencies
+      - name: 01 · Setup — Install locked dependencies
         run: docker build --target dependencies .
+      - name: 02 · Lint
+        run: docker build --target lint .
+      - name: 03 · Typecheck
+        run: docker build --target typecheck .
       - name: 04 · Unit test
         run: docker build --target unit .
       - name: 05 · Production build and built-output tests
         run: docker compose build frontend
-      - name: 07 · Smoke test through isolated proxy network
+      - name: 06 · Integration test (HTTP and isolated proxy network)
         run: |
           docker compose up -d --wait --no-build
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/
@@ -118,12 +128,15 @@ jobs:
               }
             }).catch(error => { console.error(error); process.exitCode = 1; });
           '
-      - name: 08 · Source security
+      - name: 07 · Source security
         run: bash ../../.github/scripts/scan-source.sh landing
-      - name: 08 · Scan tested runtime image
+      - name: 07 · Scan tested runtime image
         run: bash ../../.github/scripts/scan-images.sh mumix-store-frontend:local
-      - if: always()
-        run: docker compose down
+      - name: 08 · Cleanup isolated test resources
+        if: always()
+        run: |
+          docker compose down --remove-orphans
+          if docker network inspect proxy >/dev/null 2>&1; then docker network rm proxy; fi
 
   wedding:
     needs: scope
@@ -153,17 +166,17 @@ jobs:
           cache-dependency-path: |
             apps/wedding/services/*/pnpm-lock.yaml
             apps/wedding/tests/e2e/pnpm-lock.yaml
-      - name: 01 · Check shell script syntax
+      - name: 01 · Setup — Check shell script syntax
         run: |
           bash -n infra/deploy/vps.sh
           bash -n infra/deploy/build-images.sh
           node --check services/backend/start.cjs
           bash infra/deploy/build-images.test.sh
-      - name: 01 · Validate Docker Compose configuration
+      - name: 01 · Setup — Validate Docker Compose configuration
         run: |
           docker compose --env-file .env.example --profile provision config --quiet
           docker compose --env-file .env.example --profile provision config --format json | python3 -c 'import json,sys; cfg=json.load(sys.stdin); assert cfg["name"]=="wedding", cfg["name"]; s=cfg["services"]; assert set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}, sorted(s); assert s["backend"]["image"]==s["worker"]["image"] and "build" not in s["worker"]; assert all(service["container_name"] == cfg["name"]+"-"+name for name,service in s.items()), "Use explicit project-prefixed container names without replica suffix"'
-      - name: 01 · Validate security deployment scripts
+      - name: 01 · Setup — Validate security deployment scripts
         run: |
           bash -n infra/deploy/database-access.sh
           python3 infra/deploy/database-config.test.py
@@ -175,11 +188,11 @@ jobs:
           bash -n infra/security/scan.sh
           python3 -m py_compile infra/deploy/prepare-secrets.py
 
-      - name: 01 · Verify runner
+      - name: 01 · Setup — Verify runner
         run: |
           test "$(node --version)" = v24.22.3
           docker info >/dev/null
-      - name: 02 · Install locked service dependencies
+      - name: 01 · Setup — Install locked service dependencies
         run: |
           failed=0
           for service in auth-service order-service invitation-service media-service web-frontend; do
@@ -188,12 +201,13 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
-      - name: 02 · Install native media test tools
+      - name: 01 · Setup — Install native media test tools
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
-      - name: 02 · Install locked E2E dependencies
+      - name: Extended · Install locked E2E dependencies
+        if: inputs.run_e2e
         run: pnpm --dir tests/e2e install --frozen-lockfile --ignore-scripts
-      - name: 03 · Lint
+      - name: 02 · Lint
         run: |
           failed=0
           for service in auth-service order-service invitation-service media-service web-frontend; do
@@ -442,23 +456,25 @@ jobs:
           curl --fail --silent --show-error --retry 15 --retry-connrefused \
             --retry-delay 2 http://127.0.0.1:3000/health
           curl --fail --silent --show-error http://127.0.0.1:3000/collections > /dev/null
-      - name: 07 · Install Playwright browser
+      - name: Extended · Install Playwright browser
+        if: inputs.run_e2e
         run: pnpm --dir tests/e2e exec playwright install --with-deps chromium
-      - name: 07 · Run browser end-to-end suite
+      - name: Extended · Run browser end-to-end suite
+        if: inputs.run_e2e
         run: pnpm --dir tests/e2e test
-      - name: 08 · Scan exact runtime and migration images
+      - name: 07 · Scan exact runtime and migration images
         run: |
           set -euo pipefail
           refs=$(docker compose --profile provision config --images | sort -u)
           test -n "$refs"
           mapfile -t images <<< "$refs"
           bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media
-      - name: 08 · Source security
+      - name: 07 · Source security
         run: |
           bash infra/security/scan.test.sh
           make -k security
       - name: Upload Playwright diagnostics on failure
-        if: failure()
+        if: failure() && inputs.run_e2e
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-e2e-diagnostics
@@ -472,7 +488,7 @@ jobs:
         run: |
           docker compose ps || true
           docker compose logs --no-color --tail=100 || true
-      - name: Stop isolated CI containers
+      - name: 08 · Cleanup isolated test resources
         if: always()
         run: |
           if [[ -f .env && -f ci.compose.override.yml ]]; then
@@ -495,15 +511,17 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/cash/package-lock.json }
-      - name: 01 · Preflight
+      - name: 01 · Setup — Preflight
         run: |
           test "$(node --version)" = v24.22.3
           docker info >/dev/null
           docker compose version
-      - name: 02 · Install locked dependencies
+      - name: 01 · Setup — Install locked dependencies
         run: npm ci
-      - name: 03 · Static checks
-        run: make test-static
+      - name: 02 · Lint
+        run: npm run lint
+      - name: 03 · Typecheck
+        run: npm run typecheck
       - name: 04 · Unit test
         run: make test-unit
       - name: 05 · Production build
@@ -516,24 +534,28 @@ jobs:
         run: TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
       - name: 06 · Integration and security regression tests
         run: make test-integration
-      - name: 07 · Install Playwright browser
+      - name: Extended · Install Playwright browser
+        if: inputs.run_e2e
         run: npm exec -- playwright install --with-deps chromium
-      - name: 07 · E2E test
+      - name: Extended · E2E test
+        if: inputs.run_e2e
         run: make test-e2e
       - name: Simpan tangkapan layar browser
-        if: ${{ always() }}
+        if: ${{ always() && inputs.run_e2e }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: mumix-phase-4-visual
           path: apps/cash/test-results/phase-4-*/*.png
           if-no-files-found: ignore
-      - name: Hentikan stack dev dengan volume tetap tersimpan
+      - name: Extended · Stop dev stack before drill
+        if: inputs.run_drill
         run: COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml stop
-      - name: 07 · Backup and restore drill
+      - name: Extended · Backup and restore drill
+        if: inputs.run_drill
         run: |
           sudo apt-get update && sudo apt-get install -y rclone
           bash tests/ops/drill.sh
-      - name: 08 · Security gate (source, dependencies, secrets and images)
+      - name: 07 · Security gate (source, dependencies, secrets and images)
         run: |
           failed=0
           bash ../../.github/scripts/scan-source.sh cash || failed=1
@@ -563,6 +585,13 @@ jobs:
             apps/cash/release.sha256
           if-no-files-found: error
 
+      - name: 08 · Cleanup isolated test resources
+        if: always()
+        run: |
+          if [[ -f .local/stack.env ]]; then
+            docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml down --volumes --remove-orphans
+          fi
+
   order:
     name: Order
     needs: scope
@@ -572,16 +601,18 @@ jobs:
     defaults:
       run:
         working-directory: apps/order
+    env:
+      CI_RUN_E2E: ${{ inputs.run_e2e || false }}
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3" }
-      - name: 01 · Preflight
+      - name: 01 · Setup — Preflight
         run: bash infra/verify-release.sh --ci-phase preflight
-      - name: 02 · Install locked dependencies
+      - name: 01 · Setup — Install locked dependencies
         run: bash infra/verify-release.sh --ci-phase install
-      - name: 03 · Lint
+      - name: 02 · Lint
         run: bash infra/verify-release.sh --ci-phase lint
       - name: 03 · Typecheck
         run: bash infra/verify-release.sh --ci-phase typecheck
@@ -592,18 +623,19 @@ jobs:
       - name: 06 · Database and service integration
         id: integration
         run: bash infra/verify-release.sh --ci-phase integration
-      - name: 07 · E2E test
+      - name: Extended · E2E test
+        if: inputs.run_e2e
         run: bash infra/verify-release.sh --ci-phase e2e
-      - name: 08 · Dependency audit
+      - name: 07 · Dependency audit
         if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
         run: bash infra/verify-release.sh --ci-phase dependency
-      - name: 08 · SAST, secrets and configuration
+      - name: 07 · SAST, secrets and configuration
         if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
         run: bash infra/verify-release.sh --ci-phase source
-      - name: 08 · Image scan
+      - name: 07 · Image scan
         if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
         run: bash infra/verify-release.sh --ci-phase image
-      - name: Cleanup isolated test resources
+      - name: 08 · Cleanup isolated test resources
         if: always()
         run: bash infra/verify-release.sh --ci-phase cleanup
 
@@ -617,17 +649,18 @@ jobs:
       run:
         working-directory: apps/booking
     env:
+      CI_RUN_E2E: ${{ inputs.run_e2e || false }}
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/booking/package-lock.json }
-      - name: 01 · Preflight
+      - name: 01 · Setup — Preflight
         run: bash infra/verify-release.sh --ci-phase preflight
-      - name: 02 · Install locked dependencies
+      - name: 01 · Setup — Install locked dependencies
         run: bash infra/verify-release.sh --ci-phase install
-      - name: 03 · Lint
+      - name: 02 · Lint
         run: bash infra/verify-release.sh --ci-phase lint
       - name: 03 · Typecheck
         run: bash infra/verify-release.sh --ci-phase typecheck
@@ -635,17 +668,18 @@ jobs:
         run: bash infra/verify-release.sh --ci-phase unit
       - name: 05 · Production build
         run: bash infra/verify-release.sh --ci-phase build
-      - name: 06 · Database, service integration and E2E test
-        run: |
-          bash infra/verify-release.sh --ci-phase integration
-          bash infra/verify-release.sh --ci-phase e2e
-      - name: 08 · Dependency audit
+      - name: 06 · Database and service integration
+        run: bash infra/verify-release.sh --ci-phase integration
+      - name: Extended · E2E test
+        if: inputs.run_e2e
+        run: bash infra/verify-release.sh --ci-phase e2e
+      - name: 07 · Dependency audit
         run: bash infra/verify-release.sh --ci-phase dependency
-      - name: 08 · SAST, secrets and configuration
+      - name: 07 · SAST, secrets and configuration
         run: bash infra/verify-release.sh --ci-phase source
-      - name: 08 · Image scan
+      - name: 07 · Image scan
         run: bash infra/verify-release.sh --ci-phase image
-      - name: Cleanup isolated test resources
+      - name: 08 · Cleanup isolated test resources
         if: always()
         run: bash infra/verify-release.sh --ci-phase cleanup
 

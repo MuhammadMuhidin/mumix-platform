@@ -1,0 +1,11 @@
+name: Recovery Verification
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cash:
+    uses: ./.github/workflows/ci.yml
+    with:
+      product: cash
+      run_drill: true

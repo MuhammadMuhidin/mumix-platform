@@ -35,6 +35,12 @@ run_product_phases() {
     echo 'Individual phases require a disposable GitHub-hosted runner' >&2
     return 2
   }
+  # Manual release/local verification retains E2E; routine CI has no browser phase.
+  case ${CI_RUN_E2E:-true} in
+    true) ;;
+    false) PRODUCT_PHASES=(preflight install lint typecheck unit build integration dependency source image) ;;
+    *) echo 'Invalid CI_RUN_E2E' >&2; return 2 ;;
+  esac
   umask 077
   phase_root="$RUNNER_TEMP/mumix-$phase_product-phases"
   local requested=$2 index=-1 i collect_tail=false rc

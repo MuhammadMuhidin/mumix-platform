@@ -41,18 +41,33 @@ class FlowTests(unittest.TestCase):
         for name in GATES[:-1]:
             self.assertIn("needs: scope", job(name))
         self.assertIn("id: operations", job("scope"))
-        ordered(job("landing"), "01 · Preflight", "02 · Install", "04 · Unit", "05 · Production", "07 · Smoke", "08 · Source", "08 · Scan")
-        ordered(job("wedding"), "01 · Check shell", "02 · Install locked service",
-                "03 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production",
+        ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
+        ordered(job("wedding"), "01 · Setup — Check shell", "01 · Setup — Install locked service",
+                "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production",
                 "05 · Build production containers", "06 · Service integration", "06 · Apply independent",
-                "07 · Run browser", "08 · Scan", "08 · Source security")
-        ordered(job("cash"), "01 · Preflight", "02 · Install", "03 · Static",
+                "Extended · Run browser", "07 · Scan", "07 · Source security", "08 · Cleanup")
+        ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
                 "04 · Unit", "05 · Production", "06 · Prepare", "06 · Integration",
-                "07 · E2E", "08 · Security")
+                "Extended · E2E", "07 · Security", "08 · Cleanup")
         for name in ("order", "booking"):
             ordered(job(name), *(f"--ci-phase {phase}" for phase in
                 ("preflight", "install", "lint", "typecheck", "unit", "build", "integration",
                  "e2e", "dependency", "source", "image", "cleanup")))
+
+    def test_extended_gates_are_opt_in(self):
+        for product in ("wedding", "cash", "order", "booking"):
+            source = job(product)
+            for step in re.split(r"(?m)^      - ", source):
+                if re.search(r"(?i)name:.*(?:E2E|Playwright|end-to-end|tangkapan layar browser)", step):
+                    self.assertIn("inputs.run_e2e", step, (product, step.splitlines()[0]))
+        self.assertIn("if: inputs.run_drill", job("cash"))
+        self.assertIn("run_e2e: true", (ROOT / ".github/workflows/browser.yml").read_text())
+        self.assertIn("run_drill: true", (ROOT / ".github/workflows/operations.yml").read_text())
+        release = (ROOT / ".github/workflows/release.yml").read_text()
+        self.assertIn("run_e2e: true", release)
+        self.assertIn("run_drill: true", release)
+        for product in ("order", "booking"):
+            self.assertIn("CI_RUN_E2E:", job(product))
 
     def test_order_collects_tail_failures_without_passing_them(self):
         source = job("order")
@@ -81,7 +96,7 @@ run_product_phases --ci-phase "$2"
         for product in ("order", "booking"):
             with tempfile.TemporaryDirectory() as directory:
                 env = dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted",
-                           RUNNER_TEMP=directory, FAIL_INTEGRATION="0")
+                           RUNNER_TEMP=directory, FAIL_INTEGRATION="0", CI_RUN_E2E="true")
                 def run(phase, **overrides):
                     return subprocess.run(["bash", "-c", shell, "_", str(runner), phase, product],
                                           cwd=ROOT, env=dict(env, **overrides), capture_output=True, text=True)
@@ -104,6 +119,36 @@ run_product_phases --ci-phase "$2"
                     self.assertNotEqual(run("dependency").returncode, 0)
                     self.assertNotEqual(run("image").returncode, 0)
                 self.assertEqual(run("cleanup").returncode, 0)
+
+    def test_routine_phases_skip_browser_but_require_integration(self):
+        runner = ROOT / ".github/scripts/run-product-phases.sh"
+        shell = r'''
+set -euo pipefail
+phase_product="$3"
+phase_collect_tail_failures=true
+source "$1"
+for phase in preflight install lint typecheck unit build dependency source image cleanup; do
+  eval "phase_$phase() { :; }"
+done
+phase_integration() { test "${FAIL_INTEGRATION:-0}" = 0; }
+phase_e2e() { return 99; }
+run_product_phases --ci-phase "$2"
+'''
+        for product in ("order", "booking"):
+            with tempfile.TemporaryDirectory() as directory:
+                env = dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted",
+                           RUNNER_TEMP=directory, CI_RUN_E2E="false")
+                def run(phase, **overrides):
+                    return subprocess.run(["bash", "-c", shell, "_", str(runner), phase, product],
+                                          cwd=ROOT, env=dict(env, **overrides), capture_output=True, text=True)
+                for phase in ("preflight", "install", "lint", "typecheck", "unit", "build"):
+                    self.assertEqual(run(phase).returncode, 0, phase)
+                self.assertNotEqual(run("integration", FAIL_INTEGRATION="1").returncode, 0)
+                self.assertNotEqual(run("dependency").returncode, 0)
+                self.assertEqual(run("integration").returncode, 0)
+                self.assertNotEqual(run("e2e").returncode, 0)
+                for phase in ("dependency", "source", "image", "cleanup"):
+                    self.assertEqual(run(phase).returncode, 0, phase)
 
     def test_final_gate(self):
         gate = job("verification")

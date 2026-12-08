@@ -5,6 +5,26 @@ RUN --mount=type=cache,id=mumix-landing-npm,target=/root/.npm --mount=type=secre
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
     npm ci --no-audit --no-fund
 USER node
+# Static analysis tooling is locked separately and never shipped in runtime images.
+FROM dependencies AS static-dependencies
+USER root
+COPY tooling/package.json tooling/package-lock.json ./tooling/
+RUN --mount=type=cache,id=mumix-landing-npm,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
+    if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
+    npm ci --prefix tooling --no-audit --no-fund
+FROM static-dependencies AS static-source
+COPY --chown=node:node astro.config.mjs tsconfig.json ./
+COPY --chown=node:node tooling/eslint.config.mjs ./tooling/
+COPY --chown=node:node src ./src
+COPY --chown=node:node public ./public
+COPY --chown=node:node tests ./tests
+RUN chown -R node:node /app
+USER node
+FROM static-source AS lint
+RUN npm run lint
+FROM lint AS typecheck
+RUN npm run typecheck
+
 FROM dependencies AS unit
 USER root
 RUN --mount=type=bind,target=/source \
