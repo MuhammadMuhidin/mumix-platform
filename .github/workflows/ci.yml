@@ -590,14 +590,18 @@ jobs:
       - name: 05 · Production build
         run: bash infra/verify-release.sh --ci-phase build
       - name: 06 · Database and service integration
+        id: integration
         run: bash infra/verify-release.sh --ci-phase integration
       - name: 07 · E2E test
         run: bash infra/verify-release.sh --ci-phase e2e
       - name: 08 · Dependency audit
+        if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
         run: bash infra/verify-release.sh --ci-phase dependency
       - name: 08 · SAST, secrets and configuration
+        if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
         run: bash infra/verify-release.sh --ci-phase source
       - name: 08 · Image scan
+        if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
         run: bash infra/verify-release.sh --ci-phase image
       - name: Cleanup isolated test resources
         if: always()

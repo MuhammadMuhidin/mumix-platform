@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 phase_product=order
+# CI only: report every independent tail gate; each failing phase still exits nonzero.
+phase_collect_tail_failures=true
 source ../../.github/scripts/run-product-phases.sh
 phase_preflight() {
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]] || { echo 'Node 24 required'; exit 1; }

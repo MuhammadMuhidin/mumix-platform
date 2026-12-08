@@ -37,7 +37,7 @@ run_product_phases() {
   }
   umask 077
   phase_root="$RUNNER_TEMP/mumix-$phase_product-phases"
-  local requested=$2 index=-1 i
+  local requested=$2 index=-1 i collect_tail=false rc
   if [[ $requested == cleanup ]]; then
     if [[ -d $phase_root && ! -L $phase_root ]]; then phase_dispose; fi
     return
@@ -46,16 +46,40 @@ run_product_phases() {
     if [[ ${PRODUCT_PHASES[$i]} == "$requested" ]]; then index=$i; break; fi
   done
   (( index >= 0 )) || { echo 'Unknown phase' >&2; return 2; }
+  # Order may collect independent E2E/security failures after successful integration.
+  # Never change the local verifier or any other product's fail-fast behavior.
+  if [[ ${phase_collect_tail_failures:-false} == true && $phase_product == order ]] && (( index >= 7 )); then
+    collect_tail=true
+  fi
   if (( index == 0 )); then
     mkdir -m 700 -- "$phase_root"
     git rev-parse HEAD > "$phase_root/revision"
   else
     [[ -d $phase_root && ! -L $phase_root && -f $phase_root/revision ]]
     [[ $(cat "$phase_root/revision") == "$(git rev-parse HEAD)" ]]
-    [[ $(cat "$phase_root/completed") == "${PRODUCT_PHASES[$((index-1))]}" ]] || {
-      echo 'Previous verification phase did not complete' >&2; return 2;
+    local predecessor="$phase_root/completed"
+    if [[ $collect_tail == true ]]; then
+      [[ -f $phase_root/integration-ok ]] || { echo 'Integration did not succeed' >&2; return 2; }
+      predecessor="$phase_root/attempted"
+    fi
+    [[ -f $predecessor && $(cat "$predecessor") == "${PRODUCT_PHASES[$((index-1))]}" ]] || {
+      echo 'Previous verification phase did not complete or run in order' >&2; return 2;
     }
   fi
-  phase_run "$requested"
+  if [[ $collect_tail == true ]]; then
+    # Run in its own shell: do not suppress errexit within multi-command phases.
+    set +e
+    ( set -euo pipefail; phase_run "$requested" )
+    rc=$?
+    set -e
+    printf '%s\n' "$requested" > "$phase_root/attempted"
+    if (( rc )); then return "$rc"; fi
+  else
+    phase_run "$requested"
+    if [[ ${phase_collect_tail_failures:-false} == true && $phase_product == order && $requested == integration ]]; then
+      touch "$phase_root/integration-ok"
+      printf '%s\n' "$requested" > "$phase_root/attempted"
+    fi
+  fi
   printf '%s\n' "$requested" > "$phase_root/completed"
 }

@@ -54,6 +54,57 @@ class FlowTests(unittest.TestCase):
                 ("preflight", "install", "lint", "typecheck", "unit", "build", "integration",
                  "e2e", "dependency", "source", "image", "cleanup")))
 
+    def test_order_collects_tail_failures_without_passing_them(self):
+        source = job("order")
+        self.assertEqual(source.count("!cancelled() && steps.integration.outcome == 'success'"), 3)
+        self.assertNotIn("continue-on-error:", source)
+        runner = ROOT / ".github/scripts/run-product-phases.sh"
+        shell = r'''
+set -euo pipefail
+phase_product="$3"
+phase_collect_tail_failures=true
+source "$1"
+phase_preflight() { :; }
+phase_install() { :; }
+phase_lint() { :; }
+phase_typecheck() { :; }
+phase_unit() { :; }
+phase_build() { :; }
+phase_integration() { test "${FAIL_INTEGRATION:-0}" = 0; }
+phase_e2e() { return 17; }
+phase_dependency() { return 19; }
+phase_source() { false; echo "must not reach"; }
+phase_image() { echo "image ran"; }
+phase_cleanup() { :; }
+run_product_phases --ci-phase "$2"
+'''
+        for product in ("order", "booking"):
+            with tempfile.TemporaryDirectory() as directory:
+                env = dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted",
+                           RUNNER_TEMP=directory, FAIL_INTEGRATION="0")
+                def run(phase, **overrides):
+                    return subprocess.run(["bash", "-c", shell, "_", str(runner), phase, product],
+                                          cwd=ROOT, env=dict(env, **overrides), capture_output=True, text=True)
+                for phase in ("preflight", "install", "lint", "typecheck", "unit", "build"):
+                    self.assertEqual(run(phase).returncode, 0, phase)
+                self.assertNotEqual(run("integration", FAIL_INTEGRATION="1").returncode, 0)
+                self.assertNotEqual(run("e2e").returncode, 0)
+                self.assertEqual(run("integration").returncode, 0)
+                self.assertEqual(run("e2e").returncode, 17)
+                self.assertNotEqual(run("source").returncode, 0)  # cannot jump over dependency
+                if product == "order":
+                    self.assertEqual(run("dependency").returncode, 19)
+                    failed = run("source")
+                    self.assertEqual(failed.returncode, 1)
+                    self.assertNotIn("must not reach", failed.stdout)
+                    image = run("image")
+                    self.assertEqual(image.returncode, 0)
+                    self.assertIn("image ran", image.stdout)
+                else:
+                    self.assertNotEqual(run("dependency").returncode, 0)
+                    self.assertNotEqual(run("image").returncode, 0)
+                self.assertEqual(run("cleanup").returncode, 0)
+
     def test_final_gate(self):
         gate = job("verification")
         program = textwrap.dedent(gate.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
