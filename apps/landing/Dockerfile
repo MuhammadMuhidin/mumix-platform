@@ -38,7 +38,12 @@ USER node
 RUN npm run build && node --test tests/portal.test.mjs
 
 FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
-COPY --chown=nginx:nginx nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY --chown=nginx:nginx --from=build /app/dist/ /usr/share/nginx/html/
+COPY nginx/nginx.conf /etc/nginx/nginx.conf
+COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist/ /usr/share/nginx/html/
 USER nginx
+# Validate the real runtime configuration as the unprivileged user during Build.
+RUN nginx -t
 EXPOSE 8080
+ENTRYPOINT ["nginx"]
+CMD ["-g", "daemon off;"]

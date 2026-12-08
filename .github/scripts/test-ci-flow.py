@@ -57,6 +57,25 @@ class FlowTests(unittest.TestCase):
                 ("preflight", "install", "lint", "typecheck", "unit", "build", "integration",
                  "e2e", "dependency", "source", "image", "cleanup")))
 
+    def test_landing_runtime_port_and_unprivileged_nginx_contract(self):
+        landing = ROOT / "apps/landing"
+        dockerfile = (landing / "Dockerfile").read_text()
+        main = (landing / "nginx/nginx.conf").read_text()
+        server = (landing / "nginx/default.conf").read_text()
+        compose = (landing / "docker-compose.yml").read_text()
+        deploy = (ROOT / "infra/deploy/landing.sh").read_text()
+        ordered(dockerfile, "COPY nginx/nginx.conf /etc/nginx/nginx.conf",
+                "USER nginx", "RUN nginx -t", "EXPOSE 8080")
+        self.assertNotRegex(main, r"(?m)^\\s*user\\s")
+        self.assertIn("pid /tmp/nginx.pid;", main)
+        for name in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"):
+            self.assertIn(f"{name}_temp_path /tmp/", main)
+        self.assertIn("listen 8080;", server)
+        self.assertIn("http://127.0.0.1:8080/healthz", compose)
+        self.assertIn("http://127.0.0.1:8080/", deploy)
+        self.assertIn("http://landing-frontend:8080/demo/old", job("landing"))
+        ordered(job("landing"), "Show Landing runtime diagnostics on failure", "08 · Cleanup")
+
     def test_wedding_storage_build_keeps_all_images_and_is_disposable(self):
         source = job("wedding")
         ordered(source, 'test "$RUNNER_ENVIRONMENT" = github-hosted',
