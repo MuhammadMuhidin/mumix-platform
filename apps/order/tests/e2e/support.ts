@@ -98,7 +98,7 @@ export async function createPlan(page: Page, name: string, days: number, price: 
   return { name, days, price, selection: name + " · Rp" + price.toLocaleString("id-ID") };
 }
 export type Plan = Awaited<ReturnType<typeof createPlan>>;
-export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, name: string, slug: string, username: string, observe?: (page: Page) => void) {
+export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, name: string, slug: string, username: string, observe?: (page: Page) => void, capture = true) {
   await admin.goto("/admin?bagian=aktivasi");
   await expect(admin).toHaveURL(/\/admin\?bagian=aktivasi$/);
   const form = section(admin, "Aktifkan outlet");
@@ -125,13 +125,13 @@ export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, 
   expect(await form.locator("form").evaluate((el: HTMLFormElement) => el.checkValidity())).toBe(true);
   await form.getByRole("button", { name: "Buat akun dan aktifkan" }).click();
   const temporary = await temporaryCredential(admin);
-  await admin.goto("/admin?bagian=pelanggan");
+  await admin.goto("/admin?bagian=pelanggan&q=" + encodeURIComponent(username));
   await expect(admin.getByText(slug + " · " + username)).toBeVisible();
   const context = await browser.newContext({ baseURL: origin, viewport: mobile });
   try {
     const page = await context.newPage();
     observe?.(page);
-    const secret = await activatePassword(page, username, temporary, true);
+    const secret = await activatePassword(page, username, temporary, capture);
     return { context, page, secret, username, slug, name };
   } catch (error) {
     await context.close();
@@ -140,5 +140,8 @@ export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, 
 }
 export function success(response: APIResponse) {
   const headers = response.headers();
-  return response.status() < 400 && /[?&]success=1(?:&|$)/.test(headers["x-action-redirect"] ?? headers.location ?? "");
+  const target = headers["x-action-redirect"]?.split(";")[0] ?? headers.location;
+  if (!target || response.status() >= 400) return false;
+  try { return new URL(target, origin).searchParams.get("success") === "1"; }
+  catch { return false; }
 }

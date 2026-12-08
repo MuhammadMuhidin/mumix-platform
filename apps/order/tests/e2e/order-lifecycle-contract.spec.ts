@@ -160,6 +160,13 @@ async function assertReports(owner: Page) {
   expect((await file.body()).subarray(0, 2).toString()).toBe("PK");
 }
 
+async function saveSettings(owner: Page) {
+  const before = owner.url();
+  await button(owner, "Simpan pengaturan").click();
+  await expect.poll(() => owner.url()).not.toBe(before);
+  await expect(owner).toHaveURL(/success=1/);
+}
+
 async function assertThermal(owner: Page, cashier: Page, detail: string) {
   await owner.goto("/dashboard/manage?bagian=identitas");
   const fee = owner.getByLabel("Biaya layanan (%)", { exact: true });
@@ -168,15 +175,13 @@ async function assertThermal(owner: Page, cashier: Page, detail: string) {
   await expect(tax).toHaveValue("0");
   await fee.fill("2,55");
   await tax.fill("10");
-  await button(owner, "Simpan pengaturan").click();
-  await expect(owner).toHaveURL(/success/);
+  await saveSettings(owner);
   await owner.reload();
   await expect(fee).toHaveValue("2.55");
   await expect(tax).toHaveValue("10");
   await fee.fill("0");
   await tax.fill("0");
-  await button(owner, "Simpan pengaturan").click();
-  await expect(owner).toHaveURL(/success/);
+  await saveSettings(owner);
   await expect(fee).toHaveValue("0");
   await expect(tax).toHaveValue("0");
   for (const width of [58, 80]) {
@@ -185,8 +190,7 @@ async function assertThermal(owner: Page, cashier: Page, detail: string) {
     await expect(paper).toBeVisible();
     await paper.selectOption(String(width));
     await expect(paper).toHaveValue(String(width));
-    await button(owner, "Simpan pengaturan").click();
-    await expect(owner).toHaveURL(/success/);
+    await saveSettings(owner);
     await cashier.goto(detail + "/print?kind=receipt");
     await cashier.emulateMedia({ media: "print" });
     const receipt = cashier.locator(".receipt");
@@ -200,7 +204,105 @@ async function assertThermal(owner: Page, cashier: Page, detail: string) {
   await cashier.emulateMedia({ media: "screen" });
 }
 
-test("current Order lifecycle: provisioning, QR checkout, payment, reports and tenant isolation", async ({ browser, page: admin }) => {
+
+type Scenario = "provisioning" | "qr" | "cashier" | "reports" | "isolation" | "rate";
+async function basicSetup(admin: Page, browser: import("@playwright/test").Browser, contexts: BrowserContext[], suffix: string, watch: (page: Page) => void, needsCashier: boolean) {
+  await loginAdmin(admin);
+  const plan = await createPlan(admin, "Paket E2E " + suffix, 30, 50000);
+  const fixture = await provisionOwner(admin, browser, plan, "Outlet E2E " + suffix, "e2e-" + suffix, "owner-" + suffix, watch, false);
+  contexts.push(fixture.context);
+  const owner = fixture.page;
+  await owner.goto("/dashboard/manage?bagian=kategori");
+  const category = section(owner, "Kategori");
+  await category.getByRole("button", { name: "+ Tambah kategori", exact: true }).click();
+  await category.getByLabel("Nama kategori").fill("Makanan");
+  await category.getByRole("button", { name: "Tambah kategori", exact: true }).click();
+  await expect(category.getByText("Makanan", { exact: true })).toBeVisible();
+  await owner.goto("/dashboard/manage?bagian=menu");
+  const menu = section(owner, "Menu");
+  await menu.getByRole("button", { name: "+ Tambah menu", exact: true }).click();
+  const dialog = owner.getByRole("dialog", { name: "Tambah menu", exact: true });
+  await dialog.getByLabel("Nama menu").fill("Nasi Goreng");
+  await dialog.getByLabel("Harga (Rp)", { exact: true }).fill("20000");
+  await dialog.getByRole("button", { name: "Tambah menu", exact: true }).click();
+  await expect(menu.getByText("Nasi Goreng · Rp20.000", { exact: true })).toBeVisible();
+  const table = await addTable(owner, "Meja 01");
+  const secondTable = await addTable(owner, "Meja 02");
+  await owner.goto("/dashboard/manage?bagian=jadwal");
+  const schedule = section(owner, "Jadwal mingguan");
+  for (const day of days) {
+    const row = schedule.getByRole("region", { name: day, exact: true });
+    await row.getByLabel("Status " + day).selectOption("full");
+    await expect(row.getByText("Tersimpan", { exact: true })).toBeVisible();
+  }
+  await owner.reload();
+  for (const day of days) await expect(schedule.getByLabel("Status " + day)).toHaveValue("full");
+  let cashierTemporary = "";
+  if (needsCashier) {
+    await owner.goto("/dashboard/manage?bagian=kasir");
+    const staff = section(owner, "Akun kasir");
+    await staff.getByRole("button", { name: "+ Buat kasir", exact: true }).click();
+    await staff.getByLabel("Username", { exact: true }).fill("cashier-" + suffix);
+    await staff.getByRole("button", { name: "Buat kasir", exact: true }).click();
+    cashierTemporary = await temporaryCredential(owner);
+    await owner.reload();
+    await expect(staff.getByText("cashier-" + suffix, { exact: true })).toBeVisible();
+  }
+  return { plan, owner, table, secondTable, cashierTemporary };
+}
+
+async function seedOrder(guest: Page, href: string) {
+  await guest.goto(href);
+  await expect(guest.getByRole("heading", { name: "Nasi Goreng", exact: true })).toBeVisible();
+  await button(guest, "Tambah").click();
+  await expect(guest.getByRole("heading", { name: "Total Rp20.000", exact: true })).toBeVisible();
+  await guest.getByLabel("Nama panggilan (opsional)").fill("Tamu E2E");
+  const pending = guest.waitForResponse(r => r.url().endsWith("/api/orders") && r.request().method() === "POST");
+  await button(guest, "Buat pesanan").click();
+  const response = await pending;
+  expect(response.ok()).toBe(true);
+  const payload = response.request().postDataJSON() as QRPayload;
+  const { id } = await response.json() as { id: string };
+  expect(id).toMatch(/^[a-f0-9-]{36}$/);
+  await expect(guest).toHaveURL(/\/receipt\/[a-f0-9]{64}$/);
+  return { id, payload };
+}
+
+async function seedPaidOrder(cashier: Page, guest: Page, id: string) {
+  const detail = "/dashboard/orders/" + id;
+  await cashier.goto(detail);
+  await link(cashier, "Ubah pesanan").click();
+  await cashier.getByLabel("Nama panggilan (opsional)").fill("Tamu E2E diperbarui");
+  const pending = cashier.waitForResponse(r => r.url().endsWith("/api/orders") && r.request().method() === "POST");
+  await button(cashier, "Simpan perubahan").click();
+  const response = await pending;
+  expect(response.ok()).toBe(true);
+  const edit = response.request().postDataJSON() as EditPayload;
+  await expect(cashier).toHaveURL(new RegExp("/dashboard/orders/" + id + "$"));
+  await button(cashier, "Proses pembayaran").click();
+  await expect(button(cashier, "Mulai penerimaan uang")).toBeVisible();
+  await cashier.getByLabel("Rincian telah disetujui pengunjung dan seluruh menu tersedia.").check();
+  await button(cashier, "Mulai penerimaan uang").click();
+  await cashier.getByLabel("Uang diterima (Rp)").fill("50000");
+  await cashier.getByLabel("Dana telah diterima dan transaksi tidak dapat dibatalkan.").check();
+  await button(cashier, "Konfirmasi lunas").click();
+  await expect(cashier.getByRole("heading", { name: "Lunas", exact: true })).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByRole("heading", { name: "Lunas", exact: true })).toBeVisible();
+  return { detail, edit };
+}
+
+const scenarios: { phase: Scenario; title: string }[] = [
+  { phase: "provisioning", title: "Order lifecycle: admin provisioning, account security and owner onboarding" },
+  { phase: "qr", title: "Order lifecycle: QR cart, cross-tab sync, receipt and idempotent creation" },
+  { phase: "cashier", title: "Order lifecycle: cashier queue, edit, payment lock and confirmation replay" },
+  { phase: "reports", title: "Order lifecycle: paid transaction reports and thermal printing" },
+  { phase: "isolation", title: "Order lifecycle: photo and tenant isolation, renewal and account reset" },
+  { phase: "rate", title: "Order lifecycle: per-table rate limit and QR rotation" },
+];
+for (const { phase, title } of scenarios) {
+test(title, async ({ browser, page: admin }) => {
+  // Every scenario provisions its own outlet; failure in one never skips the others.
   test.setTimeout(420000);
   const contexts: BrowserContext[] = [];
   const errors: string[] = [];
@@ -213,7 +315,9 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
   watch(admin);
   const suffix = nonce(), outletName = "Outlet E2E " + suffix, slug = "e2e-" + suffix;
   const username = "owner-" + suffix, cashierName = "cashier-" + suffix;
+  const finish = () => expect(errors).toEqual([]);
   try {
+    if (phase === "provisioning") {
     const plan = await test.step("admin plan and public subscription presentation", async () => {
       await loginAdmin(admin);
       await admin.setViewportSize(mobile);
@@ -236,7 +340,7 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
     const ownerFixture = await provisionOwner(admin, browser, plan, outletName, slug, username, watch);
     contexts.push(ownerFixture.context);
     const owner = ownerFixture.page;
-    const { table, secondTable, cashierTemporary } = await test.step("owner password, onboarding, catalog, operating schedule and staff", async () => {
+    await test.step("owner password, onboarding, catalog, operating schedule and staff", async () => {
       await assertPasswordGuard(owner);
       await inspectLayout(owner, "dashboard");
       const onboarding = owner.getByRole("region", { name: "Siapkan outlet Anda" });
@@ -289,12 +393,18 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       return { table, secondTable, cashierTemporary };
     });
 
+      finish();
+      return;
+    }
+    const { plan, owner, table, secondTable, cashierTemporary } = await test.step("independent outlet fixture", () =>
+      basicSetup(admin, browser, contexts, suffix, watch, phase !== "qr" && phase !== "rate"));
     const guestContext = await browser.newContext({ baseURL: origin, viewport: mobile });
     contexts.push(guestContext);
     const guest = await guestContext.newPage();
-    const secondTab = await guestContext.newPage();
-    watch(guest); watch(secondTab);
-
+    watch(guest);
+    if (phase === "qr") {
+      const secondTab = await guestContext.newPage();
+      watch(secondTab);
     const original = await test.step("guest QR-only cart, cross-tab sync, and submitted receipt", async () => {
       expect((await guest.goto("/" + slug))?.status()).toBe(404);
       await guest.goto(table.href);
@@ -311,7 +421,13 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
         const gap = () => guest.evaluate(() => document.querySelector(".cart-jump")!.getBoundingClientRect().top - document.querySelector(".cart-summary")!.getBoundingClientRect().bottom);
         await expect.poll(gap).toBeGreaterThanOrEqual(4);
         await expect.poll(gap).toBeLessThanOrEqual(24);
-        await expect(button(guest, "Buat pesanan")).toBeInViewport();
+        await expect(button(guest, "Buat pesanan")).toBeInViewport({ ratio: 1 });
+        const clear = () => guest.evaluate(() => {
+          const submit = document.querySelector(".cart-summary > button")!.getBoundingClientRect();
+          const dock = document.querySelector(".cart-jump")!.getBoundingClientRect();
+          return submit.bottom <= dock.top && dock.bottom <= innerHeight;
+        });
+        await expect.poll(clear).toBe(true);
       }
       await guest.setViewportSize(mobile);
       await secondTab.goto(table.href);
@@ -350,7 +466,7 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
     const newOrder = (name: string, token = original.token) => post({ ...original, token, order: {
       ...original.order, guestName: name, requestKey: randomUUID(), receiptToken: randomBytes(32).toString("hex"),
     } });
-    const independent = await test.step("stale prices rejected and committed request retries are idempotent", async () => {
+    await test.step("stale prices rejected and committed request retries are idempotent", async () => {
       await changePrice(owner, 25000);
       expect((await newOrder("Harga lama")).status()).toBe(409);
       const retries = await Promise.all([post(original), post(original)]);
@@ -366,11 +482,57 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       return ids;
     });
 
+      finish();
+      return;
+    }
+    const { id, payload: original } = await test.step("create QR order fixture", () => seedOrder(guest, table.href));
+    const post = (data: QRPayload) => guest.request.post("/api/orders", { headers: { origin }, data });
+    const newOrder = (name: string, token = original.token) => post({ ...original, token, order: {
+      ...original.order, guestName: name, requestKey: randomUUID(), receiptToken: randomBytes(32).toString("hex"),
+    } });
+    if (phase === "rate") {
+    await test.step("per-table rate limit survives token rotation", async () => {
+      let limited = false;
+      for (let i = 0; i < 21; i++) {
+        const response = await newOrder("Batas pesanan " + i);
+        if (response.status() === 429) {
+          expect(Number(response.headers()["retry-after"])).toBeGreaterThan(0);
+          limited = true;
+          break;
+        }
+        expect(response.status()).toBe(200);
+      }
+      expect(limited).toBe(true);
+      expect((await newOrder("Meja kedua", secondTable.token)).status()).toBe(200);
+      await owner.goto("/dashboard/manage?bagian=meja");
+      const card = section(owner, "Meja").locator("article").filter({ hasText: "Meja 01" });
+      const trigger = card.getByRole("button", { name: "Pengaturan meja" });
+      const dialog = owner.getByRole("dialog", { name: "Pengaturan Meja 01" });
+      await trigger.click();
+      await dialog.getByLabel("Ganti tautan (tautan lama tidak berlaku)").check();
+      owner.once("dialog", native => native.accept());
+      await dialog.getByRole("button", { name: "Simpan meja" }).click();
+      await expect.poll(async () => (await guest.request.get(table.href)).status()).toBe(404);
+      expect((await post(original)).ok()).toBe(false);
+      await owner.reload();
+      await trigger.click();
+      const rotated = (await dialog.getByLabel("Tautan meja").inputValue()).split("/").at(-1);
+      expect(rotated).toMatch(/^[a-f0-9]{64}$/);
+      expect((await newOrder("Setelah rotasi", rotated!)).status()).toBe(429);
+    });
+      finish();
+      return;
+    }
     const cashierContext = await browser.newContext({ baseURL: origin, viewport: mobile });
     contexts.push(cashierContext);
     const cashier = await cashierContext.newPage();
     watch(cashier);
-    const edit = await test.step("cashier first login, queue filters, sound, cancellation and edit idempotency", async () => {
+    if (phase === "cashier") {
+      const responses = await Promise.all(Array.from({ length: 4 }, (_, i) => newOrder("Meja bersama " + i)));
+      for (const response of responses) expect(response.ok()).toBe(true);
+      const independent = await Promise.all(responses.map(async response => (await response.json()).id as string));
+      expect(new Set(independent).size).toBe(4);
+    await test.step("cashier first login, queue filters, sound, cancellation and edit idempotency", async () => {
       await activatePassword(cashier, cashierName, cashierTemporary, true);
       await cashier.goto("/dashboard/orders/new");
       await inspectLayout(cashier, "cashier-cart");
@@ -433,7 +595,7 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       return payload;
     });
 
-    const detail = await test.step("checkout lock, payment response replay, immutable paid receipt", async () => {
+    await test.step("checkout lock, payment response replay, immutable paid receipt", async () => {
       await button(cashier, "Proses pembayaran").click();
       await expect(button(cashier, "Mulai penerimaan uang")).toBeVisible();
       const path = new URL(cashier.url()).pathname;
@@ -475,11 +637,20 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       return path;
     });
 
+      finish();
+      return;
+    }
+    await activatePassword(cashier, cashierName, cashierTemporary);
+    const { detail, edit } = await test.step("independent paid order fixture", () => seedPaidOrder(cashier, guest, id));
+    if (phase === "reports") {
     await test.step("thermal layouts, fee precision and report filters", async () => {
       await assertThermal(owner, cashier, detail);
       await assertReports(owner);
     });
 
+      finish();
+      return;
+    }
     await test.step("concurrent photo uploads and cross-tenant access denial", async () => {
       const photoPath = "/api/menu-photo/" + original.order.lines[0].menuId;
       const photo = await sharp({ create: { width: 32, height: 24, channels: 3, background: "#94693f" } }).png().toBuffer();
@@ -521,7 +692,7 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       expect((await owner.request.delete(photoPath, { headers: { origin } })).ok()).toBe(true);
       expect((await owner.request.get(photoPath)).status()).toBe(404);
 
-      await admin.goto("/admin?bagian=pelanggan");
+      await admin.goto("/admin?bagian=pelanggan&q=" + encodeURIComponent(other.username));
       const row = admin.getByRole("row").filter({ hasText: other.username });
       await row.getByRole("button", { name: "Perpanjang", exact: true }).click();
       const renewal = admin.getByRole("dialog", { name: "Perpanjang " + other.name });
@@ -543,7 +714,7 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
         await expect(admin.getByRole("status").filter({ hasText: "Perubahan tersimpan." })).toBeVisible();
         expect(successful).toBe(2);
       } finally { await admin.unroute(renewalRoute); }
-      await admin.goto("/admin?bagian=riwayat");
+      await admin.goto("/admin?bagian=riwayat&q=" + encodeURIComponent(other.slug));
       await expect(admin.getByText(other.name + " · " + plan.name, { exact: false })).toHaveCount(1);
       await expect(admin.getByText(other.name + " · " + short.name, { exact: false })).toHaveCount(1);
       const exportHref = (await link(admin, "Ekspor CSV").getAttribute("href"))!;
@@ -554,7 +725,7 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       await outsider.goto("/dashboard");
       await expect(outsider.getByText(/Langganan berakhir dalam/)).toHaveCount(0);
 
-      await admin.goto("/admin?bagian=pelanggan");
+      await admin.goto("/admin?bagian=pelanggan&q=" + encodeURIComponent(other.username));
       await row.getByRole("button", { name: "Detail akun" }).click();
       const account = admin.getByRole("dialog", { name: "Pengaturan akun " + other.name });
       await account.getByLabel("Reset kata sandi sementara (24 jam)").check();
@@ -598,37 +769,9 @@ test("current Order lifecycle: provisioning, QR checkout, payment, reports and t
       }).toBe("/login");
     });
 
-    await test.step("per-table rate limit survives token rotation", async () => {
-      let limited = false;
-      for (let i = 0; i < 21; i++) {
-        const response = await newOrder("Batas pesanan " + i);
-        if (response.status() === 429) {
-          expect(Number(response.headers()["retry-after"])).toBeGreaterThan(0);
-          limited = true;
-          break;
-        }
-        expect(response.status()).toBe(200);
-      }
-      expect(limited).toBe(true);
-      expect((await newOrder("Meja kedua", secondTable.token)).status()).toBe(200);
-      await owner.goto("/dashboard/manage?bagian=meja");
-      const card = section(owner, "Meja").locator("article").filter({ hasText: "Meja 01" });
-      const trigger = card.getByRole("button", { name: "Pengaturan meja" });
-      const dialog = owner.getByRole("dialog", { name: "Pengaturan Meja 01" });
-      await trigger.click();
-      await dialog.getByLabel("Ganti tautan (tautan lama tidak berlaku)").check();
-      owner.once("dialog", native => native.accept());
-      await dialog.getByRole("button", { name: "Simpan meja" }).click();
-      await expect.poll(async () => (await guest.request.get(table.href)).status()).toBe(404);
-      expect((await post(original)).ok()).toBe(false);
-      await owner.reload();
-      await trigger.click();
-      const rotated = (await dialog.getByLabel("Tautan meja").inputValue()).split("/").at(-1);
-      expect(rotated).toMatch(/^[a-f0-9]{64}$/);
-      expect((await newOrder("Setelah rotasi", rotated!)).status()).toBe(429);
-    });
-    expect(errors).toEqual([]);
+    finish();
   } finally {
     await Promise.all(contexts.map(context => context.close()));
   }
 });
+}
