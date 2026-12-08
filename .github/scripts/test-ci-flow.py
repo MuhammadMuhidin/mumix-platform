@@ -76,6 +76,22 @@ class FlowTests(unittest.TestCase):
         self.assertIn("http://landing-frontend:8080/demo/old", job("landing"))
         ordered(job("landing"), "Show Landing runtime diagnostics on failure", "08 · Cleanup")
 
+    def test_landing_runtime_security_patch_contract(self):
+        dockerfile = (ROOT / "apps/landing/Dockerfile").read_text()
+        runtime = dockerfile.split("FROM nginx:stable-alpine@", 1)[1]
+        ordered(runtime, "USER root", "RUN apk add --no-cache --upgrade",
+                "'busybox>=1.37.0-r32'",
+                "'busybox-binsh>=1.37.0-r32'",
+                "'ssl_client>=1.37.0-r32'",
+                "'libcrypto3>=3.5.10-r0'",
+                "'libssl3>=3.5.10-r0'",
+                "'libxml2>=2.13.9-r5'",
+                "USER nginx", "RUN nginx -t")
+        source = job("landing")
+        ordered(source, "05 · Production build", "06 · Integration",
+                "07 · Source security", "07 · Scan tested runtime image", "08 · Cleanup")
+        self.assertIn("scan-images.sh mumix-store-frontend:local", source)
+
     def test_wedding_storage_build_keeps_all_images_and_is_disposable(self):
         source = job("wedding")
         ordered(source, 'test "$RUNNER_ENVIRONMENT" = github-hosted',
