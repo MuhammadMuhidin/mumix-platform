@@ -4,15 +4,21 @@ COPY package.json package-lock.json ./
 RUN --mount=type=cache,id=mumix-landing-npm,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; \
     npm ci --no-audit --no-fund
+USER node
 FROM dependencies AS unit
+USER root
 RUN --mount=type=bind,target=/source \
     cp -R /source/astro.config.mjs /source/src /source/public /source/tests . && \
-    node --test tests/media.test.mjs tests/navigation.test.mjs
+    chown -R node:node .
+USER node
+RUN node --test tests/media.test.mjs tests/navigation.test.mjs
 
 FROM unit AS build
+USER node
 RUN npm run build && node --test tests/portal.test.mjs
 
 FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
-COPY nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist/ /usr/share/nginx/html/
-EXPOSE 80
+COPY --chown=nginx:nginx nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --chown=nginx:nginx --from=build /app/dist/ /usr/share/nginx/html/
+USER nginx
+EXPOSE 8080
