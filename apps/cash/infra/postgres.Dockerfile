@@ -9,8 +9,10 @@ RUN addgroup -g 999 postgres && adduser -u 999 -G postgres -h /var/lib/postgresq
     && chmod 0700 /var/lib/postgresql/data && chmod 3777 /run/postgresql \
     && postgres --version | grep -E '^postgres \(PostgreSQL\) 17\.' \
     && test -x /usr/bin/docker-entrypoint.sh && command -v pg_dump && command -v pg_restore
-ENV PGDATA=/var/lib/postgresql/data LANG=en_US.UTF-8 PG_MAJOR=17
+ENV PGDATA=/var/lib/postgresql/data LANG=en_US.UTF-8 PG_MAJOR=17 HOME=/var/lib/postgresql
 COPY --chmod=0555 init-db.sh /docker-entrypoint-initdb.d/01-roles.sh
+WORKDIR /var/lib/postgresql
+USER 999:999
 EXPOSE 5432
 STOPSIGNAL SIGINT
 ENTRYPOINT ["/usr/bin/docker-entrypoint.sh"]

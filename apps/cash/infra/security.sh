@@ -24,6 +24,8 @@ service_list=$(COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-fi
 mapfile -t services <<<"$service_list"
 [[ ${#services[@]} -eq 3 && -n "${services[0]}" ]] || { echo "Unexpected Cash dependency image list" >&2; exit 1; }
 images=("mumix-cash-runtime:$revision" "mumix-cash-operator:$revision" "${services[@]}")
+# Preserve the concrete image identities alongside their scan reports.
+: > "$reports/image-identities.txt"
 for image in "${images[@]}"; do
   name=${image%%:*}
   printf '\n=== Scan tested image: %s ===\n' "$image"
@@ -32,6 +34,7 @@ for image in "${images[@]}"; do
     failed=1
     continue
   fi
+  docker image inspect --format '{{.Id}} {{join .RepoTags " "}}' "$image" | tee -a "$reports/image-identities.txt"
   report="$reports/${name##*/}.json"
   "$cache/trivy-0.76.2" image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
       --format json --output "$report" "$image" || failed=1

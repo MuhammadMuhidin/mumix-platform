@@ -19,7 +19,7 @@ services:
       - postgres:/var/lib/postgresql/data
     networks: [private]
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "cash"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "cash"]
       interval: 3s
       timeout: 3s
       retries: 30

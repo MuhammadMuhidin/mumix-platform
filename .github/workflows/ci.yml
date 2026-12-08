@@ -566,6 +566,30 @@ jobs:
           make migrate
           COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T postgres psql -XAt -U postgres -d cash -c 'SHOW server_version_num' | grep -Ex '17[0-9]{4}'
           COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T minio mc --version
+          sh infra/local.sh runtime node --input-type=module <<'JS'
+          import { createConnection } from 'node:net';
+          import { setTimeout as delay } from 'node:timers/promises';
+          function ping() {
+            return new Promise((resolve) => {
+              const socket = createConnection({host: process.env.CLAMD_HOST, port: Number(process.env.CLAMD_PORT)});
+              let reply = '';
+              const timer = setTimeout(() => socket.destroy(), 3000);
+              socket.once('connect', () => socket.write('zPING\0'));
+              socket.on('data', part => {
+                reply += part.toString('ascii');
+                if (reply.includes('\0') || reply.length > 8) socket.destroy();
+              });
+              socket.on('error', () => socket.destroy());
+              socket.once('close', () => { clearTimeout(timer); resolve(reply === 'PONG\0'); });
+            });
+          }
+          const deadline = Date.now() + 420000;
+          while (!(await ping())) {
+            if (Date.now() >= deadline) throw Error('ClamAV readiness timeout');
+            await delay(2000);
+          }
+          console.log('ClamAV ready');
+          JS
       - name: 06 · Verifikasi bootstrap pada database kosong
         run: |
           TEST_FIXTURES=synthetic-local sh infra/local.sh operator node scripts/verify-bootstrap.mjs
@@ -607,7 +631,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: security
-          path: apps/cash/.local/security/*.json
+          path: |
+            apps/cash/.local/security/*.json
+            apps/cash/.local/security/image-identities.txt
           include-hidden-files: true
           if-no-files-found: warn
       - name: Kemas image dari revisi main yang diuji
