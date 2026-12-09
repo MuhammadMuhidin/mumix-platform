@@ -14,7 +14,7 @@ help:
 		'  deploy    Instalasi awal: validasi, build, rollout, dan verifikasi internal.' \
 		'  update    Perbarui instalasi existing dari revisi checkout saat ini.' \
 		'  resources Terapkan CPU/RAM dari .env pada container aktif tanpa build/migrasi.' \
-		'  resource-adjust  Sesuaikan RAM/CPU semua produk dan scanner secara interaktif; RESOURCE_ADJUST_DRY_RUN=1 untuk simulasi.' \
+		'  resource-adjust  Hitung limit dari target persentase RAM/CPU aktual semua produk dan scanner; RESOURCE_ADJUST_DRY_RUN=1 untuk simulasi.' \
 		'  status    Lihat status container produk.' \
 		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
 		'  restart   Restart layanan aplikasi dan periksa kesehatan.' \

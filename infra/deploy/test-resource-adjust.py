@@ -10,28 +10,35 @@ import resource_adjust as adjust
 class ResourceAdjust(unittest.TestCase):
     def test_limits_round_up_and_scanner_floor(self):
         cap = (Decimal(4), 15 * 1024**3)
-        for project, service, used, expected in (
-            ("cash", "frontend", 89.41, 192),
-            ("booking", "frontend", 65.06, 192),
-            ("wedding", "worker", 92.36, 192),
-            ("wedding", "postgres", 34.25, 128),
-            ("landing", "frontend", 2.672, 64),
-            ("shared", "scanner", 949.2, 3072),
+        for project, service, used, cpu_used, expected, expected_cpu in (
+            ("cash", "frontend", 89.41, "0.1138", 192, "0.3"),
+            ("booking", "frontend", 65.06, "0", 192, "0.2"),
+            ("wedding", "worker", 92.36, "0.01", 192, "0.2"),
+            ("wedding", "postgres", 34.25, "0.0075", 128, "0.2"),
+            ("landing", "frontend", 2.672, "0.0338", 64, "0.2"),
+            ("order", "frontend", 103.4, "0.182", 256, "0.4"),
+            ("shared", "scanner", 949.2, "0.0001", 3072, "1"),
         ):
             cpu, mem = adjust.limits(project, service, int(used * adjust.MIB),
-                                     50, Decimal("0.5"), cap)
+                                     Decimal(cpu_used), 50, 50, cap)
             self.assertEqual(mem // adjust.MIB, expected)
-            self.assertEqual(cpu, Decimal(1) if project == "shared" else Decimal("0.5"))
+            self.assertEqual(cpu, Decimal(expected_cpu))
             self.assertLessEqual(used * adjust.MIB / mem, 0.5)
+            self.assertLessEqual(Decimal(cpu_used) / cpu, Decimal("0.5"))
 
-    def test_inputs_and_capacity(self):
-        self.assertEqual(adjust.inputs("50", "0.5", Decimal(4)), (50, Decimal("0.5")))
-        for percent, cpu in (("0", "0.5"), ("81", "0.5"), ("50", "NaN"),
-                             ("50", "0"), ("50", "5"), ("50", "0.0001")):
+    def test_independent_targets_and_capacity(self):
+        self.assertEqual(adjust.inputs("50", "40"), (50, 40))
+        for ram, cpu in (("0", "50"), ("81", "50"), ("50", "NaN"),
+                         ("50", "0"), ("50", "81"), ("50", "0.5")):
             with self.assertRaises(ValueError):
-                adjust.inputs(percent, cpu, Decimal(4))
+                adjust.inputs(ram, cpu)
+        cap = (Decimal(4), 15 * 1024**3)
+        self.assertEqual(adjust.limits("order", "frontend", 100 * adjust.MIB,
+                         Decimal("0.3"), 50, 40, cap), (Decimal("0.8"), 256 * adjust.MIB))
         with self.assertRaises(ValueError):
-            adjust.limits("shared", "scanner", 1024, 50, Decimal("0.5"), (Decimal(4), 1024))
+            adjust.limits("shared", "scanner", 1024, Decimal(0), 50, 50, (Decimal(4), 1024))
+        with self.assertRaises(ValueError):
+            adjust.limits("order", "frontend", 1024, Decimal(3), 50, 50, cap)
 
     def test_preserve_secrets_and_aliases(self):
         data = b"# private\r\nSECRET=fixture\r\nORDER_APP_CPUS=1\r\nFRONTEND_MEMORY=128m\r\n"
@@ -64,12 +71,15 @@ class ResourceAdjust(unittest.TestCase):
 
     def test_sample_uses_highest_and_rejects_missing(self):
         with patch.object(adjust, "docker", side_effect=[
-            '{"ID":"abc","MemUsage":"90MiB / 128MiB"}',
-            '{"ID":"abc","MemUsage":"100MiB / 128MiB"}',
-            '{"ID":"abc","MemUsage":"95MiB / 128MiB"}',
+            '{"ID":"abc","MemUsage":"90MiB / 128MiB","CPUPerc":"18.20%"}',
+            '{"ID":"abc","MemUsage":"100MiB / 128MiB","CPUPerc":"0.10%"}',
+            '{"ID":"abc","MemUsage":"95MiB / 128MiB","CPUPerc":"5.00%"}',
         ]):
-            self.assertEqual(adjust.sample(["abc"]), {"abc": 100 * adjust.MIB})
+            self.assertEqual(adjust.sample(["abc"]), {"abc": (100 * adjust.MIB, Decimal("0.182"))})
         with patch.object(adjust, "docker", return_value=""):
+            with self.assertRaises(ValueError):
+                adjust.sample(["abc"])
+        with patch.object(adjust, "docker", return_value='{"ID":"abc","MemUsage":"90MiB / 128MiB","CPUPerc":"--"}'):
             with self.assertRaises(ValueError):
                 adjust.sample(["abc"])
 

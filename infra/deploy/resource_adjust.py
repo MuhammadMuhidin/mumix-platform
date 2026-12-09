@@ -18,24 +18,25 @@ MIB = 1024**2
 STEP = 64 * MIB
 
 
-def inputs(percent, cpu, capacity):
-    require(re.fullmatch(r"[0-9]{1,2}", percent) and 1 <= int(percent) <= 80,
-            "Target RAM harus 1-80%.")
-    require(re.fullmatch(r"[0-9]+(?:\.[0-9]{1,3})?", cpu),
-            "CPU harus angka vCPU, contoh 0.5.")
-    cpu = Decimal(cpu)
-    require(Decimal("0.01") <= cpu <= capacity, "CPU di luar kapasitas Docker.")
-    return int(percent), cpu
+def inputs(ram_percent, cpu_percent):
+    for value, label in ((ram_percent, "RAM"), (cpu_percent, "CPU")):
+        require(re.fullmatch(r"[0-9]{1,2}", value) and 1 <= int(value) <= 80,
+                "Target " + label + " harus 1-80%.")
+    return int(ram_percent), int(cpu_percent)
 
 
-def limits(project, service, used, percent, cpu, capacity):
-    # Round upward, with a conservative floor for idle services.
+def limits(project, service, used, cpu_used, ram_percent, cpu_percent, capacity):
+    # Round up, with floors to keep idle services ready for initial traffic.
     floor = 3072 * MIB if project == "shared" else (
         128 * MIB if service in ("frontend", "core", "backend", "worker")
         and project != "landing" else 64 * MIB)
-    memory = max(floor, int((Decimal(used) * 100 / percent / STEP)
+    memory = max(floor, int((Decimal(used) * 100 / ram_percent / STEP)
                             .to_integral_value(rounding=ROUND_CEILING)) * STEP)
-    target_cpu = max(cpu, Decimal(1)) if project == "shared" else cpu
+    cpu_floor = Decimal("1") if project == "shared" else Decimal("0.2")
+    # Docker CPU percent is relative to one core (100% = 1 vCPU).
+    # cpu_used is already converted to vCPU. Round up to 0.1 vCPU.
+    target_cpu = max(cpu_floor, (cpu_used * 100 / cpu_percent * 10)
+                     .to_integral_value(rounding=ROUND_CEILING) / 10)
     require(memory <= capacity[1] and target_cpu <= capacity[0],
             "Target melebihi kapasitas Docker: " + project + "-" + service)
     return target_cpu, memory
@@ -111,7 +112,7 @@ def atomic_write(path, original, updated):
 
 
 def sample(containers):
-    usage = {cid: 0 for cid in containers}
+    usage = {cid: (0, Decimal(0)) for cid in containers}
     for _ in range(3):
         rows = [json.loads(line) for line in docker(
             "stats", "--no-stream", "--no-trunc", "--format", "{{json .}}", *containers
@@ -123,7 +124,11 @@ def sample(containers):
             seen.add(cid)
             current = size(row["MemUsage"].split(" / ")[0])
             require(current > 0, "Sampel RAM kosong: " + cid)
-            usage[cid] = max(usage[cid], current)
+            raw_cpu = row["CPUPerc"]
+            require(re.fullmatch(r"[0-9]+(?:\.[0-9]+)?%", raw_cpu),
+                    "Sampel CPU tidak valid: " + cid)
+            cpu = Decimal(raw_cpu[:-1]) / 100
+            usage[cid] = (max(usage[cid][0], current), max(usage[cid][1], cpu))
         require(seen == set(containers), "Sampel Docker stats tidak lengkap.")
     return usage
 
@@ -151,10 +156,10 @@ def main():
     require(dry in ("0", "1"), "RESOURCE_ADJUST_DRY_RUN harus 0 atau 1.")
     capacity_cpu, capacity_mem = docker("info", "--format", "{{.NCPU}} {{.MemTotal}}").split()
     capacity = (Decimal(capacity_cpu), int(capacity_mem))
-    percent, cpu = inputs(input("Target penggunaan RAM (%) [50]: ").strip() or "50",
-                          input("Limit CPU per container (vCPU) [0.5]: ").strip() or "0.5",
-                          capacity[0])
-    print("Scanner: minimum 3 GiB / 1 vCPU. RAM berdasarkan 3 sampel, bukan peak produksi.")
+    ram_percent, cpu_percent = inputs(input("Target penggunaan RAM (%) [50]: ").strip() or "50",
+                                      input("Target penggunaan CPU (%) [50]: ").strip() or "50")
+    print("Minimum CPU 0.2 vCPU; scanner minimum 3 GiB / 1 vCPU.")
+    print("RAM/CPU berdasarkan nilai tertinggi dari 3 sampel, bukan peak produksi.")
     # Check all configuration paths and all active containers before changing any file.
     configs, rows = {}, {}
     for project in PROJECTS:
@@ -170,16 +175,18 @@ def main():
         operation(project, "verify")
     usage = sample([row["Id"] for row in rows.values()])
     plans = {}
-    print(f'{"CONTAINER":24} {"USED MiB":>9} {"RAM MiB":>9} {"CPU":>6} {"EST %":>7}')
+    print(f'{"CONTAINER":24} {"RAM USED":>9} {"RAM MiB":>9} {"RAM %":>7} '
+          f'{"CPU USED":>9} {"vCPU":>6} {"CPU %":>7}')
     for project in PROJECTS:
         values = {}
         for service in SERVICES[project]:
             row = rows[project, service]
-            used = usage[row["Id"]]
-            target_cpu, memory = limits(project, service, used, percent, cpu, capacity)
+            used, cpu_used = usage[row["Id"]]
+            target_cpu, memory = limits(project, service, used, cpu_used, ram_percent, cpu_percent, capacity)
             values[service] = (target_cpu, memory)
             print(f'{project+"-"+service:24} {used/MIB:9.1f} {memory//MIB:9} '
-                  f'{target_cpu:6} {used/memory*100:7.1f}')
+                  f'{used/memory*100:7.1f} {cpu_used:9.4f} {target_cpu:6} '
+                  f'{cpu_used/target_cpu*100:7.1f}')
         path, original = configs[project]
         plans[project] = (path, original, rewrite(original, project, values), values)
     if dry == "1":
