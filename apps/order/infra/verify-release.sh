@@ -45,14 +45,8 @@ phase_integration() {
 bash tests/integration/run.sh
 touch "$phase_root/owned"
 make start-dev
-# Exercise the real operator image even when browser E2E is disabled.
-# Only the freshly provisioned, owned order-dev database is touched.
-admin_user="ci-admin-$(node -p 'require("node:crypto").randomBytes(6).toString("hex")')"
-admin_password="$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')"
-printf '%s' "$admin_password" | bash infra/local.sh --profile provision run --rm -T --no-deps migrate scripts/admin.mjs "$admin_user"
-admin_password="$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')"
-printf '%s' "$admin_password" | bash infra/local.sh --profile provision run --rm -T --no-deps --pull never migrate scripts/admin.mjs "$admin_user" reset-password
-unset admin_password
+# Exercise production operator functions against the owned disposable stack.
+python3 -B infra/test-runtime.py
 curl --fail --silent --show-error http://localhost:3140/api/health/ready
 bash infra/local.sh exec -T frontend node --input-type=module < ../../infra/scanner/probe.mjs
 }

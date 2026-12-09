@@ -155,6 +155,34 @@ class ReleaseContract(unittest.TestCase):
         self.assertEqual(kwargs["env"]["ORDER_REVISION"], "a" * 40)
 
 
+class ReadinessContract(unittest.TestCase):
+    def test_production_verification_matches_runtime_entrypoint(self):
+        revision = "a" * 40
+        record = {"revision": revision, "schema": ["migration"], "image": "sha256:fixture"}
+        with patch.object(ops, "compose", return_value="fixture-cid") as compose, \
+             patch.object(ops, "run", side_effect=["true", "true", "true", "sha256:fixture"]), \
+             patch.object(ops, "database_schema", return_value=["migration"]), \
+             patch.dict(os.environ, {"VERIFY_PUBLIC": "0"}):
+            ops.verify(revision, record)
+            args = compose.call_args.args
+            self.assertEqual(args[:6], (revision, "exec", "-T", "frontend", "/usr/bin/node", "-e"))
+            self.assertIn("127.0.0.1:3000/api/health/ready", args[6])
+            self.assertIn('ENTRYPOINT ["/usr/bin/node"]', (ops.ROOT / "Dockerfile").read_text().split(" AS runtime", 1)[1])
+
+    def test_readiness_failure_is_not_ignored(self):
+        revision = "a" * 40
+        failure = ops.subprocess.CalledProcessError(1, ["docker", "compose", "exec"])
+        def respond(*args, **kwargs):
+            if args[1] == "exec":
+                raise failure
+            return "fixture-cid"
+        with patch.object(ops, "compose", side_effect=respond), \
+             patch.object(ops, "run", return_value="true"), \
+             patch.dict(os.environ, {"VERIFY_PUBLIC": "0"}):
+            with self.assertRaises(ops.subprocess.CalledProcessError):
+                ops.verify(revision)
+
+
 class AdminEntrypointTests(unittest.TestCase):
     def test_bootstrap_passes_script_directly_and_password_only_on_stdin(self):
         with patch.object(ops, "compose", return_value="0") as compose, \
