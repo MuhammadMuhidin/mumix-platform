@@ -7,7 +7,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 [[ -f .local/stack.env && ! -L .local/stack.env ]]
 revision=$(git rev-parse HEAD)
 export APP_IMAGE="mumix-cash-runtime:$revision" OPERATOR_IMAGE="mumix-cash-operator:$revision"
-export COMPOSE_PROJECT_NAME=cash-dev APP_PORT=3000 APP_CPUS=1 APP_MEMORY=1g DB_CPUS=1 DB_MEMORY=1g STORAGE_CPUS=1 STORAGE_MEMORY=1g SCANNER_CPUS=1 SCANNER_MEMORY=2g
+export COMPOSE_PROJECT_NAME=cash-dev APP_PORT=3000 APP_CPUS=1 APP_MEMORY=1g DB_CPUS=1 DB_MEMORY=1g STORAGE_CPUS=1 STORAGE_MEMORY=1g SCANNER_CPUS=1 SCANNER_MEMORY=3g
 dc() {
   docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.runtime.yml "$@"
 }

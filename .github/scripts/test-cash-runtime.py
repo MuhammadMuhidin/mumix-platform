@@ -87,7 +87,7 @@ class RuntimeTests(unittest.TestCase):
     def test_build_collects_failures_only_on_hosted_ci(self):
         result, calls = self.run_script("infra/build.sh", mode="build_fail")
         self.assertNotEqual(result.returncode, 0)
-        for marker in ("postgres.Dockerfile", "minio.Dockerfile", "scanner.Dockerfile",
+        for marker in ("postgres.Dockerfile", "minio.Dockerfile", "../../infra/scanner/Dockerfile",
                        "--target operator", "--target runtime"):
             self.assertIn(marker, calls)
         result, calls = self.run_script("infra/build.sh", mode="build_fail", hosted=False)

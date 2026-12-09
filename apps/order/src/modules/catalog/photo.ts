@@ -4,6 +4,7 @@ import {z} from "zod";
 import {tenantTask} from "@/modules/auth/guards";
 import {putPhoto,removePhoto,getPhoto} from "@/shared/storage";
 import {publicMenuPhotoKey} from "@/modules/order/service";
+import {scanUpload} from "@/shared/scanner";
 const keyPattern=/^[0-9a-f-]{36}\/menu\/[0-9a-f-]{36}\.jpg$/;
 export async function normalizePhoto(bytes:Uint8Array){
  if(!bytes.length||bytes.length>5*1024*1024)throw Error("Ukuran foto tidak valid.");
@@ -36,6 +37,7 @@ export async function uploadPhoto(token:string|undefined,id:string,bytes:Uint8Ar
    VALUES(${a.tenant_id}::uuid,${key},clock_timestamp()+interval '1 hour')`;
   return key;
  });
+ await scanUpload(bytes);
  const photo=await normalizePhoto(bytes);
  await putPhoto(staged,photo);
  await tenantTask(token,{write:true,owner:true},async(tx,a)=>{

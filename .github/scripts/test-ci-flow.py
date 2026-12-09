@@ -104,18 +104,58 @@ class FlowTests(unittest.TestCase):
     def test_wedding_storage_build_keeps_all_images_and_is_disposable(self):
         source = job("wedding")
         ordered(source, 'test "$RUNNER_ENVIRONMENT" = github-hosted',
-                'sudo rm -rf -- "$directory"', 'docker compose build minio',
-                'docker compose --profile provision build minio-init',
-                'docker builder prune --all --force',
-                'docker compose --parallel 2 build frontend core backend',
+                'sudo rm -rf -- "$directory"', 'docker compose --parallel 2 build postgres redis-app minio',
+                'docker compose --parallel 2 build frontend core backend', 'docker builder prune --all --force',
                 "06 · Service integration")
         self.assertNotIn("docker system prune", source)
         self.assertNotIn('pnpm --dir "services/$service" build', source)
         ordered(source, "daemon_cpus=", "export FRONTEND_CPUS=1 CORE_CPUS=1 BACKEND_CPUS=1 WORKER_CPUS=1",
-                'check-cpu-limits.py "$daemon_cpus"', "docker compose build minio")
-        self.assertIn("actions/cache/restore@", source)
-        self.assertIn("sha256sum -c images.sha256", source)
+                'check-cpu-limits.py "$daemon_cpus"', "docker compose --parallel 2 build postgres")
+        self.assertNotIn("wedding-storage-cache", source)
+        self.assertIn('s["minio"]["image"] == s["minio-init"]["image"]', source)
+        self.assertIn('s["redis-app"]["image"] == s["redis-queue"]["image"]', source)
         self.assertIn("07 · Scan exact runtime and migration images", source)
+
+    def test_wedding_migration_image_runs_nonroot_with_offline_engine(self):
+        source = (ROOT / "apps/wedding/infra/deploy/migrate.Dockerfile").read_text()
+        ordered(source, "pnpm install --frozen-lockfile --ignore-scripts",
+                "install -m 0755", "COPY prisma ./prisma", "COPY --from=prepare /app /app",
+                "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine HOME=/tmp",
+                "USER 65532:65532", "RUN --network=none",
+                'test "$(id -u)" = 65532', "test ! -w /app/node_modules",
+                "test ! -w /usr/local/bin/prisma-schema-engine",
+                "./node_modules/.bin/prisma migrate diff", "ENTRYPOINT",
+                "./node_modules/.bin/prisma migrate deploy", "./node_modules/.bin/prisma migrate status")
+        self.assertEqual(re.findall(r"(?m)^USER\s+(\S+)", source)[-1], "65532:65532")
+        self.assertNotIn("chmod -R 777", source)
+        self.assertIn("--entrypoint /app/node_modules/.bin/prisma", job("wedding"))
+
+    def test_wedding_image_standard(self):
+        root = ROOT / "apps/wedding"
+        for service in ("auth", "order", "invitation", "media"):
+            directory = root / "services" / (service + "-service")
+            self.assertIn("'@prisma/config>effect': 3.22.5", (directory / "pnpm-workspace.yaml").read_text())
+            lock = (directory / "pnpm-lock.yaml").read_text()
+            self.assertIn("effect@3.22.5", lock)
+            self.assertNotIn("effect@3.20.0", lock)
+            self.assertIn("pnpm-workspace.yaml", (directory / "Dockerfile").read_text())
+        for service in ("auth-service", "order-service", "invitation-service", "web-frontend"):
+            source = (root / "services" / service / "Dockerfile").read_text()
+            self.assertIn("FROM cgr.dev/chainguard/glibc-dynamic@sha256:", source)
+            self.assertIn("USER 65532:65532", source)
+        for service in ("backend", "media-service"):
+            source = (root / "services" / service / "Dockerfile").read_text()
+            self.assertIn("ffmpeg-7", source)
+            self.assertIn("libx264", source)
+            self.assertIn("ffprobe", source)
+        self.assertIn("FROM postgres:16.16-alpine3.24@sha256:", (root / "infra/postgres/Dockerfile").read_text())
+        self.assertIn("FROM redis:7.4.12-alpine@sha256:", (root / "infra/redis/Dockerfile").read_text())
+        minio = (root / "infra/minio/Dockerfile").read_text().splitlines()
+        cash = (ROOT / "apps/cash/infra/minio.Dockerfile").read_text().splitlines()
+        booking = (ROOT / "apps/booking/infra/minio.Dockerfile").read_text().splitlines()
+        pins = [next(line for line in lines if line.startswith("FROM ")) for lines in (minio, cash, booking)]
+        self.assertEqual(len(set(pins)), 1)
+        self.assertFalse((root / "infra/minio/Dockerfile.mc").exists())
 
     def test_core_ci_has_no_extended_steps(self):
         for product in GATES[:-1]:
@@ -262,6 +302,42 @@ esac
         self.assertIn("RUNNER_ENVIRONMENT:-", build)
         security = (ROOT / "apps/cash/infra/security.sh").read_text()
         ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
+
+    def test_postgres_17_security_candidate(self):
+        for product in ("cash", "booking"):
+            root = ROOT / "apps" / product
+            source = (root / "infra/postgres.Dockerfile").read_text()
+            ordered(source, "FROM postgres:17.12-alpine3.24@sha256:",
+                    "apk upgrade --no-cache", "rm -f /usr/local/bin/gosu",
+                    "COPY --chmod=0555 init-db.sh /docker-entrypoint-initdb.d/01-roles.sh",
+                    "USER 70:70", "RUN --network=none", "postgres (PostgreSQL) 17.12")
+            self.assertIn("17.12-alpine-20261209", (root / "docker-compose.yml").read_text())
+        self.assertIn("17.12-alpine-20261209", (ROOT / "apps/cash/infra/build-dependencies.sh").read_text())
+        self.assertIn("grep -Ex '170012'", job("cash"))
+
+    def test_shared_scanner_contract(self):
+        root = ROOT / "infra/scanner"
+        scanner = (root / "docker-compose.yml").read_text()
+        self.assertIn("internal: true", scanner)
+        self.assertNotIn("ports:", scanner)
+        self.assertIn("cap_drop: [ALL]", scanner)
+        self.assertIn("MUMIX_SCANNER_MEMORY:-4g", scanner)
+        self.assertIn("infra/scanner/manage.sh", (ROOT / "infra/deploy/product.sh").read_text())
+        dockerfile = (root / "Dockerfile").read_text()
+        self.assertIn("USER clamav", dockerfile)
+        self.assertIn("EnableShutdownCommand no", dockerfile)
+        self.assertIn("test -w /var/lib/clamav", dockerfile)
+        for product in ("cash", "order", "booking"):
+            base = (ROOT / f"apps/{product}/docker-compose.yml").read_text()
+            prod = (ROOT / f"apps/{product}/docker-compose.prod.yml").read_text()
+            self.assertIn("image: mumix-scanner:20261209-shared1", base)
+            self.assertIn("profiles: [local-scanner]", prod)
+            self.assertIn("name: mumix-scanner", prod)
+        self.assertNotIn("mumix-scanner", job("landing"))
+        self.assertIn("infra/scanner/probe.mjs", job("cash"))
+        self.assertIn("infra/scanner/probe.mjs", job("wedding"))
+        for product in ("booking", "order"):
+            self.assertIn("infra/scanner/probe.mjs", (ROOT / f"apps/{product}/infra/verify-release.sh").read_text())
 
     def test_final_gate(self):
         gate = job("verification")

@@ -28,10 +28,14 @@ def main():
     if len(order_images) != 1 or not re.fullmatch(r"cgr\.dev/chainguard/node:[a-zA-Z0-9._-]+@sha256:[0-9a-f]{64}", next(iter(order_images))):
         raise SystemExit("Order requires one digest-pinned Chainguard Node base.")
     wedding = ROOT / "apps/wedding"
-    dockerfiles = sorted(wedding.glob("services/*/Dockerfile")) + [wedding / "infra/deploy/migrate.Dockerfile"]
+    dockerfiles = sorted(wedding.glob("services/*/Dockerfile"))
     for path in dockerfiles:
         if single_pin(path, "bookworm-slim") != bookworm:
             raise SystemExit(f"{path.relative_to(ROOT)} must use the same Node base as apps/cash/Dockerfile.")
+    operator = (wedding / "infra/deploy/migrate.Dockerfile").read_text()
+    wolfi = {image for image in FROM.findall((ROOT / "apps/cash/Dockerfile").read_text()) if "wolfi-base:" in image}
+    if len(wolfi) != 1 or set(FROM.findall(operator)) != wolfi:
+        raise SystemExit("Wedding migration operator must use the same pinned Wolfi base as Cash.")
     print("Pinned Node bases verified for Landing, Wedding, Cash, Order and Booking.")
 
 

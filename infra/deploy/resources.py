@@ -9,9 +9,9 @@ from decimal import Decimal
 SERVICES = {
     "landing": ("frontend",),
     "wedding": ("frontend", "core", "backend", "worker", "postgres", "redis-app", "redis-queue", "minio"),
-    "cash": ("frontend", "postgres", "minio", "scanner"),
+    "cash": ("frontend", "postgres", "minio"),
     "order": ("frontend", "postgres", "minio"),
-    "booking": ("frontend", "postgres", "minio", "scanner"),
+    "booking": ("frontend", "postgres", "minio"),
 }
 
 def require(condition, message):
@@ -46,9 +46,9 @@ def identity(row, project, service):
 def healthy(row):
     state = row["State"]
     health = state.get("Health")
-    # Some existing storage/scanner images do not declare a Docker healthcheck.
+    # Some existing storage images do not declare a Docker healthcheck.
     # Their product readiness probe is checked by the caller under the same lock.
-    unmonitored = {"/order-minio", "/booking-minio", "/booking-scanner", "/cash-scanner"}
+    unmonitored = {"/order-minio", "/booking-minio"}
     return state["Running"] and not state.get("OOMKilled", False) and (
         health.get("Status") == "healthy" if health else row["Name"] in unmonitored)
 

@@ -20,8 +20,8 @@ services:
       retries: 12
   scanner:
     <<: *persistent
-    cpus: ${SCANNER_CPUS:?}
-    mem_limit: ${SCANNER_MEMORY:?}
+    cpus: ${SCANNER_CPUS:-1}
+    mem_limit: ${SCANNER_MEMORY:-3g}
     volumes: [signatures:/var/lib/clamav]
   frontend:
     <<: *persistent

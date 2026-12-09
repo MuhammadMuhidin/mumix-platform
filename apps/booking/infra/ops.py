@@ -15,7 +15,7 @@ import urllib.error
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".state" / "booking"
 KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
-BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE","SCANNER") for kind in ("CPUS","MEMORY"))
+BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE") for kind in ("CPUS","MEMORY"))
 RESOURCE_ALIASES = {f"{name}_{kind}": f"{old}_{kind}" for name, old in
                     (("FRONTEND","APP"),("POSTGRES","DB"),("MINIO","STORAGE"))
                     for kind in ("CPUS","MEMORY")}
@@ -62,7 +62,7 @@ def validate_compose():
 def build():
     clean()
     validate_compose()
-    compose("--profile","provision","build","postgres","minio","scanner","frontend","migrate")
+    compose("--profile","provision","build","postgres","minio","frontend","migrate")
 def capture(*args, rev=None):
     return compose(*args, rev=rev, capture_output=True, text=True).stdout.strip()
 
@@ -177,7 +177,7 @@ def rollout(action, prior, pending, record_path, pending_path):
     runtime=checked_image(revision)
     run(["docker","network","inspect","proxy"],stdout=subprocess.DEVNULL)
     write(pending_path,{"revision":revision,"action":action,"schema":expected})
-    compose("up","-d","--no-build","--wait","postgres","minio","scanner")
+    compose("up","-d","--no-build","--wait","postgres","minio")
     applied=applied_schema()
     check_prefix(applied,expected)
     if prior:
@@ -239,7 +239,7 @@ def main():
             if canonical in settings:
                 require(legacy not in settings,"Gunakan satu nama resource: "+canonical)
                 settings[legacy]=settings.pop(canonical)
-        require(set(settings)-{"WHATSAPP_NUMBER"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+        require(set(settings)-{"WHATSAPP_NUMBER","SCANNER_CPUS","SCANNER_MEMORY"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
         require(not settings.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",settings["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
         require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in KEYS) and len({settings[k] for k in KEYS})==len(KEYS),"Secret harus unik dan hex 32 byte.")
         require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")

@@ -1,4 +1,3 @@
-import { createConnection } from "node:net";
 import { config } from "@/shared/config";
 import { db } from "@/shared/db";
 import { storageClient } from "@/shared/storage";
@@ -21,25 +20,6 @@ async function storageReady() {
     if (object.ContentLength !== body.length || await object.Body?.transformToString() !== body) throw Error("storage");
   } finally { client.destroy(); }
 }
-function scannerReady(host: string, port: number) {
-  return new Promise<void>((resolve, reject) => {
-    const socket = createConnection({ host, port });
-    const timer = setTimeout(() => socket.destroy(new Error("timeout")), 3000);
-    let reply = "";
-    socket.on("connect", () => socket.write("zPING\0"));
-    socket.on("error", reject);
-    socket.on("close", () => {
-      clearTimeout(timer);
-      reject(new Error("closed"));
-    });
-    socket.on("data", (part: Buffer) => {
-      reply += part.toString("ascii");
-      if (reply === "PONG\0") resolve();
-      if (reply.includes("\0") || reply.length > 8) socket.destroy();
-    });
-  });
-}
-
 export async function GET() {
   try {
     const c = config();
@@ -58,11 +38,10 @@ export async function GET() {
         if (!role?.safe) throw Error();
       }),
     );
-    if (!c.CLAMD_HOST) throw Error();
     const [ready] = await Promise.all([fetch(
       new URL("/minio/health/ready", c.STORAGE_ENDPOINT),
       { cache: "no-store", signal: AbortSignal.timeout(3000) },
-    ), scannerReady(c.CLAMD_HOST, c.CLAMD_PORT), storageReady()]);
+    ), storageReady()]);
     if (!ready.ok) throw Error();
     return Response.json(
       { status: "ok" },

@@ -8,7 +8,9 @@ x-logging: &bounded-logging
 
 x-postgres: &postgres
   logging: *bounded-logging
-  image: postgres:16-alpine
+  image: ${COMPOSE_PROJECT_NAME:-wedding}-postgres:${WEDDING_POSTGRES_IMAGE_TAG:-local}
+  build: ./infra/postgres
+  pull_policy: never
   restart: unless-stopped
   stop_grace_period: 30s
   networks: [internal]
@@ -101,7 +103,9 @@ services:
       app-cache: {}
       queue: {}
       media-storage: {}
+      shared-scanner: {}
     environment:
+      CLAMAV_HOST: mumix-scanner
       ORDER_DATABASE_URL: postgresql://order_runtime:${ORDER_DB_RUNTIME_PASSWORD:?set ORDER_DB_RUNTIME_PASSWORD}@postgres:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
       INVITATION_DATABASE_URL: postgresql://invitation_runtime:${INVITATION_DB_RUNTIME_PASSWORD:?set INVITATION_DB_RUNTIME_PASSWORD}@postgres:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
       REDIS_URL: redis://invitation:${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}@redis-app:6379
@@ -181,7 +185,9 @@ services:
     mem_limit: ${REDIS_APP_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-app
-    image: redis:7-alpine
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-redis:${WEDDING_REDIS_IMAGE_TAG:-local}
+    build: ./infra/redis
+    pull_policy: never
     environment:
       AUTH_REDIS_PASSWORD: ${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}
       INVITATION_REDIS_PASSWORD: ${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}
@@ -191,7 +197,6 @@ services:
     networks: [app-cache]
     volumes:
       - auth-redis-data:/data
-      - ./infra/redis/runtime.sh:/usr/local/bin/wedding-redis.sh:ro
     healthcheck:
       test: [CMD, sh, /usr/local/bin/wedding-redis.sh, app-health]
       interval: 5s
@@ -203,7 +208,8 @@ services:
     mem_limit: ${REDIS_QUEUE_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-queue
-    image: redis:7-alpine
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-redis:${WEDDING_REDIS_IMAGE_TAG:-local}
+    pull_policy: never
     environment:
       REDIS_PASSWORD: ${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}
     command: [sh, /usr/local/bin/wedding-redis.sh, persistent]
@@ -211,7 +217,6 @@ services:
     stop_grace_period: 30s
     networks: [queue]
     volumes:
-      - ./infra/redis/runtime.sh:/usr/local/bin/wedding-redis.sh:ro
       - redis-data:/data
     healthcheck:
       test: [CMD, sh, /usr/local/bin/wedding-redis.sh, health]
@@ -236,7 +241,7 @@ services:
     volumes:
       - minio-data:/data
     healthcheck:
-      test: [CMD, wget, -Y, "off", -q, -O, /dev/null, http://127.0.0.1:9000/minio/health/ready]
+      test: [CMD-SHELL, "MC_HOST_wedding=http://127.0.0.1:9000 mc ready wedding"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -245,10 +250,10 @@ services:
   minio-init:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init
-    image: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init:${WEDDING_MINIO_INIT_IMAGE_TAG:-local}
-    build:
-      context: ./infra/minio
-      dockerfile: Dockerfile.mc
+    image: ${COMPOSE_PROJECT_NAME:-wedding}-minio:${WEDDING_MINIO_IMAGE_TAG:-local}
+    pull_policy: never
+    entrypoint: ["/bin/sh", "/usr/local/bin/provision.sh"]
+    command: []
     profiles: [provision]
     networks: [media-storage]
     environment:
@@ -277,6 +282,9 @@ networks:
     internal: true
   proxy:
     external: true
+  shared-scanner:
+    external: true
+    name: mumix-scanner
 
 volumes:
   postgres-data:

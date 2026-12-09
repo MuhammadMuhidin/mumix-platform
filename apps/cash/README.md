@@ -73,7 +73,7 @@ Visibilitas nama, status tagihan, tunggakan dan kuitansi individual merupakan op
 | Operator | `MIGRATION_DATABASE_URL` khusus `cash_migrator` untuk migrasi dan bootstrap/reset |
 | PostgreSQL baru | `infra/init-db.sh` membuat role, menetapkan pemilik schema, mencabut CREATE/TEMP publik dan memisahkan privilege |
 | MinIO | `infra/storage-init.sh` membuat bucket privat dan identitas aplikasi terbatas pada objek receipt dan bukti pembayaran privat |
-| Pemindai | `CLAMD_HOST` dan `CLAMD_PORT` menunjuk layanan ClamAV privat. Compose mengisi host `scanner`. Override development memakai loopback 53310. Pemindai harus siap saat mengunggah atau mengunduh bukti. |
+| Pemindai | `CLAMD_HOST` dan `CLAMD_PORT` menunjuk layanan ClamAV privat. Produksi memakai `mumix-scanner`; development memakai scanner disposable dan loopback 53310. Lihat [operasi shared scanner](../../infra/scanner/README.md). Pemindai harus siap saat mengunggah atau mengunduh bukti. |
 | Opsional | `WHATSAPP_NUMBER` dalam format internasional tanpa tanda tambah. `TRUST_PROXY_IP=yes` hanya di belakang ingress tunggal yang **menimpa** X-Real-IP dan mencegah akses langsung ke app |
 
 Generator development menghasilkan password hex yang aman di URL. Untuk secret eksternal, percent-encode komponen password di connection string. Jalankan proses aplikasi hanya dengan env runtime. Compose memberikan password migrator hanya ke inisialisasi DB. Aplikasi yang dijalankan lewat `make dev` membaca env runtime melalui wrapper. Jangan source seluruh env operator ke shell yang menjalankan Next.
@@ -122,7 +122,7 @@ npm run build
 sh infra/local.sh test npm run test:e2e
 ```
 
-`npm run start` melayani bundle standalone sesudah build (gunakan `sh infra/local.sh runtime npm run start` untuk konfigurasi lokal). `GET /api/health/live` memeriksa proses. `GET /api/health/ready` mengembalikan 200/503 dari pemeriksaan role database runtime, schema reporting, MinIO dan ClamAV. Gate CI dan pemindaian image dijalankan melalui workflow_dispatch selama trigger otomatis dinonaktifkan; lihat [CI platform](../../README.md#pengembangan-dan-rilis). Playwright menyimpan artefak pengujian sesuai konfigurasi dan skenario di `tests/e2e`.
+`npm run start` melayani bundle standalone sesudah build (gunakan `sh infra/local.sh runtime npm run start` untuk konfigurasi lokal). `GET /api/health/live` memeriksa proses. `GET /api/health/ready` mengembalikan 200/503 dari pemeriksaan role database runtime, schema reporting dan MinIO. Scanner yang tidak tersedia hanya memblokir akses berkas terkait, bukan readiness aplikasi. Gate CI dan pemindaian image dijalankan melalui workflow_dispatch selama trigger otomatis dinonaktifkan; lihat [CI platform](../../README.md#pengembangan-dan-rilis). Playwright menyimpan artefak pengujian sesuai konfigurasi dan skenario di `tests/e2e`.
 
 ## Struktur dan perubahan data
 

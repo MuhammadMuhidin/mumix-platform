@@ -19,7 +19,6 @@ case "${1:-}" in
     printf '%s\n' 'user default off' \
       "user auth on #$auth_hash ~auth:* +ping +get +set +del +eval +zremrangebyscore +zcard +zadd +pexpire +client|setname +client|setinfo +info +select" \
       "user invitation on #$invitation_hash ~inv:* ~limit:inv:* +ping +get +set +del +eval +time +zremrangebyscore +zcard +zadd +pexpire +client|setname +client|setinfo +info +select" > "$acl"
-    chown redis:redis "$acl"
     exec docker-entrypoint.sh redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction --aclfile "$acl"
     ;;
   app-health)

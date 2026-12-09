@@ -324,12 +324,6 @@ jobs:
           done
           exit "$failed"
           )
-      - name: Restore Wedding storage build cache
-        id: storage_cache
-        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ${{ runner.temp }}/wedding-storage-cache
-          key: wedding-storage-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/wedding/infra/minio/**') }}
       - name: 05 · Build
         id: build
         shell: bash
@@ -381,7 +375,7 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           df -h /
-          # Wedding uses Node, Docker and Go, not the preinstalled Android/.NET/Haskell SDKs.
+          # Wedding uses Node and Docker, not the preinstalled Android/.NET/Haskell SDKs.
           # Only touch explicitly listed, unused toolchains on disposable hosted runners.
           # Do not remove large SDKs when adequate space is already available.
           for directory in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost; do
@@ -395,29 +389,18 @@ jobs:
           docker system df
           )
 
+          # Build the shared scanner image before integration.
+          bash ../../infra/scanner/manage.sh build
+
           # 05 · Build production containers (max 2 parallel)
           printf '%s\n' '=== Build production containers (max 2 parallel) ==='
           (
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          # MinIO compilation has the largest transient Go build footprint.
-          # Build both storage images first with the shared Go caches, without competing Node builds.
-          # Reuse only images built from this exact reviewed storage context.
-          cache="$RUNNER_TEMP/wedding-storage-cache"
-          if [[ -s "$cache/images.tar.zst" && -s "$cache/images.sha256" ]] && (cd "$cache" && sha256sum -c images.sha256) && zstd -dc "$cache/images.tar.zst" | docker load && docker image inspect wedding-minio:local wedding-minio-init:local >/dev/null; then
-            echo 'Reused Wedding storage images; integration and fresh Trivy scan remain mandatory.'
-          else
-            docker compose build minio
-            docker compose --profile provision build minio-init
-            mkdir -p "$cache"
-            docker save wedding-minio:local wedding-minio-init:local | zstd -T2 -3 > "$cache/images.tar.zst"
-            (cd "$cache" && sha256sum images.tar.zst > images.sha256)
-          fi
-          # Keep the tagged tested images; discard intermediate build cache on this disposable runner.
-          docker builder prune --all --force
-          df -h /
+          # Build the pinned data images before applications; no Go toolchain/cache needed.
+          docker compose --parallel 2 build postgres redis-app minio
           docker compose --parallel 2 build frontend core backend
-          docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["backend"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}'
+          docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["backend"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and s["minio"]["image"] == s["minio-init"]["image"] and "build" not in s["minio-init"] and s["redis-app"]["image"] == s["redis-queue"]["image"] and "build" not in s["redis-queue"] and set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}'
           docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-minio-init")')" -T --entrypoint mc minio-init --version
           df -h /
           docker system df
@@ -459,12 +442,6 @@ jobs:
           df -h /
           docker system df
           )
-      - name: Save Wedding storage build cache
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.storage_cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ${{ runner.temp }}/wedding-storage-cache
-          key: wedding-storage-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/wedding/infra/minio/**') }}
       - name: 06 · Integration Test
         shell: bash
         run: |
@@ -485,7 +462,7 @@ jobs:
           printf '%s\n' '=== Verify migration engine without internet ==='
           (
           docker run --rm --network none --entrypoint /usr/local/bin/prisma-schema-engine wedding-ci-migrate-order --version
-          docker run --rm --network none --entrypoint pnpm wedding-ci-migrate-order exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
+          docker run --rm --network none --entrypoint /app/node_modules/.bin/prisma wedding-ci-migrate-order migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
           )
 
           # 06 · Start databases, Redis and MinIO
@@ -633,7 +610,9 @@ jobs:
           # 06 · Start and health-check full stack
           printf '%s\n' '=== Start and health-check full stack ==='
           (
+          bash ../../infra/scanner/manage.sh start-ci
           docker compose up -d --wait --no-build
+          docker compose exec -T backend node --input-type=module < ../../infra/scanner/probe.mjs
           curl --fail --silent --show-error --retry 15 --retry-connrefused \
             --retry-delay 2 http://127.0.0.1:3000/health
           curl --fail --silent --show-error http://127.0.0.1:3000/collections > /dev/null
@@ -642,22 +621,25 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         shell: bash
         run: |
+          failed=0
           # 07 · Scan exact runtime and migration images
           printf '%s\n' '=== Scan exact runtime and migration images ==='
+          set +e
           (
           set -euo pipefail
           refs=$(docker compose --profile provision config --images | sort -u)
           test -n "$refs"
           mapfile -t images <<< "$refs"
-          bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media
+          bash ../../.github/scripts/scan-images.sh "${images[@]}" wedding-ci-migrate-auth wedding-ci-migrate-order wedding-ci-migrate-invitation wedding-ci-migrate-media mumix-scanner:20261209-shared1
           )
+          if [[ $? != 0 ]]; then failed=1; fi
+          set -e
 
           # 07 · Source security
           printf '%s\n' '=== Source security ==='
-          (
-          bash infra/security/scan.test.sh
-          make -k security
-          )
+          bash infra/security/scan.test.sh || failed=1
+          make -k security || failed=1
+          exit "$failed"
       - name: Show container diagnostics on failure
         if: failure()
         run: |
@@ -673,6 +655,7 @@ jobs:
           if [[ -f .env && -f ci.compose.override.yml ]]; then
             docker compose --profile provision down --volumes --remove-orphans
           fi
+          bash ../../infra/scanner/manage.sh cleanup-ci
           )
 
   cash:
@@ -750,7 +733,7 @@ jobs:
           printf '%s\n' '=== Prepare database and services ==='
           (
           make migrate
-          COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T postgres psql -XAt -U postgres -d cash -c 'SHOW server_version_num' | grep -Ex '17[0-9]{4}'
+          COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T postgres psql -XAt -U postgres -d cash -c 'SHOW server_version_num' | grep -Ex '170012'
           COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml exec -T minio mc --version
           sh infra/local.sh runtime node --input-type=module <<'JS'
           import { createConnection } from 'node:net';
@@ -776,6 +759,7 @@ jobs:
           }
           console.log('ClamAV ready');
           JS
+          sh infra/local.sh runtime node ../../infra/scanner/probe.mjs
           )
 
           # 06 · Verifikasi bootstrap pada database kosong

@@ -21,13 +21,12 @@ settings.update(MINIO_ROOT_USER="root-"+secrets.token_hex(8), STORAGE_ACCESS_KEY
                 STORAGE_BUCKET="cash-private", APP_PORT="3130",
                 APP_ORIGIN="https://cash.mumix.biz.id" if project == "cash" else "http://localhost:3130",
                 WHATSAPP_NUMBER="", BACKUP_MODE="local", BACKUP_LOCAL_DIR="", BACKUP_REMOTE="", BACKUP_RECIPIENT="", BACKUP_SSH_CONFIG="", STAGING_DIR="")
-# Tulis kedua nama (kanonis FRONTEND/POSTGRES/MINIO/SCANNER dan legacy APP/DB/STORAGE/SCANNER)
+# Tulis kedua nama (kanonis FRONTEND/POSTGRES/MINIO dan legacy APP/DB/STORAGE)
 # agar kompatibel dengan docker-compose (prefer kanonis, fallback legacy) dan test fixture.
 canonical_to_legacy = {
     "FRONTEND": "APP",
     "POSTGRES": "DB",
     "MINIO": "STORAGE",
-    "SCANNER": "SCANNER",
 }
 for canonical, legacy_name in canonical_to_legacy.items():
     for measure in ("CPUS", "MEMORY"):

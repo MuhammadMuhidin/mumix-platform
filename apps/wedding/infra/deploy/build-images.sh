@@ -5,11 +5,11 @@ prepare_build_tags() {
   local context key prefix value revision=${1:-HEAD}
   prefix=$(git rev-parse --show-prefix) || return 1
   revision=$(git rev-parse --verify "$revision^{commit}") || return 1
-  if [[ -n $(git status --porcelain --untracked-files=normal -- services infra/minio infra/deploy/migrate.Dockerfile) ]]; then
+  if [[ -n $(git status --porcelain --untracked-files=normal -- services infra/minio infra/postgres infra/redis infra/deploy/migrate.Dockerfile) ]]; then
     echo 'Commit or remove untracked/modified build-context files before deploying.' >&2
     return 1
   fi
-  for key in FRONTEND AUTH BACKEND MINIO; do
+  for key in FRONTEND AUTH BACKEND MINIO POSTGRES REDIS; do
     case "$key" in
       FRONTEND) context=services/web-frontend ;;
       AUTH) context=services/auth-service ;;
@@ -17,11 +17,9 @@ prepare_build_tags() {
         value=$(set -o pipefail; git rev-parse "$revision:${prefix}services/backend" "$revision:${prefix}services/order-service" "$revision:${prefix}services/invitation-service" "$revision:${prefix}services/media-service" | git hash-object --stdin) || return 1
         export WEDDING_BACKEND_IMAGE_TAG="$value"
         continue ;;
-      MINIO)
-        context=infra/minio/Dockerfile
-        value=$(set -o pipefail; git rev-parse "$revision:${prefix}infra/minio/Dockerfile.mc" "$revision:${prefix}infra/minio/runtime-policy.json" "$revision:${prefix}infra/minio/provision.sh" | git hash-object --stdin) || return 1
-        export WEDDING_MINIO_INIT_IMAGE_TAG="$value"
-        ;;
+      MINIO) context=infra/minio ;;
+      POSTGRES) context=infra/postgres ;;
+      REDIS) context=infra/redis ;;
     esac
     value=$(git rev-parse --verify "$revision:${prefix}$context") || return 1
     export "WEDDING_${key}_IMAGE_TAG=$value"
@@ -34,6 +32,7 @@ migration_image() {
   fingerprint=$(git rev-parse "HEAD:${prefix}infra/deploy/migrate.Dockerfile" \
     "HEAD:${prefix}services/$service-service/package.json" \
     "HEAD:${prefix}services/$service-service/pnpm-lock.yaml" \
+    "HEAD:${prefix}services/$service-service/pnpm-workspace.yaml" \
     "HEAD:${prefix}services/$service-service/prisma.config.ts" \
     "HEAD:${prefix}services/$service-service/prisma" | git hash-object --stdin)
   printf 'wedding-migrate-%s:%s\n' "$service" "$fingerprint"
@@ -53,7 +52,7 @@ build_release_images() {
   images=$(docker compose --profile provision config --format json | python3 -c '
 import json, sys
 services = json.load(sys.stdin)["services"]
-for name in ("frontend", "core", "backend", "minio", "minio-init"):
+for name in ("frontend", "core", "backend", "postgres", "redis-app", "minio"):
     print(name, services[name]["image"])
 ')
   while read -r service image; do

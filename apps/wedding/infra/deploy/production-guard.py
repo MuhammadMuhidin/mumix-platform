@@ -24,6 +24,15 @@ def check_identity(config, volumes, containers, mode):
     if legacy:
         print("Warning: alternate Wedding volumes exist; verify original data before cleanup.",
               file=sys.stderr)
+    # A MinIO distribution/UID change must not open an existing production volume.
+    # Apply before build/downtime, including when the old container was removed.
+    minio_volume = config["volumes"].get("minio-data", {}).get("name")
+    if minio_volume and minio_volume in volumes:
+        wanted = config["services"]["minio"]["image"]
+        old = [c for c in containers if (c["Config"].get("Labels") or {}).get("com.docker.compose.project") == project
+               and (c["Config"].get("Labels") or {}).get("com.docker.compose.service") == "minio"]
+        if len(old) != 1 or old[0]["Config"].get("Image") != wanted:
+            raise ValueError("Perubahan image MinIO Wedding memerlukan backup, restore dan cutover terverifikasi; volume lama tidak disentuh.")
     allowed = {"frontend", "core", "backend", "worker", "postgres", "redis-app",
                "redis-queue", "minio", "minio-init", "media"}
     for container in containers:

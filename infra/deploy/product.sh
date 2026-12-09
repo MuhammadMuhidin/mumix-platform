@@ -32,6 +32,16 @@ if [[ $action == update && -n ${DEPLOYED_REVISION:-} ]]; then
   fi
 fi
 
+# Shared scanner is deployed independently; never start/replace it from a product rollout.
+if [[ $action == deploy || $action == update ]]; then
+  if [[ $product != landing && ( $product != cash || ${CASH_PROJECT:-cash} == cash ) ]]; then
+    bash "$root/infra/scanner/manage.sh" verify >/dev/null || {
+      echo 'Shared scanner belum siap. Jalankan make scanner-deploy dan make scanner-verify dahulu.' >&2
+      exit 1
+    }
+  fi
+fi
+
 cd "$root/apps/$product"
 if [[ $product == order || $product == booking ]]; then exec python3 infra/ops.py "$action"; fi
 if [[ $product != cash ]]; then

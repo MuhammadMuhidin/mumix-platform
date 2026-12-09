@@ -39,13 +39,14 @@ python3 -B infra/test-ops.py
 }
 phase_build() {
 npm run build
+make build
 }
 phase_integration() {
 bash tests/integration/run.sh
-make config
 touch "$phase_root/owned"
-make dev
+make start-dev
 curl --fail --silent --show-error http://localhost:3140/api/health/ready
+bash infra/local.sh exec -T frontend node --input-type=module < ../../infra/scanner/probe.mjs
 }
 phase_e2e() {
 npx playwright install --with-deps chromium
@@ -60,7 +61,7 @@ bash ../../.github/scripts/scan-source.sh order
 phase_image() {
 image_list=$(bash infra/local.sh --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
-[[ ${#images[@]} -eq 4 ]] || { printf 'Unexpected image count: %s\n' "${#images[@]}"; exit 1; }
+[[ ${#images[@]} -eq 5 ]] || { printf 'Unexpected image count: %s\n' "${#images[@]}"; exit 1; }
 bash ../../.github/scripts/scan-images.sh "${images[@]}"
 }
 phase_cleanup() {

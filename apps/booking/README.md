@@ -37,7 +37,7 @@ SaaS reservasi jasa/fasilitas: satu tenant, cabang, slug dan langganan; `booking
 
 ## Operasi
 
-Compose booking: booking-frontend/postgres/minio/scanner, provisioner storage-init/migrate; COMPOSE_PROJECT_NAME mengisolasi stack disposable, run --rm memakai nama sementara; perubahan nama container menjaga volume. NPM network proxy → booking-frontend:3000, origin https://booking.mumix.biz.id, loopback 3150. Jangan expose DB/MinIO/scanner/token log.
+Compose booking produksi: booking-frontend/postgres/minio, provisioner storage-init/migrate; ClamAV melalui `mumix-scanner` (scanner lokal hanya untuk pengujian); COMPOSE_PROJECT_NAME mengisolasi stack disposable, run --rm memakai nama sementara; perubahan nama container menjaga volume. NPM network proxy → booking-frontend:3000, origin https://booking.mumix.biz.id, loopback 3150. Jangan expose DB/MinIO/scanner/token log.
 
 Dari root (Python 3, Git, Make, Compose v2; Node host tidak diperlukan):
 ```sh
@@ -49,7 +49,7 @@ git pull --ff-only
 make update PRODUCT=booking
 make verify PRODUCT=booking
 ```
-`apps/booking/.env` 0600; FRONTEND/POSTGRES/MINIO/SCANNER _CPUS/_MEMORY, `make resources PRODUCT=booking`; legacy .state/booking/stack.env diterima jika .env belum ada, pindahkan asli jangan ganti secret. WHATSAPP_NUMBER=628... tanpa +; jika kosong tombol paket nonaktif. Ulangi config setelah pengisian. Runtime DATABASE_URL, MIGRATION_DATABASE_URL, APP_ORIGIN, BOOKING_TOKEN_SECRET unik stabil, S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY/S3_SECRET_KEY, CLAMAV_HOST.
+`apps/booking/.env` 0600; FRONTEND/POSTGRES/MINIO _CPUS/_MEMORY (budget scanner di root platform), `make resources PRODUCT=booking`; legacy .state/booking/stack.env diterima jika .env belum ada, pindahkan asli jangan ganti secret. WHATSAPP_NUMBER=628... tanpa +; jika kosong tombol paket nonaktif. Ulangi config setelah pengisian. Runtime DATABASE_URL, MIGRATION_DATABASE_URL, APP_ORIGIN, BOOKING_TOKEN_SECRET unik stabil, S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY/S3_SECRET_KEY, CLAMAV_HOST.
 
 Operator build, checksum, migrasi, bootstrap admin via stdin jika belum ada, readiness lalu release; data/secret existing tidak direset. `make admin PRODUCT=booking` bootstrap saja. Reset admin aktif: `make reset-password PRODUCT=booking` sesuai [runbook pemulihan admin](../../infra/README.md#pemulihan-admin).
 Update biasa tanpa approval/verification.json. Schema berubah: backup/restore terverifikasi lalu `BOOKING_MIGRATION_BACKUP_APPROVAL="$(git rev-parse HEAD)" make update PRODUCT=booking`. Jangan ubah migrasi lama. Pending hanya retry revisi sama/descendant dengan aksi dan manifest identik; periksa logs/status bila gagal, jangan hapus pending.json/volume. Restart/rollback ditolak saat pending; rollback hanya dengan checksum schema dan identitas image cocok (`make rollback PRODUCT=booking`). VERIFY_PUBLIC=1 setelah HTTPS aktif.

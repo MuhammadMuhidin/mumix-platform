@@ -37,6 +37,10 @@ class UpgradeTest(unittest.TestCase):
         for service in ("postgres", "minio", "scanner"):
             self.assertIn("container_name: ${COMPOSE_PROJECT_NAME:-cash}-" + service, content)
         self.assertIn("CLAMD_HOST: ${COMPOSE_PROJECT_NAME:-cash}-scanner", content)
+        production = (Path(__file__).resolve().parents[2] / "docker-compose.prod.yml").read_text()
+        self.assertIn("CLAMD_HOST: mumix-scanner", production)
+        self.assertIn("profiles: [local-scanner]", production)
+        self.assertIn("name: mumix-scanner", production)
         self.assertIn("STORAGE_ENDPOINT: http://${COMPOSE_PROJECT_NAME:-cash}-minio:9000", content)
         self.assertNotIn("@postgres:5432/cash", content)
 

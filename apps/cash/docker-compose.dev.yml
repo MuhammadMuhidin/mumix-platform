@@ -7,4 +7,6 @@ services:
     ports: ["127.0.0.1:${S3_PORT:?}:9000"]
     networks: [private, front]
   scanner:
+    cpus: 1
+    mem_limit: 3g
     ports: ["127.0.0.1:53310:3310"]

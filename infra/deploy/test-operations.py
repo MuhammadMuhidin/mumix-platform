@@ -33,8 +33,12 @@ elif args[:2] == ["volume", "ls"] and "--format" in args:
     print("\n".join(config.get("volumes", ["wedding_postgres-data"])))
 elif args[:2] == ["ps", "-aq"]:
     pass
+elif args[:2] == ["network", "inspect"] and "--format" in args:
+    print("false wrong-project" if config.get("bad_scanner_network") else "true mumix-scanner")
 elif args[0] == "compose":
-    if "config" in args and "--format" in args:
+    if "--project-name" in args and "mumix-scanner" in args and "ps" in args:
+        print("fixture-scanner")
+    elif "config" in args and "--format" in args:
         print(json.dumps(config["compose"]))
     elif "config" in args and "--images" in args:
         print("fixture/" + args[-1])
@@ -80,8 +84,14 @@ elif args[0] == "inspect":
     elif args[-2].startswith("{{.Name}} {{.State.Status}}"):
         state = "unhealthy" if config.get("unhealthy") == args[-1] else "healthy"
         print("/" + args[-1] + " running " + state)
+    elif args[-2] == "{{len .HostConfig.PortBindings}}":
+        print("0")
+    elif args[-2] == "{{.Config.User}}":
+        print("clamav")
+    elif "com.docker.compose.project" in args[-2]:
+        print("mumix-scanner scanner")
     elif "Health" in args[-2]:
-        print("healthy")
+        print("unhealthy" if config.get("bad_scanner_health") and args[-1]=="fixture-scanner" else "healthy")
 elif args[0] == "build":
     sys.exit(config.get("build_exit", 0))
 elif args[:2] == ["image", "inspect"] and "--format" not in args:
@@ -130,6 +140,7 @@ class OperationsTests(unittest.TestCase):
                         ignore=shutil.ignore_patterns(".env", ".local", "node_modules", ".next", "__pycache__"))
         shutil.copy(ROOT / "Makefile", root)
         shutil.copytree(ROOT / "infra/deploy", root / "infra/deploy")
+        shutil.copytree(ROOT / "infra/scanner", root / "infra/scanner")
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         subprocess.run(["git", "add", "."], cwd=root, check=True)
         subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.test",
@@ -149,6 +160,16 @@ class OperationsTests(unittest.TestCase):
         self.assertNotEqual(self.run_make("config", "landing", COMPOSE_FILE="another.yml").returncode, 0)
         self.assertNotEqual(self.run_make("config", "landing", COMPOSE_PROJECT_NAME="mumix").returncode, 0)
         self.assertEqual(self.calls(), [])
+
+    def test_shared_scanner_preflight_rejects_wrong_network_before_rollout(self):
+        self.config["bad_scanner_network"] = True
+        self.scenario.write_text(json.dumps(self.config))
+        for product in ("cash", "booking", "order", "wedding"):
+            result = self.run_make("deploy", product)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Shared scanner belum siap", result.stderr)
+        self.assertFalse(any(set(("up", "run", "stop", "start", "build")) & set(args)
+                             for _, args in self.calls()))
 
     def test_landing_public_verify_rejects_redirect_without_following(self):
         self.config["public_status"] = "308"
@@ -259,14 +280,14 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual([args[-3:] for _, args in self.calls() if "restart" in args],
                          [["restart", "--no-deps", "frontend"]])
 
-    def test_cash_verify_requires_scanner_and_frontend_readiness(self):
+    def test_cash_verify_requires_storage_and_frontend_readiness(self):
         self.cash_state({"revision": "a" * 40, "image": BEFORE})
-        self.config["running"] = ["postgres", "minio"]
+        self.config["running"] = ["postgres"]
         self.scenario.write_text(json.dumps(self.config))
         result = self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture))
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("scanner", result.stderr)
-        self.config["running"].append("scanner")
+        self.assertIn("minio", result.stderr)
+        self.config["running"].append("minio")
         self.config["readiness_exit"] = 1
         self.scenario.write_text(json.dumps(self.config))
         self.assertNotEqual(self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture)).returncode, 0)

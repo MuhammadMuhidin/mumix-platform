@@ -84,6 +84,17 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
     networks: [private]
+  scanner:
+    container_name: ${COMPOSE_PROJECT_NAME:-order}-scanner
+    image: mumix-scanner:20261209-shared1
+    build: {context: ../../infra/scanner, dockerfile: Dockerfile}
+    pull_policy: never
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1
+    mem_limit: 3g
+    volumes: [signatures:/var/lib/clamav]
+    networks: [private, front]
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-order}-frontend
     image: mumix-order-runtime:${ORDER_REVISION:-local}
@@ -94,6 +105,7 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:?}
       CONTROL_DATABASE_URL: postgresql://order_control:${CONTROL_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-order}-postgres:5432/order
       TENANT_DATABASE_URL: postgresql://order_tenant:${TENANT_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-order}-postgres:5432/order
+      CLAMAV_HOST: ${COMPOSE_PROJECT_NAME:-order}-scanner
       STORAGE_ENDPOINT: http://${COMPOSE_PROJECT_NAME:-order}-minio:9000
       STORAGE_BUCKET: ${STORAGE_BUCKET:?}
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?}
@@ -116,3 +128,4 @@ networks:
 volumes:
   postgres: {}
   objects: {}
+  signatures: {}

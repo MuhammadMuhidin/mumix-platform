@@ -9,7 +9,7 @@ export FORCE_BUILD=0
 export MISSING=""
 docker() {
   if [[ $1 == compose && $2 == --profile && $4 == config ]]; then
-    python3 -c 'import json; print(json.dumps({"services":{s:{"image":s+":test"} for s in ("frontend","core","backend","minio","minio-init")}}))'
+    python3 -c 'import json; print(json.dumps({"services":{s:{"image":s+":test"} for s in ("frontend","core","backend","postgres","redis-app","minio")}}))'
   elif [[ $1 == image && $2 == inspect ]]; then
     [[ $3 != "$MISSING" ]]
   else

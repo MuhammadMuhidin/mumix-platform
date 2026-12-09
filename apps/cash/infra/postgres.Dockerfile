@@ -1,22 +1,25 @@
-# PostgreSQL 17 stays on its existing major; public Wolfi package assembly.
-FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd
+# Public Docker Official Image, PostgreSQL 17.12 (CI 216: Wolfi 17.10-r1 was vulnerable).
+# Candidate only; the existing engine-change guard requires a verified production cutover.
+FROM postgres:17.12-alpine3.24@sha256:077a1443ef005d4b796aff69027438245e61d5eebc7901c1dd8cbad43b88438f
 USER root
-RUN addgroup -g 999 postgres && adduser -u 999 -G postgres -h /var/lib/postgresql -s /bin/sh -D postgres \
-    && apk add --no-cache postgresql-17 postgresql-17-client postgresql-17-oci-entrypoint \
-       gosu glibc-locale-en glibc-locale-posix posix-libc-utils bash coreutils \
-    && mkdir -p /var/lib/postgres/initdb /var/lib/postgresql/data /run/postgresql \
-    && chown -R postgres:postgres /var/lib/postgresql /run/postgresql \
-    && chmod 0700 /var/lib/postgresql/data && chmod 3777 /run/postgresql \
-    && postgres --version | grep -E '^postgres \(PostgreSQL\) 17\.' \
-    && test -x /usr/bin/docker-entrypoint.sh && command -v pg_dump && command -v pg_restore
-ENV PGDATA=/var/lib/postgresql/data LANG=en_US.UTF-8 PG_MAJOR=17 HOME=/var/lib/postgresql
-# Wolfi PostgreSQL >=14 reads initialization hooks from this directory.
-COPY --chmod=0555 init-db.sh /var/lib/postgres/initdb/01-roles.sh
+# Patch installed distribution packages; no new toolchains in runtime.
+# gosu is used only by the upstream root entrypoint branch. This image always
+# starts as postgres, so the redundant vulnerable privilege-switch binary is removed.
+RUN apk upgrade --no-cache \
+    && rm -f /usr/local/bin/gosu \
+    && test "$(id -u postgres)" = 70 \
+    && test -x /usr/local/bin/docker-entrypoint.sh \
+    && test -d /docker-entrypoint-initdb.d \
+    && postgres --version | grep -Fx 'postgres (PostgreSQL) 17.12' \
+    && command -v pg_dump && command -v pg_restore
+ENV PGDATA=/var/lib/postgresql/data HOME=/var/lib/postgresql
+COPY --chmod=0555 init-db.sh /docker-entrypoint-initdb.d/01-roles.sh
 COPY --chmod=0555 verify-db-auth.sh /usr/local/bin/cash-verify-db-auth
-RUN test -x /var/lib/postgres/initdb/01-roles.sh && test -x /usr/local/bin/cash-verify-db-auth
-WORKDIR /var/lib/postgresql
-USER 999:999
-EXPOSE 5432
-STOPSIGNAL SIGINT
-ENTRYPOINT ["/usr/bin/docker-entrypoint.sh"]
+USER 70:70
+RUN --network=none test "$(id -u)" = 70 \
+    && test -w "$PGDATA" \
+    && test -x /docker-entrypoint-initdb.d/01-roles.sh \
+    && postgres --version | grep -Fx 'postgres (PostgreSQL) 17.12' \
+    && test -x /usr/local/bin/cash-verify-db-auth
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["postgres"]
