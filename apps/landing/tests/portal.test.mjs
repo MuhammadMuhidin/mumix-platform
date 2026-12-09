@@ -29,7 +29,7 @@ test('header retains MUMIX branding and footer displays the shared contacts and 
   const footer = html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0];
   assert.ok(footer);
   assert.match(footer, /class="mumix-ecosystem-footer"/);
-  assert.match(footer, /href="https:\/\/www\.mumix\.biz\.id\/"[^>]*>MUMIX<\/a>/);
+  assert.match(footer, /href="https:\/\/www\.mumix\.biz\.id\/"[^>]*><span>© 2022–<span data-mumix-copyright-year(?:="")?>\d{4}<\/span> MUMIX<\/span><\/a>/);
   assert.match(footer, /href="https:\/\/wa\.me\/6288808309366"/);
   assert.match(footer, /href="mailto:dummy\.porpose@gmail\.com"/);
   assert.match(footer, /<span>WhatsApp<\/span>/);

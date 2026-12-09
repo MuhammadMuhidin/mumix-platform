@@ -48,6 +48,11 @@ make start-dev
 # Exercise production operator functions against the owned disposable stack.
 python3 -B infra/test-runtime.py
 curl --fail --silent --show-error http://localhost:3140/api/health/ready
+# Health alone does not exercise server rendering; assert the actual public homepage.
+curl --fail --silent --show-error http://localhost:3140/ -o "$phase_root/landing.html"
+grep -q 'class="mumix-ecosystem-footer"' "$phase_root/landing.html"
+grep -q 'data-mumix-copyright-year' "$phase_root/landing.html"
+rm -f "$phase_root/landing.html"
 bash infra/local.sh exec -T frontend node --input-type=module < ../../infra/scanner/probe.mjs
 }
 phase_e2e() {
