@@ -31,7 +31,7 @@ export function adminCustomers(token: string | undefined, filter: CustomerFilter
         SELECT a.id,a.email,a.status::text AS status,a.created_at AS "createdAt",
           effective_subscription(t.id) AS entitlement,s.plan_name AS "planName",
           s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.days,
-          coalesce(a.status='ACTIVE' AND s.revoked_at IS NULL
+          coalesce(s.revoked_at IS NULL
             AND s.starts_at<=statement_timestamp() AND s.ends_at>statement_timestamp()
             AND s.ends_at<=statement_timestamp()+interval '7 days',false) AS ending
         FROM accounts a JOIN tenants t ON t.owner_id=a.id
@@ -41,7 +41,7 @@ export function adminCustomers(token: string | undefined, filter: CustomerFilter
       WHERE (${query}='' OR strpos(lower(email),lower(${query}))>0)
         AND (${account}='' OR status=${account})
         AND (${subscription}='' OR (${subscription}='ENDING' AND ending)
-          OR (entitlement=${subscription} AND (${subscription}<>'ACTIVE' OR status='ACTIVE')))
+          OR entitlement=${subscription})
       ORDER BY email,id LIMIT ${ADMIN_PAGE_SIZE + 1} OFFSET ${(page-1)*ADMIN_PAGE_SIZE}`;
     return paginate(rows);
   });
@@ -59,9 +59,9 @@ export function adminMetrics(token: string | undefined) {
         LEFT JOIN subscriptions s ON s.tenant_id=t.id
       )
       SELECT count(*)::int AS customers,
-        count(*) FILTER (WHERE status='ACTIVE' AND entitlement='ACTIVE')::int AS active,
+        count(*) FILTER (WHERE entitlement='ACTIVE')::int AS active,
         count(*) FILTER (WHERE entitlement='PENDING')::int AS pending,
-        count(*) FILTER (WHERE status='ACTIVE' AND entitlement='ACTIVE'
+        count(*) FILTER (WHERE entitlement='ACTIVE'
           AND ends_at<=statement_timestamp()+interval '7 days')::int AS ending,
         count(*) FILTER (WHERE entitlement='EXPIRED')::int AS expired,
         count(*) FILTER (WHERE entitlement='REVOKED')::int AS revoked,

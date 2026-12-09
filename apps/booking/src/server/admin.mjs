@@ -18,7 +18,7 @@ const command=z.discriminatedUnion('action',[
 export async function adminList(){const [p,t,stats]=await Promise.all([
  db().query('SELECT id,name,description,price,duration_days,active,regular_price,featured FROM packages ORDER BY name,id LIMIT 500'),
  db().query(`SELECT t.id,t.name,t.slug,t.publication,t.suspension,t.expires_at,a.username,(SELECT count(*)::int FROM subscriptions s WHERE s.tenant_id=t.id) AS subscription_count FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner' ORDER BY t.name,t.id LIMIT 500`),
- db().query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE t.suspension='none' AND t.expires_at>now())::int AS active,count(*) FILTER (WHERE t.suspension='none' AND t.expires_at<=now())::int AS expired FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner'`)
+ db().query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE t.expires_at>now())::int AS active,count(*) FILTER (WHERE t.expires_at<=now())::int AS expired,count(*) FILTER (WHERE t.expires_at IS NULL)::int AS pending,count(*) FILTER (WHERE t.suspension='blocked')::int AS blocked FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner'`)
 ]);return {packages:p.rows,tenants:t.rows,tenantSummary:stats.rows[0]};}
 export async function adminSubscriptionHistory(actor,tenantId,page){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');

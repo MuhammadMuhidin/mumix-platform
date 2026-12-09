@@ -133,7 +133,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
             <h2>Pelanggan</h2>
             {customers.length === 0 ? <p>Belum ada pelanggan.</p> : (
               <table className="mumix-customer-table">
-                <thead><tr><th scope="col">Email</th><th scope="col">Status</th><th scope="col">Aksi</th></tr></thead>
+                <thead><tr><th scope="col">Email</th><th scope="col">Status akun</th><th scope="col">Aksi</th></tr></thead>
                 <tbody>
                 {customers.map(({ id, email, version, deletedAt }) => {
                   const active = deletedAt === null;
@@ -286,7 +286,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                     <dl className="mumix-monitor-dates">
                       <div><dt>Tanggal &amp; jam LIVE</dt><dd>{detail?.publishedAt ? <time dateTime={detail.publishedAt}>{formatInvitationDate(detail.publishedAt)}</time> : 'Belum tersedia'}</dd></div>
                       <div><dt>Akhir masa aktif</dt><dd>{period.end ? <time dateTime={period.end}>{formatInvitationDate(period.end)}</time> : 'Belum tersedia'}</dd></div>
-                      {detail?.expiredAt && <div><dt>Dinonaktifkan</dt><dd><time dateTime={detail.expiredAt}>{formatInvitationDate(detail.expiredAt)}</time></dd></div>}
+                      {detail?.expiredAt && <div><dt>Berakhir</dt><dd><time dateTime={detail.expiredAt}>{formatInvitationDate(detail.expiredAt)}</time></dd></div>}
                     </dl>
                     <div className="mumix-monitor-card-bottom">
                       <span className="identifier">{id}</span>

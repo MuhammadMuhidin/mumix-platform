@@ -37,7 +37,7 @@ test("administrator read models preserve role isolation and distinguish account 
   await assert.rejects(adminAudit(c.token,{page:1,query:"",category:"",from:"",to:""}),{status:403});
   await changeAccount(f.admin,{customerId:c.id,action:"SUSPEND"},uid());
   assert.equal((await adminCustomers(f.admin,{...filter,account:"SUSPENDED"})).rows[0].entitlement,"ACTIVE");
-  assert.equal((await adminCustomers(f.admin,{...filter,subscription:"ACTIVE"})).rows.length,0);
+  assert.equal((await adminCustomers(f.admin,{...filter,account:"SUSPENDED",subscription:"ACTIVE"})).rows.length,1);
   await changeAccount(f.admin,{customerId:c.id,action:"RESTORE"},uid());
   const pool=operator();
   try {
