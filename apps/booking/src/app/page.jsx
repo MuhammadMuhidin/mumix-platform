@@ -26,6 +26,6 @@ export default async function Home(){
  return <SubscriptionCard key={p.id} name={p.name} price={price} duration={p.duration_days+" hari"} reference={reference} savings={savingLabel} monthly={monthly!==null?money(monthly):null} featured={Boolean(p.featured)} description={p.description??null} href={href} details={packageDetails}/>;
  })}</div>:<p className="booking-empty">Belum ada paket yang tersedia.</p>}</section>
  <section id="faq"><div className="booking-heading"><h2>Pertanyaan umum</h2></div><div className="booking-faq">{faqs.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
- <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX">© <CopyrightYear initialYear={copyrightYear()} /> MUMIX <span aria-hidden="true">↗</span></a></p></footer>
+ <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX"><span>© <CopyrightYear initialYear={copyrightYear()} /> MUMIX</span> <span aria-hidden="true">↗</span></a></p></footer>
  </div>;
 }

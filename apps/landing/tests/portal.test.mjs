@@ -30,7 +30,7 @@ test('header retains MUMIX branding and footer is copyright-only without duplica
   assert.ok(footer);
   assert.match(footer, /class="mumix-ecosystem-footer"/);
   assert.doesNotMatch(footer, /footer-brand|footer-mark|<svg\b|<img\b/);
-  assert.match(footer, /^<footer\b[^>]*>\s*<p>© <span data-mumix-copyright-year(?:="")?>\d{4}<\/span> MUMIX<\/p>\s*<\/footer>$/);
+  assert.match(footer, /^<footer\b[^>]*>\s*<p><span>© <span data-mumix-copyright-year(?:="")?>\d{4}<\/span> MUMIX<\/span><\/p>\s*<\/footer>$/);
   assert.doesNotMatch(footer, /<a\b|<nav\b/);
   for (const section of ['produk', 'tentang']) {
     assert.equal((html.match(new RegExp('href="#' + section + '"', 'g')) ?? []).length, 1);
