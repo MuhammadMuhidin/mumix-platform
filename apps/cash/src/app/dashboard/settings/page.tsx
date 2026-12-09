@@ -7,9 +7,8 @@ import { config } from "@/shared/config";
 import { CashWorkspace } from "../workspace";
 import { entitlementLabel } from "../overview";
 
-const now = Date.now();
-
 export default async function Settings() {
+  const now = Date.now();
   const { entitlement, profile } = await protectedPage(dashboard);
   const subscription = await protectedPage(customerSubscription);
   const remaining = subscription?.endsAt ? Math.max(0, Math.ceil((subscription.endsAt.getTime() - now) / 86400000)) : 0;
@@ -20,11 +19,11 @@ export default async function Settings() {
         <h1>Pengaturan</h1>
       </div>
       <section>
-        <h2>Langganan</h2>
+        <h2>Langganan saya</h2>
         <p>
           Status <strong>{entitlementLabel[entitlement]}</strong>
         </p>
-        <dl className="cash-customer-account-data"><div><dt>Paket terakhir</dt><dd>{subscription?.plan??"Belum ada paket"}</dd></div><div><dt>Berakhir</dt><dd>{subscription?.endsAt?snapshotLabel(subscription.endsAt,"Asia/Jakarta")+" WIB":"—"}</dd></div>{entitlement==="ACTIVE"&&<div><dt>Sisa masa aktif</dt><dd>{remaining} hari</dd></div>}</dl>
+        <dl className="cash-customer-account-data"><div><dt>{entitlement==="ACTIVE"?"Paket saat ini":"Paket terakhir"}</dt><dd>{subscription?.plan??"Belum ada paket"}</dd></div><div><dt>Durasi paket</dt><dd>{subscription?.days?subscription.days+" hari":"—"}</dd></div><div><dt>Tanggal aktivasi</dt><dd>{subscription?.startsAt?snapshotLabel(subscription.startsAt,"Asia/Jakarta")+" WIB":"—"}</dd></div><div><dt>Berakhir</dt><dd>{subscription?.endsAt?snapshotLabel(subscription.endsAt,"Asia/Jakarta")+" WIB":"—"}</dd></div>{entitlement==="ACTIVE"&&<div><dt>Sisa masa aktif</dt><dd>{remaining} hari</dd></div>}<div><dt>Perpanjangan otomatis</dt><dd>Tidak</dd></div></dl>
         {entitlement !== "ACTIVE" && (
           <p>
             {entitlement === "EXPIRED"

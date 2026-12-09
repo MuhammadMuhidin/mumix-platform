@@ -11,7 +11,7 @@ const money=requiredNumber.pipe(z.number().min(0).max(1_000_000_000_000));
 const regularPrice=z.preprocess(v=>typeof v==="string"&&v.trim()===""?null:v??null,money.nullable());
 const planSchema=z.object({name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:requiredNumber.pipe(z.number().min(1).max(3660)),price:money,regularPrice,featured:z.boolean().default(false)});
 const validRegularPrice=(v:{regularPrice:number|null;price:number})=>v.regularPrice===null||v.regularPrice>v.price;
-const customerSchema=z.strictObject({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:usernameSchema,planId:z.uuid()});
+const customerSchema=z.strictObject({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:usernameSchema});
 async function event(tx:Tx,actor:string,action:string,resource:string){
  await tx.platformAudit.create({data:{actor_id:actor,action,resource_id:resource}});
 }
@@ -47,11 +47,9 @@ export async function createCustomer(token:string|undefined,raw:unknown){
  return adminTask(token,async(tx,a)=>{
   const credential=opaque();
   const hash=await hashPassword(credential);
-  const plan=await planForActivation(tx,input.planId);
-  const now=new Date(),end=extendSubscription(now,null,plan.duration_days);
-  const outlet=await tx.outlet.create({data:{name:input.name,slug:input.slug,subscription_end:end}});
+  // Epoch represents an account without an activated subscription; all existing expiry guards deny writes.
+  const outlet=await tx.outlet.create({data:{name:input.name,slug:input.slug,subscription_end:new Date(0)}});
   await tx.account.create({data:{tenant_id:outlet.id,username:input.username,password_hash:hash,role:"OWNER",must_change_password:true}});
-  await tx.subscription.create({data:{tenant_id:outlet.id,plan_id:plan.id,plan_name:plan.name,duration_days:plan.duration_days,price:plan.price,starts_at:now,ends_at:end,admin_id:a.account_id}});
   await event(tx,a.account_id,"CUSTOMER_CREATED",outlet.id);
   return {credential};
  });
@@ -68,7 +66,7 @@ export function renew(token:string|undefined,raw:unknown){
   const now=new Date(),start=new Date(Math.max(now.getTime(),outlet.subscription_end.getTime())),end=extendSubscription(now,outlet.subscription_end,plan.duration_days);
   await tx.outlet.update({where:{id:outlet.id},data:{subscription_end:end}});
   await tx.subscription.create({data:{tenant_id:outlet.id,plan_id:plan.id,plan_name:plan.name,duration_days:plan.duration_days,price:plan.price,starts_at:start,ends_at:end,admin_id:a.account_id,request_key:input.requestKey}});
-  await event(tx,a.account_id,"SUBSCRIPTION_RENEWED",outlet.id);
+  await event(tx,a.account_id,outlet.subscription_end.getTime()===0?"SUBSCRIPTION_ACTIVATED":"SUBSCRIPTION_RENEWED",outlet.id);
  });
 }
 export function adminOverview(token:string|undefined,q:unknown="",customerPage=1,historyPage=1){

@@ -5,7 +5,7 @@ import {Icon,type IconName} from "./icons";
 type Item={href:string;label:string;icon:IconName};
 export default function WorkspaceNav({role,entitled}:{role:"ADMIN"|"OWNER"|"CASHIER";entitled:boolean}){
  const pathname=usePathname(),params=useSearchParams();
- const items:Item[]=role==="ADMIN"?[{href:"/admin",label:"Ringkasan",icon:"grid"},{href:"/admin?bagian=pelanggan",label:"Pelanggan",icon:"users"},{href:"/admin?bagian=aktivasi",label:"Aktivasi outlet",icon:"users"},{href:"/admin?bagian=paket",label:"Paket langganan",icon:"menu"},{href:"/admin?bagian=riwayat",label:"Riwayat langganan",icon:"chart"}]:[
+ const items:Item[]=role==="ADMIN"?[{href:"/admin",label:"Ringkasan",icon:"grid"},{href:"/admin?bagian=pelanggan",label:"Pelanggan",icon:"users"},{href:"/admin?bagian=aktivasi",label:"Buat akun pelanggan",icon:"users"},{href:"/admin?bagian=paket",label:"Paket langganan",icon:"menu"},{href:"/admin?bagian=riwayat",label:"Riwayat langganan",icon:"chart"}]:[
  {href:"/dashboard",label:"Ringkasan",icon:"grid"},
  {href:"/dashboard/orders",label:"Pesanan",icon:"orders"},
  ...(entitled?[{href:"/dashboard/manage",label:role==="OWNER"?"Operasional":"Ketersediaan",icon:"menu" as const}]:[]),

@@ -28,11 +28,10 @@ type CredentialResult={ok:boolean;message:string;credential?:string|null};
 export async function activateWithResult(_previous:CredentialResult,form:FormData):Promise<CredentialResult>{
  try{
   await checkOrigin();
-  if(form.get("paid")!=="on")return {ok:false,message:"Konfirmasi pembayaran terlebih dahulu."};
   if(form.has("password"))throw Error("Kata sandi sementara dibuat sistem.");
-  const {credential}=await createCustomer(await sessionToken(),fields(form,["name","slug","username","planId"]));
-  return {ok:true,message:"Perubahan tersimpan.",credential};
- }catch(e){return {ok:false,message:errorCode(e)==="duplicate"?"Slug atau username sudah digunakan.":errorCode(e)==="validation"?"Isian tidak valid. Periksa slug dan username.":"Aktivasi gagal. Periksa data dan paket aktif."};}
+  const {credential}=await createCustomer(await sessionToken(),fields(form,["name","slug","username"]));
+  return {ok:true,message:"Akun dibuat. Langganan menunggu aktivasi.",credential};
+ }catch(e){return {ok:false,message:errorCode(e)==="duplicate"?"Slug atau username sudah digunakan.":errorCode(e)==="validation"?"Isian tidak valid. Periksa slug dan username.":"Pembuatan akun gagal. Periksa data pelanggan."};}
 }
 
 export async function manageCustomerWithResult(_previous:CredentialResult,form:FormData):Promise<CredentialResult>{
