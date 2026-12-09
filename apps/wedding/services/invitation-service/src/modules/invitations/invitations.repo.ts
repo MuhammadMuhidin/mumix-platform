@@ -1,14 +1,15 @@
 import type { Attendance, InvitationStatus, OrderTransition, Prisma, PrismaClient } from '@/generated/prisma/client';
 import { requireActiveTrack } from '@/modules/music/music.repo';
 import { ApiError } from '@/shared/http';
+import { invitationDeadline } from './invitation-deadline';
 
 const recentFirst = [{ createdAt: 'desc' }, { id: 'desc' }] as const;
 const wishFields = { id: true, name: true, message: true, createdAt: true } as const;
 const rsvpFields = { id: true, name: true, attendance: true, guestCount: true, createdAt: true } as const;
 
-export function requireLive<T extends { status: InvitationStatus }>(invitation: T | null):
+export function requireLive<T extends { status: InvitationStatus; publishedAt: Date | null }>(invitation: T | null):
   asserts invitation is T & { status: 'LIVE' } {
-  if (invitation?.status === 'EXPIRED') throw new ApiError(410, 'INVITATION_EXPIRED', 'Invitation has expired');
+  if (invitation?.status === 'EXPIRED' || (invitation?.status === 'LIVE' && invitation.publishedAt && invitationDeadline(invitation.publishedAt).getTime() <= Date.now())) throw new ApiError(410, 'INVITATION_EXPIRED', 'Invitation has expired');
   if (invitation?.status !== 'LIVE') throw new ApiError(404, 'INVITATION_NOT_FOUND', 'Invitation was not found');
 }
 
@@ -19,13 +20,14 @@ export function createInvitationsRepo(prisma: PrismaClient) {
   ) {
     return prisma.$transaction(async (tx) => {
       const invitation = await tx.invitation.findUnique({
-        where: { slug }, select: { id: true, status: true, version: true },
+        where: { slug }, select: { id: true, status: true, version: true, publishedAt: true },
       });
       requireLive(invitation);
       // With the version checked, hold a shared row lock until the guest operation commits.
       const [locked] = await tx.$queryRaw<{ id: string }[]>`
         SELECT id FROM "Invitation"
         WHERE id = ${invitation.id}::uuid AND version = ${invitation.version} AND status = 'LIVE'
+          AND (("publishedAt" + interval '7 hours') + interval '1 month' - interval '7 hours') > (clock_timestamp() AT TIME ZONE 'UTC')
         FOR SHARE
       `;
       if (!locked) throw new ApiError(409, 'INVITATION_CONFLICT', 'Invitation has changed');
@@ -34,16 +36,21 @@ export function createInvitationsRepo(prisma: PrismaClient) {
   }
 
   return {
+    dueForExpiry: () => prisma.$queryRaw<{ id: string; slug: string; version: number; orderVersion: number; musicId: string | null }[]>`
+      SELECT id, slug, version, "orderVersion", "musicId" FROM "Invitation"
+      WHERE status = 'LIVE' AND (("publishedAt" + interval '7 hours') + interval '1 month' - interval '7 hours') <= (clock_timestamp() AT TIME ZONE 'UTC')
+      ORDER BY "publishedAt", id LIMIT 50
+    `,
     findByOrder: (orderId: string) => prisma.invitation.findUnique({ where: { orderId } }),
     findBySlug: (slug: string) => prisma.invitation.findUnique({ where: { slug } }),
     findMusicBySlug: (slug: string) => prisma.invitation.findUnique({
-      where: { slug }, select: { status: true, music: { select: { id: true, status: true } } },
+      where: { slug }, select: { status: true, publishedAt: true, music: { select: { id: true, status: true } } },
     }),
     findMusicByOrder: (orderId: string) => prisma.invitation.findUnique({
       where: { orderId }, select: { status: true, music: { select: { id: true, status: true } } },
     }),
     findPublicVersion: (slug: string) => prisma.invitation.findUnique({
-      where: { slug }, select: { orderId: true, status: true, version: true },
+      where: { slug }, select: { orderId: true, status: true, version: true, publishedAt: true },
     }),
     create(data: Prisma.InvitationCreateManyInput) {
       return prisma.$transaction(async (tx) => {

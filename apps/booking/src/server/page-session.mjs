@@ -7,6 +7,6 @@ import {HttpError} from './db.mjs';
 export const currentSession=cache(async()=>{
  const raw=(await cookies()).get(cookieName)?.value;
  if(!raw)return null;
- try{return await session(raw,['admin','owner','staff'],true);}
+ try{const actor=await session(raw,['admin','owner','staff'],true);return {...actor,asOf:Date.now()};}
  catch(e){if(e instanceof HttpError&&(e.status===401||e.status===403))return null;throw e;}
 });

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { z } from 'zod';
 import { createApp } from '@/app';
@@ -35,10 +36,12 @@ const orders = createOrderClient(config.ORDER_SERVICE_URL, config.ORDER_STATUS_S
 const orderSync = createOrderSync(prisma, orders, (error) => {
   app.log.warn({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Order status sync will retry');
 });
+const invitationRepo = createInvitationsRepo(prisma);
+const invitationRedis = createInvitationRedis(redis);
 const app = createApp(async () => {
   await prisma.invitation.count({ where: { id: '00000000-0000-0000-0000-000000000000' } });
 }, true, {
-  invitations: createInvitationsUseCases(createInvitationsRepo(prisma), orders, createInvitationRedis(redis), orderSync),
+  invitations: createInvitationsUseCases(invitationRepo, orders, invitationRedis, orderSync),
   auth: createAuthClient(config.AUTH_SERVICE_URL),
   trustProxy: config.INVITATION_TRUST_PROXY || undefined,
   mediaDeliveryToken: config.MEDIA_DELIVERY_TOKEN,
@@ -89,7 +92,23 @@ const app = createApp(async () => {
 redis.on('error', (error: Error) => app.log.warn({ errorName: error.name }, 'Redis unavailable'));
 
 const stopSync = orderSync.start();
+let expiryWork: Promise<void> | undefined;
+async function expireDueInvitations() {
+  for (const item of await invitationRepo.dueForExpiry()) {
+    const updated = await invitationRepo.transition(item.id, item.version, item.orderVersion, 'EXPIRED', randomUUID(), item.musicId);
+    if (updated) await invitationRedis.invalidate(item.slug);
+  }
+}
+const expiryTimer = setInterval(() => {
+  if (expiryWork) return;
+  expiryWork = expireDueInvitations().catch((error: unknown) => {
+    app.log.warn({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Invitation expiry will retry');
+  }).finally(() => { expiryWork = undefined; });
+}, 30_000);
+expiryTimer.unref();
 app.addHook('onClose', async () => {
+  clearInterval(expiryTimer);
+  await expiryWork;
   await stopSync();
   redis.disconnect();
   await prisma.$disconnect();

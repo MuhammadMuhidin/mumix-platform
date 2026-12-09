@@ -83,7 +83,7 @@ export function changeSubscription(
       if (!plan) throw missing();
       await tx.$executeRaw`INSERT INTO subscriptions AS s (tenant_id,plan_id,plan_name,days,price,starts_at,ends_at) VALUES(${t}::uuid,${plan.id}::uuid,${plan.name},${plan.days},${plan.price},statement_timestamp(),statement_timestamp()+make_interval(days=>${plan.days}::int))
  ON CONFLICT(tenant_id) DO UPDATE SET plan_id=excluded.plan_id,plan_name=excluded.plan_name,days=excluded.days,price=excluded.price,revoked_at=NULL,
- starts_at=CASE WHEN ${activate} THEN excluded.starts_at ELSE s.starts_at END,
+ starts_at=CASE WHEN ${activate} OR s.ends_at<=excluded.starts_at THEN excluded.starts_at ELSE s.starts_at END,
  ends_at=(CASE WHEN ${activate} THEN excluded.starts_at ELSE greatest(s.ends_at,excluded.starts_at) END)+make_interval(days=>excluded.days)`;
     }
     const s = await tx.subscription.findUniqueOrThrow({

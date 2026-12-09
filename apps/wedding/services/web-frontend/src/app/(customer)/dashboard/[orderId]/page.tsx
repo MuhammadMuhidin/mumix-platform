@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { invitationPeriodEnd, formatInvitationDate } from '@/lib/invitation-period';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationEditor } from '@/components/invitation-editor';
@@ -18,6 +19,11 @@ import { saveInvitation } from './actions';
 
 export default async function CustomerInvitation({ params, searchParams }: PageProps<'/dashboard/[orderId]'>) {
   const session = await requireSession('CUSTOMER');
+  return renderCustomerPage(params, searchParams, session);
+}
+
+async function renderCustomerPage(params: PageProps<'/dashboard/[orderId]'>['params'], searchParams: PageProps<'/dashboard/[orderId]'>['searchParams'], session: Awaited<ReturnType<typeof requireSession>>) {
+  const now = Date.now();
   const [{ orderId }, query] = await Promise.all([params, searchParams]);
   if (!id.safeParse(orderId).success) notFound();
 
@@ -96,6 +102,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
           </div> : (
             <section className="panel" data-reveal>
               <h2>Undangan telah diterbitkan</h2>
+              {invitation?.publishedAt && <dl className="mumix-order-dates"><dt>Mulai tayang</dt><dd>{formatInvitationDate(invitation.publishedAt)}</dd><dt>Berakhir</dt><dd>{formatInvitationDate(invitationPeriodEnd(invitation.publishedAt))}</dd><dt>Sisa masa aktif</dt><dd>{Math.max(0, Math.ceil((Date.parse(invitationPeriodEnd(invitation.publishedAt))-now)/86400000))} hari</dd></dl>}
               <p>Konten, media, musik, dan alamat undangan tidak dapat diubah kembali.</p>
               <p>{couple}</p>
               {invitation && <label>Alamat undangan (slug)<input value={invitation.slug} readOnly aria-describedby="published-slug-hint" /></label>}

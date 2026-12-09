@@ -1,4 +1,5 @@
-FROM cgr.dev/chainguard/node:latest@sha256:b294512285f1dac39e1d3413a223dc9e01567d6832ea8a22193a2ac3b0d1e37f AS base
+# Match the verified Cash and Booking Node 24 build/runtime split.
+FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 FROM base AS dependencies
@@ -7,10 +8,39 @@ COPY prisma/schema.prisma ./prisma/schema.prisma
 RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 
-FROM dependencies AS operator
+# Match Cash's public Wolfi Node 24 operator and explicit OpenSSL 3 ABI.
+FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
+USER root
+RUN apk add --no-cache nodejs-24 npm libssl3 libcrypto3 libstdc++ \
+    && node --version | grep -E '^v24\.' \
+    && test -x /usr/bin/node \
+    && test -s /usr/lib/libssl.so.3 \
+    && test -s /usr/lib/libcrypto.so.3 \
+    && mkdir -p /tmp && chmod 1777 /tmp
+WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
+COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma ./prisma
+RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
+    if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 COPY scripts/admin.mjs ./scripts/admin.mjs
-USER node
+# Install the platform-matched Prisma engine before entering the isolated DB network.
+RUN node_modules/.bin/prisma --version \
+    && engine="$(find node_modules/@prisma/engines -type f -name 'schema-engine-*openssl-3.0.x' -print -quit)" \
+    && test -n "$engine" \
+    && mkdir -p /usr/local/bin \
+    && install -m 0755 "$engine" /usr/local/bin/prisma-schema-engine \
+    && /usr/local/bin/prisma-schema-engine --version \
+    && if ! grep -Eq '^[^:]+:[^:]*:65532:' /etc/passwd; then adduser -D -H -u 65532 -s /bin/sh orderoperator; fi
+ENV PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine HOME=/tmp
+USER 65532:65532
+RUN --network=none test -w /tmp \
+    && test ! -w /usr/local/bin/prisma-schema-engine \
+    && test ! -w node_modules/@prisma/engines \
+    && node_modules/.bin/prisma --version \
+    && node_modules/.bin/prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /tmp/order-schema-check.sql \
+    && test -s /tmp/order-schema-check.sql && rm /tmp/order-schema-check.sql \
+    && node --input-type=module -e 'import argon2 from "argon2"; const p="synthetic-build-probe"; if (!await argon2.verify(await argon2.hash(p),p)) throw Error("argon2")'
 # Operator commands are Node script paths, not a second Node executable.
 ENTRYPOINT ["/usr/bin/node"]
 CMD ["node_modules/.bin/prisma","migrate","deploy"]
@@ -21,11 +51,14 @@ COPY scripts/bundle-static.mjs ./scripts/bundle-static.mjs
 COPY next.config.ts tsconfig.json ./
 RUN npm run build
 
-FROM cgr.dev/chainguard/node:latest@sha256:b294512285f1dac39e1d3413a223dc9e01567d6832ea8a22193a2ac3b0d1e37f AS runtime
+FROM cgr.dev/chainguard/glibc-dynamic@sha256:a96ba3c8d5ffc646e1092c03d72000b5e2ccd9f6cda695d6342a0e31ce4d52ee AS runtime
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
+# Keep the existing executable path used by Compose and the production operator.
+COPY --from=build /usr/local/bin/node /usr/bin/node
 COPY --from=build --chown=65532:65532 /app/.next/standalone ./
 USER 65532:65532
+RUN --network=none ["/usr/bin/node", "-e", "if(process.versions.node.split('.')[0] !== '24' || process.getuid() !== 65532) process.exit(1)"]
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s CMD ["/usr/bin/node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})"]
 ENTRYPOINT ["/usr/bin/node"]

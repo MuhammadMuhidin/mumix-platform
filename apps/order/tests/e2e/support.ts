@@ -102,14 +102,8 @@ export type Plan = Awaited<ReturnType<typeof createPlan>>;
 export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, name: string, slug: string, username: string, observe?: (page: Page) => void, capture = true) {
   await admin.goto("/admin?bagian=aktivasi");
   await expect(admin).toHaveURL(/\/admin\?bagian=aktivasi$/);
-  const form = section(admin, "Aktifkan outlet");
+  const form = section(admin, "Buat akun pelanggan");
   await expect(form).toBeVisible();
-  // The implicit label also contains the option text; use the form field contract.
-  const packageSelect = form.locator('select[name="planId"]');
-  await expect(packageSelect).toBeVisible();
-  await expect(packageSelect.locator("option").filter({ hasText: plan.selection })).toHaveCount(1);
-  await packageSelect.selectOption({ label: plan.selection });
-  await expect(packageSelect.locator("option:checked")).toHaveText(plan.selection);
   await form.getByLabel("Nama outlet").fill(name);
   const slugField = form.getByLabel("Slug permanen");
   const userField = form.getByLabel("Username pemilik");
@@ -122,9 +116,8 @@ export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, 
   expect(await userField.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
   await userField.fill(username);
   expect(await userField.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(true);
-  await form.getByLabel("Pembayaran langganan telah diterima").check();
   expect(await form.locator("form").evaluate((el: HTMLFormElement) => el.checkValidity())).toBe(true);
-  await form.getByRole("button", { name: "Buat akun dan aktifkan" }).click();
+  await form.getByRole("button", { name: "Buat akun", exact: true }).click();
   const temporary = await temporaryCredential(admin);
   await admin.goto("/admin?bagian=pelanggan&q=" + encodeURIComponent(username));
   await expect(admin.getByText(slug + " · " + username)).toBeVisible();
@@ -133,6 +126,19 @@ export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, 
     const page = await context.newPage();
     observe?.(page);
     const secret = await activatePassword(page, username, temporary, capture);
+    await expect(page.getByText("Menunggu aktivasi",{exact:true})).toBeVisible();
+    await page.goto("/dashboard/subscription");
+    await expect(page.getByText("Belum ada paket",{exact:true})).toBeVisible();
+    const row=admin.getByRole("row").filter({hasText:username});
+    await row.getByRole("button",{name:"Aktifkan",exact:true}).click();
+    const activation=admin.getByRole("dialog",{name:"Aktifkan "+name});
+    await activation.locator('select[name="planId"]').selectOption({label:plan.name});
+    await activation.getByLabel("Pembayaran diterima",{exact:true}).check();
+    await activation.getByRole("button",{name:"Aktifkan langganan",exact:true}).click();
+    await expect(admin.getByRole("status").filter({hasText:"Perubahan tersimpan."})).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading",{name:plan.name,exact:true})).toBeVisible();
+    await page.goto("/dashboard");
     return { context, page, secret, username, slug, name };
   } catch (error) {
     await context.close();

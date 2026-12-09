@@ -13,21 +13,22 @@ export function adminPlans(token:string|undefined,activeOnly=false){
 export function adminSummary(token:string|undefined){
  return adminTask(token,async tx=>{
   const now=new Date(),soon=expiryWindow(now),period=monthPeriod(undefined,now);
-  const [total,active,expiring,expired,disabled,plans,revenue]=await Promise.all([
-   tx.outlet.count(),tx.outlet.count({where:{enabled:true,subscription_end:{gt:now}}}),
-   tx.outlet.count({where:{enabled:true,subscription_end:{gt:now,lte:soon}}}),
-   tx.outlet.count({where:{enabled:true,subscription_end:{lte:now}}}),
+  const [total,active,expiring,pending,expired,disabled,plans,revenue]=await Promise.all([
+   tx.outlet.count(),tx.outlet.count({where:{subscription_end:{gt:now}}}),
+   tx.outlet.count({where:{subscription_end:{gt:now,lte:soon}}}),
+   tx.outlet.count({where:{subscription_end:new Date(0)}}),tx.outlet.count({where:{subscription_end:{gt:new Date(0),lte:now}}}),
    tx.outlet.count({where:{enabled:false}}),tx.plan.count({where:{active:true}}),
    tx.subscription.aggregate({where:{created_at:{gte:period.start,lt:period.end}},_sum:{price:true}})
   ]);
-  return {total,active,expiring,expired,disabled,plans,revenue:revenue._sum.price??0n,month:period.month};
+  return {total,active,expiring,pending,expired,disabled,plans,revenue:revenue._sum.price??0n,month:period.month};
  });
 }
-export function adminCustomers(token:string|undefined,q:unknown,status:unknown,page:number){
+export function adminCustomers(token:string|undefined,q:unknown,status:unknown,page:number,account:unknown=undefined){
  return adminTask(token,async tx=>{
   const now=new Date(),soon=expiryWindow(now);
-  const filter=status==="aktif"?{enabled:true,subscription_end:{gt:now}}:status==="segera"?{enabled:true,subscription_end:{gt:now,lte:soon}}:status==="kedaluwarsa"?{enabled:true,subscription_end:{lte:now}}:status==="nonaktif"?{enabled:false}:{};
-  const where={...outletSearch(q),...filter};
+  const filter=status==="aktif"?{subscription_end:{gt:now}}:status==="segera"?{subscription_end:{gt:now,lte:soon}}:status==="menunggu"?{subscription_end:new Date(0)}:status==="kedaluwarsa"?{subscription_end:{gt:new Date(0),lte:now}}:{};
+  const accountFilter=account==="aktif"?{enabled:true}:account==="nonaktif"||status==="nonaktif"?{enabled:false}:{};
+  const where={...outletSearch(q),...filter,...accountFilter};
   const window=pageWindow(page,await tx.outlet.count({where}));
   const [outlets,plans]=await Promise.all([
    tx.outlet.findMany({where,select:{id:true,name:true,slug:true,enabled:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{username:true}},subscriptions:{take:1,orderBy:[{created_at:"desc"},{id:"desc"}],select:{plan_name:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:window.skip,take:window.take}),

@@ -27,12 +27,12 @@ export function SubscriptionAction({customerId,email,entitlement,endsAt,asOf,cho
   const [choice,setChoice]=useState(choices[0]?.id??"");
   const selected=choices.find(p=>p.id===choice)??choices[0];
   const activation=["PENDING","REVOKED"].includes(entitlement);
-  const label=activation?"Aktifkan":"Perpanjang";
+  const label=activation?"Aktifkan":entitlement==="EXPIRED"?"Aktifkan kembali":"Perpanjang";
   if(!selected||(!activation&&!endsAt))return null;
   const base=Math.max(Date.parse(asOf),activation?0:Date.parse(endsAt!));
   const estimate=new Date(base+selected.days*86400000);
   const date=new Intl.DateTimeFormat("id-ID",{dateStyle:"long",timeStyle:"short",timeZone:"Asia/Jakarta"}).format(estimate);
-  const confirmation=[email,selected.name+" · "+formatMoney(selected.price)+" · "+selected.days+" hari","Estimasi berakhir: "+date+" WIB","Terapkan masa aktif sesuai paket terpilih?"].join("\n");
+  const confirmation=[email,selected.name+" · "+formatMoney(selected.price)+" · "+selected.days+" hari","Estimasi berakhir: "+date+" WIB","Konfirmasi bahwa pembayaran diterima dan terapkan masa aktif sesuai paket terpilih?"].join("\n");
   return <div className="cash-admin-subscription-form">
     <label>Paket langganan<select value={selected.id} onChange={e=>setChoice(e.target.value)}>{choices.map(p=><option value={p.id} key={p.id}>{p.name} · {formatMoney(p.price)} · {p.days} hari</option>)}</select></label>
     <p className="cash-admin-preview">Estimasi berakhir: <strong>{date} WIB</strong></p>
