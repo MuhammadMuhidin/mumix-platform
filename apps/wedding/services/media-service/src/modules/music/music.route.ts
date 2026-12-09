@@ -20,7 +20,7 @@ export function registerMusicRoutes(app: FastifyInstance, music: ReturnType<type
     const { params, body } = parseRequest(read.extend({
       body: z.instanceof(Buffer).refine((bytes) => bytes.length > 0),
     }), request);
-    await music.upload(params.id, body);
+    await music.upload(params.id, body, request.log);
     return reply.code(204).send();
   });
   app.get('/internal/music/:id', { onRequest: authorize }, async (request) => {

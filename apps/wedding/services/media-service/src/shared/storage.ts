@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import {
-  CreateBucketCommand, DeleteObjectsCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client,
+  CreateBucketCommand, DeleteObjectsCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, PutObjectCommand, S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { ApiError } from '@/shared/http';
@@ -121,6 +121,20 @@ export function createObjectStore(config: StorageConfig) {
         Bucket: bucket, Key: key, Body: bytes, ContentType: contentType, ContentLength: bytes.length,
       }), { abortSignal: AbortSignal.timeout(15_000) });
     },
+    async musicExists(key: string) {
+      try {
+        const object = await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }), {
+          abortSignal: AbortSignal.timeout(5_000),
+        });
+        if (object.ContentType !== 'audio/mpeg' || !object.ContentLength || object.ContentLength > 5 * 1024 * 1024) {
+          throw new Error('Stored music object is invalid');
+        }
+        return true;
+      } catch (error) {
+        if (hasStatus(error, 404)) return false;
+        throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Music storage is unavailable');
+      }
+    },
     async putOnce(key: string, bytes: Buffer, contentType: string) {
       try {
         await s3.send(new PutObjectCommand({
@@ -140,6 +154,7 @@ export function createObjectStore(config: StorageConfig) {
     },
     close: () => s3.destroy(),
   } satisfies ObjectStore & {
+    musicExists(key: string): Promise<boolean>;
     putOnce(key: string, bytes: Buffer, contentType: string): Promise<void>;
     checkBucket(): Promise<unknown>;
     ensureBucket(): Promise<void>;

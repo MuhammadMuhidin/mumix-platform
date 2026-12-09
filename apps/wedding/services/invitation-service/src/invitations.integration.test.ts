@@ -44,6 +44,7 @@ let sync: ReturnType<typeof createOrderSync>;
 let order: ReturnType<typeof assignment>;
 let orderOffline: boolean;
 let loseResponse: boolean;
+let musicFailure: { status: number; code: string } | undefined;
 
 const redisData = new Map<string, string>();
 const mockRedis = {
@@ -58,7 +59,7 @@ const syncCalls: { status: string; expectedVersion: number; requestId: string | 
 beforeAll(async () => {
   db = await PGlite.create();
   await db.exec(await readFile('prisma/migrations/20261121150000_create_invitations/migration.sql', 'utf8'));
-  for (const migration of ['20261122160000_theme_presentations', '20261122210000_theme_pricing_version', '20261203090000_music_library']) {
+  for (const migration of ['20261122160000_theme_presentations', '20261122210000_theme_pricing_version', '20261203090000_music_library', '20261209070000_discard_rejected_music']) {
     await db.exec(await readFile(`prisma/migrations/${migration}/migration.sql`, 'utf8'));
   }
   socket = new PGLiteSocketServer({ db, port: 0, maxConnections: 4 });
@@ -93,6 +94,7 @@ beforeEach(async () => {
   order = assignment();
   orderOffline = false;
   loseResponse = false;
+  musicFailure = undefined;
 
   vi.stubGlobal('fetch', async (url: URL, options: RequestInit) => {
     const headers = new Headers(options.headers);
@@ -107,6 +109,7 @@ beforeEach(async () => {
       return Response.json({ success: true, data: [{ themeId: 'botanical', active: true, version: 1, draftCount: 0, liveCount: 0 }] });
     }
     if (url.pathname.startsWith('/internal/music/') && options.method === 'PUT' && token === `Bearer ${syncToken}`) {
+      if (musicFailure) return Response.json({ success: false, error: { code: musicFailure.code, message: 'fixture' } }, { status: musicFailure.status });
       return new Response(null, { status: 204 });
     }
     if (url.pathname === '/orders') {
@@ -378,6 +381,55 @@ describe('music catalog', () => {
     expect((await setTrack('ACTIVE')).statusCode).toBe(200);
     expect((await upload(adminHeaders)).json()).toMatchObject({ data: { id: track, status: 'ACTIVE' } });
     expect((await upload(adminHeaders, 'different bytes')).statusCode).toBe(409);
+  });
+
+  function uploadFixture() {
+    return app.inject({
+      method: 'PUT', url: adminTrackUrl,
+      headers: { ...adminHeaders, 'content-type': 'audio/mpeg', 'x-music-title': 'Piano', 'x-music-license': 'Fixture' },
+      payload: Buffer.from('test bytes'),
+    });
+  }
+
+  it.each(['MUSIC_FORMAT', 'MUSIC_DURATION', 'MUSIC_DECODE', 'INVALID_MEDIA', 'INVALID_MUSIC'])(
+    'discards invalid uploads and does not list them: %s', async (code) => {
+      musicFailure = { status: 422, code };
+      const rejected = await uploadFixture();
+      expect(rejected.statusCode).toBe(422);
+      expect(rejected.json()).toMatchObject({ error: { code } });
+      expect(await prisma.musicTrack.findUnique({ where: { id: track } })).toBeNull();
+      expect((await app.inject({ url: '/admin/music', headers: adminHeaders })).json()).toMatchObject({ data: [] });
+    },
+  );
+
+  it.each(['MUSIC_ENCODE', 'MUSIC_TIMEOUT', 'MUSIC_UPLOAD_BUSY', 'STORAGE_UNAVAILABLE'])(
+    'preserves a pending reservation for retryable failure: %s', async (code) => {
+      musicFailure = { status: 503, code };
+      const failed = await uploadFixture();
+      expect(failed.statusCode).toBe(503);
+      expect(failed.json()).toMatchObject({ error: { code } });
+      expect((await app.inject({ url: '/admin/music', headers: adminHeaders })).json()).toMatchObject({ data: [{ id: track, status: 'PENDING' }] });
+      musicFailure = undefined;
+      expect((await uploadFixture()).json()).toMatchObject({ data: { id: track, status: 'DRAFT' } });
+    },
+  );
+
+  it('cleans only unreferenced rejected rows, hides referenced legacy rejections, and preserves active and pending rows', async () => {
+    const ids = ['301', '302', '303', '304', '305'].map((suffix) => '00000000-0000-4000-8000-000000000' + suffix);
+    const statuses = ['REJECTED', 'REJECTED', 'ACTIVE', 'PENDING', 'REJECTED'] as const;
+    for (const [index, status] of statuses.entries()) {
+      await prisma.musicTrack.create({ data: { id: ids[index], status, title: status, license: 'Fixture', uploadHash: 'a'.repeat(64) } });
+    }
+    await prisma.themePresentation.update({ where: { themeId: 'botanical' }, data: { demoMusicId: ids[1] } });
+    await prisma.invitation.create({ data: { orderId, themeId: 'floral', slug, content, musicId: ids[4], orderVersion: 1 } });
+    await prisma.$executeRawUnsafe(await readFile('prisma/migrations/20261209070000_discard_rejected_music/migration.sql', 'utf8'));
+    expect((await prisma.musicTrack.findMany({ orderBy: { id: 'asc' }, select: { id: true, status: true } })))
+      .toEqual([{ id: ids[1], status: 'REJECTED' }, { id: ids[2], status: 'ACTIVE' }, { id: ids[3], status: 'PENDING' }, { id: ids[4], status: 'REJECTED' }]);
+    const listing = await app.inject({ url: '/admin/music', headers: adminHeaders });
+    expect(listing.json().data).toHaveLength(2);
+    expect(listing.json().data).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: ids[2], status: 'ACTIVE' }), expect.objectContaining({ id: ids[3], status: 'PENDING' }),
+    ]));
   });
 
   it('serializes setting demo music against archival and rejects a stale demo URL', async () => {

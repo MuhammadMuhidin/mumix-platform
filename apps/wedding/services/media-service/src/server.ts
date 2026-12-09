@@ -50,14 +50,7 @@ registerMediaRoutes(app, createMediaUseCases(repo, storage, createOrderGuard(ord
     return result.data.data;
   }), jobs.enqueue, deliveryToken);
 
-const music = createMusicStorage(storage);
-registerMusicRoutes(app, {
-  ...music,
-  async upload(id, bytes) {
-    await requireClean(bytes);
-    await music.upload(id, bytes);
-  },
-}, deliveryToken);
+registerMusicRoutes(app, createMusicStorage(storage, requireClean), deliveryToken);
 
 app.addHook('onClose', async () => {
   storage.close();

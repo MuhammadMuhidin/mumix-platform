@@ -13,7 +13,9 @@ export async function requireActiveTrack(tx: Prisma.TransactionClient, id: strin
 
 export function createMusicRepo(prisma: PrismaClient) {
   return {
-    listAdmin: () => prisma.musicTrack.findMany({ orderBy: { createdAt: 'desc' }, select: trackFields }),
+    listAdmin: () => prisma.musicTrack.findMany({
+      where: { status: { not: 'REJECTED' } }, orderBy: { createdAt: 'desc' }, select: trackFields,
+    }),
     listCatalog: () => prisma.musicTrack.findMany({
       where: { status: 'ACTIVE' }, orderBy: [{ title: 'asc' }, { id: 'asc' }], select: { id: true, title: true },
     }),
@@ -25,8 +27,11 @@ export function createMusicRepo(prisma: PrismaClient) {
       }
       return track.status;
     },
-    reject: (id: string) => prisma.musicTrack.updateMany({
-      where: { id, status: 'PENDING' }, data: { status: 'REJECTED' },
+    discardInvalid: (id: string, uploadHash: string) => prisma.musicTrack.deleteMany({
+      where: {
+        id, uploadHash, status: { in: ['PENDING', 'REJECTED'] },
+        invitations: { none: {} }, demos: { none: {} },
+      },
     }),
     async confirm(id: string) {
       await prisma.musicTrack.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'DRAFT' } });
