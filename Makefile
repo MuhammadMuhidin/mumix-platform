@@ -14,6 +14,7 @@ help:
 		'  deploy    Instalasi awal: validasi, build, rollout, dan verifikasi internal.' \
 		'  update    Perbarui instalasi existing dari revisi checkout saat ini.' \
 		'  resources Terapkan CPU/RAM dari .env pada container aktif tanpa build/migrasi.' \
+		'  resource-adjust  Hitung limit dari target persentase RAM/CPU aktual semua produk dan scanner; RESOURCE_ADJUST_DRY_RUN=1 untuk simulasi.' \
 		'  status    Lihat status container produk.' \
 		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
 		'  restart   Restart layanan aplikasi dan periksa kesehatan.' \
@@ -56,3 +57,7 @@ config status verify build deploy update resources restart rollback admin reset-
 .PHONY: scanner-config scanner-resources scanner-build scanner-deploy scanner-status scanner-verify scanner-logs
 scanner-config scanner-resources scanner-build scanner-deploy scanner-status scanner-verify scanner-logs:
 	@bash infra/scanner/manage.sh $(@:scanner-%=%)
+
+.PHONY: resource-adjust
+resource-adjust:
+	@python3 infra/deploy/resource_adjust.py
