@@ -9,6 +9,25 @@ ops=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ops)
 
 class BookingOps(unittest.TestCase):
+    def test_postgres_healthcheck_expands_inside_container(self):
+        compose = (ops.ROOT / "docker-compose.yml").read_text()
+        probe = next(line for line in compose.splitlines() if "pg_isready" in line)
+        self.assertIn("$$POSTGRES_DB", probe)
+
+    def test_public_readiness_reports_failure_category(self):
+        errors = (
+            (ops.urllib.error.URLError(ops.socket.gaierror(-3, "fixture")), "resolusi DNS gagal"),
+            (ops.urllib.error.URLError(ops.ssl.SSLError("fixture")), "TLS gagal"),
+            (ops.urllib.error.URLError(TimeoutError()), "koneksi timeout"),
+            (ops.urllib.error.URLError(ConnectionRefusedError()), "koneksi ditolak"),
+            (ops.urllib.error.HTTPError("https://booking.mumix.biz.id/api/health", 403, "fixture", {}, None), "HTTP 403"),
+            (TimeoutError(), "respons timeout"),
+        )
+        for error, message in errors:
+            with self.subTest(message=message), patch.object(ops.urllib.request, "urlopen", side_effect=error):
+                with self.assertRaisesRegex(SystemExit, message):
+                    ops.verify(True)
+
     def test_tmpfs_mounts_reject_split_yaml_options(self):
         def model(mounts):
             return {"services":{"frontend":{"tmpfs":mounts}}}

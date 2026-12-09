@@ -11,6 +11,8 @@ import subprocess
 import sys
 import urllib.request
 import urllib.error
+import socket
+import ssl
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".state" / "booking"
@@ -41,9 +43,30 @@ def schema():
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT / "db/migrations").glob("*.sql"))}
 def verify(public=False):
     url = ("https://booking.mumix.biz.id" if public else f"http://127.0.0.1:{settings['APP_PORT']}") + "/api/health"
-    with urllib.request.urlopen(url, timeout=25) as resp:
-        require(resp.status == 200 and json.load(resp).get("ok") is True, "Readiness gagal.")
-    print("Booking readiness OK")
+    scope = "publik" if public else "internal"
+    try:
+        with urllib.request.urlopen(url, timeout=25) as resp:
+            require(resp.status == 200 and json.load(resp).get("ok") is True,
+                    f"Readiness Booking {scope} gagal: respons health tidak valid.")
+    except urllib.error.HTTPError as error:
+        raise SystemExit(f"Readiness Booking {scope} gagal: HTTP {error.code}.") from None
+    except urllib.error.URLError as error:
+        # Report only the error category, never arbitrary URL/proxy details.
+        reason = error.reason
+        if isinstance(reason, socket.gaierror):
+            detail = "resolusi DNS gagal"
+        elif isinstance(reason, ssl.SSLError):
+            detail = "verifikasi/koneksi TLS gagal"
+        elif isinstance(reason, TimeoutError):
+            detail = "koneksi timeout"
+        elif isinstance(reason, ConnectionRefusedError):
+            detail = "koneksi ditolak"
+        else:
+            detail = "koneksi gagal (" + type(reason).__name__ + ")"
+        raise SystemExit(f"Readiness Booking {scope} gagal: {detail}.") from None
+    except TimeoutError:
+        raise SystemExit(f"Readiness Booking {scope} gagal: respons timeout.") from None
+    print("Booking readiness OK" if not public else "Booking readiness publik OK")
 def image(revision):
     return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"booking-frontend:{revision}"])
 def compose(*args, rev=None, **kw):
