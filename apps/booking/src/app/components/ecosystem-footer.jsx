@@ -16,8 +16,8 @@ export default function EcosystemFooter() {
       </div>
       <div className="mumix-footer-contacts">
         <span className="mumix-footer-location"><FooterIcon name="location"/><span>{ecosystem.location}</span></span>
-        <a href={ecosystem.whatsappHref}><FooterIcon name="whatsapp"/><span>{ecosystem.whatsapp}</span></a>
-        <a href={ecosystem.emailHref}><FooterIcon name="email"/><span>{ecosystem.email}</span></a>
+        <a href={ecosystem.whatsappHref}><FooterIcon name="whatsapp"/><span>WhatsApp</span></a>
+        <a href={ecosystem.emailHref}><FooterIcon name="email"/><span>Email</span></a>
       </div>
     </div>
     <p className="mumix-footer-copyright"><span>© {ecosystem.since}–<CopyrightYear initialYear={copyrightYear()}/> {ecosystem.brand}</span></p>
