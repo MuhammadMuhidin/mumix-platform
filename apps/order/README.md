@@ -37,7 +37,7 @@ Dari root mumix-platform:
 ```sh
 make config PRODUCT=order
 ```
-Isi WHATSAPP_NUMBER dan pasangan FRONTEND_CPUS/FRONTEND_MEMORY, POSTGRES_CPUS/POSTGRES_MEMORY, MINIO_CPUS/MINIO_MEMORY di apps/order/.env (0600), kemudian ulangi config. Instalasi lama tetap membaca .state/order/stack.env jika .env belum ada; pindahkan file asli tanpa rotasi secret, bukan membuat file baru. Nama ORDER_APP/DB/STORAGE lama masih diterima. Terapkan limit tanpa build dengan `make resources PRODUCT=order`. Sesuaikan anggaran dengan kapasitas host yang masih tersedia. Jangan ubah secret setelah volume dibuat. Origin tetap https://order.mumix.biz.id, port loopback default 3140.
+Isi WHATSAPP_NUMBER dan pasangan FRONTEND_CPUS/FRONTEND_MEMORY, POSTGRES_CPUS/POSTGRES_MEMORY, MINIO_CPUS/MINIO_MEMORY di apps/order/.env (0600), kemudian ulangi config. Instalasi lama tetap membaca .state/order/stack.env jika .env belum ada; pindahkan file asli tanpa rotasi secret, bukan membuat file baru. Nama ORDER_APP/DB/STORAGE lama masih diterima. Terapkan limit tanpa build dengan `make resources PRODUCT=order`. Sesuaikan anggaran dengan kapasitas host yang masih tersedia. Jangan ubah secret setelah volume dibuat. Origin tetap https://order.mumix.biz.id. Produksi tidak menerbitkan port host; `ORDER_PORT` tetap diterima untuk kompatibilitas konfigurasi dan port loopback 3140 hanya untuk development/CI.
 Setelah CI dan uji staging lulus, tersedia:
 ```sh
 make deploy PRODUCT=order
