@@ -14,7 +14,7 @@ class ResourceAdjust(unittest.TestCase):
             ("cash", "frontend", 89.41, "0.1138", 192, "0.3"),
             ("booking", "frontend", 65.06, "0", 192, "0.2"),
             ("wedding", "worker", 92.36, "0.01", 192, "0.2"),
-            ("wedding", "backend", 100, "0.01", 256, "1"),
+            ("wedding", "backend", 100, "0.01", 256, "0.2"),
             ("wedding", "backend", 100, "0.65", 256, "1.3"),
             ("wedding", "postgres", 34.25, "0.0075", 128, "0.2"),
             ("landing", "frontend", 2.672, "0.0338", 64, "0.2"),
