@@ -12,7 +12,7 @@ const id = '00000000-0000-4000-8000-000000000301';
 function fixture() {
   const store = {
     musicExists: vi.fn(async () => false),
-    putOnce: vi.fn(async (_key: string, _bytes: Buffer, _contentType: string) => {}),
+    putOnce: vi.fn<(...args: [string, Buffer, string]) => Promise<void>>(async () => {}),
     presignDownload: vi.fn(async () => ({ url: 'https://example.test/music' })),
   };
   const scan = vi.fn(async () => {});
@@ -29,11 +29,11 @@ async function generate(directory: string, seconds: number) {
   return readFile(input);
 }
 
-it('scans and encodes valid MP3 audio using the actual FFmpeg pipeline', async () => {
+it.each([1, 300])('scans and encodes %i seconds of valid MP3 audio using the actual FFmpeg pipeline', async (seconds) => {
   const directory = await mkdtemp(join(tmpdir(), 'music-test-'));
   try {
     const { music, store, scan, log } = fixture();
-    const input = await generate(directory, 1);
+    const input = await generate(directory, seconds);
     await music.upload(id, input, log);
     expect(scan).toHaveBeenCalledWith(input);
     expect(store.putOnce).toHaveBeenCalledTimes(1);

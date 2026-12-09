@@ -23,7 +23,7 @@ async function runStage(stage: Stage, args: string[], timeout: number, directory
   } catch (error) {
     const failure = error as { code?: unknown; killed?: unknown; signal?: unknown; stderr?: unknown };
     const stderr = typeof failure.stderr === 'string'
-      ? failure.stderr.replaceAll(directory, '[temporary]').replace(/[\x00-\x1f\x7f]/g, ' ').slice(0, 512)
+      ? failure.stderr.replaceAll(directory, '[temporary]').replace(/\p{Cc}/gu, ' ').slice(0, 512)
       : '';
     const timedOut = failure.killed === true && failure.signal === 'SIGKILL'
       && failure.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
