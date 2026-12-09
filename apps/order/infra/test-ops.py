@@ -155,6 +155,31 @@ class ReleaseContract(unittest.TestCase):
         self.assertEqual(kwargs["env"]["ORDER_REVISION"], "a" * 40)
 
 
+class AdminEntrypointTests(unittest.TestCase):
+    def test_bootstrap_passes_script_directly_and_password_only_on_stdin(self):
+        with patch.object(ops, "compose", return_value="0") as compose, \
+             patch.dict(os.environ, {"ADMIN_USERNAME": "fixture-admin", "ADMIN_PASSWORD": "synthetic-password-123"}, clear=True):
+            ops.ensure_admin("a" * 40)
+            compose.assert_called_with("a" * 40, "--profile", "provision", "run", "--rm", "-T", "--no-deps",
+                                       "migrate", "scripts/admin.mjs", "fixture-admin", stdin="synthetic-password-123")
+
+    def test_existing_admin_is_not_recreated(self):
+        with patch.object(ops, "compose", return_value="1") as compose:
+            ops.ensure_admin("a" * 40)
+            compose.assert_called_once()
+
+    def test_reset_passes_script_directly_and_disables_pull(self):
+        with patch.object(ops.sys.stdin, "isatty", return_value=True), \
+             patch.object(ops.sys.stderr, "isatty", return_value=True), \
+             patch("builtins.input", return_value="fixture-admin"), \
+             patch.object(ops.getpass, "getpass", return_value="synthetic-password-456"), \
+             patch.object(ops, "compose") as compose:
+            ops.reset_admin_password("a" * 40)
+            compose.assert_called_once_with("a" * 40, "--profile", "provision", "run", "--rm", "-T", "--no-deps",
+                                            "--pull", "never", "migrate", "scripts/admin.mjs", "fixture-admin",
+                                            "reset-password", stdin="synthetic-password-456")
+
+
 class InitialRolesTests(unittest.TestCase):
     def test_fresh_role_setup_and_retry(self):
         for count in ("0", "3"):

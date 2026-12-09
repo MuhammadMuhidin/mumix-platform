@@ -11,6 +11,8 @@ FROM dependencies AS operator
 COPY prisma ./prisma
 COPY scripts/admin.mjs ./scripts/admin.mjs
 USER node
+# Operator commands are Node script paths, not a second Node executable.
+ENTRYPOINT ["/usr/bin/node"]
 CMD ["node_modules/.bin/prisma","migrate","deploy"]
 
 FROM dependencies AS build

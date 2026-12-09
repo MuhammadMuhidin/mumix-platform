@@ -166,7 +166,7 @@ def ensure_admin(rev):
     password = os.environ.get("ADMIN_PASSWORD") or getpass.getpass("Kata sandi admin (minimal 15 karakter): ")
     if not re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", username) or not 15 <= len(password) <= 128 or username == password:
         fail("Kredensial admin tidak valid.")
-    compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "migrate", "node", "scripts/admin.mjs", username, stdin=password)
+    compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "migrate", "scripts/admin.mjs", username, stdin=password)
 
 def reset_admin_password(rev):
     if not sys.stdin.isatty() or not sys.stderr.isatty():
@@ -185,7 +185,7 @@ def reset_admin_password(rev):
     if not re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", identity) or password == identity:
         fail("Kredensial admin tidak valid.")
     compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "--pull", "never",
-            "migrate", "node", "scripts/admin.mjs", identity, "reset-password", stdin=password)
+            "migrate", "scripts/admin.mjs", identity, "reset-password", stdin=password)
 
 
 def validate_initial_resume(action, rev, active, pending):
