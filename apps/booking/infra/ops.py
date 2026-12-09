@@ -41,9 +41,38 @@ def clean():
     require(not output(["git","status","--porcelain","--untracked-files=normal","--",".","../../infra/deploy","../../Makefile"]), "Checkout Booking harus bersih.")
 def schema():
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT / "db/migrations").glob("*.sql"))}
+def verify_public():
+    url = "https://booking.mumix.biz.id/api/health"
+    # Match the public HTTPS transport used by the other Mumix products.
+    # Disable curlrc, require HTTPS and normal certificate verification,
+    # reject redirects/non-200 and retain the JSON readiness contract.
+    result = subprocess.run(
+        ["curl", "--disable", "--proto", "=https", "--silent", "--show-error",
+         "--max-time", "15", "--max-filesize", "1048576",
+         "--header", "Cache-Control: no-cache", "--write-out", "\n%{http_code}", url],
+        capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.returncode:
+        reason = {5: "resolusi proxy gagal", 6: "resolusi DNS gagal",
+                  7: "koneksi gagal", 28: "koneksi/respons timeout",
+                  35: "koneksi TLS gagal", 60: "verifikasi sertifikat TLS gagal"}.get(
+                      result.returncode, f"curl exit {result.returncode}")
+        require(False, f"Readiness Booking publik gagal: {reason}.")
+    body, separator, status = result.stdout.rpartition("\n")
+    require(separator and status == "200",
+            f"Readiness Booking publik gagal: HTTP {status if re.fullmatch(r'[0-9]{3}', status) else 'tidak valid'}.")
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        payload = None
+    require(isinstance(payload, dict) and payload.get("ok") is True,
+            "Readiness Booking publik gagal: respons health tidak valid.")
+    print("Booking readiness publik OK")
+
 def verify(public=False):
-    url = ("https://booking.mumix.biz.id" if public else f"http://127.0.0.1:{settings['APP_PORT']}") + "/api/health"
-    scope = "publik" if public else "internal"
+    if public:
+        return verify_public()
+    url = f"http://127.0.0.1:{settings['APP_PORT']}/api/health"
+    scope = "internal"
     try:
         with urllib.request.urlopen(url, timeout=25) as resp:
             require(resp.status == 200 and json.load(resp).get("ok") is True,
@@ -66,7 +95,7 @@ def verify(public=False):
         raise SystemExit(f"Readiness Booking {scope} gagal: {detail}.") from None
     except TimeoutError:
         raise SystemExit(f"Readiness Booking {scope} gagal: respons timeout.") from None
-    print("Booking readiness OK" if not public else "Booking readiness publik OK")
+    print("Booking readiness OK")
 def image(revision):
     return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"booking-frontend:{revision}"])
 def compose(*args, rev=None, **kw):
