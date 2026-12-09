@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { ThemePreview } from '@/components/theme-preview';
+import { invitationPeriodEnd, formatInvitationDate } from '@/lib/invitation-period';
 import { HistoryTimestamp } from '@/components/history-timestamp';
 import { listOrders, loadInvitation, loadResponseCounts } from '@/lib/customer';
 import { requireSession } from '@/lib/session';
@@ -70,6 +71,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
                         <span>Ucapan tamu ({counts.wishes})</span>
                       </div>
                     )}
+                    {!history && status === 'LIVE' && publishedAt && <dl className="mumix-order-dates"><dt>Mulai tayang</dt><dd>{formatInvitationDate(publishedAt)}</dd><dt>Berakhir</dt><dd>{formatInvitationDate(invitationPeriodEnd(publishedAt))}</dd><dt>Sisa masa aktif</dt><dd>{Math.max(0, Math.ceil((Date.parse(invitationPeriodEnd(publishedAt))-Date.now())/86400000))} hari</dd></dl>}
                     {history && (
                       <dl className="mumix-order-dates">
                         <dt>Mulai tayang</dt>

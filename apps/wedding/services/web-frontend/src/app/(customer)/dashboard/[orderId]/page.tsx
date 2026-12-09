@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { invitationPeriodEnd, formatInvitationDate } from '@/lib/invitation-period';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationEditor } from '@/components/invitation-editor';
@@ -96,6 +97,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
           </div> : (
             <section className="panel" data-reveal>
               <h2>Undangan telah diterbitkan</h2>
+              {invitation?.publishedAt && <dl className="mumix-order-dates"><dt>Mulai tayang</dt><dd>{formatInvitationDate(invitation.publishedAt)}</dd><dt>Berakhir</dt><dd>{formatInvitationDate(invitationPeriodEnd(invitation.publishedAt))}</dd><dt>Sisa masa aktif</dt><dd>{Math.max(0, Math.ceil((Date.parse(invitationPeriodEnd(invitation.publishedAt))-Date.now())/86400000))} hari</dd></dl>}
               <p>Konten, media, musik, dan alamat undangan tidak dapat diubah kembali.</p>
               <p>{couple}</p>
               {invitation && <label>Alamat undangan (slug)<input value={invitation.slug} readOnly aria-describedby="published-slug-hint" /></label>}

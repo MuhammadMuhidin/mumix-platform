@@ -11,6 +11,7 @@ const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('update_package'),id:uuid,...packageData,active:z.boolean()}),
  z.object({action:z.literal('create_owner'),name,username}).strict(),
  z.object({action:z.literal('activate'),tenantId:uuid,packageId:uuid,reference:name}),
+ z.object({action:z.literal('renew'),tenantId:uuid,packageId:uuid,reference:name,expectedEnd:z.string().datetime()}),
  z.object({action:z.literal('reset_owner'),tenantId:uuid}).strict(),
  z.object({action:z.literal('suspend'),tenantId:uuid,state:z.enum(['none','limited','blocked']),reason:name})
 ]);
@@ -29,7 +30,7 @@ export async function adminSubscriptionHistory(actor,tenantId,page){
    lag(s.end_at) OVER (ORDER BY s.start_at,s.end_at,s.id) AS previous_end
   FROM subscriptions s
   LEFT JOIN LATERAL (SELECT created_at,detail FROM audit_events
-   WHERE tenant_id=s.tenant_id AND entity_id=s.id AND action='activate' ORDER BY id LIMIT 1) e ON true
+   WHERE tenant_id=s.tenant_id AND entity_id=s.id AND action IN ('activate','renew') ORDER BY id LIMIT 1) e ON true
   WHERE s.tenant_id=$1
  )
  SELECT id,reference,package_name,price,duration_days,start_at,end_at,activated_at,
@@ -75,10 +76,13 @@ export async function adminCommand(actor,input,preview=false){
  const t=await tenantLock(c,x.tenantId);
  if(['suspend','reset_owner'].includes(x.action)){if(x.action==='suspend')await expireHolds(c,t.id);const impact=await adminImpact(c,x,t);if(preview)return impact;enforceImpact(impact);}
  else if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
- if(x.action==='activate'){
+ if(x.action==='activate'||x.action==='renew'){
   const p=(await c.query('SELECT id,name,description,price,duration_days FROM packages WHERE id=$1 AND active FOR SHARE',[x.packageId])).rows[0];if(!p)throw new HttpError(404,'Paket tidak aktif');
   const existing=(await c.query('SELECT id,package_id,end_at FROM subscriptions WHERE tenant_id=$1 AND reference=$2',[t.id,x.reference])).rows[0];
   if(existing){if(existing.package_id!==p.id)throw new HttpError(409,'Referensi pembayaran telah dipakai');return existing;}
+  if(t.suspension==='blocked')throw new HttpError(409,'Pulihkan akses pelanggan terlebih dahulu');
+  if(x.action==='activate'&&t.expires_at)throw new HttpError(409,'Gunakan perpanjangan atau aktivasi kembali');
+  if(x.action==='renew'&&(!t.expires_at||new Date(t.expires_at).toISOString()!==x.expectedEnd))throw new HttpError(409,'Status langganan berubah. Muat ulang halaman.');
   const row=(await c.query(`INSERT INTO subscriptions(tenant_id,package_id,snapshot,start_at,end_at,activated_by,reference)
   SELECT id,$2,$3::jsonb,greatest(coalesce(expires_at,now()),now()),greatest(coalesce(expires_at,now()),now())+($4::integer*interval '1 day'),$5,$6 FROM tenants WHERE id=$1 RETURNING id,end_at`,[t.id,p.id,JSON.stringify(p),p.duration_days,actor.id,x.reference])).rows[0];
   const kind=(await c.query(`SELECT CASE WHEN $1::timestamptz>now() THEN 'Perpanjangan'

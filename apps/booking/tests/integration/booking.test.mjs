@@ -217,7 +217,8 @@ test('payment continuity must be confirmed before changing a method used by acti
 test('package retirement reports current subscription count without removing entitlement',async()=>{
  const f=await fixture(),admin=await accountFor(null,'admin');const {adminCommand}=await import('../../src/server/admin.mjs');
  const plan=await adminCommand(admin.actor,{action:'create_package',name:'Fixture plan',description:'',price:1000,durationDays:30});
- await adminCommand(admin.actor,{action:'activate',tenantId:f.t,packageId:plan.id,reference:'fixture-'+randomUUID()});
+ const prior=(await q('SELECT expires_at FROM tenants WHERE id=$1',[f.t])).rows[0].expires_at;
+ await adminCommand(admin.actor,{action:'renew',tenantId:f.t,packageId:plan.id,reference:'fixture-'+randomUUID(),expectedEnd:new Date(prior).toISOString()});
  const cmd={action:'update_package',id:plan.id,name:'Fixture plan',description:'',price:1000,durationDays:30,active:false};
  const impact=await adminCommand(admin.actor,cmd,true);assert.equal(impact.decision,'WARN');
  assert.equal(impact.facts.find(x=>x.label==='Pelanggan dengan langganan berjalan atau terjadwal').count,1);

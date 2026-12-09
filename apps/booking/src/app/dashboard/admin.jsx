@@ -42,7 +42,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
    const tenant=data.tenants.find(t=>t.id===x.tenantId),plan=data.packages.find(p=>p.id===x.packageId&&p.active);
    x.reference=x.reference.trim();
    if(!tenant||!plan||!x.reference){setMessage('Pilih pelanggan, paket aktif, dan isi referensi pembayaran.');return;}
-   setMessage('');setActivationConfirmation({form,x,tenant,plan,preview:subscriptionPreview(tenant.expires_at,plan.duration_days,Date.now(),tenant.subscription_count)});setModal('activate');return;
+   setMessage('');setActivationConfirmation({form,x:{...x,...(tenant.expires_at?{expectedEnd:new Date(tenant.expires_at).toISOString()}: {})},action:tenant.expires_at?'renew':'activate',tenant,plan,preview:subscriptionPreview(tenant.expires_at,plan.duration_days,Date.now(),tenant.subscription_count)});setModal('activate');return;
   }
   if(action==='suspend'){
    const tenant=data.tenants.find(t=>t.id===x.tenantId);
@@ -122,7 +122,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
    <dl className="booking-subscription-details"><div><dt>Pelanggan</dt><dd>{activationConfirmation.tenant.name} — {activationConfirmation.tenant.username}</dd></div><div><dt>Paket</dt><dd>{activationConfirmation.plan.name}</dd></div><div><dt>Referensi pembayaran</dt><dd>{activationConfirmation.x.reference}</dd></div></dl>
    <SubscriptionSummary tenant={activationConfirmation.tenant} plan={activationConfirmation.plan} preview={activationConfirmation.preview}/>
    {message&&<p className="booking-subscription-error" role="alert">{message}</p>}
-   <div className="booking-subscription-actions"><button type="button" className="booking-work-secondary" autoFocus disabled={busy} onClick={()=>{setActivationConfirmation(null);setModal('');setMessage('');}}>Batal</button><button type="button" disabled={busy} onClick={()=>execute(activationConfirmation.form,'activate',activationConfirmation.x)}>{busy?'Memproses…':activationConfirmation.preview.active?'Perpanjang':activationConfirmation.preview.transactionType==='Aktivasi kembali'?'Aktifkan kembali':'Aktifkan'}</button></div>
+   <div className="booking-subscription-actions"><button type="button" className="booking-work-secondary" autoFocus disabled={busy} onClick={()=>{setActivationConfirmation(null);setModal('');setMessage('');}}>Batal</button><button type="button" disabled={busy} onClick={()=>execute(activationConfirmation.form,activationConfirmation.action,activationConfirmation.x)}>{busy?'Memproses…':activationConfirmation.preview.active?'Perpanjang':activationConfirmation.preview.transactionType==='Aktivasi kembali'?'Aktifkan kembali':'Aktifkan'}</button></div>
   </div>
  </Modal>}
  </>}
