@@ -69,6 +69,74 @@ class ResourceAdjust(unittest.TestCase):
             with self.assertRaises(ValueError):
                 adjust.read_private(link)
 
+    def test_preferences_defaults_and_persistence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".resource-adjust.json"
+            self.assertEqual(adjust.load_preferences(path), (50, 50))
+            self.assertFalse(path.exists())
+            adjust.save_preferences(path, 60, 40)
+            self.assertEqual(adjust.load_preferences(path), (60, 40))
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            adjust.save_preferences(path, 35, 70)
+            self.assertEqual(adjust.load_preferences(path), (35, 70))
+
+    def test_preferences_reject_invalid_or_unsafe_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".resource-adjust.json"
+            for data in (b"bad json", b'{"ram_percent":81,"cpu_percent":50}',
+                         b'{"ram_percent":true,"cpu_percent":50}',
+                         b'{"ram_percent":50,"cpu_percent":"50"}'):
+                path.write_bytes(data)
+                path.chmod(0o600)
+                with self.assertRaises(ValueError):
+                    adjust.load_preferences(path)
+            path.write_bytes(b'{"ram_percent":50,"cpu_percent":50}')
+            path.chmod(0o644)
+            with self.assertRaises(ValueError):
+                adjust.load_preferences(path)
+            path.unlink()
+            path.symlink_to(Path(tmp) / "missing")
+            with self.assertRaises(ValueError):
+                adjust.load_preferences(path)
+            with self.assertRaises(ValueError):
+                adjust.save_preferences(path, 50, 50)
+
+    def test_preferences_saved_only_after_success(self):
+        # Exercise main with isolated operations and a single synthetic service.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "infra/deploy").mkdir(parents=True)
+            env = root / "apps/landing/.env"
+            env.parent.mkdir(parents=True)
+            env.write_bytes(b"FRONTEND_CPUS=0.2\nFRONTEND_MEMORY=64m\n")
+            env.chmod(0o600)
+            pref = root / "infra/deploy/.resource-adjust.json"
+            adjust.save_preferences(pref, 60, 40)
+            row = {"Id": "fixture", "HostConfig": {"Memory": 64 * adjust.MIB,
+                   "NanoCpus": 200000000}}
+            for dry, fail, expected in (("1", False, (60, 40)),
+                                         ("0", True, (60, 40)),
+                                         ("0", False, (50, 30))):
+                def operation(project, action):
+                    if fail and action == "resources":
+                        raise adjust.subprocess.CalledProcessError(1, "fixture")
+                with patch.object(adjust, "ROOT", root), patch.object(adjust, "PROJECTS", ("landing",)), \
+                     patch.dict(adjust.os.environ, {"RESOURCE_ADJUST_DRY_RUN": dry}, clear=True), \
+                     patch.object(adjust, "docker", return_value="4 16106127360"), \
+                     patch.object(adjust, "inspect", return_value=row), \
+                     patch.object(adjust, "identity"), patch.object(adjust, "healthy", return_value=True), \
+                     patch.object(adjust, "sample", return_value={"fixture": (2 * adjust.MIB, Decimal("0.01"))}), \
+                     patch.object(adjust, "operation", side_effect=operation), \
+                     patch("builtins.input", side_effect=["50", "30"]) as prompt:
+                    if fail:
+                        with self.assertRaises(adjust.subprocess.CalledProcessError):
+                            adjust.main()
+                    else:
+                        adjust.main()
+                    self.assertIn("[60]", prompt.call_args_list[0].args[0])
+                    self.assertIn("[40]", prompt.call_args_list[1].args[0])
+                self.assertEqual(adjust.load_preferences(pref), expected)
+
     def test_sample_uses_highest_and_rejects_missing(self):
         with patch.object(adjust, "docker", side_effect=[
             '{"ID":"abc","MemUsage":"90MiB / 128MiB","CPUPerc":"18.20%"}',

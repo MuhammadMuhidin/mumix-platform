@@ -111,6 +111,38 @@ def atomic_write(path, original, updated):
             os.unlink(temporary)
 
 
+def load_preferences(path):
+    if not path.exists() and not path.is_symlink():
+        return (50, 50)
+    try:
+        data = json.loads(read_private(path))
+        require(isinstance(data, dict) and set(data) == {"ram_percent", "cpu_percent"}
+                and all(type(value) is int for value in data.values()),
+                "Format preferensi resource tidak valid.")
+        return inputs(str(data["ram_percent"]), str(data["cpu_percent"]))
+    except (ValueError, UnicodeError):
+        raise ValueError("Preferensi resource tidak valid; periksa " + str(path)) from None
+
+
+def save_preferences(path, ram_percent, cpu_percent):
+    inputs(str(ram_percent), str(cpu_percent))
+    content = (json.dumps({"ram_percent": ram_percent, "cpu_percent": cpu_percent},
+                          indent=2) + "\n").encode()
+    if path.exists() or path.is_symlink():
+        atomic_write(path, read_private(path), content)
+        return
+    # Create privately and publish atomically without overwriting another file.
+    fd, temporary = tempfile.mkstemp(prefix=".resource-adjust-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(temporary, path)
+    finally:
+        os.unlink(temporary)
+
+
 def sample(containers):
     usage = {cid: (0, Decimal(0)) for cid in containers}
     for _ in range(3):
@@ -156,8 +188,11 @@ def main():
     require(dry in ("0", "1"), "RESOURCE_ADJUST_DRY_RUN harus 0 atau 1.")
     capacity_cpu, capacity_mem = docker("info", "--format", "{{.NCPU}} {{.MemTotal}}").split()
     capacity = (Decimal(capacity_cpu), int(capacity_mem))
-    ram_percent, cpu_percent = inputs(input("Target penggunaan RAM (%) [50]: ").strip() or "50",
-                                      input("Target penggunaan CPU (%) [50]: ").strip() or "50")
+    preferences = ROOT / "infra/deploy/.resource-adjust.json"
+    last_ram, last_cpu = load_preferences(preferences)
+    ram_percent, cpu_percent = inputs(
+        input(f"Target penggunaan RAM (%) [{last_ram}]: ").strip() or str(last_ram),
+        input(f"Target penggunaan CPU (%) [{last_cpu}]: ").strip() or str(last_cpu))
     print("Minimum CPU 0.2 vCPU; scanner minimum 3 GiB / 1 vCPU.")
     print("RAM/CPU berdasarkan nilai tertinggi dari 3 sampel, bukan peak produksi.")
     # Check all configuration paths and all active containers before changing any file.
@@ -222,6 +257,12 @@ def main():
                   file=sys.stderr)
             raise
     print("Resource seluruh Mumix sesuai konfigurasi; verifikasi internal OK.")
+    try:
+        save_preferences(preferences, ram_percent, cpu_percent)
+    except (OSError, ValueError):
+        raise ValueError("Resource sudah diterapkan, tetapi preferensi gagal disimpan; "
+                         "periksa " + str(preferences)) from None
+    print(f"Target terakhir tersimpan: RAM {ram_percent}%, CPU {cpu_percent}%.")
 
 
 if __name__ == "__main__":
