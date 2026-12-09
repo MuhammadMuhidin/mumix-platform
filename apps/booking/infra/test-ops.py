@@ -14,7 +14,7 @@ class BookingOps(unittest.TestCase):
         probe = next(line for line in compose.splitlines() if "pg_isready" in line)
         self.assertIn("$$POSTGRES_DB", probe)
 
-    def test_public_readiness_reports_failure_category(self):
+    def test_internal_readiness_reports_failure_category(self):
         errors = (
             (ops.urllib.error.URLError(ops.socket.gaierror(-3, "fixture")), "resolusi DNS gagal"),
             (ops.urllib.error.URLError(ops.ssl.SSLError("fixture")), "TLS gagal"),
@@ -24,7 +24,34 @@ class BookingOps(unittest.TestCase):
             (TimeoutError(), "respons timeout"),
         )
         for error, message in errors:
-            with self.subTest(message=message), patch.object(ops.urllib.request, "urlopen", side_effect=error):
+            with self.subTest(message=message), patch.object(ops, "settings", {"APP_PORT": "3150"}, create=True), patch.object(ops.urllib.request, "urlopen", side_effect=error):
+                with self.assertRaisesRegex(SystemExit, message):
+                    ops.verify()
+
+    def test_public_readiness_uses_curl_and_validates_json(self):
+        completed = ops.subprocess.CompletedProcess([], 0, '{"ok":true}\n200', "")
+        with patch.object(ops.subprocess, "run", return_value=completed) as run, patch.object(ops.urllib.request, "urlopen") as urllib:
+            ops.verify(True)
+            args = run.call_args.args[0]
+            self.assertEqual(args[:4], ["curl", "--disable", "--proto", "=https"])
+            self.assertEqual(args[-1], "https://booking.mumix.biz.id/api/health")
+            for flag in ("--insecure", "-k", "--location", "-L", "--user-agent", "-A"):
+                self.assertNotIn(flag, args)
+            urllib.assert_not_called()
+
+    def test_public_readiness_fails_closed(self):
+        fixtures = (
+            (0, '{"ok":true}\n403', "HTTP 403"),
+            (0, '{"ok":true}\n302', "HTTP 302"),
+            (0, '{"ok":false}\n200', "respons health tidak valid"),
+            (0, '<html>challenge</html>\n200', "respons health tidak valid"),
+            (0, '[]\n200', "respons health tidak valid"),
+            (6, "", "resolusi DNS gagal"),
+            (28, "", "timeout"),
+            (60, "", "sertifikat TLS gagal"),
+        )
+        for code, stdout, message in fixtures:
+            with self.subTest(code=code, stdout=stdout), patch.object(ops.subprocess, "run", return_value=ops.subprocess.CompletedProcess([], code, stdout, "")):
                 with self.assertRaisesRegex(SystemExit, message):
                     ops.verify(True)
 
