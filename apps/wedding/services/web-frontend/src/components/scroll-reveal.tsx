@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
-import { initScrollReveal } from './scroll-reveal.mjs';
+import { initScrollReveal } from './scroll-reveal-engine.mjs';
 import './scroll-reveal.css';
 
 export function ScrollReveal({ children, className, as = 'main' }: { children: ReactNode; className: string; as?: 'main' | 'div' }) {

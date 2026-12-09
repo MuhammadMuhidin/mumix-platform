@@ -143,6 +143,10 @@ for filename in ("scroll-reveal.mjs", "scroll-reveal.css", "scroll-reveal.jsx"):
         "apps/booking/src/app/components","apps/cash/src/app/components","apps/order/src/app/components",
         "apps/wedding/services/web-frontend/src/components"] if filename!="scroll-reveal.jsx" or "wedding" not in directory]
     if filename=="scroll-reveal.mjs":
+        # Wedding retains the existing ScrollReveal TSX import path for all consumers.
+        wedding_components=ROOT/"apps/wedding/services/web-frontend/src/components"
+        targets.remove(wedding_components/filename)
+        targets.append(wedding_components/"scroll-reveal-engine.mjs")
         targets.append(ROOT/"apps/landing/public/assets/scroll-reveal.js")
     elif filename=="scroll-reveal.css":
         targets.append(ROOT/"apps/landing/src/styles/scroll-reveal.css")

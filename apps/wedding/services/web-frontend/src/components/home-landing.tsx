@@ -1,7 +1,7 @@
 import EcosystemFooter from './ecosystem-footer';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ScrollReveal } from '@/components/home-scroll-reveal';
+import { ScrollReveal } from '@/components/scroll-reveal';
 import { StorefrontOrnaments } from '@/components/storefront-ornaments';
 import { storefrontFontClasses } from '@/lib/storefront-fonts';
 import { selectFeaturedThemes } from '@/lib/featured-themes';
