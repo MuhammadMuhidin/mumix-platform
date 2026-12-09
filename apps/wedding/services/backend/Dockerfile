@@ -59,7 +59,13 @@ RUN --network=none cd /app/media \
     && node -e 'require("sharp")({create:{width:1,height:1,channels:3,background:"white"}}).webp().toBuffer().catch(e=>{console.error(e);process.exitCode=1})' \
     && ffmpeg -nostdin -v error -f lavfi -i color=blue:size=32x32:rate=10:duration=0.2 -f lavfi -i sine=frequency=1000:duration=0.2 -c:v libx264 -c:a aac -threads 1 /tmp/wedding-codec-probe.mp4 \
     && ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 /tmp/wedding-codec-probe.mp4 | grep -Fx h264 \
-    && rm /tmp/wedding-codec-probe.mp4
+    && ffmpeg -nostdin -v error -f lavfi -i sine=frequency=1000:duration=0.2 -ac 2 -ar 44100 -c:a libmp3lame -b:a 128k -threads 1 /tmp/wedding-codec-probe.mp3 \
+    && ffprobe -v error -protocol_whitelist file -f mp3 -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 /tmp/wedding-codec-probe.mp3 | grep -Fx mp3 \
+    && ffmpeg -nostdin -v error -xerror -protocol_whitelist file -f mp3 -i /tmp/wedding-codec-probe.mp3 -ac 2 -ar 44100 -c:a pcm_s16le -f s16le /tmp/wedding-codec-probe.pcm \
+    && test -s /tmp/wedding-codec-probe.pcm \
+    && ffmpeg -nostdin -v error -xerror -protocol_whitelist file -f s16le -ar 44100 -ac 2 -i /tmp/wedding-codec-probe.pcm -c:a libmp3lame -b:a 128k -threads 1 /tmp/wedding-codec-output.mp3 \
+    && ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 /tmp/wedding-codec-output.mp3 | grep -Fx mp3 \
+    && rm /tmp/wedding-codec-probe.mp4 /tmp/wedding-codec-probe.mp3 /tmp/wedding-codec-probe.pcm /tmp/wedding-codec-output.mp3
 EXPOSE 4002 4003 4004 4005
 ENTRYPOINT []
 CMD ["node", "start.cjs"]

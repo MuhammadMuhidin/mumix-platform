@@ -1,7 +1,12 @@
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import { ApiError } from '@/shared/http';
 import type { createOrderClient } from '@/shared/service-client';
 import type { createMusicRepo } from './music.repo';
+
+const invalidCodes = new Set(['MUSIC_FORMAT', 'MUSIC_DURATION', 'MUSIC_DECODE', 'INVALID_MEDIA', 'INVALID_MUSIC']);
+const retryableCodes = new Set(['MUSIC_ENCODE', 'MUSIC_TIMEOUT', 'MUSIC_UPLOAD_BUSY']);
+const mediaError = z.object({ error: z.object({ code: z.string() }) });
 
 export function createMusicUseCases(
   repo: ReturnType<typeof createMusicRepo>,
@@ -9,6 +14,7 @@ export function createMusicUseCases(
   mediaUrl: string,
   mediaToken?: string,
 ) {
+  let uploading = false;
   return {
     listAdmin: repo.listAdmin,
     listCatalog: repo.listCatalog,
@@ -16,24 +22,46 @@ export function createMusicUseCases(
     setDemo: repo.setDemo,
     async upload(id: string, title: string, license: string, bytes: Buffer, requestId: string) {
       if (!mediaToken) throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Media credential is unavailable');
-      const uploadHash = createHash('sha256').update(bytes).digest('hex');
-      const status = await repo.reserve({ id, title, license, uploadHash });
-      const invalidMusic = new ApiError(422, 'INVALID_MUSIC', 'MP3 must be readable and at most five minutes');
-      if (status === 'REJECTED') throw invalidMusic;
-      if (status === 'PENDING') {
-        const response = await fetch(new URL(`/internal/music/${id}`, mediaUrl), {
-          method: 'PUT', redirect: 'error', signal: AbortSignal.timeout(35_000),
-          headers: { authorization: `Bearer ${mediaToken}`, 'content-type': 'audio/mpeg', 'x-request-id': requestId },
-          body: new Uint8Array(bytes),
-        }).catch(() => { throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Music storage is unavailable'); });
-        await response.body?.cancel();
-        if (response.status === 422) {
-          await repo.reject(id);
-          throw invalidMusic;
+      // Keep reservation, validation, deletion and confirmation serialized in the single invitation process.
+      if (uploading) throw new ApiError(503, 'MUSIC_UPLOAD_BUSY', 'Another music upload is processing');
+      uploading = true;
+      try {
+        const uploadHash = createHash('sha256').update(bytes).digest('hex');
+        const status = await repo.reserve({ id, title, license, uploadHash });
+        if (status === 'REJECTED') {
+          await repo.discardInvalid(id, uploadHash);
+          throw new ApiError(422, 'INVALID_MUSIC', 'The MP3 upload was rejected');
         }
-        if (!response.ok) throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Music storage is unavailable');
+        if (status === 'PENDING') {
+          const response = await fetch(new URL(`/internal/music/${id}`, mediaUrl), {
+            method: 'PUT', redirect: 'error', signal: AbortSignal.timeout(90_000),
+            headers: { authorization: `Bearer ${mediaToken}`, 'content-type': 'audio/mpeg', 'x-request-id': requestId },
+            body: new Uint8Array(bytes),
+          }).catch((error: unknown) => {
+            if (error instanceof Error && error.name === 'TimeoutError') {
+              throw new ApiError(503, 'MUSIC_TIMEOUT', 'Music processing timed out');
+            }
+            throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Music storage is unavailable');
+          });
+          if (response.status !== 204) {
+            const payload: unknown = await response.json().catch(() => null);
+            const parsed = mediaError.safeParse(payload);
+            const code = parsed.success ? parsed.data.error.code : '';
+            if (response.status === 422 && invalidCodes.has(code)) {
+              await repo.discardInvalid(id, uploadHash);
+              throw new ApiError(422, code, 'The MP3 upload failed validation');
+            }
+            if (response.status === 503 && retryableCodes.has(code)) {
+              throw new ApiError(503, code, 'Music processing can be retried');
+            }
+            throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Music storage is unavailable');
+          }
+          await response.body?.cancel();
+        }
+        return await repo.confirm(id);
+      } finally {
+        uploading = false;
       }
-      return repo.confirm(id);
     },
     async preview(id: string, role: 'ADMIN' | 'CUSTOMER') {
       const track = await repo.findTrack(id);

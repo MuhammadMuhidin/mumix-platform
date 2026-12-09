@@ -10,7 +10,8 @@ const statuses = {
 };
 
 export async function MusicLibrary({ session }: { session: { token: string; requestId: string } }) {
-  const tracks = await call('invitation', '/admin/music', z.array(musicTrack), session);
+  const tracks = (await call('invitation', '/admin/music', z.array(musicTrack), session))
+    .filter((track) => track.status !== 'REJECTED');
   return <>
     <section className="panel" aria-labelledby="music-upload-heading">
       <h2 id="music-upload-heading">Unggah trek</h2>

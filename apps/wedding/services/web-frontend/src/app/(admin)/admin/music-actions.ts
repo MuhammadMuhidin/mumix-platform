@@ -23,7 +23,7 @@ export async function uploadTrack(uploadId: string, _state: FormState, form: For
   }
   try {
     const options = {
-      ...session, method: 'PUT' as const, timeout: 40_000,
+      ...session, method: 'PUT' as const, timeout: 95_000,
       binary: file,
       headers: {
         'x-music-title': encodeURIComponent(input.data.title),
@@ -35,9 +35,8 @@ export async function uploadTrack(uploadId: string, _state: FormState, form: For
     revalidatePath('/admin');
     return { success: 'Trek diunggah. Dengarkan pratinjau sebelum mengaktifkannya.' };
   } catch (error) {
-    if (error instanceof BackendError && error.code === 'INVALID_MUSIC') {
-      revalidatePath('/admin');
-    }
+    // Refresh after both rejected and interrupted uploads so the list reflects the reservation.
+    revalidatePath('/admin');
     if (error instanceof BackendError && error.code === 'MUSIC_UPLOAD_CONFLICT') {
       return { error: 'Unggahan ini sudah dipakai untuk berkas lain. Muat ulang halaman untuk unggahan baru.' };
     }
