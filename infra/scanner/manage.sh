@@ -11,7 +11,32 @@ case "$action" in
     files+=(--file docker-compose.dev.yml)
     ;;
 esac
-compose=(docker compose --project-name "$project" --env-file /dev/null "${files[@]}")
+# Serialize scanner mutations in this checkout without creating a host lock file.
+case "$action" in
+  config|resources|deploy|start-ci|start-dev|cleanup-ci|cleanup-ci-dev)
+    exec 9<.
+    flock -n 9 || { echo 'Operasi scanner lain sedang berjalan.' >&2; exit 1; }
+    ;;
+esac
+env_file=/dev/null
+case "$action" in
+  config|resources|deploy)
+    # The private production file wins; never silently override it from the shell.
+    if [[ $action != deploy || -e .env || -L .env ]]; then
+      if [[ -v SHARED_SCANNER_CPUS || -v SHARED_SCANNER_MEMORY ]]; then
+        echo 'Gunakan infra/scanner/.env, bukan override environment.' >&2
+        exit 1
+      fi
+      if [[ $action == config ]]; then
+        python3 config.py init
+      else
+        python3 config.py validate
+      fi
+      env_file=.env
+    fi
+    ;;
+esac
+compose=(docker compose --project-name "$project" --env-file "$env_file" "${files[@]}")
 owned_network() {
   local network=$1 internal=$2 key=$3
   [[ $(docker network inspect --format '{{.Internal}} {{index .Labels "com.docker.compose.project"}} {{index .Labels "com.docker.compose.network"}}' "$network") == "$internal $project $key" ]]
@@ -31,7 +56,30 @@ guard_resources() {
   fi
 }
 hosted_ci() { [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; }
+verify_scanner() {
+  owned_network "${project}_scanner" true scanner
+  owned_network "${project}_scanner_updates" false scanner_updates
+  cid=$("${compose[@]}" ps --status running -q scanner)
+  [[ -n "$cid" ]]
+  [[ $(docker inspect --format '{{.State.Health.Status}}' "$cid") == healthy ]]
+  if [[ $project == shared ]]; then
+    [[ $(docker inspect --format '{{len .HostConfig.PortBindings}}' "$cid") == 0 ]]
+  fi
+  [[ $(docker inspect --format '{{.Config.User}}' "$cid") == clamav ]]
+  [[ $(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$cid") == "$project scanner" ]]
+  printf '%s\n' 'Shared scanner siap.'
+}
 case "$action" in
+  config)
+    "${compose[@]}" config --quiet
+    printf '%s\n' 'Konfigurasi scanner valid.'
+    exit ;;
+  resources)
+    guard_resources
+    verify_scanner
+    "${compose[@]}" config --format json | python3 ../deploy/resources.py shared
+    verify_scanner
+    exit ;;
   build) "${compose[@]}" build scanner; exit ;;
   deploy|start-ci|start-dev)
     guard_resources
@@ -56,14 +104,4 @@ case "$action" in
   verify) guard_resources ;;
   *) exit 2 ;;
 esac
-owned_network "${project}_scanner" true scanner
-owned_network "${project}_scanner_updates" false scanner_updates
-cid=$("${compose[@]}" ps --status running -q scanner)
-[[ -n "$cid" ]]
-[[ $(docker inspect --format '{{.State.Health.Status}}' "$cid") == healthy ]]
-if [[ $project == shared ]]; then
-  [[ $(docker inspect --format '{{len .HostConfig.PortBindings}}' "$cid") == 0 ]]
-fi
-[[ $(docker inspect --format '{{.Config.User}}' "$cid") == clamav ]]
-[[ $(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$cid") == "$project scanner" ]]
-printf '%s\n' 'Shared scanner siap.'
+verify_scanner

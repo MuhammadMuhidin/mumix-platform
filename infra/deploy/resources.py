@@ -7,6 +7,7 @@ import time
 from decimal import Decimal
 
 SERVICES = {
+    "shared": ("scanner",),
     "landing": ("frontend",),
     "wedding": ("frontend", "core", "backend", "worker", "postgres", "redis-app", "redis-queue", "minio"),
     "cash": ("frontend", "postgres", "minio"),
