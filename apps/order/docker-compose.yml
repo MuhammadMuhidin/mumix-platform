@@ -4,7 +4,7 @@ services:
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-order}-postgres
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: cgr.dev/chainguard/postgres:latest
     environment:
       POSTGRES_DB: order
@@ -26,7 +26,7 @@ services:
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-postgres-init
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: cgr.dev/chainguard/postgres:latest
     entrypoint: ["/bin/sh", "-ec"]
     command:
@@ -55,7 +55,7 @@ services:
   minio:
     container_name: ${COMPOSE_PROJECT_NAME:-order}-minio
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: *minio
     command: ["server","/data"]
     environment:
@@ -68,7 +68,7 @@ services:
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-storage-init
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: *minio
     entrypoint: ["/bin/sh","/init/setup.sh"]
     environment:
@@ -84,7 +84,7 @@ services:
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-migrate
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: order-operator:${ORDER_REVISION:-local}
     build:
       context: .
@@ -97,7 +97,7 @@ services:
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-order}-frontend
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: order-frontend:${ORDER_REVISION:-local}
     build:
       context: .
