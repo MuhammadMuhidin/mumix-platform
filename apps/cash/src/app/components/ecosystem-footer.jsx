@@ -1,4 +1,4 @@
-import CopyrightYear from './copyright-year';
+import CopyrightYear from './copyright-year.jsx';
 import { copyrightYear } from './copyright-year.mjs';
 import { ecosystem, footerIcons } from './ecosystem-footer-data.mjs';
 
@@ -11,7 +11,7 @@ export default function EcosystemFooter() {
   return <footer className="mumix-ecosystem-footer">
     <div className="mumix-footer-main">
       <div className="mumix-footer-identity">
-        <a className="mumix-footer-brand" href={ecosystem.home}>{ecosystem.brand}</a>
+        <strong className="mumix-footer-brand">{ecosystem.brand}</strong>
         <p>{ecosystem.tagline}</p>
       </div>
       <div className="mumix-footer-contacts">
@@ -20,6 +20,6 @@ export default function EcosystemFooter() {
         <a href={ecosystem.emailHref}><FooterIcon name="email"/><span>Email</span></a>
       </div>
     </div>
-    <p className="mumix-footer-copyright"><span>© {ecosystem.since}–<CopyrightYear initialYear={copyrightYear()}/> {ecosystem.brand}</span></p>
+    <p className="mumix-footer-copyright"><a href={ecosystem.home}><span>© {ecosystem.since}–<CopyrightYear initialYear={copyrightYear()}/> {ecosystem.brand}</span></a></p>
   </footer>;
 }

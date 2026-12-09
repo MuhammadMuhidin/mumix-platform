@@ -93,6 +93,11 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$fixture_password";
 printf '%s\n' "$fixture_password" | dc --profile provision run --rm -T --no-deps migrate scripts/admin.mjs fixture-admin
 dc up -d --no-build --wait --wait-timeout 240 frontend
 curl --fail --silent --show-error "http://127.0.0.1:$port/api/health"
+# Health alone does not exercise server rendering; assert the actual public homepage.
+curl --fail --silent --show-error "http://127.0.0.1:$port/" -o "$phase_root/landing.html"
+grep -q 'class="mumix-ecosystem-footer"' "$phase_root/landing.html"
+grep -q 'data-mumix-copyright-year' "$phase_root/landing.html"
+rm -f "$phase_root/landing.html"
 dc exec -T frontend /usr/local/bin/node --input-type=module < ../../infra/scanner/probe.mjs
 }
 phase_e2e() {
