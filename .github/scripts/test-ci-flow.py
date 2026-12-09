@@ -362,17 +362,17 @@ esac
                      {"private", "front", "shared_scanner"}, {"postgres_data", "minio_data"}),
         }
         def keys(source, section):
-            match = re.search(r"(?m)^" + section + r":\\n([\\s\\S]*?)(?=^\\S|\\Z)", source)
+            match = re.search(r"(?m)^" + section + r":\n([\s\S]*?)(?=^\S|\Z)", source)
             return set(re.findall(r"(?m)^  ([a-z][a-z0-9_-]*):", match.group(1))) if match else set()
         volumes, networks, containers = set(), set(), set()
         for project, (services, network_keys, volume_keys) in expected.items():
             directory = ROOT / ("infra/scanner" if project == "shared" else f"apps/{project}")
             source = (directory / "docker-compose.yml").read_text()
-            self.assertIn(f"name: {project}\\n", source)
+            self.assertIn(f"name: {project}\n", source)
             self.assertEqual(keys(source, "services"), services)
             self.assertEqual(keys(source, "networks"), network_keys)
             self.assertEqual(keys(source, "volumes"), volume_keys)
-            self.assertNotRegex(source, r"(?m)^\\s+hostname:")
+            self.assertNotRegex(source, r"(?m)^\s+hostname:")
             self.assertEqual(source.count("dev.dozzle.group: MUMIX"), len(services))
             for service in services:
                 container = f"{project}-{service}"
