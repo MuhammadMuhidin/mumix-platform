@@ -402,7 +402,25 @@ describe('music catalog', () => {
     },
   );
 
-  it.each(['MUSIC_ENCODE', 'MUSIC_TIMEOUT', 'MUSIC_UPLOAD_BUSY', 'STORAGE_UNAVAILABLE'])(
+  it('rejects an oversized upload before creating a reservation', async () => {
+    const response = await app.inject({
+      method: 'PUT', url: adminTrackUrl,
+      headers: { ...adminHeaders, 'content-type': 'audio/mpeg', 'x-music-title': 'Piano', 'x-music-license': 'Fixture' },
+      payload: Buffer.alloc(5 * 1024 * 1024 + 1),
+    });
+    expect(response.statusCode).toBe(413);
+    expect(await prisma.musicTrack.findUnique({ where: { id: track } })).toBeNull();
+  });
+
+  it('discards a reservation if the media service rejects the upload size', async () => {
+    musicFailure = { status: 413, code: 'INVALID_REQUEST' };
+    const response = await uploadFixture();
+    expect(response.statusCode).toBe(413);
+    expect(response.json()).toMatchObject({ error: { code: 'MUSIC_TOO_LARGE' } });
+    expect(await prisma.musicTrack.findUnique({ where: { id: track } })).toBeNull();
+  });
+
+  it.each(['MUSIC_ENCODE', 'MUSIC_TIMEOUT', 'MUSIC_UPLOAD_BUSY', 'STORAGE_UNAVAILABLE', 'MUSIC_SCANNER_UNAVAILABLE'])(
     'preserves a pending reservation for retryable failure: %s', async (code) => {
       musicFailure = { status: 503, code };
       const failed = await uploadFixture();

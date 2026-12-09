@@ -109,9 +109,28 @@ export function createMusicStorage(
       try {
         // An earlier attempt may have stored the validated object but lost its response.
         // The invitation reservation binds this ID to the original file hash.
-        if (await store.musicExists(key(id))) return;
-        await scan(bytes);
-        await store.putOnce(key(id), await renderMusic(bytes, log), 'audio/mpeg');
+        try {
+          if (await store.musicExists(key(id))) return;
+        } catch (error) {
+          log.warn({ stage: 'storage-check', errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Music storage check failed');
+          throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Music storage is unavailable');
+        }
+        try {
+          await scan(bytes);
+        } catch (error) {
+          if (error instanceof ApiError && error.statusCode === 503) {
+            log.warn({ stage: 'scan', code: error.code }, 'Music scanner unavailable');
+            throw new ApiError(503, 'MUSIC_SCANNER_UNAVAILABLE', 'Music scanner is unavailable');
+          }
+          throw error;
+        }
+        const rendered = await renderMusic(bytes, log);
+        try {
+          await store.putOnce(key(id), rendered, 'audio/mpeg');
+        } catch (error) {
+          log.warn({ stage: 'storage-write', errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Music storage write failed');
+          throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Music storage is unavailable');
+        }
       } finally {
         uploading = false;
       }

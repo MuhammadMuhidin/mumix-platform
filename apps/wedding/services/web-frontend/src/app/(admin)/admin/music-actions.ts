@@ -6,6 +6,7 @@ import { BackendError, call, readResponse, upstream } from '@/lib/backend';
 import { formVersion, id } from '@/lib/contracts';
 import { formError, type FormState } from '@/lib/forms';
 import { musicTrack } from '@/lib/music';
+import { musicFileError } from '@/lib/music-upload-validation';
 import { requireSession } from '@/lib/session';
 
 const metadata = z.strictObject({
@@ -18,9 +19,9 @@ export async function uploadTrack(uploadId: string, _state: FormState, form: For
   const file = form.get('file');
   const input = metadata.safeParse({ title: form.get('title'), license: form.get('license') });
   if (!id.safeParse(uploadId).success || !input.success) return { error: 'Isi judul dan sumber atau izin penggunaan lagu.' };
-  if (!(file instanceof File) || !file.size || file.size > 5 * 1024 * 1024) {
-    return { error: 'Pilih MP3 berukuran maksimal 5 MiB.' };
-  }
+  if (!(file instanceof File)) return { error: 'Pilih berkas MP3.' };
+  const validationError = musicFileError(file.size);
+  if (validationError) return { error: validationError };
   try {
     const options = {
       ...session, method: 'PUT' as const, timeout: 95_000,
@@ -39,6 +40,11 @@ export async function uploadTrack(uploadId: string, _state: FormState, form: For
     revalidatePath('/admin');
     if (error instanceof BackendError && error.code === 'MUSIC_UPLOAD_CONFLICT') {
       return { error: 'Unggahan ini sudah dipakai untuk berkas lain. Muat ulang halaman untuk unggahan baru.' };
+    }
+    if (error instanceof BackendError) {
+      if (error.status === 413 || error.code === 'MUSIC_TOO_LARGE') return { error: 'Ukuran MP3 melebihi 5 MiB. Pilih berkas yang lebih kecil.' };
+      if (error.code === 'MUSIC_SCANNER_UNAVAILABLE') return { error: 'Pemindai berkas sedang tidak tersedia. Ulangi unggahan yang sama setelah layanan kembali siap.' };
+      if (error.code === 'STORAGE_UNAVAILABLE') return { error: 'Penyimpanan atau pemrosesan musik sedang tidak tersedia. Ulangi unggahan yang sama.' };
     }
     return formError(error);
   }
