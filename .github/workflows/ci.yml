@@ -139,7 +139,7 @@ jobs:
           printf '%s\n' '=== Integration test (HTTP and isolated proxy network) ==='
           (
           docker compose up -d --wait --wait-timeout 90 --no-build
-          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/
+          docker compose exec -T frontend wget -q -O - http://127.0.0.1:8080/ | python3 -B ../../infra/http/assert-page.py footer
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/healthz
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/assets/wedding-illustration.svg
           docker compose exec -T frontend nginx -t
@@ -617,7 +617,13 @@ jobs:
           docker compose exec -T backend node --input-type=module < ../../infra/scanner/probe.mjs
           curl --fail --silent --show-error --retry 15 --retry-connrefused \
             --retry-delay 2 http://127.0.0.1:3000/health
-          curl --fail --silent --show-error http://127.0.0.1:3000/collections > /dev/null
+          curl --fail --silent --show-error --max-time 45 http://127.0.0.1:3000/ | python3 -B ../../infra/http/assert-page.py footer
+          for path in /collections /cart; do
+            curl --fail --silent --show-error --max-time 45 "http://127.0.0.1:3000$path" | python3 -B ../../infra/http/assert-page.py page
+          done
+          for path in /admin/login /dashboard/login; do
+            curl --fail --silent --show-error --max-time 45 "http://127.0.0.1:3000$path" | python3 -B ../../infra/http/assert-page.py login
+          done
           )
       - name: 07 · Security Scan
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

@@ -4,6 +4,16 @@ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
   await page.setViewportSize(viewport);
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.goto("/");
+  const footer=page.locator('footer.mumix-ecosystem-footer');
+  const whatsapp=footer.getByRole('link',{name:'WhatsApp',exact:true});
+  await expect(whatsapp).toHaveAttribute('href','https://wa.me/6288808309366');
+  await expect(whatsapp).toHaveAttribute('target','_blank');
+  await expect(whatsapp).toHaveAttribute('rel','noopener noreferrer');
+  if ((page.viewportSize()?.width ?? 0) <= 704) {
+    await expect(footer.locator('.mumix-footer-main')).toHaveCSS('align-items','center');
+    await expect(footer.locator('.mumix-footer-main')).toHaveCSS('text-align','center');
+    await expect(footer.locator('.mumix-footer-contacts')).toHaveCSS('justify-content','center');
+  }
   const nav=page.getByRole("navigation",{name:"Navigasi utama"});
   const home=nav.getByRole("link",{name:"Beranda",exact:true});
   const packages=nav.getByRole("link",{name:"Paket",exact:true});
