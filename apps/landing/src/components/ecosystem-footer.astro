@@ -1,0 +1,18 @@
+---
+import { ecosystem, footerIcons } from './ecosystem-footer-data.mjs';
+const initialYear = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric' }).format(new Date());
+---
+<footer class="mumix-ecosystem-footer">
+  <div class="mumix-footer-main">
+    <div class="mumix-footer-identity">
+      <a class="mumix-footer-brand" href={ecosystem.home}>{ecosystem.brand}</a>
+      <p>{ecosystem.tagline}</p>
+    </div>
+    <div class="mumix-footer-contacts">
+      <span class="mumix-footer-location"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={footerIcons.location}/></svg><span>{ecosystem.location}</span></span>
+      <a href={ecosystem.whatsappHref}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={footerIcons.whatsapp}/></svg><span>WhatsApp</span></a>
+      <a href={ecosystem.emailHref}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={footerIcons.email}/></svg><span>Email</span></a>
+    </div>
+  </div>
+  <p class="mumix-footer-copyright"><span>© {ecosystem.since}–<span data-mumix-copyright-year>{initialYear}</span> {ecosystem.brand}</span></p>
+</footer>

@@ -24,14 +24,21 @@ test('portal references local artwork', () => {
   }
 });
 
-test('header retains MUMIX branding and footer is copyright-only without duplicate navigation', () => {
+test('header retains MUMIX branding and footer displays the shared contacts and copyright', () => {
   assert.match(html, /class="mumix-unified-word">MUMIX<\/span>/);
   const footer = html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)?.[0];
   assert.ok(footer);
   assert.match(footer, /class="mumix-ecosystem-footer"/);
-  assert.doesNotMatch(footer, /footer-brand|footer-mark|<svg\b|<img\b/);
-  assert.match(footer, /^<footer\b[^>]*>\s*<p>© \d{4} MUMIX<\/p>\s*<\/footer>$/);
-  assert.doesNotMatch(footer, /<a\b|<nav\b/);
+  assert.match(footer, /href="https:\/\/www\.mumix\.biz\.id\/"[^>]*>MUMIX<\/a>/);
+  assert.match(footer, /href="https:\/\/wa\.me\/6288808309366"/);
+  assert.match(footer, /href="mailto:dummy\.porpose@gmail\.com"/);
+  assert.match(footer, /<span>WhatsApp<\/span>/);
+  assert.match(footer, /<span>Email<\/span>/);
+  assert.doesNotMatch(footer, />\s*(?:\+6288808309366|dummy\.porpose@gmail\.com)\s*</);
+  assert.match(footer, /Indonesia/);
+  assert.match(footer, /© 2022–<span data-mumix-copyright-year(?:="")?>\d{4}<\/span> MUMIX/);
+  assert.equal((footer.match(/<a\b/g) ?? []).length, 3);
+  assert.doesNotMatch(footer, /<nav\b|Privasi|Syarat/);
   for (const section of ['produk', 'tentang']) {
     assert.equal((html.match(new RegExp('href="#' + section + '"', 'g')) ?? []).length, 1);
   }
@@ -95,4 +102,12 @@ test('static landing progressively enhances pending image previews without hidin
   assert.match(html, /<script\b[^>]*src="\/assets\/landing-media\.js\?v=1"/);
   assert.doesNotMatch(html, /data-mumix-media-state="loading"/);
   assert.ok(readFileSync(new URL('../dist/assets/landing-media.js', import.meta.url)).length > 0);
+});
+
+
+test('static landing loads the external copyright updater under its existing CSP', () => {
+  assert.match(html, /<script\b[^>]*src="\/assets\/landing-copyright\.js\?v=1"/);
+  for (const asset of ['landing-copyright.js', 'copyright-year.js']) {
+    assert.ok(readFileSync(new URL('../dist/assets/' + asset, import.meta.url)).length > 0);
+  }
 });

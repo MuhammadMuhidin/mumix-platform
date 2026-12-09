@@ -6,3 +6,13 @@
 
 body[data-mumix-product="booking"] .booking-landing{--accent:var(--mumix-product-accent)}
 body[data-mumix-product="booking"] .booking-landing .booking-icon{background:var(--mumix-product-soft);color:var(--mumix-product-accent)}
+
+/* Match the Order storefront shell without widening internal Booking routes. */
+body[data-mumix-product="booking"]>main:has(>.booking-landing){
+  width:100%;max-width:1240px;padding:clamp(18px,3vw,40px) clamp(14px,3vw,32px)
+}
+@media(min-width:761px) and (max-width:1145px){
+  .booking-landing .mumix-subscription-grid:has(>.mumix-subscription-card:nth-child(2)){
+    grid-template-columns:repeat(2,minmax(0,1fr))
+  }
+}

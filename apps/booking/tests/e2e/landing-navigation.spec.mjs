@@ -26,3 +26,36 @@ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
   await expect(packages).not.toHaveAttribute("aria-current","location");
  });
 }
+
+
+test('Booking pricing grid fits four desktop cards and keeps responsive rows aligned', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/');
+  // Use four deterministic cards, independent of the configured production packages.
+  await page.locator('#paket').evaluate(section => {
+    const grid=document.createElement('div');
+    grid.className='mumix-subscription-grid';
+    for(let i=0;i<4;i++){
+      const card=document.createElement('article');
+      card.className='mumix-subscription-card'+(i===1?' mumix-subscription-featured':'');
+      card.innerHTML='<div class="mumix-subscription-heading"><h3>Paket '+i+'</h3></div><p class="mumix-subscription-description">'+('Deskripsi paket. '.repeat(i+1))+'</p><div class="mumix-subscription-actions"><button class="mumix-subscription-cta">Pilih paket</button></div>';
+      grid.append(card);
+    }
+    section.replaceChildren(grid);
+  });
+  for(const [width,columns] of [[1440,4],[1024,2],[390,1]]){
+    await page.setViewportSize({width,height:900});
+    const rows=await page.locator('#paket .mumix-subscription-card').evaluateAll(cards=>cards.map(card=>{
+      const box=card.getBoundingClientRect(),button=card.querySelector('.mumix-subscription-cta').getBoundingClientRect();
+      return {top:Math.round(box.top),bottom:Math.round(box.bottom),button:Math.round(button.bottom)};
+    }));
+    expect(new Set(rows.map(row=>row.top)).size).toBe(4/columns);
+    for(let i=0;i<rows.length;i+=columns){
+      const row=rows.slice(i,i+columns);
+      expect(new Set(row.map(card=>card.bottom)).size).toBe(1);
+      // Featured card has a one-pixel thicker border.
+      expect(Math.max(...row.map(card=>card.button))-Math.min(...row.map(card=>card.button))).toBeLessThanOrEqual(1);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});

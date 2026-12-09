@@ -1,3 +1,4 @@
+import EcosystemFooter from './ecosystem-footer';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ScrollReveal } from '@/components/scroll-reveal';
@@ -230,7 +231,7 @@ export function HomeLanding({
         </div>
       </section>
 
-      <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX">© {new Date().getUTCFullYear()} MUMIX <span aria-hidden="true">↗</span></a></p></footer>
+      <EcosystemFooter />
     </ScrollReveal>
   );
 }
