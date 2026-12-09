@@ -24,7 +24,7 @@ export async function uploadTrack(uploadId: string, _state: FormState, form: For
   if (validationError) return { error: validationError };
   try {
     const options = {
-      ...session, method: 'PUT' as const, timeout: 95_000,
+      ...session, method: 'PUT' as const, timeout: 115_000,
       binary: file,
       headers: {
         'x-music-title': encodeURIComponent(input.data.title),

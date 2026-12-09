@@ -50,7 +50,7 @@ it.each([1, 300])('scans and encodes %i seconds of valid MP3 audio using the act
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
-}, 30_000);
+}, 75_000);
 
 it('rejects an invalid file without storing it, then releases the upload lock', async () => {
   const { music, store, log } = fixture();

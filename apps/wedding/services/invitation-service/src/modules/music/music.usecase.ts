@@ -34,7 +34,8 @@ export function createMusicUseCases(
         }
         if (status === 'PENDING') {
           const response = await fetch(new URL(`/internal/music/${id}`, mediaUrl), {
-            method: 'PUT', redirect: 'error', signal: AbortSignal.timeout(90_000),
+            method: 'PUT', redirect: 'error', // Allow the bounded scan, storage calls and all FFmpeg stages to finish (103 s total).
+            signal: AbortSignal.timeout(110_000),
             headers: { authorization: `Bearer ${mediaToken}`, 'content-type': 'audio/mpeg', 'x-request-id': requestId },
             body: new Uint8Array(bytes),
           }).catch((error: unknown) => {
