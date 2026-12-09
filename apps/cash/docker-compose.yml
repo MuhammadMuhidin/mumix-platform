@@ -3,8 +3,6 @@ x-minio: &minio cash-minio:chainguard-20261208
 services:
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-postgres
-    labels:
-      dev.dozzle.group: mumix-platform
     image: cash-postgres:17.12-alpine-20261209
     pull_policy: never
     # The image embeds the reviewed init script, independent of host checkout permissions.
@@ -30,8 +28,6 @@ services:
       retries: 30
   minio:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-minio
-    labels:
-      dev.dozzle.group: mumix-platform
     image: *minio
     pull_policy: never
     command: ["server", "/data"]
@@ -43,8 +39,6 @@ services:
     networks: [private]
   storage-init:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-storage-init
-    labels:
-      dev.dozzle.group: mumix-platform
     image: *minio
     pull_policy: never
     depends_on: [minio]
@@ -58,8 +52,6 @@ services:
     networks: [private]
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-frontend
-    labels:
-      dev.dozzle.group: mumix-platform
     build: .
     depends_on:
       postgres: { condition: service_healthy }
