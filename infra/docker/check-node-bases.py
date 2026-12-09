@@ -22,11 +22,23 @@ def main():
     booking = ROOT / "apps/booking/Dockerfile"
     if single_pin(booking, "bookworm-slim") != bookworm:
         raise SystemExit("booking must use the same Node base as Cash.")
-    # Order intentionally uses a separate Chainguard Node build/runtime base.
-    order = ROOT / "apps/order/Dockerfile"
-    order_images = {image for image in FROM.findall(order.read_text()) if "/" in image or image.startswith("node:")}
-    if len(order_images) != 1 or not re.fullmatch(r"cgr\.dev/chainguard/node:[a-zA-Z0-9._-]+@sha256:[0-9a-f]{64}", next(iter(order_images))):
-        raise SystemExit("Order requires one digest-pinned Chainguard Node base.")
+    # Order, Booking and Cash share pinned Debian build, Wolfi operator and
+    # minimal glibc runtime images; never silently fall back to floating tags.
+    cash = ROOT / "apps/cash/Dockerfile"
+    cash_images = {image for image in FROM.findall(cash.read_text())
+                   if "/" in image or image.startswith("node:")}
+    wolfi_pattern = r"docker\.io/chainguard/wolfi-base:latest@sha256:[0-9a-f]{64}"
+    runtime_pattern = r"cgr\.dev/chainguard/glibc-dynamic(?::latest)?@sha256:[0-9a-f]{64}"
+    if (len(cash_images) != 3 or bookworm not in cash_images
+            or sum(bool(re.fullmatch(wolfi_pattern, image)) for image in cash_images) != 1
+            or sum(bool(re.fullmatch(runtime_pattern, image)) for image in cash_images) != 1):
+        raise SystemExit("Cash requires pinned Node 24, Wolfi and glibc runtime bases.")
+    for product in ("order", "booking"):
+        path = ROOT / f"apps/{product}/Dockerfile"
+        images = {image for image in FROM.findall(path.read_text())
+                  if "/" in image or image.startswith("node:")}
+        if single_pin(path, "bookworm-slim") != bookworm or images != cash_images:
+            raise SystemExit(f"{product} must use the same pinned build, operator and runtime bases as Cash.")
     wedding = ROOT / "apps/wedding"
     dockerfiles = sorted(wedding.glob("services/*/Dockerfile"))
     for path in dockerfiles:
