@@ -30,7 +30,10 @@ test('header retains MUMIX branding and footer displays the shared contacts and 
   assert.ok(footer);
   assert.match(footer, /class="mumix-ecosystem-footer"/);
   assert.match(footer, /href="https:\/\/www\.mumix\.biz\.id\/"[^>]*><span>© 2022–<span data-mumix-copyright-year(?:="")?>\d{4}<\/span> MUMIX<\/span><\/a>/);
-  assert.match(footer, /href="https:\/\/wa\.me\/6288808309366"/);
+  const whatsapp = footer.match(/<a\b[^>]*href="https:\/\/wa\.me\/6288808309366"[^>]*>/)?.[0];
+  assert.ok(whatsapp);
+  assert.match(whatsapp, /target="_blank"/);
+  assert.match(whatsapp, /rel="noopener noreferrer"/);
   assert.match(footer, /href="mailto:dummy\.porpose@gmail\.com"/);
   assert.match(footer, /<span>WhatsApp<\/span>/);
   assert.match(footer, /<span>Email<\/span>/);

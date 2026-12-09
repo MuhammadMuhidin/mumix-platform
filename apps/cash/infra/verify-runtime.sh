@@ -35,4 +35,6 @@ test "$(docker inspect --format '{{.Image}}' "$cid")" = "$(docker image inspect 
 test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}} {{.Config.User}}' "$cid")" = 'true 65532:65532'
 curl --fail --silent --show-error --max-time 15 http://127.0.0.1:3000/api/health/live
 curl --fail --silent --show-error --max-time 15 http://127.0.0.1:3000/api/health/ready
+curl --fail --silent --show-error --max-time 45 http://127.0.0.1:3000/ | python3 -B ../../infra/http/assert-page.py footer
+curl --fail --silent --show-error --max-time 45 http://127.0.0.1:3000/login | python3 -B ../../infra/http/assert-page.py login
 dc stop frontend

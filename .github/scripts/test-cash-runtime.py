@@ -30,6 +30,15 @@ esac
     "curl": """#!/bin/sh
 printf '%s\\n' "$*" >> "$CALLS"
 case "$MODE:$*" in ready_fail:*'/api/health/ready'*) exit 1;; esac
+case "$*" in
+  *'http://127.0.0.1:3000/login') printf '%s' '<h1>Masuk</h1><input type="password">';;
+  *'http://127.0.0.1:3000/')
+    if [ "$MODE" = render_fail ]; then
+      printf '%s' '<template data-dgst="2306718741"></template>'
+    else
+      printf '%s' '<footer class="mumix-ecosystem-footer"><a href="https://wa.me/6288808309366" target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="mailto:dummy.porpose@gmail.com">Email</a><a href="https://www.mumix.biz.id/">© 2022–<span data-mumix-copyright-year>2026</span> MUMIX</a></footer>'
+    fi;;
+esac
 """,
 }
 
@@ -45,6 +54,9 @@ class RuntimeTests(unittest.TestCase):
         scanner.mkdir(parents=True)
         for filename in ("manage.sh", "docker-compose.yml"):
             shutil.copyfile(ROOT / "infra/scanner" / filename, scanner / filename)
+        http = workspace / "infra/http"
+        http.mkdir(parents=True)
+        shutil.copyfile(ROOT / "infra/http/assert-page.py", http / "assert-page.py")
         for name in ("infra", ".local", "bin"):
             (self.root / name).mkdir()
         for name in SCRIPTS:
@@ -70,7 +82,7 @@ class RuntimeTests(unittest.TestCase):
         return result, self.calls.read_text()
 
     def test_runtime_success_and_negative_paths(self):
-        for mode in ("ok", "migration_fail", "start_fail", "wrong_image", "writable", "ready_fail"):
+        for mode in ("ok", "migration_fail", "start_fail", "wrong_image", "writable", "ready_fail", "render_fail"):
             with self.subTest(mode=mode):
                 result, calls = self.run_script("infra/verify-runtime.sh", mode=mode)
                 self.assertEqual(result.returncode == 0, mode == "ok", result.stderr)

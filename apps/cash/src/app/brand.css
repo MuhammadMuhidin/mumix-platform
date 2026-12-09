@@ -165,8 +165,16 @@ footer.mumix-ecosystem-footer .mumix-footer-copyright a {
 @media (max-width: 44rem) {
   footer.mumix-ecosystem-footer .mumix-footer-main {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: .125rem;
+    text-align: center;
+  }
+  footer.mumix-ecosystem-footer .mumix-footer-identity,
+  footer.mumix-ecosystem-footer .mumix-footer-contacts {
+    width: 100%;
+  }
+  footer.mumix-ecosystem-footer .mumix-footer-contacts {
+    justify-content: center;
   }
 }
 
