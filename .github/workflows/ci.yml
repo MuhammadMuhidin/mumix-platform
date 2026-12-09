@@ -324,12 +324,6 @@ jobs:
           done
           exit "$failed"
           )
-      - name: Restore Wedding storage build cache
-        id: storage_cache
-        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ${{ runner.temp }}/wedding-storage-cache
-          key: wedding-storage-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/wedding/infra/minio/**') }}
       - name: 05 · Build
         id: build
         shell: bash
@@ -381,7 +375,7 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           df -h /
-          # Wedding uses Node, Docker and Go, not the preinstalled Android/.NET/Haskell SDKs.
+          # Wedding uses Node and Docker, not the preinstalled Android/.NET/Haskell SDKs.
           # Only touch explicitly listed, unused toolchains on disposable hosted runners.
           # Do not remove large SDKs when adequate space is already available.
           for directory in /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost; do
@@ -403,24 +397,10 @@ jobs:
           (
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
-          # MinIO compilation has the largest transient Go build footprint.
-          # Build both storage images first with the shared Go caches, without competing Node builds.
-          # Reuse only images built from this exact reviewed storage context.
-          cache="$RUNNER_TEMP/wedding-storage-cache"
-          if [[ -s "$cache/images.tar.zst" && -s "$cache/images.sha256" ]] && (cd "$cache" && sha256sum -c images.sha256) && zstd -dc "$cache/images.tar.zst" | docker load && docker image inspect wedding-minio:local wedding-minio-init:local >/dev/null; then
-            echo 'Reused Wedding storage images; integration and fresh Trivy scan remain mandatory.'
-          else
-            docker compose build minio
-            docker compose --profile provision build minio-init
-            mkdir -p "$cache"
-            docker save wedding-minio:local wedding-minio-init:local | zstd -T2 -3 > "$cache/images.tar.zst"
-            (cd "$cache" && sha256sum images.tar.zst > images.sha256)
-          fi
-          # Keep the tagged tested images; discard intermediate build cache on this disposable runner.
-          docker builder prune --all --force
-          df -h /
+          # Build the pinned data images before applications; no Go toolchain/cache needed.
+          docker compose --parallel 2 build postgres redis-app minio
           docker compose --parallel 2 build frontend core backend
-          docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["backend"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}'
+          docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["backend"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and s["minio"]["image"] == s["minio-init"]["image"] and "build" not in s["minio-init"] and s["redis-app"]["image"] == s["redis-queue"]["image"] and "build" not in s["redis-queue"] and set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","minio-init"}'
           docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-minio-init")')" -T --entrypoint mc minio-init --version
           df -h /
           docker system df
@@ -462,12 +442,6 @@ jobs:
           df -h /
           docker system df
           )
-      - name: Save Wedding storage build cache
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.storage_cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ${{ runner.temp }}/wedding-storage-cache
-          key: wedding-storage-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/wedding/infra/minio/**') }}
       - name: 06 · Integration Test
         shell: bash
         run: |
@@ -488,7 +462,7 @@ jobs:
           printf '%s\n' '=== Verify migration engine without internet ==='
           (
           docker run --rm --network none --entrypoint /usr/local/bin/prisma-schema-engine wedding-ci-migrate-order --version
-          docker run --rm --network none --entrypoint pnpm wedding-ci-migrate-order exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
+          docker run --rm --network none --entrypoint /app/node_modules/.bin/prisma wedding-ci-migrate-order migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
           )
 
           # 06 · Start databases, Redis and MinIO

@@ -29,6 +29,20 @@ class GuardTest(unittest.TestCase):
     def test_valid_volume(self):
         guard.check_identity(self.config, {"wedding_postgres-data"}, [], "update")
 
+    def test_minio_existing_volume_blocks_unverified_image_change(self):
+        self.config["volumes"]["minio-data"] = {"name": "wedding_minio-data"}
+        self.config["services"] = {"minio": {"image": "wedding-minio:new"}}
+        volumes = {"wedding_postgres-data", "wedding_minio-data"}
+        with self.assertRaisesRegex(ValueError, "cutover"):
+            guard.check_identity(self.config, volumes, [], "update")
+        old = {"Name": "/wedding-minio", "Config": {"Image": "wedding-minio:old", "Labels": {
+            "com.docker.compose.project": "wedding", "com.docker.compose.service": "minio"}},
+            "State": {"Running": False}, "NetworkSettings": {"Networks": {}}}
+        with self.assertRaisesRegex(ValueError, "cutover"):
+            guard.check_identity(self.config, volumes, [old], "update")
+        old["Config"]["Image"] = "wedding-minio:new"
+        guard.check_identity(self.config, volumes, [old], "update")
+
     def test_proxy_collision(self):
         container = {"Name": "/old", "Config": {"Labels": {}}, "State": {"Running": True},
                      "NetworkSettings": {"Networks": {"proxy": {"Aliases": ["web-frontend"]}}}}

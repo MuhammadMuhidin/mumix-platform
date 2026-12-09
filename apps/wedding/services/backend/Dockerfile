@@ -5,7 +5,7 @@ ENV PNPM_CONFIG_STORE_DIR=/pnpm/store
 RUN npm install --global pnpm@11.25.0
 
 FROM base AS orders
-COPY order-service/package.json order-service/pnpm-lock.yaml ./
+COPY order-service/package.json order-service/pnpm-lock.yaml order-service/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY order-service/prisma.config.ts ./
@@ -16,7 +16,7 @@ RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
 
 FROM base AS invitations
-COPY invitation-service/package.json invitation-service/pnpm-lock.yaml ./
+COPY invitation-service/package.json invitation-service/pnpm-lock.yaml invitation-service/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY invitation-service/prisma.config.ts ./
@@ -27,7 +27,7 @@ RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
 
 FROM base AS media
-COPY media-service/package.json media-service/pnpm-lock.yaml ./
+COPY media-service/package.json media-service/pnpm-lock.yaml media-service/pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY media-service/prisma.config.ts ./
@@ -37,18 +37,29 @@ COPY media-service/ ./
 RUN --mount=type=cache,id=wedding-pnpm-v11,target=/pnpm/store \
     pnpm exec tsc -p tsconfig.build.json && pnpm exec tsc-alias -p tsconfig.build.json && pnpm prune --prod --ignore-scripts
 
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/*
+FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd
+USER root
+RUN apk add --no-cache nodejs-24 ffmpeg-7 libssl3 libcrypto3 libstdc++ \
+    && node --version | grep -E '^v24\.' \
+    && test -s /usr/lib/libssl.so.3 \
+    && command -v ffprobe && command -v ffmpeg \
+    && mkdir -p /tmp && chmod 1777 /tmp
 WORKDIR /app
 ENV NODE_ENV=production
-COPY --from=orders --chown=node:node /app/node_modules ./orders/node_modules
-COPY --from=orders --chown=node:node /app/dist ./orders/dist
-COPY --from=invitations --chown=node:node /app/node_modules ./invitations/node_modules
-COPY --from=invitations --chown=node:node /app/dist ./invitations/dist
-COPY --from=media --chown=node:node /app/node_modules ./media/node_modules
-COPY --from=media --chown=node:node /app/dist ./media/dist
-COPY --chown=node:node backend/start.cjs ./
-USER node
+COPY --from=orders --chown=65532:65532 /app/node_modules ./orders/node_modules
+COPY --from=orders --chown=65532:65532 /app/dist ./orders/dist
+COPY --from=invitations --chown=65532:65532 /app/node_modules ./invitations/node_modules
+COPY --from=invitations --chown=65532:65532 /app/dist ./invitations/dist
+COPY --from=media --chown=65532:65532 /app/node_modules ./media/node_modules
+COPY --from=media --chown=65532:65532 /app/dist ./media/dist
+COPY --chown=65532:65532 backend/start.cjs ./
+ENV HOME=/tmp
+USER 65532:65532
+RUN --network=none cd /app/media \
+    && node -e 'require("sharp")({create:{width:1,height:1,channels:3,background:"white"}}).webp().toBuffer().catch(e=>{console.error(e);process.exitCode=1})' \
+    && ffmpeg -nostdin -v error -f lavfi -i color=blue:size=32x32:rate=10:duration=0.2 -f lavfi -i sine=frequency=1000:duration=0.2 -c:v libx264 -c:a aac -threads 1 /tmp/wedding-codec-probe.mp4 \
+    && ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 /tmp/wedding-codec-probe.mp4 | grep -Fx h264 \
+    && rm /tmp/wedding-codec-probe.mp4
 EXPOSE 4002 4003 4004 4005
+ENTRYPOINT []
 CMD ["node", "start.cjs"]

@@ -1,20 +1,12 @@
-FROM golang:1.24-alpine AS build
-WORKDIR /src
-ENV CGO_ENABLED=0
-RUN --mount=type=cache,id=wedding-go-mod,target=/go/pkg/mod --mount=type=cache,id=wedding-go-build,target=/root/.cache/go-build \
-    apk add --no-cache git \
-    && git clone --depth 1 --branch RELEASE.2025-10-15T17-29-55Z https://github.com/minio/minio.git . \
-    && test "$(git rev-parse HEAD)" = 9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a \
-    && go build -tags kqueue -trimpath \
-       -ldflags "$(MINIO_RELEASE=RELEASE go run buildscripts/gen-ldflags.go)" \
-       -o /out/minio .
-
-FROM alpine:3.23
-RUN addgroup -S minio && adduser -S -G minio minio \
-    && mkdir /data && chown minio:minio /data
-COPY --chmod=0755 --from=build /out/minio /usr/local/bin/minio
-COPY --from=build /src/LICENSE /src/CREDITS /licenses/
-USER minio
-EXPOSE 9000 9001
+# Reuse the exact Cash/Booking pinned MinIO image for storage and provisioning.
+FROM docker.io/chainguard/minio:latest@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c
+USER root
+RUN command -v mc && mc --version && minio --version \
+    && mkdir -p /data /home/nonroot/.mc \
+    && chown -R 65532:65532 /data /home/nonroot
+COPY --chmod=0555 provision.sh /usr/local/bin/provision.sh
+COPY runtime-policy.json /policy.json
+ENV HOME=/home/nonroot
+USER 65532:65532
 ENTRYPOINT ["minio"]
 CMD ["server", "/data"]
