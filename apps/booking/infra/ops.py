@@ -244,7 +244,7 @@ def main():
             if canonical in settings:
                 require(legacy not in settings,"Gunakan satu nama resource: "+canonical)
                 settings[legacy]=settings.pop(canonical)
-        require(set(settings)-{"WHATSAPP_NUMBER","SCANNER_CPUS","SCANNER_MEMORY"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+        require(set(settings)-{"WHATSAPP_NUMBER"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
         require(not settings.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",settings["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
         require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in KEYS) and len({settings[k] for k in KEYS})==len(KEYS),"Secret harus unik dan hex 32 byte.")
         require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")

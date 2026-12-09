@@ -66,7 +66,7 @@ def config(path):
         "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_MODE", "BACKUP_LOCAL_DIR", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
         "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD",
         "MINIO_ROOT_PASSWORD", "STORAGE_SECRET_KEY", "RATE_KEY",
-    } | {s + "_" + suffix for s in ("APP", "DB", "STORAGE", "SCANNER") for suffix in ("MEMORY", "CPUS")}
+    } | {s + "_" + suffix for s in ("APP", "DB", "STORAGE") for suffix in ("MEMORY", "CPUS")}
     require(settings.keys() <= allowed, "Ada nama konfigurasi yang tidak dikenal.")
     passwords = [settings.get(k, "") for k in ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD",
                  "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD", "MINIO_ROOT_PASSWORD",
@@ -81,7 +81,6 @@ def config(path):
     require(re.fullmatch("[0-9]{1,5}", settings.get("APP_PORT", "")) and
             1024 <= int(settings["APP_PORT"]) <= 65535, "Port tidak valid.")
     for service in ("APP", "DB", "STORAGE"):
-        # Production scanner resources are configured centrally; legacy keys remain accepted.
         require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", settings.get(service+"_CPUS", ""))
                 and float(settings[service+"_CPUS"]) > 0 and
                 re.fullmatch("[1-9][0-9]*[mMgG]", settings.get(service+"_MEMORY", "")),

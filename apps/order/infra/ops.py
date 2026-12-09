@@ -137,6 +137,22 @@ def verify(rev, record=None):
             if status != "200":
                 fail("Verifikasi domain publik gagal: HTTP "+status)
 
+def initialize_roles(rev):
+    # First deploy (and a retry after successful provisioning) must not rotate roles.
+    count = compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
+                    "-U", "postgres", "-d", "order", "-c",
+                    "SELECT count(*) FROM pg_roles WHERE rolname IN ('order_migrator','order_control','order_tenant')",
+                    capture=True)
+    if count == "0":
+        compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "postgres-init")
+    elif count != "3":
+        fail("Role PostgreSQL Order tidak lengkap; investigasi sebelum melanjutkan.")
+    probe = (ROOT.parents[1] / "infra/docker/verify-postgres-roles.sh").read_text()
+    compose(rev, "exec", "-T", "postgres", "sh", "-s", "--", "order-postgres", "order",
+            "order_migrator", "MIGRATOR_PASSWORD", "order_control", "CONTROL_PASSWORD",
+            "order_tenant", "TENANT_PASSWORD", stdin=probe)
+
+
 def ensure_admin(rev):
     count = compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "order", "-c", "SELECT count(*) FROM accounts WHERE role='ADMIN'", capture=True)
     if count == "1":
@@ -267,6 +283,8 @@ def main(action):
             run("docker","network","inspect","proxy",capture=True)
             atomic(PENDING,json.dumps({"revision":rev,"action":action})+"\n")
             compose(rev,"up","-d","--wait","postgres","minio")
+            if not active:
+                initialize_roles(rev)
             compose(rev,"--profile","provision","run","--rm","-T","--no-deps","storage-init")
             if active:
                 compose(active["revision"],"stop","frontend")

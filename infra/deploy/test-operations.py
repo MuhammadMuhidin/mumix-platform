@@ -280,7 +280,7 @@ class OperationsTests(unittest.TestCase):
                        env=self.env | {"CASH_STATE_ROOT": str(self.fixture)}, check=True, stdout=subprocess.DEVNULL)
         config = state / "stack.env"
         settings = config.read_text()
-        for service in ("APP", "DB", "STORAGE", "SCANNER"):
+        for service in ("APP", "DB", "STORAGE"):
             settings = settings.replace(f"{service}_CPUS=\n", f"{service}_CPUS=1\n")
             settings = settings.replace(f"{service}_MEMORY=\n", f"{service}_MEMORY=256m\n")
         config.write_text(settings)
@@ -398,7 +398,7 @@ class OperationsTests(unittest.TestCase):
         self.assertNotEqual(self.run_make("config", "cash", **options).returncode, 0)
         self.assertEqual(config.read_bytes(), original)
         settings = original.decode()
-        for service in ("APP", "DB", "STORAGE", "SCANNER"):
+        for service in ("APP", "DB", "STORAGE"):
             settings = settings.replace(f"{service}_CPUS=\n", f"{service}_CPUS=1\n")
             settings = settings.replace(f"{service}_MEMORY=\n", f"{service}_MEMORY=256m\n")
         config.write_text(settings)
