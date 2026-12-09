@@ -54,6 +54,16 @@ for filename,relative in [("skeleton.css","skeleton.css"),("page-skeleton.jsx","
         else: path.write_bytes(source)
 print("MUMIX skeleton UI: Cash, Order, Booking")
 
+# Shared product home skeleton, based on Wedding. Internal skeletons remain separate.
+for filename in ("landing-skeleton.jsx", "landing-skeleton.css"):
+    source=(ROOT/"design-system"/filename).read_bytes()
+    for directory in ["apps/cash/src/app/components", "apps/order/src/app/components", "apps/booking/src/app/components", "apps/wedding/services/web-frontend/src/components"]:
+        path=ROOT/directory/filename
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Landing skeleton UI drift: "+str(path.relative_to(ROOT)))
+        else: path.write_bytes(source)
+print("MUMIX product home skeleton: Wedding, Cash, Order, Booking")
+
 # Catch newly added App Router pages without a local loading boundary.
 for product in ("cash","order","booking"):
     app=ROOT/"apps"/product/"src"/"app"
