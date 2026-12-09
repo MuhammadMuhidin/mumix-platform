@@ -47,12 +47,12 @@ help:
 		'  - Rollback Cash: rilis sehat sebelumnya di apps/cash/.state/cash.' \
 		'  - CASH_BUILD=0: gunakan image Cash yang sudah tersedia dan diverifikasi.' \
 		'  - Landing tidak memiliki admin atau database.' \
-		'  - Shared scanner: make scanner-deploy; make scanner-verify; make scanner-status.' \
+		'  - Shared scanner: make scanner-config; make scanner-deploy; make scanner-resources; make scanner-verify; make scanner-status.' \
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
 config status verify build deploy update resources restart rollback admin reset-password logs images:
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
 
-.PHONY: scanner-build scanner-deploy scanner-status scanner-verify scanner-logs
-scanner-build scanner-deploy scanner-status scanner-verify scanner-logs:
+.PHONY: scanner-config scanner-resources scanner-build scanner-deploy scanner-status scanner-verify scanner-logs
+scanner-config scanner-resources scanner-build scanner-deploy scanner-status scanner-verify scanner-logs:
 	@bash infra/scanner/manage.sh $(@:scanner-%=%)
