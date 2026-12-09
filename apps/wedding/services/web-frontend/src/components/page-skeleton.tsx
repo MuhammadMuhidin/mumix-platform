@@ -1,4 +1,5 @@
 import './page-skeleton.css';
+import LandingSkeleton from './landing-skeleton';
 
 type Layout = 'home' | 'collections' | 'cart' | 'invitation' | 'dashboard' | 'editor' | 'login';
 
@@ -13,6 +14,7 @@ function Card({ image = false }: { image?: boolean }) {
 }
 
 export function PageSkeleton({ layout }: { layout: Layout }) {
+  if (layout === 'home') return <LandingSkeleton />;
   const dashboard = layout === 'dashboard' || layout === 'editor';
   return (
     <main className={`shell page-skeleton page-skeleton--${layout}`}>
@@ -31,7 +33,7 @@ export function PageSkeleton({ layout }: { layout: Layout }) {
             </div>
           ) : (
             <div className="loading-grid">
-              <Card image={layout === 'home' || layout === 'invitation' || layout === 'collections'} />
+              <Card image={layout === 'invitation' || layout === 'collections'} />
               <Card image={layout === 'collections'} />
               {layout === 'collections' && <><Card image /><Card image /></>}
             </div>

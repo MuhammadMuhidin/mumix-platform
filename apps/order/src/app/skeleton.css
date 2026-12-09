@@ -5,10 +5,8 @@
 .mumix-skeleton-content,.mumix-skeleton-heading{display:grid;gap:12px;min-width:0}
 .mumix-skeleton-content{gap:16px}
 .mumix-skeleton-compact{padding:0}
-.mumix-skeleton-panel,.mumix-skeleton-hero{display:grid;gap:12px;min-width:0;padding:16px;background:#fff;border:1px solid #dce3e9;border-radius:14px}
+.mumix-skeleton-panel{display:grid;gap:12px;min-width:0;padding:16px;background:#fff;border:1px solid #dce3e9;border-radius:14px}
 .mumix-skeleton-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.mumix-skeleton-hero{grid-template-columns:1fr 1fr;align-items:center;min-height:240px}
-.mumix-skeleton-hero>div:first-child{display:grid;gap:14px}
 .mumix-skeleton-line,.mumix-skeleton-field,.mumix-skeleton-media,.mumix-skeleton-square{position:relative;overflow:hidden;display:block;background:var(--sk-base);border-radius:8px;min-width:0;width:100%;height:14px}
 .mumix-skeleton-title{height:30px;width:min(75%,22rem)}
 .mumix-skeleton-subtitle{width:min(90%,30rem)}
@@ -28,7 +26,7 @@
 .mumix-skeleton-form{max-width:430px;width:100%;margin:0 auto;gap:20px}
 .mumix-skeleton-form>div{display:grid;gap:8px}
 .mumix-skeleton-form .mumix-skeleton-line{margin-bottom:4px}
-@media(max-width:44rem){.mumix-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mumix-skeleton-hero{grid-template-columns:1fr;min-height:0}.mumix-skeleton-filters{grid-template-columns:1fr 1fr}.mumix-skeleton-filters>:first-child{grid-column:1/-1}.mumix-skeleton-panel,.mumix-skeleton-hero{padding:12px}}
+@media(max-width:44rem){.mumix-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mumix-skeleton-filters{grid-template-columns:1fr 1fr}.mumix-skeleton-filters>:first-child{grid-column:1/-1}.mumix-skeleton-panel{padding:12px}}
 @media(prefers-reduced-motion:no-preference){.mumix-skeleton :is(.mumix-skeleton-line,.mumix-skeleton-field,.mumix-skeleton-media,.mumix-skeleton-square)::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,var(--sk-glow),transparent);transform:translateX(-100%);animation:mumix-skeleton-shimmer 1.4s ease-in-out infinite}}
 @keyframes mumix-skeleton-shimmer{to{transform:translateX(100%)}}
 @media print{.mumix-skeleton{display:none!important}}

@@ -24,7 +24,6 @@
 .loading-grid, .loading-content, .loading-form, .loading-sidebar { display: grid; gap: 1rem; align-content: start; }
 .loading-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .page-skeleton--collections .loading-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.page-skeleton--home .loading-image { aspect-ratio: 16 / 9; }
 .page-skeleton--invitation .loading-grid { grid-template-columns: 1fr; }
 .page-skeleton--invitation .loading-content { max-width: 32rem; margin-inline: auto; }
 .page-skeleton--login .loading-content { max-width: 27rem; margin-inline: auto; }
@@ -36,7 +35,7 @@
 
 @media (max-width: 44rem) {
   .page-skeleton--collections .loading-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .page-skeleton--home .loading-grid, .page-skeleton--cart .loading-grid,
+  .page-skeleton--cart .loading-grid,
   .page-skeleton--dashboard .loading-layout, .page-skeleton--editor .loading-layout { grid-template-columns: 1fr; }
   .loading-sidebar { display: none; }
 }
