@@ -2,7 +2,9 @@ name: landing
 services:
   frontend:
     container_name: landing-frontend
-    image: mumix-store-frontend:local
+    labels:
+      dev.dozzle.group: MUMIX
+    image: landing-frontend:local
     build: .
     restart: unless-stopped
     stop_grace_period: 30s
@@ -15,8 +17,6 @@ services:
       proxy:
         aliases:
           - landing-frontend
-          - mumix-frontend
-          - store-frontend
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 15s

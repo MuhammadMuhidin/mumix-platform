@@ -15,7 +15,7 @@ def config(consolidated_auth=False):
         for domain in domains
         for field, val in (("NAME", domain), ("USER", domain), ("PASSWORD", "owner-test"))
     }
-    urls = {d: f"postgresql://{d}_runtime:{d}-test%21@postgres:5432/{d}" for d in domains}
+    urls = {d: f"postgresql://{d}_runtime:{d}-test%21@wedding-postgres:5432/{d}" for d in domains}
     backend = {d.upper() + "_DATABASE_URL": urls[d] for d in domains if d != "auth" or consolidated_auth}
     services = {
         "postgres": {"environment": postgres},
@@ -66,8 +66,8 @@ class DatabaseConfigTest(unittest.TestCase):
         self.assertNotIn("media-test", result.stderr)
 
     def test_wrong_role_or_database_fails(self):
-        for wrong in ("postgresql://auth_runtime:test@postgres:5432/media",
-                      "postgresql://media_runtime:test@postgres:5432/auth"):
+        for wrong in ("postgresql://auth_runtime:test@wedding-postgres:5432/media",
+                      "postgresql://media_runtime:test@wedding-postgres:5432/auth"):
             cfg = config()
             cfg["services"]["backend"]["environment"]["MEDIA_DATABASE_URL"] = wrong
             cfg["services"]["worker"]["environment"]["DATABASE_URL"] = wrong

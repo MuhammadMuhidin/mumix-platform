@@ -95,13 +95,13 @@ test("bukti mandiri, karantina dan verifikasi transfer oleh pemilik", async () =
     (await sharp(await readProof(a.token, pending.id)).metadata()).format,
     "jpeg",
   );
-  const scannerHost = c.CLAMD_HOST;
+  const scannerHost = c.CLAMAV_HOST;
   try {
-    c.CLAMD_HOST = undefined;
+    c.CLAMAV_HOST = undefined;
     await assert.rejects(readProof(a.token, pending.id), { status: 503 });
     await assert.rejects(submit(), { status: 503 });
   } finally {
-    c.CLAMD_HOST = scannerHost;
+    c.CLAMAV_HOST = scannerHost;
   }
   await assert.rejects(readProof(b.token, pending.id), { status: 404 });
   await assert.rejects(readProof(f.admin, pending.id), { status: 403 });

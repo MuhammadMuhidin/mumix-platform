@@ -45,7 +45,7 @@ def verify(public=False):
         require(resp.status == 200 and json.load(resp).get("ok") is True, "Readiness gagal.")
     print("Booking readiness OK")
 def image(revision):
-    return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"mumix-booking-runtime:{revision}"])
+    return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"booking-frontend:{revision}"])
 def compose(*args, rev=None, **kw):
     e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES}
     e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking", WHATSAPP_NUMBER=settings.get("WHATSAPP_NUMBER",""))
@@ -171,7 +171,12 @@ def rollout(action, prior, pending, record_path, pending_path):
     if prior and prior["schema"]!=expected:
         # A schema-changing update retains the existing explicit backup safeguard.
         require(os.environ.get("BOOKING_MIGRATION_BACKUP_APPROVAL")==revision,"Backup terverifikasi dan persetujuan migrasi diperlukan (BOOKING_MIGRATION_BACKUP_APPROVAL=SHA).")
+    volume_names = set(output(["docker", "volume", "ls", "--format", "{{.Name}}"]).splitlines())
+    require(not volume_names & {"booking_database", "booking_objects"},
+            "Volume Booking lama ditemukan; gunakan instalasi bersih atau restore terverifikasi.")
     if prior:
+        require({"booking_postgres_data", "booking_minio_data"} <= volume_names,
+                "Volume rilis Booking tidak lengkap; hentikan rollout.")
         verify_existing_engines()
     build()
     runtime=checked_image(revision)
@@ -294,7 +299,7 @@ def main():
         elif action=="status":
             compose("ps",rev=prior["revision"] if prior else revision)
         elif action=="images":
-            for repo in ("mumix-booking-runtime","mumix-booking-operator"):
+            for repo in ("booking-frontend","booking-operator"):
                 run(["docker","image","ls",repo])
         elif action=="logs":
             compose("logs","--tail","100",rev=prior["revision"] if prior else revision)

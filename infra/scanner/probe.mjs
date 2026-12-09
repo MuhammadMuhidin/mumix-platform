@@ -2,8 +2,8 @@
 import { createConnection } from "node:net";
 import assert from "node:assert/strict";
 
-const host = process.env.CLAMAV_HOST || process.env.CLAMD_HOST;
-const port = Number(process.env.CLAMAV_PORT || process.env.CLAMD_PORT || 3310);
+const host = process.env.CLAMAV_HOST;
+const port = Number(process.env.CLAMAV_PORT || 3310);
 assert.ok(host, "Scanner hostname is required");
 
 function scan(bytes) {

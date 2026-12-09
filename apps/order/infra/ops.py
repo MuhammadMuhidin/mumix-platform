@@ -109,7 +109,7 @@ def database_schema(rev):
     return compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "order", "-c", sql, capture=True).splitlines()
 
 def image_id(rev):
-    return run("docker", "image", "inspect", "--format", "{{.Id}}", "mumix-order-runtime:" + rev, capture=True)
+    return run("docker", "image", "inspect", "--format", "{{.Id}}", "order-frontend:" + rev, capture=True)
 
 def state():
     if not RELEASE.exists():
@@ -227,7 +227,7 @@ def main(action):
             print("Konfigurasi Order valid.")
             return
         if action == "images":
-            for name in ("mumix-order-runtime","mumix-order-operator"):
+            for name in ("order-frontend","order-operator"):
                 run("docker", "image", "ls", name)
             return
         if action in ("status","logs"):
@@ -254,6 +254,12 @@ def main(action):
                 validate_initial_resume(action, rev, active, pending)
             if active and not pending:
                 verify(active["revision"],active)
+            if action != "build":
+                volume_names = set(run("docker", "volume", "ls", "--format", "{{.Name}}", capture=True).splitlines())
+                if volume_names & {"order_postgres", "order_objects"}:
+                    fail("Volume Order lama ditemukan; gunakan instalasi bersih atau restore terverifikasi.")
+                if active and not {"order_postgres_data", "order_minio_data"} <= volume_names:
+                    fail("Volume rilis Order tidak lengkap; hentikan rollout.")
             # Fail before changing the live stack if required images cannot be built.
             compose(rev,"--profile","provision","build","migrate","frontend")
             if action == "build":

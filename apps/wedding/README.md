@@ -82,7 +82,7 @@ Ikuti [siklus kata sandi platform](../../README.md#siklus-kata-sandi-akun).
 
 ## Topologi service Wedding
 
-Compose mendefinisikan frontend, backend, core, worker, postgres, redis-app, redis-queue, minio, minio-init. Delapan service reguler dan satu provisioning. Backend mengemas order, invitation dan Media API dengan tiga proses Node yang disupervisi (4002, 4003, 4004). Worker memakai image backend yang sama tetapi berjalan independen dengan network serta limit resource sendiri (4005). Source package, lockfile dan Prisma history tetap terpisah. PostgreSQL satu cluster dengan empat database dan role terpisah. Redis aplikasi memakai ACL; queue tetap independen.
+Compose mendefinisikan frontend, backend, core, worker, postgres, redis-app, redis-queue, minio, storage-init. Delapan service reguler dan satu provisioning. Backend mengemas order, invitation dan Media API dengan tiga proses Node yang disupervisi (4002, 4003, 4004). Worker memakai image backend yang sama tetapi berjalan independen dengan network serta limit resource sendiri (4005). Source package, lockfile dan Prisma history tetap terpisah. PostgreSQL satu cluster dengan empat database dan role terpisah. Redis aplikasi memakai ACL; queue tetap independen.
 
 ### Kompatibilitas deployment existing
 Upgrade dari topologi 10 service mempertahankan volume PostgreSQL, Redis, dan MinIO. Setelah build, migrasi, dan provisioning sukses, skrip menghentikan dan menghapus hanya container Media API lama dengan label project yang sama sebelum mengaktifkan backend baru. Ada potensi downtime singkat. Empat volume PostgreSQL legacy dari topologi 15 service tidak dimigrasikan otomatis; skrip tetap menolak volume tersebut. Tidak ada penghapusan volume atau global prune.
@@ -135,7 +135,7 @@ Baca [topologi service](#topologi-service-wedding) dan [baseline keamanan](#secu
 1. Clone `mumix-platform`. Untuk nomor WhatsApp produksi, salin `apps/wedding/.env.example` ke `apps/wedding/.env` dengan permission 0600 bila belum ada, lalu isi `ADMIN_WA` yang benar. Jangan menimpa `.env` existing.
 2. Dari root, jalankan `make config PRODUCT=wedding` untuk inisialisasi dan validasi tanpa rollout, lalu `make deploy PRODUCT=wedding` untuk build, instalasi dan verifikasi internal. Jika tidak ditemukan volume atau container Wedding existing, skrip menginisialisasi `.env` bila belum ada dan menghasilkan seluruh password/token internal yang kosong atau masih berupa contoh. Nilai valid yang sudah ada dipertahankan. Periksa `ADMIN_WA` sebelum membuka layanan publik.
 3. Isi kredensial admin (atau ADMIN_EMAIL dan ADMIN_PASSWORD). Jika terdapat state Wedding existing, gunakan `.env` produksi sebelumnya; deploy/update menolak secret hilang, lemah, duplikat atau konflik dengan environment shell, tanpa merotasi kredensial. Jangan gunakan fresh deploy untuk memperbaiki state produksi.
-4. Reverse proxy menuju http://wedding-frontend:3000 (alias frontend dan web-frontend masih tersedia). Hanya frontend pada network proxy.
+4. Reverse proxy menuju http://wedding-frontend:3000 (gunakan nama unik ini pada network bersama). Hanya frontend pada network proxy.
 5. Verifikasi login, order, publish, upload, worker, RSVP dan seluruh tema.
 
 ### Update
@@ -151,11 +151,11 @@ Upgrade dari 10 service menghapus hanya container Media API lama berlabel projec
 Default untuk host 4 CPU: frontend/core 1.5, backend 3, worker 2. Batas per container bukan reservasi CPU; total dapat melebihi kapasitas host. Override WEDDING_NODE_CPUS, WEDDING_BACKEND_CPUS, WEDDING_WORKER_CPUS di .env bila diperlukan. Deploy memvalidasi setiap limit terhadap jumlah CPU daemon sebelum build atau recreate. Jangan menghapus limit; sesuaikan berdasarkan pengukuran beban.
 
 ### Nama container
-Nama service Compose tetap singkat (contoh `postgres`), sedangkan nama container eksplisit mengikuti `${COMPOSE_PROJECT_NAME}-<service>` tanpa suffix instance (contoh `wedding-postgres`). `docker-compose.yml` menetapkan `name: wedding` sehingga folder clone boleh bernama `mumix-wedding`. Deploy/update menolak override nama yang berbeda. Sebelum berpindah folder, verifikasi label project container lama, salin `.env` lama tanpa rotasi kredensial, dan pastikan `docker compose ps` mengenali container existing. Jangan hapus folder lama sebelum bind mount tidak lagi menunjuk ke sana. Gunakan nama project `wedding` pada VPS ini; jangan mengganti project yang sudah mempunyai volume tanpa merencanakan perpindahan data. Nama tetap tidak mendukung scaling replika untuk service yang sama. Provisioning `minio-init` berjalan sekali dengan nama `wedding-minio-init` dan dihapus otomatis setelah selesai. Gunakan `docker compose logs postgres` dan `docker compose exec postgres ...`. Pada network proxy bersama gunakan `wedding-frontend:3000`. Jangan hapus container `postgres` milik project lain.
+Nama service Compose tetap singkat (contoh `postgres`), sedangkan nama container eksplisit mengikuti `${COMPOSE_PROJECT_NAME}-<service>` tanpa suffix instance (contoh `wedding-postgres`). `docker-compose.yml` menetapkan `name: wedding` sehingga folder clone boleh bernama `mumix-wedding`. Deploy/update menolak override nama yang berbeda. Sebelum berpindah folder, verifikasi label project container lama, salin `.env` lama tanpa rotasi kredensial, dan pastikan `docker compose ps` mengenali container existing. Jangan hapus folder lama sebelum bind mount tidak lagi menunjuk ke sana. Gunakan nama project `wedding` pada VPS ini; jangan mengganti project yang sudah mempunyai volume tanpa merencanakan perpindahan data. Nama tetap tidak mendukung scaling replika untuk service yang sama. Provisioning `storage-init` berjalan sekali dengan nama `wedding-storage-init` dan dihapus otomatis setelah selesai. Gunakan `docker compose logs postgres` dan `docker compose exec postgres ...`. Pada network proxy bersama gunakan `wedding-frontend:3000`. Jangan hapus container `postgres` milik project lain.
 
 ### Production data consistency
 
-- `make update` requires the existing canonical volume `wedding_postgres-data` and nonempty migration history in every configured database, an active admin account and nonempty theme tables. Never use fresh deploy to work around a missing production database. A conflicting running stack or network alias blocks deployment; inspect and resolve it manually. Alternate volumes are not deleted or merged.
+- `make update` requires the existing canonical volume `wedding_postgres_data` and nonempty migration history in every configured database, an active admin account and nonempty theme tables. Never use fresh deploy to work around a missing production database. A conflicting running stack or network alias blocks deployment; inspect and resolve it manually. Alternate volumes are not deleted or merged.
 - The host-level lock `/run/lock/wedding-deploy.lock` serializes this script across checkouts on the same host. Use the same deployment user and local Docker daemon. Build completes before intentional downtime; frontend, core, backend and worker are stopped during update migrations. No automatic rollback or volume deletion.
 - Compare pre/post migration theme price, crossed-out price, version, availability and protected business row counts. Existing settings must be identical and new theme IDs must match in both databases and start inactive. A deliberate business-data migration needs a separately reviewed guard policy. On failure the release stops; inspect the printed private snapshot directory and database state before retrying. These snapshots contain counts and theme settings only, not a database backup. The guard cannot identify which of two already-initialized databases contains the original production data.
 - On the first upgrade introducing this guard, pull the release with `git pull --ff-only` before invoking `make update` so the new shell script is loaded from the beginning. Subsequent updates use the guard already present in the checkout.
@@ -212,7 +212,7 @@ API internal; BFF meneruskan bearer session pelanggan. Service memeriksa kepemil
 
 ```sh
 docker build -f infra/deploy/migrate.Dockerfile -t wedding-media-migrations services/media-service
-docker run --rm --network wedding-internal -e DATABASE_URL="$DATABASE_URL" wedding-media-migrations
+docker run --rm --network wedding_database -e DATABASE_URL="$DATABASE_URL" wedding-media-migrations
 ```
 
 Samakan `MEDIA_DELIVERY_TOKEN` antara BFF, media API, dan invitation-service. BFF mengonfirmasi undangan masih LIVE sebelum meneruskan media publik.
@@ -397,7 +397,7 @@ Seed Admin setelah auth-service hidup:
 
 ```sh
 export ADMIN_EMAIL ADMIN_PASSWORD
-docker compose exec -e ADMIN_EMAIL -e ADMIN_PASSWORD auth-service node dist/create-admin.js
+docker compose exec -e ADMIN_EMAIL -e ADMIN_PASSWORD core node dist/create-admin.js
 ```
 
 Jalankan browser test dari root repository:

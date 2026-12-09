@@ -3,6 +3,8 @@ x-minio: &minio "cgr.dev/chainguard/minio:latest"
 services:
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-order}-postgres
+    labels:
+      dev.dozzle.group: MUMIX
     image: cgr.dev/chainguard/postgres:latest
     environment:
       POSTGRES_DB: order
@@ -13,7 +15,7 @@ services:
       POSTGRES_HOST_AUTH_METHOD: scram-sha-256
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=trust
     volumes:
-      - postgres:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     networks: [private]
     healthcheck:
       test: ["CMD","pg_isready","-h","127.0.0.1","-U","postgres","-d","order"]
@@ -23,6 +25,8 @@ services:
   postgres-init:
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-postgres-init
+    labels:
+      dev.dozzle.group: MUMIX
     image: cgr.dev/chainguard/postgres:latest
     entrypoint: ["/bin/sh", "-ec"]
     command:
@@ -50,17 +54,21 @@ services:
     networks: [private]
   minio:
     container_name: ${COMPOSE_PROJECT_NAME:-order}-minio
+    labels:
+      dev.dozzle.group: MUMIX
     image: *minio
     command: ["server","/data"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
       MINIO_BROWSER: "off"
-    volumes: [objects:/data]
+    volumes: [minio_data:/data]
     networks: [private]
   storage-init:
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-storage-init
+    labels:
+      dev.dozzle.group: MUMIX
     image: *minio
     entrypoint: ["/bin/sh","/init/setup.sh"]
     environment:
@@ -75,7 +83,9 @@ services:
   migrate:
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-migrate
-    image: mumix-order-operator:${ORDER_REVISION:-local}
+    labels:
+      dev.dozzle.group: MUMIX
+    image: order-operator:${ORDER_REVISION:-local}
     build:
       context: .
       target: operator
@@ -84,20 +94,11 @@ services:
     depends_on:
       postgres: {condition: service_healthy}
     networks: [private]
-  scanner:
-    container_name: ${COMPOSE_PROJECT_NAME:-order}-scanner
-    image: mumix-scanner:20261209-shared1
-    build: {context: ../../infra/scanner, dockerfile: Dockerfile}
-    pull_policy: never
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    cpus: 1
-    mem_limit: 3g
-    volumes: [signatures:/var/lib/clamav]
-    networks: [private, front]
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-order}-frontend
-    image: mumix-order-runtime:${ORDER_REVISION:-local}
+    labels:
+      dev.dozzle.group: MUMIX
+    image: order-frontend:${ORDER_REVISION:-local}
     build:
       context: .
       target: runtime
@@ -105,7 +106,7 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:?}
       CONTROL_DATABASE_URL: postgresql://order_control:${CONTROL_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-order}-postgres:5432/order
       TENANT_DATABASE_URL: postgresql://order_tenant:${TENANT_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-order}-postgres:5432/order
-      CLAMAV_HOST: ${COMPOSE_PROJECT_NAME:-order}-scanner
+      CLAMAV_HOST: shared-scanner
       STORAGE_ENDPOINT: http://${COMPOSE_PROJECT_NAME:-order}-minio:9000
       STORAGE_BUCKET: ${STORAGE_BUCKET:?}
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?}
@@ -116,7 +117,7 @@ services:
       postgres: {condition: service_healthy}
       minio: {condition: service_started}
     ports: ["127.0.0.1:${ORDER_PORT:-3140}:3000"]
-    networks: [private,front]
+    networks: [private, front, shared_scanner]
     healthcheck:
       test: ["CMD","/usr/bin/node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})"]
       interval: 5s
@@ -125,7 +126,9 @@ services:
 networks:
   private: {internal: true}
   front: {}
+  shared_scanner:
+    external: true
+    name: ${SHARED_SCANNER_NETWORK:-shared_scanner}
 volumes:
-  postgres: {}
-  objects: {}
-  signatures: {}
+  postgres_data: {}
+  minio_data: {}

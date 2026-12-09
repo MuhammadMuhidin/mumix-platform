@@ -1,26 +1,27 @@
-name: mumix-scanner
+name: shared
 services:
   scanner:
-    container_name: mumix-scanner
-    image: mumix-scanner:20261209-shared1
+    container_name: ${COMPOSE_PROJECT_NAME:-shared}-scanner
+    labels:
+      dev.dozzle.group: MUMIX
+    image: shared-scanner:20261209-shared1
     build: .
     restart: unless-stopped
-    cpus: ${MUMIX_SCANNER_CPUS:-1.5}
-    mem_limit: ${MUMIX_SCANNER_MEMORY:-4g}
+    cpus: ${SHARED_SCANNER_CPUS:-1.5}
+    mem_limit: ${SHARED_SCANNER_MEMORY:-4g}
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    volumes: [signatures:/var/lib/clamav]
+    volumes: [scanner_signatures:/var/lib/clamav]
     networks:
       scanner:
-        aliases: [mumix-scanner]
-      updates: {}
+        aliases: [shared-scanner]
+      scanner_updates: {}
     logging:
       driver: local
       options: {max-size: "10m", max-file: "3"}
 networks:
   scanner:
-    name: mumix-scanner
     internal: true
-  updates: {}
+  scanner_updates: {}
 volumes:
-  signatures: {}
+  scanner_signatures: {}

@@ -1,9 +1,11 @@
 name: cash
-x-minio: &minio mumix-cash-minio:chainguard-20261208
+x-minio: &minio cash-minio:chainguard-20261208
 services:
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-postgres
-    image: mumix-cash-postgres:17.12-alpine-20261209
+    labels:
+      dev.dozzle.group: MUMIX
+    image: cash-postgres:17.12-alpine-20261209
     pull_policy: never
     # The image embeds the reviewed init script, independent of host checkout permissions.
     # Keep database errors observable without logging SQL text or row contents.
@@ -19,7 +21,7 @@ services:
       TENANT_PASSWORD: ${TENANT_PASSWORD:?}
       PUBLIC_PASSWORD: ${PUBLIC_PASSWORD:?}
     volumes:
-      - postgres:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     networks: [private]
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "cash"]
@@ -28,6 +30,8 @@ services:
       retries: 30
   minio:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-minio
+    labels:
+      dev.dozzle.group: MUMIX
     image: *minio
     pull_policy: never
     command: ["server", "/data"]
@@ -35,10 +39,12 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
       MINIO_BROWSER: "off"
-    volumes: [objects:/data]
+    volumes: [minio_data:/data]
     networks: [private]
   storage-init:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-storage-init
+    labels:
+      dev.dozzle.group: MUMIX
     image: *minio
     pull_policy: never
     depends_on: [minio]
@@ -50,20 +56,14 @@ services:
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?}
       STORAGE_BUCKET: ${STORAGE_BUCKET:?}
     networks: [private]
-  scanner:
-    container_name: ${COMPOSE_PROJECT_NAME:-cash}-scanner
-    image: mumix-scanner:20261209-shared1
-    pull_policy: never
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    networks: [private, front]
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-frontend
+    labels:
+      dev.dozzle.group: MUMIX
     build: .
     depends_on:
       postgres: { condition: service_healthy }
       storage-init: { condition: service_completed_successfully }
-      scanner: { condition: service_started }
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
       CONTROL_DATABASE_URL: postgresql://cash_control:${CONTROL_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-cash}-postgres:5432/cash
@@ -72,13 +72,13 @@ services:
       TRUST_PROXY_IP: ${TRUST_PROXY_IP:-no}
       WHATSAPP_NUMBER: ${WHATSAPP_NUMBER:-}
       RATE_KEY: ${RATE_KEY:?}
-      CLAMD_HOST: ${COMPOSE_PROJECT_NAME:-cash}-scanner
+      CLAMAV_HOST: shared-scanner
       STORAGE_ENDPOINT: http://${COMPOSE_PROJECT_NAME:-cash}-minio:9000
       STORAGE_BUCKET: ${STORAGE_BUCKET:?}
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?}
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?}
     ports: ["127.0.0.1:3000:3000"]
-    networks: [private, front]
+    networks: [private, front, shared_scanner]
     healthcheck:
       test:
         [
@@ -93,6 +93,9 @@ services:
 networks:
   private: { internal: true }
   front: {}
+  shared_scanner:
+    external: true
+    name: ${SHARED_SCANNER_NETWORK:-shared_scanner}
 volumes:
-  postgres: {}
-  objects: {}
+  postgres_data: {}
+  minio_data: {}

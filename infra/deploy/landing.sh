@@ -2,8 +2,8 @@
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/runtime.sh"
 action=$1
-image=mumix-store-frontend:local
-rollback_prefix=mumix-store-frontend:rollback-
+image=landing-frontend:local
+rollback_prefix=landing-frontend:rollback-
 
 if [[ $action == config ]]; then exec docker compose config --quiet; fi
 if [[ $action == status ]]; then exec docker compose ps --all; fi

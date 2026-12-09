@@ -8,7 +8,7 @@ import { createAuthClient } from '@/shared/auth-client';
 const config = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4002),
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
-  AUTH_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://auth-service:4001'),
+  AUTH_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://wedding-core:4001'),
   ORDER_STATUS_SYNC_TOKEN: z.preprocess(
     (value) => value === '' ? undefined : value,
     z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),

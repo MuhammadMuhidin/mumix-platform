@@ -1,0 +1,4 @@
+# Host-based development tests only; never load for production.
+services:
+  scanner:
+    ports: ["127.0.0.1:53310:3310"]

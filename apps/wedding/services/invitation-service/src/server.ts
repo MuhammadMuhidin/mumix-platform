@@ -12,14 +12,14 @@ const config = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4003),
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://redis:6379'),
-  AUTH_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://auth-service:4001'),
-  ORDER_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://order-service:4002'),
+  AUTH_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://wedding-core:4001'),
+  ORDER_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://wedding-backend:4002'),
   ORDER_STATUS_SYNC_TOKEN: z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/),
   MEDIA_DELIVERY_TOKEN: z.preprocess(
     (value) => value === '' ? undefined : value,
     z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
   ),
-  MEDIA_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://media-service:4004'),
+  MEDIA_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://wedding-backend:4004'),
   INVITATION_TRUST_PROXY: z.string().optional(),
 }).parse(process.env);
 

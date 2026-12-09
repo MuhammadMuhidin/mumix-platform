@@ -11,8 +11,8 @@ def docker(*args):
 
 def check_identity(config, volumes, containers, mode):
     project = config["name"]
-    expected = config["volumes"]["postgres-data"]["name"]
-    if project != "wedding" or expected != "wedding_postgres-data":
+    expected = config["volumes"]["postgres_data"]["name"]
+    if project != "wedding" or expected != "wedding_postgres_data":
         raise ValueError("Unexpected Wedding project or PostgreSQL volume.")
     if mode == "update" and expected not in volumes:
         raise ValueError("Production PostgreSQL volume missing; update cannot initialize it.")
@@ -24,9 +24,20 @@ def check_identity(config, volumes, containers, mode):
     if legacy:
         print("Warning: alternate Wedding volumes exist; verify original data before cleanup.",
               file=sys.stderr)
+    # The clean-install naming boundary must never hide an old persistent volume.
+    old_names = {
+        "wedding_postgres-data": "wedding_postgres_data",
+        "wedding_auth-redis-data": "wedding_redis_app_data",
+        "wedding_redis-data": "wedding_redis_queue_data",
+        "wedding_minio-data": "wedding_minio_data",
+        "wedding_auth_redis_data": "wedding_redis_app_data",
+        "wedding_redis_data": "wedding_redis_queue_data",
+    }
+    if any(old in volumes and new not in volumes for old, new in old_names.items()):
+        raise ValueError("Legacy Wedding data found; refusing to create replacement storage.")
     # A MinIO distribution/UID change must not open an existing production volume.
     # Apply before build/downtime, including when the old container was removed.
-    minio_volume = config["volumes"].get("minio-data", {}).get("name")
+    minio_volume = config["volumes"].get("minio_data", {}).get("name")
     if minio_volume and minio_volume in volumes:
         wanted = config["services"]["minio"]["image"]
         old = [c for c in containers if (c["Config"].get("Labels") or {}).get("com.docker.compose.project") == project
@@ -34,7 +45,7 @@ def check_identity(config, volumes, containers, mode):
         if len(old) != 1 or old[0]["Config"].get("Image") != wanted:
             raise ValueError("Perubahan image MinIO Wedding memerlukan backup, restore dan cutover terverifikasi; volume lama tidak disentuh.")
     allowed = {"frontend", "core", "backend", "worker", "postgres", "redis-app",
-               "redis-queue", "minio", "minio-init", "media"}
+               "redis-queue", "minio", "storage-init", "media"}
     for container in containers:
         labels = container["Config"].get("Labels") or {}
         owner = labels.get("com.docker.compose.project")
@@ -52,11 +63,14 @@ def check_identity(config, volumes, containers, mode):
         for network, endpoint in container["NetworkSettings"]["Networks"].items():
             aliases = set(endpoint.get("Aliases") or []) | {name}
             if network == "proxy":
-                conflict = aliases & {"wedding-frontend", "web-frontend"}
+                conflict = aliases & {"wedding-frontend"}
                 legitimate = owner == project and service == "frontend" and name == "wedding-frontend"
-            elif network in {"wedding-internal", "wedding-database"}:
+            elif network in {"wedding_internal", "wedding_database", "wedding_app_cache", "wedding_queue", "wedding_media_storage"}:
                 conflict = aliases & {"frontend", "core", "backend", "postgres", "auth-service",
-                                      "order-service", "invitation-service", "media-service", "media"}
+                                      "order-service", "invitation-service", "media-service", "media",
+                                      "redis-app", "redis-queue", "minio",
+                                      "wedding-core", "wedding-backend", "wedding-postgres",
+                                      "wedding-redis-app", "wedding-redis-queue", "wedding-minio"}
                 legitimate = owner == project and service in allowed and name == project + "-" + service
             else:
                 continue

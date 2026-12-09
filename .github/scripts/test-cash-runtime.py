@@ -38,7 +38,13 @@ class RuntimeTests(unittest.TestCase):
     def setUp(self):
         fixture = tempfile.TemporaryDirectory()
         self.addCleanup(fixture.cleanup)
-        self.root = Path(fixture.name)
+        workspace = Path(fixture.name)
+        self.root = workspace / "apps/cash"
+        self.root.mkdir(parents=True)
+        scanner = workspace / "infra/scanner"
+        scanner.mkdir(parents=True)
+        for filename in ("manage.sh", "docker-compose.yml"):
+            shutil.copyfile(ROOT / "infra/scanner" / filename, scanner / filename)
         for name in ("infra", ".local", "bin"):
             (self.root / name).mkdir()
         for name in SCRIPTS:
@@ -87,7 +93,7 @@ class RuntimeTests(unittest.TestCase):
     def test_build_collects_failures_only_on_hosted_ci(self):
         result, calls = self.run_script("infra/build.sh", mode="build_fail")
         self.assertNotEqual(result.returncode, 0)
-        for marker in ("postgres.Dockerfile", "minio.Dockerfile", "../../infra/scanner/Dockerfile",
+        for marker in ("postgres.Dockerfile", "minio.Dockerfile", "build scanner",
                        "--target operator", "--target runtime"):
             self.assertIn(marker, calls)
         result, calls = self.run_script("infra/build.sh", mode="build_fail", hosted=False)

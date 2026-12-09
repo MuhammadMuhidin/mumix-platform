@@ -8,14 +8,14 @@ import { scanUpload, ScannerError } from '@/shared/scanner';
 import { createOrderGuard } from '@/shared/order-client';
 import { createRuntime, startServer } from '@/shared/runtime';
 
-const orderUrl = z.url({ protocol: /^https?$/ }).default('http://order-service:4002').parse(process.env.ORDER_SERVICE_URL);
+const orderUrl = z.url({ protocol: /^https?$/ }).default('http://wedding-backend:4002').parse(process.env.ORDER_SERVICE_URL);
 const { config, prisma, storage, repo, jobs: createJobs, check } = createRuntime(4004);
 const app = createApp(check);
 const jobs = createJobs(app);
 
 const deliveryToken = z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional()
   .parse(process.env.MEDIA_DELIVERY_TOKEN || undefined);
-const invitationUrl = z.url({ protocol: /^https?$/ }).default('http://invitation-service:4003').parse(process.env.INVITATION_SERVICE_URL);
+const invitationUrl = z.url({ protocol: /^https?$/ }).default('http://wedding-backend:4003').parse(process.env.INVITATION_SERVICE_URL);
 async function requireClean(bytes: Buffer) {
   try { await scanUpload(bytes); }
   catch (error) {

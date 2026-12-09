@@ -30,13 +30,21 @@ if Path(sys.argv[0]).name == "curl":
 elif args[0] == "info":
     print("8")
 elif args[:2] == ["volume", "ls"] and "--format" in args:
-    print("\n".join(config.get("volumes", ["wedding_postgres-data"])))
+    print("\n".join(config.get("volumes", ["wedding_postgres_data"])))
 elif args[:2] == ["ps", "-aq"]:
     pass
 elif args[:2] == ["network", "inspect"] and "--format" in args:
-    print("false wrong-project" if config.get("bad_scanner_network") else "true mumix-scanner")
+    print("false wrong-project scanner" if config.get("bad_scanner_network") else ("false shared scanner_updates" if args[-1] == "shared_scanner_updates" else "true shared scanner"))
+elif args[:2] == ["volume", "inspect"] and args[-1] == "shared_scanner_signatures":
+    if "--format" in args:
+        print("shared scanner_signatures")
+elif args[:2] == ["volume", "inspect"] and args[-1] in ("cash_postgres", "cash_objects", "cash_signatures"):
+    sys.exit(0 if args[-1] in config.get("volumes", []) else 1)
+elif args[:2] == ["container", "inspect"] and args[-1] == "shared-scanner":
+    if "--format" in args:
+        print("shared scanner")
 elif args[0] == "compose":
-    if "--project-name" in args and "mumix-scanner" in args and "ps" in args:
+    if "--project-name" in args and "shared" in args and "ps" in args:
         print("fixture-scanner")
     elif "config" in args and "--format" in args:
         print(json.dumps(config["compose"]))
@@ -89,7 +97,7 @@ elif args[0] == "inspect":
     elif args[-2] == "{{.Config.User}}":
         print("clamav")
     elif "com.docker.compose.project" in args[-2]:
-        print("mumix-scanner scanner")
+        print("shared scanner")
     elif "Health" in args[-2]:
         print("unhealthy" if config.get("bad_scanner_health") and args[-1]=="fixture-scanner" else "healthy")
 elif args[0] == "build":
@@ -131,10 +139,10 @@ class OperationsTests(unittest.TestCase):
             "redis-app": {"image": "fixture/redis"},
             "redis-queue": {"image": "fixture/redis"},
             "minio": {"image": "fixture/minio"},
-            "minio-init": {"image": "fixture/minio"},
+            "storage-init": {"image": "fixture/minio"},
         }
         self.config = dict(active_image=BEFORE, target_image=AFTER, history=history,
-                           compose={"name": "wedding", "volumes": {"postgres-data": {"name": "wedding_postgres-data"}},
+                           compose={"name": "wedding", "volumes": {"postgres_data": {"name": "wedding_postgres_data"}},
                                     "services": services})
         self.scenario.write_text(json.dumps(self.config))
 
@@ -226,16 +234,16 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(self.calls(), [])
 
     def test_landing_rollback_retains_active_image_and_touches_only_frontend(self):
-        target = "mumix-store-frontend:rollback-" + AFTER.removeprefix("sha256:")
+        target = "landing-frontend:rollback-" + AFTER.removeprefix("sha256:")
         result = self.run_make("rollback", "landing", ROLLBACK_IMAGE=target)
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = self.calls()
         self.assertTrue(all(project == "landing" for project, _ in calls))
-        self.assertIn(["landing", ["image", "tag", BEFORE, "mumix-store-frontend:rollback-" + "1" * 64]], calls)
+        self.assertIn(["landing", ["image", "tag", BEFORE, "landing-frontend:rollback-" + "1" * 64]], calls)
         self.assertIn(["landing", ["compose", "up", "-d", "--wait", "--no-build", "--pull", "never", "frontend"]], calls)
 
     def test_landing_rollback_rejects_mismatched_image_id(self):
-        target = "mumix-store-frontend:rollback-" + "3" * 64
+        target = "landing-frontend:rollback-" + "3" * 64
         self.assertNotEqual(self.run_make("rollback", "landing", ROLLBACK_IMAGE=target).returncode, 0)
         self.assertFalse(any(args[:2] in (["compose", "up"], ["image", "tag"]) for _, args in self.calls()))
 
@@ -357,7 +365,7 @@ class OperationsTests(unittest.TestCase):
         # Existing schema skips migration containers; only MinIO provisioning may run.
         self.assertEqual([args for args in commands if args[0] == "compose" and "run" in args], [
             ["compose", "--profile", "provision", "run", "--rm", "--no-deps",
-             "--pull", "never", "--name", "wedding-minio-init", "-T", "minio-init"],
+             "--pull", "never", "--name", "wedding-storage-init", "-T", "storage-init"],
         ])
         for image in ("frontend", "core", "backend", "postgres", "redis", "minio"):
             self.assertIn(["image", "inspect", f"fixture/{image}"], commands)

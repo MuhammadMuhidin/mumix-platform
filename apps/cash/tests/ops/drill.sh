@@ -7,7 +7,7 @@ export CASH_STATE_ROOT="$scratch/state" GNUPGHOME="$scratch/gnupg"
 export CASH_PROJECT="cash-drill-$(date +%s)-$$"
 restored="cash-restore-${CASH_PROJECT#cash-drill-}"
 base=$(git rev-parse HEAD)
-export APP_IMAGE="mumix-cash-runtime:$base" OPERATOR_IMAGE="mumix-cash-operator:$base"
+export APP_IMAGE="cash-frontend:$base" OPERATOR_IMAGE="cash-operator:$base" SHARED_SCANNER_NETWORK=shared-dev_scanner
 mkdir -m700 "$GNUPGHOME" "$scratch/staging" "$scratch/offhost"
 ssh-keygen -q -t ed25519 -N '' -f "$scratch/client"
 ssh-keygen -q -t ed25519 -N '' -f "$scratch/host"
@@ -42,7 +42,7 @@ settings.update(APP_PORT=port, APP_ORIGIN="http://localhost:"+port,
                 BACKUP_MODE="offsite", STAGING_DIR=scratch+"/staging", BACKUP_REMOTE="drill@drill-backup:/",
                 BACKUP_SSH_CONFIG=scratch+"/ssh_config", BACKUP_RECIPIENT=fingerprint)
 # Budgets for the disposable runner only.
-for name,mem in (("APP","512m"),("DB","256m"),("STORAGE","512m"),("SCANNER","2g")):
+for name,mem in (("APP","512m"),("DB","256m"),("STORAGE","512m")):
     settings.update({name+"_CPUS":"1",name+"_MEMORY":mem})
 p.write_text("".join(k+"="+v+"\n" for k,v in settings.items()))
 PY
@@ -65,7 +65,7 @@ make status
 # Resolve the actual Compose models, verifying the shared ingress is frontend-only.
 dc config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); assert "proxy" not in c["networks"]; assert all("proxy" not in s.get("networks", {}) for s in c["services"].values())'
 COMPOSE_PROJECT_NAME=cash docker compose -p cash --env-file "$CASH_STATE_ROOT/$CASH_PROJECT/stack.env" -f docker-compose.yml -f docker-compose.runtime.yml -f docker-compose.prod.yml --profile operator config --format json | python3 -c 'import json,sys; c=json.load(sys.stdin); assert c["networks"]["proxy"]["external"] and c["networks"]["proxy"]["name"]=="proxy"; assert {n for n,s in c["services"].items() if "proxy" in s.get("networks", {})}=={"frontend"}'
-for service in postgres minio scanner frontend; do
+for service in postgres minio frontend; do
   [[ $(docker inspect -f '{{.Name}}' "$(dc ps -q "$service")") == "/$CASH_PROJECT-$service" ]]
 done
 health live
@@ -152,12 +152,13 @@ git -C "$scratch/release" checkout --quiet --detach "$base"
     local rev
     rev=$(git rev-parse HEAD)
     for target in runtime operator; do
-      { echo "FROM mumix-cash-$target:$base"; echo "LABEL org.opencontainers.image.revision=$rev"
+      component=$target; [[ $target != runtime ]] || component=frontend
+      { echo "FROM cash-$component:$base"; echo "LABEL org.opencontainers.image.revision=$rev"
         if [[ $target == operator && -f prisma/migrations/209901010001_drill/migration.sql ]]; then
           echo 'COPY prisma/migrations /app/prisma/migrations'
           echo 'COPY infra/migrations.sha256 /app/infra/migrations.sha256'
         fi
-      } | docker build --file - --tag "mumix-cash-$target:$rev" .
+      } | docker build --file - --tag "cash-$component:$rev" .
     done
   }
   chmod -R a+rX prisma infra

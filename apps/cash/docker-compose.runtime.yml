@@ -18,11 +18,6 @@ services:
       interval: 10s
       timeout: 4s
       retries: 12
-  scanner:
-    <<: *persistent
-    cpus: ${SCANNER_CPUS:-1}
-    mem_limit: ${SCANNER_MEMORY:-3g}
-    volumes: [signatures:/var/lib/clamav]
   frontend:
     <<: *persistent
     build: !reset null
@@ -47,6 +42,8 @@ services:
   migrate:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate
+    labels:
+      dev.dozzle.group: MUMIX
     cpus: ${FRONTEND_CPUS:-${APP_CPUS:?}}
     mem_limit: ${FRONTEND_MEMORY:-${APP_MEMORY:?}}
     profiles: [operator]
@@ -55,5 +52,3 @@ services:
     environment:
       MIGRATION_DATABASE_URL: postgresql://cash_migrator:${MIGRATOR_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-cash}-postgres:5432/cash
     networks: [private]
-volumes:
-  signatures: {}

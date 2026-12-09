@@ -46,6 +46,8 @@ x-node-service: &node-service
 services:
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-frontend
+    labels:
+      dev.dozzle.group: MUMIX
     <<: *node-service
     cpus: ${FRONTEND_CPUS:-${WEDDING_NODE_CPUS:-1.5}}
     mem_limit: ${FRONTEND_MEMORY:-768m}
@@ -54,41 +56,44 @@ services:
     networks:
       internal: {}
       proxy:
-        aliases: [wedding-frontend, web-frontend]
-      media-storage: {}
+        aliases: [wedding-frontend]
+      media_storage: {}
     environment:
       PORT: "3000"
-      AUTH_SERVICE_URL: http://core:4001
-      ORDER_SERVICE_URL: http://backend:4002
-      INVITATION_SERVICE_URL: http://backend:4003
-      MEDIA_SERVICE_URL: http://backend:4004
+      AUTH_SERVICE_URL: http://${COMPOSE_PROJECT_NAME:-wedding}-core:4001
+      ORDER_SERVICE_URL: http://${COMPOSE_PROJECT_NAME:-wedding}-backend:4002
+      INVITATION_SERVICE_URL: http://${COMPOSE_PROJECT_NAME:-wedding}-backend:4003
+      MEDIA_SERVICE_URL: http://${COMPOSE_PROJECT_NAME:-wedding}-backend:4004
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       ADMIN_WA: ${ADMIN_WA:-}
       TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
 
   core:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-core
+    labels:
+      dev.dozzle.group: MUMIX
     <<: *node-service
     cpus: ${CORE_CPUS:-${WEDDING_NODE_CPUS:-1.5}}
     mem_limit: ${CORE_MEMORY:-768m}
     image: ${COMPOSE_PROJECT_NAME:-wedding}-core:${WEDDING_AUTH_IMAGE_TAG:-local}
     build: ./services/auth-service
     networks:
-      internal:
-        aliases: [auth-service]
+      internal: {}
       database: {}
-      app-cache: {}
+      app_cache: {}
     environment:
       PORT: "4001"
       TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
-      REDIS_URL: redis://auth:${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}@redis-app:6379
-      DATABASE_URL: postgresql://auth_runtime:${AUTH_DB_RUNTIME_PASSWORD:?set AUTH_DB_RUNTIME_PASSWORD}@postgres:5432/${AUTH_DB_NAME:?set AUTH_DB_NAME}
+      REDIS_URL: redis://auth:${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-redis-app:6379
+      DATABASE_URL: postgresql://auth_runtime:${AUTH_DB_RUNTIME_PASSWORD:?set AUTH_DB_RUNTIME_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-postgres:5432/${AUTH_DB_NAME:?set AUTH_DB_NAME}
     depends_on:
       postgres: {condition: service_healthy}
       redis-app: {condition: service_healthy}
 
   backend:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-backend
+    labels:
+      dev.dozzle.group: MUMIX
     <<: *node-service
     image: ${COMPOSE_PROJECT_NAME:-wedding}-backend:${WEDDING_BACKEND_IMAGE_TAG:-local}
     build:
@@ -97,26 +102,27 @@ services:
     mem_limit: ${BACKEND_MEMORY:-2560m}
     cpus: ${BACKEND_CPUS:-${WEDDING_BACKEND_CPUS:-3}}
     networks:
-      internal:
-        aliases: [order-service, invitation-service, media-service, media]
+      internal: {}
       database: {}
-      app-cache: {}
+      app_cache: {}
       queue: {}
-      media-storage: {}
-      shared-scanner: {}
+      media_storage: {}
+      shared_scanner: {}
     environment:
-      CLAMAV_HOST: mumix-scanner
-      ORDER_DATABASE_URL: postgresql://order_runtime:${ORDER_DB_RUNTIME_PASSWORD:?set ORDER_DB_RUNTIME_PASSWORD}@postgres:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
-      INVITATION_DATABASE_URL: postgresql://invitation_runtime:${INVITATION_DB_RUNTIME_PASSWORD:?set INVITATION_DB_RUNTIME_PASSWORD}@postgres:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
-      REDIS_URL: redis://invitation:${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}@redis-app:6379
-      AUTH_SERVICE_URL: http://core:4001
+      CLAMAV_HOST: shared-scanner
+      ORDER_DATABASE_URL: postgresql://order_runtime:${ORDER_DB_RUNTIME_PASSWORD:?set ORDER_DB_RUNTIME_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-postgres:5432/${ORDER_DB_NAME:?set ORDER_DB_NAME}
+      INVITATION_DATABASE_URL: postgresql://invitation_runtime:${INVITATION_DB_RUNTIME_PASSWORD:?set INVITATION_DB_RUNTIME_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-postgres:5432/${INVITATION_DB_NAME:?set INVITATION_DB_NAME}
+      REDIS_URL: redis://invitation:${INVITATION_REDIS_PASSWORD:?set INVITATION_REDIS_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-redis-app:6379
+      AUTH_SERVICE_URL: http://${COMPOSE_PROJECT_NAME:-wedding}-core:4001
       ORDER_SERVICE_URL: http://127.0.0.1:4002
+      INVITATION_SERVICE_URL: http://127.0.0.1:4003
+      MEDIA_SERVICE_URL: http://127.0.0.1:4004
       ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
       MEDIA_DELIVERY_TOKEN: ${MEDIA_DELIVERY_TOKEN:-}
       INVITATION_TRUST_PROXY: ${INVITATION_TRUST_PROXY:-}
-      MEDIA_DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@postgres:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
-      MEDIA_REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis-queue:6379
-      MINIO_ENDPOINT: http://minio:9000
+      MEDIA_DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-postgres:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
+      MEDIA_REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-redis-queue:6379
+      MINIO_ENDPOINT: http://${COMPOSE_PROJECT_NAME:-wedding}-minio:9000
       MINIO_BUCKET: wedding-media
       MINIO_ACCESS_KEY: ${MINIO_APP_USER:?set MINIO_APP_USER}
       MINIO_SECRET_KEY: ${MINIO_APP_PASSWORD:?set MINIO_APP_PASSWORD}
@@ -134,8 +140,10 @@ services:
 
   worker:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-worker
+    labels:
+      dev.dozzle.group: MUMIX
     <<: *node-service
-    networks: [database, queue, media-storage]
+    networks: [database, queue, media_storage]
     image: ${COMPOSE_PROJECT_NAME:-wedding}-backend:${WEDDING_BACKEND_IMAGE_TAG:-local}
     pull_policy: never
     working_dir: /app/media
@@ -143,9 +151,9 @@ services:
     mem_limit: ${WORKER_MEMORY:-1536m}
     cpus: ${WORKER_CPUS:-${WEDDING_WORKER_CPUS:-2}}
     environment:
-      DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@postgres:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
-      REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@redis-queue:6379
-      MINIO_ENDPOINT: http://minio:9000
+      DATABASE_URL: postgresql://media_runtime:${MEDIA_DB_RUNTIME_PASSWORD:?set MEDIA_DB_RUNTIME_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-postgres:5432/${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
+      REDIS_URL: redis://:${MEDIA_REDIS_PASSWORD:?set MEDIA_REDIS_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-redis-queue:6379
+      MINIO_ENDPOINT: http://${COMPOSE_PROJECT_NAME:-wedding}-minio:9000
       MINIO_BUCKET: wedding-media
       MINIO_ACCESS_KEY: ${MINIO_APP_USER:?set MINIO_APP_USER}
       MINIO_SECRET_KEY: ${MINIO_APP_PASSWORD:?set MINIO_APP_PASSWORD}
@@ -159,6 +167,8 @@ services:
     cpus: ${POSTGRES_CPUS:-0}
     mem_limit: ${POSTGRES_MEMORY:-0}
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-postgres
+    labels:
+      dev.dozzle.group: MUMIX
     <<: *postgres
     networks: [database]
     environment:
@@ -178,13 +188,15 @@ services:
       MEDIA_DB_PASSWORD: ${MEDIA_DB_PASSWORD:?set MEDIA_DB_PASSWORD}
       MEDIA_DB_NAME: ${MEDIA_DB_NAME:?set MEDIA_DB_NAME}
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
 
   redis-app:
     cpus: ${REDIS_APP_CPUS:-0}
     mem_limit: ${REDIS_APP_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-app
+    labels:
+      dev.dozzle.group: MUMIX
     image: ${COMPOSE_PROJECT_NAME:-wedding}-redis:${WEDDING_REDIS_IMAGE_TAG:-local}
     build: ./infra/redis
     pull_policy: never
@@ -194,9 +206,9 @@ services:
     command: [sh, /usr/local/bin/wedding-redis.sh, app]
     restart: unless-stopped
     stop_grace_period: 30s
-    networks: [app-cache]
+    networks: [app_cache]
     volumes:
-      - auth-redis-data:/data
+      - redis_app_data:/data
     healthcheck:
       test: [CMD, sh, /usr/local/bin/wedding-redis.sh, app-health]
       interval: 5s
@@ -208,6 +220,8 @@ services:
     mem_limit: ${REDIS_QUEUE_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-queue
+    labels:
+      dev.dozzle.group: MUMIX
     image: ${COMPOSE_PROJECT_NAME:-wedding}-redis:${WEDDING_REDIS_IMAGE_TAG:-local}
     pull_policy: never
     environment:
@@ -217,7 +231,7 @@ services:
     stop_grace_period: 30s
     networks: [queue]
     volumes:
-      - redis-data:/data
+      - redis_queue_data:/data
     healthcheck:
       test: [CMD, sh, /usr/local/bin/wedding-redis.sh, health]
       interval: 5s
@@ -229,17 +243,19 @@ services:
     mem_limit: ${MINIO_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-minio
+    labels:
+      dev.dozzle.group: MUMIX
     build: ./infra/minio
     image: ${COMPOSE_PROJECT_NAME:-wedding}-minio:${WEDDING_MINIO_IMAGE_TAG:-local}
     command: [server, /data, --console-address, ":9001"]
     restart: unless-stopped
     stop_grace_period: 30s
-    networks: [media-storage]
+    networks: [media_storage]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
     volumes:
-      - minio-data:/data
+      - minio_data:/data
     healthcheck:
       test: [CMD-SHELL, "MC_HOST_wedding=http://127.0.0.1:9000 mc ready wedding"]
       interval: 5s
@@ -247,15 +263,17 @@ services:
       retries: 10
       start_period: 10s
 
-  minio-init:
+  storage-init:
     logging: *bounded-logging
-    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-minio-init
+    container_name: ${COMPOSE_PROJECT_NAME:-wedding}-storage-init
+    labels:
+      dev.dozzle.group: MUMIX
     image: ${COMPOSE_PROJECT_NAME:-wedding}-minio:${WEDDING_MINIO_IMAGE_TAG:-local}
     pull_policy: never
     entrypoint: ["/bin/sh", "/usr/local/bin/provision.sh"]
     command: []
     profiles: [provision]
-    networks: [media-storage]
+    networks: [media_storage]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
@@ -268,26 +286,24 @@ services:
 
 networks:
   internal:
-    name: wedding-internal
     driver: bridge
     internal: true
   database:
-    name: wedding-database
     internal: true
-  app-cache:
+  app_cache:
     internal: true
   queue:
     internal: true
-  media-storage:
+  media_storage:
     internal: true
   proxy:
     external: true
-  shared-scanner:
+  shared_scanner:
     external: true
-    name: mumix-scanner
+    name: shared_scanner
 
 volumes:
-  postgres-data:
-  redis-data:
-  auth-redis-data:
-  minio-data:
+  postgres_data:
+  redis_queue_data:
+  redis_app_data:
+  minio_data:

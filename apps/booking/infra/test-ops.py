@@ -50,7 +50,7 @@ class BookingOps(unittest.TestCase):
             with self.assertRaises(SystemExit): ops.start(record)
             compose.assert_called_with("stop","frontend",rev=record["revision"])
     def test_rollout_checks_schema_before_admin(self):
-        with patch.object(ops,"revision","a"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value={"a":"b"}),patch.object(ops,"build"),patch.object(ops,"checked_image",return_value="image"),patch.object(ops,"run"),patch.object(ops,"write") as write,patch.object(ops,"compose"),patch.object(ops,"applied_schema",side_effect=[{},{}]),patch.object(ops,"admin") as admin,patch.object(ops,"start") as start:
+        with patch.object(ops,"revision","a"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value={"a":"b"}),patch.object(ops,"build"),patch.object(ops,"checked_image",return_value="image"),patch.object(ops,"run"),patch.object(ops,"output",return_value="booking_postgres_data\nbooking_minio_data"),patch.object(ops,"write") as write,patch.object(ops,"compose"),patch.object(ops,"applied_schema",side_effect=[{},{}]),patch.object(ops,"admin") as admin,patch.object(ops,"start") as start:
             with self.assertRaises(SystemExit): ops.rollout("deploy",None,None,Mock(),Mock())
             self.assertEqual(write.call_count,1)
             admin.assert_not_called()
@@ -59,7 +59,7 @@ class BookingOps(unittest.TestCase):
     def test_successful_initial_deploy_without_approval_or_proof(self):
         expected={"a":"b"}
         record_path,pending_path=Mock(),Mock()
-        with patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","a"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"build"),patch.object(ops,"checked_image",return_value="image"),patch.object(ops,"run"),patch.object(ops,"write") as write,patch.object(ops,"compose"),patch.object(ops,"applied_schema",side_effect=[{},expected]),patch.object(ops,"admin") as admin,patch.object(ops,"start") as start:
+        with patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","a"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"build"),patch.object(ops,"checked_image",return_value="image"),patch.object(ops,"run"),patch.object(ops,"output",return_value="booking_postgres_data\nbooking_minio_data"),patch.object(ops,"write") as write,patch.object(ops,"compose"),patch.object(ops,"applied_schema",side_effect=[{},expected]),patch.object(ops,"admin") as admin,patch.object(ops,"start") as start:
             ops.rollout("deploy",None,None,record_path,pending_path)
             admin.assert_called_once_with("a"*40)
             start.assert_called_once_with({"revision":"a"*40,"schema":expected,"image":"image"})
@@ -68,7 +68,7 @@ class BookingOps(unittest.TestCase):
     def test_routine_update_without_approval_or_proof(self):
         expected={"a":"b"}
         prior={"revision":"a"*40,"schema":expected,"image":"old"}
-        with patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"verify_existing_engines"),patch.object(ops,"verify_release") as verified,patch.object(ops,"build"),patch.object(ops,"checked_image",return_value="new"),patch.object(ops,"run"),patch.object(ops,"write") as write,patch.object(ops,"compose") as compose,patch.object(ops,"applied_schema",return_value=expected),patch.object(ops,"admin"),patch.object(ops,"start"):
+        with patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"verify_existing_engines"),patch.object(ops,"verify_release") as verified,patch.object(ops,"build"),patch.object(ops,"checked_image",return_value="new"),patch.object(ops,"run"),patch.object(ops,"output",return_value="booking_postgres_data\nbooking_minio_data"),patch.object(ops,"write") as write,patch.object(ops,"compose") as compose,patch.object(ops,"applied_schema",return_value=expected),patch.object(ops,"admin"),patch.object(ops,"start"):
             ops.rollout("update",prior,None,Mock(),Mock())
             verified.assert_called_once_with(prior)
             self.assertEqual(write.call_args.args[1]["previous"],prior)
@@ -76,8 +76,14 @@ class BookingOps(unittest.TestCase):
     def test_existing_engine_change_blocks_before_build(self):
         expected={"a":"b"}
         prior={"revision":"a"*40,"schema":expected,"image":"old"}
-        with patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"verify_release"),patch.object(ops,"verify_existing_engines",side_effect=SystemExit("engine changed")),patch.object(ops,"build") as build:
+        with patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"verify_release"),patch.object(ops,"output",return_value="booking_postgres_data\nbooking_minio_data"),patch.object(ops,"verify_existing_engines",side_effect=SystemExit("engine changed")),patch.object(ops,"build") as build:
             with self.assertRaises(SystemExit): ops.rollout("update",prior,None,Mock(),Mock())
+            build.assert_not_called()
+
+    def test_old_volume_blocks_new_deployment(self):
+        with patch.object(ops,"revision","a"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value={"a":"b"}),patch.object(ops,"output",return_value="booking_database"),patch.object(ops,"build") as build:
+            with self.assertRaisesRegex(SystemExit,"Volume Booking lama"):
+                ops.rollout("deploy",None,None,Mock(),Mock())
             build.assert_not_called()
 
     def test_changed_schema_requires_backup_before_build(self):

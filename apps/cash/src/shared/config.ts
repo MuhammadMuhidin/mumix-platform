@@ -30,8 +30,8 @@ const schema = z.object({
     const u = new URL(s);
     return ["http:", "https:"].includes(u.protocol) && s === u.origin;
   }),
-  CLAMD_HOST: z.string().min(1).optional(),
-  CLAMD_PORT: z.coerce.number().int().positive().max(65535).default(3310),
+  CLAMAV_HOST: z.string().min(1).optional(),
+  CLAMAV_PORT: z.coerce.number().int().positive().max(65535).default(3310),
   STORAGE_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9-]{2,62}$/),
   STORAGE_ACCESS_KEY: z.string().min(8),
   STORAGE_SECRET_KEY: z.string().min(32),
