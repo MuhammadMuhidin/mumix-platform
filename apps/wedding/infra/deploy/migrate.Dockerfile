@@ -23,8 +23,17 @@ ENV PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine
 COPY prisma ./prisma
 # Reject an incomplete build context before it can report a no-op deployment.
 RUN test -n "$(find /app/prisma/migrations -mindepth 2 -maxdepth 2 -name migration.sql -type f -print -quit)"
-# Every migration image must pass a schema-engine smoke test without egress.
-RUN --network=none /usr/local/bin/prisma-schema-engine --version \
-    && pnpm exec prisma --version \
-    && pnpm exec prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
+# Production migrations use the official image's unprivileged node account.
+# Keep the application, migration files and preinstalled engine root-owned.
+ENV HOME=/home/node
+USER node
+# Exercise the same Prisma executable and permissions used in production, without egress.
+RUN --network=none test "$(id -u)" != 0 \
+    && test -w /tmp \
+    && test ! -w /app \
+    && test ! -w /app/node_modules \
+    && test ! -w /usr/local/bin/prisma-schema-engine \
+    && /usr/local/bin/prisma-schema-engine --version \
+    && ./node_modules/.bin/prisma --version \
+    && ./node_modules/.bin/prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script > /dev/null
 ENTRYPOINT ["sh", "-ec", "./node_modules/.bin/prisma migrate deploy --config /app/prisma.config.ts && ./node_modules/.bin/prisma migrate status --config /app/prisma.config.ts"]

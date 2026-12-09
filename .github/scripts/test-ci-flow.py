@@ -117,6 +117,18 @@ class FlowTests(unittest.TestCase):
         self.assertIn("sha256sum -c images.sha256", source)
         self.assertIn("07 · Scan exact runtime and migration images", source)
 
+    def test_wedding_migration_image_runs_nonroot_with_offline_engine(self):
+        source = (ROOT / "apps/wedding/infra/deploy/migrate.Dockerfile").read_text()
+        ordered(source, "pnpm install --frozen-lockfile --ignore-scripts",
+                "install -m 0755", "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine",
+                "COPY prisma ./prisma", "USER node", "RUN --network=none",
+                'test "$(id -u)" != 0', "test ! -w /app/node_modules",
+                "test ! -w /usr/local/bin/prisma-schema-engine",
+                "./node_modules/.bin/prisma migrate diff", "ENTRYPOINT",
+                "./node_modules/.bin/prisma migrate deploy", "./node_modules/.bin/prisma migrate status")
+        self.assertEqual(re.findall(r"(?m)^USER\s+(\S+)", source), ["node"])
+        self.assertNotIn("chmod -R 777", source)
+
     def test_core_ci_has_no_extended_steps(self):
         for product in GATES[:-1]:
             self.assertNotRegex(job(product), r"(?im)^      - name:.*(?:extended|E2E|Playwright|backup and restore drill)")
