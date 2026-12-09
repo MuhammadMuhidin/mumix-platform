@@ -11,7 +11,6 @@ import { call } from '@/lib/backend';
 import { catalogTrack } from '@/lib/music';
 import { id } from '@/lib/contracts';
 import { listOrders, loadAssets, loadInvitation, loadResponseCounts, loadResponses } from '@/lib/customer';
-import { connection } from 'next/server';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
 import { loadThemeCatalog, loadThemePresentation } from '@/lib/theme-presentation';
@@ -19,12 +18,12 @@ import { draftContent } from '@/themes/contract';
 import { saveInvitation } from './actions';
 
 export default async function CustomerInvitation({ params, searchParams }: PageProps<'/dashboard/[orderId]'>) {
-  await connection();
   const session = await requireSession('CUSTOMER');
-  return renderCustomerPage(params, searchParams, session, new Date().getTime());
+  return renderCustomerPage(params, searchParams, session);
 }
 
-async function renderCustomerPage(params: PageProps<'/dashboard/[orderId]'>['params'], searchParams: PageProps<'/dashboard/[orderId]'>['searchParams'], session: Awaited<ReturnType<typeof requireSession>>, now: number) {
+async function renderCustomerPage(params: PageProps<'/dashboard/[orderId]'>['params'], searchParams: PageProps<'/dashboard/[orderId]'>['searchParams'], session: Awaited<ReturnType<typeof requireSession>>) {
+  const now = Date.now();
   const [{ orderId }, query] = await Promise.all([params, searchParams]);
   if (!id.safeParse(orderId).success) notFound();
 

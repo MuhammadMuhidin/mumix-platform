@@ -4,17 +4,16 @@ import { ThemePreview } from '@/components/theme-preview';
 import { invitationPeriodEnd, formatInvitationDate } from '@/lib/invitation-period';
 import { HistoryTimestamp } from '@/components/history-timestamp';
 import { listOrders, loadInvitation, loadResponseCounts } from '@/lib/customer';
-import { connection } from 'next/server';
 import { requireSession } from '@/lib/session';
 import { loadThemeCatalog, loadThemePresentation } from '@/lib/theme-presentation';
 
 export default async function Dashboard({ searchParams }: PageProps<'/dashboard'>) {
-  await connection();
   const session = await requireSession('CUSTOMER');
-  return renderCustomerPage(searchParams, session, new Date().getTime());
+  return renderCustomerPage(searchParams, session);
 }
 
-async function renderCustomerPage(searchParams: PageProps<'/dashboard'>['searchParams'], session: Awaited<ReturnType<typeof requireSession>>, now: number) {
+async function renderCustomerPage(searchParams: PageProps<'/dashboard'>['searchParams'], session: Awaited<ReturnType<typeof requireSession>>) {
+  const now = Date.now();
   const [orders, themes] = await Promise.all([listOrders(session), loadThemeCatalog()]);
   const themeById = new Map(themes.map(theme => [theme.id, theme]));
   const missingThemeIds = [...new Set(orders.map((item) => item.themeId))].filter((themeId) => !themeById.has(themeId));
