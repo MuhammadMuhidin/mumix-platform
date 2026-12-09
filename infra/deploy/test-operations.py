@@ -43,7 +43,7 @@ elif args[0] == "compose":
     elif "config" in args and "--images" in args:
         print("fixture/" + args[-1])
     elif "ps" in args and "--services" in args:
-        print("\n".join(config.get("running", ["postgres", "redis-app", "redis-queue", "scanner", "minio"])))
+        print("\n".join(config.get("running", ["postgres", "redis-app", "redis-queue", "minio"])))
     elif "ps" in args and ("-aq" in args or "--quiet" in args):
         print(project + "-" + args[-1])
     elif "api/health/ready" in " ".join(args):
@@ -121,9 +121,21 @@ class OperationsTests(unittest.TestCase):
                                for path in sorted(migrations.glob("*/migration.sql"))]
             for name, value in (("USER", domain + "_owner"), ("NAME", domain), ("PASSWORD", "synthetic")):
                 postgres[f"{domain.upper()}_DB_{name}"] = value
+        # Model the resolved Wedding Compose services, including shared image aliases.
+        services = {
+            "frontend": {"image": "fixture/frontend"},
+            "core": {"image": "fixture/core"},
+            "backend": {"image": "fixture/backend"},
+            "worker": {"image": "fixture/backend"},
+            "postgres": {"image": "fixture/postgres", "environment": postgres},
+            "redis-app": {"image": "fixture/redis"},
+            "redis-queue": {"image": "fixture/redis"},
+            "minio": {"image": "fixture/minio"},
+            "minio-init": {"image": "fixture/minio"},
+        }
         self.config = dict(active_image=BEFORE, target_image=AFTER, history=history,
                            compose={"name": "wedding", "volumes": {"postgres-data": {"name": "wedding_postgres-data"}},
-                                    "services": {"postgres": {"environment": postgres}}})
+                                    "services": services})
         self.scenario.write_text(json.dumps(self.config))
 
     def run_make(self, action, product, root=ROOT, **env):
@@ -324,8 +336,6 @@ class OperationsTests(unittest.TestCase):
             for index, line in enumerate((wedding / ".env.example").read_text().splitlines())
         ) + "\n")
         original_env = env_file.read_bytes()
-        for service in ("frontend", "core", "backend", "minio", "minio-init"):
-            self.config["compose"]["services"][service] = {"image": f"fixture/{service}"}
         self.config["extra_migration"] = True
         self.scenario.write_text(json.dumps(self.config))
         result = self.run_make("update", "wedding", root, REQUIRE_SCHEMA_MATCH="1")
@@ -336,10 +346,21 @@ class OperationsTests(unittest.TestCase):
         self.scenario.write_text(json.dumps(self.config))
         result = self.run_make("update", "wedding", root, REQUIRE_SCHEMA_MATCH="1")
         self.assertEqual(result.returncode, 0, result.stderr)
-        starts = [args for _, args in self.calls() if args[:2] == ["compose", "up"]]
+        commands = [args for _, args in self.calls()]
+        starts = [args for args in commands if args[:2] == ["compose", "up"]]
         self.assertEqual([args[-2:] for args in starts], [["core", "backend"], ["worker", "frontend"]])
         self.assertTrue(all("--no-deps" in args for args in starts))
-        self.assertFalse(any(args[0] in ("run", "build") for _, args in self.calls()))
+        self.assertEqual([args for args in commands if args[:2] == ["compose", "stop"]],
+                         [["compose", "stop", "frontend", "backend", "core", "worker"]])
+        self.assertFalse(any(args[0] in ("run", "build") or
+                             (args[0] == "compose" and "build" in args) for args in commands))
+        # Existing schema skips migration containers; only MinIO provisioning may run.
+        self.assertEqual([args for args in commands if args[0] == "compose" and "run" in args], [
+            ["compose", "--profile", "provision", "run", "--rm", "--no-deps",
+             "--pull", "never", "--name", "wedding-minio-init", "-T", "minio-init"],
+        ])
+        for image in ("frontend", "core", "backend", "postgres", "redis", "minio"):
+            self.assertIn(["image", "inspect", f"fixture/{image}"], commands)
         self.assertEqual(env_file.read_bytes(), original_env)
 
 
