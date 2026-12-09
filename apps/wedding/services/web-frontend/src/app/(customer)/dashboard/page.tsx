@@ -4,11 +4,17 @@ import { ThemePreview } from '@/components/theme-preview';
 import { invitationPeriodEnd, formatInvitationDate } from '@/lib/invitation-period';
 import { HistoryTimestamp } from '@/components/history-timestamp';
 import { listOrders, loadInvitation, loadResponseCounts } from '@/lib/customer';
+import { connection } from 'next/server';
 import { requireSession } from '@/lib/session';
 import { loadThemeCatalog, loadThemePresentation } from '@/lib/theme-presentation';
 
 export default async function Dashboard({ searchParams }: PageProps<'/dashboard'>) {
+  await connection();
   const session = await requireSession('CUSTOMER');
+  return renderCustomerPage(searchParams, session, new Date().getTime());
+}
+
+async function renderCustomerPage(searchParams: PageProps<'/dashboard'>['searchParams'], session: Awaited<ReturnType<typeof requireSession>>, now: number) {
   const [orders, themes] = await Promise.all([listOrders(session), loadThemeCatalog()]);
   const themeById = new Map(themes.map(theme => [theme.id, theme]));
   const missingThemeIds = [...new Set(orders.map((item) => item.themeId))].filter((themeId) => !themeById.has(themeId));
@@ -71,7 +77,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/dashboard'
                         <span>Ucapan tamu ({counts.wishes})</span>
                       </div>
                     )}
-                    {!history && status === 'LIVE' && publishedAt && <dl className="mumix-order-dates"><dt>Mulai tayang</dt><dd>{formatInvitationDate(publishedAt)}</dd><dt>Berakhir</dt><dd>{formatInvitationDate(invitationPeriodEnd(publishedAt))}</dd><dt>Sisa masa aktif</dt><dd>{Math.max(0, Math.ceil((Date.parse(invitationPeriodEnd(publishedAt))-Date.now())/86400000))} hari</dd></dl>}
+                    {!history && status === 'LIVE' && publishedAt && <dl className="mumix-order-dates"><dt>Mulai tayang</dt><dd>{formatInvitationDate(publishedAt)}</dd><dt>Berakhir</dt><dd>{formatInvitationDate(invitationPeriodEnd(publishedAt))}</dd><dt>Sisa masa aktif</dt><dd>{Math.max(0, Math.ceil((Date.parse(invitationPeriodEnd(publishedAt))-now)/86400000))} hari</dd></dl>}
                     {history && (
                       <dl className="mumix-order-dates">
                         <dt>Mulai tayang</dt>

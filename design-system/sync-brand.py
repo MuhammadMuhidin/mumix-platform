@@ -107,7 +107,7 @@ print("MUMIX issued credentials: Wedding, Cash, Order, Booking")
 
 
 # Copyright year stays current in browser tabs, including the static portal.
-for filename in ("copyright-year.mjs", "copyright-year.jsx"):
+for filename in ("copyright-year.mjs", "copyright-year-view.jsx"):
     source=(ROOT/"design-system"/filename).read_bytes()
     targets=[ROOT/directory/filename for directory in [
         "apps/booking/src/app/components","apps/cash/src/app/components","apps/order/src/app/components",

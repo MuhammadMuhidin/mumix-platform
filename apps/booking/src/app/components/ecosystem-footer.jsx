@@ -1,4 +1,4 @@
-import CopyrightYear from './copyright-year.jsx';
+import CopyrightYear from './copyright-year-view.jsx';
 import { copyrightYear } from './copyright-year.mjs';
 import { ecosystem, footerIcons } from './ecosystem-footer-data.mjs';
 

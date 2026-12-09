@@ -11,6 +11,7 @@ import { call } from '@/lib/backend';
 import { catalogTrack } from '@/lib/music';
 import { id } from '@/lib/contracts';
 import { listOrders, loadAssets, loadInvitation, loadResponseCounts, loadResponses } from '@/lib/customer';
+import { connection } from 'next/server';
 import { requireSession } from '@/lib/session';
 import { getTheme } from '@/themes';
 import { loadThemeCatalog, loadThemePresentation } from '@/lib/theme-presentation';
@@ -18,7 +19,12 @@ import { draftContent } from '@/themes/contract';
 import { saveInvitation } from './actions';
 
 export default async function CustomerInvitation({ params, searchParams }: PageProps<'/dashboard/[orderId]'>) {
+  await connection();
   const session = await requireSession('CUSTOMER');
+  return renderCustomerPage(params, searchParams, session, new Date().getTime());
+}
+
+async function renderCustomerPage(params: PageProps<'/dashboard/[orderId]'>['params'], searchParams: PageProps<'/dashboard/[orderId]'>['searchParams'], session: Awaited<ReturnType<typeof requireSession>>, now: number) {
   const [{ orderId }, query] = await Promise.all([params, searchParams]);
   if (!id.safeParse(orderId).success) notFound();
 
@@ -97,7 +103,7 @@ export default async function CustomerInvitation({ params, searchParams }: PageP
           </div> : (
             <section className="panel" data-reveal>
               <h2>Undangan telah diterbitkan</h2>
-              {invitation?.publishedAt && <dl className="mumix-order-dates"><dt>Mulai tayang</dt><dd>{formatInvitationDate(invitation.publishedAt)}</dd><dt>Berakhir</dt><dd>{formatInvitationDate(invitationPeriodEnd(invitation.publishedAt))}</dd><dt>Sisa masa aktif</dt><dd>{Math.max(0, Math.ceil((Date.parse(invitationPeriodEnd(invitation.publishedAt))-Date.now())/86400000))} hari</dd></dl>}
+              {invitation?.publishedAt && <dl className="mumix-order-dates"><dt>Mulai tayang</dt><dd>{formatInvitationDate(invitation.publishedAt)}</dd><dt>Berakhir</dt><dd>{formatInvitationDate(invitationPeriodEnd(invitation.publishedAt))}</dd><dt>Sisa masa aktif</dt><dd>{Math.max(0, Math.ceil((Date.parse(invitationPeriodEnd(invitation.publishedAt))-now)/86400000))} hari</dd></dl>}
               <p>Konten, media, musik, dan alamat undangan tidak dapat diubah kembali.</p>
               <p>{couple}</p>
               {invitation && <label>Alamat undangan (slug)<input value={invitation.slug} readOnly aria-describedby="published-slug-hint" /></label>}
