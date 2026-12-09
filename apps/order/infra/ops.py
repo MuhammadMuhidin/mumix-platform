@@ -129,7 +129,7 @@ def verify(rev, record=None):
             fail("Image aktif berbeda dari release.")
         if database_schema(rev) != record["schema"]:
             fail("Histori migrasi berbeda dari release.")
-    compose(rev, "exec", "-T", "frontend", "/usr/local/bin/node", "-e",
+    compose(rev, "exec", "-T", "frontend", "/usr/bin/node", "-e",
             "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})")
     if os.environ.get("VERIFY_PUBLIC", "0") == "1":
         for route in ("/api/health/ready", "/"):
