@@ -14,30 +14,30 @@ class BookingOps(unittest.TestCase):
         probe = next(line for line in compose.splitlines() if "pg_isready" in line)
         self.assertIn("$$POSTGRES_DB", probe)
 
-    def test_internal_readiness_reports_failure_category(self):
-        errors = (
-            (ops.urllib.error.URLError(ops.socket.gaierror(-3, "fixture")), "resolusi DNS gagal"),
-            (ops.urllib.error.URLError(ops.ssl.SSLError("fixture")), "TLS gagal"),
-            (ops.urllib.error.URLError(TimeoutError()), "koneksi timeout"),
-            (ops.urllib.error.URLError(ConnectionRefusedError()), "koneksi ditolak"),
-            (ops.urllib.error.HTTPError("https://booking.mumix.biz.id/api/health", 403, "fixture", {}, None), "HTTP 403"),
-            (TimeoutError(), "respons timeout"),
-        )
-        for error, message in errors:
-            with self.subTest(message=message), patch.object(ops, "settings", {"APP_PORT": "3150"}, create=True), patch.object(ops.urllib.request, "urlopen", side_effect=error):
-                with self.assertRaisesRegex(SystemExit, message):
-                    ops.verify()
+    def test_internal_readiness_uses_container_and_validates_health(self):
+        with patch.object(ops, "compose") as compose:
+            ops.verify()
+            args = compose.call_args.args
+            self.assertEqual(args[:5], ("exec", "-T", "frontend", "/usr/local/bin/node", "-e"))
+            for contract in ("http://127.0.0.1:3000/api/health", "r.status!==200",
+                             "p?.ok!==true", "redirect:'manual'", "AbortSignal.timeout(25000)"):
+                self.assertIn(contract, args[5])
+
+    def test_internal_readiness_fails_closed(self):
+        with patch.object(ops, "compose", side_effect=ops.subprocess.CalledProcessError(1, ["docker"])):
+            with self.assertRaisesRegex(SystemExit, "Readiness Booking internal gagal"):
+                ops.verify()
 
     def test_public_readiness_uses_curl_and_validates_json(self):
         completed = ops.subprocess.CompletedProcess([], 0, '{"ok":true}\n200', "")
-        with patch.object(ops.subprocess, "run", return_value=completed) as run, patch.object(ops.urllib.request, "urlopen") as urllib:
+        with patch.object(ops.subprocess, "run", return_value=completed) as run, patch.object(ops, "compose") as compose:
             ops.verify(True)
             args = run.call_args.args[0]
             self.assertEqual(args[:4], ["curl", "--disable", "--proto", "=https"])
             self.assertEqual(args[-1], "https://booking.mumix.biz.id/api/health")
             for flag in ("--insecure", "-k", "--location", "-L", "--user-agent", "-A"):
                 self.assertNotIn(flag, args)
-            urllib.assert_not_called()
+            compose.assert_not_called()
 
     def test_public_readiness_fails_closed(self):
         fixtures = (

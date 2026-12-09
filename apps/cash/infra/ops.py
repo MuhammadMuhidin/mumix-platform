@@ -108,6 +108,13 @@ def dc(*args, **kwargs):
     return run(compose + list(args), **kwargs)
 
 
+def validate_production_ingress():
+    if project == "cash":
+        model = dc("--profile", "operator", "config", "--format", "json", text=True, stdout=subprocess.PIPE).stdout
+        run([sys.executable, str(Path(__file__).resolve().parents[3] / "infra/deploy/no-published-ports.py")],
+            input=model, text=True)
+
+
 def sql(statement):
     return dc("exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
               "-U", "postgres", "-d", "cash", "-c", statement, text=True,
@@ -502,6 +509,7 @@ def deploy(require_schema_match=False, create_admin=False):
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0,
                 "Network proxy belum ada. Gunakan network NPM yang sudah tersedia.")
     dc("--profile", "operator", "config", "--quiet")
+    validate_production_ingress()
     build_release()
     if project != "cash":
         run(["bash", "../../infra/scanner/manage.sh", "start-dev"])
@@ -612,6 +620,7 @@ def restart():
 
 
 def rollback():
+    validate_production_ingress()
     last = record.get("current")
     require(last, "Belum ada rilis sehat.")
     cid = dc("ps", "-aq", "frontend", stdout=subprocess.PIPE, text=True).stdout.strip()
@@ -690,6 +699,7 @@ if __name__ == "__main__":
                     "Network proxy belum ada. Gunakan network NPM yang sudah tersedia.")
         tag(output(["git", "rev-parse", "HEAD"]))
         dc("--profile", "operator", "config", "--quiet")
+        validate_production_ingress()
         sys.exit(0)
     lock_file = nullcontext() if action == "verify" else (directory/"ops.lock").open("a")
     with lock_file as lock:

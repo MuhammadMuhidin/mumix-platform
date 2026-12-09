@@ -8,6 +8,8 @@ services:
     cpus: ${MINIO_CPUS:-${ORDER_STORAGE_CPUS:?}}
     mem_limit: ${MINIO_MEMORY:-${ORDER_STORAGE_MEMORY:?}}
   frontend:
+    # Production ingress is exclusively through the external proxy network.
+    ports: !reset []
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]

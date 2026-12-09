@@ -221,7 +221,11 @@ def main(action):
         ENV = legacy if legacy.exists() or legacy.is_symlink() else current
         values = config(create=action in ("config","deploy"))
         rev = current_revision()
-        compose(rev, "--profile", "provision", "config", "--quiet")
+        if action in ("config", "build", "deploy", "update", "restart", "rollback"):
+            model = compose(rev, "--profile", "provision", "config", "--format", "json", capture=True)
+            run(sys.executable, str(ROOT.parents[1] / "infra/deploy/no-published-ports.py"), stdin=model)
+        else:
+            compose(rev, "--profile", "provision", "config", "--quiet")
         old = state()
         active = old.get("current")
         if PENDING.exists() and (PENDING.is_symlink() or not PENDING.is_file() or PENDING.stat().st_mode & 0o077):

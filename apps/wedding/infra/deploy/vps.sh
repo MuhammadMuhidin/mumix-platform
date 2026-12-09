@@ -41,7 +41,7 @@ if [[ $mode == update || $mode == update-pinned ]]; then
 elif [[ $mode == config || $mode == deploy ]]; then
   python3 infra/deploy/prepare-secrets.py "$secret_mode"
   if [[ $mode == config ]]; then
-    docker compose --profile provision config --quiet
+    docker compose --profile "*" config --format json | python3 ../../infra/deploy/no-published-ports.py
     daemon_cpus=$(docker info --format '{{.NCPU}}')
     docker compose --profile provision config --format json | python3 infra/deploy/check-cpu-limits.py "$daemon_cpus"
     echo "Konfigurasi Wedding valid; periksa ADMIN_WA sebelum membuka layanan publik."
@@ -59,7 +59,7 @@ if [[ $mode == update ]]; then
 fi
 source infra/deploy/build-images.sh
 prepare_build_tags
-docker compose config --quiet
+docker compose --profile "*" config --format json | python3 ../../infra/deploy/no-published-ports.py
 project=$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"])')
 if [[ $project != wedding ]]; then
   echo "Expected Compose project wedding; got $project. Check COMPOSE_PROJECT_NAME before deploying; no containers or volumes were changed." >&2

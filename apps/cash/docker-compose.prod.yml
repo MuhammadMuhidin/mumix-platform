@@ -2,6 +2,8 @@
 # Load after docker-compose.yml and docker-compose.runtime.yml.
 services:
   frontend:
+    # Production ingress is exclusively through the external proxy network.
+    ports: !reset []
     depends_on: !override
       postgres: {condition: service_healthy}
       storage-init: {condition: service_completed_successfully}

@@ -5,13 +5,16 @@ action=$1
 image=landing-frontend:local
 rollback_prefix=landing-frontend:rollback-
 
-if [[ $action == config ]]; then exec docker compose config --quiet; fi
+if [[ $action == config ]]; then
+  docker compose --profile "*" config --format json | python3 ../../infra/deploy/no-published-ports.py
+  exit
+fi
 if [[ $action == status ]]; then exec docker compose ps --all; fi
 if [[ $action == logs ]]; then exec docker compose logs --no-color --tail=100; fi
 if [[ $action == verify ]]; then verify_existing landing frontend; exit; fi
 exec 9>>/run/lock/mumix-landing-deploy.lock
 flock -n 9 || { echo 'Operasi Landing lain sedang berjalan.' >&2; exit 1; }
-docker compose config --quiet
+docker compose --profile "*" config --format json | python3 ../../infra/deploy/no-published-ports.py
 
 retain_active() {
   local active id retained
