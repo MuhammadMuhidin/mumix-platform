@@ -16,6 +16,7 @@ type MusicLogger = Pick<FastifyBaseLogger, 'warn'>;
 type Stage = 'probe' | 'decode' | 'encode';
 
 async function runStage(stage: Stage, args: string[], timeout: number, directory: string, log: MusicLogger) {
+  const started = performance.now();
   try {
     return await run(stage === 'probe' ? 'ffprobe' : 'ffmpeg', args, {
       timeout, killSignal: 'SIGKILL', maxBuffer: 64 * 1024,
@@ -38,7 +39,7 @@ async function runStage(stage: Stage, args: string[], timeout: number, directory
           : stage === 'probe'
             ? new ApiError(422, 'MUSIC_FORMAT', 'The file is not a readable MP3')
             : new ApiError(422, 'MUSIC_DECODE', 'MP3 audio could not be decoded');
-    log.warn({ stage, code: result.code, exitCode: failure.code, signal: failure.signal, diagnostic: stderr }, 'Music processing failed');
+    log.warn({ stage, code: result.code, timeoutMs: timeout, elapsedMs: Math.round(performance.now() - started), exitCode: failure.code, signal: failure.signal, diagnostic: stderr }, 'Music processing failed');
     throw result;
   }
 }
@@ -67,7 +68,7 @@ async function renderMusic(bytes: Buffer, log: MusicLogger) {
       '-ac', '2', '-ar', String(sampleRate), '-c:a', 'pcm_s16le', '-threads', '1',
       '-t', String(maxDuration + 1), '-fs', String((maxDuration + 1) * bytesPerSecond),
       '-f', 's16le', decoded,
-    ], 10_000, directory, log);
+    ], 15_000, directory, log);
     const { size } = await stat(decoded);
     if (!size || size % 4 !== 0) {
       log.warn({ stage: 'decode', code: 'MUSIC_DECODE' }, 'No complete decoded audio samples');
@@ -83,7 +84,7 @@ async function renderMusic(bytes: Buffer, log: MusicLogger) {
       '-map_metadata', '-1', '-map_chapters', '-1',
       '-c:a', 'libmp3lame', '-b:a', '128k', '-threads', '1',
       '-t', String(maxDuration), output,
-    ], 20_000, directory, log);
+    ], 40_000, directory, log);
     const result = await readFile(output);
     if (!result.length || result.length > 5 * 1024 * 1024) {
       log.warn({ stage: 'encode', code: 'MUSIC_ENCODE' }, 'Encoded MP3 is empty or exceeds the storage limit');
@@ -109,9 +110,28 @@ export function createMusicStorage(
       try {
         // An earlier attempt may have stored the validated object but lost its response.
         // The invitation reservation binds this ID to the original file hash.
-        if (await store.musicExists(key(id))) return;
-        await scan(bytes);
-        await store.putOnce(key(id), await renderMusic(bytes, log), 'audio/mpeg');
+        try {
+          if (await store.musicExists(key(id))) return;
+        } catch (error) {
+          log.warn({ stage: 'storage-check', errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Music storage check failed');
+          throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Music storage is unavailable');
+        }
+        try {
+          await scan(bytes);
+        } catch (error) {
+          if (error instanceof ApiError && error.statusCode === 503) {
+            log.warn({ stage: 'scan', code: error.code }, 'Music scanner unavailable');
+            throw new ApiError(503, 'MUSIC_SCANNER_UNAVAILABLE', 'Music scanner is unavailable');
+          }
+          throw error;
+        }
+        const rendered = await renderMusic(bytes, log);
+        try {
+          await store.putOnce(key(id), rendered, 'audio/mpeg');
+        } catch (error) {
+          log.warn({ stage: 'storage-write', errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Music storage write failed');
+          throw new ApiError(503, 'STORAGE_UNAVAILABLE', 'Music storage is unavailable');
+        }
       } finally {
         uploading = false;
       }

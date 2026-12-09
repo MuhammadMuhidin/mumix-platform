@@ -5,7 +5,7 @@ import type { createOrderClient } from '@/shared/service-client';
 import type { createMusicRepo } from './music.repo';
 
 const invalidCodes = new Set(['MUSIC_FORMAT', 'MUSIC_DURATION', 'MUSIC_DECODE', 'INVALID_MEDIA', 'INVALID_MUSIC']);
-const retryableCodes = new Set(['MUSIC_ENCODE', 'MUSIC_TIMEOUT', 'MUSIC_UPLOAD_BUSY']);
+const retryableCodes = new Set(['MUSIC_ENCODE', 'MUSIC_TIMEOUT', 'MUSIC_UPLOAD_BUSY', 'MUSIC_SCANNER_UNAVAILABLE']);
 const mediaError = z.object({ error: z.object({ code: z.string() }) });
 
 export function createMusicUseCases(
@@ -34,7 +34,8 @@ export function createMusicUseCases(
         }
         if (status === 'PENDING') {
           const response = await fetch(new URL(`/internal/music/${id}`, mediaUrl), {
-            method: 'PUT', redirect: 'error', signal: AbortSignal.timeout(90_000),
+            method: 'PUT', redirect: 'error', // Allow the bounded scan, storage calls and all FFmpeg stages to finish (103 s total).
+            signal: AbortSignal.timeout(110_000),
             headers: { authorization: `Bearer ${mediaToken}`, 'content-type': 'audio/mpeg', 'x-request-id': requestId },
             body: new Uint8Array(bytes),
           }).catch((error: unknown) => {
@@ -47,6 +48,10 @@ export function createMusicUseCases(
             const payload: unknown = await response.json().catch(() => null);
             const parsed = mediaError.safeParse(payload);
             const code = parsed.success ? parsed.data.error.code : '';
+            if (response.status === 413) {
+              await repo.discardInvalid(id, uploadHash);
+              throw new ApiError(413, 'MUSIC_TOO_LARGE', 'MP3 must be at most 5 MiB');
+            }
             if (response.status === 422 && invalidCodes.has(code)) {
               await repo.discardInvalid(id, uploadHash);
               throw new ApiError(422, code, 'The MP3 upload failed validation');

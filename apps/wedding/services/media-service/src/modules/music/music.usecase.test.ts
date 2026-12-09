@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { expect, it, vi } from 'vitest';
 import { createMusicStorage } from './music.usecase';
+import { ApiError } from '@/shared/http';
 
 const run = promisify(execFile);
 const id = '00000000-0000-4000-8000-000000000301';
@@ -49,7 +50,7 @@ it.each([1, 300])('scans and encodes %i seconds of valid MP3 audio using the act
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
-}, 30_000);
+}, 75_000);
 
 it('rejects an invalid file without storing it, then releases the upload lock', async () => {
   const { music, store, log } = fixture();
@@ -79,4 +80,14 @@ it('recovers an already stored reservation without overwriting or reprocessing a
   await music.upload(id, Buffer.from('same reserved bytes'), log);
   expect(scan).not.toHaveBeenCalled();
   expect(store.putOnce).not.toHaveBeenCalled();
+});
+
+it('reports scanner outages separately, does not store the file and permits retry', async () => {
+  const { music, store, scan, log } = fixture();
+  scan.mockRejectedValueOnce(new ApiError(503, 'SERVICE_UNAVAILABLE', 'Scanner unavailable'));
+  await expect(music.upload(id, Buffer.from('test bytes'), log)).rejects.toMatchObject({ code: 'MUSIC_SCANNER_UNAVAILABLE' });
+  expect(store.putOnce).not.toHaveBeenCalled();
+  expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ stage: 'scan' }), expect.any(String));
+  store.musicExists.mockResolvedValueOnce(true);
+  await expect(music.upload(id, Buffer.from('test bytes'), log)).resolves.toBeUndefined();
 });
