@@ -12,7 +12,7 @@ Dari apps/order, Node 24 dan Docker Compose v2:
 make config
 make dev
 ```
-Buka http://localhost:3140. Project order-dev dan .local/stack.env terpisah dari produksi.
+Buka http://localhost:3140. Project order-dev dan .local/stack.env terpisah dari produksi; scanner development bersama memakai project shared-dev.
 Bootstrap admin development memakai input tersembunyi dan skrip scripts/admin.mjs dalam service migrate; tests/e2e/run.sh melakukan bootstrap acak hanya pada stack disposable.
 ```sh
 npm ci

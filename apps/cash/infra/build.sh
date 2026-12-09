@@ -14,7 +14,9 @@ fi
 options=()
 if [[ -n ${BUILD_CA:-} ]]; then options+=(--secret "id=build_ca,src=$BUILD_CA"); fi
 for target in operator runtime; do
-  image="mumix-cash-$target:$release"
+  component=$target
+  [[ $target != runtime ]] || component=frontend
+  image="cash-$component:$release"
   if ! docker image inspect "$image" >/dev/null 2>&1; then
     if ! docker build "${options[@]}" --target "$target" --label "org.opencontainers.image.revision=$release" -t "$image" .; then
       printf 'Cash image build failed: %s\n' "$target" >&2

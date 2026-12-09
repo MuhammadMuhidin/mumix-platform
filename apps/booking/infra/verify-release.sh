@@ -18,7 +18,7 @@ load_booking() {
   while IFS='=' read -r key _; do unset "$key"; done <"$envfile"
   while IFS= read -r key; do unset "$key"; done < <(compgen -A variable COMPOSE_ || true)
 }
-dc(){ docker compose --env-file "$envfile" -p "$project" -f docker-compose.yml "$@"; }
+dc(){ COMPOSE_PROJECT_NAME="$project" SHARED_SCANNER_NETWORK=shared-dev_scanner docker compose --env-file "$envfile" -p "$project" -f docker-compose.yml "$@"; }
 phase_preflight() {
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]] || { echo 'Node 24 required'; exit 2; }
 [[ -z "$(git status --porcelain -- . ../../infra/deploy ../../Makefile)" ]] || { echo 'Clean checkout required'; exit 2; }
@@ -49,8 +49,6 @@ DB_CPUS=0.5
 DB_MEMORY=512m
 STORAGE_CPUS=0.5
 STORAGE_MEMORY=512m
-SCANNER_CPUS=1
-SCANNER_MEMORY=3g
 EOF
 # Compose interpolation must not inherit production credentials or overrides.
 while IFS='=' read -r key _; do unset "$key"; done <"$envfile"
@@ -73,19 +71,21 @@ npm test
 phase_build() {
 load_booking
 dc --profile provision config --quiet
-dc --profile provision build postgres minio scanner frontend migrate
+bash ../../infra/scanner/manage.sh build
+dc --profile provision build postgres minio frontend migrate
 }
 phase_integration() {
 load_booking
 touch "$phase_root/owned"
-dc up -d --no-build --wait --wait-timeout 420 postgres minio scanner
-dc exec -T postgres sh -s -- booking-postgres "$db" booking_migrator MIGRATOR_PASSWORD booking_runtime RUNTIME_PASSWORD < ../../infra/docker/verify-postgres-roles.sh
+bash ../../infra/scanner/manage.sh start-dev
+dc up -d --no-build --wait --wait-timeout 420 postgres minio
+dc exec -T postgres sh -s -- "$project-postgres" "$db" booking_migrator MIGRATOR_PASSWORD booking_runtime RUNTIME_PASSWORD < ../../infra/docker/verify-postgres-roles.sh
 dc --profile provision run --rm -T --no-deps storage-init
 dc --profile provision run --rm -T --no-deps migrate
 # Running again must preserve the migration history and succeed.
 dc --profile provision run --rm -T --no-deps migrate
 runtime_password=$(sed -n 's/^RUNTIME_PASSWORD=//p' "$envfile")
-dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@booking-postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs
+dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@$project-postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs
 # Bootstrap only the disposable test stack; password stays on stdin.
 fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 if [[ $CI_RUN_E2E == true ]]; then printf '%s\n' "$fixture_password" > "$phase_root/admin-password"; fi
@@ -114,8 +114,8 @@ phase_image() {
 load_booking
 image_list=$(dc --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
-[[ ${#images[@]} -eq 5 ]]
-bash ../../.github/scripts/scan-images.sh "${images[@]}"
+[[ ${#images[@]} -eq 4 ]]
+bash ../../.github/scripts/scan-images.sh "${images[@]}" shared-scanner:20261209-shared1
 dc --profile provision down --volumes --remove-orphans
 rm -f "$phase_root/owned"
 # Only successful gates produce an attestation for the exact checkout.
@@ -137,6 +137,9 @@ phase_cleanup() {
 if [[ -f $phase_root/owned ]]; then
   load_booking || return 1
   dc --profile provision down --volumes --remove-orphans
+fi
+if [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+  bash ../../infra/scanner/manage.sh cleanup-ci-dev
 fi
 }
 run_product_phases "$@"

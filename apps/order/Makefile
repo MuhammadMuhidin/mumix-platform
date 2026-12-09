@@ -5,11 +5,13 @@ help:
 config:
 	python3 infra/configure.py
 build: config
-	bash infra/local.sh --profile provision build scanner migrate frontend
+	bash ../../infra/scanner/manage.sh build
+	bash infra/local.sh --profile provision build migrate frontend
 dev: build
 	$(MAKE) start-dev
 start-dev:
-	bash infra/local.sh up -d --wait --wait-timeout 420 postgres minio scanner
+	bash ../../infra/scanner/manage.sh start-dev
+	bash infra/local.sh up -d --wait --wait-timeout 420 postgres minio
 	bash infra/local.sh --profile provision run --rm -T postgres-init
 	bash infra/local.sh exec -T postgres sh -s -- order-dev-postgres order order_migrator MIGRATOR_PASSWORD order_control CONTROL_PASSWORD order_tenant TENANT_PASSWORD < ../../infra/docker/verify-postgres-roles.sh
 	bash infra/local.sh --profile provision run --rm -T migrate

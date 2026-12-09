@@ -99,7 +99,7 @@ class FlowTests(unittest.TestCase):
         source = job("landing")
         ordered(source, "05 · Production build", "06 · Integration",
                 "07 · Source security", "07 · Scan tested runtime image", "08 · Cleanup")
-        self.assertIn("scan-images.sh mumix-store-frontend:local", source)
+        self.assertIn("scan-images.sh landing-frontend:local", source)
 
     def test_wedding_storage_build_keeps_all_images_and_is_disposable(self):
         source = job("wedding")
@@ -112,7 +112,7 @@ class FlowTests(unittest.TestCase):
         ordered(source, "daemon_cpus=", "export FRONTEND_CPUS=1 CORE_CPUS=1 BACKEND_CPUS=1 WORKER_CPUS=1",
                 'check-cpu-limits.py "$daemon_cpus"', "docker compose --parallel 2 build postgres")
         self.assertNotIn("wedding-storage-cache", source)
-        self.assertIn('s["minio"]["image"] == s["minio-init"]["image"]', source)
+        self.assertIn('s["minio"]["image"] == s["storage-init"]["image"]', source)
         self.assertIn('s["redis-app"]["image"] == s["redis-queue"]["image"]', source)
         self.assertIn("07 · Scan exact runtime and migration images", source)
 
@@ -318,10 +318,15 @@ esac
     def test_shared_scanner_contract(self):
         root = ROOT / "infra/scanner"
         scanner = (root / "docker-compose.yml").read_text()
+        self.assertIn("name: shared", scanner)
+        self.assertIn("image: shared-scanner:20261209-shared1", scanner)
+        self.assertIn("scanner_updates:", scanner)
+        self.assertIn("scanner_signatures:", scanner)
+        self.assertIn("dev.dozzle.group: MUMIX", scanner)
         self.assertIn("internal: true", scanner)
         self.assertNotIn("ports:", scanner)
         self.assertIn("cap_drop: [ALL]", scanner)
-        self.assertIn("MUMIX_SCANNER_MEMORY:-4g", scanner)
+        self.assertIn("SHARED_SCANNER_MEMORY:-4g", scanner)
         self.assertIn("infra/scanner/manage.sh", (ROOT / "infra/deploy/product.sh").read_text())
         dockerfile = (root / "Dockerfile").read_text()
         self.assertIn("USER clamav", dockerfile)
@@ -330,14 +335,68 @@ esac
         for product in ("cash", "order", "booking"):
             base = (ROOT / f"apps/{product}/docker-compose.yml").read_text()
             prod = (ROOT / f"apps/{product}/docker-compose.prod.yml").read_text()
-            self.assertIn("image: mumix-scanner:20261209-shared1", base)
-            self.assertIn("profiles: [local-scanner]", prod)
-            self.assertIn("name: mumix-scanner", prod)
-        self.assertNotIn("mumix-scanner", job("landing"))
+            self.assertNotIn("\n  scanner:", base)
+            self.assertNotIn("\n  scanner:", prod)
+            self.assertNotIn("local-scanner", prod)
+            self.assertIn("CLAMAV_HOST: shared-scanner", base)
+            self.assertIn("name: shared_scanner", prod)
+            self.assertIn("dev.dozzle.group: MUMIX", base)
+        self.assertNotIn("shared-scanner", job("landing"))
         self.assertIn("infra/scanner/probe.mjs", job("cash"))
         self.assertIn("infra/scanner/probe.mjs", job("wedding"))
         for product in ("booking", "order"):
             self.assertIn("infra/scanner/probe.mjs", (ROOT / f"apps/{product}/infra/verify-release.sh").read_text())
+
+    def test_canonical_docker_resource_names(self):
+        expected = {
+            "shared": ({"scanner"}, {"scanner", "scanner_updates"}, {"scanner_signatures"}),
+            "landing": ({"frontend"}, {"proxy"}, set()),
+            "wedding": ({"frontend", "core", "backend", "worker", "postgres", "redis-app", "redis-queue", "minio", "storage-init"},
+                        {"internal", "database", "app_cache", "queue", "media_storage", "proxy", "shared_scanner"},
+                        {"postgres_data", "redis_app_data", "redis_queue_data", "minio_data"}),
+            "order": ({"frontend", "postgres", "minio", "postgres-init", "storage-init", "migrate"},
+                      {"private", "front", "shared_scanner"}, {"postgres_data", "minio_data"}),
+            "booking": ({"frontend", "postgres", "minio", "storage-init", "migrate"},
+                        {"private", "front", "shared_scanner"}, {"postgres_data", "minio_data"}),
+            "cash": ({"frontend", "postgres", "minio", "storage-init"},
+                     {"private", "front", "shared_scanner"}, {"postgres_data", "minio_data"}),
+        }
+        def keys(source, section):
+            match = re.search(r"(?m)^" + section + r":\n([\s\S]*?)(?=^\S|\Z)", source)
+            return set(re.findall(r"(?m)^  ([a-z][a-z0-9_-]*):", match.group(1))) if match else set()
+        volumes, networks, containers = set(), set(), set()
+        for project, (services, network_keys, volume_keys) in expected.items():
+            directory = ROOT / ("infra/scanner" if project == "shared" else f"apps/{project}")
+            source = (directory / "docker-compose.yml").read_text()
+            self.assertIn(f"name: {project}\n", source)
+            self.assertEqual(keys(source, "services"), services)
+            self.assertEqual(keys(source, "networks"), network_keys)
+            self.assertEqual(keys(source, "volumes"), volume_keys)
+            self.assertNotRegex(source, r"(?m)^\s+hostname:")
+            self.assertEqual(source.count("dev.dozzle.group: MUMIX"), len(services))
+            for service in services:
+                container = f"{project}-{service}"
+                self.assertTrue("container_name: " + container in source or
+                                "container_name: ${COMPOSE_PROJECT_NAME:-" + project + "}-" + service in source)
+                containers.add(container)
+            volumes |= {f"{project}_{key}" for key in volume_keys}
+            networks |= {key if key in {"proxy", "shared_scanner"} else f"{project}_{key}" for key in network_keys}
+            if project in {"order", "booking", "cash"}:
+                overlay = (directory / "docker-compose.prod.yml").read_text()
+                self.assertIn("name: shared_scanner", overlay)
+                self.assertIn(f"aliases: [{project}-frontend]", overlay)
+                self.assertNotIn("local-scanner", overlay)
+            if project in {"wedding", "order", "booking", "cash"}:
+                self.assertIn("CLAMAV_HOST: shared-scanner", source)
+                self.assertIn('CLAMAV_PORT: "3310"', source)
+        cash_runtime = (ROOT / "apps/cash/docker-compose.runtime.yml").read_text()
+        self.assertIn("container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate", cash_runtime)
+        self.assertIn("dev.dozzle.group: MUMIX", cash_runtime)
+        containers.add("cash-migrate")
+        self.assertEqual(len(containers), 27)
+        self.assertEqual(len(networks), 14)
+        self.assertEqual(len(volumes), 11)
+        self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in networks | volumes))
 
     def test_final_gate(self):
         gate = job("verification")

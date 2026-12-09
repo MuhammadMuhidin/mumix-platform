@@ -213,7 +213,7 @@ class WeddingDeployPreflight(unittest.TestCase):
         docker = self.root / 'docker'
         docker.write_text('#!/bin/sh\n'
                           'case "$1 $2" in\n'
-                          '  "volume ls") [ "$FIXTURE_STATE" != down ] || exit 1; [ "$FIXTURE_STATE" != volume ] || echo wedding_postgres-data;;\n'
+                          '  "volume ls") [ "$FIXTURE_STATE" != down ] || exit 1; [ "$FIXTURE_STATE" != volume ] || echo wedding_postgres_data;;\n'
                           '  "ps -aq") [ "$FIXTURE_STATE" != container ] || echo fixture-container;;\n'
                           '  *) echo "Unexpected Docker command" >&2; exit 99;;\n'
                           'esac\n')

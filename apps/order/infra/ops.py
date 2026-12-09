@@ -109,7 +109,7 @@ def database_schema(rev):
     return compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "order", "-c", sql, capture=True).splitlines()
 
 def image_id(rev):
-    return run("docker", "image", "inspect", "--format", "{{.Id}}", "mumix-order-runtime:" + rev, capture=True)
+    return run("docker", "image", "inspect", "--format", "{{.Id}}", "order-frontend:" + rev, capture=True)
 
 def state():
     if not RELEASE.exists():
@@ -136,6 +136,22 @@ def verify(rev, record=None):
             status=run("curl", "--disable", "--proto", "=https", "--silent", "--show-error", "--max-time", "15", "--output", "/dev/null", "--write-out", "%{http_code}", ORIGIN + route, capture=True)
             if status != "200":
                 fail("Verifikasi domain publik gagal: HTTP "+status)
+
+def initialize_roles(rev):
+    # First deploy (and a retry after successful provisioning) must not rotate roles.
+    count = compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
+                    "-U", "postgres", "-d", "order", "-c",
+                    "SELECT count(*) FROM pg_roles WHERE rolname IN ('order_migrator','order_control','order_tenant')",
+                    capture=True)
+    if count == "0":
+        compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "postgres-init")
+    elif count != "3":
+        fail("Role PostgreSQL Order tidak lengkap; investigasi sebelum melanjutkan.")
+    probe = (ROOT.parents[1] / "infra/docker/verify-postgres-roles.sh").read_text()
+    compose(rev, "exec", "-T", "postgres", "sh", "-s", "--", "order-postgres", "order",
+            "order_migrator", "MIGRATOR_PASSWORD", "order_control", "CONTROL_PASSWORD",
+            "order_tenant", "TENANT_PASSWORD", stdin=probe)
+
 
 def ensure_admin(rev):
     count = compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "order", "-c", "SELECT count(*) FROM accounts WHERE role='ADMIN'", capture=True)
@@ -227,7 +243,7 @@ def main(action):
             print("Konfigurasi Order valid.")
             return
         if action == "images":
-            for name in ("mumix-order-runtime","mumix-order-operator"):
+            for name in ("order-frontend","order-operator"):
                 run("docker", "image", "ls", name)
             return
         if action in ("status","logs"):
@@ -254,6 +270,12 @@ def main(action):
                 validate_initial_resume(action, rev, active, pending)
             if active and not pending:
                 verify(active["revision"],active)
+            if action != "build":
+                volume_names = set(run("docker", "volume", "ls", "--format", "{{.Name}}", capture=True).splitlines())
+                if volume_names & {"order_postgres", "order_objects"}:
+                    fail("Volume Order lama ditemukan; gunakan instalasi bersih atau restore terverifikasi.")
+                if active and not {"order_postgres_data", "order_minio_data"} <= volume_names:
+                    fail("Volume rilis Order tidak lengkap; hentikan rollout.")
             # Fail before changing the live stack if required images cannot be built.
             compose(rev,"--profile","provision","build","migrate","frontend")
             if action == "build":
@@ -261,6 +283,8 @@ def main(action):
             run("docker","network","inspect","proxy",capture=True)
             atomic(PENDING,json.dumps({"revision":rev,"action":action})+"\n")
             compose(rev,"up","-d","--wait","postgres","minio")
+            if not active:
+                initialize_roles(rev)
             compose(rev,"--profile","provision","run","--rm","-T","--no-deps","storage-init")
             if active:
                 compose(active["revision"],"stop","frontend")

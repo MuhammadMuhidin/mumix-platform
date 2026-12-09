@@ -20,10 +20,10 @@ if ! [[ -x "$cache/trivy-0.76.2" ]]; then
 fi
 # Resolve every actual dependency image, including the locally built scanner.
 # A missing or extra service image is an error, not a silent skip.
-service_list=$(COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml config --images postgres minio storage-init scanner | sort -u)
+service_list=$(COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml config --images postgres minio storage-init | sort -u)
 mapfile -t services <<<"$service_list"
-[[ ${#services[@]} -eq 3 && -n "${services[0]}" ]] || { echo "Unexpected Cash dependency image list" >&2; exit 1; }
-images=("mumix-cash-runtime:$revision" "mumix-cash-operator:$revision" "${services[@]}")
+[[ ${#services[@]} -eq 2 && -n "${services[0]}" ]] || { echo "Unexpected Cash dependency image list" >&2; exit 1; }
+images=("cash-frontend:$revision" "cash-operator:$revision" "${services[@]}" shared-scanner:20261209-shared1)
 # Preserve the concrete image identities alongside their scan reports.
 : > "$reports/image-identities.txt"
 for image in "${images[@]}"; do

@@ -1,19 +1,17 @@
 services:
-  scanner:
-    profiles: [local-scanner]
   frontend:
     environment:
-      CLAMAV_HOST: mumix-scanner
+      CLAMAV_HOST: shared-scanner
     networks:
       private: {}
       front: {}
-      shared-scanner: {}
+      shared_scanner: {}
       proxy:
         aliases: [booking-frontend]
 networks:
   proxy:
     external: true
     name: proxy
-  shared-scanner:
+  shared_scanner:
     external: true
-    name: mumix-scanner
+    name: shared_scanner

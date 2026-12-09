@@ -3,7 +3,8 @@ COMPOSE = COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .l
 	node scripts/dev-env.mjs
 services: .local/stack.env
 	bash infra/build-dependencies.sh
-	$(COMPOSE) up -d --wait --wait-timeout 420 postgres minio scanner
+	bash ../../infra/scanner/manage.sh start-dev
+	$(COMPOSE) up -d --wait --wait-timeout 420 postgres minio
 	$(COMPOSE) exec -T postgres /usr/local/bin/cash-verify-db-auth
 	$(COMPOSE) run --rm storage-init
 migrate: services

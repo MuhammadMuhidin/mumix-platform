@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 const service = {
-  auth: () => process.env.AUTH_SERVICE_URL ?? 'http://auth-service:4001',
-  order: () => process.env.ORDER_SERVICE_URL ?? 'http://order-service:4002',
-  invitation: () => process.env.INVITATION_SERVICE_URL ?? 'http://invitation-service:4003',
-  media: () => process.env.MEDIA_SERVICE_URL ?? 'http://media-service:4004',
+  auth: () => process.env.AUTH_SERVICE_URL ?? 'http://wedding-core:4001',
+  order: () => process.env.ORDER_SERVICE_URL ?? 'http://wedding-backend:4002',
+  invitation: () => process.env.INVITATION_SERVICE_URL ?? 'http://wedding-backend:4003',
+  media: () => process.env.MEDIA_SERVICE_URL ?? 'http://wedding-backend:4004',
 };
 
 const errorEnvelope = z.strictObject({

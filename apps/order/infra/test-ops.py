@@ -155,5 +155,23 @@ class ReleaseContract(unittest.TestCase):
         self.assertEqual(kwargs["env"]["ORDER_REVISION"], "a" * 40)
 
 
+class InitialRolesTests(unittest.TestCase):
+    def test_fresh_role_setup_and_retry(self):
+        for count in ("0", "3"):
+            with self.subTest(count=count), patch.object(ops, "compose", return_value=count) as compose:
+                ops.initialize_roles("a"*40)
+                calls = [call.args for call in compose.call_args_list]
+                self.assertEqual(any("postgres-init" in args for args in calls), count == "0")
+                self.assertIn("order-postgres", calls[-1])
+                self.assertIn("MIGRATOR_PASSWORD", calls[-1])
+                self.assertIn("stdin", compose.call_args.kwargs)
+
+    def test_partial_roles_fail_closed(self):
+        with patch.object(ops, "compose", return_value="1") as compose:
+            with self.assertRaises(SystemExit):
+                ops.initialize_roles("a"*40)
+            compose.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

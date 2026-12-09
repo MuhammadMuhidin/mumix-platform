@@ -1,9 +1,10 @@
 #!/bin/sh
 set -eu
 umask 077
-export NO_PROXY=booking-minio,localhost,127.0.0.1 no_proxy=booking-minio,localhost,127.0.0.1
+: "${STORAGE_HOST:?missing STORAGE_HOST}"
+export NO_PROXY="$STORAGE_HOST,localhost,127.0.0.1" no_proxy="$STORAGE_HOST,localhost,127.0.0.1"
 attempt=0
-until mc alias set local http://booking-minio:9000 booking-root "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do
+until mc alias set local "http://$STORAGE_HOST:9000" booking-root "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1; do
  attempt=$((attempt+1))
  [ "$attempt" -lt 60 ] || exit 1
  sleep 2

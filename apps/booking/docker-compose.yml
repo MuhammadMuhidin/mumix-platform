@@ -2,7 +2,9 @@ name: booking
 services:
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-frontend
-    image: mumix-booking-runtime:${BOOKING_REVISION:?}
+    labels:
+      dev.dozzle.group: MUMIX
+    image: booking-frontend:${BOOKING_REVISION:?}
     build:
       context: .
       target: runtime
@@ -22,14 +24,15 @@ services:
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
       WHATSAPP_NUMBER: ${WHATSAPP_NUMBER:-}
-      DATABASE_URL: postgresql://booking_runtime:${RUNTIME_PASSWORD:?}@booking-postgres:5432/${BOOKING_DB_NAME:?}
+      DATABASE_URL: postgresql://booking_runtime:${RUNTIME_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-booking}-postgres:5432/${BOOKING_DB_NAME:?}
       BOOKING_TOKEN_SECRET: ${BOOKING_TOKEN_SECRET:?}
-      S3_ENDPOINT: http://booking-minio:9000
+      S3_ENDPOINT: http://${COMPOSE_PROJECT_NAME:-booking}-minio:9000
       S3_BUCKET: booking-private
       S3_ACCESS_KEY: booking-app
       S3_SECRET_KEY: ${STORAGE_PASSWORD:?}
-      CLAMAV_HOST: booking-scanner
-    networks: [private, front]
+      CLAMAV_HOST: shared-scanner
+      CLAMAV_PORT: "3310"
+    networks: [private, front, shared_scanner]
     healthcheck:
       test: ["CMD","/usr/local/bin/node","-e","fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)console.error('Booking readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Booking readiness request failed');process.exit(1)})"]
       interval: 15s
@@ -38,7 +41,9 @@ services:
       start_period: 30s
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-postgres
-    image: mumix-booking-postgres:17.12-alpine-20261209
+    labels:
+      dev.dozzle.group: MUMIX
+    image: booking-postgres:17.12-alpine-20261209
     build: {context: ./infra, dockerfile: postgres.Dockerfile}
     pull_policy: never
     restart: unless-stopped
@@ -53,10 +58,8 @@ services:
       MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?}
       RUNTIME_PASSWORD: ${RUNTIME_PASSWORD:?}
     volumes:
-      - database:/var/lib/postgresql/data
-    networks:
-      private:
-        aliases: [booking-postgres]
+      - postgres_data:/var/lib/postgresql/data
+    networks: [private]
     healthcheck:
       test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres -d \"$POSTGRES_DB\""]
       interval: 5s
@@ -64,7 +67,9 @@ services:
       retries: 20
   minio:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-minio
-    image: mumix-booking-minio:chainguard-20261209
+    labels:
+      dev.dozzle.group: MUMIX
+    image: booking-minio:chainguard-20261209
     build: {context: ./infra, dockerfile: minio.Dockerfile}
     pull_policy: never
     command: ["server","/data"]
@@ -74,38 +79,26 @@ services:
     environment:
       MINIO_ROOT_USER: booking-root
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
-    volumes: [objects:/data]
-    networks:
-      private:
-        aliases: [booking-minio]
-  scanner:
-    container_name: ${COMPOSE_PROJECT_NAME:-booking}-scanner
-    image: mumix-scanner:20261209-shared1
-    build: {context: ../../infra/scanner, dockerfile: Dockerfile}
-    pull_policy: never
-    restart: unless-stopped
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    cpus: ${SCANNER_CPUS:-1}
-    mem_limit: ${SCANNER_MEMORY:-3g}
-    volumes: [signatures:/var/lib/clamav]
-    networks:
-      private:
-        aliases: [booking-scanner]
-      front: {}
+    volumes: [minio_data:/data]
+    networks: [private]
   storage-init:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-storage-init
-    image: mumix-booking-minio:chainguard-20261209
+    labels:
+      dev.dozzle.group: MUMIX
+    image: booking-minio:chainguard-20261209
     pull_policy: never
     profiles: [provision]
     entrypoint: ["/bin/sh","/init/setup.sh"]
     environment:
+      STORAGE_HOST: ${COMPOSE_PROJECT_NAME:-booking}-minio
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
       STORAGE_PASSWORD: ${STORAGE_PASSWORD:?}
     networks: [private]
   migrate:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-migrate
-    image: mumix-booking-operator:${BOOKING_REVISION:?}
+    labels:
+      dev.dozzle.group: MUMIX
+    image: booking-operator:${BOOKING_REVISION:?}
     profiles: [provision]
     build:
       context: .
@@ -113,13 +106,15 @@ services:
       args:
         BOOKING_REVISION: ${BOOKING_REVISION:?}
     environment:
-      MIGRATION_DATABASE_URL: postgresql://booking_migrator:${MIGRATOR_PASSWORD:?}@booking-postgres:5432/${BOOKING_DB_NAME:?}
-      DATABASE_URL: postgresql://booking_runtime:${RUNTIME_PASSWORD:?}@booking-postgres:5432/${BOOKING_DB_NAME:?}
+      MIGRATION_DATABASE_URL: postgresql://booking_migrator:${MIGRATOR_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-booking}-postgres:5432/${BOOKING_DB_NAME:?}
+      DATABASE_URL: postgresql://booking_runtime:${RUNTIME_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-booking}-postgres:5432/${BOOKING_DB_NAME:?}
     networks: [private]
 networks:
   private: {internal: true}
   front: {}
+  shared_scanner:
+    external: true
+    name: ${SHARED_SCANNER_NETWORK:-shared_scanner}
 volumes:
-  database: {}
-  objects: {}
-  signatures: {}
+  postgres_data: {}
+  minio_data: {}

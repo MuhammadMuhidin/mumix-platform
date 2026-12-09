@@ -75,7 +75,7 @@ fi
 
 check_existing_schema() {
   local running domain service
-  docker volume inspect wedding_postgres-data wedding_auth-redis-data wedding_redis-data wedding_minio-data >/dev/null
+  docker volume inspect wedding_postgres_data wedding_redis_app_data wedding_redis_queue_data wedding_minio_data >/dev/null
   running=$(docker compose ps --status running --services)
   for service in postgres redis-app redis-queue minio; do
     if ! grep -Fxq "$service" <<< "$running"; then
@@ -132,7 +132,7 @@ if [[ $require_schema_match == 0 ]]; then
     database_url=$(bash infra/deploy/database-access.sh migration-url "$service")
     for attempt in 1 2 3; do
       echo "Migrasi dan verifikasi $service-service (percobaan $attempt/3)..."
-      if DATABASE_URL="$database_url" docker run --rm --network wedding-database \
+      if DATABASE_URL="$database_url" docker run --rm --network wedding_database \
         -e DATABASE_URL "$(migration_image "$service")" \
         && bash infra/deploy/database-access.sh verify "$service"; then
         break
@@ -157,7 +157,7 @@ fi
 for service in auth order invitation media; do
   bash infra/deploy/database-access.sh provision "$service"
 done
-docker compose --profile provision run --rm --no-deps --pull never --name "$project-minio-init" -T minio-init
+docker compose --profile provision run --rm --no-deps --pull never --name "$project-storage-init" -T storage-init
 
 if [[ $mode == deploy ]]; then
   docker compose run --rm --no-deps -T -e ADMIN_EMAIL -e ADMIN_PASSWORD \

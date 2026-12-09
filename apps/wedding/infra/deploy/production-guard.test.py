@@ -10,7 +10,7 @@ spec.loader.exec_module(guard)
 
 class GuardTest(unittest.TestCase):
     def setUp(self):
-        self.config = {"name": "wedding", "volumes": {"postgres-data": {"name": "wedding_postgres-data"}}}
+        self.config = {"name": "wedding", "volumes": {"postgres_data": {"name": "wedding_postgres_data"}}}
         self.before = {
             "auth": {"counts": {"users": 2, "admins": 1}},
             "order": {"counts": {"orders": 1}, "themes": {"a": {"active": True, "version": 2}}},
@@ -26,13 +26,17 @@ class GuardTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             guard.check_identity(self.config, {"mumix-wedding_postgres-data"}, [], "deploy")
 
+    def test_previous_canonical_volume_blocks_fresh_deploy(self):
+        with self.assertRaises(ValueError):
+            guard.check_identity(self.config, {"wedding_postgres-data"}, [], "deploy")
+
     def test_valid_volume(self):
-        guard.check_identity(self.config, {"wedding_postgres-data"}, [], "update")
+        guard.check_identity(self.config, {"wedding_postgres_data"}, [], "update")
 
     def test_minio_existing_volume_blocks_unverified_image_change(self):
-        self.config["volumes"]["minio-data"] = {"name": "wedding_minio-data"}
+        self.config["volumes"]["minio_data"] = {"name": "wedding_minio_data"}
         self.config["services"] = {"minio": {"image": "wedding-minio:new"}}
-        volumes = {"wedding_postgres-data", "wedding_minio-data"}
+        volumes = {"wedding_postgres_data", "wedding_minio_data"}
         with self.assertRaisesRegex(ValueError, "cutover"):
             guard.check_identity(self.config, volumes, [], "update")
         old = {"Name": "/wedding-minio", "Config": {"Image": "wedding-minio:old", "Labels": {
@@ -45,9 +49,9 @@ class GuardTest(unittest.TestCase):
 
     def test_proxy_collision(self):
         container = {"Name": "/old", "Config": {"Labels": {}}, "State": {"Running": True},
-                     "NetworkSettings": {"Networks": {"proxy": {"Aliases": ["web-frontend"]}}}}
+                     "NetworkSettings": {"Networks": {"proxy": {"Aliases": ["wedding-frontend"]}}}}
         with self.assertRaises(ValueError):
-            guard.check_identity(self.config, {"wedding_postgres-data"}, [container], "update")
+            guard.check_identity(self.config, {"wedding_postgres_data"}, [container], "update")
 
     def test_empty_production_baseline(self):
         self.before["auth"]["counts"]["admins"] = 0

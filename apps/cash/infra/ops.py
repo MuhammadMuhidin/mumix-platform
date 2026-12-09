@@ -66,7 +66,7 @@ def config(path):
         "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_MODE", "BACKUP_LOCAL_DIR", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
         "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD",
         "MINIO_ROOT_PASSWORD", "STORAGE_SECRET_KEY", "RATE_KEY",
-    } | {s + "_" + suffix for s in ("APP", "DB", "STORAGE", "SCANNER") for suffix in ("MEMORY", "CPUS")}
+    } | {s + "_" + suffix for s in ("APP", "DB", "STORAGE") for suffix in ("MEMORY", "CPUS")}
     require(settings.keys() <= allowed, "Ada nama konfigurasi yang tidak dikenal.")
     passwords = [settings.get(k, "") for k in ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD",
                  "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD", "MINIO_ROOT_PASSWORD",
@@ -81,7 +81,6 @@ def config(path):
     require(re.fullmatch("[0-9]{1,5}", settings.get("APP_PORT", "")) and
             1024 <= int(settings["APP_PORT"]) <= 65535, "Port tidak valid.")
     for service in ("APP", "DB", "STORAGE"):
-        # Production scanner resources are configured centrally; legacy keys remain accepted.
         require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", settings.get(service+"_CPUS", ""))
                 and float(settings[service+"_CPUS"]) > 0 and
                 re.fullmatch("[1-9][0-9]*[mMgG]", settings.get(service+"_MEMORY", "")),
@@ -143,7 +142,7 @@ def persist(record):
 
 def tag(revision):
     require(re.fullmatch("[0-9a-f]{40}", revision), "Revisi rilis wajib SHA penuh.")
-    env.update(APP_IMAGE="mumix-cash-runtime:"+revision, OPERATOR_IMAGE="mumix-cash-operator:"+revision)
+    env.update(APP_IMAGE="cash-frontend:"+revision, OPERATOR_IMAGE="cash-operator:"+revision)
 
 
 def image_id(image, revision):
@@ -333,7 +332,7 @@ def restore():
             and not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+project])
             and not any(run(["docker", "volume", "inspect", project+"_"+suffix], check=False,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-                        for suffix in ("objects", "postgres", "signatures")), "Project tujuan sudah dipakai.")
+                        for suffix in ("minio_data", "postgres_data", "objects", "postgres", "signatures")), "Project tujuan sudah dipakai.")
     local = name.endswith(".tar")
     if local:
         source = local_backup_dir(restore_source=True)/name
@@ -352,6 +351,7 @@ def restore():
             run(["gpg", "--batch", "--output", str(path/"plain.tar"), "--decrypt", str(path/"encrypted")])
         manifest = read_backup_tar(path/"plain.tar", path)
         build_release()
+        run(["bash", "../../infra/scanner/manage.sh", "start-dev"])
         databases()
         dc("run", "--rm", "-T", "storage-init")
         with (path/"database.dump").open("rb") as stream:
@@ -367,7 +367,7 @@ def existing_services(current, expected, require_schema_match=False):
     """Check persistent state before Compose can create or replace it."""
     if not current:
         return False
-    for suffix in ("postgres", "objects"):
+    for suffix in ("postgres_data", "minio_data"):
         run(["docker", "volume", "inspect", project+"_"+suffix], stdout=subprocess.DEVNULL)
 
     # A changed storage engine or schema needs a snapshot from the old binaries.
@@ -407,6 +407,10 @@ def check_project_identity():
     """Fail closed before a clean production cutover; never remove legacy resources."""
     if project != "cash":
         return
+    for suffix in ("postgres", "objects"):
+        require(run(["docker", "volume", "inspect", "cash_"+suffix], check=False,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0,
+                "Volume Cash lama ditemukan; lakukan clean installation atau restore terverifikasi.")
     require(not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=mumix-cash-prod"]),
             "Container project lama masih ada. Hentikan dan hapus container lama secara manual; volume tidak dihapus.")
     marker = directory / "deployment-started"
@@ -414,7 +418,7 @@ def check_project_identity():
         require(not output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=cash"])
                 and not any(run(["docker", "volume", "inspect", "cash_"+suffix], check=False,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-                            for suffix in ("postgres", "objects", "signatures")),
+                            for suffix in ("postgres_data", "minio_data", "postgres", "objects", "signatures")),
                 "Project cash sudah memiliki resource. Periksa data lama sebelum instalasi baru; tidak ada data dihapus.")
         marker.touch(exist_ok=False)
 
@@ -499,6 +503,8 @@ def deploy(require_schema_match=False, create_admin=False):
                 "Network proxy belum ada. Gunakan network NPM yang sudah tersedia.")
     dc("--profile", "operator", "config", "--quiet")
     build_release()
+    if project != "cash":
+        run(["bash", "../../infra/scanner/manage.sh", "start-dev"])
     ident = image_id(env["APP_IMAGE"], revision)
     image_id(env["OPERATOR_IMAGE"], revision)
     expected = approved()
@@ -526,8 +532,6 @@ def deploy(require_schema_match=False, create_admin=False):
             dc("stop", "-t", "45", "frontend")
             dc("run", "--rm", "-T", "--no-deps", "migrate")
             require(history() == expected, "Histori setelah migrasi berbeda.")
-        if project != "cash":
-            dc("up", "-d", "--wait", "--wait-timeout", "420", "scanner")
     start_app()
     check_data_services_running()
     check_readiness()
@@ -545,7 +549,7 @@ def deploy(require_schema_match=False, create_admin=False):
 
 def check_data_services_running():
     running = dc("ps", "--status", "running", "--services", text=True, stdout=subprocess.PIPE).stdout.split()
-    required = {"postgres", "minio"} if project == "cash" else {"postgres", "minio", "scanner"}
+    required = {"postgres", "minio"}
     missing = required - set(running)
     require(not missing, "Layanan existing Cash belum berjalan: " + ", ".join(sorted(missing)))
 
@@ -672,7 +676,8 @@ if __name__ == "__main__":
             and settings.get("APP_ORIGIN") == "https://cash.mumix.biz.id"), "Origin tidak cocok dengan project.")
     # Compose shell precedence must never substitute inherited DB credentials or volume names.
     env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
-    env.update(settings, TRUST_PROXY_IP="yes", COMPOSE_PROJECT_NAME=project)
+    env.update(settings, TRUST_PROXY_IP="yes", COMPOSE_PROJECT_NAME=project,
+               SHARED_SCANNER_NETWORK="shared_scanner" if project == "cash" else "shared-dev_scanner")
     compose = compose_command(project, settings)
     record_path = directory/"release.json"
     schema_match = os.environ.get("REQUIRE_SCHEMA_MATCH", "0") or "0"

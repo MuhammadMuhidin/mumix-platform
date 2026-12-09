@@ -68,9 +68,9 @@ if [[ ( $action == admin || $action == reset-password ) && $product == landing ]
 fi
 if [[ $action == images ]]; then
   case "$product" in
-    landing) filters=(mumix-store-frontend) ;;
-    wedding) filters=(wedding-frontend wedding-core wedding-backend wedding-minio wedding-minio-init 'wedding-migrate-*') ;;
-    cash) filters=(mumix-cash-runtime mumix-cash-operator) ;;
+    landing) filters=(landing-frontend) ;;
+    wedding) filters=(wedding-frontend wedding-core wedding-backend wedding-postgres wedding-redis wedding-minio 'wedding-migrate-*') ;;
+    cash) filters=(cash-frontend cash-operator cash-postgres cash-minio) ;;
   esac
   for image in "${filters[@]}"; do
     docker image ls --filter "reference=$image" --format '{{.Repository}}:{{.Tag}} {{.ID}}'

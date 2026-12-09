@@ -72,7 +72,7 @@ elif [[ "$mode" == migration-url ]]; then
 import os
 from urllib.parse import quote
 q=lambda k:quote(os.environ[k],safe="")
-print("postgresql://"+q("DB_OWNER")+":"+q("DB_PASSWORD")+"@postgres:5432/"+q("DB_NAME")+"?schema=public")
+print("postgresql://"+q("DB_OWNER")+":"+q("DB_PASSWORD")+"@wedding-postgres:5432/"+q("DB_NAME")+"?schema=public")
 '
 elif [[ "$mode" == snapshot ]]; then
   # A missing/empty migration history must never be initialized by make update.
