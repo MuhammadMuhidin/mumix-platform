@@ -187,6 +187,19 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await send({action:'activate',tenantId:tenant.id,packageId:plan.id,reference:'setup-'+suffix});
  const context=await browser.newContext({baseURL:origin});
  try{const owner=await context.newPage();await owner.goto('/login');await owner.getByLabel('Nama pengguna').fill(username);await owner.getByLabel('Kata sandi').fill(password);await owner.getByRole('button',{name:'Masuk'}).click();await expect(owner).toHaveURL(/\/dashboard\/change-password$/);await expect(owner.getByLabel('Kata sandi saat ini')).toHaveCount(0);const next='Permanent-'+crypto.randomUUID();await owner.getByLabel('Kata sandi baru',{exact:true}).fill(next);await owner.getByLabel('Ulangi kata sandi').fill(next);await owner.getByRole('button',{name:'Simpan kata sandi'}).click();await expect(owner).toHaveURL(/\/dashboard$/);
+ const accountViewport=owner.viewportSize();
+ for(const width of [390,1440]){
+  await owner.setViewportSize({width,height:844});
+  await owner.getByLabel('Buka menu akun').click();
+  const menu=owner.locator('.mumix-dashboard-account');
+  const subscription=menu.getByRole('link',{name:'Langganan',exact:true});
+  if(width===1440)await subscription.press('Enter');else await subscription.click();
+  await expect(menu).toHaveJSProperty('open',false);
+  await expect(owner).toHaveURL(/\/dashboard\?bagian=langganan-saya$/);
+  await expect(owner.getByRole('heading',{name:'Langganan saya',exact:true})).toBeVisible();
+  await owner.goto('/dashboard');
+ }
+ if(accountViewport)await owner.setViewportSize(accountViewport);
  const setup=owner.getByRole('region',{name:'Siapkan layanan reservasi Anda'});await expect(setup).toBeVisible();await expect(setup.locator('li').filter({hasText:'Tambahkan sumber daya aktif'})).toContainText('Belum selesai');
  await owner.goto('/dashboard?bagian=usaha');
  const profileForm=owner.locator('.booking-profile-form');await expect(profileForm).toBeVisible();

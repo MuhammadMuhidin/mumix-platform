@@ -127,8 +127,20 @@ export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, 
     observe?.(page);
     const secret = await activatePassword(page, username, temporary, capture);
     await expect(page.getByText("Menunggu aktivasi",{exact:true})).toBeVisible();
+    const accountViewport=page.viewportSize();
+    for(const size of [mobile,{width:1440,height:900}]){
+      await page.setViewportSize(size);
+      await page.getByLabel("Buka menu akun").click();
+      const menu=page.locator(".mumix-dashboard-account");
+      const subscription=menu.getByRole("link",{name:"Langganan",exact:true});
+      if(size.width===1440)await subscription.press("Enter");else await subscription.click();
+      await expect(menu).toHaveJSProperty("open",false);
+      await expect(page).toHaveURL(/\/dashboard\/subscription$/);
+      await expect(page.getByText("Belum ada paket",{exact:true})).toBeVisible();
+      await page.goto("/dashboard");
+    }
+    if(accountViewport)await page.setViewportSize(accountViewport);
     await page.goto("/dashboard/subscription");
-    await expect(page.getByText("Belum ada paket",{exact:true})).toBeVisible();
     const row=admin.getByRole("row").filter({hasText:username});
     await row.getByRole("button",{name:"Aktifkan",exact:true}).click();
     const activation=admin.getByRole("dialog",{name:"Aktifkan "+name});
