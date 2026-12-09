@@ -22,7 +22,7 @@ export default function SubscriptionCard({name,price,duration,reference,savings,
   {description?.trim()&&<p className="mumix-subscription-description">{description}</p>}
   <div className="mumix-subscription-actions">
    <button ref={trigger} className="mumix-subscription-details" type="button" aria-haspopup="dialog" onClick={openDetails}><span aria-hidden="true">ⓘ</span><span>Lihat detail yang didapat</span><span aria-hidden="true">›</span></button>
-   {href?<a className="mumix-subscription-cta" href={href}>Pilih paket <span aria-hidden="true">→</span></a>:<><button className="mumix-subscription-cta" type="button" disabled>Pilih paket</button><p className="mumix-subscription-meta">Pemesanan WhatsApp belum tersedia.</p></>}
+   {href?<a className="mumix-subscription-cta" href={href} target="_blank" rel="noopener noreferrer">Pilih paket <span aria-hidden="true">→</span></a>:<><button className="mumix-subscription-cta" type="button" disabled>Pilih paket</button><p className="mumix-subscription-meta">Pemesanan WhatsApp belum tersedia.</p></>}
   </div>
   <dialog ref={dialog} className="mumix-subscription-dialog" aria-labelledby={title} onClose={()=>trigger.current?.focus()} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close();}}>
    <div className="mumix-subscription-dialog-inner"><div className="mumix-subscription-heading"><div><small>{name}</small><h2 ref={heading} id={title} tabIndex={-1}>Detail yang didapat</h2></div></div>
