@@ -31,7 +31,7 @@ export function adminCustomers(token:string|undefined,q:unknown,status:unknown,p
   const where={...outletSearch(q),...filter,...accountFilter};
   const window=pageWindow(page,await tx.outlet.count({where}));
   const [outlets,plans]=await Promise.all([
-   tx.outlet.findMany({where,select:{id:true,name:true,slug:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{username:true}},subscriptions:{take:1,orderBy:[{created_at:"desc"},{id:"desc"}],select:{plan_name:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:window.skip,take:window.take}),
+   tx.outlet.findMany({where,select:{id:true,name:true,slug:true,enabled:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{username:true}},subscriptions:{take:1,orderBy:[{created_at:"desc"},{id:"desc"}],select:{plan_name:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:window.skip,take:window.take}),
    tx.plan.findMany({where:{active:true},orderBy:planOrder})
   ]);
   return {outlets,plans,window};

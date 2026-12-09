@@ -1,4 +1,13 @@
 -- Latest-schema RLS, FK, sequence, immutable outlet and least-privilege checks.
+-- Exercise the new customer-facing subscription projection under the actual tenant role.
+INSERT INTO accounts(id,username,password_hash,role,must_change_password)
+ VALUES ('20000000-0000-4000-8000-000000000004','contract-platform-admin','fixture','ADMIN',false);
+INSERT INTO plans(id,name,duration_days,price)
+ VALUES ('80000000-0000-4000-8000-000000000001','Isolation fixture',30,69000);
+INSERT INTO subscriptions(tenant_id,plan_id,plan_name,duration_days,price,starts_at,ends_at,admin_id)
+ SELECT id,'80000000-0000-4000-8000-000000000001','Isolation fixture',30,69000,
+ now(),now()+interval '30 days','20000000-0000-4000-8000-000000000004'
+ FROM outlets WHERE id IN ('10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002');
 SET LOCAL ROLE order_tenant;
 SELECT set_config('mumix.tenant_id','10000000-0000-4000-8000-000000000001',true);
 
@@ -7,6 +16,20 @@ BEGIN
  IF (SELECT count(*) FROM outlets)<>1 OR (SELECT count(*) FROM categories)<>1 OR (SELECT count(*) FROM orders)<>1 THEN
   RAISE EXCEPTION 'Tenant isolation failed';
  END IF;
+ IF (SELECT count(tenant_id) FROM subscriptions)<>1 OR NOT EXISTS(
+  SELECT tenant_id,plan_name,duration_days,starts_at,ends_at FROM subscriptions
+  WHERE tenant_id='10000000-0000-4000-8000-000000000001' AND plan_name='Isolation fixture'
+ ) THEN RAISE EXCEPTION 'Subscription snapshot isolation failed'; END IF;
+ BEGIN
+  PERFORM price FROM subscriptions;
+  RAISE EXCEPTION 'Tenant can read restricted subscription payment fields';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ BEGIN
+  UPDATE subscriptions SET ends_at=now()+interval '60 days';
+  RAISE EXCEPTION 'Tenant can extend own subscription';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
  BEGIN
   INSERT INTO categories(tenant_id,name) VALUES('10000000-0000-4000-8000-000000000002','Denied');
   RAISE EXCEPTION 'Cross-tenant insert accepted';
@@ -23,7 +46,7 @@ BEGIN
 END $$;
 SELECT set_config('mumix.tenant_id','',true);
 DO $$ BEGIN
- IF EXISTS(SELECT 1 FROM orders) OR EXISTS(SELECT 1 FROM categories) THEN RAISE EXCEPTION 'Unscoped data leaked'; END IF;
+ IF EXISTS(SELECT 1 FROM orders) OR EXISTS(SELECT 1 FROM categories) OR EXISTS(SELECT tenant_id FROM subscriptions) THEN RAISE EXCEPTION 'Unscoped data leaked'; END IF;
 END $$;
 RESET ROLE;
 SET LOCAL ROLE order_control;
