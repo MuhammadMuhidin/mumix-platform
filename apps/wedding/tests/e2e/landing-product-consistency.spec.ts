@@ -9,8 +9,11 @@ test('landing and collections describe the same invitation features and limits',
     await expect(page.getByRole('heading', { name: 'Mulai usaha digitalmu' })).toBeVisible();
     const footer = page.locator('footer.mumix-ecosystem-footer');
     await expect(footer).toHaveCount(1);
-    await expect(footer.getByRole('link')).toHaveAttribute('href', 'https://www.mumix.biz.id/');
-    await expect(footer.getByRole('link')).toHaveCount(1);
+    await expect(footer.getByRole('link')).toHaveCount(3);
+    await expect(footer.getByRole('link', {name:'MUMIX',exact:true})).toHaveAttribute('href','https://www.mumix.biz.id/');
+    await expect(footer.getByRole('link', {name:'+6288808309366'})).toHaveAttribute('href','https://wa.me/6288808309366');
+    await expect(footer.getByRole('link', {name:'dummy.porpose@gmail.com'})).toHaveAttribute('href','mailto:dummy.porpose@gmail.com');
+    await expect(footer.locator('.mumix-footer-copyright')).toHaveText(/^© 2022–\d{4} MUMIX$/);
     await expect(footer.locator('nav')).toHaveCount(0);
     const landing = page.locator('.mumix-home-proof');
     await expect(landing.locator('.mumix-home-proof-card')).toHaveCount(6);

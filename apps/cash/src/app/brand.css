@@ -83,27 +83,85 @@ body[data-mumix-product="booking"]>main:has(>.mumix-auth-wrap){min-height:0;padd
 .mumix-password-input::-ms-reveal,.mumix-password-input::-ms-clear{display:none}
 .mumix-login .mumix-password-field,.mumix-admin-login .mumix-password-field{margin-bottom:.75rem}
 
-/* Minimal ecosystem footer: marketing homepages only. */
+/* Shared ecosystem footer: marketing homepages only. */
 footer.mumix-ecosystem-footer {
   box-sizing: border-box;
   display: block;
-  width: min(75rem, calc(100% - 1.5rem));
+  width: min(75rem, 100%);
   max-width: 75rem;
   margin: 1.25rem auto 0;
-  padding: .5rem 0 .75rem;
-  background: transparent;
-  border: 0;
-  border-top: 1px solid #cbd5df;
-  border-radius: 0;
+  padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem) .85rem;
+  background: #f6f8fa;
+  border: 1px solid #e1e7ed;
+  border-radius: 16px;
   box-shadow: none;
+  color: #475569;
+  text-align: left;
+  font: 400 .875rem/1.5 system-ui, sans-serif;
+}
+footer.mumix-ecosystem-footer .mumix-footer-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+footer.mumix-ecosystem-footer .mumix-footer-identity { min-width: 0; }
+footer.mumix-ecosystem-footer .mumix-footer-identity p {
+  margin: .25rem 0 0;
+  color: #52616e;
+  font: inherit;
+}
+footer.mumix-ecosystem-footer a {
+  color: #475569;
+  font: inherit;
+  text-decoration: none;
+}
+footer.mumix-ecosystem-footer a:hover { color: #253746; text-decoration: underline; }
+footer.mumix-ecosystem-footer a:focus-visible {
+  outline: 2px solid #253746;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+footer.mumix-ecosystem-footer .mumix-footer-brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #253746;
+  font: 800 1.25rem/1.15 system-ui, sans-serif;
+  letter-spacing: -.035em;
+}
+footer.mumix-ecosystem-footer .mumix-footer-contacts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .125rem;
+  min-width: 0;
+}
+footer.mumix-ecosystem-footer .mumix-footer-contacts > * {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+footer.mumix-ecosystem-footer .mumix-footer-contacts svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+footer.mumix-ecosystem-footer .mumix-footer-copyright {
+  margin: 1rem 0 0;
+  padding-top: .85rem;
+  border-top: 1px solid #cbd5e1;
   color: #52616e;
   text-align: center;
   font: 400 .8rem/1.5 system-ui, sans-serif;
 }
-.mumix-ecosystem-footer p { margin: 0; min-height: 44px; display: flex; align-items: center; justify-content: center; }
-.mumix-ecosystem-footer a { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 44px; color: #253746; font: inherit; text-decoration: underline; text-underline-offset: .2em; }
-.mumix-ecosystem-footer a:hover { color: #52616e; }
-.mumix-ecosystem-footer a:focus-visible { outline: 2px solid #253746; outline-offset: 3px; border-radius: 4px; }
+@media (max-width: 44rem) {
+  footer.mumix-ecosystem-footer .mumix-footer-main { flex-direction: column; gap: .75rem; }
+  footer.mumix-ecosystem-footer .mumix-footer-contacts { align-items: flex-start; }
+}
 
 /* Reserve the mobile dock only on pages where it is actually present and visible. */
 @media(max-width:44rem){

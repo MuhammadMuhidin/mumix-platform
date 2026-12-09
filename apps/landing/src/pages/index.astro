@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import '../styles/brand.css';
 import '../styles/media-skeleton.css';
+import EcosystemFooter from '../components/ecosystem-footer.astro';
 import ProductPreview from '../components/ProductPreview.astro';
 const wedding = { type: 'Undangan digital', href: 'https://wedding.mumix.biz.id/', description: 'Buat undangan pernikahan digital yang elegan. Pilih desain, lengkapi detail, dan bagikan kepada orang terkasih.', features: ['Desain pilihan', 'RSVP & ucapan', 'Galeri & video'], icon: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z' };
 const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', description: 'Catat kas masuk, kas keluar, saldo, dan laporan keuangan dengan lebih teratur.', features: ['Kas masuk & keluar', 'Saldo', 'Laporan'], icon: 'M3 6h18v13H3z M3 9h18 M15 13h6 M16 15h.01' };
@@ -183,7 +184,7 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
     <div class="about-values"><div><span aria-hidden="true">✧</span><strong>Desain yang nyaman</strong><p>Pengalaman yang mudah dipahami dan digunakan di berbagai perangkat.</p></div><div><span aria-hidden="true">✧</span><strong>Fokus pada kebutuhan</strong><p>Setiap aplikasi dibangun untuk tujuan dan alur kerja yang spesifik.</p></div></div>
   </section>
 </main>
-<footer class="mumix-ecosystem-footer"><p><span>© <span data-mumix-copyright-year>{new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric' }).format(new Date())}</span> MUMIX</span></p></footer>
+<EcosystemFooter />
 <script is:inline type="module" src="/assets/landing-navigation.js?v=2"></script>
 <script is:inline type="module" src="/assets/landing-media.js?v=1"></script>
 <script is:inline type="module" src="/assets/landing-copyright.js?v=1"></script>

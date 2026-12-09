@@ -1,5 +1,4 @@
-import CopyrightYear from './components/copyright-year';
-import { copyrightYear } from './components/copyright-year.mjs';
+import EcosystemFooter from './components/ecosystem-footer';
 import SubscriptionCard from './components/subscription-card';
 const packageDetails={product:"Mumix Booking",features:["Halaman reservasi dan tautan status privat tanpa akun pelanggan","Layanan, sumber daya eksklusif/bersama, kapasitas dan sesi","Jadwal operasional, durasi, buffer dan blok jadwal","Reservasi mandiri atau manual; konfirmasi sesuai aturan layanan","Bayar di tempat, DP atau lunas di muka dengan verifikasi manual","Unggah bukti pembayaran, rekonsiliasi dan pencatatan refund","Pembatalan dan penjadwalan ulang sesuai kebijakan layanan","Check-in manual atau QR","Daftar dan kalender reservasi; akun pemilik dan staf","Laporan operasional, pelanggan dan keuangan sesuai hak akses; ekspor Excel/PDF"],scope:"Satu cabang",expiry:"Reservasi baru ditutup; riwayat dan penyelesaian reservasi lama sesuai aturan akun."};
 import {publicPackages} from '../server/packages.mjs';
@@ -26,6 +25,6 @@ export default async function Home(){
  return <SubscriptionCard key={p.id} name={p.name} price={price} duration={p.duration_days+" hari"} reference={reference} savings={savingLabel} monthly={monthly!==null?money(monthly):null} featured={Boolean(p.featured)} description={p.description??null} href={href} details={packageDetails}/>;
  })}</div>:<p className="booking-empty">Belum ada paket yang tersedia.</p>}</section>
  <section id="faq"><div className="booking-heading"><h2>Pertanyaan umum</h2></div><div className="booking-faq">{faqs.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
- <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX"><span>© <CopyrightYear initialYear={copyrightYear()} /> MUMIX</span> <span aria-hidden="true">↗</span></a></p></footer>
+ <EcosystemFooter />
  </div>;
 }

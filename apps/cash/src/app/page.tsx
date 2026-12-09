@@ -1,5 +1,4 @@
-import CopyrightYear from './components/copyright-year';
-import { copyrightYear } from './components/copyright-year.mjs';
+import EcosystemFooter from './components/ecosystem-footer';
 import { publicPlans } from "@/modules/transparency/service";
 import { formatMoney } from "@/modules/finance/input";
 import { config } from "@/shared/config";
@@ -148,7 +147,7 @@ export default async function Home() {
           </details>
         ))}
       </section>
-      <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX"><span>© <CopyrightYear initialYear={copyrightYear()} /> MUMIX</span> <span aria-hidden="true">↗</span></a></p></footer>
+      <EcosystemFooter />
     </div>
   );
 }

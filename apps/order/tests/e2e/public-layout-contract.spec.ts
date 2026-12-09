@@ -24,8 +24,11 @@ for (const width of [390, 1440]) {
     const footer = page.locator("footer.mumix-ecosystem-footer");
     await expect(footer).toHaveCount(1);
     await expect(footer).toBeVisible();
-    await expect(footer.getByRole("link")).toHaveCount(1);
-    await expect(footer.getByRole("link", { name: "© MUMIX — Jelajahi ekosistem MUMIX" })).toHaveAttribute("href", "https://www.mumix.biz.id/");
+    await expect(footer.getByRole('link')).toHaveCount(3);
+    await expect(footer.getByRole('link', {name:'MUMIX',exact:true})).toHaveAttribute('href','https://www.mumix.biz.id/');
+    await expect(footer.getByRole('link', {name:'+6288808309366'})).toHaveAttribute('href','https://wa.me/6288808309366');
+    await expect(footer.getByRole('link', {name:'dummy.porpose@gmail.com'})).toHaveAttribute('href','mailto:dummy.porpose@gmail.com');
+    await expect(footer.locator('.mumix-footer-copyright')).toHaveText(/^© 2022–\d{4} MUMIX$/);
     await expect(page.locator("main footer:not(.mumix-ecosystem-footer)")).toHaveCount(0);
     await expect(page.locator("body > .mumix-work-footer")).not.toBeVisible();
     await expect(page.getByRole("heading", { name: "Pertanyaan umum", exact: true })).toBeVisible();

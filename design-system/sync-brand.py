@@ -119,3 +119,19 @@ for filename in ("copyright-year.mjs", "copyright-year.jsx"):
             if path.read_bytes()!=source: raise SystemExit("Copyright year drift: "+str(path.relative_to(ROOT)))
         else: path.write_bytes(source)
 print("MUMIX copyright year: five product contexts")
+
+# Shared public footer templates and public contact details.
+for filename in ("ecosystem-footer.jsx", "ecosystem-footer-data.mjs", "ecosystem-footer.astro"):
+    source=(ROOT/"design-system"/filename).read_bytes()
+    targets=[]
+    if filename!="ecosystem-footer.astro":
+        targets.extend(ROOT/directory/filename for directory in [
+            "apps/booking/src/app/components","apps/cash/src/app/components","apps/order/src/app/components",
+            "apps/wedding/services/web-frontend/src/components"])
+    if filename!="ecosystem-footer.jsx":
+        targets.append(ROOT/"apps/landing/src/components"/filename)
+    for path in targets:
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Ecosystem footer drift: "+str(path.relative_to(ROOT)))
+        else: path.write_bytes(source)
+print("MUMIX ecosystem footer: five product contexts")
