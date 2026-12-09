@@ -3,7 +3,7 @@ services:
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-frontend
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: booking-frontend:${BOOKING_REVISION:?}
     build:
       context: .
@@ -42,7 +42,7 @@ services:
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-postgres
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: booking-postgres:17.12-alpine-20261209
     build: {context: ./infra, dockerfile: postgres.Dockerfile}
     pull_policy: never
@@ -68,7 +68,7 @@ services:
   minio:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-minio
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: booking-minio:chainguard-20261209
     build: {context: ./infra, dockerfile: minio.Dockerfile}
     pull_policy: never
@@ -84,7 +84,7 @@ services:
   storage-init:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-storage-init
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: booking-minio:chainguard-20261209
     pull_policy: never
     profiles: [provision]
@@ -97,7 +97,7 @@ services:
   migrate:
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-migrate
     labels:
-      dev.dozzle.group: MUMIX
+      dev.dozzle.group: mumix-platform
     image: booking-operator:${BOOKING_REVISION:?}
     profiles: [provision]
     build:
