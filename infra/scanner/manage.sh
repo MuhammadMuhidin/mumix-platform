@@ -71,7 +71,7 @@ verify_scanner() {
 }
 case "$action" in
   config)
-    "${compose[@]}" config --quiet
+    "${compose[@]}" config --format json | python3 ../deploy/no-published-ports.py
     printf '%s\n' 'Konfigurasi scanner valid.'
     exit ;;
   resources)
@@ -88,6 +88,7 @@ case "$action" in
         echo 'Legacy scanner exists; use a verified backup and a scoped clean installation.' >&2
         exit 1
       fi
+      "${compose[@]}" config --format json | python3 ../deploy/no-published-ports.py
       "${compose[@]}" up -d --build --wait --wait-timeout 420 scanner
     else
       if [[ $action == start-ci ]]; then hosted_ci; fi

@@ -9,10 +9,6 @@ import re
 import secrets
 import subprocess
 import sys
-import urllib.request
-import urllib.error
-import socket
-import ssl
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".state" / "booking"
@@ -71,30 +67,21 @@ def verify_public():
 def verify(public=False):
     if public:
         return verify_public()
-    url = f"http://127.0.0.1:{settings['APP_PORT']}/api/health"
-    scope = "internal"
+    # Probe from the existing container; no host port is needed, including during upgrade.
+    probe = (
+        "fetch('http://127.0.0.1:3000/api/health', "
+        "{redirect:'manual',signal:AbortSignal.timeout(25000)})"
+        ".then(async r=>{if(r.status!==200){console.error('Booking readiness HTTP '+r.status);"
+        "process.exitCode=1;return;}const p=await r.json();"
+        "if(p?.ok!==true){console.error('Booking readiness: respons health tidak valid');"
+        "process.exitCode=1;}})"
+        ".catch(()=>{console.error('Booking readiness: koneksi atau respons health gagal');"
+        "process.exitCode=1;})"
+    )
     try:
-        with urllib.request.urlopen(url, timeout=25) as resp:
-            require(resp.status == 200 and json.load(resp).get("ok") is True,
-                    f"Readiness Booking {scope} gagal: respons health tidak valid.")
-    except urllib.error.HTTPError as error:
-        raise SystemExit(f"Readiness Booking {scope} gagal: HTTP {error.code}.") from None
-    except urllib.error.URLError as error:
-        # Report only the error category, never arbitrary URL/proxy details.
-        reason = error.reason
-        if isinstance(reason, socket.gaierror):
-            detail = "resolusi DNS gagal"
-        elif isinstance(reason, ssl.SSLError):
-            detail = "verifikasi/koneksi TLS gagal"
-        elif isinstance(reason, TimeoutError):
-            detail = "koneksi timeout"
-        elif isinstance(reason, ConnectionRefusedError):
-            detail = "koneksi ditolak"
-        else:
-            detail = "koneksi gagal (" + type(reason).__name__ + ")"
-        raise SystemExit(f"Readiness Booking {scope} gagal: {detail}.") from None
-    except TimeoutError:
-        raise SystemExit(f"Readiness Booking {scope} gagal: respons timeout.") from None
+        compose("exec", "-T", "frontend", "/usr/local/bin/node", "-e", probe)
+    except subprocess.CalledProcessError:
+        raise SystemExit("Readiness Booking internal gagal; periksa status/log frontend.") from None
     print("Booking readiness OK")
 def image(revision):
     return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"booking-frontend:{revision}"])
@@ -109,7 +96,9 @@ def validate_mounts(model):
 
 def validate_compose():
     # Capture the expanded model without printing credentials.
-    validate_mounts(json.loads(capture("--profile","provision","config","--format","json")))
+    model = capture("--profile","provision","config","--format","json")
+    validate_mounts(json.loads(model))
+    run([sys.executable, str(ROOT.parents[1] / "infra/deploy/no-published-ports.py")], input=model, text=True)
 
 def build():
     clean()
@@ -326,6 +315,7 @@ def main():
         elif action in ("deploy","update"):
             rollout(action,prior,pending,record,pending_path)
         elif action=="rollback":
+            validate_compose()
             require(not pending and prior and prior.get("previous"),"Tidak ada rilis sebelumnya atau rollout masih pending.")
             old=prior["previous"]
             require(old["schema"]==prior["schema"]==applied_schema(),"Rollback beda schema ditolak; gunakan prosedur restore yang telah diuji.")
@@ -337,6 +327,7 @@ def main():
             verify_release(prior)
             if os.environ.get("VERIFY_PUBLIC")=="1": verify(True)
         elif action=="restart":
+            validate_compose()
             require(not pending and prior,"Tidak ada rilis aktif atau rollout masih pending.")
             require(applied_schema()==prior["schema"] and checked_image(prior["revision"])==prior["image"],"Restart ditolak: schema/image berbeda.")
             compose("restart","--no-deps","frontend",rev=prior["revision"])
@@ -360,5 +351,5 @@ def main():
 if __name__=="__main__":
     try:
         main()
-    except (subprocess.CalledProcessError,urllib.error.URLError,OSError,EOFError,ValueError,KeyError) as e:
+    except (subprocess.CalledProcessError,OSError,EOFError,ValueError,KeyError) as e:
         raise SystemExit("Operasi Booking gagal ("+type(e).__name__+"). Periksa status/log; jangan hapus volume.") from None

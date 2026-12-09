@@ -1,5 +1,7 @@
 services:
   frontend:
+    # Production ingress is exclusively through the external proxy network.
+    ports: !reset []
     environment:
       CLAMAV_HOST: shared-scanner
     networks:
