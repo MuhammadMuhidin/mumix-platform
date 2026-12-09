@@ -1,3 +1,4 @@
+import { ScrollReveal } from './components/scroll-reveal.jsx';
 import EcosystemFooter from './components/ecosystem-footer';
 import { publicPlans } from "@/modules/transparency/service";
 import { formatMoney } from "@/modules/finance/input";
@@ -65,7 +66,7 @@ export default async function Home() {
   const cards = presentPlans(plans);
   const wa = config().WHATSAPP_NUMBER;
   return (
-    <div className="landing">
+    <ScrollReveal className="landing">
       <section className="hero" id="beranda">
         <div className="hero-copy">
           <p className="eyebrow">Untuk bendahara kas bersama</p>
@@ -99,9 +100,9 @@ export default async function Home() {
       </section>
 
       <section className="landing-section" id="fitur">
-        <p className="eyebrow">Fitur inti</p>
-        <h2>Dari pencatatan hingga laporan</h2>
-        <div className="feature-grid">
+        <p className="eyebrow" data-reveal>Fitur inti</p>
+        <h2 data-reveal>Dari pencatatan hingga laporan</h2>
+        <div className="feature-grid" data-reveal-group>
           {features.map(([title, copy], index) => (
             <article key={title}>
               <span className="feature-symbol" aria-hidden="true">{["↗", "✓", "◎", "▤"][index]}</span>
@@ -113,11 +114,11 @@ export default async function Home() {
       </section>
 
       <section className="landing-section" id="paket">
-        <h2>Paket langganan</h2>
-        <p>Satu kas bersama, seluruh fitur. Pilih masa langganan sesuai kebutuhan.</p>
+        <h2 data-reveal>Paket langganan</h2>
+        <p data-reveal>Satu kas bersama, seluruh fitur. Pilih masa langganan sesuai kebutuhan.</p>
         {cards.length ? (
           <>
-            <div className="mumix-subscription-grid">
+            <div className="mumix-subscription-grid" data-reveal-group>
               {cards.map(p => {
                 const price = formatMoney(p.price);
                 const reference = p.referencePrice !== null ? formatMoney(p.referencePrice) : null;
@@ -138,16 +139,16 @@ export default async function Home() {
       </section>
 
       <section className="landing-section faq" id="faq">
-        <p className="eyebrow">Bantuan</p>
-        <h2>Pertanyaan umum</h2>
+        <p className="eyebrow" data-reveal>Bantuan</p>
+        <h2 data-reveal>Pertanyaan umum</h2>
         {faq.map(([question, answer]) => (
-          <details key={question}>
+          <details key={question} data-reveal>
             <summary>{question}</summary>
             <p>{answer}</p>
           </details>
         ))}
       </section>
       <EcosystemFooter />
-    </div>
+    </ScrollReveal>
   );
 }

@@ -25,3 +25,6 @@ The Astro landing serves complete HTML; do not obscure its copy, navigation or i
 `secure-password-field.jsx` disinkronkan ke empat produk melalui `sync-brand.py`. Tombol tampil/sembunyi tersedia pada login dan penggantian kata sandi; kredensial sementara dibuat hanya di server dengan CSPRNG 32 byte dan tidak disimpan di localStorage. Validasi, masa berlaku, hash dan sesi tetap milik backend produk masing-masing.
 
 `issued-credential.jsx` menampilkan kredensial yang baru diterbitkan server, tersamarkan secara default, dapat disalin dan ditutup. Jangan simpan di storage browser, URL atau log.
+
+### Public home scroll reveal
+Canonical `scroll-reveal.mjs` and `scroll-reveal.css` use Wedding's one-shot IntersectionObserver fade-up (550ms, 22px). Opt in with `data-reveal` or `data-reveal-group` on an existing card container; grouped children use an 80ms stagger. The synced React adapter and Astro external module keep existing markup structure and independent Docker contexts. Content remains visible without JavaScript, observer support, or with reduced motion; already-visible content is never hidden. No changes to wording, layout, hero illustration motion, or business logic. Run `python3 design-system/sync-brand.py --check` to detect drift.

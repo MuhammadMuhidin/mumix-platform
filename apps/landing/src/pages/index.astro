@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import '../styles/brand.css';
 import '../styles/media-skeleton.css';
+import '../styles/scroll-reveal.css';
 import EcosystemFooter from '../components/ecosystem-footer.astro';
 import ProductPreview from '../components/ProductPreview.astro';
 const wedding = { type: 'Undangan digital', href: 'https://wedding.mumix.biz.id/', description: 'Buat undangan pernikahan digital yang elegan. Pilih desain, lengkapi detail, dan bagikan kepada orang terkasih.', features: ['Desain pilihan', 'RSVP & ucapan', 'Galeri & video'], icon: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z' };
@@ -50,8 +51,8 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
     </div>
   </section>
   <section id="produk" class="products shell" aria-labelledby="product-title">
-    <div class="section-heading"><div><p class="eyebrow">KATALOG APLIKASI</p><h2 id="product-title">Temukan yang <em>Anda butuhkan.</em></h2></div><p>Pilih aplikasi sesuai kebutuhan Anda, dari undangan digital hingga pengelolaan kegiatan sehari-hari.</p></div>
-    <article class="featured" data-product-card="wedding">
+    <div class="section-heading" data-reveal><div><p class="eyebrow">KATALOG APLIKASI</p><h2 id="product-title">Temukan yang <em>Anda butuhkan.</em></h2></div><p>Pilih aplikasi sesuai kebutuhan Anda, dari undangan digital hingga pengelolaan kegiatan sehari-hari.</p></div>
+    <article class="featured" data-product-card="wedding" data-reveal>
       <div class="featured-art">
         <img class="feature-floral" src="/assets/blossom.svg" alt="" width="320" height="300" />
         <div class="wedding-preview">
@@ -95,7 +96,7 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
         <a class="button primary" href={wedding.href}>Buka Mumix Wedding <span aria-hidden="true">↗</span></a>
       </div>
     </article>
-    <article class="featured cash-card" data-product-card="cash">
+    <article class="featured cash-card" data-product-card="cash" data-reveal>
       <div class="featured-art cash-art">
         <div class="cash-product-preview">
           <svg class="cash-phone" viewBox="0 0 150 208" aria-hidden="true">
@@ -170,16 +171,16 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
         <a class="button primary" href={cash.href}>Buka Mumix Cash <span aria-hidden="true">↗</span></a>
       </div>
     </article>
-    <article class="featured cash-card order-card" data-product-card="order">
+    <article class="featured cash-card order-card" data-product-card="order" data-reveal>
       <div class="featured-art cash-art order-art"><ProductPreview product="order" steps={[["Pindai QR meja","Buka menu"],["Pilih menu","Kirim pesanan"],["Konfirmasi kasir","Cek ketersediaan"],["Bayar di kasir","Pembayaran manual"],["Laporan penjualan","Transaksi tercatat"]]}/><div class="photo-caption">MUMIX ORDER <span aria-hidden="true">✧</span></div></div>
       <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4"/></svg></div><p class="eyebrow">Pemesanan digital</p><h3>Mumix <em>Order</em></h3><p>Pengunjung memilih menu melalui QR meja, kasir mengonfirmasi pesanan dan pembayaran, lalu pemilik memantau penjualan.</p><ul class="tags" aria-label="Fitur Order"><li>QR meja</li><li>Menu dan kasir</li><li>Laporan penjualan</li></ul><a class="button primary" href="https://order.mumix.biz.id/">Buka Mumix Order <span aria-hidden="true">↗</span></a></div>
     </article>
-    <article class="featured cash-card booking-card" data-product-card="booking">
+    <article class="featured cash-card booking-card" data-product-card="booking" data-reveal>
       <div class="featured-art cash-art booking-art"><ProductPreview product="booking" steps={[["Pilih layanan","Cek jadwal"],["Pilih waktu","Cek ketersediaan"],["Kirim reservasi","Isi data"],["Konfirmasi booking","Sesuai aturan layanan"],["Lihat status","Tautan privat"]]}/><div class="photo-caption">MUMIX BOOKING <span aria-hidden="true">✧</span></div></div>
       <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16m-12 5 3 3 5-5"/></svg></div><p class="eyebrow">Reservasi jasa dan fasilitas</p><h3>Mumix <em>Booking</em></h3><p>Kelola layanan, jadwal dan ketersediaan. Pengunjung memilih waktu, mengirim reservasi dan melihat statusnya melalui tautan privat.</p><ul class="tags" aria-label="Fitur Booking"><li>Jadwal & fasilitas</li><li>Reservasi</li><li>Status & laporan</li></ul><a class="button primary" href="https://booking.mumix.biz.id/">Buka Mumix Booking <span aria-hidden="true">↗</span></a></div>
     </article>
   </section>
-  <section id="tentang" class="about shell" aria-labelledby="about-title">
+  <section id="tentang" class="about shell" aria-labelledby="about-title" data-reveal>
     <div><p class="eyebrow">TENTANG MUMIX</p><h2 id="about-title">Teknologi yang <em>terasa sederhana.</em></h2><p>Setiap aplikasi dirancang untuk kebutuhan yang spesifik, dengan pengalaman yang sederhana dan nyaman digunakan.</p></div>
     <div class="about-values"><div><span aria-hidden="true">✧</span><strong>Desain yang nyaman</strong><p>Pengalaman yang mudah dipahami dan digunakan di berbagai perangkat.</p></div><div><span aria-hidden="true">✧</span><strong>Fokus pada kebutuhan</strong><p>Setiap aplikasi dibangun untuk tujuan dan alur kerja yang spesifik.</p></div></div>
   </section>
@@ -187,6 +188,7 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
 <EcosystemFooter />
 <script is:inline type="module" src="/assets/landing-navigation.js?v=2"></script>
 <script is:inline type="module" src="/assets/landing-media.js?v=1"></script>
+<script is:inline type="module" src="/assets/landing-scroll-reveal.js?v=1"></script>
 <script is:inline type="module" src="/assets/landing-copyright.js?v=1"></script>
 </body>
 </html>

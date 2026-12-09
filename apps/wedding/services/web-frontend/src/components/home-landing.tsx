@@ -128,7 +128,7 @@ export function HomeLanding({
             <h2 id="home-proof-title">Semua detail penting, <em>dalam satu tautan.</em></h2>
             <p>Semua tema mendukung fitur yang sama. Bagian opsional ditampilkan sesuai data yang kamu isi.</p>
           </div>
-          <div className="mumix-home-proof-grid">
+          <div className="mumix-home-proof-grid" data-reveal-group>
             {productFeatureGroups.map(feature => (
               <article className="mumix-home-proof-card" key={feature.title} data-reveal>
                 <span className="mumix-home-proof-icon"><FeatureIllustration name={feature.icon} /></span>
@@ -157,7 +157,7 @@ export function HomeLanding({
           <span className="mumix-section-eyebrow">Langkah sederhana</span>
           <h2 id="home-steps-title">Dari pilih desain hingga dibagikan.</h2>
         </div>
-        <ol>
+        <ol data-reveal-group>
           <li data-reveal><strong>Pilih tema</strong><p>Jelajahi koleksi, coba demo, lalu tentukan desain dan jumlah undangan sesuai kebutuhan.</p></li>
           {canOrder && <li data-reveal><strong>Konfirmasi pesanan</strong><p>Lanjutkan lewat WhatsApp. Admin memverifikasi pembayaran dan menyiapkan akun beserta pesanan.</p></li>}
           <li data-reveal><strong>Lengkapi detail acara</strong><p>Masuk ke dashboard untuk mengisi informasi mempelai, lokasi, jadwal, foto, dan video.</p></li>
