@@ -322,7 +322,6 @@ esac
         self.assertIn("image: shared-scanner:20261209-shared1", scanner)
         self.assertIn("scanner_updates:", scanner)
         self.assertIn("scanner_signatures:", scanner)
-        self.assertIn("dev.dozzle.group: mumix-platform", scanner)
         self.assertIn("internal: true", scanner)
         self.assertNotIn("ports:", scanner)
         self.assertIn("cap_drop: [ALL]", scanner)
@@ -340,7 +339,6 @@ esac
             self.assertNotIn("local-scanner", prod)
             self.assertIn("CLAMAV_HOST: shared-scanner", base)
             self.assertIn("name: shared_scanner", prod)
-            self.assertIn("dev.dozzle.group: mumix-platform", base)
         self.assertNotIn("shared-scanner", job("landing"))
         self.assertIn("infra/scanner/probe.mjs", job("cash"))
         self.assertIn("infra/scanner/probe.mjs", job("wedding"))
@@ -373,7 +371,6 @@ esac
             self.assertEqual(keys(source, "networks"), network_keys)
             self.assertEqual(keys(source, "volumes"), volume_keys)
             self.assertNotRegex(source, r"(?m)^\s+hostname:")
-            self.assertEqual(source.count("dev.dozzle.group: mumix-platform"), len(services))
             for service in services:
                 container = f"{project}-{service}"
                 self.assertTrue("container_name: " + container in source or
@@ -391,7 +388,6 @@ esac
                 self.assertIn('CLAMAV_PORT: "3310"', source)
         cash_runtime = (ROOT / "apps/cash/docker-compose.runtime.yml").read_text()
         self.assertIn("container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate", cash_runtime)
-        self.assertIn("dev.dozzle.group: mumix-platform", cash_runtime)
         containers.add("cash-migrate")
         self.assertEqual(len(containers), 27)
         self.assertEqual(len(networks), 14)

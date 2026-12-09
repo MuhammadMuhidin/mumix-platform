@@ -42,8 +42,6 @@ services:
   migrate:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate
-    labels:
-      dev.dozzle.group: mumix-platform
     cpus: ${FRONTEND_CPUS:-${APP_CPUS:?}}
     mem_limit: ${FRONTEND_MEMORY:-${APP_MEMORY:?}}
     profiles: [operator]

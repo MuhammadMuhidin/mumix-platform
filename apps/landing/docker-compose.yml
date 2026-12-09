@@ -2,8 +2,6 @@ name: landing
 services:
   frontend:
     container_name: landing-frontend
-    labels:
-      dev.dozzle.group: mumix-platform
     image: landing-frontend:local
     build: .
     restart: unless-stopped

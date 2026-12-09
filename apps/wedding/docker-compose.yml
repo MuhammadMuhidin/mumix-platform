@@ -46,8 +46,6 @@ x-node-service: &node-service
 services:
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-frontend
-    labels:
-      dev.dozzle.group: mumix-platform
     <<: *node-service
     cpus: ${FRONTEND_CPUS:-${WEDDING_NODE_CPUS:-1.5}}
     mem_limit: ${FRONTEND_MEMORY:-768m}
@@ -70,8 +68,6 @@ services:
 
   core:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-core
-    labels:
-      dev.dozzle.group: mumix-platform
     <<: *node-service
     cpus: ${CORE_CPUS:-${WEDDING_NODE_CPUS:-1.5}}
     mem_limit: ${CORE_MEMORY:-768m}
@@ -92,8 +88,6 @@ services:
 
   backend:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-backend
-    labels:
-      dev.dozzle.group: mumix-platform
     <<: *node-service
     image: ${COMPOSE_PROJECT_NAME:-wedding}-backend:${WEDDING_BACKEND_IMAGE_TAG:-local}
     build:
@@ -141,8 +135,6 @@ services:
 
   worker:
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-worker
-    labels:
-      dev.dozzle.group: mumix-platform
     <<: *node-service
     networks: [database, queue, media_storage]
     image: ${COMPOSE_PROJECT_NAME:-wedding}-backend:${WEDDING_BACKEND_IMAGE_TAG:-local}
@@ -168,8 +160,6 @@ services:
     cpus: ${POSTGRES_CPUS:-0}
     mem_limit: ${POSTGRES_MEMORY:-0}
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-postgres
-    labels:
-      dev.dozzle.group: mumix-platform
     <<: *postgres
     networks: [database]
     environment:
@@ -196,8 +186,6 @@ services:
     mem_limit: ${REDIS_APP_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-app
-    labels:
-      dev.dozzle.group: mumix-platform
     image: ${COMPOSE_PROJECT_NAME:-wedding}-redis:${WEDDING_REDIS_IMAGE_TAG:-local}
     build: ./infra/redis
     pull_policy: never
@@ -221,8 +209,6 @@ services:
     mem_limit: ${REDIS_QUEUE_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-redis-queue
-    labels:
-      dev.dozzle.group: mumix-platform
     image: ${COMPOSE_PROJECT_NAME:-wedding}-redis:${WEDDING_REDIS_IMAGE_TAG:-local}
     pull_policy: never
     environment:
@@ -244,8 +230,6 @@ services:
     mem_limit: ${MINIO_MEMORY:-0}
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-minio
-    labels:
-      dev.dozzle.group: mumix-platform
     build: ./infra/minio
     image: ${COMPOSE_PROJECT_NAME:-wedding}-minio:${WEDDING_MINIO_IMAGE_TAG:-local}
     command: [server, /data, --console-address, ":9001"]
@@ -267,8 +251,6 @@ services:
   storage-init:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-wedding}-storage-init
-    labels:
-      dev.dozzle.group: mumix-platform
     image: ${COMPOSE_PROJECT_NAME:-wedding}-minio:${WEDDING_MINIO_IMAGE_TAG:-local}
     pull_policy: never
     entrypoint: ["/bin/sh", "/usr/local/bin/provision.sh"]
