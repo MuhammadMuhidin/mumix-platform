@@ -21,8 +21,9 @@ export function RenewalFields({plans,end,now}:{plans:Choice[];end:string;now:num
  const [selected,setSelected]=useState(plans[0]?.id??"");
  const plan=plans.find(p=>p.id===selected);
  const activation=new Date(end).getTime()===0;
+ const reactivation=!activation&&new Date(end).getTime()<=now;
  const expiry=plan?new Date(Math.max(now,new Date(end).getTime())+plan.duration*86400000):null;
- return <><label className="label">{activation?"Paket aktivasi":"Paket perpanjangan"}<select name="planId" value={selected} onChange={e=>setSelected(e.target.value)}>{plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{plan&&expiry?<div className="order-admin-preview"><strong>{rupiah(plan.price)}</strong><p>Estimasi masa berlaku baru: {expiry.toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})} WIB</p></div>:null}<label><input type="checkbox" name="paid" required/> Pembayaran diterima</label><SubmitButton>{activation?"Aktifkan langganan":"Perpanjang"}</SubmitButton></>;
+ return <><label className="label">{activation?"Paket aktivasi":"Paket perpanjangan"}<select name="planId" value={selected} onChange={e=>setSelected(e.target.value)}>{plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{plan&&expiry?<div className="order-admin-preview"><strong>{rupiah(plan.price)}</strong><p>Estimasi masa berlaku baru: {expiry.toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})} WIB</p></div>:null}<label><input type="checkbox" name="paid" required/> Pembayaran diterima</label><SubmitButton>{activation?"Aktifkan langganan":reactivation?"Aktifkan kembali":"Perpanjang"}</SubmitButton></>;
 }
 export function AccountFields({enabled,tenantId}:{enabled:boolean;tenantId:string}){
  const router=useRouter(),root=useRef<HTMLDivElement>(null),inFlight=useRef(false);

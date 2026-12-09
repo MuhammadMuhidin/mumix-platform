@@ -54,21 +54,24 @@ export async function createCustomer(token:string|undefined,raw:unknown){
   return {credential};
  });
 }
-export function renew(token:string|undefined,raw:unknown){
- const input=z.object({tenantId:z.uuid(),planId:z.uuid(),requestKey:z.uuid()}).parse(raw);
+function grantSubscription(token:string|undefined,raw:unknown,activation:boolean){
+ const input=z.object({tenantId:z.uuid(),planId:z.uuid(),requestKey:z.uuid(),expectedEnd:z.iso.datetime()}).parse(raw);
  return adminTask(token,async(tx,a)=>{
   const [outlet]=await tx.$queryRaw<{id:string;subscription_end:Date;enabled:boolean}[]>`SELECT id,subscription_end,enabled FROM outlets WHERE id=${input.tenantId}::uuid FOR UPDATE`;
   if(!outlet)throw Error("Outlet tidak ditemukan.");
   const prior=await tx.subscription.findUnique({where:{request_key:input.requestKey}});
   if(prior){if(prior.tenant_id!==outlet.id||prior.plan_id!==input.planId)throw Error("Permintaan berbeda.");return;}
   if(!outlet.enabled)throw Error("Outlet tidak aktif.");
+  if((outlet.subscription_end.getTime()===0)!==activation||outlet.subscription_end.toISOString()!==input.expectedEnd)throw Error("Status langganan berubah. Muat ulang halaman.");
   const plan=await planForActivation(tx,input.planId);
   const now=new Date(),start=new Date(Math.max(now.getTime(),outlet.subscription_end.getTime())),end=extendSubscription(now,outlet.subscription_end,plan.duration_days);
   await tx.outlet.update({where:{id:outlet.id},data:{subscription_end:end}});
   await tx.subscription.create({data:{tenant_id:outlet.id,plan_id:plan.id,plan_name:plan.name,duration_days:plan.duration_days,price:plan.price,starts_at:start,ends_at:end,admin_id:a.account_id,request_key:input.requestKey}});
-  await event(tx,a.account_id,outlet.subscription_end.getTime()===0?"SUBSCRIPTION_ACTIVATED":"SUBSCRIPTION_RENEWED",outlet.id);
+  await event(tx,a.account_id,activation?"SUBSCRIPTION_ACTIVATED":"SUBSCRIPTION_RENEWED",outlet.id);
  });
 }
+export function activateSubscription(token:string|undefined,raw:unknown){return grantSubscription(token,raw,true);}
+export function renew(token:string|undefined,raw:unknown){return grantSubscription(token,raw,false);}
 export function adminOverview(token:string|undefined,q:unknown="",customerPage=1,historyPage=1){
  return adminTask(token,async tx=>{
   const search=typeof q==="string"?q.trim().slice(0,100):"";
