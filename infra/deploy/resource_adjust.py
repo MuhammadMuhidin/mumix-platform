@@ -32,8 +32,7 @@ def limits(project, service, used, cpu_used, ram_percent, cpu_percent, capacity)
         and project != "landing" else 64 * MIB)
     memory = max(floor, int((Decimal(used) * 100 / ram_percent / STEP)
                             .to_integral_value(rounding=ROUND_CEILING)) * STEP)
-    # Wedding backend runs three services and CPU-bound MP3 transcoding on demand.
-    cpu_floor = Decimal("1") if project == "shared" or (project, service) == ("wedding", "backend") else Decimal("0.2")
+    cpu_floor = Decimal("1") if project == "shared" else Decimal("0.2")
     # Docker CPU percent is relative to one core (100% = 1 vCPU).
     # cpu_used is already converted to vCPU. Round up to 0.1 vCPU.
     target_cpu = max(cpu_floor, (cpu_used * 100 / cpu_percent * 10)
@@ -194,7 +193,7 @@ def main():
     ram_percent, cpu_percent = inputs(
         input(f"Target penggunaan RAM (%) [{last_ram}]: ").strip() or str(last_ram),
         input(f"Target penggunaan CPU (%) [{last_cpu}]: ").strip() or str(last_cpu))
-    print("Minimum CPU 0.2 vCPU; Wedding backend minimum 1 vCPU; scanner minimum 3 GiB / 1 vCPU.")
+    print("Minimum CPU 0.2 vCPU; scanner minimum 3 GiB / 1 vCPU.")
     print("RAM/CPU berdasarkan nilai tertinggi dari 3 sampel, bukan peak produksi.")
     # Check all configuration paths and all active containers before changing any file.
     configs, rows = {}, {}
