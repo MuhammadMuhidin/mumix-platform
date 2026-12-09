@@ -183,8 +183,9 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
     <div class="about-values"><div><span aria-hidden="true">✧</span><strong>Desain yang nyaman</strong><p>Pengalaman yang mudah dipahami dan digunakan di berbagai perangkat.</p></div><div><span aria-hidden="true">✧</span><strong>Fokus pada kebutuhan</strong><p>Setiap aplikasi dibangun untuk tujuan dan alur kerja yang spesifik.</p></div></div>
   </section>
 </main>
-<footer class="mumix-ecosystem-footer"><p>© {new Date().getUTCFullYear()} MUMIX</p></footer>
+<footer class="mumix-ecosystem-footer"><p>© <span data-mumix-copyright-year>{new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jakarta', year: 'numeric' }).format(new Date())}</span> MUMIX</p></footer>
 <script is:inline type="module" src="/assets/landing-navigation.js?v=2"></script>
 <script is:inline type="module" src="/assets/landing-media.js?v=1"></script>
+<script is:inline type="module" src="/assets/landing-copyright.js?v=1"></script>
 </body>
 </html>

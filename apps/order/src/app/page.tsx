@@ -1,3 +1,5 @@
+import CopyrightYear from './components/copyright-year';
+import { copyrightYear } from './components/copyright-year.mjs';
 import SubscriptionCard from './components/subscription-card';
 const packageDetails={product:"Mumix Order",features:["Menu digital: kategori, foto, variasi dan tambahan","QR unik per meja; pengunjung tidak perlu akun","Jadwal operasional, jeda penerimaan dan ketersediaan menu","Pengelolaan meja, akun pemilik dan kasir","Konfirmasi pesanan dan pembayaran tunai/nontunai manual","Struk dan tiket dapur 58/80 mm melalui browser","Pengaturan pajak dan biaya layanan","Laporan transaksi lunas, menu terlaris, metode pembayaran, kasir dan jam ramai","Ekspor laporan Excel"],scope:"Satu outlet",expiry:"Operasional berhenti; pemilik tetap dapat membaca dan mengekspor riwayat."};
 import {db} from "@/shared/db";
@@ -27,6 +29,6 @@ export default async function Home(){
  return <SubscriptionCard key={p.id} name={p.name} price={price} duration={p.duration_days+" hari"} reference={reference} savings={savingLabel} monthly={monthly!==null?rupiah(monthly):null} featured={Boolean(p.featured)} description={p.description??null} href={href} details={packageDetails}/>;
  })}</div>:<div className="empty-state">Belum ada paket yang tersedia.</div>}</section>
  <section className="marketing-section"><h2>Pertanyaan umum</h2><div className="faq-list">{faqs.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
- <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX">© {new Date().getUTCFullYear()} MUMIX <span aria-hidden="true">↗</span></a></p></footer>
+ <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX">© <CopyrightYear initialYear={copyrightYear()} /> MUMIX <span aria-hidden="true">↗</span></a></p></footer>
  </div>;
 }

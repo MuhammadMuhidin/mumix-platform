@@ -104,3 +104,18 @@ for target in ["apps/booking/src/app/components/issued-credential.jsx","apps/cas
         if path.read_bytes()!=source: raise SystemExit("Issued credential UI drift: "+target)
     else: path.write_bytes(source)
 print("MUMIX issued credentials: Wedding, Cash, Order, Booking")
+
+
+# Copyright year stays current in browser tabs, including the static portal.
+for filename in ("copyright-year.mjs", "copyright-year.jsx"):
+    source=(ROOT/"design-system"/filename).read_bytes()
+    targets=[ROOT/directory/filename for directory in [
+        "apps/booking/src/app/components","apps/cash/src/app/components","apps/order/src/app/components",
+        "apps/wedding/services/web-frontend/src/components"]]
+    if filename=="copyright-year.mjs":
+        targets.append(ROOT/"apps/landing/public/assets/copyright-year.js")
+    for path in targets:
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Copyright year drift: "+str(path.relative_to(ROOT)))
+        else: path.write_bytes(source)
+print("MUMIX copyright year: five product contexts")

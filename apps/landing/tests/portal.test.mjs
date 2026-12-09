@@ -30,7 +30,7 @@ test('header retains MUMIX branding and footer is copyright-only without duplica
   assert.ok(footer);
   assert.match(footer, /class="mumix-ecosystem-footer"/);
   assert.doesNotMatch(footer, /footer-brand|footer-mark|<svg\b|<img\b/);
-  assert.match(footer, /^<footer\b[^>]*>\s*<p>© \d{4} MUMIX<\/p>\s*<\/footer>$/);
+  assert.match(footer, /^<footer\b[^>]*>\s*<p>© <span data-mumix-copyright-year(?:="")?>\d{4}<\/span> MUMIX<\/p>\s*<\/footer>$/);
   assert.doesNotMatch(footer, /<a\b|<nav\b/);
   for (const section of ['produk', 'tentang']) {
     assert.equal((html.match(new RegExp('href="#' + section + '"', 'g')) ?? []).length, 1);
@@ -95,4 +95,12 @@ test('static landing progressively enhances pending image previews without hidin
   assert.match(html, /<script\b[^>]*src="\/assets\/landing-media\.js\?v=1"/);
   assert.doesNotMatch(html, /data-mumix-media-state="loading"/);
   assert.ok(readFileSync(new URL('../dist/assets/landing-media.js', import.meta.url)).length > 0);
+});
+
+
+test('static landing loads the external copyright updater under its existing CSP', () => {
+  assert.match(html, /<script\b[^>]*src="\/assets\/landing-copyright\.js\?v=1"/);
+  for (const asset of ['landing-copyright.js', 'copyright-year.js']) {
+    assert.ok(readFileSync(new URL('../dist/assets/' + asset, import.meta.url)).length > 0);
+  }
 });

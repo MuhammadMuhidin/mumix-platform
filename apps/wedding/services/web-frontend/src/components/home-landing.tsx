@@ -1,3 +1,5 @@
+import CopyrightYear from './copyright-year';
+import { copyrightYear } from './copyright-year.mjs';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ScrollReveal } from '@/components/scroll-reveal';
@@ -230,7 +232,7 @@ export function HomeLanding({
         </div>
       </section>
 
-      <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX">© {new Date().getUTCFullYear()} MUMIX <span aria-hidden="true">↗</span></a></p></footer>
+      <footer className="mumix-ecosystem-footer"><p><a href="https://www.mumix.biz.id/" aria-label="© MUMIX — Jelajahi ekosistem MUMIX">© <CopyrightYear initialYear={copyrightYear()} /> MUMIX <span aria-hidden="true">↗</span></a></p></footer>
     </ScrollReveal>
   );
 }
