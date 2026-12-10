@@ -107,6 +107,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
   return (
     <DashboardLayout area="admin" current={current ? `/admin?panel=${current}` : '/admin'}>
       {current === 'undangan' && <AdminRefresh />}
+      {current === 'pelanggan' && <AdminRefresh interval={10000} polling={recovery.some(item => item.delivery && ['queued', 'processing', 'accepted'].includes(item.delivery.status))} /> }
       <header className="mumix-dashboard-heading" data-reveal>
         <h1>{current ? titles[current] : 'Dashboard Admin'}</h1>
         {!current && <p>Ringkasan pelanggan dan undangan pernikahan.</p>}

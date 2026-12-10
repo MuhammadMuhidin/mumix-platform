@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useTransition } from 'react';
 
-export function AdminRefresh() {
+export function AdminRefresh({ interval = 5000, polling = true }: { interval?: number; polling?: boolean } = {}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
@@ -16,13 +16,15 @@ export function AdminRefresh() {
       startTransition(() => router.refresh());
     }
 
-    const timer = window.setInterval(refresh, 5000);
+    const timer = polling ? window.setInterval(refresh, interval) : undefined;
+    window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
-      window.clearInterval(timer);
+      if (timer !== undefined) window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [router, pending, startTransition]);
+  }, [router, pending, startTransition, interval, polling]);
 
   return null;
 }

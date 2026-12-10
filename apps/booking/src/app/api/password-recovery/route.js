@@ -1,4 +1,4 @@
-import {checkOrigin,cookieName,cookieOptions} from '../../../server/auth.mjs';
+import {checkOrigin} from '../../../server/auth.mjs';
 import {handler,json,reply} from '../../../server/http.mjs';
 import {clientKey} from '../../../server/rate.mjs';
 import {passwordRecovery} from '../../../server/recovery.mjs';
@@ -16,7 +16,6 @@ export const POST=handler(async req=>{
  if(typeof input.token!=='string'||!validPassword(input.password)||input.password!==input.confirmation)
   return reply({error:'Data tidak valid'},400);
  const status=await passwordRecovery.consume(input.token,input.password,ip);
- const response=reply({status},status==='changed'?200:status==='rate_limited'?429:400);
- if(status==='changed')response.cookies.set(cookieName,'',{...cookieOptions(),maxAge:0});
- return response;
+ // Recovery revokes only the token owner's sessions in the database.
+ return reply({status},status==='changed'?200:status==='rate_limited'?429:400);
 });

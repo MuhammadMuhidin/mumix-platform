@@ -1,6 +1,4 @@
 import {NextResponse} from "next/server";
-import {cookies} from "next/headers";
-import {cookieOptions,SESSION} from "@/modules/auth/secrets";
 import {passwordRecovery} from "@/modules/auth/recovery";
 import {checkOrigin,requestIp} from "@/shared/page-auth";
 import {validPassword} from "@/shared/password-email/recovery.mjs";
@@ -40,7 +38,7 @@ export async function POST(request:Request){
         !validPassword(input.password)||input.password!==input.confirmation)
       return reply({error:"Data tidak valid."},400);
     const status=await passwordRecovery.consume(input.token,input.password,ip);
-    if(status==="changed")(await cookies()).set(SESSION,"",{...cookieOptions,maxAge:0});
+    // Recovery revokes the token owner’s sessions in the database, not the browser’s unrelated session.
     return reply({status},status==="changed"?200:status==="rate_limited"?429:400);
   }catch{return reply({error:"Permintaan belum dapat diproses."},503);}
 }

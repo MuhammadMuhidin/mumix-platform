@@ -21,7 +21,7 @@ function queuedPasswordToken(email,purpose){
  return openToken(payload,key,{product:'booking',purpose,jobId:id,accountId:account_id,email,expiresAt:new Date(expires_at)});
 }
 
-async function completeEmailRecovery(page,email,purpose,{login=true}={}){
+async function completeEmailRecovery(page,email,purpose,{login=true,destination=/\/login$/}={}){
  const token=queuedPasswordToken(email,purpose);
  const response=await page.goto('/login/pengaturan-kata-sandi?tujuan='+purpose+'#'+token);
  expect(response?.headers()['referrer-policy']).toBe('no-referrer');
@@ -33,7 +33,7 @@ async function completeEmailRecovery(page,email,purpose,{login=true}={}){
  await page.getByLabel('Kata sandi baru',{exact:true}).fill(secret);
  await page.getByLabel('Ulangi kata sandi',{exact:true}).fill(secret);
  await page.getByRole('button',{name:'Simpan kata sandi',exact:true}).click();
- await expect(page).toHaveURL(/\/login$/);
+ await expect(page).toHaveURL(destination);
  if(login){
   await page.getByLabel('Email atau nama pengguna',{exact:true}).fill(email);
   await page.getByLabel('Kata sandi',{exact:true}).fill(secret);

@@ -107,7 +107,7 @@ export function queuedPasswordToken(email: string, purpose: Purpose) {
   return openToken(payload, key, { product: "order", purpose, jobId: id, accountId: account_id, email, expiresAt: new Date(expires_at) });
 }
 
-export async function completeEmailRecovery(page: Page, email: string, purpose: Purpose, capture = false) {
+export async function completeEmailRecovery(page: Page, email: string, purpose: Purpose, capture = false, destination = /\/login$/) {
   const token = queuedPasswordToken(email, purpose);
   const response = await page.goto("/login/pengaturan-kata-sandi?tujuan=" + purpose + "#" + token);
   expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
@@ -140,7 +140,7 @@ export async function completeEmailRecovery(page: Page, email: string, purpose: 
   }
   await noOverflow(page);
   await button(page, "Simpan kata sandi").click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(destination);
   const replay = await page.request.post("/api/password-recovery", {
     headers: { Origin: origin },
     data: { token, password: secret, confirmation: secret },

@@ -98,7 +98,7 @@ Produk pemesanan melalui QR meja dengan pembayaran langsung ke kasir. Satu outle
 
 ### Siklus kata sandi akun
 
-Pemilik mengatur kata sandi dari email pengaturan yang berlaku 24 jam. Tautan reset berlaku 30 menit dan bisa diminta dari `/login` meskipun paket kedaluwarsa, selama outlet dan akun aktif. Sesi lama dicabut setelah tautan digunakan dan kata sandi baru tersimpan.
+Pemilik mengatur kata sandi dari email pengaturan yang berlaku 24 jam. Tautan reset berlaku 30 menit dan bisa diminta dari `/login` meskipun paket kedaluwarsa, selama outlet dan akun aktif. Sesi akun pemilik yang terkait dicabut setelah tautan digunakan dan kata sandi baru tersimpan. Endpoint pemulihan tidak menghapus cookie sesi browser yang mungkin milik admin; validitas sesi ditentukan server.
 
 Di **Pelanggan → Detail akun**, admin dapat melihat alamat tujuan dan status pengiriman, mengirim ulang tautan, atau menetapkan email pelanggan lama setelah memverifikasi alamat bersama pelanggan. Perubahan identitas menggunakan akun yang sama dan mencabut sesi. Akun lama dapat masuk dengan nama pengguna sampai admin menetapkan email.
 

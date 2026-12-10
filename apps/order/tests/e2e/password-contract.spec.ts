@@ -139,8 +139,13 @@ test("owner email setup and admin reset preserve entitlement and revoke old sess
     await owner.page.goto("/dashboard/subscription");
     await expect(owner.page.getByRole("heading", { name: plan.name, exact: true })).toBeVisible();
 
+    const resetTab = await admin.context().newPage();
+    const newPassword = await completeEmailRecovery(resetTab, email, "reset", false, /\/admin(?:[/?]|$)/);
+    await resetTab.close();
+    await admin.reload();
+    await expect(admin).toHaveURL(/\/admin(?:[/?]|$)/);
     const page = await recovery.newPage();
-    const newPassword = await completeEmailRecovery(page, email, "reset");
+    await page.goto("/login");
     await owner.page.goto("/dashboard");
     await expect(owner.page).toHaveURL(/\/login$/);
     await login(page, email, newPassword);
