@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
-dc=(docker compose --project-name mumix-ci --file docker-compose.yml)
+dc=(docker compose --env-file /dev/null --project-name mumix-ci --file docker-compose.yml)
 die(){ echo "$*" >&2; exit 1; }
 assert_idle(){
   if docker container inspect mumix-ci-runner >/dev/null 2>&1; then
@@ -75,9 +75,11 @@ start(){
   prepare_images
   smoke
   network_review
-  echo 'Buat token baru: https://github.com/MuhammadMuhidin/mumix-platform/settings/actions/runners'
-  read -rs -p 'GitHub registration token (berlaku 1 jam): ' token
-  printf '\n'
+  # PAT is read only by the host helper, never exported or passed to Docker.
+  local token
+  set +x
+  echo 'Meminta registration token GitHub otomatis dari .env lokal.'
+  token=$(python3 -B registration-token.py) || die 'Registrasi dibatalkan.'
   [[ "$token" =~ ^[A-Za-z0-9_-]{10,256}$ ]] || die 'Token tidak valid.'
   # Attached operator session: always remove runner and fixture containers after the job.
   trap '"${dc[@]}" down --remove-orphans' EXIT

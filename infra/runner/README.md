@@ -36,8 +36,23 @@ sudo iptables -X MUMIX-CI-EGRESS
 ## Operations
 
 Only two public Make targets:
-- `make runner-start`: interactive sudo authentication, local contract tests, resolved Compose validation, firewall verification and explicit operator review. Build the dedicated runner image if missing or its build context fingerprint changed, pull only missing pinned PostgreSQL/Redis images, then run the offline smoke check and disposable fixture connectivity checks. Image preparation requests explicit confirmation because host build/pull resources are not constrained by runner runtime caps. The first start after this change rebuilds the old unlabeled runner image once. A valid one-hour registration token (reusable while valid) is entered after image preparation; it passes via stdin into tmpfs and is never stored on the host. Recheck firewall before sending it. No firewall edits, no product build or deployment.
+- `make runner-start`: interactive sudo authentication, local contract tests, resolved Compose validation, firewall verification and explicit operator review. Build the dedicated runner image if missing or its build context fingerprint changed, pull only missing pinned PostgreSQL/Redis images, then run the offline smoke check and disposable fixture connectivity checks. Image preparation requests explicit confirmation because host build/pull resources are not constrained by runner runtime caps. The first start after this change rebuilds the old unlabeled runner image once. A fresh one-hour registration token is requested from the GitHub API after image preparation using the host-only PAT; only the short-lived registration token passes via stdin into tmpfs. Recheck firewall before sending it. No firewall edits, no product build or deployment.
 - `make runner-stop`: stop and remove only the CI stack, including its disposable fixtures/network. Use a separate terminal for emergency stop; wait for the original start session to exit before starting another. Does not remove images, production resources or firewall rules.
+
+### One-time PAT setup
+
+Create a [fine-grained PAT](https://github.com/settings/personal-access-tokens/new) with resource owner MuhammadMuhidin, only repository mumix-platform, repository Administration: Read and write (required for runner registration), and a limited expiration (90 days recommended). Metadata read is automatic; no additional permissions needed. Administration write is powerful: protect and rotate the PAT.
+
+From the repository root, as the normal VPS operator (not sudo):
+
+```bash
+umask 077
+touch infra/runner/.env
+chmod 600 infra/runner/.env
+nano infra/runner/.env
+```
+
+Put exactly `GITHUB_PAT=github_pat_YOUR_TOKEN` in that file, without quotes. Never commit, print, or share the actual value. The file must be regular, owned by the operator and mode 0600, not a symlink or hardlink. It is ignored by Git and the Docker build context, and Compose explicitly uses /dev/null as its env file. The host helper parses the single key without executing shell code, uses HTTPS without redirects, and never passes the PAT to containers. Missing, invalid, expired, or unauthorized PAT fails closed before runner startup; replace the PAT in .env when needed. No new host packages required.
 
 Keep the SSH terminal open. Dispatch Lightweight CI manually for one product or all five sequentially on a trusted revision. All mode reuses existing stages, cleans dependencies/caches and drops each named disposable test database between products. A failed stage marks that product failed and continues after successful cleanup; cleanup failure stops the remaining products. The final result fails unless all products pass. PostgreSQL roles and Redis remain shared until final teardown; this is not separate runner isolation per product. The listener limit includes queue wait, so dispatch promptly. One ephemeral runner handles one job; the attached operator session cleans up on exit or interruption. A killed host/operator process may still require manual stop. Use GitHub Actions logs for job results; runner process exit status is not a job result. On cancelled/aborted registration, remove stale GitHub runners manually if necessary.
 

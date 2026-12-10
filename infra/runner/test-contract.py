@@ -144,9 +144,9 @@ docker(){
     else
       [[ "$3" != "$MISSING" ]]
     fi
-  elif [[ "$1" == compose && "$6" == config ]]; then
+  elif [[ "$1" == compose && "$8" == config ]]; then
     echo '{"services":{"postgres":{"image":"postgres"},"redis":{"image":"redis"}}}'
-  elif [[ "$1" == compose && "$6" == build ]]; then
+  elif [[ "$1" == compose && "$8" == build ]]; then
     echo build >> "$LOG"
     CURRENT=desired
   elif [[ "$1" == pull ]]; then
@@ -200,6 +200,60 @@ prepare_images
                     self.assertEqual(calls, expected[:expected.index(failure) + 1])
                     self.assertEqual(summaries[0]["wedding"], "FAIL (cleanup)")
                     self.assertEqual(summaries[0]["cash"], "SKIPPED")
+
+    def test_registration_token_host_only(self):
+        import io
+        import json
+        from unittest.mock import Mock
+        from urllib.error import HTTPError
+
+        spec = importlib.util.spec_from_file_location("registration", ROOT / "registration-token.py")
+        registration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(registration)
+        fake_pat = "github_pat_" + "a" * 30
+        fake_token = "fixture_registration_123456"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".env"
+            with self.assertRaises(registration.ConfigError):
+                registration.read_pat(path)
+            path.write_text("GITHUB_PAT=" + fake_pat + "\n")
+            path.chmod(0o600)
+            self.assertEqual(registration.read_pat(path), fake_pat)
+            link = Path(tmp) / "link"
+            link.symlink_to(path)
+            with self.assertRaises(registration.ConfigError):
+                registration.read_pat(link)
+            path.chmod(0o644)
+            with self.assertRaises(registration.ConfigError):
+                registration.read_pat(path)
+            path.chmod(0o600)
+            for value in ("GITHUB_PAT=$(touch bad)", "GITHUB_PAT=" + fake_pat + "\nEXTRA=1",
+                          "GITHUB_PAT=" + fake_pat + "\nGITHUB_PAT=" + fake_pat):
+                path.write_text(value)
+                with self.assertRaises(registration.ConfigError):
+                    registration.read_pat(path)
+        response = Mock()
+        response.status = 201
+        response.read.return_value = json.dumps({"token": fake_token}).encode()
+        opener = Mock()
+        opener.open.return_value.__enter__ = Mock(return_value=response)
+        opener.open.return_value.__exit__ = Mock(return_value=False)
+        self.assertEqual(registration.registration_token(fake_pat, opener), fake_token)
+        request = opener.open.call_args.args[0]
+        self.assertEqual(request.full_url, registration.URL)
+        self.assertEqual(request.get_method(), "POST")
+        self.assertEqual(request.get_header("Authorization"), "Bearer " + fake_pat)
+        for status in (401, 403, 302):
+            opener.open.side_effect = HTTPError(registration.URL, status, "failure", {}, io.BytesIO(b""))
+            with self.assertRaises(registration.ConfigError) as caught:
+                registration.registration_token(fake_pat, opener)
+            self.assertNotIn(fake_pat, str(caught.exception))
+        opener.open.side_effect = None
+        for invalid in (b"not-json", b'{"token":null}', json.dumps({"token": fake_pat}).encode()):
+            response.read.return_value = invalid
+            with self.assertRaises(registration.ConfigError):
+                registration.registration_token(fake_pat, opener)
+        self.assertIsNone(registration.NoRedirect().redirect_request(None, None, 302, "", {}, "https://example.com"))
 
     def test_shell_syntax(self):
         files = sorted(ROOT.glob("*.sh")) + [ROOT.parents[1] / "apps/order/tests/integration/run.sh"]
