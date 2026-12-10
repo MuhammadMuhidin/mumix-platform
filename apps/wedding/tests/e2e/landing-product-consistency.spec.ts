@@ -14,9 +14,9 @@ test('landing and collections describe the same invitation features and limits',
     await expect(footer.getByRole('link', {name:'WhatsApp',exact:true})).toHaveAttribute('href','https://wa.me/6288808309366');
     await expect(footer.getByRole('link', {name:'WhatsApp',exact:true})).toHaveAttribute('target','_blank');
     await expect(footer.getByRole('link', {name:'WhatsApp',exact:true})).toHaveAttribute('rel','noopener noreferrer');
-    await expect(footer.getByRole('link', {name:'Email',exact:true})).toHaveAttribute('href','mailto:dummy.porpose@gmail.com');
+    await expect(footer.getByRole('link', {name:'Email',exact:true})).toHaveAttribute('href','mailto:cs.mumix@gmail.com');
     await expect(footer).not.toContainText('+6288808309366');
-    await expect(footer).not.toContainText('dummy.porpose@gmail.com');
+    await expect(footer).not.toContainText('cs.mumix@gmail.com');
     await expect(footer.locator('.mumix-footer-copyright')).toHaveText(/^© 2022–\d{4} MUMIX$/);
     if ((page.viewportSize()?.width ?? 0) <= 704) {
       await expect(footer.locator('.mumix-footer-main')).toHaveCSS('align-items','center');

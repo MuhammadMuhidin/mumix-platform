@@ -6,8 +6,8 @@ export const ecosystem = {
   location: 'Indonesia',
   whatsapp: '+6288808309366',
   whatsappHref: 'https://wa.me/6288808309366',
-  email: 'dummy.porpose@gmail.com',
-  emailHref: 'mailto:dummy.porpose@gmail.com',
+  email: 'cs.mumix@gmail.com',
+  emailHref: 'mailto:cs.mumix@gmail.com',
   since: '2022',
 };
 export const footerIcons = {
