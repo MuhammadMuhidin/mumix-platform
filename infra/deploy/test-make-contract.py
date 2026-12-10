@@ -36,9 +36,15 @@ class MakeContract(unittest.TestCase):
         shutil.copyfile(self.root / 'apps/cash/infra/ops.py', self.root / 'apps/order/infra/ops.py')
         (self.root / 'apps/booking/infra').mkdir(parents=True)
         shutil.copyfile(self.root / 'apps/cash/infra/ops.py', self.root / 'apps/booking/infra/ops.py')
-        self.git('init', '-q')
+        self.git('init', '-q', '-b', 'main')
         self.git('add', '.')
         self.git('commit', '-qm', 'fixture')
+        # Disposable local origin: exercise the real pull without network access.
+        remote = self.root.parent / (self.root.name + '-origin.git')
+        subprocess.run(['git', 'clone', '-q', '--bare', str(self.root), str(remote)],
+                       env=self.env, check=True)
+        self.addCleanup(shutil.rmtree, remote)
+        self.git('remote', 'add', 'origin', str(remote))
 
     def git(self, *args):
         return subprocess.check_output(['git', '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', *args], cwd=self.root, env=self.env, text=True).strip()
@@ -62,7 +68,33 @@ class MakeContract(unittest.TestCase):
                             script, forwarded = 'build.sh', ''
                     result = self.make(action, f'PRODUCT={product}')
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertEqual(result.stdout.strip(), '|'.join((str(self.root / 'apps' / product), project, script, forwarded)))
+                    expected = '|'.join((str(self.root / 'apps' / product), project, script, forwarded))
+                    if action == 'update':
+                        self.assertEqual(result.stdout.strip().splitlines()[-1], expected)
+                    else:
+                        self.assertEqual(result.stdout.strip(), expected)
+
+    def test_update_pulls_before_selected_product(self):
+        self.git('commit', '--allow-empty', '-qm', 'remote revision')
+        target = self.git('rev-parse', 'HEAD')
+        self.git('push', '-q', 'origin', 'main')
+        self.git('reset', '--hard', 'HEAD~1')
+        result = self.make('update', 'PRODUCT=cash')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.git('rev-parse', 'HEAD'), target)
+        self.assertTrue(result.stdout.strip().endswith('|ops.py|update'))
+
+    def test_update_stops_on_pull_failure(self):
+        self.git('remote', 'set-url', 'origin', str(self.root / 'missing.git'))
+        result = self.make('update', 'PRODUCT=cash')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('|ops.py|update', result.stdout)
+
+    def test_update_rejects_non_main(self):
+        self.git('checkout', '-qb', 'feature')
+        result = self.make('update', 'PRODUCT=cash')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('|ops.py|update', result.stdout)
 
     def test_help_and_invalid_product(self):
         for args in ((), ('help',)):

@@ -20,7 +20,6 @@ make config PRODUCT=cash
 make deploy PRODUCT=cash
 make status PRODUCT=cash
 make verify PRODUCT=cash
-git pull --ff-only
 make update PRODUCT=cash
 ```
 Ganti PRODUCT dengan satu produk eksplisit. Target lain: build, resources, restart, rollback, admin, reset-password, logs, images. Config hanya menginisialisasi/memvalidasi konfigurasi privat; deploy/update build bila perlu, rollout dan verifikasi internal. Backup/persetujuan migrasi sesuai produk; lihat runbook. VERIFY_PUBLIC=1 memeriksa HTTPS publik. Jangan ganti secret atau hapus volume existing.
