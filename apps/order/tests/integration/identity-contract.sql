@@ -99,7 +99,7 @@ UPDATE accounts SET username='identity-new@example.test',password_hash='changed-
 DELETE FROM sessions WHERE account_id='20000000-0000-4000-8000-000000000011';
 INSERT INTO customer_email_change_notices(id,account_id,payload)
  VALUES(gen_random_uuid(),'20000000-0000-4000-8000-000000000011','synthetic-encrypted-envelope');
-DO $ BEGIN
+DO $email_change$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM accounts WHERE id='20000000-0000-4000-8000-000000000011'
   AND tenant_id='10000000-0000-4000-8000-000000000011' AND username='identity-new@example.test' AND password_setup_pending) THEN
   RAISE EXCEPTION 'Email change did not preserve account and tenant';
@@ -110,5 +110,5 @@ DO $ BEGIN
  IF EXISTS(SELECT 1 FROM sessions WHERE account_id='20000000-0000-4000-8000-000000000011') THEN
   RAISE EXCEPTION 'Old session not removed';
  END IF;
-END $;
+END $email_change$;
 ROLLBACK;
