@@ -1,14 +1,14 @@
 // Synced from packages/shared-smtp. Run packages/shared-smtp/sync.py.
 import { Buffer } from 'node:buffer';
 import { error as reportError } from 'node:console';
-import { createHmac, randomInt, randomUUID } from 'node:crypto';
+import { createHmac, randomInt, randomUUID, randomBytes, createCipheriv, createDecipheriv } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 import { env as runtimeEnv } from 'node:process';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { setTimeout as wait } from 'node:timers/promises';
 import { URL } from 'node:url';
 import { createMailer, hashToken, issueToken, normalizeEmail, openToken, retryDelay, sealToken } from './index.mjs';
-import { renderPasswordEmail } from './message.mjs';
+import { renderPasswordEmail, renderEmailChangeNotice } from './message.mjs';
 
 export { normalizeEmail } from './index.mjs';
 
@@ -113,6 +113,75 @@ export function createRecovery(options) {
       INSERT INTO customer_password_outbox (id, payload, status, attempt_at, updated_at)
       SELECT id, $7, 'queued', issued_at, issued_at FROM inserted
       RETURNING id`, [jobId, account.id, tokenHash, purpose, now, expiresAt, payload]);
+    return true;
+  }
+
+  // Independent of password tokens: replacing or consuming a setup link must not cancel the security notice.
+  function noticeContext(id, accountId) {
+    return Buffer.from(JSON.stringify([product, 'email-change', id, accountId]));
+  }
+
+  async function queueEmailChangeNotice(tx, accountId, previousEmail) {
+    const email = normalizeEmail(previousEmail);
+    const id = randomUUID();
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', Buffer.from(outboxKey(env), 'hex'), iv);
+    cipher.setAAD(noticeContext(id, accountId));
+    const encrypted = Buffer.concat([cipher.update(email, 'utf8'), cipher.final()]);
+    const payload = Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
+    await query(tx, `INSERT INTO customer_email_change_notices(id, account_id, payload)
+      VALUES ($1::uuid, $2::uuid, $3) RETURNING id`, [id, accountId, payload]);
+  }
+
+  async function deliverNoticeNext(mailer) {
+    const claimId = randomUUID();
+    const job = await transaction(async tx => {
+      await query(tx, `
+        WITH stale AS (
+          SELECT id FROM customer_email_change_notices
+          WHERE status IN ('queued','processing') AND
+            (expires_at <= clock_timestamp() OR (status='processing' AND attempts=4 AND lease_until<=clock_timestamp()))
+          LIMIT 100 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE customer_email_change_notices n SET status=CASE WHEN expires_at<=clock_timestamp() THEN 'expired' ELSE 'failed' END,
+          ${clearJob} FROM stale s WHERE n.id=s.id RETURNING n.id`, []);
+      await query(tx, `DELETE FROM customer_email_change_notices WHERE id IN (
+        SELECT id FROM customer_email_change_notices WHERE status IN ('accepted','failed','expired')
+          AND updated_at < clock_timestamp()-interval '30 days' LIMIT 100 FOR UPDATE SKIP LOCKED
+        ) RETURNING id`, []);
+      const [row] = await query(tx, `
+        WITH candidate AS (
+          SELECT id FROM customer_email_change_notices WHERE expires_at>clock_timestamp() AND attempts<4
+            AND ((status='queued' AND attempt_at<=clock_timestamp()) OR (status='processing' AND lease_until<=clock_timestamp()))
+          ORDER BY attempt_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE customer_email_change_notices n SET status='processing', attempts=attempts+1,
+          lease_until=clock_timestamp()+interval '2 minutes', claim_id=$1::uuid, updated_at=clock_timestamp()
+        FROM candidate c WHERE n.id=c.id RETURNING n.id,n.account_id,n.attempts,n.payload`, [claimId]);
+      return row;
+    });
+    if (!job) return false;
+    let status = 'failed', delay = null;
+    try {
+      const data = Buffer.from(job.payload, 'base64url');
+      const decipher = createDecipheriv('aes-256-gcm', Buffer.from(outboxKey(env), 'hex'), data.subarray(0, 12));
+      decipher.setAAD(noticeContext(job.id, job.account_id));
+      decipher.setAuthTag(data.subarray(12, 28));
+      const email = normalizeEmail(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8'));
+      await mailer.send(renderEmailChangeNotice(product, { to: email, messageId: '<' + job.id + '@mumix.biz.id>' }));
+      status = 'accepted';
+    } catch (error) {
+      delay = retryDelay(job.attempts, error);
+      status = delay === null ? 'failed' : 'queued';
+    }
+    await transaction(async tx => {
+      const assignment = delay === null ? clearJob :
+        "lease_until = NULL, claim_id = NULL, updated_at = clock_timestamp(), attempt_at = clock_timestamp() + ($4::int * interval '1 millisecond')";
+      const args = [job.id, claimId, status];
+      if (delay !== null) args.push(delay);
+      await query(tx, `UPDATE customer_email_change_notices SET status=$3, ${assignment}
+        WHERE id=$1::uuid AND status='processing' AND claim_id=$2::uuid RETURNING id`, args);
+    });
     return true;
   }
 
@@ -292,7 +361,11 @@ export function createRecovery(options) {
     let stopped = false;
     let timer;
     const tick = () => {
-      running = deliverNext(mailer).then(worked => {
+      running = (async () => {
+        const passwordWorked = await deliverNext(mailer);
+        const noticeWorked = await deliverNoticeNext(mailer);
+        return passwordWorked || noticeWorked;
+      })().then(worked => {
         failed = false;
         if (!stopped) timer = setTimeout(tick, worked ? 250 : 5000).unref();
       }).catch(() => {
@@ -311,7 +384,7 @@ export function createRecovery(options) {
   }
 
   return {
-    issue, request, consume, revoke, statuses, startWorker, deliverNext,
+    issue, request, consume, revoke, statuses, startWorker, deliverNext, queueEmailChangeNotice, deliverNoticeNext,
     async status(tx, accountId) { return (await statuses(tx, [accountId])).get(accountId) ?? null; },
   };
 }

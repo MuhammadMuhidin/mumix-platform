@@ -149,6 +149,7 @@ export function changeCustomerEmail(token:string|undefined,raw:unknown){
    password_setup_pending:true,must_change_password:false,temporary_password_expires_at:null}});
   await tx.session.deleteMany({where:{account_id:owner.id}});
   await passwordRecovery.revoke(tx,owner.id);
+  await passwordRecovery.queueEmailChangeNotice(tx,owner.id,owner.email);
   if(!await passwordRecovery.issue(tx,{id:owner.id,email:v.email,setupPending:true},"setup"))
    throw Error("Pengaturan kata sandi belum dapat dijadwalkan.");
   await event(tx,a.account_id,"OWNER_EMAIL_CHANGED",owner.id);

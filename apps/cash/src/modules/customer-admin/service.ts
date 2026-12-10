@@ -54,6 +54,7 @@ export function changeAccount(
       await tx.session.updateMany({ where: { user_id: a.id, revoked_at: null }, data: { revoked_at: new Date() } });
       await tx.credential.deleteMany({ where: { user_id: a.id } });
       await recovery.revoke(tx, a.id);
+      await recovery.queueEmailChangeNotice(tx, a.id, a.email);
       if (!await recovery.issue(tx, { id: a.id, email: input.email, setupPending: true }, 'setup')) throw conflict();
       await platformEvent(tx, admin, "CUSTOMER_EMAIL_CHANGED", a.id, requestId);
       return { id: a.id, email: input.email };

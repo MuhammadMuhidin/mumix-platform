@@ -6,10 +6,10 @@ import { marks } from './marks.mjs';
 const content = {
   setup: {
     title: 'Atur kata sandi akun Anda',
-    intro: 'Akun pelanggan Anda telah dibuat. Atur kata sandi untuk masuk.',
+    intro: 'Atur kata sandi akun pelanggan Anda untuk masuk.',
     action: 'Atur kata sandi',
     expiry: 'Tautan berlaku selama 24 jam dan hanya dapat digunakan sekali.',
-    unsolicited: 'Jika Anda tidak mengenali pembuatan akun ini, abaikan email ini.',
+    unsolicited: 'Jika Anda tidak mengenali permintaan ini, abaikan email ini.',
   },
   reset: {
     title: 'Reset kata sandi akun Anda',
@@ -46,6 +46,21 @@ export function renderPasswordEmail(product, purpose, { to, url, messageId }) {
 <p style="margin:20px 0 8px">${expiry}</p><p style="margin:0;color:#52675d">${unsolicited}</p>
 </td></tr></table><!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table></body></html>`,
+    attachments: [{ filename: product + '.png', content: Buffer.from(png, 'base64'), contentType: 'image/png', cid }],
+  };
+}
+
+export function renderEmailChangeNotice(product, { to, messageId }) {
+  const name = senderName(product);
+  const { accent, png } = marks[product];
+  const title = 'Email akun Anda telah diubah';
+  const message = 'Administrator telah mengubah alamat email akun pelanggan Anda. Sesi dan tautan pengaturan atau pemulihan sebelumnya tidak berlaku lagi.';
+  const help = 'Jika Anda tidak mengenali perubahan ini, segera hubungi layanan pelanggan Mumix melalui kanal resmi. Email ini tidak berisi tautan masuk atau kata sandi.';
+  const cid = 'product-logo@mumix.biz.id';
+  return {
+    to, messageId, subject: title + ' · ' + name,
+    text: [name, title, message, help].join('\n\n'),
+    html: `<!doctype html><html lang="id"><body style="font:16px/1.55 Arial,sans-serif;color:#172b24"><p style="color:${accent};font-weight:bold"><img src="cid:${cid}" width="40" height="40" alt=""> ${name}</p><h1>${title}</h1><p>${message}</p><p>${help}</p></body></html>`,
     attachments: [{ filename: product + '.png', content: Buffer.from(png, 'base64'), contentType: 'image/png', cid }],
   };
 }

@@ -117,6 +117,7 @@ export async function adminCommand(actor,input,preview=false){
    await c.query('UPDATE accounts SET username=$2,password_hash=$3,password_setup_pending=true,must_change_password=false,temporary_password_expires_at=NULL WHERE id=$1',[owner.id,x.email,hash]);
    await c.query('DELETE FROM sessions WHERE account_id=$1',[owner.id]);
    await passwordRecovery.revoke(c,owner.id);
+   await passwordRecovery.queueEmailChangeNotice(c,owner.id,owner.username);
    if(!await passwordRecovery.issue(c,{id:owner.id,email:x.email,setupPending:true},'setup'))
     throw new HttpError(503,'Pengaturan kata sandi belum dapat dijadwalkan.');
    await audit(c,t.id,actor.id,x.action,owner.id);

@@ -76,6 +76,7 @@ export function createUsersRepo(prisma: PrismaClient, recovery: WeddingRecovery)
               mustChangePassword: false, temporaryPasswordExpiresAt: null, version: { increment: 1 } },
           });
           await recovery.revoke(tx, id);
+          await recovery.queueEmailChangeNotice(tx, id, customer.email);
           if (!await recovery.issue(tx, { id, email, setupPending: true }, 'setup')) {
             throw new ApiError(409, 'USER_UPDATE_CONFLICT', 'Setup already requested');
           }
