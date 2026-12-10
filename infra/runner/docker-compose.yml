@@ -13,9 +13,9 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    cpus: 1.0
-    mem_limit: 3072m
-    memswap_limit: 3072m
+    cpus: "${RUNNER_CPU:-1.0}"
+    mem_limit: "${RUNNER_MEMORY:-3072m}"
+    memswap_limit: "${RUNNER_MEMORY:-3072m}"
     pids_limit: 512
     restart: "no"
     stop_grace_period: 30s
@@ -39,9 +39,9 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    cpus: 0.5
-    mem_limit: 512m
-    memswap_limit: 512m
+    cpus: "${POSTGRES_CPU:-0.5}"
+    mem_limit: "${POSTGRES_MEMORY:-512m}"
+    memswap_limit: "${POSTGRES_MEMORY:-512m}"
     pids_limit: 128
     restart: 'no'
     environment:
@@ -70,9 +70,9 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    cpus: 0.1
-    mem_limit: 128m
-    memswap_limit: 128m
+    cpus: "${REDIS_CPU:-0.1}"
+    mem_limit: "${REDIS_MEMORY:-128m}"
+    memswap_limit: "${REDIS_MEMORY:-128m}"
     pids_limit: 64
     restart: 'no'
     command: [redis-server, '--bind', '127.0.0.1', '--protected-mode', 'yes', '--save', '', '--appendonly', 'no', '--maxmemory', '64mb', '--maxmemory-policy', 'noeviction']

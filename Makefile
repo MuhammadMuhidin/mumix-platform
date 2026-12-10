@@ -41,8 +41,9 @@ help:
 		'  make verify PRODUCT=cash VERIFY_PUBLIC=1' \
 		'' \
 		'Runner CI (tanpa PRODUCT):' \
-		'  make runner-start  PAT dari infra/runner/.env; pilih produk atau all pada Lightweight CI.' \
+		'  make runner-start  PAT dan CPU/RAM dari infra/runner/.env; pilih produk atau all pada Lightweight CI.' \
 		'  make runner-stop   Opsional jika batal, macet, atau cleanup gagal.' \
+		'  - Cek limit CI: python3 -B infra/runner/runner_config.py show.' \
 		'  - Setelah job selesai, runner dan fixture dihapus otomatis.' \
 		'' \
 		'Catatan:' \

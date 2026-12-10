@@ -1,12 +1,15 @@
 """Fail closed on unexpected resolved runner configuration. Read JSON from stdin."""
 import json
 import sys
+import os
+from runner_config import resources
 
 def require(value, message):
     if not value:
         raise ValueError(message)
 
-def validate(config):
+def validate(config, expected_resources=None):
+    limits = resources({} if expected_resources is None else expected_resources)
     require(config.get("name") == "mumix-ci", "Unexpected project")
     services = config["services"]
     require(set(services) == {"runner", "postgres", "redis"}, "Unexpected service")
@@ -16,8 +19,10 @@ def validate(config):
     require(not net.get("external") and not net.get("enable_ipv6"), "External/IPv6 network")
     require(net.get("driver_opts", {}).get("com.docker.network.bridge.name") == "br-mumix-ci", "Unexpected interface")
     require(not config.get("volumes") and not config.get("secrets") and not config.get("configs"), "Persistent or secret configuration")
-    caps = {"runner": (1.0, 3072, 512, "1001:1001"), "postgres": (0.5, 512, 128, "70:70"), "redis": (0.1, 128, 64, "999:1000")}
-    for name, (cpu, mib, pids, user) in caps.items():
+    caps = {"runner": (512, "1001:1001"), "postgres": (128, "70:70"), "redis": (64, "999:1000")}
+    for name, (pids, user) in caps.items():
+        cpu = float(limits[name.upper() + "_CPU"])
+        mib = int(limits[name.upper() + "_MEMORY"][:-1])
         service = services[name]
         require(service.get("container_name") == "mumix-ci-" + name, "Unexpected container")
         require(service.get("user") == user and service.get("read_only") is True, "User/root filesystem")
@@ -51,7 +56,7 @@ def validate(config):
 
 if __name__ == "__main__":
     try:
-        validate(json.load(sys.stdin))
+        validate(json.load(sys.stdin), os.environ)
     except (ValueError, KeyError, TypeError) as error:
         print(f"CI Compose rejected: {error}", file=sys.stderr)
         sys.exit(1)
