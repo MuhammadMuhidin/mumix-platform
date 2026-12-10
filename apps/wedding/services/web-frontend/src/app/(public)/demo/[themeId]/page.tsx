@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { InvitationGuestbook } from '@/components/invitation-guestbook';
 import { musicUrl } from '@/lib/music';
+import { withDemoEventDates } from '@/lib/demo-event-dates';
 import { getTheme, renderTheme } from '@/themes';
 import { loadThemeCatalog, loadThemePresentation } from '@/lib/theme-presentation';
 
@@ -29,7 +30,7 @@ export default async function ThemeDemo({ params }: { params: Promise<{ themeId:
         <span>{labels.demoTitle} {presentation.theme.name}</span>
       </nav>
       {await renderTheme(themeId, {
-        content: content.data, labels, slug: '', guestName: labels.guestDefaultName,
+        content: withDemoEventDates(content.data), labels, slug: '', guestName: labels.guestDefaultName,
         demoMedia, musicSrc: demoMusicId ? musicUrl('demo', themeId, demoMusicId) : undefined,
         children: <InvitationGuestbook labels={labels} guestName={labels.guestDefaultName}
           wishes={demoWishes} wishAction={demoAction} rsvpAction={demoAction} />,
