@@ -135,6 +135,7 @@ export function ActionForm({
           .filter(Boolean)
           .join("\n");
       }
+      if (fixed.action === "CHANGE_EMAIL") confirmation = [confirmText, `Email saat ini: ${fixed.previousEmail}`, `Email baru: ${data.get("email")}`].join("\n");
       if (confirmation) {
         if (dialog.current) dialog.current.returnValue = "";
         if (!(await confirmAction(confirmation))) return;

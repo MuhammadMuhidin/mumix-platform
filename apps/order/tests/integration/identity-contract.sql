@@ -91,4 +91,24 @@ SET LOCAL ROLE order_tenant;
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM principal(repeat('1',64))) THEN RAISE EXCEPTION 'Pending email setup accepted a session'; END IF;
 END $$;
+RESET ROLE;
+SET LOCAL ROLE order_control;
+UPDATE accounts SET username='identity-new@example.test',password_hash='changed-fixture',password_setup_pending=true,
+ must_change_password=false,temporary_password_expires_at=NULL
+ WHERE id='20000000-0000-4000-8000-000000000011' AND role='OWNER';
+DELETE FROM sessions WHERE account_id='20000000-0000-4000-8000-000000000011';
+INSERT INTO customer_email_change_notices(id,account_id,payload)
+ VALUES(gen_random_uuid(),'20000000-0000-4000-8000-000000000011','synthetic-encrypted-envelope');
+DO $ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM accounts WHERE id='20000000-0000-4000-8000-000000000011'
+  AND tenant_id='10000000-0000-4000-8000-000000000011' AND username='identity-new@example.test' AND password_setup_pending) THEN
+  RAISE EXCEPTION 'Email change did not preserve account and tenant';
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM outlets WHERE id='10000000-0000-4000-8000-000000000011' AND subscription_end>now()) THEN
+  RAISE EXCEPTION 'Email change affected subscription';
+ END IF;
+ IF EXISTS(SELECT 1 FROM sessions WHERE account_id='20000000-0000-4000-8000-000000000011') THEN
+  RAISE EXCEPTION 'Old session not removed';
+ END IF;
+END $;
 ROLLBACK;

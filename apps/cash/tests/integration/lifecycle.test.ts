@@ -215,6 +215,30 @@ test("Reset mandiri preserva langganan kedaluwarsa dan mengecualikan admin dan a
   } finally { await Promise.all([op.end(), controlDb.end()]); }
 });
 
+test("Admin mengubah email tanpa mengubah identitas atau langganan", async () => {
+  const f = await foundation(), a = await f.customer();
+  const email = label() + "@example.invalid";
+  const input = { customerId: a.id, action: "CHANGE_EMAIL" as const, previousEmail: a.email, email };
+  const controlDb = control();
+  try {
+    await recovery.request(a.email, label());
+    const oldToken = await customerPasswordToken(a.email, 'reset');
+    const before = (await dashboard(a.token)).entitlement;
+    await assert.rejects(changeAccount(a.token, input, uid()), { status: 403 });
+    assert.deepEqual(await changeAccount(f.admin, input, uid()), { id: a.id, email });
+    await assert.rejects(changeAccount(f.admin, input, uid()), { status: 409 });
+    await assert.rejects(dashboard(a.token), { status: 401 });
+    assert.equal(await recovery.consume(oldToken, opaque(), label()), 'invalid');
+    const setup = await customerPasswordToken(email, 'setup');
+    const next = opaque();
+    assert.equal(await recovery.consume(setup, next, label()), 'changed');
+    assert.equal((await dashboard((await login(email, next, label())).token)).entitlement, before);
+    const { rows: [notice] } = await controlDb.query("SELECT status,payload FROM customer_email_change_notices WHERE account_id=$1", [a.id]);
+    assert.equal(notice.status, "queued");
+    assert.ok(!notice.payload.includes(a.email));
+  } finally { await controlDb.end(); }
+});
+
 test("slug global bersaing, tombstone draft, publikasi terkunci dan arsip", async () => {
   const f = await foundation(),
     a = await f.customer(),

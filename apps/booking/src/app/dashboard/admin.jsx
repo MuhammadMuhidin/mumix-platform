@@ -47,7 +47,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
    if(migration)x.username=tenant.username;else x.email=tenant.username;
    const label=recoveryLabels[action];
    const description=action==='change_owner_email'?'Sesi dan tautan lama dicabut. Pelanggan harus mengatur kata sandi melalui email baru.':migration?'Verifikasi alamat bersama pelanggan. Sesi akun akan dicabut setelah email tersimpan.':action==='resend_setup'?'Tautan pengaturan sebelumnya akan dibatalkan.':'Sesi lama dicabut setelah pelanggan menyimpan kata sandi baru.';
-   setMessage('');setResetConfirmation({form,action,x,intent:{title:'Konfirmasi '+label.toLowerCase(),label,icon:'users',description,rows:[['Pelanggan',tenant.name],[migration?'Email pelanggan':'Email tujuan',x.email]]}});setModal('reset');return;
+   setMessage('');setResetConfirmation({form,action,x,intent:{title:'Konfirmasi '+label.toLowerCase(),label,icon:'users',description,rows:[['Pelanggan',tenant.name],...(action==='change_owner_email'?[['Email saat ini',tenant.username]]:[]),[action==='change_owner_email'?'Email baru':migration?'Email pelanggan':'Email tujuan',x.email]]}});setModal('reset');return;
   }
   if(action==='activate'){
    const tenant=data.tenants.find(t=>t.id===x.tenantId),plan=data.packages.find(p=>p.id===x.packageId&&p.active);
