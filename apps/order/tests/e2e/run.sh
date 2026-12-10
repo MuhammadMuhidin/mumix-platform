@@ -23,4 +23,7 @@ E2E_LIFECYCLE_ADMIN_USERNAME="e2e-cycle-$(node -e 'console.log(require("node:cry
 E2E_LIFECYCLE_ADMIN_PASSWORD="$(node -e 'console.log(require("node:crypto").randomBytes(24).toString("hex"))')"
 printf '%s' "$E2E_LIFECYCLE_ADMIN_PASSWORD" |
   bash infra/local.sh --profile provision run --rm -T migrate scripts/admin.mjs "$E2E_LIFECYCLE_ADMIN_USERNAME"
+ORDER_TEST_SMTP_OUTBOX_KEY=$(sed -n 's/^SMTP_OUTBOX_KEY=//p' .local/.env.smtp.order)
+[[ $ORDER_TEST_SMTP_OUTBOX_KEY =~ ^[a-f0-9]{64}$ ]]
+export ORDER_TEST_SMTP_OUTBOX_KEY
 npm run test:e2e -- --forbid-only

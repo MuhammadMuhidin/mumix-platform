@@ -86,4 +86,9 @@ DO $$ BEGIN
   RAISE EXCEPTION 'Password change did not clear deadline';
  END IF;
 END $$;
+UPDATE accounts SET password_setup_pending=true WHERE username='identity-owner';
+SET LOCAL ROLE order_tenant;
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM principal(repeat('1',64))) THEN RAISE EXCEPTION 'Pending email setup accepted a session'; END IF;
+END $$;
 ROLLBACK;

@@ -42,6 +42,18 @@ if [[ $action == deploy || $action == update ]]; then
   fi
 fi
 
+# Only canonical production projects load the shared SMTP credential.
+unset MUMIX_SMTP_DIRECTORY MUMIX_SMTP_PRODUCTION_DIRECTORY
+if [[ $product != landing && ( $product != cash || ${CASH_PROJECT:-cash} == cash ) ]]; then
+  if [[ $action == deploy || $action == update ]]; then
+    python3 "$root/infra/deploy/smtp-config.py" validate || {
+      echo 'Siapkan konfigurasi SMTP melalui make smtp-config sebelum rollout.' >&2
+      exit 1
+    }
+  fi
+  export MUMIX_SMTP_PRODUCTION_DIRECTORY="$root"
+fi
+
 cd "$root/apps/$product"
 if [[ $product == order || $product == booking ]]; then exec python3 infra/ops.py "$action"; fi
 if [[ $product != cash ]]; then

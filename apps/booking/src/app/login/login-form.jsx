@@ -1,6 +1,8 @@
 'use client';
+import "../components/password-recovery.css";
 import {useState} from 'react';
 import {useRouter} from 'next/navigation';
+import Link from 'next/link';
 import SecurePasswordField from '../components/secure-password-field';
 export default function LoginForm(){
  const router=useRouter();
@@ -16,5 +18,5 @@ export default function LoginForm(){
   }catch{setError('Koneksi gagal');}
   finally{setBusy(false);}
  }
- return <form onSubmit={submit} aria-busy={busy}><label>Nama pengguna<input autoComplete="username" name="username" required maxLength={150}/></label><SecurePasswordField label="Kata sandi" name="password" autoComplete="current-password" maxLength={256}/>{error&&<p role="alert" className="error">{error}</p>}<button disabled={busy}>{busy?'Memproses…':'Masuk'}</button></form>;
+ return <form onSubmit={submit} aria-busy={busy}><label>Email atau nama pengguna<input autoComplete="username" name="username" required maxLength={150}/></label><SecurePasswordField label="Kata sandi" name="password" autoComplete="current-password" maxLength={256}/><Link href="/login/lupa-kata-sandi" className="mumix-auth-forgot">Lupa kata sandi?</Link>{error&&<p role="alert" className="error">{error}</p>}<button disabled={busy}>{busy?'Memproses…':'Masuk'}</button></form>;
 }

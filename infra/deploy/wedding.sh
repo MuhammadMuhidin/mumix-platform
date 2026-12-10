@@ -66,7 +66,7 @@ case "$action" in
       docker image inspect "$image" >/dev/null
     done
     docker compose stop frontend
-    docker compose up -d --no-deps --no-build --pull never --wait core backend worker
+    MUMIX_SMTP_DIRECTORY="${MUMIX_SMTP_PRODUCTION_DIRECTORY:-}" docker compose up -d --no-deps --no-build --pull never --wait core backend worker
     docker compose exec -T backend node -e 'fetch("http://127.0.0.1:4003/themes/catalog", {signal: AbortSignal.timeout(5000)}).then(async r => {if (!r.ok || !(await r.json()).success) throw Error("Catalog smoke test failed")}).catch(() => {console.error("Catalog smoke test failed; inspect core/backend logs."); process.exitCode=1})'
     docker compose up -d --no-deps --no-build --pull never --wait frontend
     verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend

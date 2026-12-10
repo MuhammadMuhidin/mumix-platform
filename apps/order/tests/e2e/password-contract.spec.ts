@@ -63,7 +63,7 @@ for (const width of [360, 390, 1440]) {
     expect(expected.input[0]).toBe("48px");
     expect(expected.toggle.slice(0, 3)).toEqual(["absolute", "44px", "44px"]);
     expect(expected.icon).toEqual(["18px", "18px"]);
-    await page.getByLabel("Nama pengguna", { exact: true }).fill(fixture.username);
+    await page.getByLabel("Email atau nama pengguna", { exact: true }).fill(fixture.username);
     await page.getByLabel("Kata sandi", { exact: true }).fill(fixture.password);
     await page.getByRole("button", { name: "Masuk", exact: true }).click();
     await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
@@ -92,4 +92,27 @@ test("anonymous sessions cannot access privileged pages", async ({ page }) => {
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
   }
+});
+test("forgot password is available from login and guards request origin", async ({ page }) => {
+  await page.goto("/login");
+  const field = page.getByLabel("Kata sandi", { exact: true });
+  const link = page.getByRole("link", { name: "Lupa kata sandi?" });
+  const submit = page.getByRole("button", { name: "Masuk", exact: true });
+  const [a,b,c] = await Promise.all([field.boundingBox(),link.boundingBox(),submit.boundingBox()]);
+  expect(a && b && c && a.y < b.y && b.y < c.y).toBe(true);
+  await link.click();
+  await expect(page.getByRole("heading", { name: "Lupa kata sandi" })).toBeVisible();
+  const email = page.getByLabel("Email", { exact: true });
+  await email.fill("wrong-address");
+  expect(await email.evaluate((input:HTMLInputElement) => input.validity.typeMismatch)).toBe(true);
+  await email.fill("order-fixture-missing@example.test");
+  const rejected = await page.request.post("/api/password-recovery", {
+    headers: { Origin: "https://invalid.example.test" },
+    data: { email: "order-fixture-missing@example.test" },
+  });
+  expect(rejected.status()).toBe(403);
+  await page.getByRole("button", { name: "Kirim tautan reset" }).click();
+  await expect(page.getByRole("status")).toHaveText("Jika email tersebut memenuhi syarat, tautan reset kata sandi akan dikirim.");
+  await page.getByRole("link", { name: "Kembali ke halaman masuk" }).click();
+  await expect(page).toHaveURL(/\/login$/);
 });

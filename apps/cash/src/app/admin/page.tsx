@@ -10,6 +10,7 @@ import { protectedPage } from "@/shared/page-auth";
 import { config } from "@/shared/config";
 import { formatMoney } from "@/modules/finance/input";
 import { snapshotLabel } from "@/modules/report/labels";
+import { deliveryStatusLabels } from '@/shared/password-email/recovery.mjs';
 import { Suspense, type ReactNode } from "react";
 import PageSkeleton from "../components/page-skeleton";
 import "./admin.css";
@@ -18,6 +19,7 @@ import "./admin.css";
 const states:Record<string,string>={ACTIVE:"Aktif",SUSPENDED:"Ditangguhkan",PENDING:"Menunggu aktivasi",ENDING:"Segera berakhir",EXPIRED:"Kedaluwarsa",REVOKED:"Dicabut",CUSTOMER:"Pelanggan",PLAN:"Paket",SUBSCRIPTION:"Langganan",ADMIN:"Administrator"};
 const actions:Record<string,string>={
   CUSTOMER_PASSWORD_CHANGED:"Kata sandi pelanggan diubah",CUSTOMER_CREATED:"Akun pelanggan dibuat",CUSTOMER_RESET:"Kredensial pelanggan direset",CUSTOMER_SUSPEND:"Akun pelanggan ditangguhkan",CUSTOMER_RESTORE:"Akun pelanggan dipulihkan",
+  CUSTOMER_PASSWORD_RECOVERED:"Kata sandi pelanggan diubah melalui email",CUSTOMER_RESET_EMAIL_QUEUED:"Email reset dimasukkan ke antrean",CUSTOMER_RESEND_SETUP:"Email pengaturan dimasukkan kembali ke antrean",CUSTOMER_RESEND_RESET:"Email reset dimasukkan kembali ke antrean",
   PLAN_CREATED:"Paket dibuat",PLAN_UPDATED:"Paket diperbarui",SUBSCRIPTION_ACTIVATE:"Langganan diaktifkan",SUBSCRIPTION_RENEW:"Langganan diperpanjang",SUBSCRIPTION_REVOKE:"Langganan dicabut",
   ADMIN_BOOTSTRAP:"Akun admin disiapkan",ADMIN_RESET:"Kredensial admin direset",ADMIN_PASSWORD_CHANGED:"Kata sandi admin diubah",
   ACTIVATE:"Aktivasi",RENEW:"Perpanjangan",REVOKE:"Pencabutan",
@@ -132,7 +134,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
   const now=new Date();
   return <>
     {metrics&&<SubscriptionMetrics metrics={metrics}/>}
-    <div className="cash-admin-toolbar"><h2>{subscriptions?"Masa aktif pelanggan":"Daftar pelanggan"}</h2>{!subscriptions&&<AdminModal label="+ Pelanggan" title="Buat akun pelanggan"><ActionForm path="/api/admin/customers" label="Buat pelanggan" fields={[{name:"email",label:"Email pelanggan",type:"email"}]} resetOnSuccess successMessage="Pelanggan berhasil dibuat."/></AdminModal>}</div>
+    <div className="cash-admin-toolbar"><h2>{subscriptions?"Masa aktif pelanggan":"Daftar pelanggan"}</h2>{!subscriptions&&<AdminModal label="+ Pelanggan" title="Buat akun pelanggan"><ActionForm path="/api/admin/customers" label="Buat pelanggan" fields={[{name:"email",label:"Email pelanggan",type:"email",maxLength:254}]} resetOnSuccess successMessage="Pelanggan dibuat. Email pengaturan kata sandi masuk antrean."/></AdminModal>}</div>
     <FilterBar key={href(tab,query)} tab={tab} query={query}/>
     {subscriptions&&!choices.length&&<p className="notice">Tambahkan paket yang tersedia untuk mengaktifkan langganan. <Link href={href("paket")}>Buka paket</Link></p>}
     {!result.rows.length&&<Empty>Tidak ada pelanggan yang sesuai. Ubah filter atau tambahkan pelanggan baru.</Empty>}
@@ -149,7 +151,20 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
             <Link className="button secondary" href={href(tab,{...query,history:c.id})}>Riwayat</Link>
             {["ACTIVE","EXPIRED"].includes(c.entitlement)&&<AdminModal label="Kelola akses" title="Cabut langganan" secondary><p>{c.email}</p><ActionForm path="/api/admin/subscriptions" label="Cabut langganan" fixed={{customerId:c.id,action:"REVOKE"}} danger confirmText="Akses kas dan portal publik pelanggan akan ditutup." successMessage="Langganan berhasil dicabut."/></AdminModal>}</>:<AdminModal label="Lihat detail pelanggan" title={c.email} secondary>
               <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Langganan</dt><dd><Status value={c.entitlement}/></dd></div><div><dt>Paket</dt><dd>{c.planName??"—"}</dd></div><div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div></dl>
-              <div className="cash-admin-detail-actions">{c.status==="ACTIVE"&&<ActionForm inlineConfirmation path="/api/admin/accounts" label="Reset kata sandi" fixed={{customerId:c.id,action:"RESET"}} danger confirmText="Semua sesi aktif akan dicabut dan kata sandi sementara baru diterbitkan."/>}
+              {c.delivery && <p>Email {c.delivery.purpose === 'setup' ? 'pengaturan' : 'reset'}: {deliveryStatusLabels[c.delivery.status]}</p>}
+              <div className="cash-admin-detail-actions">
+                {c.status === 'ACTIVE' && c.setupPending && <ActionForm inlineConfirmation path="/api/admin/accounts"
+                  label="Kirim ulang email pengaturan kata sandi" fixed={{customerId:c.id,action:'RESEND_SETUP'}}
+                  confirmText={`Kirim tautan pengaturan baru ke ${c.email}? Tautan sebelumnya akan dibatalkan.`}
+                  successMessage={`Email ke ${c.email} masuk antrean.`} />}
+                {c.status === 'ACTIVE' && !c.setupPending && <ActionForm inlineConfirmation path="/api/admin/accounts"
+                  label="Reset kata sandi" fixed={{customerId:c.id,action:'RESET'}}
+                  confirmText={`Kirim tautan reset ke ${c.email}? Sesi pelanggan berakhir setelah kata sandi baru disimpan.`}
+                  successMessage={`Email ke ${c.email} masuk antrean.`} />}
+                {c.status === 'ACTIVE' && !c.setupPending && c.delivery?.purpose === 'reset' && <ActionForm inlineConfirmation path="/api/admin/accounts"
+                  label="Kirim ulang email reset kata sandi" fixed={{customerId:c.id,action:'RESEND_RESET'}}
+                  confirmText={`Kirim tautan reset baru ke ${c.email}? Tautan sebelumnya akan dibatalkan.`}
+                  successMessage={`Email ke ${c.email} masuk antrean.`} />}
                 <ActionForm inlineConfirmation path="/api/admin/accounts" label={c.status==="ACTIVE"?"Tangguhkan akun":"Pulihkan akun"} danger={c.status==="ACTIVE"} fixed={{customerId:c.id,action:c.status==="ACTIVE"?"SUSPEND":"RESTORE"}} confirmText={c.status==="ACTIVE"?"Sesi pelanggan akan dicabut dan portal publik akan ditutup.":"Pelanggan dapat masuk kembali. Portal mengikuti masa aktif langganan."} successMessage={c.status==="ACTIVE"?"Akun berhasil ditangguhkan.":"Akun berhasil dipulihkan."}/>
                 <Link className="button secondary" href={href("langganan",{q:c.email})}>Kelola langganan</Link>
               </div></AdminModal>}

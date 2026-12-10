@@ -2,6 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';import {ran
 const url=process.env.BOOKING_TEST_DATABASE_URL;
 if(process.env.BOOKING_TEST_ONLY!=='1'||!url||!/^booking_test_[a-z0-9_]+$/.test(new URL(url).pathname.slice(1)))throw Error('Disposable booking_test_* database required');
 process.env.DATABASE_URL=url;process.env.BOOKING_TOKEN_SECRET=randomBytes(32).toString('hex');
+process.env.APP_ORIGIN='http://127.0.0.1:3151';
+process.env.SMTP_OUTBOX_KEY=randomBytes(32).toString('hex');
 const {availability,createBooking}=await import('../../src/server/engine.mjs');const {db}=await import('../../src/server/db.mjs');const {status}=await import('../../src/server/public.mjs');
 const dbAdmin=new pg.Client({connectionString:url});await dbAdmin.connect();
 const config={schedule:Array.from({length:7},(_,day)=>({day,start:0,end:1440})),leadMin:0,leadMax:43200,holdMinutes:30,retryMinutes:15,maxRetries:2,lateMinutes:15};
@@ -104,6 +106,99 @@ test('owner initial credentials are restricted, expire and cannot be reused',asy
  await q("UPDATE accounts SET must_change_password=true,temporary_password_expires_at=now()-interval '1 second' WHERE id=$1",[account.id]);
  await assert.rejects(()=>session(again.raw,['owner'],true),e=>e.status===401);
  await assert.rejects(()=>login(username,next),e=>e.status===401);
+});
+test('owner setup and reset preserve subscription state and serialize token use',async()=>{
+ const {adminCommand,adminList}=await import('../../src/server/admin.mjs');
+ const {login,session,hashPassword}=await import('../../src/server/auth.mjs');
+ const {passwordRecovery}=await import('../../src/server/recovery.mjs');
+ const {hashToken,openToken}=await import('../../src/shared/password-email/index.mjs');
+ const admin=await accountFor(null,'admin');
+ const email='recovery+'+randomUUID()+'@example.test',name='Recovery '+randomUUID();
+ const create={action:'create_owner',name,username:' '+email.toUpperCase()+' '};
+ const key=process.env.SMTP_OUTBOX_KEY;
+ delete process.env.SMTP_OUTBOX_KEY;
+ try{await assert.rejects(()=>adminCommand(admin.actor,create),/INVALID_OUTBOX_KEY/);}
+ finally{process.env.SMTP_OUTBOX_KEY=key;}
+ assert.equal((await q('SELECT id FROM tenants WHERE name=$1',[name])).rowCount,0);
+ const tenant=await adminCommand(admin.actor,create);
+ assert.deepEqual(Object.keys(tenant).sort(),['email','id']);
+ assert.equal(tenant.email,email);
+ await assert.rejects(()=>adminCommand(admin.actor,create),e=>e.code==='23505');
+ const owner=(await q('SELECT id,password_setup_pending FROM accounts WHERE username=$1',[email])).rows[0];
+ assert.equal(owner.password_setup_pending,true);
+ const seeded='provable credential before setup';
+ await q('UPDATE accounts SET password_hash=$2 WHERE id=$1',[owner.id,await hashPassword(seeded)]);
+ await assert.rejects(()=>login(email,seeded),e=>e.status===401);
+ assert.equal((await q('SELECT expires_at FROM tenants WHERE id=$1',[tenant.id])).rows[0].expires_at,null);
+
+ async function latest(purpose){
+  const row=(await q(`SELECT t.id,t.token_hash,t.issued_at,t.expires_at,o.payload,o.status
+   FROM customer_password_tokens t JOIN customer_password_outbox o ON o.id=t.id
+   WHERE t.account_id=$1 AND t.purpose=$2 ORDER BY t.issued_at DESC LIMIT 1`,[owner.id,purpose])).rows[0];
+  const raw=openToken(row.payload,key,{product:'booking',purpose,accountId:owner.id,jobId:row.id,email,expiresAt:row.expires_at});
+  assert.notEqual(raw,row.token_hash);
+  assert.equal(hashToken(raw),row.token_hash);
+  return {row,raw};
+ }
+ async function age(){await q("UPDATE customer_password_tokens SET issued_at=issued_at-interval '61 seconds' WHERE account_id=$1",[owner.id]);}
+ const setup=await latest('setup');
+ assert.equal((setup.row.expires_at-setup.row.issued_at)/1000,86400);
+ assert.equal((await adminList()).tenants.find(row=>row.id===tenant.id).delivery.label,'Menunggu');
+ const resend={action:'resend_setup',tenantId:tenant.id,email};
+ await assert.rejects(()=>adminCommand(admin.actor,resend),e=>e.status===429);
+ await assert.rejects(()=>adminCommand(admin.actor,{...resend,email:'wrong@example.test'}),e=>e.status===409);
+ await age();
+ assert.deepEqual(await adminCommand(admin.actor,resend),{ok:true});
+ assert.deepEqual((await q('SELECT status,payload FROM customer_password_outbox WHERE id=$1',[setup.row.id])).rows[0],{status:'expired',payload:null});
+ const retry=await latest('setup');
+ const password='new personal fixture password';
+ assert.equal(await passwordRecovery.consume(setup.raw,password,'setup-ip'),'invalid');
+ assert.deepEqual((await Promise.all([passwordRecovery.consume(retry.raw,password,'setup-ip'),passwordRecovery.consume(retry.raw,password,'setup-ip')])).sort(),['changed','invalid']);
+ const first=await login(email,password),second=await login(email,password);
+ await session(first.raw,['owner']);await session(second.raw,['owner']);
+ const expired=new Date(Date.now()-3600000);
+ await q("UPDATE tenants SET expires_at=$2,suspension='limited' WHERE id=$1",[tenant.id,expired]);
+
+ assert.equal(await passwordRecovery.request('unknown@example.test','reset-ip'),undefined);
+ assert.equal(await passwordRecovery.request(email.toUpperCase(),'reset-ip'),undefined);
+ const reset=await latest('reset');
+ assert.equal((reset.row.expires_at-reset.row.issued_at)/1000,1800);
+ assert.deepEqual((await adminList()).tenants.find(row=>row.id===tenant.id).delivery,{purpose:'reset',label:'Menunggu'});
+ const resendReset={action:'resend_reset',tenantId:tenant.id,email};
+ await assert.rejects(()=>adminCommand(admin.actor,resendReset),e=>e.status===429);
+ await age();
+ assert.deepEqual(await adminCommand(admin.actor,resendReset),{ok:true});
+ const final=await latest('reset');
+ await session(first.raw,['owner']);
+ assert.equal(await passwordRecovery.consume(reset.raw,'another fixture password','reset-ip'),'invalid');
+ assert.equal(await passwordRecovery.consume(final.raw,'replacement fixture password','reset-ip'),'changed');
+ assert.equal(await passwordRecovery.consume(final.raw,'replacement fixture password','reset-ip'),'invalid');
+ for(const raw of [first.raw,second.raw])await assert.rejects(()=>session(raw,['owner']),e=>e.status===401);
+ await assert.rejects(()=>login(email,password),e=>e.status===401);
+ await login(email,'replacement fixture password');
+ assert.deepEqual((await q('SELECT expires_at,suspension FROM tenants WHERE id=$1',[tenant.id])).rows[0],{expires_at:expired,suspension:'limited'});
+});
+
+test('legacy email conversion preserves the owner and rejects operational recovery',async()=>{
+ const {adminCommand}=await import('../../src/server/admin.mjs');
+ const {login,session,hashPassword}=await import('../../src/server/auth.mjs');
+ const {passwordRecovery}=await import('../../src/server/recovery.mjs');
+ const f=await fixture(),admin=await accountFor(null,'admin'),owner=await accountFor(f.t);
+ const email='legacy+'+randomUUID()+'@example.test',staffEmail='staff+'+randomUUID()+'@example.test',adminEmail='admin+'+randomUUID()+'@example.test';
+ const unaffected=await accountFor((await fixture()).t);
+ const {rows:[operator]}=await q("INSERT INTO accounts(tenant_id,username,password_hash,role) VALUES($1,$2,$3,'staff') RETURNING id",[f.t,staffEmail,await hashPassword('workspace fixture password')]);
+ await q("UPDATE accounts SET username=$2 WHERE id=$1",[admin.actor.id,adminEmail]);
+ await assert.rejects(()=>adminCommand(owner.actor,{action:'migrate_owner_email',tenantId:f.t,username:owner.username,email}),e=>e.status===403);
+ await assert.rejects(()=>adminCommand(admin.actor,{action:'migrate_owner_email',tenantId:f.t,username:owner.username,email:staffEmail}),e=>e.code==='23505');
+ await adminCommand(admin.actor,{action:'migrate_owner_email',tenantId:f.t,username:owner.username,email});
+ await session(unaffected.raw,['owner']);
+ await assert.rejects(()=>session(owner.raw,['owner']),e=>e.status===401);
+ await assert.rejects(()=>login(owner.username,'workspace fixture password'),e=>e.status===401);
+ const next=await login(email,'workspace fixture password');
+ assert.equal((await session(next.raw,['owner'])).id,owner.actor.id);
+ await q("UPDATE tenants SET suspension='blocked' WHERE id=$1",[f.t]);
+ for(const identity of [email,staffEmail,adminEmail])assert.equal(await passwordRecovery.request(identity,'exclusion-ip'),undefined);
+ assert.equal((await q('SELECT id FROM customer_password_tokens WHERE account_id=ANY($1::uuid[])',[[owner.actor.id,operator.id,admin.actor.id]])).rowCount,0);
 });
 test('reservation summary is tenant scoped and independent of page offset',async()=>{
  const f=await fixture(),g=await fixture();await createBooking(f.slug,await request(f));await createBooking(g.slug,await request(g));

@@ -3,7 +3,7 @@ import { ActionForm } from '@/components/action-form';
 import { AdminRefresh } from '@/components/admin-refresh';
 import { DashboardLayout, InvitationStatus } from '@/components/dashboard-layout';
 import { BackendError, call, optional } from '@/lib/backend';
-import { adminInvitationMonitor, customer, id, monitoring, order } from '@/lib/contracts';
+import { adminInvitationMonitor, customer, customerRecovery, id, monitoring, order } from '@/lib/contracts';
 import { confirmSession, requireSession } from '@/lib/session';
 import { loadThemeCatalog } from '@/lib/theme-presentation';
 import { AdminThemeToggle } from '@/components/admin-theme-toggle';
@@ -13,7 +13,7 @@ import { saveDemoMusic } from './music-actions';
 import './theme-management.css';
 import './invitation-monitoring.css';
 import { formatInvitationDate, invitationPeriod } from '@/lib/invitation-period';
-import { assignTheme, changeAccount, createCustomer, expireInvitation, resetPassword, saveThemePrice, setThemeAvailability } from './actions';
+import { assignTheme, changeAccount, createCustomer, expireInvitation, sendPasswordEmail, saveThemePrice, setThemeAvailability } from './actions';
 
 function VersionFields({ id, version }: { id: string; version: number }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="expectedVersion" value={version} /></>;
@@ -49,7 +49,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
     themeId: z.string(), active: z.boolean(), version: z.int().min(1),
     draftCount: z.int().nonnegative(), liveCount: z.int().nonnegative(),
   });
-  const [customers, pending, overview, themes, themePrices, themeStates, tracks] = await Promise.all([
+  const [customers, pending, overview, themes, themePrices, themeStates, tracks, recovery] = await Promise.all([
     call('auth', '/users', z.array(customer), session),
     call('order', '/admin/orders/pending', z.array(order), session),
     call('order', '/admin/monitoring', monitoring, session),
@@ -57,8 +57,10 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
     call('invitation', '/admin/themes', z.array(adminThemePrice), session),
     call('order', '/admin/themes', z.array(adminThemeAvailability), session),
     current === 'data-tema' ? call('invitation', '/music/catalog', z.array(catalogTrack), session) : [],
+    current === 'pelanggan' ? call('auth', '/users/recovery', z.array(customerRecovery), session) : [],
   ]);
   const themeStateById = new Map(themeStates.map((item) => [item.themeId, item]));
+  const recoveryById = new Map(recovery.map(item => [item.id, item]));
 
   const themeNames = new Map(themePrices.map(theme => [theme.themeId, theme.name]));
 
@@ -126,7 +128,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
             <h2>Buat Pelanggan</h2>
             <ActionForm action={createCustomer} label="Buat Pelanggan">
               <label>Email pelanggan<input type="email" name="email" required maxLength={254} /></label>
-              <p>Kata sandi sementara dibuat oleh sistem setelah berhasil disimpan.</p>
+              <p>Tautan pengaturan kata sandi akan dikirim ke email pelanggan.</p>
             </ActionForm>
           </section>
           <section className="panel" id="pelanggan" data-reveal>
@@ -137,12 +139,13 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                 <tbody>
                 {customers.map(({ id, email, version, deletedAt }) => {
                   const active = deletedAt === null;
+                  const password = recoveryById.get(id);
                   return (
                     <tr key={id}>
                       <th scope="row">{email}</th>
                       <td><span className={`mumix-status ${active ? 'mumix-status--live' : 'mumix-status--expired'}`}>
                         {active ? 'Aktif' : 'Nonaktif'}
-                      </span></td>
+                      </span>{password?.delivery && <p>Email {password.delivery.purpose === 'setup' ? 'pengaturan' : 'reset'}: {password.delivery.label}</p>}</td>
                       <td><details>
                         <summary aria-label={`Aksi untuk ${email}`}>Aksi</summary>
                         <ActionForm label={active ? 'Nonaktifkan' : 'Aktifkan'}
@@ -150,13 +153,25 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                         action={changeAccount.bind(null, active ? 'deactivate' : 'activate')}>
                         <VersionFields id={id} version={version} />
                       </ActionForm>
-                      {active && <details className="mumix-customer-reset"><summary>Reset Kata Sandi</summary>
-                        <ActionForm action={resetPassword} label="Simpan Kata Sandi"
-                          confirmation="Ganti kata sandi dan akhiri sesi pelanggan saat ini?">
-                          <VersionFields id={id} version={version} />
-                          <p>Kata sandi sementara dibuat oleh sistem setelah berhasil disimpan.</p>
-                        </ActionForm>
-                      </details>}
+                      {active && password && <>
+                        {password.setupPending ? (
+                          <ActionForm action={sendPasswordEmail.bind(null, 'resend-setup')} label="Kirim ulang email pengaturan kata sandi"
+                            confirmation={`Kirim tautan pengaturan baru ke ${email}? Tautan sebelumnya akan dibatalkan.`}>
+                            <VersionFields id={id} version={version} />
+                          </ActionForm>
+                        ) : (
+                          <ActionForm action={sendPasswordEmail.bind(null, 'reset')} label="Reset kata sandi"
+                            confirmation={`Kirim tautan reset ke ${email}? Sesi pelanggan berakhir setelah kata sandi baru disimpan.`}>
+                            <VersionFields id={id} version={version} />
+                          </ActionForm>
+                        )}
+                        {!password.setupPending && password.delivery?.purpose === 'reset' && (
+                          <ActionForm action={sendPasswordEmail.bind(null, 'resend-reset')} label="Kirim ulang email reset kata sandi"
+                            confirmation={`Kirim tautan reset baru ke ${email}? Tautan sebelumnya akan dibatalkan.`}>
+                            <VersionFields id={id} version={version} />
+                          </ActionForm>
+                        )}
+                      </>}
                       </details></td>
                     </tr>
                   );

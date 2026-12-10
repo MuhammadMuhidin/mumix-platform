@@ -32,7 +32,7 @@ SaaS reservasi jasa/fasilitas: satu tenant, cabang, slug dan langganan; `booking
 - Booking dikunci di bawah tenant lock; status booking, pembayaran, refund, reschedule terpisah (UI mengelompokkan status menunggu); ledger/audit append-only, idempotency key per tenant/aksi dan fingerprint, saldo dihitung transaksional. Upload bukan dana.
 - Sweep Node saat startup dan 60 detik setelah sweep sebelumnya, tanpa container baru; pantau `booking_reconcile_success`. Kebijakan waktu di `src/domain/lifecycle-clock.mjs`.
 - Token status/check-in terpisah, HMAC/hash, plaintext hanya saat penerbitan, tanpa log/referer eksternal/data publik. Jangan rotasi BOOKING_TOKEN_SECRET tanpa migrasi token. Origin check, batas JSON/image/upload/retry/pagination/rate/horizon (bukan tier paket), private upload scan/re-encode; hanya akses setelah bersih. Proxy wajib overwrite X-Real-IP sebelum TRUST_PROXY_IP; jika tidak, limit konservatif bersama. Redaksi token URL/nonaktifkan access log ingress.
-- Ikuti [siklus kata sandi platform](../../README.md#siklus-kata-sandi-akun), termasuk staf Booking.
+- Admin mendaftarkan pemilik dengan email. Tautan pengaturan berlaku 24 jam. Tautan reset dari `/login` berlaku 30 menit dan tersedia untuk pemilik berstatus Normal atau Terbatas ketika akun masih aktif, termasuk saat langganan kedaluwarsa. Kata sandi baru dan pencabutan sesi tercatat dalam satu transaksi. Staf mengikuti [siklus kata sandi operasional](../../README.md#siklus-kata-sandi-akun).
 - Sesi PostgreSQL hash, cookie host-only HttpOnly, SameSite=Lax, Secure pada HTTPS, 8 jam tetap. Home/login validasi server; sesi valid ke dashboard, invalid/expired/revoked/blocked tidak berhak akses; logout cabut sesi.
 
 ## Operasi
@@ -52,6 +52,9 @@ make verify PRODUCT=booking
 `apps/booking/.env` 0600; FRONTEND/POSTGRES/MINIO _CPUS/_MEMORY (budget scanner di root platform), `make resources PRODUCT=booking`; legacy .state/booking/stack.env diterima jika .env belum ada, pindahkan asli jangan ganti secret. WHATSAPP_NUMBER=628... tanpa +; jika kosong tombol paket nonaktif. Ulangi config setelah pengisian. Runtime DATABASE_URL, MIGRATION_DATABASE_URL, APP_ORIGIN, BOOKING_TOKEN_SECRET unik stabil, S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY/S3_SECRET_KEY, CLAMAV_HOST.
 
 Operator build, checksum, migrasi, bootstrap admin via stdin jika belum ada, readiness lalu release; data/secret existing tidak direset. `make admin PRODUCT=booking` bootstrap saja. Reset admin aktif: `make reset-password PRODUCT=booking` sesuai [runbook pemulihan admin](../../infra/README.md#pemulihan-admin).
+
+**Akun → Kata sandi pelanggan** menampilkan email tujuan dan status pengiriman terakhir serta tindakan pengiriman ulang yang sesuai. Verifikasi alamat bersama pelanggan sebelum menetapkan email pada akun dengan nama pengguna lama. Akun yang sama memakai email baru pada login berikutnya. Sesi lama dicabut ketika email ditetapkan. Lihat [konfigurasi SMTP dan verifikasi](../../infra/README.md).
+
 Update biasa tanpa approval/verification.json. Schema berubah: backup/restore terverifikasi lalu `BOOKING_MIGRATION_BACKUP_APPROVAL="$(git rev-parse HEAD)" make update PRODUCT=booking`. Jangan ubah migrasi lama. Pending hanya retry revisi sama/descendant dengan aksi dan manifest identik; periksa logs/status bila gagal, jangan hapus pending.json/volume. Restart/rollback ditolak saat pending; rollback hanya dengan checksum schema dan identitas image cocok (`make rollback PRODUCT=booking`). VERIFY_PUBLIC=1 setelah HTTPS aktif.
 
 ## Pengujian dan batas rilis

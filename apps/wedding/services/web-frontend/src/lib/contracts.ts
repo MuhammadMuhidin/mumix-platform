@@ -5,7 +5,7 @@ export const version = z.int().min(1).max(2_147_483_647);
 export const formVersion = z.string().regex(/^\d{1,10}$/).transform(Number).pipe(version);
 export const role = z.enum(['ADMIN', 'CUSTOMER']);
 export const sessionToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
-export const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
+export const email = z.string().trim().toLowerCase().max(254).pipe(z.email({ pattern: z.regexes.html5Email }));
 export const slugSyntax = z.string().min(3).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
 const reserved = new Set([
   'admin', 'login', 'register', 'dashboard', 'cart', 'checkout', 'template', 'collections', 'demo', 'api', 'assets', 'static',
@@ -16,6 +16,16 @@ const status = z.enum(['ASSIGNED', 'LIVE', 'EXPIRED']);
 const date = z.iso.datetime();
 export const user = z.strictObject({ id, email, role });
 export const customer = z.strictObject({ id, email, role: z.literal('CUSTOMER'), deletedAt: date.nullable(), version });
+export const customerRecovery = z.strictObject({
+  id,
+  setupPending: z.boolean(),
+  delivery: z.strictObject({
+    purpose: z.enum(['setup', 'reset']),
+    status: z.enum(['queued', 'processing', 'accepted', 'failed', 'expired']),
+    updatedAt: date,
+    label: z.string(),
+  }).nullable(),
+});
 export const customerMutation = z.strictObject({
   id, email, role: z.literal('CUSTOMER'), active: z.boolean(), version,
 });

@@ -88,4 +88,3 @@
 .cash-inline-confirmation :is(h3,p){margin:0;overflow-wrap:anywhere}
 .cash-inline-confirmation-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .cash-inline-confirmation-actions button{min-width:0;white-space:normal}
-.cash-admin-detail-actions:has(.mumix-issued-credential)>:not(.mumix-issued-credential){display:none}

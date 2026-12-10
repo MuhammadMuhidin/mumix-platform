@@ -58,7 +58,7 @@ ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
 COPY --from=build /usr/local/bin/node /usr/bin/node
 COPY --from=build --chown=65532:65532 /app/.next/standalone ./
 USER 65532:65532
-RUN --network=none ["/usr/bin/node", "-e", "if(process.versions.node.split('.')[0] !== '24' || process.getuid() !== 65532) process.exit(1)"]
+RUN --network=none ["/usr/bin/node", "-e", "if(process.versions.node.split('.')[0] !== '24' || process.getuid() !== 65532 || typeof require('nodemailer').createTransport !== 'function') process.exit(1)"]
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s CMD ["/usr/bin/node","-e","fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})"]
 ENTRYPOINT ["/usr/bin/node"]

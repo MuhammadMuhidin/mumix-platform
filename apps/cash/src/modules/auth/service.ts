@@ -10,6 +10,7 @@ import {
   tokenPattern,
 } from "./secrets";
 import { authenticate, passwordIdentity } from "./guards";
+import { recovery } from "./customer-recovery";
 const invalid = () =>
   new Fault(401, "Kredensial tidak valid atau sudah kedaluwarsa.");
 async function issue(tx: Tx, id: string, deadline?: Date) {
@@ -51,16 +52,6 @@ export async function login(
     return { role: a.role, token: await issue(tx, account.id), mustChangePassword:a.must_change_password };
   });
 }
-export async function grantCredential(tx: Tx, id: string) {
-  const token = opaque();
-  await tx.account.update({ where: { id }, data: { password_hash: await hashPassword(token), must_change_password:true, temporary_password_expires_at:new Date(Date.now()+86400000) } });
-  await tx.session.updateMany({
-    where: { user_id: id, revoked_at: null },
-    data: { revoked_at: new Date() },
-  });
-  await tx.credential.deleteMany({where:{user_id:id}});
-  return token;
-}
 async function changeOwnPassword(token: string | undefined, current: string, password: string, requestId: string, role: "ADMIN"|"CUSTOMER") {
   const actor = await db("control").$transaction(tx => passwordIdentity(tx, token));
   if (actor.role !== role || (role === "ADMIN" ? actor.tenant_id !== null : !actor.tenant_id)) throw denied();
@@ -76,6 +67,7 @@ async function changeOwnPassword(token: string | undefined, current: string, pas
     if (!locked || freshActor.user_id !== actor.user_id || freshActor.role !== role || freshActor.tenant_id !== actor.tenant_id || freshActor.must_change_password !== actor.must_change_password) throw invalidChange();
     await tx.account.update({where:{id:actor.user_id},data:{password_hash:nextHash,must_change_password:false,temporary_password_expires_at:null}});
     await tx.credential.deleteMany({where:{user_id:actor.user_id}});
+    if (role === 'CUSTOMER') await recovery.revoke(tx, actor.user_id);
     await tx.session.updateMany({where:{user_id:actor.user_id,revoked_at:null},data:{revoked_at:new Date()}});
     await platformEvent(tx,actor.user_id,role+"_PASSWORD_CHANGED",actor.user_id,requestId);
     return issue(tx,actor.user_id);

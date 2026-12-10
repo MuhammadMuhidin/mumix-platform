@@ -13,7 +13,7 @@ const config: NextConfig = {
     ];
   },
   output: "standalone",
-  serverExternalPackages: ["argon2", "pg", "@prisma/adapter-pg", "pdfkit"],
+  serverExternalPackages: ["argon2", "pg", "@prisma/adapter-pg", "pdfkit", "nodemailer"],
   outputFileTracingIncludes: Object.fromEntries(["/api/**/export", "/api/**/receipt"].map(route => [route, [
       // Webpack loads the CommonJS entry while the file tracer follows PDFKit's ESM export.
       "./node_modules/pdfkit/js/**/*",

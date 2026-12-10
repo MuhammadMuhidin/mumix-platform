@@ -1,5 +1,7 @@
 import { ActionForm } from "../forms";
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import "../components/password-recovery.css";
 import { sessionDashboard } from "@/shared/page-auth";
 
 export default async function Login() {
@@ -13,6 +15,7 @@ export default async function Login() {
             path="/api/auth/login"
             label="Masuk"
             login
+            afterFields={<Link className="mumix-auth-forgot" href="/login/lupa-kata-sandi">Lupa kata sandi?</Link>}
             fields={[
               {
                 name: "email",

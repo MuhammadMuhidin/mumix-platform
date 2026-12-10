@@ -124,6 +124,12 @@ sh infra/local.sh test npm run test:e2e
 
 `npm run start` melayani bundle standalone sesudah build (gunakan `sh infra/local.sh runtime npm run start` untuk konfigurasi lokal). `GET /api/health/live` memeriksa proses. `GET /api/health/ready` mengembalikan 200/503 dari pemeriksaan role database runtime, schema reporting dan MinIO. Scanner yang tidak tersedia hanya memblokir akses berkas terkait, bukan readiness aplikasi. Gate CI dan pemindaian image dijalankan melalui workflow_dispatch selama trigger otomatis dinonaktifkan; lihat [CI platform](../../README.md#pengembangan-dan-rilis). Playwright menyimpan artefak pengujian sesuai konfigurasi dan skenario di `tests/e2e`.
 
+### Email akun pelanggan
+
+Pembuatan akun dari **Pelanggan** menyimpan akun dan kasnya, token pengaturan 24 jam, serta antrean email terenkripsi dalam satu transaksi. Pelanggan mengatur kata sandi melalui email dan masuk melalui `/login`. Gunakan **Lupa kata sandi?** untuk menerbitkan tautan reset 30 menit. Admin dapat menerbitkan atau mengirim ulang tautan reset, serta mengirim ulang tautan pengaturan untuk akun yang menantikannya. Perubahan kata sandi mencabut seluruh sesi akun di transaksi yang sama. Akun aktif dengan paket kedaluwarsa tetap dapat memakai reset. Aktivasi, perpanjangan dan status paket mengikuti alur langganan.
+
+Runtime Next.js standalone memproses antrean dengan role `cash_control`, tanpa akses baru bagi `cash_tenant` atau `cash_public`. Ikuti [operasi SMTP](../../README.md#siklus-kata-sandi-akun) untuk konfigurasi pusat, kunci outbox Cash dan verifikasi dari container. `APP_ORIGIN` menentukan origin tautan serta validasi mutasi. Status **Diterima server email** berarti SMTP mengonfirmasi penerimaan pesan. Regresi membaca antrean yang dienkripsi dengan kunci sintetis pada database disposable sehingga setiap tes berjalan tanpa Gmail.
+
 ## Struktur dan perubahan data
 
 - `src/app` berisi halaman, formulir dan HTTP handler. `src/modules` menangani auth, customer-admin, subscription, tenant, finance, transparency, report dan audit. `src/shared` menangani validasi environment, akses Prisma, transport HTTP dan storage.

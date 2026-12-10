@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { login } from '@/lib/auth-actions';
 import { readSession, type Role } from '@/lib/session';
@@ -8,6 +9,7 @@ import { Navigation } from './navigation';
 import { ScrollReveal } from './scroll-reveal';
 import { StorefrontOrnaments } from './storefront-ornaments';
 import { storefrontFontClasses } from '@/lib/storefront-fonts';
+import './password-recovery.css';
 
 export async function Login({ role }: { role: Role }) {
   const session = await readSession();
@@ -19,6 +21,7 @@ export async function Login({ role }: { role: Role }) {
       <label>Email<input type="email" name="email" required maxLength={254} autoComplete="username"
         placeholder="Masukkan email" /></label>
       <SecurePasswordField label="Kata sandi" name="password" maxLength={128} autoComplete="current-password" placeholder="Masukkan kata sandi"/>
+      {!isAdmin && <Link className="mumix-auth-forgot" href="/dashboard/login/lupa-kata-sandi">Lupa kata sandi?</Link>}
       <div hidden><label>Situs web<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
     </ActionForm>
   );

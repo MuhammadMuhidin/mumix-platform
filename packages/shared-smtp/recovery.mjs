@@ -1,0 +1,309 @@
+import { Buffer } from 'node:buffer';
+import { error as reportError } from 'node:console';
+import { createHmac, randomInt, randomUUID } from 'node:crypto';
+import { performance } from 'node:perf_hooks';
+import { env as runtimeEnv } from 'node:process';
+import { clearTimeout, setTimeout } from 'node:timers';
+import { setTimeout as wait } from 'node:timers/promises';
+import { URL } from 'node:url';
+import { createMailer, hashToken, issueToken, normalizeEmail, openToken, retryDelay, sealToken } from './index.mjs';
+import { renderPasswordEmail } from './message.mjs';
+
+export { normalizeEmail } from './index.mjs';
+
+export const deliveryStatusLabels = Object.freeze({
+  queued: 'Menunggu',
+  processing: 'Diproses',
+  accepted: 'Diterima server email',
+  failed: 'Gagal',
+  expired: 'Kedaluwarsa',
+});
+
+export function validPassword(value) {
+  return typeof value === 'string' && value.length >= 15 && value.length <= 128;
+}
+
+function trustedLink(origin, path, purpose, token) {
+  const base = new URL(origin);
+  if (base.origin !== origin || (base.protocol !== 'https:' &&
+    !(base.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)))) {
+    throw new Error('INVALID_RECOVERY_ORIGIN');
+  }
+  const link = new URL(path, base);
+  if (link.origin !== base.origin || link.search || link.hash) throw new Error('INVALID_RECOVERY_PATH');
+  link.searchParams.set('tujuan', purpose);
+  link.hash = token;
+  return link.href;
+}
+
+function outboxKey(env) {
+  const key = env.SMTP_OUTBOX_KEY;
+  if (!key || !/^[a-fA-F0-9]{64}$/.test(key)) throw new Error('INVALID_OUTBOX_KEY');
+  return key;
+}
+
+const clearJob = "payload = NULL, lease_until = NULL, claim_id = NULL, updated_at = clock_timestamp()";
+const processable = "o.status IN ('queued', 'processing')";
+const activeToken = 't.consumed_at IS NULL AND t.revoked_at IS NULL AND t.expires_at > clock_timestamp()';
+
+export function createRecovery(options) {
+  const {
+    product, origin, passwordPath, transaction, query, findAccount, passwordAllowed, hashPassword, updatePassword,
+    createTransport, env = runtimeEnv, reportWorkerFailure = () => reportError('[password-email] Pemrosesan antrean gagal.'),
+  } = options;
+
+  async function throttle(tx, scope, subject, max, seconds) {
+    const key = createHmac('sha256', Buffer.from(outboxKey(env), 'hex')).update(scope + '\0' + subject).digest('hex');
+    const [row] = await query(tx, `
+      INSERT INTO customer_password_rate_limits (key, hits, expires_at)
+      VALUES ($1, 1, clock_timestamp() + ($3::int * interval '1 second'))
+      ON CONFLICT (key) DO UPDATE SET
+        hits = CASE WHEN customer_password_rate_limits.expires_at <= clock_timestamp() THEN 1
+                    ELSE customer_password_rate_limits.hits + 1 END,
+        expires_at = CASE WHEN customer_password_rate_limits.expires_at <= clock_timestamp() THEN EXCLUDED.expires_at
+                          ELSE customer_password_rate_limits.expires_at END
+      WHERE customer_password_rate_limits.expires_at <= clock_timestamp()
+         OR customer_password_rate_limits.hits < $2::int
+      RETURNING key`, [key, max, seconds]);
+    return Boolean(row);
+  }
+
+  async function revoke(tx, accountId) {
+    await query(tx, `
+      WITH revoked AS (
+        UPDATE customer_password_tokens SET revoked_at = clock_timestamp()
+        WHERE account_id = $1::uuid AND consumed_at IS NULL AND revoked_at IS NULL
+        RETURNING id
+      )
+      UPDATE customer_password_outbox o SET status = 'expired', ${clearJob}
+      FROM revoked r WHERE o.id = r.id AND ${processable}
+      RETURNING o.id`, [accountId]);
+  }
+
+  async function issue(tx, account, purpose) {
+    if (purpose !== (account.setupPending ? 'setup' : 'reset')) return false;
+    const email = normalizeEmail(account.email);
+    trustedLink(origin(), passwordPath, purpose, '');
+    const key = outboxKey(env);
+    const [recent] = await query(tx, `
+      SELECT id FROM customer_password_tokens
+      WHERE account_id = $1::uuid AND issued_at > clock_timestamp() - interval '60 seconds'
+      AND consumed_at IS NULL AND revoked_at IS NULL ORDER BY issued_at DESC LIMIT 1`, [account.id]);
+    if (recent) return false;
+    await revoke(tx, account.id);
+    const [clock] = await query(tx, 'SELECT clock_timestamp() AS now', []);
+    const now = new Date(clock.now);
+    const { token, tokenHash, expiresAt } = issueToken(purpose, now);
+    const jobId = randomUUID();
+    const payload = sealToken(token, key, { product, jobId, accountId: account.id, email, purpose, expiresAt });
+    await query(tx, `
+      WITH inserted AS (
+        INSERT INTO customer_password_tokens (id, account_id, token_hash, purpose, issued_at, expires_at)
+        VALUES ($1::uuid, $2::uuid, $3, $4, $5::timestamptz, $6::timestamptz)
+        RETURNING id, issued_at
+      )
+      INSERT INTO customer_password_outbox (id, payload, status, attempt_at, updated_at)
+      SELECT id, $7, 'queued', issued_at, issued_at FROM inserted
+      RETURNING id`, [jobId, account.id, tokenHash, purpose, now, expiresAt, payload]);
+    return true;
+  }
+
+  async function request(value, ip) {
+    const started = performance.now();
+    const duration = 300 + randomInt(100);
+    try {
+      trustedLink(origin(), passwordPath, 'reset', '');
+      await transaction(async tx => {
+        if (!(await throttle(tx, 'request-ip', ip, 30, 900))) return;
+        let email;
+        try { email = normalizeEmail(value); } catch { return; }
+        if (!(await throttle(tx, 'request-account', email, 4, 3600))) return;
+        const account = await findAccount(tx, { email });
+        if (account && !account.setupPending) await issue(tx, account, 'reset');
+      });
+    } finally {
+      await wait(Math.max(0, duration - (performance.now() - started)));
+    }
+  }
+
+  async function consume(token, password, ip) {
+    if (!validPassword(password)) return 'invalid';
+    if (!(await transaction(tx => throttle(tx, 'consume-ip', ip, 30, 900)))) return 'rate_limited';
+    let tokenHash;
+    try { tokenHash = hashToken(token); } catch { return 'invalid'; }
+
+    return transaction(async tx => {
+      const [tokenRow] = await query(tx, `
+        SELECT id, account_id, purpose, (expires_at <= clock_timestamp()) AS expired
+        FROM customer_password_tokens WHERE token_hash = $1 AND consumed_at IS NULL AND revoked_at IS NULL`, [tokenHash]);
+      if (!tokenRow) return 'invalid';
+      if (tokenRow.expired) return 'expired';
+      const id = tokenRow.account_id;
+      const account = await findAccount(tx, { accountId: id });
+      if (!account || tokenRow.purpose !== (account.setupPending ? 'setup' : 'reset')) return 'invalid';
+      if (!(await throttle(tx, 'consume-account', id, 10, 900))) return 'rate_limited';
+      const [usable] = await query(tx, `
+        SELECT id, (expires_at <= clock_timestamp()) AS expired FROM customer_password_tokens
+        WHERE id = $1::uuid AND consumed_at IS NULL AND revoked_at IS NULL`, [tokenRow.id]);
+      if (!usable) return 'invalid';
+      if (usable.expired) return 'expired';
+      if (passwordAllowed && !passwordAllowed(account, password)) return 'invalid_password';
+      const passwordHash = await hashPassword(password);
+      const [consumed] = await query(tx, `
+        UPDATE customer_password_tokens SET consumed_at = clock_timestamp()
+        WHERE id = $1::uuid AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > clock_timestamp()
+        RETURNING id`, [tokenRow.id]);
+      if (!consumed) return 'expired';
+      await updatePassword(tx, account, passwordHash);
+      await query(tx, `
+        UPDATE customer_password_outbox o SET status = 'expired', ${clearJob}
+        WHERE o.id = $1::uuid AND ${processable}
+        RETURNING o.id`, [tokenRow.id]);
+      return 'changed';
+    });
+  }
+
+  async function statuses(tx, accountIds) {
+    if (!accountIds.length) return new Map();
+    const rows = await query(tx, `
+      SELECT DISTINCT ON (t.account_id) t.account_id, t.purpose,
+        CASE WHEN ${processable}
+               AND (t.expires_at <= clock_timestamp() OR t.consumed_at IS NOT NULL OR t.revoked_at IS NOT NULL)
+             THEN 'expired' ELSE o.status END AS status,
+        o.updated_at
+      FROM customer_password_tokens t JOIN customer_password_outbox o ON o.id = t.id
+      WHERE t.account_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)
+      ORDER BY t.account_id, t.issued_at DESC, t.id DESC`, [JSON.stringify(accountIds)]);
+    return new Map(rows.map(row => [row.account_id, {
+      purpose: row.purpose, status: row.status, updatedAt: new Date(row.updated_at),
+    }]));
+  }
+
+  async function cleanup(tx) {
+    await query(tx, `
+      WITH stale AS (
+        SELECT o.id, CASE WHEN (${activeToken}) THEN 'failed' ELSE 'expired' END AS terminal
+        FROM customer_password_outbox o JOIN customer_password_tokens t ON t.id = o.id
+        WHERE ${processable} AND (
+          NOT (${activeToken}) OR
+          (o.status = 'processing' AND o.attempts = 4 AND o.lease_until <= clock_timestamp())
+        )
+        ORDER BY o.id LIMIT 100 FOR UPDATE OF o SKIP LOCKED
+      )
+      UPDATE customer_password_outbox o SET status = s.terminal, ${clearJob}
+      FROM stale s WHERE o.id = s.id RETURNING o.id`, []);
+    await query(tx, `
+      DELETE FROM customer_password_tokens WHERE id IN (
+        SELECT id FROM customer_password_tokens
+        WHERE expires_at < clock_timestamp() - interval '30 days'
+        ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED
+      ) RETURNING id`, []);
+    await query(tx, `
+      DELETE FROM customer_password_rate_limits WHERE key IN (
+        SELECT key FROM customer_password_rate_limits WHERE expires_at <= clock_timestamp()
+        ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED
+      ) RETURNING key`, []);
+  }
+
+  async function claim(tx, claimId) {
+    const [row] = await query(tx, `
+      WITH candidate AS (
+        SELECT o.id FROM customer_password_outbox o JOIN customer_password_tokens t ON t.id = o.id
+        WHERE (${activeToken}) AND o.attempts < 4 AND (
+          (o.status = 'queued' AND o.attempt_at <= clock_timestamp()) OR
+          (o.status = 'processing' AND o.lease_until <= clock_timestamp())
+        )
+        ORDER BY o.attempt_at, o.id LIMIT 1 FOR UPDATE OF o SKIP LOCKED
+      )
+      UPDATE customer_password_outbox o SET status = 'processing', attempts = o.attempts + 1,
+        lease_until = clock_timestamp() + interval '2 minutes', claim_id = $1::uuid, updated_at = clock_timestamp()
+      FROM candidate c, customer_password_tokens t WHERE o.id = c.id AND t.id = o.id
+      RETURNING o.id, o.attempts, t.account_id`, [claimId]);
+    return row;
+  }
+
+  async function finish(tx, jobId, claimId, status, delay) {
+    const assignment = delay === null ? clearJob :
+      "lease_until = NULL, claim_id = NULL, updated_at = clock_timestamp(), attempt_at = clock_timestamp() + ($4::int * interval '1 millisecond')";
+    const args = [jobId, claimId, status];
+    if (delay !== null) args.push(delay);
+    await query(tx, `
+      UPDATE customer_password_outbox SET status = $3, ${assignment}
+      WHERE id = $1::uuid AND status = 'processing' AND claim_id = $2::uuid RETURNING id`, args);
+  }
+
+  async function deliverNext(mailer) {
+    const claimId = randomUUID();
+    const job = await transaction(async tx => {
+      await cleanup(tx);
+      return claim(tx, claimId);
+    });
+    if (!job) return false;
+    const delivery = await transaction(async tx => {
+      const account = await findAccount(tx, { accountId: job.account_id });
+      if (!account) return null;
+      const [row] = await query(tx, `
+        SELECT o.payload, t.purpose, t.expires_at, clock_timestamp() AS now
+        FROM customer_password_outbox o JOIN customer_password_tokens t ON t.id = o.id
+        WHERE o.id = $1::uuid AND o.status = 'processing' AND o.claim_id = $2::uuid
+          AND o.lease_until > clock_timestamp() AND (${activeToken})`, [job.id, claimId]);
+      if (!row || row.purpose !== (account.setupPending ? 'setup' : 'reset')) return null;
+      return { email: account.email, row };
+    });
+
+    let status = 'expired';
+    let delay = null;
+    if (delivery) {
+      const { row, email } = delivery;
+      try {
+        const expiresAt = new Date(row.expires_at);
+        const token = openToken(row.payload, outboxKey(env), {
+          product, jobId: job.id, accountId: job.account_id, email, purpose: row.purpose, expiresAt,
+        }, new Date(row.now));
+        const url = trustedLink(origin(), passwordPath, row.purpose, token);
+        await mailer.send(renderPasswordEmail(product, row.purpose, {
+          to: email, url, messageId: '<' + job.id + '@mumix.biz.id>',
+        }));
+        status = 'accepted';
+      } catch (error) {
+        delay = retryDelay(job.attempts, error);
+        status = delay === null ? 'failed' : 'queued';
+      }
+    }
+    await transaction(tx => finish(tx, job.id, claimId, status, delay));
+    return true;
+  }
+
+  function startWorker() {
+    if (!env.SMTP_HOST && !env.SMTP_PASSWORD) return async () => {};
+    outboxKey(env);
+    trustedLink(origin(), passwordPath, 'setup', '');
+    const mailer = createMailer(createTransport, env, product);
+    let running = Promise.resolve();
+    let failed = false;
+    let stopped = false;
+    let timer;
+    const tick = () => {
+      running = deliverNext(mailer).then(worked => {
+        failed = false;
+        if (!stopped) timer = setTimeout(tick, worked ? 250 : 5000).unref();
+      }).catch(() => {
+        if (!failed) reportWorkerFailure();
+        failed = true;
+        if (!stopped) timer = setTimeout(tick, 5000).unref();
+      });
+    };
+    timer = setTimeout(tick, 0).unref();
+    return async () => {
+      stopped = true;
+      clearTimeout(timer);
+      await running;
+      mailer.close();
+    };
+  }
+
+  return {
+    issue, request, consume, revoke, statuses, startWorker, deliverNext,
+    async status(tx, accountId) { return (await statuses(tx, [accountId])).get(accountId) ?? null; },
+  };
+}

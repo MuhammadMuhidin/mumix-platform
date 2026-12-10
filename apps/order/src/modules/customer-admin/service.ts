@@ -2,6 +2,7 @@ import {z} from "zod";
 import {adminTask} from "@/modules/auth/guards";
 import {customerEmailSchema} from "@/modules/auth/service";
 import {hashPassword,opaque} from "@/modules/auth/secrets";
+import {isCustomerEmail,passwordRecovery,recoveryOwner} from "@/modules/auth/recovery";
 import {validSlug} from "@/modules/tenant/slug";
 import {extendSubscription} from "@/modules/subscription/period";
 import type {Tx} from "@/shared/db";
@@ -45,13 +46,17 @@ async function planForActivation(tx:Tx,id:string){
 export async function createCustomer(token:string|undefined,raw:unknown){
  const input=customerSchema.parse(raw);
  return adminTask(token,async(tx,a)=>{
-  const credential=opaque();
-  const hash=await hashPassword(credential);
+  const hash=await hashPassword(opaque());
   // Epoch represents an account without an activated subscription; all existing expiry guards deny writes.
   const outlet=await tx.outlet.create({data:{name:input.name,slug:input.slug,subscription_end:new Date(0)}});
-  await tx.account.create({data:{tenant_id:outlet.id,username:input.username,password_hash:hash,role:"OWNER",must_change_password:true}});
+  const owner=await tx.account.create({
+   data:{tenant_id:outlet.id,username:input.username,password_hash:hash,role:"OWNER",must_change_password:false,password_setup_pending:true},
+   select:{id:true},
+  });
+  if(!await passwordRecovery.issue(tx,{id:owner.id,email:input.username,setupPending:true},"setup"))
+   throw Error("Pengaturan kata sandi belum dapat dijadwalkan.");
   await event(tx,a.account_id,"CUSTOMER_CREATED",outlet.id);
-  return {credential};
+  return {email:input.username};
  });
 }
 function grantSubscription(token:string|undefined,raw:unknown,activation:boolean){
@@ -88,18 +93,47 @@ export function adminOverview(token:string|undefined,q:unknown="",customerPage=1
 }
 
 export function manageCustomer(token:string|undefined,raw:unknown){
- const v=z.strictObject({tenantId:z.uuid(),enabled:z.boolean(),reset:z.boolean().default(false)}).parse(raw);
+ const v=z.strictObject({tenantId:z.uuid(),enabled:z.boolean()}).parse(raw);
  return adminTask(token,async(tx,a)=>{
   const [outlet]=await tx.$queryRaw<{id:string}[]>`SELECT id FROM outlets WHERE id=${v.tenantId}::uuid FOR UPDATE`;
   if(!outlet)throw Error("Outlet tidak ditemukan.");
   await tx.outlet.update({where:{id:outlet.id},data:{enabled:v.enabled}});
-  const credential=v.reset?opaque():null;
-  if(credential){
-   const owner=await tx.account.findFirstOrThrow({where:{tenant_id:outlet.id,role:"OWNER"}});
-   await tx.account.update({where:{id:owner.id},data:{password_hash:await hashPassword(credential),must_change_password:true}});
-   await tx.session.deleteMany({where:{account_id:owner.id}});
+  if(!v.enabled){
+   const owner=await tx.account.findFirst({where:{tenant_id:outlet.id,role:"OWNER"},select:{id:true}});
+   if(owner){
+    await tx.$queryRaw`SELECT id FROM accounts WHERE id=${owner.id}::uuid FOR UPDATE`;
+    await passwordRecovery.revoke(tx,owner.id);
+   }
   }
-  await event(tx,a.account_id,credential?"OWNER_RESET":"OUTLET_STATUS_CHANGED",outlet.id);
-  return {credential};
+  await event(tx,a.account_id,"OUTLET_STATUS_CHANGED",outlet.id);
+ });
+}
+
+export function sendCustomerRecovery(token:string|undefined,raw:unknown){
+ const v=z.strictObject({tenantId:z.uuid(),email:customerEmailSchema,action:z.enum(["reset","resend_setup","resend_reset"])}).parse(raw);
+ return adminTask(token,async(tx,a)=>{
+  const owner=await recoveryOwner(tx,{tenantId:v.tenantId});
+  if(!owner||owner.email!==v.email)throw Error("RECOVERY_UNAVAILABLE");
+  const purpose=v.action==="resend_setup"?"setup":"reset";
+  if(owner.setupPending!==(purpose==="setup"))throw Error("RECOVERY_UNAVAILABLE");
+  if(v.action==="resend_reset"&&(await passwordRecovery.status(tx,owner.id))?.purpose!=="reset")throw Error("RECOVERY_UNAVAILABLE");
+  if(!await passwordRecovery.issue(tx,owner,purpose))return false;
+  await event(tx,a.account_id,purpose==="setup"?"OWNER_SETUP_QUEUED":"OWNER_RESET_QUEUED",owner.id);
+  return true;
+ });
+}
+
+export function migrateCustomerEmail(token:string|undefined,raw:unknown){
+ const v=z.strictObject({tenantId:z.uuid(),username:z.string(),email:customerEmailSchema}).parse(raw);
+ return adminTask(token,async(tx,a)=>{
+  const [outlet]=await tx.$queryRaw<{id:string}[]>`SELECT id FROM outlets WHERE id=${v.tenantId}::uuid FOR UPDATE`;
+  if(!outlet)throw Error("Pelanggan tidak ditemukan.");
+  const [owner]=await tx.$queryRaw<{id:string;username:string}[]>`
+   SELECT id,username FROM accounts WHERE tenant_id=${outlet.id}::uuid AND role='OWNER' FOR UPDATE`;
+  if(!owner||owner.username!==v.username||isCustomerEmail(owner.username))throw Error("Identitas akun berubah.");
+  await tx.account.update({where:{id:owner.id},data:{username:v.email}});
+  await tx.session.deleteMany({where:{account_id:owner.id}});
+  await passwordRecovery.revoke(tx,owner.id);
+  await event(tx,a.account_id,"OWNER_EMAIL_MIGRATED",owner.id);
  });
 }

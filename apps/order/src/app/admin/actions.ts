@@ -3,7 +3,7 @@ import {ZodError} from "zod";
 import {randomUUID} from "node:crypto";
 import {redirect} from "next/navigation";
 import {checkOrigin,sessionToken} from "@/shared/page-auth";
-import {createPlan,updatePlan,createCustomer,activateSubscription,renew,manageCustomer} from "@/modules/customer-admin/service";
+import {createPlan,updatePlan,createCustomer,activateSubscription,renew,manageCustomer,migrateCustomerEmail,sendCustomerRecovery} from "@/modules/customer-admin/service";
 function fields(form:FormData,keys:string[]){return Object.fromEntries(keys.map(k=>[k,form.get(k)]));}
 function errorCode(error:unknown){
  if(error instanceof ZodError)return "validation";
@@ -24,20 +24,33 @@ export async function updatePlanAction(form:FormData){return submit("paket",asyn
 export async function renewAction(form:FormData){return submit("pelanggan",async()=>{if(form.get("paid")!=="on")throw Error();await renew(await sessionToken(),fields(form,["tenantId","planId","requestKey","expectedEnd"]));});}
 export async function activateSubscriptionAction(form:FormData){return submit("pelanggan",async()=>{if(form.get("paid")!=="on")throw Error();await activateSubscription(await sessionToken(),fields(form,["tenantId","planId","requestKey","expectedEnd"]));});}
 
-type CredentialResult={ok:boolean;message:string;credential?:string|null};
-export async function activateWithResult(_previous:CredentialResult,form:FormData):Promise<CredentialResult>{
+type CustomerResult={ok:boolean;message:string;email?:string};
+export async function activateWithResult(_previous:CustomerResult,form:FormData):Promise<CustomerResult>{
  try{
   await checkOrigin();
-  if(form.has("password"))throw Error("Kata sandi sementara dibuat sistem.");
-  const {credential}=await createCustomer(await sessionToken(),fields(form,["name","slug","username"]));
-  return {ok:true,message:"Akun dibuat. Langganan menunggu aktivasi.",credential};
+  if(form.has("password"))throw Error();
+  const {email}=await createCustomer(await sessionToken(),fields(form,["name","slug","username"]));
+  return {ok:true,message:"Akun dibuat. Langganan menunggu aktivasi.",email};
  }catch(e){return {ok:false,message:errorCode(e)==="duplicate"?"Slug atau email sudah digunakan.":errorCode(e)==="validation"?"Isian tidak valid. Periksa slug dan email.":"Pembuatan akun gagal. Periksa data pelanggan."};}
 }
 
-export async function manageCustomerWithResult(_previous:CredentialResult,form:FormData):Promise<CredentialResult>{
+export async function manageCustomerWithResult(form:FormData):Promise<CustomerResult>{
  try{
-  await checkOrigin();if(form.has("password"))throw Error();
-  const {credential}=await manageCustomer(await sessionToken(),{tenantId:form.get("tenantId"),enabled:form.get("enabled")==="on",reset:form.get("reset")==="on"});
-  return {ok:true,message:"Perubahan tersimpan.",credential};
- }catch{return {ok:false,message:"Perubahan akun gagal."};}
+  await checkOrigin();
+  if(form.has("password")||form.get("confirmed")!=="on")throw Error();
+  const token=await sessionToken(),action=form.get("action");
+  if(action==="migrate"){
+   await migrateCustomerEmail(token,fields(form,["tenantId","username","email"]));
+   return {ok:true,message:"Email pelanggan tersimpan."};
+  }
+  if(action==="status"){
+   await manageCustomer(token,{tenantId:form.get("tenantId"),enabled:form.get("enabled")==="on"});
+   return {ok:true,message:"Status akun tersimpan."};
+  }
+  const queued=await sendCustomerRecovery(token,fields(form,["tenantId","email","action"]));
+  return queued?{ok:true,message:"Email dijadwalkan. Status pengiriman: Menunggu."}:
+   {ok:false,message:"Mohon tunggu sebelum mengirim ulang email."};
+ }catch(e){
+  return {ok:false,message:errorCode(e)==="duplicate"?"Email sudah digunakan.":errorCode(e)==="validation"?"Periksa email dan data pelanggan.":"Perubahan akun gagal. Muat ulang dan periksa data terbaru."};
+ }
 }

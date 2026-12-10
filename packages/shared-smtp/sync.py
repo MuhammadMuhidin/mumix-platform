@@ -1,0 +1,40 @@
+#!/usr/bin/env python3
+"""Keep the recovery library available in each independent product build context."""
+import argparse
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parent
+ROOT = SOURCE.parents[1]
+APPS = (
+    "apps/booking",
+    "apps/cash",
+    "apps/order",
+    "apps/wedding/services/auth-service",
+)
+FILES = ("index.mjs", "index.d.mts", "recovery.mjs", "recovery.d.mts", "message.mjs", "marks.mjs")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    drift = []
+    for app in APPS:
+        destination = ROOT / app / "src/shared/password-email"
+        for name in FILES:
+            source = SOURCE / name
+            file = destination / name
+            content = b"// Synced from packages/shared-smtp. Run packages/shared-smtp/sync.py.\n" + source.read_bytes()
+            if file.is_file() and file.read_bytes() == content:
+                continue
+            if args.check:
+                drift.append(str(file.relative_to(ROOT)))
+            else:
+                destination.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(content)
+    if drift:
+        parser.exit(1, "Shared SMTP copies differ:\n" + "\n".join(drift) + "\n")
+
+
+if __name__ == "__main__":
+    main()

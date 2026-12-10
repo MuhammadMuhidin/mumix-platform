@@ -1,4 +1,6 @@
 import {adminTask} from "@/modules/auth/guards";
+import {isCustomerEmail,passwordRecovery} from "@/modules/auth/recovery";
+import {deliveryStatusLabels} from "@/shared/password-email/recovery.mjs";
 import {pageWindow} from "@/shared/pagination";
 import {expiryWindow,monthPeriod} from "./reporting";
 const query=(raw:unknown)=>typeof raw==="string"?raw.trim().slice(0,100):"";
@@ -31,10 +33,21 @@ export function adminCustomers(token:string|undefined,q:unknown,status:unknown,p
   const where={...outletSearch(q),...filter,...accountFilter};
   const window=pageWindow(page,await tx.outlet.count({where}));
   const [outlets,plans]=await Promise.all([
-   tx.outlet.findMany({where,select:{id:true,name:true,slug:true,enabled:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{username:true}},subscriptions:{take:1,orderBy:[{created_at:"desc"},{id:"desc"}],select:{plan_name:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:window.skip,take:window.take}),
+   tx.outlet.findMany({where,select:{id:true,name:true,slug:true,enabled:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{id:true,username:true,active:true,password_setup_pending:true}},subscriptions:{take:1,orderBy:[{created_at:"desc"},{id:"desc"}],select:{plan_name:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:window.skip,take:window.take}),
    tx.plan.findMany({where:{active:true},orderBy:planOrder})
   ]);
-  return {outlets,plans,window};
+  const statuses=await passwordRecovery.statuses(tx,outlets.flatMap(outlet=>outlet.accounts.map(account=>account.id)));
+  return {outlets:outlets.map(outlet=>({
+   ...outlet,
+   accounts:outlet.accounts.map(account=>{
+    const delivery=statuses.get(account.id);
+    return {
+     username:account.username,active:account.active,setupPending:account.password_setup_pending,
+     hasEmail:isCustomerEmail(account.username),
+     delivery:delivery?{purpose:delivery.purpose,label:deliveryStatusLabels[delivery.status]}:null,
+    };
+   }),
+  })),plans,window};
  });
 }
 export function adminHistory(token:string|undefined,q:unknown,month:unknown,page:number,exportAll=false){

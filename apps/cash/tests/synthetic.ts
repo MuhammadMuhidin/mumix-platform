@@ -1,18 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { hashPassword, opaque } from "../src/modules/auth/secrets";
+import { openToken } from '../src/shared/password-email/index.mjs';
 export const uid = randomUUID;
 export const label = () => randomUUID().slice(0, 12);
-export function operator() {
-  const url = new URL(process.env.TEST_DATABASE_URL ?? "");
+function localPool(variable: 'TEST_DATABASE_URL' | 'CONTROL_DATABASE_URL', username: string) {
+  const url = new URL(process.env[variable] ?? "");
   if (
     process.env.TEST_FIXTURES !== "synthetic-local" ||
     !["127.0.0.1", "localhost"].includes(url.hostname) ||
-    url.username !== "cash_migrator"
+    url.username !== username
   )
     throw Error("Fixture hanya untuk database lokal terisolasi.");
   return new Pool({ connectionString: url.href, max: 2 });
 }
+export const operator = () => localPool('TEST_DATABASE_URL', 'cash_migrator');
+export const control = () => localPool('CONTROL_DATABASE_URL', 'cash_control');
 export async function syntheticAdmin() {
   const pool = operator();
   const email = "admin-" + label() + "@example.invalid";
@@ -26,4 +29,21 @@ export async function syntheticAdmin() {
     await pool.end();
   }
   return { email, password };
+}
+
+export async function customerPasswordToken(email: string, purpose: 'setup' | 'reset') {
+  const pool = control();
+  try {
+    const { rows: [row] } = await pool.query<{ id: string; account_id: string; expires_at: Date; payload: string }>(`
+      SELECT t.id,t.account_id,t.expires_at,o.payload FROM customer_password_tokens t
+      JOIN customer_password_outbox o ON o.id=t.id JOIN accounts a ON a.id=t.account_id
+      WHERE a.email=$1 AND t.purpose=$2 AND t.consumed_at IS NULL AND t.revoked_at IS NULL
+      ORDER BY t.issued_at DESC LIMIT 1`, [email, purpose]);
+    const key = process.env.SMTP_OUTBOX_KEY;
+    if (!row || !key) throw Error('Antrean email sintetis belum tersedia.');
+    return openToken(row.payload, key, { product: 'cash', purpose, email,
+      jobId: row.id, accountId: row.account_id, expiresAt: row.expires_at });
+  } finally {
+    await pool.end();
+  }
 }

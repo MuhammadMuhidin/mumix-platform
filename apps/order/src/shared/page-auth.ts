@@ -1,4 +1,5 @@
 import {cookies,headers} from "next/headers";
+import {isIP} from "node:net";
 import {redirect} from "next/navigation";
 import {SESSION} from "@/modules/auth/secrets";
 import {identity,type Identity} from "@/modules/auth/guards";
@@ -12,12 +13,12 @@ export async function requirePage(role?:"ADMIN"|"OWNER"|"CASHIER"){
  if(role&&actor.role!==role)redirect(destination(actor));
  return actor;
 }
-export async function checkOrigin(){
- const origin=(await headers()).get("origin");
+export async function checkOrigin(input?:Headers){
+ const origin=(input??await headers()).get("origin");
  if(origin!==config().APP_ORIGIN)throw new Error("Origin tidak valid.");
 }
-export async function requestIp(){
+export async function requestIp(input?:Headers){
  if(config().TRUST_PROXY_IP!=="yes")return "untrusted";
- const ip=(await headers()).get("x-real-ip");
- return ip&&/^[0-9a-fA-F:.]{3,64}$/.test(ip)?ip:"untrusted";
+ const ip=(input??await headers()).get("x-real-ip");
+ return ip&&isIP(ip)?ip:"untrusted";
 }

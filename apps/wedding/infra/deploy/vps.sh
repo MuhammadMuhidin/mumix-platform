@@ -175,12 +175,12 @@ fi
 # Validate the new backend before reopening ingress to the frontend.
 dependencies=()
 if [[ $require_schema_match == 1 ]]; then dependencies=(--no-deps); fi
-docker compose up -d --wait --no-build "${dependencies[@]}" core backend
+MUMIX_SMTP_DIRECTORY="${MUMIX_SMTP_PRODUCTION_DIRECTORY:-}" docker compose up -d --wait --no-build "${dependencies[@]}" core backend
 docker compose exec -T backend node -e 'fetch("http://127.0.0.1:4003/themes/catalog", {signal: AbortSignal.timeout(5000)}).then(async r => {if (!r.ok || !(await r.json()).success) throw Error("Catalog smoke test failed")}).catch(() => {console.error("Catalog smoke test failed; inspect core/backend logs."); process.exitCode=1})'
 if [[ $require_schema_match == 1 ]]; then
   docker compose up -d --wait --no-build --no-deps worker frontend
 else
-  docker compose up -d --wait --no-build
+  MUMIX_SMTP_DIRECTORY="${MUMIX_SMTP_PRODUCTION_DIRECTORY:-}" docker compose up -d --wait --no-build
 fi
 
 source ../../infra/deploy/runtime.sh

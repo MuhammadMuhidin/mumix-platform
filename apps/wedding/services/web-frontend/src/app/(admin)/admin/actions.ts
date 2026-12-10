@@ -10,8 +10,7 @@ import { getTheme } from '@/themes';
 
 const credentials = z.strictObject({ email });
 const accountVersion = z.strictObject({ id, expectedVersion: formVersion });
-const reset = accountVersion;
-const issuedCustomer = customerMutation.extend({credential:z.string().regex(/^[0-9a-f]{64}$/)});
+const recoveryAction = z.enum(['reset', 'resend-setup', 'resend-reset']);
 const assignment = z.strictObject({ customerId: id, themeId: z.string().min(1).max(128) });
 const accountStatus = z.enum(['activate', 'deactivate']);
 
@@ -75,9 +74,9 @@ export async function createCustomer(_state: FormState, data: FormData): Promise
   const body = credentials.safeParse({ email: data.get('email') });
   if (!body.success) return { error: 'Gunakan email yang valid.' };
   try {
-    const issued=await call('auth', '/users', issuedCustomer, { ...session, method: 'POST', body: body.data });
+    await call('auth', '/users', customerMutation, { ...session, method: 'POST', body: body.data });
     revalidatePath('/admin');
-    return { success: 'Pelanggan dibuat.', credential:issued.credential };
+    return { success: 'Pelanggan dibuat. Email pengaturan kata sandi masuk antrean.' };
   } catch (error) {
     return formError(error);
   }
@@ -98,15 +97,17 @@ export async function changeAccount(operation: string, _state: FormState, data: 
   }
 }
 
-export async function resetPassword(_state: FormState, data: FormData): Promise<FormState> {
+export async function sendPasswordEmail(action: z.infer<typeof recoveryAction>, _state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('ADMIN');
-  const body = reset.safeParse({ id: data.get('id'), expectedVersion: data.get('expectedVersion') });
-  if (!body.success) return { error: 'Data pelanggan tidak valid.' };
+  const body = accountVersion.safeParse({ id: data.get('id'), expectedVersion: data.get('expectedVersion') });
+  if (!body.success || !recoveryAction.safeParse(action).success) return { error: 'Data pelanggan tidak valid.' };
   try {
     const { id, ...change } = body.data;
-    const issued=await call('auth', `/users/${id}/reset-password`, issuedCustomer, { ...session, method: 'POST', body: change });
+    const queued = await call('auth', `/users/${id}/reset-password`, z.strictObject({ id: z.uuid(), email }), {
+      ...session, method: 'POST', body: { ...change, action },
+    });
     revalidatePath('/admin');
-    return { success: 'Kata sandi sementara diterbitkan (24 jam).', credential:issued.credential };
+    return { success: `Email ke ${queued.email} masuk antrean.` };
   } catch (error) {
     return formError(error);
   }

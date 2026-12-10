@@ -3,13 +3,14 @@
 import {friendlyError,mutationError,responseJson} from '../../domain/visible-polling.mjs';
 import PageSkeleton from '../components/page-skeleton';
 import SubscriptionHistory from './subscription-history';
-import IssuedCredential from '../components/issued-credential';
 import {Modal,Empty,Notice,Status,Stats,ConfirmDialog,Confirmation} from './work-ui';
 import {useEffect,useRef,useState} from 'react';
 import {savingsTenths} from '../../domain/plan-pricing.mjs';
 import {subscriptionPreview,formatSubscriptionDate} from '../../domain/subscription-preview.mjs';
 const rupiah=value=>'Rp'+BigInt(value).toLocaleString('id-ID');
 const empty={packages:[],tenants:[]};
+const recoveryLabels={reset_owner:'Reset kata sandi',resend_setup:'Kirim ulang email pengaturan kata sandi',resend_reset:'Kirim ulang email reset kata sandi',migrate_owner_email:'Tetapkan email pelanggan'};
+const successMessages=new Set(['Tersimpan','Akun dibuat. Email pengaturan dijadwalkan.','Email dijadwalkan.','Email pelanggan tersimpan.']);
 const accountState=t=>t.suspension==='blocked'?'Terblokir':t.suspension==='limited'?'Terbatas':'Aktif';
 const subscriptionState=t=>!t.expires_at?'Menunggu aktivasi':Date.parse(t.expires_at)<=Date.now()?'Kedaluwarsa':'Aktif';
 function SubscriptionSummary({tenant,plan,preview}){
@@ -25,7 +26,7 @@ function SubscriptionSummary({tenant,plan,preview}){
   <div className="booking-subscription-total"><span>Total pembayaran</span><strong>{rupiah(plan.price)}</strong></div>
  </div>;
 }
-export default function Admin({panel}){const [data,setData]=useState(empty),[message,setMessage]=useState(''),[issued,setIssued]=useState(''),[busy,setBusy]=useState(false),[edit,setEdit]=useState(null),[loading,setLoading]=useState(true),[loadFailed,setLoadFailed]=useState(false),[modal,setModal]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState(''),[accountFilter,setAccountFilter]=useState(''),[tenantId,setTenantId]=useState(''),[packageId,setPackageId]=useState('');
+export default function Admin({panel}){const [data,setData]=useState(empty),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[edit,setEdit]=useState(null),[loading,setLoading]=useState(true),[loadFailed,setLoadFailed]=useState(false),[modal,setModal]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState(''),[accountFilter,setAccountFilter]=useState(''),[tenantId,setTenantId]=useState(''),[packageId,setPackageId]=useState(''),[recoveryTenantId,setRecoveryTenantId]=useState('');
  const editForm=useRef(null),editTrigger=useRef(null),submitLock=useRef(false);
  const [resetConfirmation,setResetConfirmation]=useState(null),[activationConfirmation,setActivationConfirmation]=useState(null),[suspendConfirmation,setSuspendConfirmation]=useState(null),[packageConfirmation,setPackageConfirmation]=useState(null);
  useEffect(()=>{if(edit){editForm.current?.querySelector('input[name="name"]')?.focus();}},[edit]);
@@ -33,13 +34,21 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
  useEffect(()=>{fetch('/api/admin',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Gagal memuat data');return r.json();}).then(setData).catch(e=>{setLoadFailed(true);setMessage(friendlyError(e));}).finally(()=>setLoading(false));},[]);
  async function submit(e,action){
   e.preventDefault();
-  if(submitLock.current||busy||issued||resetConfirmation||activationConfirmation||suspendConfirmation||packageConfirmation)return;
+  if(submitLock.current||busy||resetConfirmation||activationConfirmation||suspendConfirmation||packageConfirmation)return;
   const form=e.currentTarget,x=Object.fromEntries(new FormData(form));
   if('price'in x)x.price=Number(x.price);
   if('durationDays'in x)x.durationDays=Number(x.durationDays);
   if(action==='create_package'||action==='update_package'){x.regularPrice=x.regularPrice.trim()===''?null:Number(x.regularPrice);x.featured=form.elements.featured.checked;}
   if(action==='update_package'){x.id=edit.id;x.active=form.elements.active.checked;if(edit.active&&!x.active){setMessage('');setPackageConfirmation({form,x});return;}}
-  if(action==='reset_owner'){setMessage('');setResetConfirmation({form,x});setModal('reset');return;}
+  if(Object.hasOwn(recoveryLabels,action)){
+   const tenant=data.tenants.find(t=>t.id===x.tenantId);
+   if(!tenant){setMessage('Pilih pelanggan.');return;}
+   const migration=action==='migrate_owner_email';
+   if(migration)x.username=tenant.username;else x.email=tenant.username;
+   const label=recoveryLabels[action];
+   const description=migration?'Verifikasi alamat bersama pelanggan. Sesi akun akan dicabut setelah email tersimpan.':action==='resend_setup'?'Tautan pengaturan sebelumnya akan dibatalkan.':'Sesi lama dicabut setelah pelanggan menyimpan kata sandi baru.';
+   setMessage('');setResetConfirmation({form,action,x,intent:{title:'Konfirmasi '+label.toLowerCase(),label,icon:'users',description,rows:[['Pelanggan',tenant.name],[migration?'Email pelanggan':'Email tujuan',x.email]]}});setModal('reset');return;
+  }
   if(action==='activate'){
    const tenant=data.tenants.find(t=>t.id===x.tenantId),plan=data.packages.find(p=>p.id===x.packageId&&p.active);
    x.reference=x.reference.trim();
@@ -56,30 +65,30 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   await execute(form,action,x);
  }
  async function execute(form,action,x){
-  if(submitLock.current||issued)return;
+  if(submitLock.current)return;
   submitLock.current=true;setBusy(true);setMessage('');
   try{
    const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...x})});
-   const j=await responseJson(r);
-   if(j.credential)setIssued(j.credential);
+   await responseJson(r);
    form.reset();setEdit(null);setResetConfirmation(null);setActivationConfirmation(null);setSuspendConfirmation(null);setPackageConfirmation(null);setModal('');
-   if(action==='reset_owner'&&!j.credential){setMessage('Reset diproses, tetapi kata sandi sementara tidak diterima. Periksa akun sebelum mengulang.');return;}
-   try{await refresh();setMessage('Tersimpan');}catch{setMessage('Perubahan tersimpan, tetapi data belum dapat diperbarui. Muat ulang halaman.');}
+   const success=action==='create_owner'?'Akun dibuat. Email pengaturan dijadwalkan.':action==='migrate_owner_email'?'Email pelanggan tersimpan.':Object.hasOwn(recoveryLabels,action)?'Email dijadwalkan.':'Tersimpan';
+   try{await refresh();setMessage(success);}catch{setMessage('Perubahan tersimpan, tetapi data belum dapat diperbarui. Muat ulang halaman.');}
   }catch(e){setMessage(mutationError(e));}finally{submitLock.current=false;setBusy(false);}
  }
  if(loading)return <PageSkeleton variant={panel==='paket'?'dashboard':'list'} compact/>;
  if(loadFailed)return <p role="alert">{message||'Data belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.'}</p>;
  const tenantOptions=data.tenants.map(t=><option key={t.id} value={t.id}>{t.name} — {t.username}</option>);
  const filtered=data.tenants.filter(t=>(!filter||subscriptionState(t)===filter)&&(!accountFilter||accountState(t)===accountFilter)&&[t.name,t.username,t.slug].some(v=>String(v||'').toLowerCase().includes(query.toLowerCase())));
+ const recoveryTenant=data.tenants.find(t=>t.id===recoveryTenantId);
  const selectedTenant=data.tenants.find(t=>t.id===tenantId),selectedPackage=data.packages.find(p=>p.id===packageId&&p.active);
  const preview=selectedTenant&&selectedPackage?subscriptionPreview(selectedTenant.expires_at,selectedPackage.duration_days,Date.now(),selectedTenant.subscription_count):null;
  const activationLabel=preview?.active?'Perpanjang langganan':preview?.transactionType==='Aktivasi kembali'?'Aktifkan kembali':'Aktifkan langganan';
  const date=x=>x?new Date(x).toLocaleString('id-ID'):'Belum aktif';
- return <>{issued&&<IssuedCredential credential={issued} onDismiss={()=>setIssued('')}/>}<Notice message={modal?'':message} success={message==='Tersimpan'} onDismiss={()=>setMessage('')}/>{panel==='pelanggan'&&<section className="booking-work-panel">
+ return <><Notice message={modal?'':message} success={successMessages.has(message)} onDismiss={()=>setMessage('')}/>{panel==='pelanggan'&&<section className="booking-work-panel">
  <Stats items={[['Total pelanggan',data.tenantSummary?.total??data.tenants.length],['Langganan aktif',data.tenantSummary?.active??data.tenants.filter(t=>subscriptionState(t)==='Aktif').length],['Menunggu aktivasi',data.tenantSummary?.pending??data.tenants.filter(t=>subscriptionState(t)==='Menunggu aktivasi').length],['Kedaluwarsa',data.tenantSummary?.expired??data.tenants.filter(t=>subscriptionState(t)==='Kedaluwarsa').length],['Akun terblokir',data.tenantSummary?.blocked??data.tenants.filter(t=>accountState(t)==='Terblokir').length]]}/>
- {data.tenantSummary?.total>data.tenants.length&&<p>Daftar dan pencarian saat ini mencakup {data.tenants.length} pelanggan pertama.</p>}<div className="booking-work-toolbar booking-precision-customer-toolbar"><label>Cari pelanggan<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nama, pengguna, alamat"/></label><label>Status akun<select value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="">Semua akun</option>{['Aktif','Terbatas','Terblokir'].map(s=><option key={s}>{s}</option>)}</select></label><label>Status langganan<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Semua langganan</option>{['Aktif','Menunggu aktivasi','Kedaluwarsa'].map(s=><option key={s}>{s}</option>)}</select></label><button type="button" onClick={()=>{setMessage('');setModal('owner');}}>+ Tambah pelanggan</button></div>
- {!filtered.length?<Empty>Tidak ada pelanggan yang sesuai.</Empty>:<><div className="booking-work-cards booking-mobile-cards">{filtered.map(t=><article key={t.id} className="booking-work-card"><div className="booking-work-card-head"><h3>{t.name}</h3></div><dl className="booking-precision-facts"><div><dt>Email</dt><dd>{t.username}</dd></div><div><dt>Alamat</dt><dd>{t.slug||'Belum ditentukan'}</dd></div><div><dt>Status akun</dt><dd><Status active={accountState(t)==='Aktif'}>{accountState(t)}</Status></dd></div><div><dt>Status langganan</dt><dd><Status active={subscriptionState(t)==='Aktif'}>{subscriptionState(t)}</Status></dd></div><div><dt>Masa berlaku</dt><dd>{date(t.expires_at)}</dd></div><div><dt>Publikasi</dt><dd>{({draft:'Draf',live:'Terbit',paused:'Dijeda'})[t.publication]||'Belum diterbitkan'}</dd></div></dl></article>)}</div><div className="table booking-desktop-table"><table><thead><tr><th>Usaha</th><th>Email</th><th>Alamat</th><th>Status akun</th><th>Status langganan</th><th>Masa berlaku</th></tr></thead><tbody>{filtered.map(t=><tr key={t.id}><td>{t.name}</td><td>{t.username}</td><td>{t.slug||'Belum ditentukan'}</td><td><Status active={accountState(t)==='Aktif'}>{accountState(t)}</Status></td><td><Status active={subscriptionState(t)==='Aktif'}>{subscriptionState(t)}</Status></td><td>{date(t.expires_at)}</td></tr>)}</tbody></table></div></>}
- {modal==='owner'&&<Modal title="Tambah pelanggan" busy={busy} onClose={()=>{setModal('');setMessage('');}}><Notice message={message} onDismiss={()=>setMessage('')}/><form onSubmit={e=>submit(e,'create_owner')}><label>Nama usaha<input name="name" required maxLength={150}/></label><label>Email<input type="email" name="username" required autoComplete="email" maxLength={150}/></label><p>Kata sandi acak dibuat oleh sistem setelah berhasil disimpan.</p><button disabled={busy}>Buat akun</button></form></Modal>}
+ {data.tenantSummary?.total>data.tenants.length&&<p>Daftar dan pencarian saat ini mencakup {data.tenants.length} pelanggan pertama.</p>}<div className="booking-work-toolbar booking-precision-customer-toolbar"><label>Cari pelanggan<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nama, email, alamat"/></label><label>Status akun<select value={accountFilter} onChange={e=>setAccountFilter(e.target.value)}><option value="">Semua akun</option>{['Aktif','Terbatas','Terblokir'].map(s=><option key={s}>{s}</option>)}</select></label><label>Status langganan<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="">Semua langganan</option>{['Aktif','Menunggu aktivasi','Kedaluwarsa'].map(s=><option key={s}>{s}</option>)}</select></label><button type="button" onClick={()=>{setMessage('');setModal('owner');}}>+ Tambah pelanggan</button></div>
+ {!filtered.length?<Empty>Tidak ada pelanggan yang sesuai.</Empty>:<><div className="booking-work-cards booking-mobile-cards">{filtered.map(t=><article key={t.id} className="booking-work-card"><div className="booking-work-card-head"><h3>{t.name}</h3></div><dl className="booking-precision-facts"><div><dt>{t.hasEmail?'Email':'Nama pengguna lama'}</dt><dd>{t.username}</dd></div><div><dt>Alamat</dt><dd>{t.slug||'Belum ditentukan'}</dd></div><div><dt>Status akun</dt><dd><Status active={accountState(t)==='Aktif'}>{accountState(t)}</Status></dd></div><div><dt>Status langganan</dt><dd><Status active={subscriptionState(t)==='Aktif'}>{subscriptionState(t)}</Status></dd></div><div><dt>Masa berlaku</dt><dd>{date(t.expires_at)}</dd></div><div><dt>Publikasi</dt><dd>{({draft:'Draf',live:'Terbit',paused:'Dijeda'})[t.publication]||'Belum diterbitkan'}</dd></div></dl></article>)}</div><div className="table booking-desktop-table"><table><thead><tr><th>Usaha</th><th>Email</th><th>Alamat</th><th>Status akun</th><th>Status langganan</th><th>Masa berlaku</th></tr></thead><tbody>{filtered.map(t=><tr key={t.id}><td>{t.name}</td><td>{t.username}</td><td>{t.slug||'Belum ditentukan'}</td><td><Status active={accountState(t)==='Aktif'}>{accountState(t)}</Status></td><td><Status active={subscriptionState(t)==='Aktif'}>{subscriptionState(t)}</Status></td><td>{date(t.expires_at)}</td></tr>)}</tbody></table></div></>}
+ {modal==='owner'&&<Modal title="Tambah pelanggan" busy={busy} onClose={()=>{setModal('');setMessage('');}}><Notice message={message} onDismiss={()=>setMessage('')}/><form onSubmit={e=>submit(e,'create_owner')}><label>Nama usaha<input name="name" required maxLength={150}/></label><label>Email<input type="email" name="username" required autoComplete="email" maxLength={150}/></label><p>Pelanggan menerima tautan pengaturan kata sandi melalui email.</p><button disabled={busy}>Buat akun</button></form></Modal>}
  </section>}
 {panel==='paket'&&<div className="booking-admin-plans">
  <section className="booking-admin-plan-list" aria-labelledby="booking-plan-list-title">
@@ -127,6 +136,25 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   </div>
  </Modal>}
  </>}
-{panel==='akun'&&<>{modal==='suspend'&&suspendConfirmation&&<ConfirmDialog intent={suspendConfirmation.intent} busy={busy} error={message} onCancel={()=>{setSuspendConfirmation(null);setModal('');setMessage('');}} onConfirm={()=>execute(suspendConfirmation.form,'suspend',suspendConfirmation.x)}/>} {modal==='reset'&&resetConfirmation&&<ConfirmDialog intent={{title:'Konfirmasi reset kata sandi',label:'Reset kata sandi',danger:true,icon:'users',description:'Seluruh sesi login pemilik akan dicabut. Kata sandi sementara baru berlaku 24 jam.',rows:[['Pelanggan',data.tenants.find(t=>t.id===resetConfirmation.x.tenantId)?.name||'Pelanggan terpilih']],impact:{endpoint:'/api/admin',body:{action:'reset_owner',...resetConfirmation.x}}}} busy={busy} error={message} onCancel={()=>{setResetConfirmation(null);setModal('');setMessage('');}} onConfirm={()=>execute(resetConfirmation.form,'reset_owner',resetConfirmation.x)}/>} <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,'reset_owner')}><h2>Reset kata sandi pemilik</h2><label>Pelanggan<select name="tenantId" required>{tenantOptions}</select></label><p>Kata sandi acak dibuat oleh sistem setelah berhasil disimpan.</p><button disabled={busy||!!issued}>Reset dan cabut sesi</button></form>
+{panel==='akun'&&<>
+ {modal==='suspend'&&suspendConfirmation&&<ConfirmDialog intent={suspendConfirmation.intent} busy={busy} error={message} onCancel={()=>{setSuspendConfirmation(null);setModal('');setMessage('');}} onConfirm={()=>execute(suspendConfirmation.form,'suspend',suspendConfirmation.x)}/>}
+ {modal==='reset'&&resetConfirmation&&<ConfirmDialog intent={resetConfirmation.intent} busy={busy} error={message} onCancel={()=>{setResetConfirmation(null);setModal('');setMessage('');}} onConfirm={()=>execute(resetConfirmation.form,resetConfirmation.action,resetConfirmation.x)}/>}
+ <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,e.nativeEvent.submitter.value)}>
+  <h2>Kata sandi pelanggan</h2>
+  <label>Pelanggan<select name="tenantId" required value={recoveryTenantId} disabled={busy} onChange={e=>setRecoveryTenantId(e.target.value)}><option value="">Pilih pelanggan</option>{tenantOptions}</select></label>
+  {recoveryTenant&&<>
+   <p>{recoveryTenant.hasEmail?'Email tujuan':'Nama pengguna lama'} <strong>{recoveryTenant.username}</strong></p>
+   {recoveryTenant.delivery&&<p aria-live="polite">Pengiriman terakhir {recoveryTenant.delivery.purpose==='setup'?'pengaturan':'reset'} · <strong>{recoveryTenant.delivery.label}</strong></p>}
+   {recoveryTenant.delivery&&<button type="button" className="booking-work-secondary" disabled={busy} onClick={async()=>{setBusy(true);try{await refresh();}catch{setMessage('Status pengiriman belum dapat dimuat.');}finally{setBusy(false);}}}>Perbarui status pengiriman</button>}
+   {!recoveryTenant.hasEmail?<>
+    <label>Email pelanggan<input key={recoveryTenant.id} type="email" name="email" autoComplete="email" maxLength={150} required disabled={busy}/></label>
+    <button value="migrate_owner_email" disabled={busy}>{recoveryLabels.migrate_owner_email}</button>
+   </>:recoveryTenant.active&&recoveryTenant.suspension!=='blocked'&&(recoveryTenant.password_setup_pending?
+    <button value="resend_setup" disabled={busy}>{recoveryLabels.resend_setup}</button>:<>
+     <button value="reset_owner" disabled={busy}>{recoveryLabels.reset_owner}</button>
+     {recoveryTenant.delivery?.purpose==='reset'&&<button value="resend_reset" disabled={busy}>{recoveryLabels.resend_reset}</button>}
+    </>)}
+  </>}
+ </form>
  <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,'suspend')}><h2>Penangguhan akun</h2><label>Pelanggan<select name="tenantId" required>{tenantOptions}</select></label><label>Status<select name="state"><option value="none">Normal</option><option value="limited">Terbatas</option><option value="blocked">Terblokir</option></select></label><label>Alasan<textarea name="reason" rows={3} required/></label><button disabled={busy}>Simpan status</button></form></>}</>;
 }

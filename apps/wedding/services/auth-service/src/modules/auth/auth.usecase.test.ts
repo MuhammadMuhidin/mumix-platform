@@ -14,7 +14,7 @@ beforeAll(async () => {
 function setup(role: 'ADMIN' | 'CUSTOMER' = 'CUSTOMER') {
   const user = { id: userId, email, role };
   const repo = {
-    findCredentials: vi.fn(async () => ({ ...user, deletedAt: null as Date | null, version: 2, passwordHash, mustChangePassword: false, temporaryPasswordExpiresAt: null as Date | null })),
+    findCredentials: vi.fn(async () => ({ ...user, deletedAt: null as Date | null, version: 2, passwordHash, passwordSetupPending: false, mustChangePassword: false, temporaryPasswordExpiresAt: null as Date | null })),
     changeAdminPassword: vi.fn(async () => true),
     changeCustomerPassword: vi.fn(async () => true),
     findActiveUser: vi.fn(async () => ({...user,mustChangePassword:false}) as (typeof user & {mustChangePassword:boolean}) | null),
@@ -45,6 +45,13 @@ describe('auth use cases', () => {
     repo.findCredentials.mockClear();
     await expect(auth.login(email, password, 'bot')).rejects.toMatchObject({ statusCode: 401 });
     expect(repo.findCredentials).not.toHaveBeenCalled();
+    expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('does not issue a session for an account awaiting email setup', async () => {
+    const { auth, repo, sessions } = setup();
+    repo.findCredentials.mockResolvedValue({ ...(await repo.findCredentials()), passwordSetupPending: true });
+    await expect(auth.login(email, password, '')).rejects.toMatchObject({ statusCode: 401 });
     expect(sessions.create).not.toHaveBeenCalled();
   });
 

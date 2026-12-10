@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
 import { issueToken, hashToken, sealToken, openToken, normalizeEmail, smtpOptions, retryDelay, createMailer } from './index.mjs';
+import { createRecovery } from './recovery.mjs';
 
 const now = new Date('2026-12-10T00:00:00Z');
 const key = randomBytes(32).toString('hex');
@@ -50,7 +52,10 @@ test('email and fail-closed SMTP configuration', () => {
 test('only transient failures are retried, with bounded delays', () => {
   const transient = { responseCode: 451 };
   assert.deepEqual([1,2,3,4].map(n => retryDelay(n, transient)), [60000,300000,900000,null]);
-  assert.equal(retryDelay(1, { code: 'EAUTH', responseCode: 454 }), null);
+  assert.equal(retryDelay(1, { code: 'EAUTH', responseCode: 454 }), 60000);
+  assert.equal(retryDelay(1, { code: 'EAUTH', responseCode: 535 }), null);
+  assert.equal(retryDelay(1, { code: 'EENVELOPE', responseCode: 450 }), 60000);
+  assert.equal(retryDelay(1, { code: 'ETLS' }), null);
   assert.equal(retryDelay(1, { responseCode: 550 }), null);
   assert.equal(retryDelay(1, new Error('unknown')), null);
 });
@@ -67,4 +72,28 @@ test('mailer uses per-product identity, rejects headers and verifies acceptance 
   await assert.rejects(mailer.send({ to:'customer@example.com', subject:'x\r\nBcc: x', text:'x', html:'x' }));
   const reject = createMailer(() => ({ async sendMail() { return { accepted: [] }; } }), env, 'cash');
   await assert.rejects(reject.send({ to:'customer@example.com', subject:'x', text:'x', html:'x' }), /SMTP_NOT_ACCEPTED/);
+});
+
+test('worker diagnostics omit the raw error and do not expose the runtime configuration', async () => {
+  const reported = [];
+  const recovery = createRecovery({
+    product: 'order',
+    origin: () => 'https://order.example.test',
+    passwordPath: '/login/pengaturan-kata-sandi',
+    env: { ...env, SMTP_OUTBOX_KEY: key },
+    async transaction() { throw new Error('synthetic sensitive diagnostic'); },
+    createTransport(options) {
+      assert.equal(options.logger, false);
+      assert.equal(options.debug, false);
+      return {};
+    },
+    reportWorkerFailure(...fields) { reported.push(fields); },
+  });
+  const stop = recovery.startWorker();
+  try {
+    await wait(50);
+    assert.deepEqual(reported, [[]]);
+  } finally {
+    await stop();
+  }
 });

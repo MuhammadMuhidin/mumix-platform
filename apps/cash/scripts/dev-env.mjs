@@ -12,6 +12,7 @@ const vars = {
   STORAGE_ACCESS_KEY: "cash-" + secret().slice(0, 16),
   STORAGE_SECRET_KEY: secret(),
   RATE_KEY: secret(),
+  SMTP_OUTBOX_KEY: secret(),
   STORAGE_BUCKET: "cash-private",
   PG_PORT: "55432",
   S3_PORT: "59000",

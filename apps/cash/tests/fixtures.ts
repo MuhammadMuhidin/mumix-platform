@@ -1,12 +1,13 @@
 import { opaque } from "../src/modules/auth/secrets";
-import { login, changeCustomerPassword } from "../src/modules/auth/service";
+import { login } from "../src/modules/auth/service";
+import { recovery } from '../src/modules/auth/customer-recovery';
 import { createCustomer } from "../src/modules/customer-admin/service";
 import {
   savePlan,
   changeSubscription,
 } from "../src/modules/subscription/service";
-import { operator, syntheticAdmin, label, uid } from "./synthetic";
-export { operator, syntheticAdmin, label, uid } from "./synthetic";
+import { operator, syntheticAdmin, label, uid, customerPasswordToken } from "./synthetic";
+export { operator, control, syntheticAdmin, label, uid, customerPasswordToken } from "./synthetic";
 export async function foundation() {
   const admin = await syntheticAdmin();
   const { token } = await login(admin.email, admin.password, label());
@@ -19,8 +20,9 @@ export async function foundation() {
     const email = label() + "@example.invalid",
       password = opaque();
     const c = await createCustomer(token, { email }, uid());
-    const initial=await login(email,c.credential,label());
-    const s={token:await changeCustomerPassword(initial.token,"",password,uid())};
+    const setupToken = await customerPasswordToken(email, 'setup');
+    if (await recovery.consume(setupToken, password, label()) !== 'changed') throw Error('Setup fixture gagal.');
+    const s = await login(email, password, label());
     if (active)
       await changeSubscription(
         token,
@@ -38,7 +40,7 @@ export async function foundation() {
         token: s.token,
         email,
         password,
-        credential: c.credential,
+        setupToken,
       };
     } finally {
       await pool.end();

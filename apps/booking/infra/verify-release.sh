@@ -18,7 +18,7 @@ load_booking() {
   while IFS='=' read -r key _; do unset "$key"; done <"$envfile"
   while IFS= read -r key; do unset "$key"; done < <(compgen -A variable COMPOSE_ || true)
 }
-dc(){ COMPOSE_PROJECT_NAME="$project" SHARED_SCANNER_NETWORK=shared-dev_scanner docker compose --env-file "$envfile" -p "$project" -f docker-compose.yml "$@"; }
+dc(){ COMPOSE_PROJECT_NAME="$project" SHARED_SCANNER_NETWORK=shared-dev_scanner MUMIX_SMTP_DIRECTORY="$phase_root" docker compose --env-file "$envfile" -p "$project" -f docker-compose.yml "$@"; }
 phase_preflight() {
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]] || { echo 'Node 24 required'; exit 2; }
 [[ -z "$(git status --porcelain -- . ../../infra/deploy ../../Makefile)" ]] || { echo 'Clean checkout required'; exit 2; }
@@ -27,6 +27,7 @@ docker compose version
 umask 077
 envfile="$phase_root/stack.env"
 : > "$envfile"
+printf 'SMTP_OUTBOX_KEY=%s\n' "$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')" > "$phase_root/.env.smtp.booking"
 suffix=$(node -p 'require("node:crypto").randomBytes(6).toString("hex")')
 project="booking-test-$suffix"
 db="booking_test_$suffix"
@@ -85,7 +86,7 @@ dc --profile provision run --rm -T --no-deps migrate
 # Running again must preserve the migration history and succeed.
 dc --profile provision run --rm -T --no-deps migrate
 runtime_password=$(sed -n 's/^RUNTIME_PASSWORD=//p' "$envfile")
-dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@$project-postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs
+dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@$project-postgres:5432/$db" migrate --test --test-concurrency=1 tests/integration/booking.test.mjs tests/integration/shared-password-outbox.test.mjs
 # Bootstrap only the disposable test stack; password stays on stdin.
 fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 if [[ $CI_RUN_E2E == true ]]; then printf '%s\n' "$fixture_password" > "$phase_root/admin-password"; fi
@@ -103,7 +104,10 @@ load_booking
 fixture_password=$(cat "$phase_root/admin-password")
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$fixture_password"; fi
 npx playwright install --with-deps chromium
-BOOKING_TEST_ONLY=1 BOOKING_TEST_ORIGIN="http://127.0.0.1:$port" BOOKING_TEST_ADMIN_PASSWORD="$fixture_password" npm run test:e2e
+fixture_key=$(sed -n 's/^SMTP_OUTBOX_KEY=//p' "$phase_root/.env.smtp.booking")
+[[ $fixture_key =~ ^[a-f0-9]{64}$ ]]
+BOOKING_TEST_ONLY=1 BOOKING_TEST_ORIGIN="http://127.0.0.1:$port" BOOKING_TEST_ADMIN_PASSWORD="$fixture_password" \
+  BOOKING_TEST_SMTP_OUTBOX_KEY="$fixture_key" BOOKING_TEST_PROJECT="$project" BOOKING_TEST_DB="$db" npm run test:e2e
 unset fixture_password
 rm -f "$phase_root/admin-password"
 }

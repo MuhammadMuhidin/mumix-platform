@@ -1,0 +1,40 @@
+import type { CreateTransport, Mailer, Product, Purpose } from './index.mjs';
+
+export { normalizeEmail } from './index.mjs';
+export type Status = 'queued' | 'processing' | 'accepted' | 'failed' | 'expired';
+export type Result = 'changed' | 'invalid' | 'expired' | 'rate_limited' | 'invalid_password';
+export type Account = { id: string; email: string; setupPending: boolean };
+export type AccountFilter = { accountId: string; email?: never } | { accountId?: never; email: string };
+export type Delivery = { purpose: Purpose; status: Status; updatedAt: Date };
+export type SqlValues = (string | number | Date)[];
+export type RoleTransaction<Tx> = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
+
+export const deliveryStatusLabels: Readonly<Record<Status, string>>;
+export function validPassword(value: unknown): value is string;
+
+export interface RecoveryOptions<Tx> {
+  product: Product;
+  origin(): string;
+  passwordPath: string;
+  transaction: RoleTransaction<Tx>;
+  query(tx: Tx, sql: string, values: SqlValues): Promise<Record<string, unknown>[]>;
+  findAccount(tx: Tx, filter: AccountFilter): Promise<Account | null>;
+  passwordAllowed?(account: Account, password: string): boolean;
+  hashPassword(password: string): Promise<string>;
+  updatePassword(tx: Tx, account: Account, passwordHash: string): Promise<void>;
+  createTransport: CreateTransport;
+  env?: NodeJS.ProcessEnv;
+  reportWorkerFailure?(): void;
+}
+
+export interface Recovery<Tx> {
+  issue(tx: Tx, account: Account, purpose: Purpose): Promise<boolean>;
+  request(email: unknown, ip: string): Promise<void>;
+  consume(token: unknown, password: unknown, ip: string): Promise<Result>;
+  revoke(tx: Tx, accountId: string): Promise<void>;
+  statuses(tx: Tx, accountIds: string[]): Promise<Map<string, Delivery>>;
+  status(tx: Tx, accountId: string): Promise<Delivery | null>;
+  startWorker(): () => Promise<void>;
+  deliverNext(mailer: Pick<Mailer, 'send'>): Promise<boolean>;
+}
+export function createRecovery<Tx>(options: RecoveryOptions<Tx>): Recovery<Tx>;

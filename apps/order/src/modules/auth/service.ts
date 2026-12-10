@@ -2,8 +2,9 @@ import {z} from "zod";
 import {db,type Tx} from "@/shared/db";
 import {digest,opaque,passwordMatches,hashPassword,tokenPattern} from "./secrets";
 import {principal,AccessDenied} from "./guards";
+import {customerEmail,isCustomerEmail,passwordRecovery} from "./recovery";
 export const usernameSchema=z.string().trim().toLowerCase().min(3).max(120).regex(/^[a-z0-9][a-z0-9._@-]+$/);
-export const customerEmailSchema=z.string().trim().toLowerCase().pipe(z.email().max(120));
+export const customerEmailSchema=z.string().refine(isCustomerEmail).transform(customerEmail);
 const loginIdentitySchema=z.union([usernameSchema,customerEmailSchema]);
 export const passwordSchema=z.string().min(15).max(128);
 const invalid=()=>new Error("Kredensial tidak valid atau akses tidak tersedia.");
@@ -30,7 +31,8 @@ export async function login(input:{username:string;password:string;ip:string;old
  if(!(await passwordMatches(account?.password_hash??null,input.password))||!account)throw invalid();
  return db("control").$transaction(async tx=>{
   const [row]=await tx.$queryRaw<{id:string}[]>`SELECT a.id FROM accounts a LEFT JOIN outlets o ON o.id=a.tenant_id
-  WHERE a.id=${account.id}::uuid AND a.active AND a.password_hash=${account.password_hash}
+  WHERE a.id=${account.id}::uuid AND a.active AND NOT a.password_setup_pending AND a.password_hash=${account.password_hash}
+  AND a.username=${username}
   AND (NOT a.must_change_password OR a.temporary_password_expires_at>clock_timestamp())
   AND (a.role='ADMIN' OR (o.enabled AND (a.role='OWNER' OR o.subscription_end>clock_timestamp()))) FOR SHARE OF a`;
   if(!row)throw invalid();
@@ -65,6 +67,7 @@ export async function changePassword(token:string|undefined,current:string,passw
   if(!locked||currentActor?.account_id!==actor.account_id||currentActor.must_change_password!==actor.must_change_password)throw invalid();
   await tx.account.update({where:{id:actor.account_id},data:{password_hash:nextHash,must_change_password:false}});
   await tx.session.deleteMany({where:{account_id:actor.account_id}});
+  if(actor.role==="OWNER")await passwordRecovery.revoke(tx,actor.account_id);
   await tx.platformAudit.create({data:{actor_id:actor.account_id,action:"PASSWORD_CHANGED",resource_id:actor.account_id}});
   return issue(tx,actor.account_id);
  });

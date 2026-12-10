@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext } from "@playwright/test";
-import { label, syntheticAdmin, uid } from "../synthetic";
+import { customerPasswordToken, label, syntheticAdmin, uid } from "../synthetic";
 
 export async function post(
   client: APIRequestContext,
@@ -39,10 +39,13 @@ export async function openCustomer(
   expect(
     (await request.get("/api/customer/finance?view=ledger")).status(),
   ).toBe(403);
-  const initial=await post(customerClient,"/api/auth/login",{email,password:customer.credential});
-  expect(initial.mustChangePassword).toBe(true);
+  expect(customer).not.toHaveProperty('credential');
   expect((await customerClient.get("/api/customer/finance?view=ledger")).status()).toBe(401);
-  const password=uid();
-  await post(customerClient,"/api/auth/customer-password",{current:"",password,confirmation:password});
+  const password = uid();
+  const token = await customerPasswordToken(email, 'setup');
+  const result = await post(customerClient, '/api/auth/password-email/change', { token, password, confirmation: password });
+  expect(result.status).toBe('changed');
+  const current = await post(customerClient, '/api/auth/login', { email, password });
+  expect(current.mustChangePassword).toBe(false);
   return { customer, plan };
 }

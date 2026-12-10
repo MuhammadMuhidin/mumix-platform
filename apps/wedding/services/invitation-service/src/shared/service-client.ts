@@ -3,7 +3,7 @@ import { ApiError } from '@/shared/http';
 
 const session = z.strictObject({
   id: z.uuid(),
-  email: z.email(),
+  email: z.email({ pattern: z.regexes.html5Email }),
   role: z.enum(['ADMIN', 'CUSTOMER']),
 });
 

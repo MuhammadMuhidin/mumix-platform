@@ -76,7 +76,7 @@ def verify(html, mode):
         require(wa[1] == "WhatsApp" and wa[0].get("target") == "_blank"
                 and {"noopener", "noreferrer"} <= set((wa[0].get("rel") or "").split()),
                 "WhatsApp link must match Wedding checkout handling")
-        email = links.get("mailto:dummy.porpose@gmail.com")
+        email = links.get("mailto:cs.mumix@gmail.com")
         require(email is not None and email[1] == "Email", "Missing Email footer link")
         copyright = links.get("https://www.mumix.biz.id/")
         require(copyright is not None and re.fullmatch(r"© 2022–\d{4} MUMIX", copyright[1]),
