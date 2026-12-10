@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
+[[ "${CI:-}" == true && "${RUNNER_ENVIRONMENT:-}" == self-hosted ]]
+export PGPASSWORD=mumix-ci-disposable-fixture
+psql_admin(){ psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres "$@"; }
+[[ "$(psql_admin -d postgres -Atc 'SHOW cluster_name')" == mumix-ci-disposable ]]
+new_db(){ psql_admin -d postgres -c "CREATE DATABASE $1"; }
+password(){ node -p 'require("node:crypto").randomBytes(32).toString("hex")'; }
+case "${1:-}" in
+  order)
+    cd apps/order
+    MUMIX_CI_LOOPBACK_FIXTURE=1 MUMIX_CI_FIXTURE_PASSWORD="$PGPASSWORD" bash tests/integration/run.sh
+    ;;
+  booking)
+    cd apps/booking
+    db=booking_test_mumix_ci
+    new_db "$db"
+    export MIGRATOR_PASSWORD="$(password)" RUNTIME_PASSWORD="$(password)"
+    # Use the existing role/grant contract, not superuser for runtime tests.
+    POSTGRES_DB="$db" POSTGRES_USER=postgres PGHOST=127.0.0.1 sh infra/init-db.sh
+    MIGRATION_DATABASE_URL="postgresql://booking_migrator:$MIGRATOR_PASSWORD@127.0.0.1:5432/$db" npm run db:migrate
+    MIGRATION_DATABASE_URL="postgresql://booking_migrator:$MIGRATOR_PASSWORD@127.0.0.1:5432/$db" npm run db:migrate
+    BOOKING_TEST_ONLY=1 BOOKING_TEST_DATABASE_URL="postgresql://booking_runtime:$RUNTIME_PASSWORD@127.0.0.1:5432/$db" npm run test:integration
+    ;;
+  wedding-auth)
+    cd apps/wedding/services/auth-service
+    db=wedding_ci_auth
+    new_db "$db"
+    export DATABASE_URL="postgresql://postgres:$PGPASSWORD@127.0.0.1:5432/$db"
+    pnpm exec prisma migrate deploy
+    TEST_DATABASE_URL="$DATABASE_URL" TEST_REDIS_URL=redis://127.0.0.1:6379 pnpm run test .integration.test.ts
+    ;;
+  cash)
+    cd apps/cash
+    new_db cash
+    export MIGRATOR_PASSWORD="$(password)" CONTROL_PASSWORD="$(password)" TENANT_PASSWORD="$(password)" PUBLIC_PASSWORD="$(password)"
+    POSTGRES_DB=cash POSTGRES_USER=postgres PGHOST=127.0.0.1 sh infra/init-db.sh
+    export MIGRATION_DATABASE_URL="postgresql://cash_migrator:$MIGRATOR_PASSWORD@127.0.0.1:5432/cash"
+    export CONTROL_DATABASE_URL="postgresql://cash_control:$CONTROL_PASSWORD@127.0.0.1:5432/cash"
+    export TENANT_DATABASE_URL="postgresql://cash_tenant:$TENANT_PASSWORD@127.0.0.1:5432/cash"
+    export PUBLIC_DATABASE_URL="postgresql://cash_public:$PUBLIC_PASSWORD@127.0.0.1:5432/cash"
+    export TEST_DATABASE_URL="$MIGRATION_DATABASE_URL" TEST_FIXTURES=synthetic-local
+    # Required config fields; no service listens at this endpoint. Only DB-only suites run.
+    export APP_ORIGIN=http://127.0.0.1:3000 RATE_KEY="$(password)" STORAGE_ENDPOINT=http://127.0.0.1:59000 STORAGE_BUCKET=cash-private STORAGE_ACCESS_KEY=fixture-ci STORAGE_SECRET_KEY="$(password)"
+    npm run db:migrate
+    node --import tsx --test --test-concurrency=1 tests/integration/admin-read-model.test.ts tests/integration/customer-experience.test.ts tests/integration/lifecycle.test.ts tests/integration/payments.test.ts tests/integration/reporting.test.ts
+    npm run test:security
+    echo '::notice::Cash finance, functional-parity, proofs and storage integration suites require MinIO/ClamAV and are not run by lightweight CI.'
+    ;;
+  *) exit 2 ;;
+esac

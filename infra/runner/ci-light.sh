@@ -10,26 +10,35 @@ export NEXT_TELEMETRY_DISABLED=1
 # All app checks run sequentially and only on disposable ephemeral checkout.
 stage="${1:-}"
 product="${2:-}"
-case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup) ;; *) exit 2;; esac
+case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup|wedding-all) ;; *) exit 2;; esac
 case "$product" in landing|wedding|order|booking|cash) ;; *) exit 2;; esac
 cd "apps/$product"
 if [[ "$product" == wedding ]]; then
+  [[ "$stage" == wedding-all || "$stage" == cleanup ]] || exit 2
+  if [[ "$stage" == wedding-all ]]; then
+    for service in auth-service order-service invitation-service media-service web-frontend; do
+      cd "$root/apps/wedding/services/$service"
+      echo "::group::Wedding $service (source and integration)"
+      pnpm install --frozen-lockfile --ignore-scripts
+      pnpm run lint
+      pnpm run typecheck
+      pnpm run knip
+      pnpm run test --exclude '**/*.integration.test.ts'
+      case "$service" in
+        auth-service) bash "$root/infra/runner/integration.sh" wedding-auth ;;
+        order-service|invitation-service|media-service) pnpm run test .integration.test.ts ;;
+      esac
+      pnpm audit --audit-level high
+      rm -rf -- node_modules .next
+      pnpm store prune
+      echo "::endgroup::"
+    done
+    exit 0
+  fi
   for service in auth-service order-service invitation-service media-service web-frontend; do
     cd "$root/apps/wedding/services/$service"
-    case "$stage" in
-      setup) pnpm install --frozen-lockfile --ignore-scripts ;;
-      lint) pnpm run lint ;;
-      typecheck) pnpm run typecheck; pnpm run knip ;;
-      unit) pnpm run test --exclude '**/*.integration.test.ts' ;;
-      integration)
-        case "$service" in order-service|invitation-service|media-service) pnpm run test .integration.test.ts ;; esac ;;
-      security) pnpm audit --audit-level high ;;
-      cleanup) rm -rf -- node_modules .next ;;
-    esac
+    rm -rf -- node_modules .next
   done
-  if [[ "$stage" == integration ]]; then
-    echo '::notice::Wedding integration: PGlite suites only; real auth PostgreSQL/Redis and runtime gates not executed.'
-  fi
   exit
 fi
 case "$stage" in
@@ -47,11 +56,15 @@ case "$stage" in
       cash) make test-unit ;;
     esac ;;
   integration)
-    echo "::notice::$product integration not covered by this source-only gate (needs isolated built/runtime fixtures)."
+    case "$product" in
+      order|booking|cash) bash "$root/infra/runner/integration.sh" "$product" ;;
+      landing) echo "::notice::Landing built-output integration requires a build." ;;
+    esac
     ;;
   security)
     npm audit --audit-level=high
     if [[ "$product" == landing ]]; then npm audit --prefix tooling --audit-level=high; fi
+    if [[ "$product" == cash ]]; then npm audit --prefix infra/operator --audit-level=high; fi
     ;;
   cleanup)
     rm -rf -- node_modules .next

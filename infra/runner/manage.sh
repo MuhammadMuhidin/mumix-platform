@@ -18,7 +18,13 @@ start(){
   read -rs -p 'GitHub registration token (sekali pakai): ' token
   printf '\n'
   [[ "$token" =~ ^[A-Za-z0-9_-]{10,256}$ ]] || die 'Token tidak valid.'
-  "${dc[@]}" up -d --no-build --pull never --force-recreate runner
+  "${dc[@]}" down --remove-orphans
+  "${dc[@]}" up -d --no-build --pull never runner
+  if ! "${dc[@]}" up -d --no-build --pull never --wait --wait-timeout 120 postgres redis; then
+    unset token
+    "${dc[@]}" down --remove-orphans
+    die 'Fixture CI gagal start; runner tidak diregistrasi.'
+  fi
   if ! printf '%s\n' "$token" | "${dc[@]}" exec -T runner bash -c 'umask 077; cat > /home/runner/.registration-token.tmp && mv /home/runner/.registration-token.tmp /home/runner/.registration-token'; then
     unset token
     "${dc[@]}" down
@@ -30,12 +36,21 @@ start(){
 case "${1:-}" in
   config)
     "${dc[@]}" config --quiet
-    printf '%s\n' 'CPU 1; RAM/swap limit 3072 MiB; PID 512; workspace tmpfs 2560 MiB.' 'Token diminta setiap start, tidak disimpan di host.'
+    printf '%s\n' 'Runner 1 CPU/3072 MiB; PostgreSQL 0.5 CPU/512 MiB; Redis 0.1 CPU/128 MiB; tanpa swap tambahan.' 'Token diminta setiap start, tidak disimpan di host.'
     ;;
   deploy|update)
     assert_idle
     "${dc[@]}" build --pull runner
+    "${dc[@]}" pull postgres redis
     echo 'Image runner tersedia; belum diregistrasi atau dijalankan.'
+    ;;
+  smoke)
+    assert_idle
+    docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
+      --user 1001:1001 --cpus 1 --memory 3072m --memory-swap 3072m --pids-limit 512 \
+      --tmpfs /home/runner:rw,exec,nosuid,nodev,size=2560m,uid=1001,gid=1001,mode=0700 \
+      --tmpfs /tmp:rw,exec,nosuid,nodev,size=256m,uid=1001,gid=1001,mode=1777 \
+      --entrypoint /bin/bash mumix-ci-runner:local -euc 'test "$(id -u)" = 1001; test ! -S /var/run/docker.sock; test "$(node --version)" = v24.22.3; test "$(pnpm --version)" = 11.25.0; psql --version; cp -a --no-preserve=ownership /opt/runner-seed/. /home/runner/; cd /home/runner; ./bin/Runner.Listener --version'
     ;;
   start) start ;;
   stop|remove) "${dc[@]}" down --remove-orphans ;;

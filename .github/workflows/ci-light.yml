@@ -1,4 +1,4 @@
-name: Lightweight CI (source only)
+name: Lightweight CI (no build)
 on:
   workflow_dispatch:
     inputs:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   source-checks:
-    name: Source checks (${{ inputs.product }})
+    name: Lightweight checks (${{ inputs.product }})
     runs-on: [mumix-ci-light]
     timeout-minutes: 30
     env:
@@ -24,22 +24,30 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
           persist-credentials: false
+      - name: Wedding (sequential services)
+        if: inputs.product == 'wedding'
+        run: bash infra/runner/ci-light.sh wedding-all "$PRODUCT"
       - name: Setup
+        if: inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh setup "$PRODUCT"
       - name: Lint
+        if: inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh lint "$PRODUCT"
       - name: Typecheck
+        if: inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh typecheck "$PRODUCT"
       - name: Unit Test
+        if: inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh unit "$PRODUCT"
-      - name: Embedded Integration (Wedding only)
-        if: inputs.product == 'wedding'
+      - name: Database Integration
+        if: inputs.product != 'wedding' && inputs.product != 'landing'
         run: bash infra/runner/ci-light.sh integration "$PRODUCT"
       - name: Dependency Audit
+        if: inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh security "$PRODUCT"
       - name: Cleanup
         if: always()
         run: bash infra/runner/ci-light.sh cleanup "$PRODUCT"
-      - name: Final Verification (source only)
+      - name: Final Verification (lightweight only)
         run: |
-          printf '%s\n' '### Source-only gate passed' 'Not a release attestation. Production build, full runtime integration, E2E and image scanning not executed.' >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' '### Lightweight gate passed' 'Not a release attestation. Production build, full runtime integration (including Cash storage/scanner), E2E and image scanning not executed.' >> "$GITHUB_STEP_SUMMARY"

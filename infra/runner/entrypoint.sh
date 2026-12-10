@@ -9,7 +9,7 @@ test "$(pnpm --version)" = 11.25.0
 cp -a --no-preserve=ownership /opt/runner-seed/. /home/runner/
 cd /home/runner
 # The operator transfers a one-hour registration token through stdin, not Docker env.
-deadline=$((SECONDS + 120))
+deadline=$((SECONDS + 300))
 while [[ ! -f .registration-token ]]; do
   if ((SECONDS >= deadline)); then echo 'Registration token timeout.' >&2; exit 1; fi
   sleep 1
