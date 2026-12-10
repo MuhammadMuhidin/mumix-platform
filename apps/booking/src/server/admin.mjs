@@ -4,7 +4,7 @@ import {expireHolds} from './engine.mjs';
 import {tx,db,tenantLock,HttpError,audit} from './db.mjs';
 import {randomBytes} from 'node:crypto';
 import {hashPassword} from './auth.mjs';
-const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),username=z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),money=z.number().int().min(0).max(1000000000000);
+const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),username=z.string().trim().toLowerCase().pipe(z.email().max(150)),money=z.number().int().min(0).max(1000000000000);
 const packageData={name,description:z.string().max(3000),price:money,durationDays:z.number().int().min(1).max(3650),regularPrice:money.nullable().optional(),featured:z.boolean().optional()};
 const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('create_package'),...packageData}),

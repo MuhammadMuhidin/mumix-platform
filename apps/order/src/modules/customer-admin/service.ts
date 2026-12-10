@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {adminTask} from "@/modules/auth/guards";
-import {usernameSchema} from "@/modules/auth/service";
+import {customerEmailSchema} from "@/modules/auth/service";
 import {hashPassword,opaque} from "@/modules/auth/secrets";
 import {validSlug} from "@/modules/tenant/slug";
 import {extendSubscription} from "@/modules/subscription/period";
@@ -11,7 +11,7 @@ const money=requiredNumber.pipe(z.number().min(0).max(1_000_000_000_000));
 const regularPrice=z.preprocess(v=>typeof v==="string"&&v.trim()===""?null:v??null,money.nullable());
 const planSchema=z.object({name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:requiredNumber.pipe(z.number().min(1).max(3660)),price:money,regularPrice,featured:z.boolean().default(false)});
 const validRegularPrice=(v:{regularPrice:number|null;price:number})=>v.regularPrice===null||v.regularPrice>v.price;
-const customerSchema=z.strictObject({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:usernameSchema});
+const customerSchema=z.strictObject({name:z.string().trim().min(1).max(160),slug:z.string().refine(validSlug),username:customerEmailSchema});
 async function event(tx:Tx,actor:string,action:string,resource:string){
  await tx.platformAudit.create({data:{actor_id:actor,action,resource_id:resource}});
 }

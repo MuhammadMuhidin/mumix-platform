@@ -3,6 +3,8 @@ import {db,type Tx} from "@/shared/db";
 import {digest,opaque,passwordMatches,hashPassword,tokenPattern} from "./secrets";
 import {principal,AccessDenied} from "./guards";
 export const usernameSchema=z.string().trim().toLowerCase().min(3).max(120).regex(/^[a-z0-9][a-z0-9._@-]+$/);
+export const customerEmailSchema=z.string().trim().toLowerCase().pipe(z.email().max(120));
+const loginIdentitySchema=z.union([usernameSchema,customerEmailSchema]);
 export const passwordSchema=z.string().min(15).max(128);
 const invalid=()=>new Error("Kredensial tidak valid atau akses tidak tersedia.");
 async function rateLimit(key:string,max:number){
@@ -20,7 +22,7 @@ async function issue(tx:Tx,id:string){
  return token;
 }
 export async function login(input:{username:string;password:string;ip:string;old?:string}){
- const username=usernameSchema.parse(input.username);
+ const username=loginIdentitySchema.parse(input.username);
  if(input.password.length>128)throw invalid();
  await rateLimit("ip:"+input.ip,input.ip==="untrusted"?300:50);
  await rateLimit("account:"+username,10);

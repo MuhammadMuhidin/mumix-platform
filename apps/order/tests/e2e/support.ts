@@ -106,14 +106,14 @@ export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, 
   await expect(form).toBeVisible();
   await form.getByLabel("Nama outlet").fill(name);
   const slugField = form.getByLabel("Slug permanen");
-  const userField = form.getByLabel("Username pemilik");
+  const userField = form.getByLabel("Email pemilik");
   // Exercise native HTML constraints before provisioning, not just the server path.
   await slugField.fill("invalid--slug");
   expect(await slugField.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
   await slugField.fill(slug);
   expect(await slugField.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(true);
   await userField.fill("invalid username");
-  expect(await userField.evaluate((el: HTMLInputElement) => el.validity.patternMismatch)).toBe(true);
+  expect(await userField.evaluate((el: HTMLInputElement) => el.validity.typeMismatch)).toBe(true);
   await userField.fill(username);
   expect(await userField.evaluate((el: HTMLInputElement) => el.checkValidity())).toBe(true);
   expect(await form.locator("form").evaluate((el: HTMLFormElement) => el.checkValidity())).toBe(true);

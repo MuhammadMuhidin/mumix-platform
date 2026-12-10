@@ -179,10 +179,11 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  test.skip(!adminPassword,'Disposable bootstrap fixture required');
  await page.goto('/login');await expect(page.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByRole('textbox', {name: 'Kata sandi'}).fill(adminPassword);await page.getByRole('button',{name:'Masuk'}).click();await page.waitForURL('**/dashboard', {timeout: 30000}).catch(async ()=>{const error=await page.getByRole('alert').textContent().catch(()=>'no alert');throw new Error('Login failed: '+error);});await expect(page).toHaveURL(/\/dashboard$/);
  await expect(page.locator('.mumix-onboarding')).toHaveCount(0);
- const suffix=crypto.randomUUID().slice(0,8),username='setup-'+suffix,origin=process.env.BOOKING_TEST_ORIGIN;
+ const suffix=crypto.randomUUID().slice(0,8),username='setup+'+suffix+'@example.test',origin=process.env.BOOKING_TEST_ORIGIN;
  const send=async data=>{const r=await page.request.post('/api/admin',{headers:{Origin:origin},data});expect(r.ok()).toBe(true);return r.json();};
  const rejected=await page.request.post('/api/admin',{headers:{Origin:origin},data:{action:'create_owner',name:'Setup '+suffix,username,password:'manual override forbidden'}});expect(rejected.status()).toBe(400);
- const tenant=await send({action:'create_owner',name:'Setup '+suffix,username});const password=tenant.credential;expect(password).toMatch(/^[0-9a-f]{64}$/);
+ const invalidEmail=await page.request.post('/api/admin',{headers:{Origin:origin},data:{action:'create_owner',name:'Invalid email '+suffix,username:'not-an-email'}});expect(invalidEmail.status()).toBe(400);
+  const tenant=await send({action:'create_owner',name:'Setup '+suffix,username});const password=tenant.credential;expect(password).toMatch(/^[0-9a-f]{64}$/);
  const plan=await send({action:'create_package',name:'Setup '+suffix,description:'',price:1000,durationDays:30,featured:false});
  await send({action:'activate',tenantId:tenant.id,packageId:plan.id,reference:'setup-'+suffix});
  const context=await browser.newContext({baseURL:origin});
@@ -541,7 +542,7 @@ test('admin reset confirmation is centered, cancellable and reveals credentials 
  await page.setViewportSize({width:390,height:844});
  await page.goto('/login');await expect(page.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByRole('textbox', {name: 'Kata sandi'}).fill(password);await page.getByRole('button',{name:'Masuk'}).click();await page.waitForURL('**/dashboard', {timeout: 30000}).catch(async ()=>{const error=await page.getByRole('alert').textContent().catch(()=>'no alert');throw new Error('Login failed: '+error);});await expect(page).toHaveURL(/\/dashboard$/);
  const suffix=crypto.randomUUID().slice(0,8);
- const res=await page.request.post('/api/admin',{headers:{Origin:process.env.BOOKING_TEST_ORIGIN},data:{action:'create_owner',name:'Reset '+suffix,username:'reset-'+suffix}});
+ const res=await page.request.post('/api/admin',{headers:{Origin:process.env.BOOKING_TEST_ORIGIN},data:{action:'create_owner',name:'Reset '+suffix,username:'reset+'+suffix+'@example.test'}});
  expect(res.ok()).toBe(true);const tenant=await res.json();
  await page.goto('/dashboard?bagian=akun');
  const reset=page.locator('form').filter({has:page.getByRole('heading',{name:'Reset kata sandi pemilik',exact:true})});
@@ -643,7 +644,7 @@ test('visitor status distinguishes DP and full upfront payment from confirmation
 test('operator detail polling recovers without leaking modal errors or disturbing the list',async({page,browser})=>{
  const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!adminPassword,'Disposable bootstrap fixture required');
- const origin=process.env.BOOKING_TEST_ORIGIN,suffix=crypto.randomUUID().slice(0,8),username='poll-'+suffix;
+ const origin=process.env.BOOKING_TEST_ORIGIN,suffix=crypto.randomUUID().slice(0,8),username='poll+'+suffix+'@example.test';
  await page.goto('/login');await expect(page.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByRole('textbox', {name: 'Kata sandi'}).fill(adminPassword);await page.getByRole('button',{name:'Masuk'}).click();await page.waitForURL('**/dashboard', {timeout: 30000}).catch(async ()=>{const error=await page.getByRole('alert').textContent().catch(()=>'no alert');throw new Error('Login failed: '+error);});await expect(page).toHaveURL(/\/dashboard$/);
  const send=async data=>{const r=await page.request.post('/api/admin',{headers:{Origin:origin},data});expect(r.ok()).toBe(true);return r.json();};
  const tenant=await send({action:'create_owner',name:'Polling '+suffix,username});
@@ -769,7 +770,7 @@ test('operator detail polling recovers without leaking modal errors or disturbin
 test('manual reservation uses a centered wizard, verified slots and stable retry key',async({page,browser})=>{
  const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  test.skip(!adminPassword,'Disposable bootstrap fixture required');
- const origin=process.env.BOOKING_TEST_ORIGIN,suffix=crypto.randomUUID().slice(0,8),username='manual-'+suffix;
+ const origin=process.env.BOOKING_TEST_ORIGIN,suffix=crypto.randomUUID().slice(0,8),username='manual+'+suffix+'@example.test';
  await page.goto('/login');await expect(page.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();await page.getByLabel('Nama pengguna').fill('fixture-admin');await page.getByRole('textbox', {name: 'Kata sandi'}).fill(adminPassword);await page.getByRole('button',{name:'Masuk'}).click();await page.waitForURL('**/dashboard', {timeout: 30000}).catch(async ()=>{const error=await page.getByRole('alert').textContent().catch(()=>'no alert');throw new Error('Login failed: '+error);});await expect(page).toHaveURL(/\/dashboard$/);
  const send=async data=>{const r=await page.request.post('/api/admin',{headers:{Origin:origin},data});expect(r.ok()).toBe(true);return r.json();};
  const tenant=await send({action:'create_owner',name:'Manual '+suffix,username});
