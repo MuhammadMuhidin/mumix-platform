@@ -147,7 +147,10 @@ class OperationsTests(unittest.TestCase):
         self.scenario.write_text(json.dumps(self.config))
 
     def run_make(self, action, product, root=ROOT, **env):
-        return subprocess.run(["make", action, f"PRODUCT={product}"], cwd=root,
+        # Pinned product operations are exercised without pulling a remote;
+        # the Make-level pull is covered by test-make-contract.py.
+        command = ["bash", "infra/deploy/product.sh", product, action] if action == "update" else ["make", action, f"PRODUCT={product}"]
+        return subprocess.run(command, cwd=root,
                               env=self.env | env, capture_output=True, text=True, timeout=30)
 
     def calls(self):

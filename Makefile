@@ -16,7 +16,7 @@ help:
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
 		'  build     Build image produk. Tidak menjalankan container.' \
 		'  deploy    Instalasi awal: validasi, build, rollout, dan verifikasi internal.' \
-		'  update    Perbarui instalasi existing dari revisi checkout saat ini.' \
+		'  update    Git pull main, lalu perbarui produk yang dipilih.' \
 		'  resources Terapkan CPU/RAM dari .env pada container aktif tanpa build/migrasi.' \
 		'  resource-adjust  Hitung limit dari target persentase RAM/CPU aktual semua produk dan scanner; RESOURCE_ADJUST_DRY_RUN=1 untuk simulasi.' \
 		'  status    Lihat status container produk.' \
@@ -35,7 +35,6 @@ help:
 		'  make verify PRODUCT=wedding VERIFY_PUBLIC=1' \
 		'' \
 		'Pemeliharaan (contoh Cash):' \
-		'  git pull --ff-only' \
 		'  make update PRODUCT=cash' \
 		'  make resources PRODUCT=cash' \
 		'  make verify PRODUCT=cash VERIFY_PUBLIC=1' \
@@ -61,7 +60,14 @@ help:
 		'  - Shared scanner: make scanner-config; make scanner-deploy; make scanner-resources; make scanner-verify; make scanner-status.' \
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
-config status verify build deploy update resources restart rollback admin reset-password logs images:
+config status verify build deploy resources restart rollback admin reset-password logs images:
+	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
+
+update:
+	@case "$${PRODUCT:-}" in landing|wedding|cash|order|booking) ;; *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, PRODUCT=order, atau PRODUCT=booking.' >&2; exit 2;; esac
+	@test "$$(git branch --show-current)" = main || { echo 'Update produksi wajib pada branch main.' >&2; exit 1; }
+	@git diff --quiet && git diff --cached --quiet || { echo 'Update membutuhkan checkout Git yang bersih.' >&2; exit 1; }
+	@git pull --ff-only origin main
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
 
 .PHONY: scanner-config scanner-resources scanner-build scanner-deploy scanner-status scanner-verify scanner-logs
