@@ -1,0 +1,178 @@
+"""Local tests: validate fail-closed Compose contract and shell syntax without Docker."""
+import copy
+import os
+import tempfile
+import importlib.util
+from pathlib import Path
+import subprocess
+import unittest
+
+ROOT = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("validator", ROOT / "validate-compose.py")
+validator = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(validator)
+
+def fixture():
+    specs = {
+        "runner": (1, 3072, 512, "1001:1001"),
+        "postgres": (0.5, 512, 128, "70:70"),
+        "redis": (0.1, 128, 64, "999:1000"),
+    }
+    services = {}
+    for name, (cpu, mib, pids, user) in specs.items():
+        services[name] = {
+            "container_name": "mumix-ci-" + name, "user": user, "read_only": True,
+            "cap_drop": ["ALL"], "security_opt": ["no-new-privileges:true"],
+            "cpus": cpu, "mem_limit": mib * 1024**2, "memswap_limit": mib * 1024**2,
+            "pids_limit": pids, "restart": "no",
+            "logging": {"driver": "local", "options": {"max-size": "5m", "max-file": "2"}},
+        }
+    services["runner"].update(
+        networks={"ci": None}, image="mumix-ci-runner:local",
+        sysctls={"net.ipv6.conf.all.disable_ipv6": "1", "net.ipv6.conf.default.disable_ipv6": "1"},
+        tmpfs=["/home/runner:rw,exec,nosuid,nodev,size=2560m,uid=1001,gid=1001,mode=0700", "/tmp:rw,exec,nosuid,nodev,size=256m,uid=1001,gid=1001,mode=1777"],
+    )
+    services["postgres"].update(
+        network_mode="service:runner", image="fixture@sha256:example",
+        command=["postgres", "-c", "listen_addresses=127.0.0.1"],
+        tmpfs=["/var/lib/postgresql/data:rw,nosuid,nodev,size=256m,uid=70,gid=70,mode=0700", "/var/run/postgresql:rw,nosuid,nodev,size=8m,uid=70,gid=70,mode=0770", "/tmp:rw,nosuid,nodev,size=16m,uid=70,gid=70,mode=1777"],
+    )
+    services["redis"].update(
+        network_mode="service:runner", image="fixture@sha256:example",
+        command=["redis-server", "--bind", "127.0.0.1"],
+        tmpfs=["/data:rw,nosuid,nodev,size=16m,uid=999,gid=1000,mode=0700"],
+    )
+    return {"name": "mumix-ci", "services": services, "networks": {"ci": {
+        "name": "mumix-ci-net", "driver": "bridge", "enable_ipv6": False,
+        "driver_opts": {"com.docker.network.bridge.name": "br-mumix-ci"},
+    }}}
+
+class Contract(unittest.TestCase):
+    def test_accepts_expected_shape(self):
+        validator.validate(fixture())
+
+    def test_rejects_unsafe_changes(self):
+        mutations = [
+            ("runner", "privileged", True), ("runner", "volumes", ["/var/run/docker.sock:/var/run/docker.sock"]),
+            ("runner", "ports", ["8080:80"]), ("runner", "user", "0:0"),
+            ("runner", "read_only", False), ("runner", "cap_add", ["SYS_ADMIN"]),
+            ("runner", "network_mode", "host"), ("runner", "environment", {"PRODUCTION_SECRET": "fixture"}),
+            ("runner", "mem_limit", 4096 * 1024**2), ("runner", "memswap_limit", 0),
+            ("runner", "cpus", 2), ("runner", "pids_limit", 0),
+            ("runner", "tmpfs", ["/home/runner:rw"]), ("runner", "sysctls", {}),
+            ("postgres", "network_mode", "host"), ("postgres", "command", ["postgres"]),
+            ("redis", "image", "redis:latest"), ("redis", "ports", ["6379:6379"]),
+            ("redis", "restart", "always"),
+        ]
+        for service, field, value in mutations:
+            with self.subTest(service=service, field=field):
+                candidate = copy.deepcopy(fixture())
+                candidate["services"][service][field] = value
+                with self.assertRaises(ValueError):
+                    validator.validate(candidate)
+
+    def test_rejects_production_network(self):
+        candidate = fixture()
+        candidate["networks"]["ci"]["external"] = True
+        with self.assertRaises(ValueError):
+            validator.validate(candidate)
+
+    def test_firewall_scoped_hook(self):
+        # Simulated iptables output, not a real host firewall or reachability test.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            chains = {
+                "FORWARD": "-P FORWARD DROP\n-A FORWARD -i br-mumix-ci -j MUMIX-CI-EGRESS\n-A FORWARD -j ts-forward\n-A FORWARD -j DOCKER-USER\n",
+                "INPUT": "-P INPUT DROP\n-A INPUT -i br-mumix-ci -j DROP\n-A INPUT -j ts-input\n",
+                "DOCKER-USER": "-N DOCKER-USER\n-A DOCKER-USER -i br-mumix-ci -j MUMIX-CI-EGRESS\n",
+                "MUMIX-CI-EGRESS": "-N MUMIX-CI-EGRESS\n-A MUMIX-CI-EGRESS -o tailscale0 -j DROP\n" + "".join(
+                    f"-A MUMIX-CI-EGRESS -d {cidr} -j DROP\n" for cidr in (
+                        "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
+                        "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/4",
+                    )
+                ) + "-A MUMIX-CI-EGRESS -p tcp -m tcp --dport 443 -j RETURN\n-A MUMIX-CI-EGRESS -j DROP\n",
+            }
+            for name, content in chains.items():
+                (root / name).write_text(content)
+            for name, content in {
+                "iptables": '#!/bin/sh\n[ "$1" = -S ] && cat "$MUMIX_TEST_RULES/$2"\n',
+                "sudo": '#!/bin/sh\n[ "$1" = -n ] || exit 1\nshift\nexec "$@"\n',
+            }.items():
+                script = root / name
+                script.write_text(content)
+                script.chmod(0o700)
+            env = dict(os.environ, PATH=str(root) + ":" + os.environ["PATH"], MUMIX_TEST_RULES=str(root))
+            def check():
+                return subprocess.run(["bash", str(ROOT / "network-check.sh")], env=env, capture_output=True, text=True)
+            result = check()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            for name, unsafe in (
+                ("FORWARD", "-P FORWARD DROP\n-A FORWARD -j ts-forward\n-A FORWARD -i br-mumix-ci -j MUMIX-CI-EGRESS\n"),
+                ("FORWARD", "-P FORWARD DROP\n-A FORWARD -j DOCKER-USER\n"),
+                ("INPUT", "-P INPUT DROP\n-A INPUT -j ts-input\n-A INPUT -i br-mumix-ci -j DROP\n"),
+                ("MUMIX-CI-EGRESS", chains["MUMIX-CI-EGRESS"].replace("-A MUMIX-CI-EGRESS -o tailscale0 -j DROP\n", "")),
+                ("DOCKER-USER", "-N DOCKER-USER\n"),
+                ("MUMIX-CI-EGRESS", chains["MUMIX-CI-EGRESS"].replace("--dport 443", "--dport 80")),
+                ("MUMIX-CI-EGRESS", chains["MUMIX-CI-EGRESS"] + "-A MUMIX-CI-EGRESS -j ACCEPT\n"),
+            ):
+                with self.subTest(chain=name, unsafe=unsafe):
+                    (root / name).write_text(unsafe)
+                    self.assertNotEqual(check().returncode, 0)
+                    (root / name).write_text(chains[name])
+            (root / "MUMIX-CI-EGRESS").unlink()
+            self.assertNotEqual(check().returncode, 0)
+
+    def test_image_recovery_dispatch(self):
+        # Fake Docker calls; no image pull/build or container start.
+        for current, missing, consent, expected in (
+            ("desired", "", "", []),
+            ("", "redis", "y", ["build", "pull redis"]),
+            ("old", "", "y", ["build"]),
+            ("desired", "postgres", "y", ["pull postgres"]),
+            ("", "redis", "n", []),
+        ):
+            with self.subTest(current=current, missing=missing, consent=consent):
+                shell = r'''
+source "$1"
+declare -F image_fingerprint fixture_start fixture_check start smoke >/dev/null
+image_fingerprint(){ echo desired; }
+docker(){
+  if [[ "$1 $2" == "image inspect" ]]; then
+    if [[ "$3" == --format ]]; then
+      [[ -n "$CURRENT" ]] || return 1
+      echo "$CURRENT"
+    else
+      [[ "$3" != "$MISSING" ]]
+    fi
+  elif [[ "$1" == compose && "$6" == config ]]; then
+    echo '{"services":{"postgres":{"image":"postgres"},"redis":{"image":"redis"}}}'
+  elif [[ "$1" == compose && "$6" == build ]]; then
+    echo build >> "$LOG"
+    CURRENT=desired
+  elif [[ "$1" == pull ]]; then
+    echo "pull $2" >> "$LOG"
+  else
+    echo "unexpected Docker command: $*" >&2
+    return 1
+  fi
+}
+prepare_images
+'''
+                with tempfile.TemporaryDirectory() as tmp:
+                    log = Path(tmp) / "calls"
+                    env = dict(os.environ, CURRENT=current, MISSING=missing, LOG=str(log))
+                    result = subprocess.run(["bash", "-c", shell, "_", str(ROOT / "manage.sh")],
+                                            input=consent + "\n", env=env, capture_output=True, text=True)
+                    self.assertEqual(result.returncode == 0, consent != "n", result.stdout + result.stderr)
+                    self.assertEqual(log.read_text().splitlines() if log.exists() else [], expected)
+
+    def test_shell_syntax(self):
+        files = sorted(ROOT.glob("*.sh")) + [ROOT.parents[1] / "apps/order/tests/integration/run.sh"]
+        self.assertGreaterEqual(len(files), 6)
+        for path in files:
+            with self.subTest(file=path.name):
+                result = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+if __name__ == "__main__":
+    unittest.main()

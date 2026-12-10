@@ -9,6 +9,8 @@ help:
 		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking>' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
+		'  runner-start  Validasi, siapkan image bila perlu, dan jalankan CI ephemeral.' \
+		'  runner-stop   Hentikan dan bersihkan stack CI.' \
 		'  smtp-config  Siapkan konfigurasi Gmail SMTP terpusat (interaktif).' \
 		'  smtp-verify  Verifikasi TLS dan autentikasi Gmail dari host.' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
@@ -63,6 +65,10 @@ scanner-config scanner-resources scanner-build scanner-deploy scanner-status sca
 .PHONY: resource-adjust
 resource-adjust:
 	@python3 infra/deploy/resource_adjust.py
+
+.PHONY: runner-start runner-stop
+runner-start runner-stop:
+	@bash infra/runner/manage.sh $(@:runner-%=%)
 
 .PHONY: smtp-config smtp-verify
 smtp-config smtp-verify:
