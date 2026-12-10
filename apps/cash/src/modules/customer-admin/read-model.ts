@@ -1,5 +1,6 @@
 import { adminTask } from "@/modules/auth/guards";
 import type { Tx } from "@/shared/db";
+import { recovery } from '@/modules/auth/customer-recovery';
 
 export const ADMIN_PAGE_SIZE = 20;
 export const accountFilters = ["ACTIVE", "SUSPENDED"] as const;
@@ -17,6 +18,7 @@ type Customer = {
   id: string; email: string; status: string; createdAt: Date;
   entitlement: string; planName: string | null; startsAt: Date | null;
   endsAt: Date | null; days: number | null; ending: boolean;
+  setupPending: boolean;
 };
 
 function paginate<T>(rows: T[]) {
@@ -29,6 +31,7 @@ export function adminCustomers(token: string | undefined, filter: CustomerFilter
     const rows = await tx.$queryRaw<Customer[]>`
       WITH customers AS (
         SELECT a.id,a.email,a.status::text AS status,a.created_at AS "createdAt",
+          (a.password_hash IS NULL) AS "setupPending",
           effective_subscription(t.id) AS entitlement,s.plan_name AS "planName",
           s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.days,
           coalesce(s.revoked_at IS NULL
@@ -43,7 +46,9 @@ export function adminCustomers(token: string | undefined, filter: CustomerFilter
         AND (${subscription}='' OR (${subscription}='ENDING' AND ending)
           OR entitlement=${subscription})
       ORDER BY email,id LIMIT ${ADMIN_PAGE_SIZE + 1} OFFSET ${(page-1)*ADMIN_PAGE_SIZE}`;
-    return paginate(rows);
+    const result = paginate(rows);
+    const statuses = await recovery.statuses(tx, result.rows.map(({ id }) => id));
+    return { ...result, rows: result.rows.map(row => ({ ...row, delivery: statuses.get(row.id) ?? null })) };
   });
 }
 

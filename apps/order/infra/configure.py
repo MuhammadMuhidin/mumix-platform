@@ -1,6 +1,7 @@
 """Create local development configuration without replacing existing credentials."""
 import os
 from pathlib import Path
+import re
 import secrets
 
 root = Path(__file__).resolve().parents[1]
@@ -28,3 +29,14 @@ else:
     with os.fdopen(fd, "w") as output:
         output.write("\n".join(lines) + "\n")
     print("Konfigurasi lokal dibuat.")
+
+smtp_key = directory / ".env.smtp.order"
+try:
+    fd = os.open(smtp_key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+except FileExistsError:
+    if (smtp_key.is_symlink() or not smtp_key.is_file() or smtp_key.stat().st_mode & 0o077 or
+            not re.fullmatch(r"SMTP_OUTBOX_KEY=[a-f0-9]{64}\n", smtp_key.read_text())):
+        raise SystemExit("Kunci outbox lokal tidak valid.") from None
+else:
+    with os.fdopen(fd, "w") as output:
+        output.write(f"SMTP_OUTBOX_KEY={secrets.token_hex(32)}\n")

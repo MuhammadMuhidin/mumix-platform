@@ -154,11 +154,6 @@ export async function adminImpact(c,x,t=null){
   const other=await count(c,'SELECT count(*)::int n FROM packages WHERE active AND id<>$1',[x.id]);
   return result([],['Paket tidak dapat dibeli atau diperpanjang. Langganan yang sudah dibayar tetap berlaku.',...(!other?['Tidak ada paket aktif lain; pembelian paket baru tidak tersedia.']:[])],[fact('Pelanggan dengan langganan berjalan atau terjadwal',customers),fact('Paket aktif lain',other)]);
  }
- if(x.action==='reset_owner'){
-  const owner=(await rows(c,"SELECT id FROM accounts WHERE tenant_id=$1 AND role='owner'",[t.id]))[0];if(!owner)throw new HttpError(404,'Pemilik tidak ditemukan');
-  const sessions=await count(c,'SELECT count(*)::int n FROM sessions WHERE account_id=$1 AND expires_at>now()',[owner.id]);
-  return result([],['Sesi login pemilik akan dicabut.'],[fact('Sesi login aktif',sessions)]);
- }
  if(x.action==='suspend'){
   const b=await count(c,'SELECT count(*)::int n FROM bookings WHERE tenant_id=$1 AND status IN '+active,[t.id]);
   const proofs=await count(c,"SELECT count(*)::int n FROM payment_proofs WHERE tenant_id=$1 AND status IN ('pending_scan','pending')",[t.id]);

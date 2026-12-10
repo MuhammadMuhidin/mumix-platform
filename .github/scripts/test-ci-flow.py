@@ -366,7 +366,7 @@ esac
             "shared": ({"scanner"}, {"scanner", "scanner_updates"}, {"scanner_signatures"}),
             "landing": ({"frontend"}, {"proxy"}, set()),
             "wedding": ({"frontend", "core", "backend", "worker", "postgres", "redis-app", "redis-queue", "minio", "storage-init"},
-                        {"internal", "database", "app_cache", "queue", "media_storage", "proxy", "shared_scanner"},
+                        {"internal", "database", "app_cache", "queue", "media_storage", "smtp_egress", "proxy", "shared_scanner"},
                         {"postgres_data", "redis_app_data", "redis_queue_data", "minio_data"}),
             "order": ({"frontend", "postgres", "minio", "postgres-init", "storage-init", "migrate"},
                       {"private", "front", "shared_scanner"}, {"postgres_data", "minio_data"}),
@@ -406,7 +406,7 @@ esac
         self.assertIn("container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate", cash_runtime)
         containers.add("cash-migrate")
         self.assertEqual(len(containers), 27)
-        self.assertEqual(len(networks), 14)
+        self.assertEqual(len(networks), 15)
         self.assertEqual(len(volumes), 11)
         self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in networks | volumes))
 

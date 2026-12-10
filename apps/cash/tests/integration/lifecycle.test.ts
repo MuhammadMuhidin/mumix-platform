@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { foundation, uid, label, operator, syntheticAdmin } from "../fixtures";
+import { foundation, uid, label, operator, control, syntheticAdmin, customerPasswordToken } from "../fixtures";
 import { dashboard, changePortal } from "../../src/modules/tenant/service";
 import {
   changeSubscription,
@@ -9,7 +9,8 @@ import {
 import { publicPortal, publicPlans } from "../../src/modules/transparency/service";
 import { changeAccount, adminOverview, createCustomer, createCustomerInput } from "../../src/modules/customer-admin/service";
 import { login, changeCustomerPassword, changeAdminPassword, sessionChange } from "../../src/modules/auth/service";
-import { opaque, digest } from "../../src/modules/auth/secrets";
+import { recovery } from '../../src/modules/auth/customer-recovery';
+import { opaque, digest, hashPassword } from "../../src/modules/auth/secrets";
 test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemulihan", async () => {
   const f = await foundation(),
     a = await f.customer(false),
@@ -130,22 +131,17 @@ test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemuliha
     assert.equal((await publicPortal(slug, label())).name, save.name);
     await assert.rejects(dashboard(a.token), { status: 401 });
     const restored = await login(a.email, a.password, label());
-    const reset = await changeAccount(
-      f.admin,
-      { customerId: a.id, action: "RESET" },
-      uid(),
-    );
+    const reset = await changeAccount(f.admin, { customerId: a.id, action: 'RESET' }, uid());
+    assert.deepEqual(reset, { id: a.id, email: a.email });
+    assert.equal((await dashboard(restored.token)).entitlement, 'ACTIVE');
+    assert.equal((await login(a.email, a.password, label())).mustChangePassword, false);
+    const token = await customerPasswordToken(a.email, 'reset');
+    const next = opaque();
+    assert.equal(await recovery.consume(token, next, label()), 'changed');
     await assert.rejects(dashboard(restored.token), { status: 401 });
     await assert.rejects(login(a.email, a.password, label()), { status: 401 });
-    const initial=await login(a.email,reset.credential!,label());
-    assert.equal(initial.mustChangePassword,true);
-    await assert.rejects(dashboard(initial.token),{status:401});
-    const fresh=await changeCustomerPassword(initial.token,"",opaque(),uid());
-    await assert.rejects(dashboard(initial.token),{status:401});
-    assert.equal((await dashboard(fresh)).entitlement,"ACTIVE");
-    await assert.rejects(login(a.email, reset.credential!, label()), {
-      status: 401,
-    });
+    assert.equal((await dashboard((await login(a.email, next, label())).token)).entitlement, 'ACTIVE');
+    assert.equal(await recovery.consume(token, opaque(), label()), 'invalid');
     const events = await op.query(
       "SELECT action FROM subscription_events WHERE tenant_id=$1 ORDER BY created_at",
       [a.tenant],
@@ -158,33 +154,67 @@ test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemuliha
     await op.end();
   }
 });
-test("kata sandi sementara kedaluwarsa dan akun legacy dipulihkan melalui reset",async()=>{
- const f=await foundation(), email=label()+"@example.invalid";
- assert.equal(createCustomerInput.safeParse({email,password:"manual override"}).success,false);
- const account=await createCustomer(f.admin,{email},uid());
- assert.match(account.credential,/^[0-9a-f]{64}$/);
- const restricted=await login(email,account.credential,label());
- const op=operator();
- try{
-  await op.query("UPDATE accounts SET temporary_password_expires_at=now()-interval '1 second' WHERE id=$1",[account.id]);
-  await assert.rejects(login(email,account.credential,label()),{status:401});
-  await assert.rejects(changeCustomerPassword(restricted.token,"",opaque(),uid()),{status:401});
-  const legacy=opaque(),next=opaque();
-  await op.query("UPDATE accounts SET password_hash=NULL,must_change_password=false,temporary_password_expires_at=NULL WHERE id=$1",[account.id]);
-  await op.query("UPDATE sessions SET revoked_at=now() WHERE user_id=$1",[account.id]);
-  await op.query("INSERT INTO credentials(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')",[account.id,digest(legacy)]);
-  await assert.rejects(login(email,legacy,label()),{status:401});
-  const reset=await changeAccount(f.admin,{customerId:account.id,action:"RESET"},uid());
-  assert.equal((await op.query("SELECT count(*)::int AS n FROM credentials WHERE user_id=$1",[account.id])).rows[0].n,0);
-  const initial=await login(email,reset.credential!,label());
-  assert.equal(initial.mustChangePassword,true);
-  await assert.rejects(dashboard(initial.token),{status:401});
-  const fresh=await changeCustomerPassword(initial.token,"",next,uid());
-  assert.equal((await dashboard(fresh)).entitlement,"PENDING");
-  await assert.rejects(login(email,reset.credential!,label()),{status:401});
-  assert.equal((await login(email,next,label())).mustChangePassword,false);
- }finally{await op.end();}
+test("tautan pengaturan sekali pakai, pengiriman ulang, dan pemulihan akun legacy", async () => {
+  const f = await foundation(), email = label() + "@example.invalid";
+  assert.equal(createCustomerInput.safeParse({ email, password: "manual override" }).success, false);
+  const account = await createCustomer(f.admin, { email }, uid());
+  assert.deepEqual(account, { id: account.id, email });
+  const first = await customerPasswordToken(email, 'setup');
+  await assert.rejects(login(email, first, label()), { status: 401 });
+  await assert.rejects(changeAccount(f.admin, { customerId: account.id, action: 'RESEND_SETUP' }, uid()), { status: 429 });
+  const op = operator();
+  const controlDb = control();
+  try {
+    await controlDb.query("UPDATE customer_password_tokens SET expires_at=now()-interval '1 second',issued_at=now()-interval '2 minutes' WHERE account_id=$1", [account.id]);
+    assert.equal(await recovery.consume(first, opaque(), label()), 'expired');
+
+    // A legacy hash-less account can still carry a pre-SMTP credential row.
+    const legacy = opaque();
+    await op.query("INSERT INTO credentials(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '30 minutes')", [account.id, digest(legacy)]);
+    await assert.rejects(login(email, legacy, label()), { status: 401 });
+    await changeAccount(f.admin, { customerId: account.id, action: 'RESEND_SETUP' }, uid());
+    const setup = await customerPasswordToken(email, 'setup');
+    assert.notEqual(first, setup);
+    assert.equal(await recovery.consume(first, opaque(), label()), 'invalid');
+    const next = opaque();
+    const simultaneous = await Promise.all([recovery.consume(setup, next, label()), recovery.consume(setup, next, label())]);
+    assert.deepEqual(simultaneous.sort(), ['changed', 'invalid']);
+    assert.equal((await op.query("SELECT count(*)::int AS n FROM credentials WHERE user_id=$1", [account.id])).rows[0].n, 0);
+    assert.equal((await dashboard((await login(email, next, label())).token)).entitlement, 'PENDING');
+
+    const old = opaque();
+    const legacyHash = await hashPassword(old);
+    await op.query("UPDATE accounts SET password_hash=$1,must_change_password=true,temporary_password_expires_at=now()+interval '1 minute' WHERE id=$2", [legacyHash, account.id]);
+    const restricted = await login(email, old, label());
+    assert.equal(restricted.mustChangePassword, true);
+    await assert.rejects(dashboard(restricted.token), { status: 401 });
+    await op.query("UPDATE accounts SET temporary_password_expires_at=now()-interval '1 second' WHERE id=$1", [account.id]);
+    await assert.rejects(login(email, old, label()), { status: 401 });
+    await assert.rejects(changeCustomerPassword(restricted.token, "", opaque(), uid()), { status: 401 });
+  } finally { await Promise.all([op.end(), controlDb.end()]); }
 });
+
+test("Reset mandiri preserva langganan kedaluwarsa dan mengecualikan admin dan akun ditangguhkan", async () => {
+  const f = await foundation(), a = await f.customer(), suspended = await f.customer(false);
+  const admin = await syntheticAdmin();
+  const op = operator();
+  const controlDb = control();
+  try {
+    await op.query("UPDATE subscriptions SET starts_at=now()-interval '8 days',ends_at=now()-interval '1 second' WHERE tenant_id=$1", [a.tenant]);
+    await changeAccount(f.admin, { customerId: suspended.id, action: 'SUSPEND' }, uid());
+    for (const email of [a.email, suspended.email, admin.email, label() + '@example.invalid']) {
+      assert.equal(await recovery.request(' ' + email.toUpperCase() + ' ', label()), undefined);
+    }
+    const reset = await customerPasswordToken(a.email, 'reset');
+    const next = opaque();
+    assert.equal(await recovery.consume(reset, next, label()), 'changed');
+    await assert.rejects(dashboard(a.token), { status: 401 });
+    assert.equal((await dashboard((await login(a.email, next, label())).token)).entitlement, 'EXPIRED');
+    const { rows } = await controlDb.query("SELECT a.email FROM customer_password_tokens t JOIN accounts a ON a.id=t.account_id WHERE t.purpose='reset' AND a.email=ANY($1)", [[a.email, suspended.email, admin.email]]);
+    assert.deepEqual(rows, [{ email: a.email }]);
+  } finally { await Promise.all([op.end(), controlDb.end()]); }
+});
+
 test("slug global bersaing, tombstone draft, publikasi terkunci dan arsip", async () => {
   const f = await foundation(),
     a = await f.customer(),

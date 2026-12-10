@@ -1,6 +1,7 @@
 -- Current schema privileges, ownership and bounded security-state cleanup.
 BEGIN;
 DO $$
+DECLARE recovery_table text;
 BEGIN
  IF has_table_privilege('order_control','orders','SELECT')
  OR has_table_privilege('order_control','order_lines','SELECT')
@@ -23,6 +24,16 @@ BEGIN
  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('order_control','order_tenant','order_migrator') AND (rolsuper OR rolbypassrls)) THEN
   RAISE EXCEPTION 'Privileged application role';
  END IF;
+ FOREACH recovery_table IN ARRAY ARRAY['customer_password_tokens','customer_password_outbox','customer_password_rate_limits'] LOOP
+  IF has_table_privilege('order_tenant',recovery_table,'SELECT,INSERT,UPDATE,DELETE')
+     OR NOT has_table_privilege('order_control',recovery_table,'SELECT')
+     OR NOT has_table_privilege('order_control',recovery_table,'INSERT')
+     OR NOT has_table_privilege('order_control',recovery_table,'UPDATE')
+     OR NOT has_table_privilege('order_control',recovery_table,'DELETE')
+     OR NOT EXISTS(SELECT 1 FROM pg_class WHERE oid=recovery_table::regclass AND relrowsecurity AND relforcerowsecurity) THEN
+   RAISE EXCEPTION 'Incorrect recovery table privileges for %', recovery_table;
+  END IF;
+ END LOOP;
 END $$;
 INSERT INTO rate_windows VALUES(repeat('a',64),now()-interval '2 hours',1),(repeat('b',64),now()+interval '1 hour',1);
 SET LOCAL ROLE order_control;

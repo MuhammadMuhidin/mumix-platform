@@ -20,7 +20,7 @@ export function createAuthUseCases(repo: AuthRepo, sessions: SessionStore) {
       const user = await repo.findCredentials(email);
       const passwordHash = user?.passwordHash ?? await (dummyPasswordHash ??= hash(randomBytes(32)));
       const matches = await verify(passwordHash, password);
-      if (!user || !matches || user.deletedAt !== null || (user.mustChangePassword && (!user.temporaryPasswordExpiresAt || user.temporaryPasswordExpiresAt <= new Date()))) throw invalidCredentials();
+      if (!user || !matches || user.deletedAt !== null || user.passwordSetupPending || (user.mustChangePassword && (!user.temporaryPasswordExpiresAt || user.temporaryPasswordExpiresAt <= new Date()))) throw invalidCredentials();
 
       const { id, role, version } = user;
       const session = await sessions.create(id, version);

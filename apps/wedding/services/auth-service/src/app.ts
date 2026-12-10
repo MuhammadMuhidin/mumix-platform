@@ -5,12 +5,15 @@ import { registerHealthRoutes } from '@/modules/health';
 import { registerUsersRoutes, type createUsersUseCases } from '@/modules/users';
 import { ApiError } from '@/shared/http';
 import { createLogger } from '@/shared/logger';
+import { registerRecoveryRoutes } from '@/modules/auth/recovery.route';
+import type { WeddingRecovery } from '@/modules/auth/customer-recovery';
 
 interface AppDependencies {
   checkReadiness: () => Promise<void>;
   trustProxy?: boolean;
   auth: ReturnType<typeof createAuthUseCases>;
   users: ReturnType<typeof createUsersUseCases>;
+  recovery: Pick<WeddingRecovery, 'request' | 'consume'>;
 }
 
 function handleError(error: unknown, request: FastifyRequest, reply: FastifyReply) {
@@ -34,7 +37,7 @@ function handleError(error: unknown, request: FastifyRequest, reply: FastifyRepl
   });
 }
 
-export function createApp({ checkReadiness, auth, users, trustProxy }: AppDependencies, logger = true) {
+export function createApp({ checkReadiness, auth, users, trustProxy, recovery }: AppDependencies, logger = true) {
   const options: FastifyServerOptions = {
     ...(logger ? { loggerInstance: createLogger() } : { logger: false }),
     // Trust only the immediate BFF hop, never the entire forwarded chain.
@@ -60,6 +63,7 @@ export function createApp({ checkReadiness, auth, users, trustProxy }: AppDepend
 
   registerHealthRoutes(app, checkReadiness);
   registerAuthRoutes(app, auth);
+  registerRecoveryRoutes(app, recovery);
   registerUsersRoutes(app, users, createAdminGuard(auth));
   return app;
 }

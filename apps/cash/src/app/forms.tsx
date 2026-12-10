@@ -1,11 +1,10 @@
 "use client";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { formatMoney } from "@/modules/finance/input";
 import { useRouter } from "next/navigation";
 import { PortalAvailability } from "./dashboard/availability";
 import { submitJson, SubmitError } from "./submit";
 import SecurePasswordField from "./components/secure-password-field";
-import IssuedCredential from "./components/issued-credential";
 import { useFinanceScope, reserveAttempt, clearAttempt } from "./finance-attempt";
 export type Field = {
   name: string;
@@ -41,6 +40,7 @@ type Props = {
   successMessage?: string;
   danger?: boolean;
   resetOnSuccess?: boolean;
+  afterFields?: ReactNode;
 };
 export function ActionForm({
   path,
@@ -55,6 +55,7 @@ export function ActionForm({
   successMessage,
   danger,
   resetOnSuccess,
+  afterFields,
 }: Props) {
   const submitting = useRef(false);
   const financeScope = useFinanceScope();
@@ -63,7 +64,6 @@ export function ActionForm({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [result, setResult] = useState(""),
-    [issued, setIssued] = useState(""),
     [preview, setPreview] = useState(
       fields.find((f) => f.name === "slug")?.value ?? "",
     );
@@ -104,7 +104,7 @@ export function ActionForm({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    if (submitting.current || answer.current || issued) return;
+    if (submitting.current || answer.current) return;
     submitting.current = true;
     try {
       const data = new FormData(form);
@@ -173,12 +173,6 @@ export function ActionForm({
         }
         if (resetOnSuccess) form.reset();
         window.dispatchEvent(new Event("cash:toast"));
-        const newCredential = typeof body.credential === "string" && /^[0-9a-f]{64}$/.test(body.credential) ? body.credential : "";
-        if (newCredential) setIssued(newCredential);
-        else if (path === "/api/admin/accounts" && fixed.action === "RESET") {
-          setError("Reset diproses, tetapi kata sandi sementara tidak diterima. Jangan ulangi sebelum memeriksa akun.");
-          return;
-        }
         setResult(
           Array.isArray(body.paymentIds)
                 ? body.paymentIds.length + " pembayaran anggota dicatat."
@@ -186,7 +180,7 @@ export function ActionForm({
                 ? body.generated + " tagihan baru dibuat."
                 : (successMessage ?? "Perubahan tersimpan."),
         );
-        if (!newCredential) router.refresh();
+        router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Permintaan gagal.");
         if (err instanceof SubmitError && err.status === 401 && !login && !logout) setReauth(true);
@@ -260,7 +254,8 @@ export function ActionForm({
         {fields.some((f) => f.name === "slug" && !f.readOnly) && (
           <PortalAvailability slug={preview} />
         )}
-        <button className={danger ? "cash-admin-danger" : undefined} disabled={busy||!!issued||(inlineConfirmation&&!!confirmation)}>{busy ? "Memproses…" : label}</button>
+        {afterFields}
+        <button className={danger ? "cash-admin-danger" : undefined} disabled={busy||(inlineConfirmation&&!!confirmation)}>{busy ? "Memproses…" : label}</button>
         {error && <span role="alert">{error}</span>}
         {reauth && <p><a href="/login" target="_blank" rel="noopener noreferrer">Masuk kembali di tab baru</a>. Setelah berhasil, kembali ke form ini dan kirim ulang tanpa mengubah isian.</p>}
         {result && (
@@ -269,7 +264,6 @@ export function ActionForm({
           </output>
         )}
       </form>
-      {issued&&<IssuedCredential credential={issued} onDismiss={()=>{setIssued("");router.refresh();}}/>}
       {inlineConfirmation && confirmation && (
         <section className="cash-inline-confirmation" aria-labelledby={dialogTitle}>
           <h3 id={dialogTitle}>Konfirmasi {label.toLowerCase()}</h3>

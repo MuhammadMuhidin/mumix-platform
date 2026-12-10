@@ -25,7 +25,7 @@ test("administrator read models preserve role isolation and distinguish account 
   assert.equal(history.rows[0].price,"100");
   const audit=await adminAudit(f.admin,{page:1,query:c.email,category:"SUBSCRIPTION",from:"",to:""});
   assert(audit.rows.some(row=>row.action==="SUBSCRIPTION_ACTIVATE"&&row.resource===c.email));
-  assert(!JSON.stringify(audit).includes(c.credential));
+  assert(!JSON.stringify(audit).includes(c.setupToken));
   assert.equal((await adminCustomers(f.admin,{...filter,query:"' OR 1=1 --"})).rows.length,0);
   const choices=await subscriptionChoices(f.admin);
   assert(choices.every((p,i)=>p.available&&(i===0||BigInt(choices[i-1].price)<=BigInt(p.price))));

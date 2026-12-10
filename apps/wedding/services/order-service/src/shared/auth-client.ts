@@ -3,13 +3,13 @@ import { ApiError } from '@/shared/http';
 
 const sessionSchema = z.strictObject({
   id: z.uuid(),
-  email: z.email(),
+  email: z.email({ pattern: z.regexes.html5Email }),
   role: z.enum(['ADMIN', 'CUSTOMER']),
 });
 
 const customerSchema = z.strictObject({
   id: z.uuid(),
-  email: z.email(),
+  email: z.email({ pattern: z.regexes.html5Email }),
   role: z.literal('CUSTOMER'),
   deletedAt: z.iso.datetime().nullable(),
   version: z.int().min(1),

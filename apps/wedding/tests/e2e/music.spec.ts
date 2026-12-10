@@ -1,3 +1,4 @@
+import { setInitialPassword } from './password-email';
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 
@@ -122,9 +123,8 @@ test('Admin sets DEMO music and the selected LIVE track follows the invitation l
     await admin.goto('/admin?panel=pelanggan');
     await admin.getByLabel('Email pelanggan').fill(customerEmail);
     await admin.getByRole('button', { name: 'Buat Pelanggan' }).click();
-    const issued = admin.getByRole('region', { name: 'Kata sandi sementara' });
-    await issued.getByRole('button', { name: 'Tampilkan', exact: true }).click();
-    const temporaryPassword = await issued.getByText(/^[0-9a-f]{64}$/).innerText();
+    await expect(admin.getByText('Pelanggan dibuat. Email pengaturan kata sandi masuk antrean.')).toBeVisible();
+    await expect(admin.getByRole('region', { name: 'Kata sandi sementara' })).toHaveCount(0);
 
     await admin.goto('/admin?panel=tema');
     await admin.getByLabel('Pelanggan', { exact: true }).selectOption({ label: customerEmail });
@@ -134,14 +134,11 @@ test('Admin sets DEMO music and the selected LIVE track follows the invitation l
 
     const customer = await browser.newPage({ baseURL });
     try {
-      await customer.goto('/dashboard/login');
+      const password = `Pelanggan-${slug}`;
+      await setInitialPassword(customer, customerEmail, password);
       await customer.getByLabel('Email', { exact: true }).fill(customerEmail);
-      await customer.getByLabel('Kata sandi', { exact: true }).fill(temporaryPassword);
+      await customer.getByLabel('Kata sandi', { exact: true }).fill(password);
       await customer.getByRole('button', { name: 'Masuk', exact: true }).click();
-      await expect(customer).toHaveURL(/\/dashboard\/change-password$/);
-      await customer.getByLabel('Kata sandi baru', { exact: true }).fill(`Pelanggan-${slug}`);
-      await customer.getByLabel('Ulangi kata sandi', { exact: true }).fill(`Pelanggan-${slug}`);
-      await customer.getByRole('button', { name: 'Simpan kata sandi' }).click();
       await customer.getByRole('link', { name: 'Buka Undangan' }).click();
 
       await expect(customer.getByRole('combobox', { name: 'Trek', exact: true })).toHaveValue('');

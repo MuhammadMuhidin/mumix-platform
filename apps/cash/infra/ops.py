@@ -31,6 +31,10 @@ def require(condition, message):
 def run(args, *, check=True, **kwargs):
     if args[0] == "docker":
         kwargs["env"] = env  # Raw Docker and Compose must address the same daemon.
+        if args[1:2] == ["compose"] and "up" in args and "frontend" in args and env.get("COMPOSE_PROJECT_NAME") == "cash":
+            smtp_directory = str(Path(__file__).resolve().parents[3])
+            if os.environ.get("MUMIX_SMTP_PRODUCTION_DIRECTORY") == smtp_directory:
+                kwargs["env"] = env | {"MUMIX_SMTP_DIRECTORY": smtp_directory}
     return subprocess.run(args, check=check, **kwargs)
 
 

@@ -36,7 +36,7 @@ case "$*" in
     if [ "$MODE" = render_fail ]; then
       printf '%s' '<template data-dgst="2306718741"></template>'
     else
-      printf '%s' '<footer class="mumix-ecosystem-footer"><a href="https://wa.me/6288808309366" target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="mailto:dummy.porpose@gmail.com">Email</a><a href="https://www.mumix.biz.id/">© 2022–<span data-mumix-copyright-year>2026</span> MUMIX</a></footer>'
+      printf '%s' '<footer class="mumix-ecosystem-footer"><a href="https://wa.me/6288808309366" target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="mailto:cs.mumix@gmail.com">Email</a><a href="https://www.mumix.biz.id/">© 2022–<span data-mumix-copyright-year>2026</span> MUMIX</a></footer>'
     fi;;
 esac
 """,

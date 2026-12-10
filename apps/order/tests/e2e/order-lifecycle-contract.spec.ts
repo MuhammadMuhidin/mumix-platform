@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import sharp from "sharp";
 import type { OrderInput } from "../../src/modules/order/input";
-import { activatePassword, button, createPlan, expectPasswordRejected, inspectLayout, link, loginAdmin, mobile, noOverflow, nonce, origin, password, provisionOwner, section, success, temporaryCredential } from "./support";
+import { activatePassword, button, completeEmailRecovery, createPlan, expectPasswordRejected, inspectLayout, link, login, loginAdmin, mobile, noOverflow, nonce, origin, password, provisionOwner, section, success, temporaryCredential } from "./support";
 
 type QRPayload = { mode: "QR"; slug: string; token: string; order: OrderInput };
 type EditPayload = { mode: "EDIT"; orderId: string; version: number; order: OrderInput };
@@ -209,7 +209,7 @@ type Scenario = "provisioning" | "qr" | "cashier" | "reports" | "isolation" | "r
 async function basicSetup(admin: Page, browser: import("@playwright/test").Browser, contexts: BrowserContext[], suffix: string, watch: (page: Page) => void, needsCashier: boolean) {
   await loginAdmin(admin, "lifecycle");
   const plan = await createPlan(admin, "Paket E2E " + suffix, 30, 50000);
-  const fixture = await provisionOwner(admin, browser, plan, "Outlet E2E " + suffix, "e2e-" + suffix, "owner-" + suffix, watch, false);
+  const fixture = await provisionOwner(admin, browser, plan, "Outlet E2E " + suffix, "e2e-" + suffix, "owner+" + suffix + "@example.test", watch, false);
   contexts.push(fixture.context);
   const owner = fixture.page;
   await owner.goto("/dashboard/manage?bagian=kategori");
@@ -314,7 +314,7 @@ test(title, async ({ browser, page: admin }) => {
   };
   watch(admin);
   const suffix = nonce(), outletName = "Outlet E2E " + suffix, slug = "e2e-" + suffix;
-  const username = "owner-" + suffix, cashierName = "cashier-" + suffix;
+  const username = "owner+" + suffix + "@example.test", cashierName = "cashier-" + suffix;
   const finish = () => expect(errors).toEqual([]);
   try {
     if (phase === "provisioning") {
@@ -675,7 +675,7 @@ test(title, async ({ browser, page: admin }) => {
       }
       await test.info().attach("parallel-http-ms", { body: JSON.stringify(timings), contentType: "application/json" });
       const short = await createPlan(admin, "Paket Tujuh Hari " + suffix, 7, 15000);
-      const other = await provisionOwner(admin, browser, short, "Kedai Pesisir " + suffix, "pesisir-" + suffix, "other-" + suffix, watch);
+      const other = await provisionOwner(admin, browser, short, "Kedai Pesisir " + suffix, "pesisir-" + suffix, "other+" + suffix + "@example.test", watch);
       contexts.push(other.context);
       const outsider = other.page;
       await expect(outsider.getByText(/Langganan berakhir dalam 7 hari/)).toBeVisible();
@@ -728,8 +728,9 @@ test(title, async ({ browser, page: admin }) => {
       await admin.goto("/admin?bagian=pelanggan&q=" + encodeURIComponent(other.username));
       await row.getByRole("button", { name: "Detail akun" }).click();
       const account = admin.getByRole("dialog", { name: "Pengaturan akun " + other.name });
-      await account.getByLabel("Reset kata sandi sementara (24 jam)").check();
-      await account.getByLabel("Saya mengonfirmasi perubahan akses akun.").check();
+      await account.getByRole("button", {name:"Reset kata sandi",exact:true}).click();
+      await expect(account.getByText(other.username,{exact:true}).last()).toBeVisible();
+      await account.getByLabel("Saya mengonfirmasi tindakan ini.").check();
       await admin.setViewportSize(mobile);
       let requests = 0;
       const count = (request: Request) => {
@@ -738,31 +739,29 @@ test(title, async ({ browser, page: admin }) => {
       admin.on("request", count);
       try {
         await account.locator("form.order-admin-account-form").evaluate((form: HTMLFormElement) => { form.requestSubmit(); form.requestSubmit(); });
-        const credential = account.getByRole("region", { name: "Kata sandi sementara" });
-        await expect(credential).toHaveCount(1);
-        await expect(credential).toBeVisible();
-        await expect(account.getByText("Perubahan tersimpan.", { exact: true })).toHaveCount(1);
+        const result = account.locator(".order-admin-account-result");
+        await expect(result.getByRole("status")).toHaveText("Email dijadwalkan. Status pengiriman: Menunggu.");
         await expect(account.locator("form.order-admin-account-form")).toHaveCount(0);
+        await expect(account.getByRole("region", {name:"Kata sandi sementara"})).toHaveCount(0);
         expect(requests).toBe(1);
         await expect(admin.locator("dialog[open]")).toHaveCount(1);
-        await credential.getByRole("button", { name: "Tampilkan", exact: true }).click();
-        await expect(credential.getByText(/^[0-9a-f]{64}$/)).toBeVisible();
-        await expect(admin.locator("dialog[open]")).toHaveCount(1);
-        await credential.getByRole("button", { name: "Sembunyikan", exact: true }).click();
-        await expect(credential.getByText(/^[0-9a-f]{64}$/)).toHaveCount(0);
-        await expect(credential).toHaveCount(1);
-        await expect(account.getByText("Perubahan tersimpan.", { exact: true })).toHaveCount(1);
-        expect(requests).toBe(1);
-        await credential.getByRole("button", { name: "Tutup", exact: true }).click();
+        await result.getByRole("button", {name:"Tutup",exact:true}).click();
         await expect(account).not.toBeVisible();
-        await expect(credential).toHaveCount(0);
-        await row.getByRole("button", { name: "Detail akun" }).click();
+        await row.getByRole("button", {name:"Detail akun"}).click();
         await expect(account.locator("form.order-admin-account-form")).toBeVisible();
-        await expect(credential).toHaveCount(0);
-        await expect(account.getByText("Perubahan tersimpan.", { exact: true })).toHaveCount(0);
+        await expect(account.getByText("Menunggu", {exact:true})).toBeVisible();
+        await expect(account.getByRole("button", {name:"Kirim ulang email reset kata sandi"})).toBeVisible();
         expect(requests).toBe(1);
-        await account.getByRole("button", { name: "Tutup", exact: true }).click();
+        await account.getByRole("button", {name:"Tutup",exact:true}).click();
       } finally { admin.off("request", count); }
+      await outsider.goto("/dashboard");
+      await expect(outsider).toHaveURL(/\/dashboard$/);
+      const recoveryContext = await browser.newContext({baseURL:origin,viewport:mobile});
+      contexts.push(recoveryContext);
+      const recoveryPage=await recoveryContext.newPage();
+      const resetPassword=await completeEmailRecovery(recoveryPage,other.username,"reset");
+      await login(recoveryPage,other.username,resetPassword);
+      await expect(recoveryPage).toHaveURL(/\/dashboard$/);
       await expect.poll(async () => {
         await outsider.goto("/dashboard");
         return new URL(outsider.url()).pathname;

@@ -66,6 +66,7 @@ ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY --from=build --chown=65532:65532 /app/.next/standalone ./
 USER 65532:65532
+RUN --network=none ["/usr/local/bin/node","-e","if(typeof require('nodemailer').createTransport!=='function') process.exit(1)"]
 EXPOSE 3000
 ENTRYPOINT ["/usr/local/bin/node"]
 CMD ["server.js"]

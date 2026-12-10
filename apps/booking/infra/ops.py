@@ -88,6 +88,9 @@ def image(revision):
 def compose(*args, rev=None, **kw):
     e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES}
     e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking", WHATSAPP_NUMBER=settings.get("WHATSAPP_NUMBER",""))
+    e.pop("MUMIX_SMTP_DIRECTORY", None)
+    if args[:1] == ("up",) and "frontend" in args and e.get("MUMIX_SMTP_PRODUCTION_DIRECTORY") == str(ROOT.parents[1]):
+        e["MUMIX_SMTP_DIRECTORY"] = e["MUMIX_SMTP_PRODUCTION_DIRECTORY"]
     return run(["docker","compose","--env-file","/dev/null","-p","booking","-f","docker-compose.yml","-f","docker-compose.prod.yml",*args], env=e, **kw)
 def validate_mounts(model):
     mounts=model["services"]["frontend"].get("tmpfs",[])
@@ -285,8 +288,9 @@ def main():
             if canonical in settings:
                 require(legacy not in settings,"Gunakan satu nama resource: "+canonical)
                 settings[legacy]=settings.pop(canonical)
-        require(set(settings)-{"WHATSAPP_NUMBER"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+        require(set(settings)-{"WHATSAPP_NUMBER","TRUST_PROXY_IP"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
         require(not settings.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",settings["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
+        require(settings.get("TRUST_PROXY_IP","no") in {"yes","no"},"TRUST_PROXY_IP harus yes atau no.")
         require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in KEYS) and len({settings[k] for k in KEYS})==len(KEYS),"Secret harus unik dan hex 32 byte.")
         require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")
         require(settings["APP_PORT"].isdigit() and 1024<=int(settings["APP_PORT"])<=65535,"Port tidak valid.")

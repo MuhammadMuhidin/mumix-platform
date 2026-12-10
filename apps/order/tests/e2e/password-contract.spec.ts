@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { completeEmailRecovery, createPlan, login, loginAdmin, mobile, nonce, origin, provisionOwner } from "./support";
 
 function adminFixture() {
   const username = process.env.E2E_ADMIN_USERNAME;
@@ -63,7 +64,7 @@ for (const width of [360, 390, 1440]) {
     expect(expected.input[0]).toBe("48px");
     expect(expected.toggle.slice(0, 3)).toEqual(["absolute", "44px", "44px"]);
     expect(expected.icon).toEqual(["18px", "18px"]);
-    await page.getByLabel("Nama pengguna", { exact: true }).fill(fixture.username);
+    await page.getByLabel("Email atau nama pengguna", { exact: true }).fill(fixture.username);
     await page.getByLabel("Kata sandi", { exact: true }).fill(fixture.password);
     await page.getByRole("button", { name: "Masuk", exact: true }).click();
     await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
@@ -91,5 +92,62 @@ test("anonymous sessions cannot access privileged pages", async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
+  }
+});
+test("forgot password is available from login and guards request origin", async ({ page }) => {
+  await page.goto("/login");
+  const field = page.getByLabel("Kata sandi", { exact: true });
+  const link = page.getByRole("link", { name: "Lupa kata sandi?" });
+  const submit = page.getByRole("button", { name: "Masuk", exact: true });
+  const [a,b,c] = await Promise.all([field.boundingBox(),link.boundingBox(),submit.boundingBox()]);
+  expect(a && b && c && a.y < b.y && b.y < c.y).toBe(true);
+  await link.click();
+  await expect(page.getByRole("heading", { name: "Lupa kata sandi" })).toBeVisible();
+  const email = page.getByLabel("Email", { exact: true });
+  await email.fill("wrong-address");
+  expect(await email.evaluate((input:HTMLInputElement) => input.validity.typeMismatch)).toBe(true);
+  await email.fill("order-fixture-missing@example.test");
+  const rejected = await page.request.post("/api/password-recovery", {
+    headers: { Origin: "https://invalid.example.test" },
+    data: { email: "order-fixture-missing@example.test" },
+  });
+  expect(rejected.status()).toBe(403);
+  await page.getByRole("button", { name: "Kirim tautan reset" }).click();
+  await expect(page.getByRole("status")).toHaveText("Jika email tersebut memenuhi syarat, tautan reset kata sandi akan dikirim.");
+  await page.getByRole("link", { name: "Kembali ke halaman masuk" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test("owner email setup and admin reset preserve entitlement and revoke old sessions", async ({ page: admin, browser }) => {
+  const suffix = nonce();
+  const email = `recovery+${suffix}@example.test`;
+  await loginAdmin(admin);
+  const plan = await createPlan(admin, `Paket pemulihan ${suffix}`, 30, 50000);
+  const owner = await provisionOwner(admin, browser, plan, `Outlet ${suffix}`, `recovery-${suffix}`, email, undefined, false);
+  const recovery = await browser.newContext({ baseURL: origin, viewport: mobile });
+  try {
+    await admin.goto("/admin?bagian=pelanggan&q=" + encodeURIComponent(email));
+    const row = admin.getByRole("row").filter({ hasText: email });
+    await row.getByRole("button", { name: "Detail akun" }).click();
+    const account = admin.getByRole("dialog", { name: "Pengaturan akun " + owner.name });
+    await account.getByRole("button", { name: "Reset kata sandi", exact: true }).click();
+    await expect(account.getByText(email, { exact: true }).last()).toBeVisible();
+    await account.getByLabel("Saya mengonfirmasi tindakan ini.").check();
+    await account.locator("form.order-admin-account-form").evaluate((form: HTMLFormElement) => form.requestSubmit());
+    await expect(account.getByRole("status")).toHaveText("Email dijadwalkan. Status pengiriman: Menunggu.");
+    await expect(account.getByRole("region", { name: "Kata sandi sementara" })).toHaveCount(0);
+    await owner.page.goto("/dashboard/subscription");
+    await expect(owner.page.getByRole("heading", { name: plan.name, exact: true })).toBeVisible();
+
+    const page = await recovery.newPage();
+    const newPassword = await completeEmailRecovery(page, email, "reset");
+    await owner.page.goto("/dashboard");
+    await expect(owner.page).toHaveURL(/\/login$/);
+    await login(page, email, newPassword);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.goto("/dashboard/subscription");
+    await expect(page.getByRole("heading", { name: plan.name, exact: true })).toBeVisible();
+  } finally {
+    await Promise.all([owner.context.close(), recovery.close()]);
   }
 });

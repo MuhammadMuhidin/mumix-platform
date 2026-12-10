@@ -1,12 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { emptyObject, parseRequest } from '@/shared/http';
-import { emailSchema } from '@/shared/identity';
+import { customerEmailSchema } from '@/shared/identity';
 import type { createUsersUseCases } from './users.usecase';
 
 const createRequest = z.object({
   params: emptyObject,
-  body: z.object({ email: emailSchema }).strict(),
+  body: z.object({ email: customerEmailSchema }).strict(),
 }).strict();
 
 const userParams = z.object({ id: z.uuid() }).strict();
@@ -19,7 +19,7 @@ const deactivateRequest = z.object({
 
 const resetPasswordRequest = z.object({
   params: userParams,
-  body: z.object({ expectedVersion }).strict(),
+  body: z.object({ expectedVersion, action: z.enum(['reset', 'resend-setup', 'resend-reset']) }).strict(),
 }).strict();
 
 export function registerUsersRoutes(
@@ -30,6 +30,11 @@ export function registerUsersRoutes(
   app.get('/users', { onRequest: requireAdmin }, async (request) => {
     parseRequest(z.strictObject({ params: emptyObject, body: z.undefined() }), request);
     return { success: true, data: await users.list() };
+  });
+
+  app.get('/users/recovery', { onRequest: requireAdmin }, async (request, reply) => {
+    parseRequest(z.strictObject({ params: emptyObject, body: z.undefined() }), request);
+    return reply.header('cache-control', 'no-store').send({ success: true, data: await users.listRecovery() });
   });
 
   app.patch('/users/:id/activate', { onRequest: requireAdmin }, async (request) => {
@@ -55,8 +60,8 @@ export function registerUsersRoutes(
 
   app.post('/users/:id/reset-password', { onRequest: requireAdmin }, async (request, reply) => {
     const { params, body } = parseRequest(resetPasswordRequest, request);
-    const data = await users.resetPassword(params.id, body.expectedVersion);
-    request.log.info({ userId: data.id }, 'Customer password reset');
+    const data = await users.sendRecovery(params.id, body.expectedVersion, body.action);
+    request.log.info({ userId: data.id, action: body.action }, 'Customer password email queued');
     return reply.header('cache-control', 'no-store').send({ success: true, data });
   });
 }

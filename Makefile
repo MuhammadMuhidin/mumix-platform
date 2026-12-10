@@ -9,8 +9,8 @@ help:
 		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking> (all khusus update)' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
-		'  smtp-config  Siapkan konfigurasi Gmail SMTP terpusat (interaktif).' \
-		'  smtp-verify  Verifikasi TLS dan autentikasi Gmail dari host.' \
+		'  smtp-config  Siapkan Gmail SMTP dan empat kunci outbox (interaktif).' \
+		'  smtp-verify  Verifikasi SMTP dari host atau container terpilih (PRODUCT=wedding|order|booking|cash).' \
 		'  runner-start  Siapkan runner CI; pilih satu produk atau all di GitHub Actions.' \
 		'  runner-stop   Penghentian darurat runner dan cleanup stack CI.' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \

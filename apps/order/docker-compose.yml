@@ -90,6 +90,11 @@ services:
     build:
       context: .
       target: runtime
+    env_file:
+      - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp
+        required: false
+      - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp.order
+        required: false
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
       CONTROL_DATABASE_URL: postgresql://order_control:${CONTROL_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-order}-postgres:5432/order

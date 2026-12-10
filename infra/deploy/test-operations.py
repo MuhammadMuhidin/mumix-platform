@@ -168,6 +168,14 @@ class OperationsTests(unittest.TestCase):
         subprocess.run(["git", "add", "."], cwd=root, check=True)
         subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.test",
                         "commit", "-qm", "Product fixture"], cwd=root, check=True)
+        (root / ".git/info/exclude").write_text("/.env.smtp\n/.env.smtp.*\n")
+        (root / ".env.smtp").write_text((ROOT / ".env.smtp.example").read_text().replace(
+            "SMTP_PASSWORD=\n", "SMTP_PASSWORD=fixture000000000\n"))
+        (root / ".env.smtp").chmod(0o600)
+        for index, name in enumerate(("wedding", "order", "booking", "cash"), start=1):
+            key_file = root / f".env.smtp.{name}"
+            key_file.write_text(f"SMTP_OUTBOX_KEY={index:064x}\n")
+            key_file.chmod(0o600)
         return root
 
     def wedding_rollback_checkout(self):
@@ -374,6 +382,15 @@ class OperationsTests(unittest.TestCase):
             self.assertIn(["image", "inspect", f"fixture/{image}"], commands)
         self.assertEqual(env_file.read_bytes(), original_env)
 
+
+    def test_smtp_preflight_precedes_application_rollout(self):
+        root = self.release_checkout("wedding")
+        (root / ".env.smtp.wedding").chmod(0o644)
+        result = self.run_make("update", "wedding", root)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("make smtp-config", result.stderr)
+        self.assertFalse(any(set(("up", "run", "stop", "start", "build")) & set(args)
+                             for _, args in self.calls()))
 
     def test_wedding_config_initializes_secrets_without_rollout(self):
         root = self.release_checkout("wedding")

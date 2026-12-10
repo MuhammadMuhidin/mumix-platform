@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { hash } from 'argon2';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '@/app';
@@ -6,6 +6,8 @@ import { createAuthRepo, createAuthUseCases, createSessionStore } from '@/module
 import { createUsersRepo, createUsersUseCases } from '@/modules/users';
 import { createPrisma } from '@/shared/prisma';
 import { createRedis } from '@/shared/redis';
+import { createWeddingRecovery } from '@/modules/auth/customer-recovery';
+import { openToken } from '@/shared/password-email/index.mjs';
 
 const { TEST_DATABASE_URL, TEST_REDIS_URL } = process.env;
 if (Boolean(TEST_DATABASE_URL) !== Boolean(TEST_REDIS_URL)) {
@@ -31,6 +33,8 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
   let app: ReturnType<typeof createApp>;
   let adminToken: string;
   let adminId: string;
+  let recovery: ReturnType<typeof createWeddingRecovery>;
+  const testKey = randomBytes(32).toString('hex');
 
   beforeAll(async () => {
     if (!TEST_DATABASE_URL || !TEST_REDIS_URL) throw new Error('Missing test infrastructure configuration');
@@ -41,12 +45,14 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
       redis.once('error', reject);
     });
 
+    recovery = createWeddingRecovery(prisma, () => 'http://localhost:3000', { SMTP_OUTBOX_KEY: testKey });
     app = createApp({
+      recovery,
       async checkReadiness() {
         await Promise.all([prisma.$queryRaw`SELECT 1`, redis.ping()]);
       },
-      auth: createAuthUseCases(createAuthRepo(prisma), createSessionStore(redis, ttlSeconds, namespace)),
-      users: createUsersUseCases(createUsersRepo(prisma)),
+      auth: createAuthUseCases(createAuthRepo(prisma, recovery), createSessionStore(redis, ttlSeconds, namespace)),
+      users: createUsersUseCases(createUsersRepo(prisma, recovery)),
     }, false);
     const admin = await prisma.user.create({
       data: { email: adminEmail, passwordHash: await hash(password), role: 'ADMIN' },
@@ -58,14 +64,20 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
   afterAll(async () => {
     try {
       await app?.close();
-      if (prisma) await prisma.user.deleteMany({ where: { email: { endsWith: domain } } });
+      if (prisma) {
+        await prisma.$executeRaw`DELETE FROM customer_password_outbox o USING customer_password_tokens t, "User" u
+          WHERE o.id=t.id AND u.id=t.account_id AND u.email LIKE ${'%' + domain}`;
+        await prisma.$executeRaw`DELETE FROM customer_password_tokens t USING "User" u
+          WHERE u.id=t.account_id AND u.email LIKE ${'%' + domain}`;
+        await prisma.user.deleteMany({ where: { email: { endsWith: domain } } });
+      }
     } finally {
       redis?.disconnect();
       await prisma?.$disconnect();
     }
   });
 
-  async function login(email: string, candidate = credentials.get(email) ?? password) {
+  async function login(email: string, candidate = password) {
     const response = await app.inject({
       method: 'POST', url: '/auth/login', payload: { email, password: candidate },
     });
@@ -76,43 +88,82 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     return data.sessionToken;
   }
 
-  const credentials = new Map<string,string>();
-  async function createCustomer(email: string) {
+  async function provisionCustomer(email: string) {
     const response = await app.inject({
       method: 'POST', url: '/users', headers: bearer(adminToken), payload: { email },
     });
     expect(response.statusCode, response.body).toBe(201);
-    expect(response.json()).toEqual({
-      success: true,
-      data: { id: expect.any(String), email: email.trim().toLowerCase(), role: 'CUSTOMER', active: true, version: 1, credential: expect.stringMatching(/^[0-9a-f]{64}$/) },
-    });
-    const data=response.json<{data:{id:string;version:number;credential:string}}>().data;
-    credentials.set(email.trim().toLowerCase(),data.credential);
-    return data;
+    expect(response.json()).toEqual({ success: true, data: {
+      id: expect.any(String), email: email.trim().toLowerCase(), role: 'CUSTOMER', active: true, version: 1,
+    } });
+    return response.json<{ data: { id: string; email: string; version: number } }>().data;
   }
 
-  it('forces customer password setup and revokes all restricted sessions', async () => {
+  async function queuedToken(user: { id: string; email: string }, purpose: 'setup' | 'reset') {
+    const [job] = await prisma.$queryRaw<{ id: string; expires_at: Date; payload: string }[]>`
+      SELECT t.id,t.expires_at,o.payload FROM customer_password_tokens t JOIN customer_password_outbox o ON o.id=t.id
+      WHERE t.account_id=${user.id}::uuid AND t.purpose=${purpose} AND t.revoked_at IS NULL AND t.consumed_at IS NULL
+      ORDER BY t.issued_at DESC LIMIT 1`;
+    expect(job).toBeDefined();
+    return openToken(job.payload, testKey, {
+      product: 'wedding', purpose, jobId: job.id, accountId: user.id, email: user.email, expiresAt: job.expires_at,
+    });
+  }
+
+  function consume(token: string, candidate = password) {
+    return app.inject({ method: 'POST', url: '/auth/password-email/change', remoteAddress: '192.0.2.10',
+      payload: { token, password: candidate, confirmation: candidate } });
+  }
+
+  async function createCustomer(email: string) {
+    const user = await provisionCustomer(email);
+    expect((await consume(await queuedToken(user, 'setup'))).json().data.status).toBe('changed');
+    return { ...user, version: user.version + 1 };
+  }
+
+  it('rejects caller-selected credentials and sets passwords only through the email link', async () => {
     const email = `first-password${domain}`;
-    await createCustomer(email);
-    const a=await login(email), b=await login(email);
-    expect((await app.inject({url:'/auth/session',headers:bearer(a)})).statusCode).toBe(403);
-    expect((await app.inject({url:'/auth/password-session',headers:bearer(a)})).json().data.mustChangePassword).toBe(true);
-    const result=await app.inject({method:'POST',url:'/auth/customer-password',headers:bearer(a),payload:{current:'',password:newPassword,confirmation:newPassword}});
-    expect(result.statusCode,result.body).toBe(200);
-    expect((await app.inject({url:'/auth/session',headers:bearer(result.json().data.sessionToken)})).statusCode).toBe(200);
-    for(const token of [a,b])expect((await app.inject({url:'/auth/session',headers:bearer(token)})).statusCode).toBe(401);
+    const override = await app.inject({ method: 'POST', url: '/users', headers: bearer(adminToken), payload: { email, password } });
+    expect(override.statusCode).toBe(400);
+    const user = await provisionCustomer(email);
+    const token = await queuedToken(user, 'setup');
+    for (const candidate of [password, token]) {
+      const attempt = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password: candidate } });
+      expect(attempt.statusCode).toBe(401);
+    }
+    const responses = await Promise.all([consume(token), consume(token)]);
+    expect(responses.map(response => response.json().data.status).sort()).toEqual(['changed', 'invalid']);
+    expect((await consume(token)).json().data.status).toBe('invalid');
+    const session = await login(email);
+    expect((await app.inject({ url: '/auth/session', headers: bearer(session) })).statusCode).toBe(200);
   });
 
-  it('rejects caller-selected temporary credentials and expired password sessions',async()=>{
-    const email=`deadline${domain}`;
-    const override=await app.inject({method:'POST',url:'/users',headers:bearer(adminToken),payload:{email,password}});
-    expect(override.statusCode).toBe(400);
-    const user=await createCustomer(email);
-    const token=await login(email);
-    await prisma.user.update({where:{id:user.id},data:{temporaryPasswordExpiresAt:new Date(Date.now()-1000)}});
-    expect((await app.inject({url:'/auth/password-session',headers:bearer(token)})).statusCode).toBe(401);
-    expect((await app.inject({method:'POST',url:'/auth/customer-password',headers:bearer(token),payload:{current:'',password:newPassword,confirmation:newPassword}})).statusCode).toBe(401);
-    expect((await app.inject({method:'POST',url:'/auth/login',payload:{email,password:user.credential}})).statusCode).toBe(401);
+  it('rejects an expired setup token and allows a fresh admin send', async () => {
+    const user = await provisionCustomer(`deadline${domain}`);
+    const token = await queuedToken(user, 'setup');
+    await prisma.$executeRaw`UPDATE customer_password_tokens
+      SET expires_at=now()-interval '1 second', issued_at=now()-interval '2 minutes' WHERE account_id=${user.id}::uuid`;
+    expect((await consume(token)).json().data.status).toBe('expired');
+    const send = await app.inject({ method: 'POST', url: `/users/${user.id}/reset-password`, headers: bearer(adminToken),
+      payload: { expectedVersion: user.version, action: 'resend-setup' } });
+    expect(send.statusCode).toBe(200);
+    expect(send.json().data).toEqual({ id: user.id, email: user.email });
+    expect((await consume(token)).json().data.status).toBe('invalid');
+    expect((await consume(await queuedToken(user, 'setup'))).json().data.status).toBe('changed');
+  });
+
+  it('keeps existing restricted password sessions compatible with their expiry', async () => {
+    const email = `legacy-first-password${domain}`;
+    const user = await prisma.user.create({ data: { email, passwordHash: await hash(password),
+      mustChangePassword: true, temporaryPasswordExpiresAt: new Date(Date.now() + 60_000), role: 'CUSTOMER' } });
+    const a = await login(email), b = await login(email);
+    expect((await app.inject({ url: '/auth/session', headers: bearer(a) })).statusCode).toBe(403);
+    expect((await app.inject({ url: '/auth/password-session', headers: bearer(a) })).json().data.mustChangePassword).toBe(true);
+    await prisma.user.update({ where: { id: user.id }, data: { temporaryPasswordExpiresAt: new Date(Date.now() - 1000) } });
+    for (const token of [a,b]) expect((await app.inject({ url: '/auth/password-session', headers: bearer(token) })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/auth/customer-password', headers: bearer(a),
+      payload: { current: '', password: newPassword, confirmation: newPassword } })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password } })).statusCode).toBe(401);
   });
 
   it('uses a Redis token with a TTL and returns only the session identity', async () => {
@@ -195,31 +246,43 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).passwordHash).toMatch(/^\$argon2id\$/);
   });
 
-  it('increments the version and invalidates every prior customer session on password reset', async () => {
+  it('queues one admin reset and invalidates existing sessions only when the link is consumed', async () => {
     const email = `reset${domain}`;
     const user = await createCustomer(email);
-    const tokens = await Promise.all([login(email), login(email)]);
+    const sessions = await Promise.all([login(email), login(email)]);
     const reset = {
       method: 'POST', url: `/users/${user.id}/reset-password`, headers: bearer(adminToken),
-      payload: { expectedVersion: user.version },
+      payload: { expectedVersion: user.version, action: 'reset' },
     } as const;
     const responses = await Promise.all([app.inject(reset), app.inject(reset)]);
-    expect(responses.map(({ statusCode }) => statusCode).sort()).toEqual([200, 409]);
-    expect(responses.find(({ statusCode }) => statusCode === 200)?.json()).toMatchObject({
-      success: true, data: { id: user.id, active: true, version: 2 },
-    });
-    expect(responses.find(({ statusCode }) => statusCode === 409)?.json()).toMatchObject({
-      success: false, error: { code: 'USER_UPDATE_CONFLICT' },
-    });
-    for (const token of tokens) {
-      expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
+    expect(responses.map(({ statusCode }) => statusCode).sort()).toEqual([200, 429]);
+    expect(responses.find(({ statusCode }) => statusCode === 200)?.json().data).toEqual({ id: user.id, email });
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).version).toBe(user.version);
+    for (const token of sessions) expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(200);
+    const issued = await queuedToken(user, 'reset');
+    expect((await consume(issued, newPassword)).json().data.status).toBe('changed');
+    for (const token of sessions) expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).version).toBe(user.version + 1);
+    expect((await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password } })).statusCode).toBe(401);
+    await login(email, newPassword);
+  });
+
+  it('keeps public requests generic and issues a reset only to eligible customers', async () => {
+    const customer = await createCustomer(`self-service${domain}`);
+    const suspended = await createCustomer(`suspended${domain}`);
+    await prisma.user.update({ where: { id: suspended.id }, data: { deletedAt: new Date() } });
+    const responses = await Promise.all([customer.email.toUpperCase(), suspended.email, adminEmail, `missing${domain}`].map(email =>
+      app.inject({ method: 'POST', url: '/auth/password-email/request', payload: { email } })));
+    for (const response of responses) {
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ success: true, data: { status: 'requested' } });
     }
-    const oldLogin = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password:user.credential } });
-    expect(oldLogin.statusCode).toBe(401);
-    const issued = responses.find((r) => r.statusCode === 200)?.json().data.credential;
-    if (!issued) throw new Error('Expected successful response');
-    expect(issued).toMatch(/^[0-9a-f]{64}$/);
-    await login(email, issued);
+    const rows = await prisma.$queryRaw<{ account_id: string }[]>`
+      SELECT account_id FROM customer_password_tokens WHERE purpose='reset'
+        AND account_id IN (${customer.id}::uuid, ${suspended.id}::uuid, ${adminId}::uuid)`;
+    expect(rows).toEqual([{ account_id: customer.id }]);
+    expect((await consume(await queuedToken(customer, 'reset'), newPassword)).json().data.status).toBe('changed');
+    await login(customer.email, newPassword);
   });
 
   it('rejects stale deactivation and revokes sessions after successful deactivation', async () => {
@@ -229,27 +292,27 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     const request = {
       method: 'PATCH', url: `/users/${user.id}/deactivate`, headers: bearer(adminToken),
     } as const;
-    expect((await app.inject({ ...request, payload: { expectedVersion: 2 } })).statusCode).toBe(409);
-    const deactivated = await app.inject({ ...request, payload: { expectedVersion: 1 } });
+    expect((await app.inject({ ...request, payload: { expectedVersion: user.version + 1 } })).statusCode).toBe(409);
+    const deactivated = await app.inject({ ...request, payload: { expectedVersion: user.version } });
     expect(deactivated.statusCode).toBe(200);
-    expect(deactivated.json()).toMatchObject({ success: true, data: { id: user.id, active: false, version: 2 } });
-    expect((await app.inject({ ...request, payload: { expectedVersion: 2 } })).statusCode).toBe(409);
+    expect(deactivated.json()).toMatchObject({ success: true, data: { id: user.id, active: false, version: user.version + 1 } });
+    expect((await app.inject({ ...request, payload: { expectedVersion: user.version + 1 } })).statusCode).toBe(409);
     expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
-    const attempt = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password:user.credential } });
+    const attempt = await app.inject({ method: 'POST', url: '/auth/login', payload: { email, password } });
     expect(attempt.statusCode).toBe(401);
 
     const directory = await app.inject({ url: '/users', headers: bearer(adminToken) });
     expect(directory.statusCode).toBe(200);
     expect(directory.json().data).toContainEqual({
-      id: user.id, email, role: 'CUSTOMER', deletedAt: expect.any(String), version: 2,
+      id: user.id, email, role: 'CUSTOMER', deletedAt: expect.any(String), version: user.version + 1,
     });
     expect(directory.json().data).not.toContainEqual(expect.objectContaining({ id: adminId }));
 
     const activate = { ...request, url: `/users/${user.id}/activate` };
-    expect((await app.inject({ ...activate, payload: { expectedVersion: 1 } })).statusCode).toBe(409);
-    const activated = await app.inject({ ...activate, payload: { expectedVersion: 2 } });
+    expect((await app.inject({ ...activate, payload: { expectedVersion: user.version } })).statusCode).toBe(409);
+    const activated = await app.inject({ ...activate, payload: { expectedVersion: user.version + 1 } });
     expect(activated.statusCode).toBe(200);
-    expect(activated.json()).toMatchObject({ success: true, data: { id: user.id, active: true, version: 3 } });
+    expect(activated.json()).toMatchObject({ success: true, data: { id: user.id, active: true, version: user.version + 2 } });
     expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
     await login(email);
   });

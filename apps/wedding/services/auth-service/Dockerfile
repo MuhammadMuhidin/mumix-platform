@@ -23,6 +23,7 @@ COPY --from=build --chown=65532:65532 /app/dist ./dist
 ENV HOME=/tmp PATH=/usr/local/bin:/usr/bin:/bin
 USER 65532:65532
 RUN ["/usr/local/bin/node","-e","const a=require('argon2'); (async()=>{const h=await a.hash('synthetic-build-probe');if(!await a.verify(h,'synthetic-build-probe'))process.exitCode=1})().catch(()=>{process.exitCode=1})"]
+RUN --network=none ["/usr/local/bin/node","-e","if(typeof require('nodemailer').createTransport!=='function') process.exit(1)"]
 EXPOSE 4001
 ENTRYPOINT []
 CMD ["node", "dist/server.js"]

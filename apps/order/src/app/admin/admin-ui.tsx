@@ -1,8 +1,7 @@
 "use client";
-import {useActionState,useId,useRef,useState,type ReactNode,type FormEvent} from "react";
+import {useActionState,useId,useRef,useState,useTransition,type ReactNode,type FormEvent} from "react";
 import Link from "next/link";
 import SubmitButton from "@/app/components/submit-button";
-import IssuedCredential from "@/app/components/issued-credential";
 import {useRouter} from "next/navigation";
 import {activateWithResult,manageCustomerWithResult} from "./actions";
 export type Choice={id:string;name:string;price:string;duration:number};
@@ -25,44 +24,83 @@ export function RenewalFields({plans,end,now}:{plans:Choice[];end:string;now:num
  const expiry=plan?new Date(Math.max(now,new Date(end).getTime())+plan.duration*86400000):null;
  return <><label className="label">{activation?"Paket aktivasi":"Paket perpanjangan"}<select name="planId" value={selected} onChange={e=>setSelected(e.target.value)}>{plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{plan&&expiry?<div className="order-admin-preview"><strong>{rupiah(plan.price)}</strong><p>Estimasi masa berlaku baru: {expiry.toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})} WIB</p></div>:null}<label><input type="checkbox" name="paid" required/> Pembayaran diterima</label><SubmitButton>{activation?"Aktifkan langganan":reactivation?"Aktifkan kembali":"Perpanjang"}</SubmitButton></>;
 }
-export function AccountFields({enabled,tenantId}:{enabled:boolean;tenantId:string}){
+type RecoveryAccount={
+ username:string;active:boolean;setupPending:boolean;hasEmail:boolean;
+ delivery:{purpose:"setup"|"reset";label:string}|null;
+};
+const recoveryLabels={
+ reset:"Reset kata sandi",
+ resend_setup:"Kirim ulang email pengaturan kata sandi",
+ resend_reset:"Kirim ulang email reset kata sandi",
+ migrate:"Tetapkan email pelanggan",
+};
+
+export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId:string;owner?:RecoveryAccount}){
  const router=useRouter(),root=useRef<HTMLDivElement>(null),inFlight=useRef(false);
- const [active,setActive]=useState(enabled),[reset,setReset]=useState(false),[pending,setPending]=useState(false);
+ const [active,setActive]=useState(enabled),[pending,setPending]=useState(false);
+ const [refreshing,startRefresh]=useTransition();
  const [result,setResult]=useState<Awaited<ReturnType<typeof manageCustomerWithResult>>|null>(null);
+ const [action,setAction]=useState<keyof typeof recoveryLabels|null>(null);
+ const [email,setEmail]=useState("");
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();
-  // Acquire the lock synchronously, before any React render or server request.
   if(inFlight.current||result?.ok)return;
   const data=new FormData(e.currentTarget);
   inFlight.current=true;setPending(true);setResult(null);
-  try{
-   // A single imperative server-action call; do not mix a form action/reset
-   // with a conditional credential panel in a server-rendered dialog.
-   const next=await manageCustomerWithResult({ok:false,message:""},data);
-   setResult(next);
-  }catch{
-   setResult({ok:false,message:"Perubahan akun belum dapat dikonfirmasi. Periksa akun sebelum mencoba kembali."});
-  }finally{inFlight.current=false;setPending(false);}
+  try{setResult(await manageCustomerWithResult(data));}
+  catch{setResult({ok:false,message:"Perubahan akun belum dapat dikonfirmasi. Muat ulang dan periksa data terbaru."});}
+  finally{inFlight.current=false;setPending(false);}
  }
  function finish(){
-  setResult(null);setReset(false);
+  setResult(null);setAction(null);
   root.current?.closest("dialog")?.close();
   router.refresh();
  }
- return <div ref={root} className="order-admin-account-flow" aria-busy={pending}>
-  {result?.ok ? <div key="result" className="order-admin-account-result">
+ function choose(next:keyof typeof recoveryLabels){setResult(null);setAction(next);}
+ return <div ref={root} className="order-admin-account-flow" aria-busy={pending||refreshing}>
+  {result?.ok?<div className="order-admin-account-result">
    <p className="success-message" role="status">{result.message}</p>
-   {result.credential?<IssuedCredential credential={result.credential} onDismiss={finish}/>:<button type="button" className="secondary" onClick={finish}>Tutup</button>}
-  </div>:<form key="edit" className="stack order-admin-account-form" onSubmit={submit} aria-busy={pending}>
+   <button type="button" className="secondary" onClick={finish}>Tutup</button>
+  </div>:action&&owner?<form className="stack order-admin-account-form" onSubmit={submit}>
    <input type="hidden" name="tenantId" value={tenantId}/>
+   <input type="hidden" name="action" value={action}/>
    <fieldset className="order-admin-account-fields" disabled={pending}>
-    <label><input type="checkbox" name="enabled" checked={active} onChange={e=>setActive(e.target.checked)}/> Outlet aktif</label>
-    <label><input type="checkbox" name="reset" checked={reset} onChange={e=>setReset(e.target.checked)}/> Reset kata sandi sementara (24 jam)</label>
-    {active!==enabled||reset?<label><input type="checkbox" required/> Saya mengonfirmasi perubahan akses akun.</label>:null}
-    <button type="submit" disabled={pending}>{pending?"Menyimpan…":"Simpan akun"}</button>
+    <legend>{recoveryLabels[action]}</legend>
+    {action==="migrate"?<>
+     <input type="hidden" name="username" value={owner.username}/>
+     <label>Email pelanggan<input type="email" name="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" maxLength={120} required/></label>
+     <p>Verifikasi alamat bersama pelanggan. Sesi akun akan dicabut setelah email tersimpan.</p>
+    </>:<>
+     <input type="hidden" name="email" value={owner.username}/>
+     <p>Email tujuan <strong>{owner.username}</strong></p>
+     <p>{action==="resend_setup"?"Tautan pengaturan sebelumnya akan dibatalkan.":"Sesi lama dicabut setelah pelanggan menyimpan kata sandi baru."}</p>
+    </>}
+    <label><input type="checkbox" name="confirmed" required/> Saya mengonfirmasi tindakan ini.</label>
+    <button type="submit">{pending?"Memproses…":recoveryLabels[action]}</button>
+    <button type="button" className="secondary" onClick={()=>{setAction(null);setResult(null);}}>Batal</button>
    </fieldset>
-   {result&&!result.ok&&<p className="error" role="alert">{result.message}</p>}
-  </form>}
+  </form>:<>
+   <form className="stack order-admin-account-form" onSubmit={submit}>
+    <input type="hidden" name="tenantId" value={tenantId}/>
+    <input type="hidden" name="action" value="status"/>
+    <fieldset className="order-admin-account-fields" disabled={pending}>
+     <label><input type="checkbox" name="enabled" checked={active} onChange={e=>setActive(e.target.checked)}/> Outlet aktif</label>
+     {active!==enabled?<label><input type="checkbox" name="confirmed" required/> Saya mengonfirmasi perubahan akses akun.</label>:null}
+     <button type="submit" disabled={active===enabled}>{pending?"Menyimpan…":"Simpan akun"}</button>
+    </fieldset>
+   </form>
+   {owner&&<div className="stack">
+    {owner.delivery&&<p>Pengiriman terakhir {owner.delivery.purpose==="setup"?"pengaturan":"reset"} · <strong>{owner.delivery.label}</strong></p>}
+    {owner.delivery&&<button type="button" className="secondary" disabled={pending||refreshing} onClick={()=>startRefresh(()=>router.refresh())}>{refreshing?"Memuat…":"Perbarui status pengiriman"}</button>}
+    {!owner.hasEmail?<button type="button" className="secondary" disabled={pending} onClick={()=>choose("migrate")}>{recoveryLabels.migrate}</button>:
+     enabled&&owner.active&&(owner.setupPending?
+      <button type="button" className="secondary" disabled={pending} onClick={()=>choose("resend_setup")}>{recoveryLabels.resend_setup}</button>:<>
+       <button type="button" className="secondary" disabled={pending} onClick={()=>choose("reset")}>{recoveryLabels.reset}</button>
+       {owner.delivery?.purpose==="reset"&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("resend_reset")}>{recoveryLabels.resend_reset}</button>}
+      </>)}
+   </div>}
+  </>}
+  {result&&!result.ok&&<p className="error" role="alert">{result.message}</p>}
  </div>;
 }
 
@@ -73,8 +111,8 @@ export function PlanFields({plan}:{plan?:{name:string;description:string;duratio
 }
 export function Activation(){
  const [state,action,pending]=useActionState(activateWithResult,{ok:false,message:""});
- const [name,setName]=useState(""),[slug,setSlug]=useState(""),[edited,setEdited]=useState(false),[username,setUsername]=useState(""),[dismissed,setDismissed]=useState(false);
+ const [name,setName]=useState(""),[slug,setSlug]=useState(""),[edited,setEdited]=useState(false),[username,setUsername]=useState("");
  const suggest=(v:string)=>v.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,63).replace(/-+$/,"");
- if(state.ok)return <div className="stack"><p className="success-message" role="status">{state.message}</p><p><strong>{name}</strong> · {slug}</p><p>Username: {username}</p>{state.credential&&!dismissed&&<IssuedCredential credential={state.credential} onDismiss={()=>setDismissed(true)}/>}<Link href="/admin?bagian=pelanggan">Lihat daftar pelanggan</Link><button type="button" className="secondary" onClick={()=>location.reload()}>Buat akun berikutnya</button></div>;
- return <form action={action} className="stack">{state.message?<p className="error" role="alert">{state.message}</p>:null}<fieldset disabled={pending} className="order-admin-fieldset"><legend>Informasi outlet</legend><label className="label">Nama outlet<input name="name" value={name} onChange={e=>{setName(e.target.value);if(!edited)setSlug(suggest(e.target.value));}} required maxLength={160}/></label><label className="label">Slug permanen<input name="slug" value={slug} onChange={e=>{setEdited(true);setSlug(e.target.value);}} required maxLength={63} pattern="[a-z0-9]+(-[a-z0-9]+)*"/></label><small className="muted">Slug tidak dapat diubah setelah aktivasi.</small></fieldset><fieldset disabled={pending} className="order-admin-fieldset"><legend>Akun pemilik</legend><label className="label">Username pemilik<input name="username" value={username} onChange={e=>setUsername(e.target.value)} pattern="[a-zA-Z0-9][a-zA-Z0-9._@\-]+" required autoComplete="off" minLength={3} maxLength={120}/></label><p>Kata sandi sementara dibuat oleh sistem. Aktifkan langganan setelah pembayaran diterima.</p></fieldset><SubmitButton>Buat akun</SubmitButton></form>;
+ if(state.ok)return <div className="stack"><p className="success-message" role="status">{state.message}</p><p><strong>{name}</strong> · {slug}</p><p>Email {state.email}</p><p>Status awal email pengaturan · <strong>Menunggu</strong></p><Link href="/admin?bagian=pelanggan">Lihat daftar pelanggan</Link><button type="button" className="secondary" onClick={()=>location.reload()}>Buat akun berikutnya</button></div>;
+ return <form action={action} className="stack">{state.message?<p className="error" role="alert">{state.message}</p>:null}<fieldset disabled={pending} className="order-admin-fieldset"><legend>Informasi outlet</legend><label className="label">Nama outlet<input name="name" value={name} onChange={e=>{setName(e.target.value);if(!edited)setSlug(suggest(e.target.value));}} required maxLength={160}/></label><label className="label">Slug permanen<input name="slug" value={slug} onChange={e=>{setEdited(true);setSlug(e.target.value);}} required maxLength={63} pattern="[a-z0-9]+(-[a-z0-9]+)*"/></label><small className="muted">Slug tidak dapat diubah setelah aktivasi.</small></fieldset><fieldset disabled={pending} className="order-admin-fieldset"><legend>Akun pemilik</legend><label className="label">Email pemilik<input type="email" name="username" value={username} onChange={e=>setUsername(e.target.value)} required autoComplete="email" maxLength={120}/></label><p>Pelanggan menerima tautan pengaturan kata sandi melalui email. Aktifkan langganan setelah pembayaran diterima.</p></fieldset><SubmitButton>Buat akun</SubmitButton></form>;
 }

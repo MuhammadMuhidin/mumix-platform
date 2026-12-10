@@ -33,7 +33,9 @@ test:
 	$(MAKE) test-e2e
 .PHONY: services migrate dev build test test-static test-unit test-integration test-e2e
 
-deploy update status logs backup restore rollback:
+deploy update status logs rollback:
+	bash ../../infra/deploy/product.sh cash $@
+backup restore:
 	python3 infra/ops.py $@
 security: build
 	bash infra/security.sh

@@ -10,6 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 ACTIONS = ('config', 'status', 'verify', 'build', 'deploy', 'update', 'resources', 'restart', 'rollback')
 PRODUCTS = ('landing', 'wedding', 'cash', 'order', 'booking')
+SMTP_PREFLIGHT = 'import sys\nassert sys.argv[1:] == ["validate"]\n'
 
 
 class MakeContract(unittest.TestCase):
@@ -22,6 +23,7 @@ class MakeContract(unittest.TestCase):
             dest = self.root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, dest)
+        (self.root / 'infra/deploy/smtp-config.py').write_text(SMTP_PREFLIGHT)
         for path in ('infra/deploy/landing.sh', 'infra/deploy/wedding.sh',
                      'apps/wedding/infra/deploy/vps.sh', 'apps/cash/infra/build.sh'):
             dest = self.root / path
@@ -269,7 +271,8 @@ class WeddingDeployPreflight(unittest.TestCase):
             dest = self.root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, dest)
-        # This fixture exercises secret/admin preflight after the scanner preflight.
+        # This fixture exercises product secret/admin preflight after scanner and SMTP preflights.
+        (self.root / 'infra/deploy/smtp-config.py').write_text(SMTP_PREFLIGHT)
         (self.root / 'infra/scanner').mkdir()
         (self.root / 'infra/scanner/manage.sh').write_text('test "$1" = verify\n')
         shutil.copyfile(ROOT / 'apps/wedding/.env.example', self.wedding / '.env.example')

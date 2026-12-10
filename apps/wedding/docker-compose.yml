@@ -58,6 +58,7 @@ services:
       media_storage: {}
     environment:
       PORT: "3000"
+      APP_ORIGIN: ${APP_ORIGIN:-https://wedding.mumix.biz.id}
       AUTH_SERVICE_URL: http://${COMPOSE_PROJECT_NAME:-wedding}-core:4001
       ORDER_SERVICE_URL: http://${COMPOSE_PROJECT_NAME:-wedding}-backend:4002
       INVITATION_SERVICE_URL: http://${COMPOSE_PROJECT_NAME:-wedding}-backend:4003
@@ -77,8 +78,15 @@ services:
       internal: {}
       database: {}
       app_cache: {}
+      smtp_egress: {}
+    env_file:
+      - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp
+        required: false
+      - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp.wedding
+        required: false
     environment:
       PORT: "4001"
+      APP_ORIGIN: ${APP_ORIGIN:-https://wedding.mumix.biz.id}
       TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
       REDIS_URL: redis://auth:${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-redis-app:6379
       DATABASE_URL: postgresql://auth_runtime:${AUTH_DB_RUNTIME_PASSWORD:?set AUTH_DB_RUNTIME_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-postgres:5432/${AUTH_DB_NAME:?set AUTH_DB_NAME}
@@ -279,6 +287,8 @@ networks:
     internal: true
   media_storage:
     internal: true
+  smtp_egress:
+    driver: bridge
   proxy:
     external: true
   shared_scanner:

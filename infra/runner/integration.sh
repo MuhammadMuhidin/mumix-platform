@@ -67,6 +67,7 @@ SQL
     export TEST_DATABASE_URL="$MIGRATION_DATABASE_URL" TEST_FIXTURES=synthetic-local
     # Required config fields; no service listens at this endpoint. Only DB-only suites run.
     export APP_ORIGIN=http://127.0.0.1:3000 RATE_KEY="$(password)" STORAGE_ENDPOINT=http://127.0.0.1:59000 STORAGE_BUCKET=cash-private STORAGE_ACCESS_KEY=fixture-ci STORAGE_SECRET_KEY="$(password)"
+    export SMTP_OUTBOX_KEY="$(password)"
     npm run db:migrate
     node --import tsx --test --test-concurrency=1 tests/integration/admin-read-model.test.ts tests/integration/customer-experience.test.ts tests/integration/lifecycle.test.ts tests/integration/payments.test.ts tests/integration/reporting.test.ts
     npm run test:security

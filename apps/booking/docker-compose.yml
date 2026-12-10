@@ -19,8 +19,14 @@ services:
     cpus: ${FRONTEND_CPUS:-${APP_CPUS:?}}
     mem_limit: ${FRONTEND_MEMORY:-${APP_MEMORY:?}}
     ports: ["127.0.0.1:${APP_PORT:?}:3000"]
+    env_file:
+      - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp
+        required: false
+      - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp.booking
+        required: false
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
+      TRUST_PROXY_IP: ${TRUST_PROXY_IP:-no}
       WHATSAPP_NUMBER: ${WHATSAPP_NUMBER:-}
       DATABASE_URL: postgresql://booking_runtime:${RUNTIME_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-booking}-postgres:5432/${BOOKING_DB_NAME:?}
       BOOKING_TOKEN_SECRET: ${BOOKING_TOKEN_SECRET:?}

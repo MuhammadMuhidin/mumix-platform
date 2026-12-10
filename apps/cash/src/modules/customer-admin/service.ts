@@ -1,19 +1,26 @@
 import { z } from "zod";
 import { adminTask } from "@/modules/auth/guards";
-import { grantCredential } from "@/modules/auth/service";
+import { recovery } from "@/modules/auth/customer-recovery";
 import { platformEvent } from "@/modules/audit/service";
 import type { Tx } from "@/shared/db";
-import { missing, conflict } from "@/shared/errors";
-export const emailSchema = z.email().trim().toLowerCase().max(254);
-export const createCustomerInput = z.strictObject({ email: emailSchema });
+import { missing, conflict, Fault } from "@/shared/errors";
+import { normalizeEmail } from "@/shared/password-email/recovery.mjs";
+const customerEmailSchema = z.string().transform((value, ctx) => {
+  try { return normalizeEmail(value); }
+  catch { ctx.addIssue({ code: 'custom', message: 'Email tidak valid.' }); return z.NEVER; }
+});
+export const emailSchema = z.union([customerEmailSchema, z.email().trim().toLowerCase().max(254)]);
+export const createCustomerInput = z.strictObject({ email: customerEmailSchema });
 export const accountInput = z.strictObject({
   customerId: z.uuid(),
-  action: z.enum(["SUSPEND", "RESTORE", "RESET"]),
+  action: z.enum(["SUSPEND", "RESTORE", "RESET", "RESEND_SETUP", "RESEND_RESET"]),
 });
 export async function lockCustomer(tx: Tx, id: string) {
   const [a] = await tx.$queryRaw<
-    { id: string; status: "ACTIVE" | "SUSPENDED"; tenant_id: string }[]
-  >`SELECT a.id,a.status::text,t.id AS tenant_id FROM accounts a JOIN tenants t ON t.owner_id=a.id WHERE a.id=${id}::uuid AND a.role='CUSTOMER' FOR UPDATE OF a`;
+    { id: string; email: string; status: "ACTIVE" | "SUSPENDED"; tenant_id: string; setupPending: boolean }[]
+  >`SELECT a.id,a.email,a.status::text,t.id AS tenant_id,
+      (a.password_hash IS NULL) AS "setupPending"
+     FROM accounts a JOIN tenants t ON t.owner_id=a.id WHERE a.id=${id}::uuid AND a.role='CUSTOMER' FOR UPDATE OF a`;
   if (!a) throw missing();
   await tx.$executeRaw`SELECT lock_tenant(${a.tenant_id}::uuid)`;
   return a;
@@ -26,11 +33,11 @@ export function createCustomer(
   return adminTask(token, async (tx, admin) => {
     const a = await tx.account.create({
       data: { email: input.email, role: "CUSTOMER", tenant: { create: {} } },
-      select: { id: true },
+      select: { id: true, email: true },
     });
-    const credential = await grantCredential(tx, a.id);
+    if (!await recovery.issue(tx, { ...a, setupPending: true }, 'setup')) throw conflict();
     await platformEvent(tx, admin, "CUSTOMER_CREATED", a.id, requestId);
-    return { id: a.id, credential };
+    return a;
   });
 }
 export function changeAccount(
@@ -42,9 +49,7 @@ export function changeAccount(
     const a = await lockCustomer(tx, input.customerId);
     if ((input.action === "RESTORE") !== (a.status === "SUSPENDED"))
       throw conflict();
-    let credential: string | undefined;
-    if (input.action === "RESET") credential = await grantCredential(tx, a.id);
-    else {
+    if (input.action === "SUSPEND" || input.action === "RESTORE") {
       await tx.account.update({
         where: { id: a.id },
         data: { status: input.action === "SUSPEND" ? "SUSPENDED" : "ACTIVE" },
@@ -55,10 +60,17 @@ export function changeAccount(
           data: { revoked_at: new Date() },
         });
         await tx.credential.deleteMany({ where: { user_id: a.id } });
+        await recovery.revoke(tx, a.id);
       }
+    } else {
+      const purpose = input.action === 'RESEND_SETUP' ? 'setup' : 'reset';
+      if (a.setupPending !== (purpose === 'setup') ||
+          (input.action === 'RESEND_RESET' && (await recovery.status(tx, a.id))?.purpose !== 'reset')) throw conflict();
+      if (!await recovery.issue(tx, a, purpose)) throw new Fault(429, 'Email baru saja diminta. Coba lagi dalam satu menit.');
     }
-    await platformEvent(tx, admin, "CUSTOMER_" + input.action, a.id, requestId);
-    return { id: a.id, credential };
+    const event = input.action === 'RESET' ? 'RESET_EMAIL_QUEUED' : input.action;
+    await platformEvent(tx, admin, "CUSTOMER_" + event, a.id, requestId);
+    return { id: a.id, email: a.email };
   });
 }
 export function adminOverview(

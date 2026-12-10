@@ -4,22 +4,35 @@ import {expireHolds} from './engine.mjs';
 import {tx,db,tenantLock,HttpError,audit} from './db.mjs';
 import {randomBytes} from 'node:crypto';
 import {hashPassword} from './auth.mjs';
-const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),username=z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{3,150}$/),money=z.number().int().min(0).max(1000000000000);
+import {customerEmail,isCustomerEmail,passwordRecovery} from './recovery.mjs';
+import {deliveryStatusLabels} from '../shared/password-email/recovery.mjs';
+const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),email=z.string().refine(isCustomerEmail).transform(customerEmail),money=z.number().int().min(0).max(1000000000000);
+const recoveryActions=/** @type {const} */(['reset_owner','resend_setup','resend_reset']);
 const packageData={name,description:z.string().max(3000),price:money,durationDays:z.number().int().min(1).max(3650),regularPrice:money.nullable().optional(),featured:z.boolean().optional()};
 const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('create_package'),...packageData}),
  z.object({action:z.literal('update_package'),id:uuid,...packageData,active:z.boolean()}),
- z.object({action:z.literal('create_owner'),name,username}).strict(),
+ z.object({action:z.literal('create_owner'),name,username:email}).strict(),
  z.object({action:z.literal('activate'),tenantId:uuid,packageId:uuid,reference:name}),
  z.object({action:z.literal('renew'),tenantId:uuid,packageId:uuid,reference:name,expectedEnd:z.string().datetime()}),
- z.object({action:z.literal('reset_owner'),tenantId:uuid}).strict(),
+ z.object({action:z.enum(recoveryActions),tenantId:uuid,email}).strict(),
+ z.object({action:z.literal('migrate_owner_email'),tenantId:uuid,username:z.string().max(150),email}).strict(),
  z.object({action:z.literal('suspend'),tenantId:uuid,state:z.enum(['none','limited','blocked']),reason:name})
 ]);
 export async function adminList(){const [p,t,stats]=await Promise.all([
  db().query('SELECT id,name,description,price,duration_days,active,regular_price,featured FROM packages ORDER BY name,id LIMIT 500'),
- db().query(`SELECT t.id,t.name,t.slug,t.publication,t.suspension,t.expires_at,a.username,(SELECT count(*)::int FROM subscriptions s WHERE s.tenant_id=t.id) AS subscription_count FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner' ORDER BY t.name,t.id LIMIT 500`),
+ db().query(`SELECT t.id,t.name,t.slug,t.publication,t.suspension,t.expires_at,a.username,a.active,a.password_setup_pending,a.id AS account_id,
+  (SELECT count(*)::int FROM subscriptions s WHERE s.tenant_id=t.id) AS subscription_count FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner' ORDER BY t.name,t.id LIMIT 500`),
  db().query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE t.expires_at>now())::int AS active,count(*) FILTER (WHERE t.expires_at<=now())::int AS expired,count(*) FILTER (WHERE t.expires_at IS NULL)::int AS pending,count(*) FILTER (WHERE t.suspension='blocked')::int AS blocked FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner'`)
-]);return {packages:p.rows,tenants:t.rows,tenantSummary:stats.rows[0]};}
+]);
+ const statuses=await passwordRecovery.statuses(db(),t.rows.map(row=>row.account_id));
+ const tenants=t.rows.map(({account_id,...tenant})=>{
+  const delivery=statuses.get(account_id);
+  return {...tenant,hasEmail:isCustomerEmail(tenant.username),
+   delivery:delivery?{purpose:delivery.purpose,label:deliveryStatusLabels[delivery.status]}:null};
+ });
+ return {packages:p.rows,tenants,tenantSummary:stats.rows[0]};
+}
 export async function adminSubscriptionHistory(actor,tenantId,page){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
  if(!uuid.safeParse(tenantId).success||!Number.isSafeInteger(page)||page<1||page>100000)throw new HttpError(400,'Parameter riwayat tidak valid');
@@ -47,8 +60,7 @@ export async function adminCommand(actor,input,preview=false){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
  const parsed=command.safeParse(input);if(!parsed.success)throw new HttpError(400,'Data tidak valid');
  const x=parsed.data;
- const credential=!preview&&['create_owner','reset_owner'].includes(x.action)?randomBytes(32).toString('hex'):null;
- const hash=credential?await hashPassword(credential):null;
+ const hash=!preview&&x.action==='create_owner'?await hashPassword(randomBytes(32).toString('hex')):null;
  return tx(async c=>{
  const valid=await c.query("SELECT 1 FROM accounts a JOIN sessions s ON s.account_id=a.id WHERE a.id=$1 AND a.role='admin' AND a.active AND s.token_hash=$2 AND s.expires_at>now() FOR SHARE OF a",[actor.id,actor.sessionHash]);if(!valid.rowCount)throw new HttpError(403,'Akses ditolak');
  if(x.action==='create_package'||x.action==='update_package'){
@@ -70,11 +82,15 @@ export async function adminCommand(actor,input,preview=false){
  if(x.action==='create_owner'){
   if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
   const tenant=(await c.query('INSERT INTO tenants(name) VALUES($1) RETURNING id',[x.name])).rows[0];
-  await c.query("INSERT INTO accounts(tenant_id,role,username,password_hash,must_change_password,temporary_password_expires_at) VALUES($1,'owner',$2,$3,true,now()+interval '24 hours')",[tenant.id,x.username,hash]);
-  await audit(c,tenant.id,actor.id,x.action,tenant.id);return {...tenant,credential};
+  const owner=(await c.query(`INSERT INTO accounts(tenant_id,role,username,password_hash,password_setup_pending)
+   VALUES($1,'owner',$2,$3,true) RETURNING id`,[tenant.id,x.username,hash])).rows[0];
+  if(!await passwordRecovery.issue(c,{id:owner.id,email:x.username,setupPending:true},'setup'))
+   throw new HttpError(503,'Pengaturan kata sandi belum dapat dijadwalkan.');
+  await audit(c,tenant.id,actor.id,x.action,tenant.id);
+  return {...tenant,email:x.username};
  }
  const t=await tenantLock(c,x.tenantId);
- if(['suspend','reset_owner'].includes(x.action)){if(x.action==='suspend')await expireHolds(c,t.id);const impact=await adminImpact(c,x,t);if(preview)return impact;enforceImpact(impact);}
+ if(x.action==='suspend'){await expireHolds(c,t.id);const impact=await adminImpact(c,x,t);if(preview)return impact;enforceImpact(impact);}
  else if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
  if(x.action==='activate'||x.action==='renew'){
   const p=(await c.query('SELECT id,name,description,price,duration_days FROM packages WHERE id=$1 AND active FOR SHARE',[x.packageId])).rows[0];if(!p)throw new HttpError(404,'Paket tidak aktif');
@@ -90,13 +106,35 @@ export async function adminCommand(actor,input,preview=false){
    ELSE 'Aktivasi pertama' END AS kind`,[t.expires_at,t.id,row.id])).rows[0].kind;
    await c.query('UPDATE tenants SET expires_at=$2 WHERE id=$1',[t.id,row.end_at]);await audit(c,t.id,actor.id,x.action,row.id,{transactionType:kind});return row;
  }
- if(x.action==='reset_owner'){
-  const a=(await c.query("UPDATE accounts SET password_hash=$2,must_change_password=true,temporary_password_expires_at=now()+interval '24 hours' WHERE tenant_id=$1 AND role='owner' RETURNING id",[t.id,hash])).rows[0];
-  if(!a)throw new HttpError(404,'Pemilik tidak ditemukan');
-  await c.query('DELETE FROM sessions WHERE account_id=$1',[a.id]);await audit(c,t.id,actor.id,x.action,a.id);return {ok:true,credential};
+ if(x.action==='reset_owner'||x.action==='resend_setup'||x.action==='resend_reset'||x.action==='migrate_owner_email'){
+  const owner=(await c.query(`SELECT id,username,active,password_setup_pending FROM accounts
+   WHERE tenant_id=$1 AND role='owner' FOR UPDATE`,[t.id])).rows[0];
+  if(!owner)throw new HttpError(404,'Pemilik tidak ditemukan');
+  if(x.action==='migrate_owner_email'){
+   if(owner.username!==x.username||isCustomerEmail(owner.username))throw new HttpError(409,'Identitas akun berubah. Muat ulang halaman.');
+   await c.query('UPDATE accounts SET username=$2 WHERE id=$1',[owner.id,x.email]);
+   await c.query('DELETE FROM sessions WHERE account_id=$1',[owner.id]);
+   await passwordRecovery.revoke(c,owner.id);
+   await audit(c,t.id,actor.id,x.action,owner.id);
+   return {ok:true};
+  }
+  const setup=x.action==='resend_setup';
+  if(!owner.active||t.suspension==='blocked'||owner.username!==x.email||owner.password_setup_pending!==setup)
+   throw new HttpError(409,'Pengiriman tidak tersedia untuk akun ini.');
+  if(x.action==='resend_reset'&&(await passwordRecovery.status(c,owner.id))?.purpose!=='reset')
+   throw new HttpError(409,'Belum ada permintaan reset untuk dikirim ulang.');
+  if(!await passwordRecovery.issue(c,{id:owner.id,email:x.email,setupPending:setup},setup?'setup':'reset'))
+   throw new HttpError(429,'Mohon tunggu sebelum mengirim ulang email.');
+  await audit(c,t.id,actor.id,x.action,owner.id);
+  return {ok:true};
  }
+ if(x.action!=='suspend')throw new HttpError(400,'Data tidak valid');
  await c.query('UPDATE tenants SET suspension=$2,suspended_reason=$3 WHERE id=$1',[t.id,x.state,x.reason]);
- if(x.state==='blocked')await c.query('DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE tenant_id=$1)',[t.id]);
+ if(x.state==='blocked'){
+  const owner=(await c.query("SELECT id FROM accounts WHERE tenant_id=$1 AND role='owner' FOR UPDATE",[t.id])).rows[0];
+  if(owner)await passwordRecovery.revoke(c,owner.id);
+  await c.query('DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE tenant_id=$1)',[t.id]);
+ }
  await audit(c,t.id,actor.id,x.action,t.id,{state:x.state,reason:x.reason});return {ok:true};
  });
 }

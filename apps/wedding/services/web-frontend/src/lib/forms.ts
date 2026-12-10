@@ -3,7 +3,6 @@ import { BackendError } from './backend';
 export interface FormState {
   error?: string;
   success?: string;
-  credential?: string;
   savedVersion?: number;
   previousVersion?: number;
 }
@@ -24,6 +23,7 @@ const messages: Record<string, string> = {
   UPLOAD_MISMATCH: 'Isi berkas berbeda dari jenis atau ukuran yang dipilih.',
   INVALID_MEDIA: 'Berkas tidak dapat dibaca.',
   RATE_LIMITED: 'Terlalu banyak percobaan. Coba lagi dalam satu menit.',
+  RECOVERY_COOLDOWN: 'Email baru saja diminta. Coba lagi dalam satu menit.',
   INVALID_MUSIC: 'Berkas MP3 ditolak. Pilih berkas lain yang valid.',
   MUSIC_FORMAT: 'Format berkas bukan MP3 yang valid. Pilih atau konversi ulang ke MP3.',
   MUSIC_DURATION: 'Durasi musik melebihi 5 menit.',

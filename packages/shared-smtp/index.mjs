@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer';
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from 'node:crypto';
 
 export const TOKEN_TTL = Object.freeze({ setup: 86_400, reset: 1_800 });
@@ -96,7 +97,6 @@ export function senderName(product) {
 export function classifyFailure(error) {
   const code = error?.code;
   const status = Number(error?.responseCode);
-  if (code === 'EAUTH' || code === 'ETLS' || code === 'EENVELOPE') return 'permanent';
   if (status >= 500 && status <= 599) return 'permanent';
   if (status >= 400 && status <= 499) return 'temporary';
   if (['ECONNECTION', 'ETIMEDOUT', 'ESOCKET', 'ECONNRESET', 'EAI_AGAIN'].includes(code)) return 'temporary';
@@ -119,7 +119,10 @@ export function createMailer(createTransport, env, product) {
       const to = normalizeEmail(message.to);
       if (typeof message.subject !== 'string' || !message.subject || /[\r\n]/.test(message.subject) ||
           typeof message.text !== 'string' || typeof message.html !== 'string') throw new Error('INVALID_MESSAGE');
-      const result = await transport.sendMail({ from, to, subject: message.subject, text: message.text, html: message.html });
+      const result = await transport.sendMail({
+        from, to, subject: message.subject, text: message.text, html: message.html,
+        messageId: message.messageId, attachments: message.attachments,
+      });
       if (!Array.isArray(result.accepted) || !result.accepted.some(address => address.toLowerCase() === to)) {
         throw new Error('SMTP_NOT_ACCEPTED');
       }

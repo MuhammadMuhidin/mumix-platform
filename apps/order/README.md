@@ -93,10 +93,13 @@ Produk pemesanan melalui QR meja dengan pembayaran langsung ke kasir. Satu outle
 26. Slug dibuat admin, permanen, unik, reserved names, tidak dialokasikan ulang; keamanan berdasarkan tenant ID.
 27. Katalog hanya melalui QR meja yang valid; tidak ada katalog publik terpisah, delivery atau order dari rumah.
 28. Keranjang localStorage per outlet/meja, kedaluwarsa 24 jam; validasi server; kosongkan setelah sukses; arahkan langsung ke halaman status/struk bertoken tanpa menyimpan tautan pesanan terakhir atau menampilkannya di katalog QR.
-29. Akun dan langganan dibuat atomik setelah pembayaran langganan; password sementara, wajib diganti saat pertama login; renewal aktif menambah dari akhir sebelumnya, expired dari aktivasi baru; histori permanen; tanpa trial.
+29. Admin membuat akun pemilik dengan email. Aktivasi paket dicatat terpisah setelah pembayaran. Perpanjangan paket aktif menambah masa berlaku sebelumnya dan paket kedaluwarsa dimulai dari waktu aktivasi kembali. Histori permanen tanpa trial.
 30. Lock pembayaran sementara atomik, hanya pemegang lock dapat konfirmasi; pelepasan hanya sebelum uang diterima, lease terbatas dan pemeriksaan ketika ditinggalkan; idempotent; jangan menerima pembayaran lagi tanpa rekonsiliasi jika koneksi putus.
 
 ### Siklus kata sandi akun
 
-Ikuti [siklus kata sandi platform](../../README.md#siklus-kata-sandi-akun).
-- Akun yang masih menunggu penggantian kata sandi pada saat migrasi mendapat tenggat 24 jam dari migrasi. Sesi server disimpan sebagai hash dengan expiry 12 jam.
+Pemilik mengatur kata sandi dari email pengaturan yang berlaku 24 jam. Tautan reset berlaku 30 menit dan bisa diminta dari `/login` meskipun paket kedaluwarsa, selama outlet dan akun aktif. Sesi lama dicabut setelah tautan digunakan dan kata sandi baru tersimpan.
+
+Di **Pelanggan → Detail akun**, admin dapat melihat alamat tujuan dan status pengiriman, mengirim ulang tautan, atau menetapkan email pelanggan lama setelah memverifikasi alamat bersama pelanggan. Perubahan identitas menggunakan akun yang sama dan mencabut sesi. Akun lama dapat masuk dengan nama pengguna sampai admin menetapkan email.
+
+Kasir tetap mengikuti [siklus kata sandi operasional](../../README.md#siklus-kata-sandi-akun). Sesi Order disimpan sebagai hash dengan masa berlaku 12 jam. [Konfigurasi SMTP dan verifikasi](../../infra/README.md).

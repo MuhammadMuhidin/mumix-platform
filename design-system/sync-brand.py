@@ -97,13 +97,22 @@ for target in ["apps/booking/src/app/components/secure-password-field.jsx","apps
     else: path.write_bytes(source)
 print("MUMIX password fields: Wedding, Cash, Order, Booking")
 
+for filename in ("password-recovery.jsx", "password-recovery.css"):
+    source=(ROOT/"design-system"/filename).read_bytes()
+    for directory in ["apps/booking/src/app/components","apps/cash/src/app/components","apps/order/src/app/components","apps/wedding/services/web-frontend/src/components"]:
+        path=ROOT/directory/filename
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Password recovery UI drift: "+str(path.relative_to(ROOT)))
+        else: path.write_bytes(source)
+print("MUMIX password recovery: Wedding, Cash, Order, Booking")
+
 source=(ROOT/"design-system/issued-credential.jsx").read_bytes()
-for target in ["apps/booking/src/app/components/issued-credential.jsx","apps/cash/src/app/components/issued-credential.jsx","apps/order/src/app/components/issued-credential.jsx","apps/wedding/services/web-frontend/src/components/issued-credential.jsx"]:
+for target in ["apps/booking/src/app/components/issued-credential.jsx","apps/order/src/app/components/issued-credential.jsx"]:
     path=ROOT/target
     if args.check:
         if path.read_bytes()!=source: raise SystemExit("Issued credential UI drift: "+target)
     else: path.write_bytes(source)
-print("MUMIX issued credentials: Wedding, Cash, Order, Booking")
+print("MUMIX operational credentials: Order, Booking")
 
 
 # Copyright year stays current in browser tabs, including the static portal.

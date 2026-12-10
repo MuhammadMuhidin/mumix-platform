@@ -138,6 +138,12 @@ Baca [topologi service](#topologi-service-wedding) dan [baseline keamanan](#secu
 4. Reverse proxy menuju http://wedding-frontend:3000 (gunakan nama unik ini pada network bersama). Hanya frontend pada network proxy.
 5. Verifikasi login, order, publish, upload, worker, RSVP dan seluruh tema.
 
+### Email akun pelanggan
+
+Admin membuat akun dari **Data Pelanggan**. Wedding menyimpan akun, token 24 jam, dan antrean email terenkripsi di auth-db dalam satu transaksi. Pelanggan menetapkan kata sandi dari email lalu masuk di `/dashboard/login`. Pemulihan mandiri tersedia lewat **Lupa kata sandi?**. Admin dapat menerbitkan atau mengirim ulang tautan reset 30 menit ke email pelanggan, serta mengirim ulang tautan pengaturan sebelum pengaturan berhasil. Versi akun bertambah ketika kata sandi selesai diubah, sehingga setiap sesi Redis lama langsung ditolak. Status akun, pesanan dan undangan mengikuti aturan yang sudah berlaku.
+
+Hanya layanan `core` yang memakai SMTP. Siapkan konfigurasi pusat dan kunci outbox Wedding menurut [operasi SMTP](../../README.md#siklus-kata-sandi-akun). `APP_ORIGIN` adalah origin frontend yang dipakai untuk tautan email dan pemeriksaan Origin pada BFF. Aktifkan `TRUST_INGRESS_REAL_IP=true` di belakang reverse proxy yang menimpa `X-Real-IP`, agar pembatas per-IP memakai alamat klien. Status **Diterima server email** berarti SMTP mengonfirmasi penerimaan pesan.
+
 ### Update
 Dari root, pilih revisi dengan `git pull --ff-only`, lalu `make update PRODUCT=wedding`; operator memakai checkout saat ini, build selektif berdasarkan tree Git, init database logis, migrasi Prisma dan provisioning sebelum mengganti aplikasi. Gunakan FORCE_BUILD=1 make update PRODUCT=wedding jika perlu build ulang; cache Docker tetap digunakan. SECURITY_GATE=1 make update PRODUCT=wedding menjalankan source security scans. Jangan prune image/cache setiap update. Jangan ubah password root database atau MinIO di .env saja; rotasi perlu direncanakan. Tidak ada rollback otomatis; cek kompatibilitas schema.
 
@@ -407,6 +413,9 @@ pnpm --dir tests/e2e install --frozen-lockfile
 pnpm --dir tests/e2e exec playwright install chromium
 export E2E_BASE_URL=http://localhost:3000
 export E2E_ADMIN_EMAIL="$ADMIN_EMAIL" E2E_ADMIN_PASSWORD="$ADMIN_PASSWORD"
+export E2E_COMPOSE_PROJECT=wedding-e2e
+# Gunakan project Compose ini sejak provisioning, APP_ORIGIN=$E2E_BASE_URL,
+# serta SMTP_OUTBOX_KEY sintetis yang sama di core dan shell tes. Jangan set SMTP_HOST.
 pnpm --dir tests/e2e test
 ```
 

@@ -89,6 +89,9 @@ def compose(revision, *args, capture=False, stdin=None):
     env["COMPOSE_PROJECT_NAME"] = "order"
     env["COMPOSE_REMOVE_ORPHANS"] = "false"
     env["ORDER_REVISION"] = revision
+    env.pop("MUMIX_SMTP_DIRECTORY", None)
+    if args[:1] == ("up",) and "frontend" in args and env.get("MUMIX_SMTP_PRODUCTION_DIRECTORY") == str(ROOT.parents[1]):
+        env["MUMIX_SMTP_DIRECTORY"] = env["MUMIX_SMTP_PRODUCTION_DIRECTORY"]
     build_files = ["-f", "infra/compose.build-ca.yml"] if env.get("BUILD_CA") else []
     return run("docker", "compose", "--project-name", "order", "--env-file", str(ENV),
                "-f", "docker-compose.yml", "-f", "docker-compose.prod.yml", *build_files, *args,

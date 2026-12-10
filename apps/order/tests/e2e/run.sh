@@ -15,12 +15,29 @@ E2E_ADMIN_USERNAME="e2e-admin-$(node -e 'console.log(require("node:crypto").rand
 E2E_ADMIN_PASSWORD="$(node -e 'console.log(require("node:crypto").randomBytes(24).toString("hex"))')"
 printf '%s' "$E2E_ADMIN_PASSWORD" |
   bash infra/local.sh --profile provision run --rm -T migrate scripts/admin.mjs "$E2E_ADMIN_USERNAME"
-# The layout/password suite uses six admin logins; lifecycle uses six more.
-# Separate disposable identities keep the real 10-login/15-minute rate limit intact.
-unset E2E_LIFECYCLE_ADMIN_USERNAME E2E_LIFECYCLE_ADMIN_PASSWORD
-export E2E_LIFECYCLE_ADMIN_USERNAME E2E_LIFECYCLE_ADMIN_PASSWORD
-E2E_LIFECYCLE_ADMIN_USERNAME="e2e-cycle-$(node -e 'console.log(require("node:crypto").randomBytes(6).toString("hex"))')"
-E2E_LIFECYCLE_ADMIN_PASSWORD="$(node -e 'console.log(require("node:crypto").randomBytes(24).toString("hex"))')"
-printf '%s' "$E2E_LIFECYCLE_ADMIN_PASSWORD" |
-  bash infra/local.sh --profile provision run --rm -T migrate scripts/admin.mjs "$E2E_LIFECYCLE_ADMIN_USERNAME"
-npm run test:e2e -- --forbid-only
+ORDER_TEST_SMTP_OUTBOX_KEY=$(sed -n 's/^SMTP_OUTBOX_KEY=//p' .local/.env.smtp.order)
+[[ $ORDER_TEST_SMTP_OUTBOX_KEY =~ ^[a-f0-9]{64}$ ]]
+export ORDER_TEST_SMTP_OUTBOX_KEY
+
+lifecycle=tests/e2e/order-lifecycle-contract.spec.ts
+other_specs=()
+for spec in tests/e2e/*.spec.ts; do
+  if [[ $spec != "$lifecycle" ]]; then other_specs+=("$spec"); fi
+done
+failed=0
+npm run test:e2e -- --forbid-only --output test-results/admin-and-ui "${other_specs[@]}" || failed=1
+
+# The schema permits one platform admin. Give the independent lifecycle suite a
+# fresh login identity on the disposable stack without changing rate limits.
+export E2E_LIFECYCLE_ADMIN_USERNAME="e2e-cycle-$(node -e 'console.log(require("node:crypto").randomBytes(6).toString("hex"))')"
+export E2E_LIFECYCLE_ADMIN_PASSWORD="$E2E_ADMIN_PASSWORD"
+moved=$(bash infra/local.sh exec -T postgres psql -qXAt -v ON_ERROR_STOP=1 -U postgres -d order \
+  -v "previous=$E2E_ADMIN_USERNAME" -v "next=$E2E_LIFECYCLE_ADMIN_USERNAME" <<'SQL'
+UPDATE accounts SET username = :'next'
+WHERE role = 'ADMIN' AND username = :'previous'
+RETURNING username;
+SQL
+)
+[[ $moved == "$E2E_LIFECYCLE_ADMIN_USERNAME" ]]
+npm run test:e2e -- --forbid-only --output test-results/lifecycle "$lifecycle" || failed=1
+exit "$failed"

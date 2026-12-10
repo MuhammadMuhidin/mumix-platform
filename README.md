@@ -30,12 +30,9 @@ Gunakan lockfile dan tes tiap produk; Landing npm ci + npm ci --prefix tooling/l
 
 ## Siklus kata sandi akun
 
-Berlaku untuk Wedding, Cash, Order dan Booking, dengan autentikasi, data dan sesi masing-masing tetap independen.
+Admin membuat akun pelanggan dengan email di Wedding, Cash, Order, dan Booking. Pelanggan mengatur kata sandi melalui tautan sekali pakai yang berlaku 24 jam. Reset melalui halaman login atau dashboard admin menerbitkan tautan sekali pakai yang berlaku 30 menit dan mencabut sesi lama setelah kata sandi berubah. Langganan mengikuti alur aktivasi, renewal, dan reaktivasi pada masing-masing produk. Status **Diterima server email** menunjukkan penerimaan oleh server SMTP.
 
-- Pelanggan/pemilik baru atau direset (termasuk kasir Order dan staf Booking) mendapat kata sandi sementara 24 jam, CSPRNG 32 byte (64 hex), diterbitkan server setelah transaksi berhasil, disimpan sebagai hash Argon2id. Form provisioning tidak menerima password pilihan operator; admin platform memakai CLI bootstrap/reset terpisah.
-- Sesi login pertama terbatas sampai password pribadi 15–128 karakter, berbeda dan dikonfirmasi; tidak perlu input ulang password sementara. Akun aktif lama tidak dipaksa ganti melalui migrasi.
-- Ganti mandiri melalui menu akun memerlukan password saat ini dan konfirmasi password baru. Reset/ganti mencabut sesi lama dan dicatat dalam audit; jangan simpan atau log credential plaintext.
-- Pemulihan admin produksi mengikuti [runbook operator](infra/README.md#pemulihan-admin).
+Pelanggan lama yang memakai nama pengguna di Order atau Booking tetap dapat masuk. Operator dapat memperbarui identitas akun tersebut dengan email pelanggan yang sudah dikonfirmasi. Staf dan kasir tetap menggunakan mekanisme kredensial operasional masing-masing. Admin platform dipulihkan melalui CLI. [Konfigurasi dan verifikasi SMTP](infra/README.md#smtp-pelanggan) · [Pemulihan admin](infra/README.md#pemulihan-admin)
 
 ### Shared scanner
 
