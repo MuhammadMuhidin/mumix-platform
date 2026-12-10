@@ -26,7 +26,7 @@ export function RenewalFields({plans,end,now}:{plans:Choice[];end:string;now:num
 }
 type RecoveryAccount={
  username:string;active:boolean;setupPending:boolean;hasEmail:boolean;
- delivery:{purpose:"setup"|"reset";label:string}|null;
+ delivery:{purpose:"setup"|"reset";status:string;label:string;smtpLabel:string}|null;
 };
 const recoveryLabels={
  reset:"Reset kata sandi",
@@ -92,14 +92,15 @@ export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId
     </fieldset>
    </form>
    {owner&&<div className="stack">
-    {owner.delivery&&<p>Pengiriman terakhir {owner.delivery.purpose==="setup"?"pengaturan":"reset"} · <strong>{owner.delivery.label}</strong></p>}
-    {owner.delivery&&<button type="button" className="secondary" disabled={pending||refreshing} onClick={()=>startRefresh(()=>router.refresh())}>{refreshing?"Memuat…":"Perbarui status pengiriman"}</button>}
+    <p>Kata sandi: <strong>{owner.delivery?.label??(owner.setupPending?"Belum diatur":"Sudah diatur")}</strong></p>
+     {owner.delivery&&!["completed","expired"].includes(owner.delivery.status)&&<p>Email: {owner.delivery.smtpLabel}</p>}
+    {owner.delivery&&<button type="button" className="secondary" disabled={pending||refreshing} onClick={()=>startRefresh(()=>router.refresh())}>{refreshing?"Memuat…":"Perbarui status kata sandi"}</button>}
     {owner.hasEmail&&enabled&&owner.active&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("change_email")}>{recoveryLabels.change_email}</button>}
      {!owner.hasEmail?<button type="button" className="secondary" disabled={pending} onClick={()=>choose("migrate")}>{recoveryLabels.migrate}</button>:
      enabled&&owner.active&&(owner.setupPending?
       <button type="button" className="secondary" disabled={pending} onClick={()=>choose("resend_setup")}>{recoveryLabels.resend_setup}</button>:<>
        <button type="button" className="secondary" disabled={pending} onClick={()=>choose("reset")}>{recoveryLabels.reset}</button>
-       {owner.delivery?.purpose==="reset"&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("resend_reset")}>{recoveryLabels.resend_reset}</button>}
+       {owner.delivery?.purpose==="reset"&&owner.delivery.status!=="completed"&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("resend_reset")}>{recoveryLabels.resend_reset}</button>}
       </>)}
    </div>}
   </>}

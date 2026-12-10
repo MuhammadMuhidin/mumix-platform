@@ -540,6 +540,8 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-theme-cover--botanical {
   background: linear-gradient(100deg, #fffdf4e8, #e3e9d78f), url('/storefront/wedding-flowers.webp') center / cover;
 }
+.mumix-customer-table .mumix-customer-password { margin: .4rem 0 0; }
+.mumix-customer-table .mumix-customer-delivery { margin: .2rem 0 0; font-size: .85em; }
 .mumix-customer-table summary { border-radius: .3rem; padding: .3rem; }
 .mumix-customer-table summary:hover { background: #e3f0e9; }
 
@@ -1846,7 +1848,7 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
 @media(max-width:44rem){
  .mumix-customer-table,.mumix-customer-table tbody{display:block;width:100%}
  .mumix-customer-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
- .mumix-customer-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px}
+ .mumix-customer-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px}
  .mumix-customer-table tbody th:first-child,.mumix-customer-table tbody td{display:block;width:auto;min-width:0;padding:0;overflow-wrap:anywhere}
  .mumix-customer-table tbody td:last-child{grid-column:1/-1}
  .mumix-customer-table tbody td:last-child>details{margin:0}

@@ -1,3 +1,4 @@
+import { canResendReset } from '@/shared/password-email/recovery.mjs';
 import { z } from "zod";
 import { adminTask } from "@/modules/auth/guards";
 import { recovery } from "@/modules/auth/customer-recovery";
@@ -77,7 +78,7 @@ export function changeAccount(
     } else {
       const purpose = input.action === 'RESEND_SETUP' ? 'setup' : 'reset';
       if (a.setupPending !== (purpose === 'setup') ||
-          (input.action === 'RESEND_RESET' && (await recovery.status(tx, a.id))?.purpose !== 'reset')) throw conflict();
+          (input.action === 'RESEND_RESET' && !canResendReset(await recovery.status(tx, a.id)))) throw conflict();
       if (!await recovery.issue(tx, a, purpose)) throw new Fault(429, 'Email baru saja diminta. Coba lagi dalam satu menit.');
     }
     const event = input.action === 'RESET' ? 'RESET_EMAIL_QUEUED' : input.action;

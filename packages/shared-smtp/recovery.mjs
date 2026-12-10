@@ -19,6 +19,23 @@ export const deliveryStatusLabels = Object.freeze({
   expired: 'Kedaluwarsa',
 });
 
+// Delivery is transport history; password completion comes from the token, not SMTP.
+export function passwordStatusLabel(delivery, setupPending) {
+  if (!delivery) return setupPending ? 'Belum diatur' : 'Sudah diatur';
+  switch (delivery.status) {
+    case 'completed': return delivery.purpose === 'setup' ? 'Sudah diatur' : 'Kata sandi diperbarui';
+    case 'accepted': return delivery.purpose === 'setup' ? 'Menunggu pengaturan kata sandi' : 'Menunggu reset kata sandi';
+    case 'expired': return 'Tautan kedaluwarsa';
+    case 'failed': return 'Pengiriman email gagal';
+    case 'processing': return 'Pengiriman email diproses';
+    default: return 'Menunggu pengiriman';
+  }
+}
+
+export function canResendReset(delivery) {
+  return delivery?.purpose === 'reset' && delivery.status !== 'completed';
+}
+
 export function validPassword(value) {
   return typeof value === 'string' && value.length >= 15 && value.length <= 128;
 }
@@ -243,15 +260,16 @@ export function createRecovery(options) {
     if (!accountIds.length) return new Map();
     const rows = await query(tx, `
       SELECT DISTINCT ON (t.account_id) t.account_id, t.purpose,
-        CASE WHEN ${processable}
-               AND (t.expires_at <= clock_timestamp() OR t.consumed_at IS NOT NULL OR t.revoked_at IS NOT NULL)
-             THEN 'expired' ELSE o.status END AS status,
-        o.updated_at
+        CASE WHEN t.consumed_at IS NOT NULL THEN 'completed'
+             WHEN t.revoked_at IS NOT NULL OR t.expires_at <= clock_timestamp() THEN 'expired'
+             ELSE o.status END AS status,
+        o.status AS smtp_status,
+        GREATEST(o.updated_at, t.consumed_at, t.revoked_at) AS updated_at
       FROM customer_password_tokens t JOIN customer_password_outbox o ON o.id = t.id
       WHERE t.account_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)
       ORDER BY t.account_id, t.issued_at DESC, t.id DESC`, [JSON.stringify(accountIds)]);
     return new Map(rows.map(row => [row.account_id, {
-      purpose: row.purpose, status: row.status, updatedAt: new Date(row.updated_at),
+      purpose: row.purpose, status: row.status, smtpStatus: row.smtp_status, updatedAt: new Date(row.updated_at),
     }]));
   }
 

@@ -5,7 +5,7 @@ import {tx,db,tenantLock,HttpError,audit} from './db.mjs';
 import {randomBytes} from 'node:crypto';
 import {hashPassword} from './auth.mjs';
 import {customerEmail,isCustomerEmail,passwordRecovery} from './recovery.mjs';
-import {deliveryStatusLabels} from '../shared/password-email/recovery.mjs';
+import {canResendReset,deliveryStatusLabels,passwordStatusLabel} from '../shared/password-email/recovery.mjs';
 const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),email=z.string().refine(isCustomerEmail).transform(customerEmail),money=z.number().int().min(0).max(1000000000000);
 const recoveryActions=/** @type {const} */(['reset_owner','resend_setup','resend_reset']);
 const packageData={name,description:z.string().max(3000),price:money,durationDays:z.number().int().min(1).max(3650),regularPrice:money.nullable().optional(),featured:z.boolean().optional()};
@@ -30,7 +30,7 @@ export async function adminList(){const [p,t,stats]=await Promise.all([
  const tenants=t.rows.map(({account_id,...tenant})=>{
   const delivery=statuses.get(account_id);
   return {...tenant,hasEmail:isCustomerEmail(tenant.username),
-   delivery:delivery?{purpose:delivery.purpose,label:deliveryStatusLabels[delivery.status]}:null};
+   delivery:delivery?{purpose:delivery.purpose,status:delivery.status,label:passwordStatusLabel(delivery,tenant.password_setup_pending),smtpLabel:deliveryStatusLabels[delivery.smtpStatus]}:null};
  });
  return {packages:p.rows,tenants,tenantSummary:stats.rows[0]};
 }
@@ -134,7 +134,7 @@ export async function adminCommand(actor,input,preview=false){
   const setup=x.action==='resend_setup';
   if(!owner.active||t.suspension==='blocked'||owner.username!==x.email||owner.password_setup_pending!==setup)
    throw new HttpError(409,'Pengiriman tidak tersedia untuk akun ini.');
-  if(x.action==='resend_reset'&&(await passwordRecovery.status(c,owner.id))?.purpose!=='reset')
+  if(x.action==='resend_reset'&&!canResendReset(await passwordRecovery.status(c,owner.id)))
    throw new HttpError(409,'Belum ada permintaan reset untuk dikirim ulang.');
   if(!await passwordRecovery.issue(c,{id:owner.id,email:x.email,setupPending:setup},setup?'setup':'reset'))
    throw new HttpError(429,'Mohon tunggu sebelum mengirim ulang email.');

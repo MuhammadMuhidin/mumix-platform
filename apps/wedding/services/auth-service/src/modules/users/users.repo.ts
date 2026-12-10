@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { lockRecoveryCustomer, type WeddingRecovery } from '@/modules/auth/customer-recovery';
 import { ApiError } from '@/shared/http';
-import { deliveryStatusLabels } from '@/shared/password-email/recovery.mjs';
+import { canResendReset, deliveryStatusLabels, passwordStatusLabel } from '@/shared/password-email/recovery.mjs';
 
 const userFields = {
   id: true, email: true, role: true, deletedAt: true, version: true,
@@ -28,7 +28,7 @@ export function createUsersRepo(prisma: PrismaClient, recovery: WeddingRecovery)
           const status = statuses.get(id);
           return {
             id, setupPending: passwordSetupPending,
-            delivery: status ? { ...status, label: deliveryStatusLabels[status.status] } : null,
+            delivery: status ? { ...status, label: passwordStatusLabel(status, passwordSetupPending), smtpLabel: deliveryStatusLabels[status.smtpStatus] } : null,
           };
         });
       });
@@ -94,7 +94,7 @@ export function createUsersRepo(prisma: PrismaClient, recovery: WeddingRecovery)
         const customer = await lockRecoveryCustomer(tx, { accountId: id });
         const purpose = action === 'resend-setup' ? 'setup' : 'reset';
         if (!customer || customer.version !== expectedVersion || customer.setupPending !== (purpose === 'setup') ||
-            (action === 'resend-reset' && (await recovery.status(tx, id))?.purpose !== 'reset')) {
+            (action === 'resend-reset' && !canResendReset(await recovery.status(tx, id)))) {
           throw new ApiError(409, 'USER_UPDATE_CONFLICT', 'Customer state or version has changed');
         }
         if (!await recovery.issue(tx, customer, purpose)) {

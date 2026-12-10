@@ -123,6 +123,7 @@ test('setup and outbox roll back together; one concurrent consumer updates crede
   });
   assert.deepEqual([(await job(account)).status, (await job(account)).payload], ['expired', null]);
   assert.equal(await recovery.consume(token, password, '192.0.2.11'), 'invalid');
+  assert.equal((await transaction(tx => recovery.status(tx, account.id))).status, 'completed');
 });
 
 test('public requests are generic, rate limited and recover expired subscriptions while excluding other roles and blocked users', async () => {
@@ -250,4 +251,23 @@ test('expired claim is recovered; simultaneous worker cannot claim fenced job; s
     lease_until=clock_timestamp()-interval '1 second' WHERE id=$1`, [lostJob.id, randomUUID()]);
   assert.equal(await recovery.deliverNext(mailer), false);
   assert.deepEqual([(await job(lost)).status, (await job(lost)).payload], ['failed', null]);
+});
+
+test('accepted SMTP history does not mask consumed or expired reset links', async () => {
+  const account = await fixture();
+  assert.equal(await issue(account), true);
+  const token = await tokenFor(account);
+  const row = await job(account);
+  await pool.query("UPDATE customer_password_outbox SET status='accepted',payload=NULL WHERE id=$1", [row.id]);
+  const read = () => transaction(tx => recovery.status(tx, account.id));
+  assert.equal((await read()).status, 'accepted');
+  assert.equal(await recovery.consume(token, password, '192.0.2.90'), 'changed');
+  assert.equal((await read()).status, 'completed');
+  assert.equal((await read()).smtpStatus, 'accepted');
+  assert.equal(await issue(account), true);
+  const next = await job(account);
+  await pool.query("UPDATE customer_password_outbox SET status='accepted',payload=NULL WHERE id=$1", [next.id]);
+  await pool.query("UPDATE customer_password_tokens SET issued_at=clock_timestamp()-interval '31 minutes',expires_at=clock_timestamp()-interval '1 minute' WHERE id=$1", [next.id]);
+  assert.equal((await read()).status, 'expired');
+  assert.equal((await read()).smtpStatus, 'accepted');
 });
