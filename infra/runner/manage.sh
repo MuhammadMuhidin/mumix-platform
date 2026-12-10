@@ -83,7 +83,7 @@ case "${1:-}" in
       --user 1001:1001 --cpus 1 --memory 3072m --memory-swap 3072m --pids-limit 512 \
       --tmpfs /home/runner:rw,exec,nosuid,nodev,size=2560m,uid=1001,gid=1001,mode=0700 \
       --tmpfs /tmp:rw,exec,nosuid,nodev,size=256m,uid=1001,gid=1001,mode=1777 \
-      --entrypoint /bin/bash mumix-ci-runner:local -euc 'test "$(id -u)" = 1001; test ! -S /var/run/docker.sock; test "$(node --version)" = v24.22.3; test "$(pnpm --version)" = 11.25.0; psql --version; cp -a --no-preserve=ownership /opt/runner-seed/. /home/runner/; cd /home/runner; ./bin/Runner.Listener --version'
+      --entrypoint /bin/bash mumix-ci-runner:local -euc 'test "$(id -u)" = 1001; test ! -S /var/run/docker.sock; test "$(node --version)" = v24.22.3; test "$(pnpm --version)" = 11.25.0; psql --version; ffmpeg -version >/dev/null; ffprobe -version >/dev/null; cp -a --no-preserve=ownership /opt/runner-seed/. /home/runner/; cd /home/runner; ./bin/Runner.Listener --version'
     ;;
   preflight)
     validate

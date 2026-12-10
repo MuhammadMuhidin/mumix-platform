@@ -3,6 +3,8 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 root=$PWD
+[[ "${RUNNER_ENVIRONMENT:-}" == self-hosted && "${MUMIX_CI_RUNNER:-}" == 1 ]]
+[[ "$(id -u)" == 1001 && "$HOME" == /home/runner && ! -S /var/run/docker.sock ]]
 [[ "$(node --version)" == v24.22.3 ]]
 [[ "$(pnpm --version)" == 11.25.0 ]]
 export CI=true NODE_OPTIONS=--max-old-space-size=1536 npm_config_cache=/home/runner/.npm

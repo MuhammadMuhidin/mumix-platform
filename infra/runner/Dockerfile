@@ -7,7 +7,7 @@ COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
     && apt-get update \
-    && apt-get install -y --no-install-recommends python3 make ca-certificates libatomic1 postgresql-client \
+    && apt-get install -y --no-install-recommends python3 make ca-certificates libatomic1 postgresql-client ffmpeg g++ pkg-config \
     && rm -rf /var/lib/apt/lists/* \
     && npm install --global --no-audit --no-fund pnpm@11.25.0 \
     && test "$(id -u runner)" = 1001 \
@@ -19,5 +19,5 @@ RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 COPY --chmod=0555 entrypoint.sh /usr/local/bin/mumix-runner
 USER 1001:1001
 WORKDIR /home/runner
-ENV HOME=/home/runner RUNNER_TOOL_CACHE=/home/runner/_tool CI=true
+ENV HOME=/home/runner RUNNER_TOOL_CACHE=/home/runner/_tool CI=true MUMIX_CI_RUNNER=1
 ENTRYPOINT ["/usr/local/bin/mumix-runner"]
