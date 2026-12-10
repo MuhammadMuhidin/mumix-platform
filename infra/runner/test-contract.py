@@ -1,5 +1,7 @@
 """Local tests: validate fail-closed Compose contract and shell syntax without Docker."""
 import copy
+import os
+import tempfile
 import importlib.util
 from pathlib import Path
 import subprocess
@@ -74,6 +76,45 @@ class Contract(unittest.TestCase):
         candidate["networks"]["ci"]["external"] = True
         with self.assertRaises(ValueError):
             validator.validate(candidate)
+
+    def test_firewall_scoped_hook(self):
+        # Simulated iptables output, not a real host firewall or reachability test.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            chains = {
+                "FORWARD": "-P FORWARD DROP\n-A FORWARD -i br-mumix-ci -j MUMIX-CI-EGRESS\n-A FORWARD -j ts-forward\n-A FORWARD -j DOCKER-USER\n",
+                "INPUT": "-P INPUT DROP\n-A INPUT -i br-mumix-ci -j DROP\n-A INPUT -j ts-input\n",
+                "DOCKER-USER": "-N DOCKER-USER\n-A DOCKER-USER -i br-mumix-ci -j MUMIX-CI-EGRESS\n",
+                "MUMIX-CI-EGRESS": "-N MUMIX-CI-EGRESS\n-A MUMIX-CI-EGRESS -o tailscale0 -j DROP\n" + "".join(
+                    f"-A MUMIX-CI-EGRESS -d {cidr} -j DROP\n" for cidr in (
+                        "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8",
+                        "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/4",
+                    )
+                ) + "-A MUMIX-CI-EGRESS -p tcp -m tcp --dport 443 -j RETURN\n-A MUMIX-CI-EGRESS -j DROP\n",
+            }
+            for name, content in chains.items():
+                (root / name).write_text(content)
+            for name, content in {
+                "iptables": '#!/bin/sh\n[ "$1" = -S ] && cat "$MUMIX_TEST_RULES/$2"\n',
+                "sudo": '#!/bin/sh\n[ "$1" = -n ] || exit 1\nshift\nexec "$@"\n',
+            }.items():
+                script = root / name
+                script.write_text(content)
+                script.chmod(0o700)
+            env = dict(os.environ, PATH=str(root) + ":" + os.environ["PATH"], MUMIX_TEST_RULES=str(root))
+            def check():
+                return subprocess.run(["bash", str(ROOT / "network-check.sh")], env=env, capture_output=True, text=True)
+            self.assertEqual(check().returncode, 0)
+            for name, unsafe in (
+                ("FORWARD", "-P FORWARD DROP\n-A FORWARD -j ts-forward\n-A FORWARD -i br-mumix-ci -j MUMIX-CI-EGRESS\n"),
+                ("FORWARD", "-P FORWARD DROP\n-A FORWARD -j DOCKER-USER\n"),
+                ("INPUT", "-P INPUT DROP\n-A INPUT -j ts-input\n-A INPUT -i br-mumix-ci -j DROP\n"),
+                ("MUMIX-CI-EGRESS", chains["MUMIX-CI-EGRESS"].replace("-A MUMIX-CI-EGRESS -o tailscale0 -j DROP\n", "")),
+            ):
+                with self.subTest(chain=name, unsafe=unsafe):
+                    (root / name).write_text(unsafe)
+                    self.assertNotEqual(check().returncode, 0)
+                    (root / name).write_text(chains[name])
 
     def test_shell_syntax(self):
         files = sorted(ROOT.glob("*.sh")) + [ROOT.parents[1] / "apps/order/tests/integration/run.sh"]
