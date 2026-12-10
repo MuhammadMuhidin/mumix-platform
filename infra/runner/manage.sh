@@ -13,7 +13,7 @@ network_review(){
   if (( EUID != 0 )); then sudo -v; fi
   bash network-check.sh || die 'Firewall CI belum memenuhi kontrak; runner tidak dijalankan.'
 }
-fixture_image_fingerprint(){
+image_fingerprint(){
   sha256sum Dockerfile entrypoint.sh .dockerignore | sha256sum | cut -d ' ' -f 1
 }
 prepare_images(){
@@ -47,7 +47,7 @@ smoke(){
     --tmpfs /tmp:rw,exec,nosuid,nodev,size=256m,uid=1001,gid=1001,mode=1777 \
     --entrypoint /bin/bash mumix-ci-runner:local -euc 'test "$(id -u)" = 1001; test ! -S /var/run/docker.sock; test "$(node --version)" = v24.22.3; test "$(pnpm --version)" = 11.25.0; psql --version; ffmpeg -version >/dev/null; ffprobe -version >/dev/null; cp -a --no-preserve=ownership /opt/runner-seed/. /home/runner/; cd /home/runner; ./bin/Runner.Listener --version'
 }
-start(){
+fixture_start(){
   "${dc[@]}" down --remove-orphans || return 1
   "${dc[@]}" up -d --no-build --pull never runner || return 1
   "${dc[@]}" up -d --no-build --pull never --wait --wait-timeout 120 postgres redis || return 1

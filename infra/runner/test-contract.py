@@ -134,6 +134,7 @@ class Contract(unittest.TestCase):
             with self.subTest(current=current, missing=missing, consent=consent):
                 shell = r'''
 source "$1"
+declare -F image_fingerprint fixture_start fixture_check start smoke >/dev/null
 image_fingerprint(){ echo desired; }
 docker(){
   if [[ "$1 $2" == "image inspect" ]]; then
