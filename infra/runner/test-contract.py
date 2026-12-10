@@ -104,17 +104,23 @@ class Contract(unittest.TestCase):
             env = dict(os.environ, PATH=str(root) + ":" + os.environ["PATH"], MUMIX_TEST_RULES=str(root))
             def check():
                 return subprocess.run(["bash", str(ROOT / "network-check.sh")], env=env, capture_output=True, text=True)
-            self.assertEqual(check().returncode, 0)
+            result = check()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             for name, unsafe in (
                 ("FORWARD", "-P FORWARD DROP\n-A FORWARD -j ts-forward\n-A FORWARD -i br-mumix-ci -j MUMIX-CI-EGRESS\n"),
                 ("FORWARD", "-P FORWARD DROP\n-A FORWARD -j DOCKER-USER\n"),
                 ("INPUT", "-P INPUT DROP\n-A INPUT -j ts-input\n-A INPUT -i br-mumix-ci -j DROP\n"),
                 ("MUMIX-CI-EGRESS", chains["MUMIX-CI-EGRESS"].replace("-A MUMIX-CI-EGRESS -o tailscale0 -j DROP\n", "")),
+                ("DOCKER-USER", "-N DOCKER-USER\n"),
+                ("MUMIX-CI-EGRESS", chains["MUMIX-CI-EGRESS"].replace("--dport 443", "--dport 80")),
+                ("MUMIX-CI-EGRESS", chains["MUMIX-CI-EGRESS"] + "-A MUMIX-CI-EGRESS -j ACCEPT\n"),
             ):
                 with self.subTest(chain=name, unsafe=unsafe):
                     (root / name).write_text(unsafe)
                     self.assertNotEqual(check().returncode, 0)
                     (root / name).write_text(chains[name])
+            (root / "MUMIX-CI-EGRESS").unlink()
+            self.assertNotEqual(check().returncode, 0)
 
     def test_shell_syntax(self):
         files = sorted(ROOT.glob("*.sh")) + [ROOT.parents[1] / "apps/order/tests/integration/run.sh"]
