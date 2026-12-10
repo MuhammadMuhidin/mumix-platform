@@ -24,6 +24,11 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
           persist-credentials: false
+      - name: Shared SMTP contracts
+        if: inputs.product != 'landing'
+        run: |
+          python3 -B packages/shared-smtp/sync.py --check
+          node --test packages/shared-smtp/index.test.mjs
       - name: All products (sequential)
         if: inputs.product == 'all'
         run: python3 -B infra/runner/ci-all.py
