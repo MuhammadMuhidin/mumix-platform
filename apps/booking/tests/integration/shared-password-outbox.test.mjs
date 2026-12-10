@@ -149,11 +149,13 @@ test('public requests are generic, rate limited and recover expired subscription
   assert.equal(revoked.rows[0].status, 'expired');
   assert.equal(revoked.rows[0].payload, null);
   assert.ok(revoked.rows[0].revoked_at);
-  await pool.query(`UPDATE customer_password_tokens SET issued_at=clock_timestamp()-interval '31 minutes',
-    expires_at=clock_timestamp()-interval '1 minute' WHERE token_hash=$1`, [hashToken(current)]);
+  await pool.query(`UPDATE customer_password_tokens SET issued_at=issued_at-interval '31 minutes',
+    expires_at=expires_at-interval '31 minutes' WHERE account_id=$1`, [owner.id]);
   assert.equal(await recovery.consume(current, password, '192.0.2.31'), 'expired');
   assert.equal(await recovery.deliverNext({ async send() { assert.fail('Expired token must not send'); } }), false);
-  assert.deepEqual([(await job(owner)).status, (await job(owner)).payload], ['expired', null]);
+  const expiredJob = await job(owner);
+  assert.equal(expiredJob.token_hash, hashToken(current));
+  assert.deepEqual([expiredJob.status, expiredJob.payload], ['expired', null]);
 
   const limited = await fixture();
   await Promise.all(Array.from({ length: 30 }, () => recovery.request(unknown, '192.0.2.40')));
@@ -264,10 +266,13 @@ test('accepted SMTP history does not mask consumed or expired reset links', asyn
   assert.equal(await recovery.consume(token, password, '192.0.2.90'), 'changed');
   assert.equal((await read()).status, 'completed');
   assert.equal((await read()).smtpStatus, 'accepted');
+  // Age the whole account history equally, keeping the newer reset newer than the consumed one.
   assert.equal(await issue(account), true);
   const next = await job(account);
+  assert.notEqual(next.id, row.id);
   await pool.query("UPDATE customer_password_outbox SET status='accepted',payload=NULL WHERE id=$1", [next.id]);
-  await pool.query("UPDATE customer_password_tokens SET issued_at=clock_timestamp()-interval '31 minutes',expires_at=clock_timestamp()-interval '1 minute' WHERE id=$1", [next.id]);
+  await pool.query("UPDATE customer_password_tokens SET issued_at=issued_at-interval '31 minutes',expires_at=expires_at-interval '31 minutes' WHERE account_id=$1", [account.id]);
+  assert.equal((await job(account)).id, next.id);
   assert.equal((await read()).status, 'expired');
   assert.equal((await read()).smtpStatus, 'accepted');
 });
