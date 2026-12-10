@@ -1,0 +1,45 @@
+name: Lightweight CI (source only)
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: Produk (satu job ephemeral per pengujian)
+        type: choice
+        required: true
+        options: [landing, wedding, order, booking, cash]
+permissions:
+  contents: read
+concurrency:
+  group: mumix-ci-light
+  cancel-in-progress: false
+jobs:
+  source-checks:
+    name: Source checks (${{ inputs.product }})
+    runs-on: [mumix-ci-light]
+    timeout-minutes: 30
+    env:
+      PRODUCT: ${{ inputs.product }}
+    steps:
+      - name: Preparation
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+      - name: Setup
+        run: bash infra/runner/ci-light.sh setup "$PRODUCT"
+      - name: Lint
+        run: bash infra/runner/ci-light.sh lint "$PRODUCT"
+      - name: Typecheck
+        run: bash infra/runner/ci-light.sh typecheck "$PRODUCT"
+      - name: Unit Test
+        run: bash infra/runner/ci-light.sh unit "$PRODUCT"
+      - name: Embedded Integration (Wedding only)
+        if: inputs.product == 'wedding'
+        run: bash infra/runner/ci-light.sh integration "$PRODUCT"
+      - name: Dependency Audit
+        run: bash infra/runner/ci-light.sh security "$PRODUCT"
+      - name: Cleanup
+        if: always()
+        run: bash infra/runner/ci-light.sh cleanup "$PRODUCT"
+      - name: Final Verification (source only)
+        run: |
+          printf '%s\n' '### Source-only gate passed' 'Not a release attestation. Production build, full runtime integration, E2E and image scanning not executed.' >> "$GITHUB_STEP_SUMMARY"

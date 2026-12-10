@@ -1,0 +1,40 @@
+name: mumix-ci
+services:
+  runner:
+    image: mumix-ci-runner:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mumix-ci-runner
+    init: true
+    user: "1001:1001"
+    read_only: true
+    privileged: false
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    cpus: 1.0
+    mem_limit: 3072m
+    memswap_limit: 3072m
+    pids_limit: 512
+    restart: "no"
+    stop_grace_period: 30s
+    tmpfs:
+      - /home/runner:rw,exec,nosuid,nodev,size=2560m,uid=1001,gid=1001,mode=0700
+      - /tmp:rw,exec,nosuid,nodev,size=256m,uid=1001,gid=1001,mode=1777
+    sysctls:
+      net.ipv6.conf.all.disable_ipv6: "1"
+      net.ipv6.conf.default.disable_ipv6: "1"
+    networks: [ci]
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"
+networks:
+  ci:
+    name: mumix-ci-net
+    driver: bridge
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.name: br-mumix-ci
