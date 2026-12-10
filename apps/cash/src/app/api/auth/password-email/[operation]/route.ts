@@ -18,7 +18,7 @@ const changePassword = mutation(
     .refine(input => input.password === input.confirmation),
   async ({ req }, input) => {
     const status = await recovery.consume(input.token, input.password, clientAddress(req.headers));
-    return NextResponse.json({ status }, { status: { changed: 200, invalid: 400, expired: 410, rate_limited: 429 }[status] });
+    return NextResponse.json({ status }, { status: { changed: 200, invalid: 400, invalid_password: 400, expired: 410, rate_limited: 429 }[status] });
   },
 );
 

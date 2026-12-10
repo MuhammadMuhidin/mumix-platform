@@ -23,6 +23,13 @@ export function validPassword(value) {
   return typeof value === 'string' && value.length >= 15 && value.length <= 128;
 }
 
+// Prisma's SQL tag uses ordered bindings. Keep these values out of the query text.
+export function bindQueryParameters(statement, values) {
+  const strings = statement.split(/\$\d+/);
+  const parameters = Array.from(statement.matchAll(/\$(\d+)/g), ([, index]) => values[Number(index) - 1]);
+  return { strings, parameters };
+}
+
 function trustedLink(origin, path, purpose, token) {
   const base = new URL(origin);
   if (base.origin !== origin || (base.protocol !== 'https:' &&

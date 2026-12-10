@@ -12,6 +12,7 @@ export type RoleTransaction<Tx> = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
 
 export const deliveryStatusLabels: Readonly<Record<Status, string>>;
 export function validPassword(value: unknown): value is string;
+export function bindQueryParameters(statement: string, values: SqlValues): { strings: string[]; parameters: SqlValues };
 
 export interface RecoveryOptions<Tx> {
   product: Product;

@@ -1,9 +1,10 @@
 import nodemailer from 'nodemailer';
 import { randomUUID } from 'node:crypto';
+import { Prisma } from '@/generated/prisma/client';
 import { platformEvent } from '@/modules/audit/service';
 import { config } from '@/shared/config';
 import { db, type Tx } from '@/shared/db';
-import { createRecovery } from '@/shared/password-email/recovery.mjs';
+import { bindQueryParameters, createRecovery } from '@/shared/password-email/recovery.mjs';
 import { hashPassword } from './secrets';
 
 export const recovery = createRecovery({
@@ -11,7 +12,10 @@ export const recovery = createRecovery({
   origin: () => config().APP_ORIGIN,
   passwordPath: '/login/pengaturan-kata-sandi',
   transaction: work => db('control').$transaction(work),
-  query: (tx: Tx, sql, values) => tx.$queryRawUnsafe(sql, ...values),
+  query(tx: Tx, sql, values) {
+    const { strings, parameters } = bindQueryParameters(sql, values);
+    return tx.$queryRaw(Prisma.sql(strings, ...parameters));
+  },
   async findAccount(tx: Tx, filter) {
     const [account] = await tx.$queryRaw<{ id: string; email: string; setupPending: boolean }[]>`
       SELECT a.id, a.email, (a.password_hash IS NULL) AS "setupPending"

@@ -22,10 +22,8 @@ services:
     env_file:
       - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp
         required: false
-        format: raw
       - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp.booking
         required: false
-        format: raw
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
       TRUST_PROXY_IP: ${TRUST_PROXY_IP:-no}

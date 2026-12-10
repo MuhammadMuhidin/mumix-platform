@@ -1,7 +1,7 @@
 import { hash } from 'argon2';
 import nodemailer from 'nodemailer';
-import type { Prisma, PrismaClient } from '@/generated/prisma/client';
-import { createRecovery } from '@/shared/password-email/recovery.mjs';
+import { Prisma, type PrismaClient } from '@/generated/prisma/client';
+import { bindQueryParameters, createRecovery } from '@/shared/password-email/recovery.mjs';
 
 type Tx = Prisma.TransactionClient;
 type AccountFilter = { accountId?: string; email?: string };
@@ -22,7 +22,10 @@ export function createWeddingRecovery(prisma: PrismaClient, origin: () => string
   return createRecovery({
     product: 'wedding', origin, passwordPath: '/dashboard/login/pengaturan-kata-sandi', env,
     transaction: work => prisma.$transaction(work),
-    query: (tx: Tx, sql, values) => tx.$queryRawUnsafe(sql, ...values),
+    query(tx: Tx, sql, values) {
+      const { strings, parameters } = bindQueryParameters(sql, values);
+      return tx.$queryRaw(Prisma.sql(strings, ...parameters));
+    },
     findAccount: lockRecoveryCustomer,
     hashPassword: password => hash(password),
     async updatePassword(tx: Tx, account, passwordHash) {

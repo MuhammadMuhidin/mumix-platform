@@ -93,10 +93,8 @@ services:
     env_file:
       - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp
         required: false
-        format: raw
       - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp.order
         required: false
-        format: raw
     environment:
       APP_ORIGIN: ${APP_ORIGIN:?}
       CONTROL_DATABASE_URL: postgresql://order_control:${CONTROL_PASSWORD:?}@${COMPOSE_PROJECT_NAME:-order}-postgres:5432/order

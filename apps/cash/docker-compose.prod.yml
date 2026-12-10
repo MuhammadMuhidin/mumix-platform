@@ -10,10 +10,8 @@ services:
     env_file:
       - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp
         required: false
-        format: raw
       - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp.cash
         required: false
-        format: raw
     environment:
       CLAMAV_HOST: shared-scanner
     networks:

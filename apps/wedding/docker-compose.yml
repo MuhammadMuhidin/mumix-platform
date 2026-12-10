@@ -82,10 +82,8 @@ services:
     env_file:
       - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp
         required: false
-        format: raw
       - path: ${MUMIX_SMTP_DIRECTORY:-.local/smtp}/.env.smtp.wedding
         required: false
-        format: raw
     environment:
       PORT: "4001"
       APP_ORIGIN: ${APP_ORIGIN:-https://wedding.mumix.biz.id}

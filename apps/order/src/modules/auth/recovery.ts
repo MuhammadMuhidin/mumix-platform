@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 import {Prisma} from "@/generated/prisma/client";
 import {config} from "@/shared/config";
 import {db,type Tx} from "@/shared/db";
-import {createRecovery,normalizeEmail} from "@/shared/password-email/recovery.mjs";
+import {bindQueryParameters,createRecovery,normalizeEmail} from "@/shared/password-email/recovery.mjs";
 import {hashPassword} from "./secrets";
 
 const maximumEmailLength=120;
@@ -18,9 +18,7 @@ export function isCustomerEmail(value:unknown){
 
 // The shared adapter sends SQL with numbered value placeholders through Prisma's SQL tag.
 function query(tx:Tx,statement:string,values:(string|number|Date)[]){
-  const parts=statement.split(/\$(\d+)/);
-  const parameters=parts.filter((_,index)=>index%2===1).map(index=>values[Number(index)-1]);
-  const strings=parts.filter((_,index)=>index%2===0);
+  const {strings,parameters}=bindQueryParameters(statement,values);
   return tx.$queryRaw<Record<string,unknown>[]>(Prisma.sql(strings,...parameters));
 }
 

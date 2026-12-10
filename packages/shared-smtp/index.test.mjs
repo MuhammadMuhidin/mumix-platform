@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { issueToken, hashToken, sealToken, openToken, normalizeEmail, smtpOptions, retryDelay, createMailer } from './index.mjs';
-import { createRecovery } from './recovery.mjs';
+import { bindQueryParameters, createRecovery } from './recovery.mjs';
 
 const now = new Date('2026-12-10T00:00:00Z');
 const key = randomBytes(32).toString('hex');
@@ -96,4 +96,13 @@ test('worker diagnostics omit the raw error and do not expose the runtime config
   } finally {
     await stop();
   }
+});
+
+test('Prisma query bindings preserve repeated and out-of-order parameters separately from SQL', () => {
+  const text = 'SELECT $2::text, $1::int, $2::text';
+  const value = "sample' input";
+  assert.deepEqual(bindQueryParameters(text, [3, value]), {
+    strings: ['SELECT ', '::text, ', '::int, ', '::text'],
+    parameters: [value, 3, value],
+  });
 });

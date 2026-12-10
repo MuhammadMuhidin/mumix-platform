@@ -122,7 +122,7 @@ export async function completeEmailRecovery(page: Page, email: string, purpose: 
   await first.fill(email);
   await second.fill(email);
   await button(page, "Simpan kata sandi").click();
-  await expect(page.getByRole("alert")).toHaveText("Gunakan kata sandi yang berbeda dari email akun.");
+  await expect(page.locator(".mumix-auth-card").getByRole("alert")).toHaveText("Gunakan kata sandi yang berbeda dari email akun.");
   await first.fill(secret);
   await second.fill(password());
   await button(page, "Simpan kata sandi").click();
