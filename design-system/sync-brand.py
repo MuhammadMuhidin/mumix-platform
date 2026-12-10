@@ -135,3 +135,23 @@ for filename in ("ecosystem-footer.jsx", "ecosystem-footer-data.mjs", "ecosystem
             if path.read_bytes()!=source: raise SystemExit("Ecosystem footer drift: "+str(path.relative_to(ROOT)))
         else: path.write_bytes(source)
 print("MUMIX ecosystem footer: five product contexts")
+
+# Shared viewport reveal: committed copies keep the five build contexts isolated.
+for filename in ("scroll-reveal.mjs", "scroll-reveal.css", "scroll-reveal.jsx"):
+    source=(ROOT/"design-system"/filename).read_bytes()
+    targets=[ROOT/directory/filename for directory in [
+        "apps/booking/src/app/components","apps/cash/src/app/components","apps/order/src/app/components",
+        "apps/wedding/services/web-frontend/src/components"] if filename!="scroll-reveal.jsx" or "wedding" not in directory]
+    if filename=="scroll-reveal.mjs":
+        # Wedding retains the existing ScrollReveal TSX import path for all consumers.
+        wedding_components=ROOT/"apps/wedding/services/web-frontend/src/components"
+        targets.remove(wedding_components/filename)
+        targets.append(wedding_components/"scroll-reveal-engine.mjs")
+        targets.append(ROOT/"apps/landing/public/assets/scroll-reveal.js")
+    elif filename=="scroll-reveal.css":
+        targets.append(ROOT/"apps/landing/src/styles/scroll-reveal.css")
+    for path in targets:
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Scroll reveal drift: "+str(path.relative_to(ROOT)))
+        else: path.write_bytes(source)
+print("MUMIX scroll reveal: five product contexts")

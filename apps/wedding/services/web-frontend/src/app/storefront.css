@@ -1229,12 +1229,6 @@ body:has(.mumix-page) { background: #fbf7f0; }
 .mumix-catalog-grid .mumix-theme-card .mumix-card-details button { transition: transform 180ms ease, background-color 180ms ease; }
 .mumix-in-cart { animation: mumix-confirmation-in 220ms ease-out both; }
 .mumix-cart-toast { animation: mumix-toast-in 240ms ease-out both; }
-.mumix-page .will-reveal { opacity: 0; transform: translateY(1.35rem); }
-.mumix-page .will-reveal.is-revealed {
-  opacity: 1;
-  transform: none;
-  transition: opacity 550ms ease-out, transform 550ms cubic-bezier(.22, 1, .36, 1);
-}
 
 @keyframes mumix-hero-enter {
   from { opacity: 0; transform: translateY(1.15rem); }
@@ -1314,7 +1308,7 @@ body:has(.mumix-page) { background: #fbf7f0; }
   .mumix-home-steps li { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mumix-home-page *, .mumix-collection-page *, .mumix-page .will-reveal {
+  .mumix-home-page *, .mumix-collection-page * {
     animation: none !important;
     transition: none !important;
     transform: none !important;

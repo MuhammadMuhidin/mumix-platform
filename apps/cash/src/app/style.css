@@ -868,16 +868,12 @@ dialog { background: var(--surface); box-shadow: 0 25px 80px #12333a40; }
   .hero-mark { animation: cash-mark 6s ease-in-out infinite alternate; }
   .sheet-bars i { transform-origin: bottom; animation: cash-bar 4s ease-in-out infinite alternate; }
   .sheet-bars i:nth-child(2n) { animation-delay: -.8s; }
-  @supports (animation-timeline: view()) {
-    .landing-section { animation: cash-scroll-in linear both; animation-timeline: view(); animation-range: entry 0% entry 22%; }
-  }
 }
 @keyframes cash-enter { from { opacity: .85; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes cash-float { to { transform: translateY(-5px) rotate(-2deg); } }
 @keyframes cash-orbit { to { transform: rotate(18deg) scale(1.12); } }
 @keyframes cash-mark { to { transform: translateY(-5px); } }
 @keyframes cash-bar { from { transform: scaleY(.75); } to { transform: scaleY(1); } }
-@keyframes cash-scroll-in { from { opacity: .85; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (max-width: 48rem) {
   main { padding-inline: clamp(.75rem, 3.5vw, 1rem); }
   .tabs { gap: .25rem; padding: .35rem; }
