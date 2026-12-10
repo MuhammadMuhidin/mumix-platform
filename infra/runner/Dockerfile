@@ -1,4 +1,4 @@
-# Only build the runner image during deploy/update, never during a workflow.
+# Build only when missing or the runner build context changes, never during a workflow.
 # Use the same pinned Node base as the products; GHCR is not required.
 FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
 USER root
@@ -42,4 +42,6 @@ RUN --network=none set -eu; \
     cd /opt/runner-seed; \
     test "$(./bin/Runner.Listener --version)" = 2.338.2; \
     rm -rf -- _diag
+ARG MUMIX_CI_CONTEXT
+LABEL org.mumix.ci.context=$MUMIX_CI_CONTEXT
 ENTRYPOINT ["/usr/local/bin/mumix-runner"]

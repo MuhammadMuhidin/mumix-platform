@@ -122,6 +122,50 @@ class Contract(unittest.TestCase):
             (root / "MUMIX-CI-EGRESS").unlink()
             self.assertNotEqual(check().returncode, 0)
 
+    def test_image_recovery_dispatch(self):
+        # Fake Docker calls; no image pull/build or container start.
+        for current, missing, consent, expected in (
+            ("desired", "", "", []),
+            ("", "redis", "y", ["build", "pull redis"]),
+            ("old", "", "y", ["build"]),
+            ("desired", "postgres", "y", ["pull postgres"]),
+            ("", "redis", "n", []),
+        ):
+            with self.subTest(current=current, missing=missing, consent=consent):
+                shell = r'''
+source "$1"
+declare -F image_fingerprint fixture_start fixture_check start smoke >/dev/null
+image_fingerprint(){ echo desired; }
+docker(){
+  if [[ "$1 $2" == "image inspect" ]]; then
+    if [[ "$3" == --format ]]; then
+      [[ -n "$CURRENT" ]] || return 1
+      echo "$CURRENT"
+    else
+      [[ "$3" != "$MISSING" ]]
+    fi
+  elif [[ "$1" == compose && "$6" == config ]]; then
+    echo '{"services":{"postgres":{"image":"postgres"},"redis":{"image":"redis"}}}'
+  elif [[ "$1" == compose && "$6" == build ]]; then
+    echo build >> "$LOG"
+    CURRENT=desired
+  elif [[ "$1" == pull ]]; then
+    echo "pull $2" >> "$LOG"
+  else
+    echo "unexpected Docker command: $*" >&2
+    return 1
+  fi
+}
+prepare_images
+'''
+                with tempfile.TemporaryDirectory() as tmp:
+                    log = Path(tmp) / "calls"
+                    env = dict(os.environ, CURRENT=current, MISSING=missing, LOG=str(log))
+                    result = subprocess.run(["bash", "-c", shell, "_", str(ROOT / "manage.sh")],
+                                            input=consent + "\n", env=env, capture_output=True, text=True)
+                    self.assertEqual(result.returncode == 0, consent != "n", result.stdout + result.stderr)
+                    self.assertEqual(log.read_text().splitlines() if log.exists() else [], expected)
+
     def test_shell_syntax(self):
         files = sorted(ROOT.glob("*.sh")) + [ROOT.parents[1] / "apps/order/tests/integration/run.sh"]
         self.assertGreaterEqual(len(files), 6)
