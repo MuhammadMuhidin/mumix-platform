@@ -14,12 +14,31 @@ stage="${1:-}"
 product="${2:-}"
 case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup|cleanup-all|wedding-all) ;; *) exit 2;; esac
 case "$product" in landing|wedding|order|booking|cash) ;; *) exit 2;; esac
+source "$root/infra/runner/memory.sh"
+oom_before=$(memory_oom_kills)
+memory_snapshot "$product/$stage start"
+finish_stage(){
+  local status="$1" after
+  trap - EXIT
+  memory_snapshot "$product/$stage end"
+  after=$(memory_oom_kills)
+  memory_stage_result "$status" "$oom_before" "$after" || status=$?
+  exit "$status"
+}
+# cleanup-all invokes cleanup as a child. Do not double-count earlier stages.
+trap 'finish_stage "$?"' EXIT
+npm_install(){
+  # Limit simultaneous downloads and V8 heap for install processes. The tmpfs
+  # cache and node_modules both count against the runner's cgroup RAM.
+  NODE_OPTIONS=--max-old-space-size=1024 npm ci --no-audit --no-fund --maxsockets=4 "$@"
+  rm -rf -- /home/runner/.npm
+}
 if [[ "$stage" == cleanup-all ]]; then
   # Extra cleanup is restricted to the disposable Actions checkout.
   [[ "$root" == /home/runner/_work/* && "$root" == "${GITHUB_WORKSPACE:-}" ]]
   bash "$root/infra/runner/ci-light.sh" cleanup "$product"
   git -C "$root" clean -ffdx -- "apps/$product"
-  rm -rf -- /home/runner/.npm /home/runner/.pnpm-store
+  rm -rf -- /home/runner/.npm /home/runner/.pnpm-store /home/runner/.cache
   case "$product" in
     wedding|order|booking|cash) bash "$root/infra/runner/integration.sh" "cleanup-$product" ;;
   esac
@@ -43,7 +62,7 @@ if [[ "$product" == wedding ]]; then
       esac
       pnpm audit --audit-level high
       rm -rf -- node_modules .next
-      rm -rf -- /home/runner/.pnpm-store
+      rm -rf -- /home/runner/.pnpm-store /home/runner/.cache
       echo "::endgroup::"
     done
     exit 0
@@ -56,10 +75,10 @@ if [[ "$product" == wedding ]]; then
 fi
 case "$stage" in
   setup)
-    npm ci --no-audit --no-fund
-    if [[ "$product" == landing ]]; then npm ci --prefix tooling --no-audit --no-fund; fi
+    npm_install
+    if [[ "$product" == landing ]]; then npm_install --prefix tooling; fi
     ;;
-  lint) npm run lint ;;
+  lint) NODE_OPTIONS=--max-old-space-size=1024 npm run lint ;;
   typecheck) npm run typecheck ;;
   unit)
     case "$product" in
@@ -80,7 +99,7 @@ case "$stage" in
     if [[ "$product" == cash ]]; then npm audit --prefix infra/operator --audit-level=high; fi
     ;;
   cleanup)
-    rm -rf -- node_modules .next
+    rm -rf -- node_modules .next /home/runner/.npm /home/runner/.cache
     if [[ "$product" == landing ]]; then rm -rf -- tooling/node_modules; fi
     ;;
 esac

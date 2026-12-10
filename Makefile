@@ -9,8 +9,6 @@ help:
 		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking>' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
-		'  runner-start  Validasi, siapkan image bila perlu, dan jalankan CI ephemeral.' \
-		'  runner-stop   Hentikan dan bersihkan stack CI.' \
 		'  smtp-config  Siapkan konfigurasi Gmail SMTP terpusat (interaktif).' \
 		'  smtp-verify  Verifikasi TLS dan autentikasi Gmail dari host.' \
 		'  runner-start  Siapkan runner CI; pilih satu produk atau all di GitHub Actions.' \
