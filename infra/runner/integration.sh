@@ -26,10 +26,24 @@ case "${1:-}" in
   wedding-auth)
     cd apps/wedding/services/auth-service
     db=wedding_ci_auth
-    new_db "$db"
-    export DATABASE_URL="postgresql://postgres:$PGPASSWORD@127.0.0.1:5432/$db"
-    pnpm exec prisma migrate deploy
-    TEST_DATABASE_URL="$DATABASE_URL" TEST_REDIS_URL=redis://127.0.0.1:6379 pnpm run test .integration.test.ts
+    owner_password="$(password)"
+    runtime_password="$(password)"
+    psql_admin -d postgres -v owner_password="$owner_password" -v runtime_password="$runtime_password" <<'SQL'
+CREATE ROLE wedding_ci_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'owner_password';
+CREATE ROLE auth_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'runtime_password';
+CREATE DATABASE wedding_ci_auth OWNER wedding_ci_owner;
+REVOKE CONNECT ON DATABASE wedding_ci_auth FROM PUBLIC;
+GRANT CONNECT ON DATABASE wedding_ci_auth TO wedding_ci_owner,auth_runtime;
+SQL
+    DATABASE_URL="postgresql://wedding_ci_owner:$owner_password@127.0.0.1:5432/$db" pnpm exec prisma migrate deploy
+    PGPASSWORD="$owner_password" psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U wedding_ci_owner -d "$db" <<'SQL'
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO auth_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO auth_runtime;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO auth_runtime;
+REVOKE ALL ON TABLE public._prisma_migrations FROM auth_runtime;
+SQL
+    TEST_DATABASE_URL="postgresql://auth_runtime:$runtime_password@127.0.0.1:5432/$db" TEST_REDIS_URL=redis://127.0.0.1:6379 pnpm run test .integration.test.ts
     ;;
   cash)
     cd apps/cash

@@ -36,21 +36,36 @@ start(){
   read -rs -p 'GitHub registration token (sekali pakai): ' token
   printf '\n'
   [[ "$token" =~ ^[A-Za-z0-9_-]{10,256}$ ]] || die 'Token tidak valid.'
+  # Attached operator session: always remove runner and fixture containers after the job.
+  trap '"${dc[@]}" down --remove-orphans' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
   if ! fixture_start || ! fixture_check; then
     unset token
-    "${dc[@]}" down --remove-orphans
     die 'Fixture CI gagal start; runner tidak diregistrasi.'
   fi
   if ! printf '%s\n' "$token" | "${dc[@]}" exec -T runner bash -c 'umask 077; cat > /home/runner/.registration-token.tmp && mv /home/runner/.registration-token.tmp /home/runner/.registration-token'; then
     unset token
-    "${dc[@]}" down
     die 'Transfer token gagal.'
   fi
   unset token
-  echo 'Runner dimulai. Pantau make runner-logs dan halaman GitHub Runners.'
+  echo 'Runner dimulai. Biarkan terminal ini terbuka; dispatch Lightweight CI dari GitHub.'
+  echo 'Setelah satu job atau timeout, stack dibersihkan otomatis.'
+  "${dc[@]}" logs -f runner &
+  log_pid=$!
+  result=$(docker wait mumix-ci-runner)
+  kill "$log_pid" 2>/dev/null || :
+  wait "$log_pid" 2>/dev/null || :
+  [[ "$result" =~ ^[0-9]+$ ]] || die 'Runner exit status tidak valid.'
+  return "$result"
 }
 case "${1:-}" in
+  test)
+    python3 -B test-contract.py
+    ;;
   config)
+    python3 -B test-contract.py
     validate
     printf '%s\n' 'Runner 1 CPU/3072 MiB; PostgreSQL 0.5 CPU/512 MiB; Redis 0.1 CPU/128 MiB; tanpa swap tambahan.' 'Token diminta setiap start, tidak disimpan di host.'
     ;;

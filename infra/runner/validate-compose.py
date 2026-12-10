@@ -29,10 +29,21 @@ def validate(config):
             require(not service.get(forbidden), f"{name}: forbidden {forbidden}")
         require(service.get("logging", {}).get("driver") == "local", "Unbounded log driver")
         require(service["logging"].get("options") == {"max-size": "5m", "max-file": "2"}, "Log limits")
-        require(service.get("tmpfs"), "Missing bounded tmpfs")
+        expected_tmpfs = {
+            "runner": {"/home/runner:rw,exec,nosuid,nodev,size=2560m,uid=1001,gid=1001,mode=0700", "/tmp:rw,exec,nosuid,nodev,size=256m,uid=1001,gid=1001,mode=1777"},
+            "postgres": {"/var/lib/postgresql/data:rw,nosuid,nodev,size=256m,uid=70,gid=70,mode=0700", "/var/run/postgresql:rw,nosuid,nodev,size=8m,uid=70,gid=70,mode=0770", "/tmp:rw,nosuid,nodev,size=16m,uid=70,gid=70,mode=1777"},
+            "redis": {"/data:rw,nosuid,nodev,size=16m,uid=999,gid=1000,mode=0700"},
+        }
+        def mount_key(mount):
+            path, separator, options = mount.partition(":")
+            require(separator, "Missing tmpfs options")
+            return path, frozenset(options.split(","))
+        require({mount_key(mount) for mount in service.get("tmpfs", [])} == {mount_key(mount) for mount in expected_tmpfs[name]}, "Unexpected tmpfs")
         if name == "runner":
             require(set(service.get("networks", {})) == {"ci"} and not service.get("network_mode"), "Runner network")
-            require(not service.get("environment") and not service.get("entrypoint"), "Unexpected runner config injection")
+            require(not service.get("environment") and not service.get("entrypoint") and not service.get("command"), "Unexpected runner config injection")
+            require(service.get("sysctls") == {"net.ipv6.conf.all.disable_ipv6": "1", "net.ipv6.conf.default.disable_ipv6": "1"}, "IPv6 not disabled")
+            require(service.get("image") == "mumix-ci-runner:local", "Unexpected runner image")
         else:
             require(service.get("network_mode") == "service:runner" and not service.get("networks"), "Fixture network")
             require("@sha256:" in service.get("image", ""), "Unpinned fixture")

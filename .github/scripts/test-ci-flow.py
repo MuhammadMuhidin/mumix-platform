@@ -30,10 +30,24 @@ def ordered(source, *markers):
 
 class FlowTests(unittest.TestCase):
     def test_workflow_manual_selection(self):
-        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci.yml"])
+        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci-light.yml", "ci.yml"])
         self.assertIn("options: [all, landing, wedding, cash, order, booking]", WORKFLOW)
         self.assertNotRegex(WORKFLOW, r"(?m)^  (push|pull_request|schedule|workflow_call):")
         self.assertNotRegex(WORKFLOW, r"inputs\.(run_e2e|run_drill|package_release)")
+
+    def test_lightweight_workflow_remains_manual_and_isolated(self):
+        source = (ROOT / ".github/workflows/ci-light.yml").read_text()
+        self.assertIn("workflow_dispatch:", source)
+        self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
+        self.assertIn("runs-on: [mumix-ci-light]", source)
+        self.assertIn("contents: read", source)
+        self.assertIn("persist-credentials: false", source)
+        self.assertIn("timeout-minutes: 30", source)
+        self.assertNotIn("continue-on-error:", source)
+        self.assertIn("if: always()", source)
+        self.assertNotRegex(source, r"(?im)^\s*(?:run: )?docker\s")
+        self.assertIn("Not a release attestation", source)
+        self.assertIn("options: [landing, wedding, order, booking, cash]", source)
 
     def test_product_order(self):
         jobs = re.findall(r"(?m)^  ([a-z0-9_]+):$", WORKFLOW.split("\njobs:\n", 1)[1])
