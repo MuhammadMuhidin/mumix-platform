@@ -215,6 +215,21 @@ test("Reset mandiri preserva langganan kedaluwarsa dan mengecualikan admin dan a
   } finally { await Promise.all([op.end(), controlDb.end()]); }
 });
 
+test("Hak update email Cash hanya untuk akun pelanggan melalui control role", async () => {
+  const admin = await syntheticAdmin(), pool = control();
+  try {
+    const { rows: [privileges] } = await pool.query(`
+      SELECT has_column_privilege('cash_control','accounts','email','UPDATE') AS control_email,
+        has_column_privilege('cash_tenant','accounts','email','UPDATE') AS tenant_email,
+        has_column_privilege('cash_public','accounts','email','UPDATE') AS public_email,
+        has_column_privilege('cash_control','accounts','role','UPDATE') AS control_role,
+        has_column_privilege('cash_control','accounts','id','UPDATE') AS control_id`);
+    assert.deepEqual(privileges, { control_email:true, tenant_email:false, public_email:false, control_role:false, control_id:false });
+    await assert.rejects(pool.query("UPDATE accounts SET email=$1 WHERE email=$2", [label()+"@example.invalid",admin.email]), { code:"42501" });
+    assert.equal((await pool.query("SELECT id FROM accounts WHERE email=$1",[admin.email])).rowCount,1);
+  } finally { await pool.end(); }
+});
+
 test("Admin mengubah email tanpa mengubah identitas atau langganan", async () => {
   const f = await foundation(), a = await f.customer();
   const email = label() + "@example.invalid";

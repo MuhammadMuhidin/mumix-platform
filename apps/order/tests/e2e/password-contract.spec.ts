@@ -151,3 +151,20 @@ test("owner email setup and admin reset preserve entitlement and revoke old sess
     await Promise.all([owner.context.close(), recovery.close()]);
   }
 });
+
+test('direct recovery link hydrates and removes the secret fragment', async ({page}) => {
+  const path = '/login/pengaturan-kata-sandi';
+  for (const purpose of ['setup', 'reset']) {
+    const token = 'a'.repeat(64); // Synthetic, never submitted.
+    await page.goto(path + '?tujuan=' + purpose + '#' + token);
+    await expect(page.getByRole('heading', {name: purpose === 'setup' ? 'Atur kata sandi' : 'Reset kata sandi', exact: true})).toBeVisible();
+    await expect(page.getByLabel('Kata sandi baru', {exact:true})).toBeVisible();
+    await expect(page.getByLabel('Ulangi kata sandi', {exact:true})).toBeVisible();
+    await expect(page.getByText('Memuat…', {exact:true})).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
+  }
+  await page.goto(path + '?tujuan=reset');
+  await expect(page.getByRole('alert')).toHaveText('Tautan tidak valid atau sudah digunakan.');
+  await expect(page.getByRole('link', {name:'Minta tautan baru'})).toBeVisible();
+  await expect(page.getByLabel('Kata sandi baru', {exact:true})).toHaveCount(0);
+});
