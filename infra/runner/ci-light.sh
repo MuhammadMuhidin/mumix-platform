@@ -19,7 +19,7 @@ if [[ "$product" == wedding ]]; then
     for service in auth-service order-service invitation-service media-service web-frontend; do
       cd "$root/apps/wedding/services/$service"
       echo "::group::Wedding $service (source and integration)"
-      pnpm install --frozen-lockfile --ignore-scripts
+      pnpm install --frozen-lockfile --ignore-scripts --store-dir /home/runner/.pnpm-store
       pnpm run lint
       pnpm run typecheck
       pnpm run knip
@@ -30,7 +30,7 @@ if [[ "$product" == wedding ]]; then
       esac
       pnpm audit --audit-level high
       rm -rf -- node_modules .next
-      pnpm store prune
+      rm -rf -- /home/runner/.pnpm-store
       echo "::endgroup::"
     done
     exit 0

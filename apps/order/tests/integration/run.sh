@@ -25,7 +25,6 @@ else
     exit 1
   fi
   psql_test() { docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d order_test "$@"; }
-  
 fi
 trap cleanup_fixture EXIT
 psql_test -c 'CREATE ROLE order_migrator NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE order_control NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE order_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS; ALTER SCHEMA public OWNER TO order_migrator; REVOKE ALL ON SCHEMA public FROM PUBLIC;'
