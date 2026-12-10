@@ -51,6 +51,49 @@ class Contract(unittest.TestCase):
     def test_accepts_expected_shape(self):
         validator.validate(fixture())
 
+    def test_configurable_resources(self):
+        from runner_config import ConfigError, read_config, resources, totals, check_host, show
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from decimal import Decimal
+        fake_pat = "github_pat_" + "a" * 30
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ".env"
+            path.write_text("GITHUB_PAT=" + fake_pat + "\n")
+            path.chmod(0o600)
+            self.assertEqual(read_config(path)["RUNNER_MEMORY"], "3072m")
+            path.write_text("GITHUB_PAT=" + fake_pat + "\nRUNNER_MEMORY=4096m\nRUNNER_CPU=1.5\n")
+            cfg = read_config(path)
+            self.assertEqual(totals(cfg), (Decimal("2.1"), 4736))
+            out = StringIO()
+            with redirect_stdout(out):
+                show(cfg)
+            self.assertNotIn(fake_pat, out.getvalue())
+            self.assertIn("4736 MiB", out.getvalue())
+            sample = Path(tmp) / "meminfo"
+            sample.write_text("MemAvailable: 6000000 kB\n")
+            check_host(cfg, sample, cpus=4)
+            with self.assertRaises(ConfigError):
+                check_host(cfg, sample, cpus=3)
+            sample.write_text("MemAvailable: 1000000 kB\n")
+            with self.assertRaises(ConfigError):
+                check_host(cfg, sample, cpus=4)
+        candidate = fixture()
+        candidate["services"]["runner"].update(cpus=1.5, mem_limit=4096*1024**2, memswap_limit=4096*1024**2)
+        validator.validate(candidate, cfg)
+        with self.assertRaises(ValueError):
+            validator.validate(candidate)
+        candidate["services"]["runner"]["memswap_limit"] = 8192*1024**2
+        with self.assertRaises(ValueError):
+            validator.validate(candidate, cfg)
+        for bad in (
+            {"RUNNER_CPU": "NaN"}, {"RUNNER_CPU": "0"}, {"RUNNER_CPU": "2.5", "POSTGRES_CPU": "1"},
+            {"RUNNER_MEMORY": "99999m"}, {"RUNNER_MEMORY": "2048m"}, {"REDIS_MEMORY": "$(id)"},
+            {"POSTGRES_MEMORY": "512"}, {"POSTGRES_CPU": "0.1"},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ConfigError):
+                resources(bad)
+
     def test_rejects_unsafe_changes(self):
         mutations = [
             ("runner", "privileged", True), ("runner", "volumes", ["/var/run/docker.sock:/var/run/docker.sock"]),

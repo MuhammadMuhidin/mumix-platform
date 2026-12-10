@@ -8,7 +8,14 @@ assert_idle(){
     [[ "$(docker container inspect -f '{{.State.Running}}' mumix-ci-runner)" == false ]] || die 'Runner masih aktif. Hentikan dahulu.'
   fi
 }
-validate(){ "${dc[@]}" config --format json | python3 validate-compose.py; }
+load_resources(){
+  local values
+  values=$(python3 -B runner_config.py values) || return 1
+  read -r RUNNER_CPU RUNNER_MEMORY POSTGRES_CPU POSTGRES_MEMORY REDIS_CPU REDIS_MEMORY <<< "$values"
+  export RUNNER_CPU RUNNER_MEMORY POSTGRES_CPU POSTGRES_MEMORY REDIS_CPU REDIS_MEMORY
+  unset GITHUB_PAT
+}
+validate(){ "${dc[@]}" config --format json | python3 -B validate-compose.py; }
 network_review(){
   if (( EUID != 0 )); then sudo -v; fi
   bash network-check.sh || die 'Firewall CI belum memenuhi kontrak; runner tidak dijalankan.'
@@ -42,7 +49,7 @@ prepare_images(){
 }
 smoke(){
   docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true \
-    --user 1001:1001 --cpus 1 --memory 3072m --memory-swap 3072m --pids-limit 512 \
+    --user 1001:1001 --cpus "$RUNNER_CPU" --memory "$RUNNER_MEMORY" --memory-swap "$RUNNER_MEMORY" --pids-limit 512 \
     --tmpfs /home/runner:rw,exec,nosuid,nodev,size=2560m,uid=1001,gid=1001,mode=0700 \
     --tmpfs /tmp:rw,exec,nosuid,nodev,size=256m,uid=1001,gid=1001,mode=1777 \
     --entrypoint /bin/bash mumix-ci-runner:local -euc 'test "$(id -u)" = 1001; test ! -S /var/run/docker.sock; test "$(node --version)" = v24.22.3; test "$(pnpm --version)" = 11.25.0; psql --version; ffmpeg -version >/dev/null; ffprobe -version >/dev/null; cp -a --no-preserve=ownership /opt/runner-seed/. /home/runner/; cd /home/runner; ./bin/Runner.Listener --version'
@@ -67,7 +74,9 @@ start(){
   flock -n 9 || die 'Sesi runner-start lain masih aktif.'
   assert_idle
   python3 -B test-contract.py
+  load_resources || die "Konfigurasi resource CI tidak valid."
   validate
+  python3 -B runner_config.py check-host
   network_review
   echo 'Pastikan isolasi jaringan sudah diuji, firewall tidak berubah, dan hanya revisi terpercaya yang akan dijalankan.'
   read -r -p 'Konfirmasi review jaringan dan revisi? [y/N] ' reviewed
@@ -75,6 +84,7 @@ start(){
   prepare_images
   smoke
   network_review
+  python3 -B runner_config.py check-host
   # PAT is read only by the host helper, never exported or passed to Docker.
   local token
   set +x
