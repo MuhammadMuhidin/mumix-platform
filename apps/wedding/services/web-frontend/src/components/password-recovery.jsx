@@ -9,6 +9,7 @@ const genericConfirmation = "Jika email tersebut memenuhi syarat, tautan reset k
 const linkProblems = {
   invalid: "Tautan tidak valid atau sudah digunakan.",
   expired: "Tautan sudah kedaluwarsa.",
+  unavailable: "Tautan belum dapat dibuka dengan aman. Buka kembali email menggunakan browser utama.",
 };
 
 /**
@@ -34,9 +35,15 @@ export default function PasswordRecovery({
     const {hash, pathname, search} = window.location;
     const token = hash.slice(1);
     const setup = new URLSearchParams(search).get("tujuan") === "setup";
-    if (hash) window.history.replaceState(window.history.state, "", pathname + search);
-    if (!/^[a-f0-9]{64}$/.test(token)) setProblem("invalid");
+    // Publish the captured link before touching the router's patched History API.
+    // A browser/history failure must not leave the recovery screen loading forever.
     setLink({token, setup});
+    try {
+      if (hash) window.history.replaceState(window.history.state, "", pathname + search);
+      if (!/^[a-f0-9]{64}$/.test(token)) setProblem("invalid");
+    } catch {
+      setProblem("unavailable");
+    }
   }, [forgot]);
   const title = forgot ? "Lupa kata sandi" : link?.setup ? "Atur kata sandi" : "Reset kata sandi";
 
@@ -116,7 +123,11 @@ export default function PasswordRecovery({
             {error && <p role="alert">{error}</p>}
             <button type="submit" disabled={busy}>{busy ? "Memproses…" : forgot ? "Kirim tautan reset" : "Simpan kata sandi"}</button>
           </form>
-        ) : <p role="status">Memuat…</p>}
+        ) : <>
+          <p role="status">Memuat…</p>
+          <p className="mumix-auth-description">Jika halaman tidak terbuka, buka kembali tautan dari email menggunakan browser utama.</p>
+          <noscript><p role="alert">JavaScript diperlukan untuk membuka tautan pengaturan kata sandi.</p></noscript>
+        </>}
         <Link href={loginPath} className="mumix-auth-cancel">Kembali ke halaman masuk</Link>
       </section>
     </div>
