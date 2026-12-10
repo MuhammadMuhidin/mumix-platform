@@ -13,7 +13,7 @@ import { saveDemoMusic } from './music-actions';
 import './theme-management.css';
 import './invitation-monitoring.css';
 import { formatInvitationDate, invitationPeriod } from '@/lib/invitation-period';
-import { assignTheme, changeAccount, createCustomer, expireInvitation, sendPasswordEmail, saveThemePrice, setThemeAvailability } from './actions';
+import { assignTheme, changeAccount, changeCustomerEmail, createCustomer, expireInvitation, sendPasswordEmail, saveThemePrice, setThemeAvailability } from './actions';
 
 function VersionFields({ id, version }: { id: string; version: number }) {
   return <><input type="hidden" name="id" value={id} /><input type="hidden" name="expectedVersion" value={version} /></>;
@@ -153,6 +153,11 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                         action={changeAccount.bind(null, active ? 'deactivate' : 'activate')}>
                         <VersionFields id={id} version={version} />
                       </ActionForm>
+                      {active && <ActionForm action={changeCustomerEmail} label="Ubah email pelanggan"
+                        confirmation="Pastikan email baru milik pelanggan. Sesi dan tautan lama akan dicabut, lalu pelanggan harus mengatur kata sandi baru.">
+                        <VersionFields id={id} version={version} />
+                        <label>Email baru<input name="email" type="email" maxLength={254} autoComplete="email" required /></label>
+                      </ActionForm>}
                       {active && password && <>
                         {password.setupPending ? (
                           <ActionForm action={sendPasswordEmail.bind(null, 'resend-setup')} label="Kirim ulang email pengaturan kata sandi"

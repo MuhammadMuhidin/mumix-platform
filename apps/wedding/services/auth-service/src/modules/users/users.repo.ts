@@ -63,6 +63,31 @@ export function createUsersRepo(prisma: PrismaClient, recovery: WeddingRecovery)
         return updated;
       });
     },
+    async changeEmail(id: string, expectedVersion: number, email: string) {
+      const passwordHash = await hash(randomBytes(32));
+      try {
+        return await prisma.$transaction(async tx => {
+          const customer = await lockRecoveryCustomer(tx, { accountId: id });
+          if (!customer || customer.version !== expectedVersion || customer.email === email) {
+            throw new ApiError(409, 'USER_UPDATE_CONFLICT', 'Customer state or version has changed');
+          }
+          await tx.user.update({
+            where: { id }, data: { email, passwordHash, passwordSetupPending: true,
+              mustChangePassword: false, temporaryPasswordExpiresAt: null, version: { increment: 1 } },
+          });
+          await recovery.revoke(tx, id);
+          if (!await recovery.issue(tx, { id, email, setupPending: true }, 'setup')) {
+            throw new ApiError(409, 'USER_UPDATE_CONFLICT', 'Setup already requested');
+          }
+          return { id, email };
+        });
+      } catch (error) {
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+          throw new ApiError(409, 'EMAIL_IN_USE', 'Email is already in use');
+        }
+        throw error;
+      }
+    },
     sendRecovery(id: string, expectedVersion: number, action: RecoveryAction) {
       return prisma.$transaction(async tx => {
         const customer = await lockRecoveryCustomer(tx, { accountId: id });

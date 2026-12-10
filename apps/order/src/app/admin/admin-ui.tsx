@@ -33,6 +33,7 @@ const recoveryLabels={
  resend_setup:"Kirim ulang email pengaturan kata sandi",
  resend_reset:"Kirim ulang email reset kata sandi",
  migrate:"Tetapkan email pelanggan",
+ change_email:"Ubah email pelanggan",
 };
 
 export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId:string;owner?:RecoveryAccount}){
@@ -56,7 +57,7 @@ export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId
   root.current?.closest("dialog")?.close();
   router.refresh();
  }
- function choose(next:keyof typeof recoveryLabels){setResult(null);setAction(next);}
+ function choose(next:keyof typeof recoveryLabels){setResult(null);setEmail("");setAction(next);}
  return <div ref={root} className="order-admin-account-flow" aria-busy={pending||refreshing}>
   {result?.ok?<div className="order-admin-account-result">
    <p className="success-message" role="status">{result.message}</p>
@@ -66,10 +67,11 @@ export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId
    <input type="hidden" name="action" value={action}/>
    <fieldset className="order-admin-account-fields" disabled={pending}>
     <legend>{recoveryLabels[action]}</legend>
-    {action==="migrate"?<>
+    {(action==="migrate"||action==="change_email")?<>
      <input type="hidden" name="username" value={owner.username}/>
-     <label>Email pelanggan<input type="email" name="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" maxLength={120} required/></label>
-     <p>Verifikasi alamat bersama pelanggan. Sesi akun akan dicabut setelah email tersimpan.</p>
+     <p>Email saat ini <strong>{owner.username}</strong></p>
+      <label>{action==="change_email"?"Email baru":"Email pelanggan"}<input type="email" name="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" maxLength={120} required/></label>
+     <p>{action==="change_email"?"Sesi dan tautan lama dicabut. Pelanggan harus mengatur kata sandi melalui email baru.":"Verifikasi alamat bersama pelanggan. Sesi akun akan dicabut setelah email tersimpan."}</p>
     </>:<>
      <input type="hidden" name="email" value={owner.username}/>
      <p>Email tujuan <strong>{owner.username}</strong></p>
@@ -92,7 +94,8 @@ export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId
    {owner&&<div className="stack">
     {owner.delivery&&<p>Pengiriman terakhir {owner.delivery.purpose==="setup"?"pengaturan":"reset"} · <strong>{owner.delivery.label}</strong></p>}
     {owner.delivery&&<button type="button" className="secondary" disabled={pending||refreshing} onClick={()=>startRefresh(()=>router.refresh())}>{refreshing?"Memuat…":"Perbarui status pengiriman"}</button>}
-    {!owner.hasEmail?<button type="button" className="secondary" disabled={pending} onClick={()=>choose("migrate")}>{recoveryLabels.migrate}</button>:
+    {owner.hasEmail&&enabled&&owner.active&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("change_email")}>{recoveryLabels.change_email}</button>}
+     {!owner.hasEmail?<button type="button" className="secondary" disabled={pending} onClick={()=>choose("migrate")}>{recoveryLabels.migrate}</button>:
      enabled&&owner.active&&(owner.setupPending?
       <button type="button" className="secondary" disabled={pending} onClick={()=>choose("resend_setup")}>{recoveryLabels.resend_setup}</button>:<>
        <button type="button" className="secondary" disabled={pending} onClick={()=>choose("reset")}>{recoveryLabels.reset}</button>

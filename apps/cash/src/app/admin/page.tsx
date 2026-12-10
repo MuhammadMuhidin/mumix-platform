@@ -19,7 +19,7 @@ import "./admin.css";
 const states:Record<string,string>={ACTIVE:"Aktif",SUSPENDED:"Ditangguhkan",PENDING:"Menunggu aktivasi",ENDING:"Segera berakhir",EXPIRED:"Kedaluwarsa",REVOKED:"Dicabut",CUSTOMER:"Pelanggan",PLAN:"Paket",SUBSCRIPTION:"Langganan",ADMIN:"Administrator"};
 const actions:Record<string,string>={
   CUSTOMER_PASSWORD_CHANGED:"Kata sandi pelanggan diubah",CUSTOMER_CREATED:"Akun pelanggan dibuat",CUSTOMER_RESET:"Kredensial pelanggan direset",CUSTOMER_SUSPEND:"Akun pelanggan ditangguhkan",CUSTOMER_RESTORE:"Akun pelanggan dipulihkan",
-  CUSTOMER_PASSWORD_RECOVERED:"Kata sandi pelanggan diubah melalui email",CUSTOMER_RESET_EMAIL_QUEUED:"Email reset dimasukkan ke antrean",CUSTOMER_RESEND_SETUP:"Email pengaturan dimasukkan kembali ke antrean",CUSTOMER_RESEND_RESET:"Email reset dimasukkan kembali ke antrean",
+  CUSTOMER_EMAIL_CHANGED:"Email pelanggan diubah",CUSTOMER_PASSWORD_RECOVERED:"Kata sandi pelanggan diubah melalui email",CUSTOMER_RESET_EMAIL_QUEUED:"Email reset dimasukkan ke antrean",CUSTOMER_RESEND_SETUP:"Email pengaturan dimasukkan kembali ke antrean",CUSTOMER_RESEND_RESET:"Email reset dimasukkan kembali ke antrean",
   PLAN_CREATED:"Paket dibuat",PLAN_UPDATED:"Paket diperbarui",SUBSCRIPTION_ACTIVATE:"Langganan diaktifkan",SUBSCRIPTION_RENEW:"Langganan diperpanjang",SUBSCRIPTION_REVOKE:"Langganan dicabut",
   ADMIN_BOOTSTRAP:"Akun admin disiapkan",ADMIN_RESET:"Kredensial admin direset",ADMIN_PASSWORD_CHANGED:"Kata sandi admin diubah",
   ACTIVATE:"Aktivasi",RENEW:"Perpanjangan",REVOKE:"Pencabutan",
@@ -153,7 +153,12 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
               <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Langganan</dt><dd><Status value={c.entitlement}/></dd></div><div><dt>Paket</dt><dd>{c.planName??"—"}</dd></div><div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div></dl>
               {c.delivery && <p>Email {c.delivery.purpose === 'setup' ? 'pengaturan' : 'reset'}: {deliveryStatusLabels[c.delivery.status]}</p>}
               <div className="cash-admin-detail-actions">
-                {c.status === 'ACTIVE' && c.setupPending && <ActionForm inlineConfirmation path="/api/admin/accounts"
+                {c.status === 'ACTIVE' && <ActionForm inlineConfirmation path="/api/admin/accounts"
+                   label="Ubah email pelanggan" fixed={{customerId:c.id,action:'CHANGE_EMAIL',previousEmail:c.email}}
+                   fields={[{name:"email",label:"Email baru",type:"email",autoComplete:"email",maxLength:254}]}
+                   confirmText="Pastikan email baru milik pelanggan. Sesi dan tautan lama dicabut. Pelanggan harus mengatur kata sandi baru."
+                   successMessage="Email diubah. Email pengaturan kata sandi masuk antrean." />}
+                 {c.status === 'ACTIVE' && c.setupPending && <ActionForm inlineConfirmation path="/api/admin/accounts"
                   label="Kirim ulang email pengaturan kata sandi" fixed={{customerId:c.id,action:'RESEND_SETUP'}}
                   confirmText={`Kirim tautan pengaturan baru ke ${c.email}? Tautan sebelumnya akan dibatalkan.`}
                   successMessage={`Email ke ${c.email} masuk antrean.`} />}

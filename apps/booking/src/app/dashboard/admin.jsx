@@ -9,7 +9,7 @@ import {savingsTenths} from '../../domain/plan-pricing.mjs';
 import {subscriptionPreview,formatSubscriptionDate} from '../../domain/subscription-preview.mjs';
 const rupiah=value=>'Rp'+BigInt(value).toLocaleString('id-ID');
 const empty={packages:[],tenants:[]};
-const recoveryLabels={reset_owner:'Reset kata sandi',resend_setup:'Kirim ulang email pengaturan kata sandi',resend_reset:'Kirim ulang email reset kata sandi',migrate_owner_email:'Tetapkan email pelanggan'};
+const recoveryLabels={reset_owner:'Reset kata sandi',resend_setup:'Kirim ulang email pengaturan kata sandi',resend_reset:'Kirim ulang email reset kata sandi',migrate_owner_email:'Tetapkan email pelanggan',change_owner_email:'Ubah email pelanggan'};
 const successMessages=new Set(['Tersimpan','Akun dibuat. Email pengaturan dijadwalkan.','Email dijadwalkan.','Email pelanggan tersimpan.']);
 const accountState=t=>t.suspension==='blocked'?'Terblokir':t.suspension==='limited'?'Terbatas':'Aktif';
 const subscriptionState=t=>!t.expires_at?'Menunggu aktivasi':Date.parse(t.expires_at)<=Date.now()?'Kedaluwarsa':'Aktif';
@@ -43,10 +43,10 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   if(Object.hasOwn(recoveryLabels,action)){
    const tenant=data.tenants.find(t=>t.id===x.tenantId);
    if(!tenant){setMessage('Pilih pelanggan.');return;}
-   const migration=action==='migrate_owner_email';
+   const migration=action==='migrate_owner_email'||action==='change_owner_email';
    if(migration)x.username=tenant.username;else x.email=tenant.username;
    const label=recoveryLabels[action];
-   const description=migration?'Verifikasi alamat bersama pelanggan. Sesi akun akan dicabut setelah email tersimpan.':action==='resend_setup'?'Tautan pengaturan sebelumnya akan dibatalkan.':'Sesi lama dicabut setelah pelanggan menyimpan kata sandi baru.';
+   const description=action==='change_owner_email'?'Sesi dan tautan lama dicabut. Pelanggan harus mengatur kata sandi melalui email baru.':migration?'Verifikasi alamat bersama pelanggan. Sesi akun akan dicabut setelah email tersimpan.':action==='resend_setup'?'Tautan pengaturan sebelumnya akan dibatalkan.':'Sesi lama dicabut setelah pelanggan menyimpan kata sandi baru.';
    setMessage('');setResetConfirmation({form,action,x,intent:{title:'Konfirmasi '+label.toLowerCase(),label,icon:'users',description,rows:[['Pelanggan',tenant.name],[migration?'Email pelanggan':'Email tujuan',x.email]]}});setModal('reset');return;
   }
   if(action==='activate'){
@@ -156,5 +156,12 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
     </>)}
   </>}
  </form>
- <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,'suspend')}><h2>Penangguhan akun</h2><label>Pelanggan<select name="tenantId" required>{tenantOptions}</select></label><label>Status<select name="state"><option value="none">Normal</option><option value="limited">Terbatas</option><option value="blocked">Terblokir</option></select></label><label>Alasan<textarea name="reason" rows={3} required/></label><button disabled={busy}>Simpan status</button></form></>}</>;
+ {recoveryTenant?.hasEmail&&recoveryTenant.active&&recoveryTenant.suspension!=='blocked'&&
+   <form key={recoveryTenant.id} className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,'change_owner_email')}>
+    <h2>Ubah email pelanggan</h2><input type="hidden" name="tenantId" value={recoveryTenant.id}/>
+    <p>Email saat ini <strong>{recoveryTenant.username}</strong></p>
+    <label>Email baru<input type="email" name="email" autoComplete="email" maxLength={150} required disabled={busy}/></label>
+    <button disabled={busy}>Ubah email pelanggan</button>
+   </form>}
+  <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,'suspend')}><h2>Penangguhan akun</h2><label>Pelanggan<select name="tenantId" required>{tenantOptions}</select></label><label>Status<select name="state"><option value="none">Normal</option><option value="limited">Terbatas</option><option value="blocked">Terblokir</option></select></label><label>Alasan<textarea name="reason" rows={3} required/></label><button disabled={busy}>Simpan status</button></form></>}</>;
 }

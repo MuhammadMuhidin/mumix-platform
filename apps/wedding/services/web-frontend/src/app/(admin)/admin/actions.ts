@@ -97,6 +97,24 @@ export async function changeAccount(operation: string, _state: FormState, data: 
   }
 }
 
+export async function changeCustomerEmail(_state: FormState, data: FormData): Promise<FormState> {
+  const session = await requireSession('ADMIN');
+  const input = accountVersion.extend({ email }).safeParse({
+    id: data.get('id'), expectedVersion: data.get('expectedVersion'), email: data.get('email'),
+  });
+  if (!input.success) return { error: 'Gunakan email yang valid.' };
+  try {
+    const { id, ...body } = input.data;
+    await call('auth', `/users/${id}/email`, z.strictObject({ id: z.uuid(), email }), {
+      ...session, method: 'PATCH', body,
+    });
+    revalidatePath('/admin');
+    return { success: 'Email diubah. Email pengaturan kata sandi masuk antrean.' };
+  } catch (error) {
+    return formError(error);
+  }
+}
+
 export async function sendPasswordEmail(action: z.infer<typeof recoveryAction>, _state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('ADMIN');
   const body = accountVersion.safeParse({ id: data.get('id'), expectedVersion: data.get('expectedVersion') });

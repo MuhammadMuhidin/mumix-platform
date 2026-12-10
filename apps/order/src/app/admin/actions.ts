@@ -3,7 +3,7 @@ import {ZodError} from "zod";
 import {randomUUID} from "node:crypto";
 import {redirect} from "next/navigation";
 import {checkOrigin,sessionToken} from "@/shared/page-auth";
-import {createPlan,updatePlan,createCustomer,activateSubscription,renew,manageCustomer,migrateCustomerEmail,sendCustomerRecovery} from "@/modules/customer-admin/service";
+import {createPlan,updatePlan,createCustomer,activateSubscription,renew,manageCustomer,migrateCustomerEmail,changeCustomerEmail,sendCustomerRecovery} from "@/modules/customer-admin/service";
 function fields(form:FormData,keys:string[]){return Object.fromEntries(keys.map(k=>[k,form.get(k)]));}
 function errorCode(error:unknown){
  if(error instanceof ZodError)return "validation";
@@ -39,7 +39,11 @@ export async function manageCustomerWithResult(form:FormData):Promise<CustomerRe
   await checkOrigin();
   if(form.has("password")||form.get("confirmed")!=="on")throw Error();
   const token=await sessionToken(),action=form.get("action");
-  if(action==="migrate"){
+  if(action==="change_email"){
+    await changeCustomerEmail(token,fields(form,["tenantId","username","email"]));
+    return {ok:true,message:"Email diubah. Email pengaturan kata sandi masuk antrean."};
+   }
+   if(action==="migrate"){
    await migrateCustomerEmail(token,fields(form,["tenantId","username","email"]));
    return {ok:true,message:"Email pelanggan tersimpan."};
   }
