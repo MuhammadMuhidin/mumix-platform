@@ -6,7 +6,7 @@ help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
 		'' \
-		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking>' \
+		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking> (all khusus update)' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
 		'  smtp-config  Siapkan konfigurasi Gmail SMTP terpusat (interaktif).' \
@@ -16,7 +16,7 @@ help:
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
 		'  build     Build image produk. Tidak menjalankan container.' \
 		'  deploy    Instalasi awal: validasi, build, rollout, dan verifikasi internal.' \
-		'  update    Git pull main, lalu perbarui produk yang dipilih.' \
+		'  update    Git pull main sekali, lalu update produk yang dipilih atau all.' \
 		'  resources Terapkan CPU/RAM dari .env pada container aktif tanpa build/migrasi.' \
 		'  resource-adjust  Hitung limit dari target persentase RAM/CPU aktual semua produk dan scanner; RESOURCE_ADJUST_DRY_RUN=1 untuk simulasi.' \
 		'  status    Lihat status container produk.' \
@@ -36,6 +36,7 @@ help:
 		'' \
 		'Pemeliharaan (contoh Cash):' \
 		'  make update PRODUCT=cash' \
+		'  make update PRODUCT=all' \
 		'  make resources PRODUCT=cash' \
 		'  make verify PRODUCT=cash VERIFY_PUBLIC=1' \
 		'' \
@@ -64,11 +65,18 @@ config status verify build deploy resources restart rollback admin reset-passwor
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
 
 update:
-	@case "$${PRODUCT:-}" in landing|wedding|cash|order|booking) ;; *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, PRODUCT=order, atau PRODUCT=booking.' >&2; exit 2;; esac
+	@case "$${PRODUCT:-}" in landing|wedding|cash|order|booking|all) ;; *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, PRODUCT=order, PRODUCT=booking, atau PRODUCT=all.' >&2; exit 2;; esac
 	@test "$$(git branch --show-current)" = main || { echo 'Update produksi wajib pada branch main.' >&2; exit 1; }
 	@git diff --quiet && git diff --cached --quiet || { echo 'Update membutuhkan checkout Git yang bersih.' >&2; exit 1; }
 	@git pull --ff-only origin main
-	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
+	@if [ "$${PRODUCT:-}" = all ]; then \
+		for p in landing wedding order booking cash; do \
+			printf '[%s] Update\n' "$$p"; \
+			PRODUCT="$$p" bash infra/deploy/product.sh "$$p" update || exit $$?; \
+		done; \
+	else \
+		bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"; \
+	fi
 
 .PHONY: scanner-config scanner-resources scanner-build scanner-deploy scanner-status scanner-verify scanner-logs
 scanner-config scanner-resources scanner-build scanner-deploy scanner-status scanner-verify scanner-logs:

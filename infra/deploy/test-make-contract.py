@@ -84,6 +84,41 @@ class MakeContract(unittest.TestCase):
         self.assertEqual(self.git('rev-parse', 'HEAD'), target)
         self.assertTrue(result.stdout.strip().endswith('|ops.py|update'))
 
+    def test_update_all_pulls_once_and_dispatches_in_order(self):
+        self.git('commit', '--allow-empty', '-qm', 'remote revision')
+        target = self.git('rev-parse', 'HEAD')
+        self.git('push', '-q', 'origin', 'main')
+        self.git('reset', '--hard', 'HEAD~1')
+        result = self.make('update', 'PRODUCT=all', GIT_TRACE='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.git('rev-parse', 'HEAD'), target)
+        self.assertEqual(result.stderr.count('built-in: git pull --ff-only origin main'), 1)
+        self.assertEqual([line for line in result.stdout.splitlines() if '|' in line], [
+            f'{self.root}/apps/landing|landing|landing.sh|update',
+            f'{self.root}/apps/wedding|wedding|vps.sh|update-pinned',
+            f'{self.root}/apps/order||ops.py|update',
+            f'{self.root}/apps/booking||ops.py|update',
+            f'{self.root}/apps/cash||ops.py|update',
+        ])
+
+    def test_update_all_stops_after_failed_product(self):
+        path = self.root / 'apps/order/infra/ops.py'
+        path.write_text('import os\nassert os.environ["PRODUCT"] == "order"\nraise SystemExit(7)\n')
+        self.git('add', 'apps/order/infra/ops.py')
+        self.git('commit', '-qm', 'failed order fixture')
+        self.git('push', '-q', 'origin', 'main')
+        result = self.make('update', 'PRODUCT=all')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('[order] Update', result.stdout)
+        self.assertNotIn('[booking] Update', result.stdout)
+        self.assertNotIn('[cash] Update', result.stdout)
+
+    def test_update_all_stops_on_pull_failure(self):
+        self.git('remote', 'set-url', 'origin', str(self.root / 'missing.git'))
+        result = self.make('update', 'PRODUCT=all')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('[landing] Update', result.stdout)
+
     def test_update_stops_on_pull_failure(self):
         self.git('remote', 'set-url', 'origin', str(self.root / 'missing.git'))
         result = self.make('update', 'PRODUCT=cash')
