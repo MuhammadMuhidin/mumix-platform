@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { issueToken, hashToken, sealToken, openToken, normalizeEmail, smtpOptions, retryDelay, createMailer } from './index.mjs';
 import { bindQueryParameters, createRecovery } from './recovery.mjs';
+import { renderEmailChangeNotice } from './message.mjs';
 
 const now = new Date('2026-12-10T00:00:00Z');
 const key = randomBytes(32).toString('hex');
@@ -105,4 +106,14 @@ test('Prisma query bindings preserve repeated and out-of-order parameters separa
     strings: ['SELECT ', '::text, ', '::int, ', '::text'],
     parameters: [value, 3, value],
   });
+});
+
+test('email change notice uses old address and contains no credential or recovery link', () => {
+  for (const product of ['wedding', 'order', 'booking', 'cash']) {
+    const message = renderEmailChangeNotice(product, { to: 'old@example.test', messageId: '<notice@example.test>' });
+    assert.equal(message.to, 'old@example.test');
+    assert.match(message.subject, /Email akun Anda telah diubah/);
+    assert.ok(!message.html.includes('href='));
+    assert.equal(message.attachments.length, 1);
+  }
 });

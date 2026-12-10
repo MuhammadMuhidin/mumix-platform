@@ -17,6 +17,7 @@ const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('renew'),tenantId:uuid,packageId:uuid,reference:name,expectedEnd:z.string().datetime()}),
  z.object({action:z.enum(recoveryActions),tenantId:uuid,email}).strict(),
  z.object({action:z.literal('migrate_owner_email'),tenantId:uuid,username:z.string().max(150),email}).strict(),
+ z.object({action:z.literal('change_owner_email'),tenantId:uuid,username:email,email}).strict(),
  z.object({action:z.literal('suspend'),tenantId:uuid,state:z.enum(['none','limited','blocked']),reason:name})
 ]);
 export async function adminList(){const [p,t,stats]=await Promise.all([
@@ -60,7 +61,7 @@ export async function adminCommand(actor,input,preview=false){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
  const parsed=command.safeParse(input);if(!parsed.success)throw new HttpError(400,'Data tidak valid');
  const x=parsed.data;
- const hash=!preview&&x.action==='create_owner'?await hashPassword(randomBytes(32).toString('hex')):null;
+ const hash=!preview&&(x.action==='create_owner'||x.action==='change_owner_email')?await hashPassword(randomBytes(32).toString('hex')):null;
  return tx(async c=>{
  const valid=await c.query("SELECT 1 FROM accounts a JOIN sessions s ON s.account_id=a.id WHERE a.id=$1 AND a.role='admin' AND a.active AND s.token_hash=$2 AND s.expires_at>now() FOR SHARE OF a",[actor.id,actor.sessionHash]);if(!valid.rowCount)throw new HttpError(403,'Akses ditolak');
  if(x.action==='create_package'||x.action==='update_package'){
@@ -106,10 +107,22 @@ export async function adminCommand(actor,input,preview=false){
    ELSE 'Aktivasi pertama' END AS kind`,[t.expires_at,t.id,row.id])).rows[0].kind;
    await c.query('UPDATE tenants SET expires_at=$2 WHERE id=$1',[t.id,row.end_at]);await audit(c,t.id,actor.id,x.action,row.id,{transactionType:kind});return row;
  }
- if(x.action==='reset_owner'||x.action==='resend_setup'||x.action==='resend_reset'||x.action==='migrate_owner_email'){
+ if(x.action==='reset_owner'||x.action==='resend_setup'||x.action==='resend_reset'||x.action==='migrate_owner_email'||x.action==='change_owner_email'){
   const owner=(await c.query(`SELECT id,username,active,password_setup_pending FROM accounts
    WHERE tenant_id=$1 AND role='owner' FOR UPDATE`,[t.id])).rows[0];
   if(!owner)throw new HttpError(404,'Pemilik tidak ditemukan');
+  if(x.action==='change_owner_email'){
+   if(!owner.active||t.suspension==='blocked'||owner.username!==x.username||owner.username===x.email)
+    throw new HttpError(409,'Identitas atau status akun berubah.');
+   await c.query('UPDATE accounts SET username=$2,password_hash=$3,password_setup_pending=true,must_change_password=false,temporary_password_expires_at=NULL WHERE id=$1',[owner.id,x.email,hash]);
+   await c.query('DELETE FROM sessions WHERE account_id=$1',[owner.id]);
+   await passwordRecovery.revoke(c,owner.id);
+   await passwordRecovery.queueEmailChangeNotice(c,owner.id,owner.username);
+   if(!await passwordRecovery.issue(c,{id:owner.id,email:x.email,setupPending:true},'setup'))
+    throw new HttpError(503,'Pengaturan kata sandi belum dapat dijadwalkan.');
+   await audit(c,t.id,actor.id,x.action,owner.id);
+   return {ok:true};
+  }
   if(x.action==='migrate_owner_email'){
    if(owner.username!==x.username||isCustomerEmail(owner.username))throw new HttpError(409,'Identitas akun berubah. Muat ulang halaman.');
    await c.query('UPDATE accounts SET username=$2 WHERE id=$1',[owner.id,x.email]);

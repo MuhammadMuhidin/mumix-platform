@@ -24,7 +24,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('order_control','order_tenant','order_migrator') AND (rolsuper OR rolbypassrls)) THEN
   RAISE EXCEPTION 'Privileged application role';
  END IF;
- FOREACH recovery_table IN ARRAY ARRAY['customer_password_tokens','customer_password_outbox','customer_password_rate_limits'] LOOP
+ FOREACH recovery_table IN ARRAY ARRAY['customer_password_tokens','customer_password_outbox','customer_password_rate_limits','customer_email_change_notices'] LOOP
   IF has_table_privilege('order_tenant',recovery_table,'SELECT,INSERT,UPDATE,DELETE')
      OR NOT has_table_privilege('order_control',recovery_table,'SELECT')
      OR NOT has_table_privilege('order_control',recovery_table,'INSERT')

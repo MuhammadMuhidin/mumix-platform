@@ -15,7 +15,7 @@ function setup() {
   const updateCustomer = vi.fn(async (_id: string, _version: number, deletedAt: Date | null) => [{
     ...customer, version: 2, deletedAt,
   }]);
-  const users = createUsersUseCases({ createCustomer, updateCustomer, listCustomers: vi.fn(), listRecovery: vi.fn(), sendRecovery: vi.fn() });
+  const users = createUsersUseCases({ createCustomer, updateCustomer, listCustomers: vi.fn(), listRecovery: vi.fn(), sendRecovery: vi.fn(), changeEmail: vi.fn() });
   return { users, createCustomer, updateCustomer };
 }
 

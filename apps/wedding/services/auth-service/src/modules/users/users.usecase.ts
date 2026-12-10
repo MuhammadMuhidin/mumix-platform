@@ -22,6 +22,7 @@ export function createUsersUseCases(repo: UsersRepo) {
     list: repo.listCustomers,
     listRecovery: repo.listRecovery,
     sendRecovery: repo.sendRecovery,
+    changeEmail: repo.changeEmail,
     activate(id: string, expectedVersion: number) {
       return updateCustomer(id, expectedVersion, null);
     },

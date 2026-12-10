@@ -11,10 +11,10 @@ const customerEmailSchema = z.string().transform((value, ctx) => {
 });
 export const emailSchema = z.union([customerEmailSchema, z.email().trim().toLowerCase().max(254)]);
 export const createCustomerInput = z.strictObject({ email: customerEmailSchema });
-export const accountInput = z.strictObject({
-  customerId: z.uuid(),
-  action: z.enum(["SUSPEND", "RESTORE", "RESET", "RESEND_SETUP", "RESEND_RESET"]),
-});
+export const accountInput = z.union([
+  z.strictObject({ customerId: z.uuid(), action: z.enum(["SUSPEND", "RESTORE", "RESET", "RESEND_SETUP", "RESEND_RESET"]) }),
+  z.strictObject({ customerId: z.uuid(), action: z.literal("CHANGE_EMAIL"), previousEmail: customerEmailSchema, email: customerEmailSchema }),
+]);
 export async function lockCustomer(tx: Tx, id: string) {
   const [a] = await tx.$queryRaw<
     { id: string; email: string; status: "ACTIVE" | "SUSPENDED"; tenant_id: string; setupPending: boolean }[]
@@ -47,6 +47,18 @@ export function changeAccount(
 ) {
   return adminTask(token, async (tx, admin) => {
     const a = await lockCustomer(tx, input.customerId);
+    if (input.action === "CHANGE_EMAIL") {
+      if (a.status !== "ACTIVE" || a.email !== input.previousEmail || a.email === input.email) throw conflict();
+      await tx.account.update({ where: { id: a.id }, data: { email: input.email, password_hash: null,
+        must_change_password: false, temporary_password_expires_at: null } });
+      await tx.session.updateMany({ where: { user_id: a.id, revoked_at: null }, data: { revoked_at: new Date() } });
+      await tx.credential.deleteMany({ where: { user_id: a.id } });
+      await recovery.revoke(tx, a.id);
+      await recovery.queueEmailChangeNotice(tx, a.id, a.email);
+      if (!await recovery.issue(tx, { id: a.id, email: input.email, setupPending: true }, 'setup')) throw conflict();
+      await platformEvent(tx, admin, "CUSTOMER_EMAIL_CHANGED", a.id, requestId);
+      return { id: a.id, email: input.email };
+    }
     if ((input.action === "RESTORE") !== (a.status === "SUSPENDED"))
       throw conflict();
     if (input.action === "SUSPEND" || input.action === "RESTORE") {

@@ -58,6 +58,15 @@ export function registerUsersRoutes(
     return { success: true, data };
   });
 
+  app.patch('/users/:id/email', { onRequest: requireAdmin }, async (request, reply) => {
+    const { params, body } = parseRequest(z.strictObject({
+      params: userParams, body: z.strictObject({ expectedVersion, email: customerEmailSchema }),
+    }), request);
+    const data = await users.changeEmail(params.id, body.expectedVersion, body.email);
+    request.log.info({ userId: data.id }, 'Customer email changed');
+    return reply.header('cache-control', 'no-store').send({ success: true, data });
+  });
+
   app.post('/users/:id/reset-password', { onRequest: requireAdmin }, async (request, reply) => {
     const { params, body } = parseRequest(resetPasswordRequest, request);
     const data = await users.sendRecovery(params.id, body.expectedVersion, body.action);

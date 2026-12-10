@@ -138,6 +138,29 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     expect((await app.inject({ url: '/auth/session', headers: bearer(session) })).statusCode).toBe(200);
   });
 
+  it('changes customer email without changing UUID and invalidates old access', async () => {
+    const user = await createCustomer(`old-email${domain}`);
+    const session = await login(user.email);
+    const nextEmail = `new-email${domain}`;
+    const payload = { expectedVersion: user.version, email: nextEmail };
+    const url = `/users/${user.id}/email`;
+    expect((await app.inject({ method: 'PATCH', url, headers: bearer(session), payload })).statusCode).toBe(403);
+    const response = await app.inject({ method: 'PATCH', url, headers: bearer(adminToken), payload });
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().data).toEqual({ id: user.id, email: nextEmail });
+    expect((await app.inject({ method: 'PATCH', url, headers: bearer(adminToken), payload })).statusCode).toBe(409);
+    expect((await app.inject({ url: '/auth/session', headers: bearer(session) })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/auth/login', payload: { email: nextEmail, password } })).statusCode).toBe(401);
+    const token = await queuedToken({ id: user.id, email: nextEmail }, 'setup');
+    expect((await consume(token)).json().data.status).toBe('changed');
+    await login(nextEmail);
+    expect(await prisma.user.findUnique({ where: { id: user.id }, select: { email: true } })).toEqual({ email: nextEmail });
+    const [notice] = await prisma.$queryRaw<{ payload: string; status: string }[]>`
+      SELECT payload,status FROM customer_email_change_notices WHERE account_id=${user.id}::uuid`;
+    expect(notice.status).toBe('queued');
+    expect(notice.payload).not.toContain(user.email);
+  });
+
   it('rejects an expired setup token and allows a fresh admin send', async () => {
     const user = await provisionCustomer(`deadline${domain}`);
     const token = await queuedToken(user, 'setup');

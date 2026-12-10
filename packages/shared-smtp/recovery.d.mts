@@ -30,6 +30,8 @@ export interface RecoveryOptions<Tx> {
 
 export interface Recovery<Tx> {
   issue(tx: Tx, account: Account, purpose: Purpose): Promise<boolean>;
+  queueEmailChangeNotice(tx: Tx, accountId: string, previousEmail: string): Promise<void>;
+  deliverNoticeNext(mailer: Pick<Mailer, 'send'>): Promise<boolean>;
   request(email: unknown, ip: string): Promise<void>;
   consume(token: unknown, password: unknown, ip: string): Promise<Result>;
   revoke(tx: Tx, accountId: string): Promise<void>;
