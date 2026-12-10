@@ -9,6 +9,7 @@ help:
 		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking>' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
+		'  runner-test/config/deploy/smoke/preflight/start/stop/status/update/logs/remove  Kelola runner CI ephemeral terisolasi.' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
 		'  build     Build image produk. Tidak menjalankan container.' \
 		'  deploy    Instalasi awal: validasi, build, rollout, dan verifikasi internal.' \
@@ -61,3 +62,7 @@ scanner-config scanner-resources scanner-build scanner-deploy scanner-status sca
 .PHONY: resource-adjust
 resource-adjust:
 	@python3 infra/deploy/resource_adjust.py
+
+.PHONY: runner-test runner-config runner-deploy runner-smoke runner-preflight runner-start runner-stop runner-status runner-update runner-logs runner-remove
+runner-test runner-config runner-deploy runner-smoke runner-preflight runner-start runner-stop runner-status runner-update runner-logs runner-remove:
+	@bash infra/runner/manage.sh $(@:runner-%=%)
