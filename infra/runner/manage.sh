@@ -76,7 +76,7 @@ start(){
   smoke
   network_review
   echo 'Buat token baru: https://github.com/MuhammadMuhidin/mumix-platform/settings/actions/runners'
-  read -rs -p 'GitHub registration token (sekali pakai): ' token
+  read -rs -p 'GitHub registration token (berlaku 1 jam): ' token
   printf '\n'
   [[ "$token" =~ ^[A-Za-z0-9_-]{10,256}$ ]] || die 'Token tidak valid.'
   # Attached operator session: always remove runner and fixture containers after the job.

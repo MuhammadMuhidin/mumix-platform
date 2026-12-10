@@ -166,6 +166,41 @@ prepare_images
                     self.assertEqual(result.returncode == 0, consent != "n", result.stdout + result.stderr)
                     self.assertEqual(log.read_text().splitlines() if log.exists() else [], expected)
 
+    def test_all_products_sequential_and_fail_closed(self):
+        spec = importlib.util.spec_from_file_location("ci_all", ROOT / "ci-all.py")
+        ci_all = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ci_all)
+        expected = [
+            (stage, product)
+            for product in ("landing", "wedding", "order", "booking", "cash")
+            for stage in (
+                ("wedding-all", "cleanup-all") if product == "wedding" else
+                ("setup", "lint", "typecheck", "unit", "security", "cleanup-all") if product == "landing" else
+                ("setup", "lint", "typecheck", "unit", "integration", "security", "cleanup-all")
+            )
+        ]
+        for failure in (None, ("lint", "order"), ("cleanup-all", "wedding")):
+            with self.subTest(failure=failure):
+                calls, summaries = [], []
+                def execute(stage, product):
+                    calls.append((stage, product))
+                    return int((stage, product) == failure)
+                result = ci_all.run_all(execute, summaries.append)
+                self.assertEqual(result, int(failure is not None))
+                self.assertEqual(len(summaries), 1)
+                if failure is None:
+                    self.assertEqual(calls, expected)
+                    self.assertEqual(list(summaries[0].values()), ["PASS"] * 5)
+                elif failure[0] == "lint":
+                    self.assertEqual(calls, [call for call in expected if call not in
+                        (("typecheck", "order"), ("unit", "order"), ("integration", "order"), ("security", "order"))])
+                    self.assertEqual(summaries[0]["order"], "FAIL (lint)")
+                    self.assertEqual(summaries[0]["cash"], "PASS")
+                else:
+                    self.assertEqual(calls, expected[:expected.index(failure) + 1])
+                    self.assertEqual(summaries[0]["wedding"], "FAIL (cleanup)")
+                    self.assertEqual(summaries[0]["cash"], "SKIPPED")
+
     def test_shell_syntax(self):
         files = sorted(ROOT.glob("*.sh")) + [ROOT.parents[1] / "apps/order/tests/integration/run.sh"]
         self.assertGreaterEqual(len(files), 6)

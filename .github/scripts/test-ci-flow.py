@@ -42,12 +42,14 @@ class FlowTests(unittest.TestCase):
         self.assertIn("runs-on: [mumix-ci-light]", source)
         self.assertIn("contents: read", source)
         self.assertIn("persist-credentials: false", source)
-        self.assertIn("timeout-minutes: 30", source)
+        self.assertIn("timeout-minutes: ${{ inputs.product == 'all' && 150 || 30 }}", source)
         self.assertNotIn("continue-on-error:", source)
         self.assertIn("if: always()", source)
         self.assertNotRegex(source, r"(?im)^\s*(?:run: )?docker\s")
         self.assertIn("Not a release attestation", source)
-        self.assertIn("options: [landing, wedding, order, booking, cash]", source)
+        self.assertIn("options: [all, landing, wedding, order, booking, cash]", source)
+        self.assertIn("run: python3 -B infra/runner/ci-all.py", source)
+        self.assertIn("if: always() && inputs.product != 'all'", source)
 
     def test_product_order(self):
         jobs = re.findall(r"(?m)^  ([a-z0-9_]+):$", WORKFLOW.split("\njobs:\n", 1)[1])

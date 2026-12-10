@@ -22,4 +22,4 @@ rm -f .registration-token
   --no-default-labels --labels mumix-ci-light --ephemeral --disableupdate
 unset token
 # Includes queue wait and job execution. A completed ephemeral runner exits after one job.
-exec timeout --signal=TERM --kill-after=30s 60m ./run.sh
+exec timeout --signal=TERM --kill-after=30s 180m ./run.sh
