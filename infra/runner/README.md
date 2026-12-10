@@ -8,11 +8,12 @@ One ephemeral runner/job with custom label `mumix-ci-light`, no default labels, 
 
 1 vCPU, 3072 MiB memory and no extra swap, 512 PIDs, read-only root, 2560 MiB workspace tmpfs, 256 MiB /tmp, capped logs, 30-minute workflow, 60-minute total listener. Tmpfs consumes memory within the same cgroup: large dependency trees (especially Wedding) may fail due to memory/space limits. Do not increase limits without assessing production load. PostgreSQL 0.5 CPU/512 MiB and Redis 0.1 CPU/128 MiB are disposable sidecars in the runner network namespace, listening only on 127.0.0.1. Total caps 1.6 CPU/3712 MiB. MinIO/ClamAV are not provisioned. Fixture passwords are synthetic, never production. CI-specific network and firewall policy are not a full VM isolation guarantee.
 
-The operator must review the existing firewall and create the rules below separately, on an isolated test host first. The scripts do NOT change host firewall settings. These rules are examples for Docker's iptables backend and are not appropriate without review on nftables-native or custom routing installations. Verify other production networks and routes, host IPv4 and IPv6, Docker DNS behavior, egress, and public production endpoints. Only TCP 443 forward is allowed after private ranges are denied; public production URLs may still be reachable. Do not register if any sensitive endpoint is reachable. Docker bridge isolation alone is not sufficient. The runner verifies exact rules and that FORWARD first jumps to DOCKER-USER and requires explicit RUNNER_NETWORK_REVIEWED=1. No host firewall commands are run by CI.
+The operator must review the existing firewall and create the rules below separately, on an isolated test host first. The scripts do NOT change host firewall settings. These rules are examples for Docker's iptables backend and are not appropriate without review on nftables-native or custom routing installations. Verify other production networks and routes, host IPv4 and IPv6, Docker DNS behavior, egress, and public production endpoints. Only TCP 443 forward is allowed after private ranges are denied; public production URLs may still be reachable. Do not register if any sensitive endpoint is reachable. Docker bridge isolation alone is not sufficient. The runner verifies exact rules and a CI-bridge-only first FORWARD jump to MUMIX-CI-EGRESS. This preserves the relative order of existing Tailscale, Docker and UFW hooks for all non-CI traffic. Egress via tailscale0 is denied. Tailscale/UFW/Docker reloads may reorder rules; recheck before registration and stop the runner if firewall configuration changes during use. It requires explicit RUNNER_NETWORK_REVIEWED=1. No host firewall commands are run by CI.
 
 Required rules (run only after review, once; do not flush existing chains):
 ```bash
 sudo iptables -N MUMIX-CI-EGRESS
+sudo iptables -A MUMIX-CI-EGRESS -o tailscale0 -j DROP
 for cidr in 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4; do
   sudo iptables -A MUMIX-CI-EGRESS -d "$cidr" -j DROP
 done
@@ -20,12 +21,14 @@ sudo iptables -A MUMIX-CI-EGRESS -p tcp --dport 443 -j RETURN
 sudo iptables -A MUMIX-CI-EGRESS -j DROP
 sudo iptables -I INPUT 1 -i br-mumix-ci -j DROP
 sudo iptables -I DOCKER-USER 1 -i br-mumix-ci -j MUMIX-CI-EGRESS
+sudo iptables -I FORWARD 1 -i br-mumix-ci -j MUMIX-CI-EGRESS
 ```
 
 Check rule persistence after host/Docker restart; rerun preflight and negative reachability probes. Remove only these CI rules when decommissioning, after stopping the stack:
 ```bash
 sudo iptables -D INPUT -i br-mumix-ci -j DROP
 sudo iptables -D DOCKER-USER -i br-mumix-ci -j MUMIX-CI-EGRESS
+sudo iptables -D FORWARD -i br-mumix-ci -j MUMIX-CI-EGRESS
 sudo iptables -F MUMIX-CI-EGRESS
 sudo iptables -X MUMIX-CI-EGRESS
 ```
