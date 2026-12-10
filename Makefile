@@ -9,6 +9,8 @@ help:
 		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking>' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
+		'  smtp-config  Siapkan konfigurasi Gmail SMTP terpusat (interaktif).' \
+		'  smtp-verify  Verifikasi TLS dan autentikasi Gmail dari host.' \
 		'  runner-start  Siapkan runner CI; pilih satu produk atau all di GitHub Actions.' \
 		'  runner-stop   Penghentian darurat runner dan cleanup stack CI.' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
@@ -72,3 +74,7 @@ resource-adjust:
 .PHONY: runner-start runner-stop
 runner-start runner-stop:
 	@bash infra/runner/manage.sh $(@:runner-%=%)
+
+.PHONY: smtp-config smtp-verify
+smtp-config smtp-verify:
+	@python3 infra/deploy/smtp-config.py $(@:smtp-%=%)

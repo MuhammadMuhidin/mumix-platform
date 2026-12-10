@@ -71,6 +71,31 @@ class Contract(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     validator.validate(candidate)
 
+    def test_memory_diagnostics_and_exit_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, value in {
+                "memory.current": "100\n", "memory.peak": "200\n", "memory.max": "300\n",
+                "memory.stat": "anon 20\nfile 40\nshmem 30\n",
+                "memory.events": "oom 1\noom_kill 2\n",
+            }.items():
+                (root / name).write_text(value)
+            script = 'source "$1"; memory_snapshot test "$2"; memory_stage_result "$3" "$4" "$5"'
+            for status, before, after, expected in (
+                (0, 2, 2, 0), (0, 1, 2, 137), (1, 1, 2, 1), (137, 2, 2, 137),
+                (0, "", "", 0),
+            ):
+                with self.subTest(status=status, before=before, after=after):
+                    result = subprocess.run(
+                        ["bash", "-c", script, "_", str(ROOT / "memory.sh"), directory,
+                         str(status), str(before), str(after)], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, expected, result.stderr)
+                    self.assertIn("memory.current=100", result.stdout)
+                    self.assertIn("shmem=30", result.stdout)
+                    self.assertIn("oom_kill=2", result.stdout)
+                    if before == 1:
+                        self.assertIn("OOM kill detected", result.stderr)
+
     def test_rejects_production_network(self):
         candidate = fixture()
         candidate["networks"]["ci"]["external"] = True
