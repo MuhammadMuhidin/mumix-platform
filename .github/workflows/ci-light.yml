@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       product:
-        description: Produk (satu job ephemeral per pengujian)
+        description: Produk (all = berurutan dalam satu job ephemeral)
         type: choice
         required: true
-        options: [landing, wedding, order, booking, cash]
+        options: [all, landing, wedding, order, booking, cash]
 permissions:
   contents: read
 concurrency:
@@ -16,7 +16,7 @@ jobs:
   source-checks:
     name: Lightweight checks (${{ inputs.product }})
     runs-on: [mumix-ci-light]
-    timeout-minutes: 30
+    timeout-minutes: ${{ inputs.product == 'all' && 150 || 30 }}
     env:
       PRODUCT: ${{ inputs.product }}
     steps:
@@ -24,29 +24,32 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
           persist-credentials: false
+      - name: All products (sequential)
+        if: inputs.product == 'all'
+        run: python3 -B infra/runner/ci-all.py
       - name: Wedding (sequential services)
         if: inputs.product == 'wedding'
         run: bash infra/runner/ci-light.sh wedding-all "$PRODUCT"
       - name: Setup
-        if: inputs.product != 'wedding'
+        if: inputs.product != 'all' && inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh setup "$PRODUCT"
       - name: Lint
-        if: inputs.product != 'wedding'
+        if: inputs.product != 'all' && inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh lint "$PRODUCT"
       - name: Typecheck
-        if: inputs.product != 'wedding'
+        if: inputs.product != 'all' && inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh typecheck "$PRODUCT"
       - name: Unit Test
-        if: inputs.product != 'wedding'
+        if: inputs.product != 'all' && inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh unit "$PRODUCT"
       - name: Database Integration
-        if: inputs.product != 'wedding' && inputs.product != 'landing'
+        if: inputs.product != 'all' && inputs.product != 'wedding' && inputs.product != 'landing'
         run: bash infra/runner/ci-light.sh integration "$PRODUCT"
       - name: Dependency Audit
-        if: inputs.product != 'wedding'
+        if: inputs.product != 'all' && inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh security "$PRODUCT"
       - name: Cleanup
-        if: always()
+        if: always() && inputs.product != 'all'
         run: bash infra/runner/ci-light.sh cleanup "$PRODUCT"
       - name: Final Verification (lightweight only)
         run: |

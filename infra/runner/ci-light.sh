@@ -12,8 +12,19 @@ export NEXT_TELEMETRY_DISABLED=1
 # All app checks run sequentially and only on disposable ephemeral checkout.
 stage="${1:-}"
 product="${2:-}"
-case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup|wedding-all) ;; *) exit 2;; esac
+case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup|cleanup-all|wedding-all) ;; *) exit 2;; esac
 case "$product" in landing|wedding|order|booking|cash) ;; *) exit 2;; esac
+if [[ "$stage" == cleanup-all ]]; then
+  # Extra cleanup is restricted to the disposable Actions checkout.
+  [[ "$root" == /home/runner/_work/* && "$root" == "${GITHUB_WORKSPACE:-}" ]]
+  bash "$root/infra/runner/ci-light.sh" cleanup "$product"
+  git -C "$root" clean -ffdx -- "apps/$product"
+  rm -rf -- /home/runner/.npm /home/runner/.pnpm-store
+  case "$product" in
+    wedding|order|booking|cash) bash "$root/infra/runner/integration.sh" "cleanup-$product" ;;
+  esac
+  exit 0
+fi
 cd "apps/$product"
 if [[ "$product" == wedding ]]; then
   [[ "$stage" == wedding-all || "$stage" == cleanup ]] || exit 2

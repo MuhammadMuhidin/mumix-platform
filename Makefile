@@ -13,6 +13,8 @@ help:
 		'  runner-stop   Hentikan dan bersihkan stack CI.' \
 		'  smtp-config  Siapkan konfigurasi Gmail SMTP terpusat (interaktif).' \
 		'  smtp-verify  Verifikasi TLS dan autentikasi Gmail dari host.' \
+		'  runner-start  Siapkan runner CI; pilih satu produk atau all di GitHub Actions.' \
+		'  runner-stop   Penghentian darurat runner dan cleanup stack CI.' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
 		'  build     Build image produk. Tidak menjalankan container.' \
 		'  deploy    Instalasi awal: validasi, build, rollout, dan verifikasi internal.' \
@@ -39,6 +41,11 @@ help:
 		'  make update PRODUCT=cash' \
 		'  make resources PRODUCT=cash' \
 		'  make verify PRODUCT=cash VERIFY_PUBLIC=1' \
+		'' \
+		'Runner CI (tanpa PRODUCT):' \
+		'  make runner-start  Masukkan token; pilih produk atau all pada Lightweight CI.' \
+		'  make runner-stop   Opsional jika batal, macet, atau cleanup gagal.' \
+		'  - Setelah job selesai, runner dan fixture dihapus otomatis.' \
 		'' \
 		'Catatan:' \
 		'  - Build terpisah opsional; deploy/update membangun image jika diperlukan.' \

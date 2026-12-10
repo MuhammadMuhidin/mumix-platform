@@ -8,6 +8,16 @@ psql_admin(){ psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres "$@"; }
 new_db(){ psql_admin -d postgres -c "CREATE DATABASE $1"; }
 password(){ node -p 'require("node:crypto").randomBytes(32).toString("hex")'; }
 case "${1:-}" in
+  cleanup-wedding|cleanup-order|cleanup-booking|cleanup-cash)
+    # Only these named test DBs, after the loopback cluster guard above.
+    case "$1" in
+      cleanup-wedding) db=wedding_ci_auth ;;
+      cleanup-order) db=order_test ;;
+      cleanup-booking) db=booking_test_mumix_ci ;;
+      cleanup-cash) db=cash ;;
+    esac
+    psql_admin -d postgres -c "DROP DATABASE IF EXISTS $db WITH (FORCE)"
+    ;;
   order)
     cd apps/order
     MUMIX_CI_LOOPBACK_FIXTURE=1 MUMIX_CI_FIXTURE_PASSWORD="$PGPASSWORD" bash tests/integration/run.sh
