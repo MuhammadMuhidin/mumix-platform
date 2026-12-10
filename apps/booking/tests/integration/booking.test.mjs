@@ -107,7 +107,7 @@ test('owner initial credentials are restricted, expire and cannot be reused',asy
  await assert.rejects(()=>session(again.raw,['owner'],true),e=>e.status===401);
  await assert.rejects(()=>login(username,next),e=>e.status===401);
 });
-test('owner setup and reset preserve subscription state and serialize token use',async()=>{
+test('owner setup and reset preserve subscription state and serialize token use',async t=>{
  const {adminCommand,adminList}=await import('../../src/server/admin.mjs');
  const {login,session,hashPassword}=await import('../../src/server/auth.mjs');
  const {passwordRecovery}=await import('../../src/server/recovery.mjs');
@@ -125,6 +125,8 @@ test('owner setup and reset preserve subscription state and serialize token use'
  assert.equal(tenant.email,email);
  await assert.rejects(()=>adminCommand(admin.actor,create),e=>e.code==='23505');
  const owner=(await q('SELECT id,password_setup_pending FROM accounts WHERE username=$1',[email])).rows[0];
+ // Prevent a failed assertion from leaking a queued message to later outbox worker tests.
+ t.after(async()=>{await q('DELETE FROM customer_password_tokens WHERE account_id=$1',[owner.id]);});
  assert.equal(owner.password_setup_pending,true);
  const seeded='provable credential before setup';
  await q('UPDATE accounts SET password_hash=$2 WHERE id=$1',[owner.id,await hashPassword(seeded)]);
@@ -143,7 +145,7 @@ test('owner setup and reset preserve subscription state and serialize token use'
  async function age(){await q("UPDATE customer_password_tokens SET issued_at=issued_at-interval '61 seconds' WHERE account_id=$1",[owner.id]);}
  const setup=await latest('setup');
  assert.equal((setup.row.expires_at-setup.row.issued_at)/1000,86400);
- assert.equal((await adminList()).tenants.find(row=>row.id===tenant.id).delivery.label,'Menunggu');
+ assert.deepEqual((await adminList()).tenants.find(row=>row.id===tenant.id).delivery,{purpose:'setup',status:'queued',label:'Menunggu pengiriman',smtpLabel:'Menunggu'});
  const resend={action:'resend_setup',tenantId:tenant.id,email};
  await assert.rejects(()=>adminCommand(admin.actor,resend),e=>e.status===429);
  await assert.rejects(()=>adminCommand(admin.actor,{...resend,email:'wrong@example.test'}),e=>e.status===409);
@@ -154,6 +156,7 @@ test('owner setup and reset preserve subscription state and serialize token use'
  const password='new personal fixture password';
  assert.equal(await passwordRecovery.consume(setup.raw,password,'setup-ip'),'invalid');
  assert.deepEqual((await Promise.all([passwordRecovery.consume(retry.raw,password,'setup-ip'),passwordRecovery.consume(retry.raw,password,'setup-ip')])).sort(),['changed','invalid']);
+ assert.deepEqual((await adminList()).tenants.find(row=>row.id===tenant.id).delivery,{purpose:'setup',status:'completed',label:'Sudah diatur',smtpLabel:'Kedaluwarsa'});
  const first=await login(email,password),second=await login(email,password);
  await session(first.raw,['owner']);await session(second.raw,['owner']);
  const expired=new Date(Date.now()-3600000);
@@ -163,7 +166,7 @@ test('owner setup and reset preserve subscription state and serialize token use'
  assert.equal(await passwordRecovery.request(email.toUpperCase(),'reset-ip'),undefined);
  const reset=await latest('reset');
  assert.equal((reset.row.expires_at-reset.row.issued_at)/1000,1800);
- assert.deepEqual((await adminList()).tenants.find(row=>row.id===tenant.id).delivery,{purpose:'reset',label:'Menunggu'});
+ assert.deepEqual((await adminList()).tenants.find(row=>row.id===tenant.id).delivery,{purpose:'reset',status:'queued',label:'Menunggu pengiriman',smtpLabel:'Menunggu'});
  const resendReset={action:'resend_reset',tenantId:tenant.id,email};
  await assert.rejects(()=>adminCommand(admin.actor,resendReset),e=>e.status===429);
  await age();
@@ -173,6 +176,8 @@ test('owner setup and reset preserve subscription state and serialize token use'
  assert.equal(await passwordRecovery.consume(reset.raw,'another fixture password','reset-ip'),'invalid');
  assert.equal(await passwordRecovery.consume(final.raw,'replacement fixture password','reset-ip'),'changed');
  assert.equal(await passwordRecovery.consume(final.raw,'replacement fixture password','reset-ip'),'invalid');
+ assert.deepEqual((await adminList()).tenants.find(row=>row.id===tenant.id).delivery,{purpose:'reset',status:'completed',label:'Kata sandi diperbarui',smtpLabel:'Kedaluwarsa'});
+ await assert.rejects(()=>adminCommand(admin.actor,resendReset),e=>e.status===409);
  for(const raw of [first.raw,second.raw])await assert.rejects(()=>session(raw,['owner']),e=>e.status===401);
  await assert.rejects(()=>login(email,password),e=>e.status===401);
  await login(email,'replacement fixture password');

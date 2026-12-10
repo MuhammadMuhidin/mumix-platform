@@ -48,6 +48,11 @@ test('customer reset action uses the full mobile card and remains readable',asyn
  await expect(page.getByRole('region',{name:'Kata sandi sementara'})).toHaveCount(0);
  const row=page.locator('.mumix-customer-table tr').filter({hasText:customerEmail});
  await expect(row).toBeVisible();
+ const emailCell=row.locator('th[scope="row"]');
+ const statusCell=row.locator('td').first();
+ expect((await emailCell.boundingBox())!.width).toBeGreaterThan(240);
+ expect((await statusCell.boundingBox())!.y).toBeGreaterThan((await emailCell.boundingBox())!.y);
+ await expect(row.getByText(/Kata sandi:/)).toBeVisible();
  await row.getByLabel('Aksi untuk '+customerEmail).click();
  const resend=row.getByRole('button',{name:'Kirim ulang email pengaturan kata sandi'});
  await expect(resend).toBeVisible();

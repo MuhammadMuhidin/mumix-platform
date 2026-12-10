@@ -21,7 +21,9 @@ export const customerRecovery = z.strictObject({
   setupPending: z.boolean(),
   delivery: z.strictObject({
     purpose: z.enum(['setup', 'reset']),
-    status: z.enum(['queued', 'processing', 'accepted', 'failed', 'expired']),
+    status: z.enum(['queued', 'processing', 'accepted', 'failed', 'expired', 'completed']),
+    smtpStatus: z.enum(['queued', 'processing', 'accepted', 'failed', 'expired']),
+    smtpLabel: z.string(),
     updatedAt: date,
     label: z.string(),
   }).nullable(),

@@ -145,7 +145,10 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                       <th scope="row">{email}</th>
                       <td><span className={`mumix-status ${active ? 'mumix-status--live' : 'mumix-status--expired'}`}>
                         {active ? 'Aktif' : 'Nonaktif'}
-                      </span>{password?.delivery && <p>Email {password.delivery.purpose === 'setup' ? 'pengaturan' : 'reset'}: {password.delivery.label}</p>}</td>
+                      </span>{password && <>
+                        <p className="mumix-customer-password">Kata sandi: {password.delivery?.label ?? (password.setupPending ? 'Belum diatur' : 'Sudah diatur')}</p>
+                        {password.delivery && !['completed', 'expired'].includes(password.delivery.status) && <p className="mumix-customer-delivery">Email: {password.delivery.smtpLabel}</p>}
+                      </>}</td>
                       <td><details>
                         <summary aria-label={`Aksi untuk ${email}`}>Aksi</summary>
                         <ActionForm label={active ? 'Nonaktifkan' : 'Aktifkan'}
@@ -170,7 +173,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                             <VersionFields id={id} version={version} />
                           </ActionForm>
                         )}
-                        {!password.setupPending && password.delivery?.purpose === 'reset' && (
+                        {!password.setupPending && password.delivery?.purpose === 'reset' && password.delivery.status !== 'completed' && (
                           <ActionForm action={sendPasswordEmail.bind(null, 'resend-reset')} label="Kirim ulang email reset kata sandi"
                             confirmation={`Kirim tautan reset baru ke ${email}? Tautan sebelumnya akan dibatalkan.`}>
                             <VersionFields id={id} version={version} />

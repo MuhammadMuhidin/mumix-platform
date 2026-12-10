@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import { issueToken, hashToken, sealToken, openToken, normalizeEmail, smtpOptions, retryDelay, createMailer } from './index.mjs';
-import { bindQueryParameters, createRecovery } from './recovery.mjs';
+import { bindQueryParameters, createRecovery, passwordStatusLabel, canResendReset } from './recovery.mjs';
 import { renderEmailChangeNotice } from './message.mjs';
 
 const now = new Date('2026-12-10T00:00:00Z');
@@ -116,4 +116,21 @@ test('email change notice uses old address and contains no credential or recover
     assert.ok(!message.html.includes('href='));
     assert.equal(message.attachments.length, 1);
   }
+});
+
+test('password status reflects link completion and only incomplete resets can be resent', () => {
+  const delivery = (purpose, status) => ({ purpose, status });
+  assert.equal(passwordStatusLabel(null, true), 'Belum diatur');
+  assert.equal(passwordStatusLabel(null, false), 'Sudah diatur');
+  assert.equal(passwordStatusLabel(delivery('setup', 'accepted'), true), 'Menunggu pengaturan kata sandi');
+  assert.equal(passwordStatusLabel(delivery('setup', 'completed'), false), 'Sudah diatur');
+  assert.equal(passwordStatusLabel(delivery('reset', 'accepted'), false), 'Menunggu reset kata sandi');
+  assert.equal(passwordStatusLabel(delivery('reset', 'completed'), false), 'Kata sandi diperbarui');
+  assert.equal(passwordStatusLabel(delivery('reset', 'expired'), false), 'Tautan kedaluwarsa');
+  assert.equal(passwordStatusLabel(delivery('reset', 'failed'), false), 'Pengiriman email gagal');
+  assert.equal(canResendReset(delivery('reset', 'accepted')), true);
+  assert.equal(canResendReset(delivery('reset', 'expired')), true);
+  assert.equal(canResendReset(delivery('reset', 'completed')), false);
+  assert.equal(canResendReset(delivery('setup', 'accepted')), false);
+  assert.equal(canResendReset(null), false);
 });

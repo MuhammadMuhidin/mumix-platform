@@ -1,3 +1,4 @@
+import {canResendReset} from "@/shared/password-email/recovery.mjs";
 import {z} from "zod";
 import {adminTask} from "@/modules/auth/guards";
 import {customerEmailSchema} from "@/modules/auth/service";
@@ -116,7 +117,7 @@ export function sendCustomerRecovery(token:string|undefined,raw:unknown){
   if(!owner||owner.email!==v.email)throw Error("RECOVERY_UNAVAILABLE");
   const purpose=v.action==="resend_setup"?"setup":"reset";
   if(owner.setupPending!==(purpose==="setup"))throw Error("RECOVERY_UNAVAILABLE");
-  if(v.action==="resend_reset"&&(await passwordRecovery.status(tx,owner.id))?.purpose!=="reset")throw Error("RECOVERY_UNAVAILABLE");
+  if(v.action==="resend_reset"&&!canResendReset(await passwordRecovery.status(tx,owner.id)))throw Error("RECOVERY_UNAVAILABLE");
   if(!await passwordRecovery.issue(tx,owner,purpose))return false;
   await event(tx,a.account_id,purpose==="setup"?"OWNER_SETUP_QUEUED":"OWNER_RESET_QUEUED",owner.id);
   return true;

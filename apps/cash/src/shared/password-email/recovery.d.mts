@@ -2,15 +2,18 @@
 import type { CreateTransport, Mailer, Product, Purpose } from './index.mjs';
 
 export { normalizeEmail } from './index.mjs';
-export type Status = 'queued' | 'processing' | 'accepted' | 'failed' | 'expired';
+export type SmtpStatus = 'queued' | 'processing' | 'accepted' | 'failed' | 'expired';
+export type Status = SmtpStatus | 'completed';
 export type Result = 'changed' | 'invalid' | 'expired' | 'rate_limited' | 'invalid_password';
 export type Account = { id: string; email: string; setupPending: boolean };
 export type AccountFilter = { accountId: string; email?: never } | { accountId?: never; email: string };
-export type Delivery = { purpose: Purpose; status: Status; updatedAt: Date };
+export type Delivery = { purpose: Purpose; status: Status; smtpStatus: SmtpStatus; updatedAt: Date };
 export type SqlValues = (string | number | Date)[];
 export type RoleTransaction<Tx> = <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>;
 
-export const deliveryStatusLabels: Readonly<Record<Status, string>>;
+export const deliveryStatusLabels: Readonly<Record<SmtpStatus, string>>;
+export function passwordStatusLabel(delivery: Delivery | null | undefined, setupPending: boolean): string;
+export function canResendReset(delivery: Pick<Delivery, 'purpose' | 'status'> | null | undefined): boolean;
 export function validPassword(value: unknown): value is string;
 export function bindQueryParameters(statement: string, values: SqlValues): { strings: string[]; parameters: SqlValues };
 

@@ -123,6 +123,7 @@ test('setup and outbox roll back together; one concurrent consumer updates crede
   });
   assert.deepEqual([(await job(account)).status, (await job(account)).payload], ['expired', null]);
   assert.equal(await recovery.consume(token, password, '192.0.2.11'), 'invalid');
+  assert.equal((await transaction(tx => recovery.status(tx, account.id))).status, 'completed');
 });
 
 test('public requests are generic, rate limited and recover expired subscriptions while excluding other roles and blocked users', async () => {
@@ -148,11 +149,13 @@ test('public requests are generic, rate limited and recover expired subscription
   assert.equal(revoked.rows[0].status, 'expired');
   assert.equal(revoked.rows[0].payload, null);
   assert.ok(revoked.rows[0].revoked_at);
-  await pool.query(`UPDATE customer_password_tokens SET issued_at=clock_timestamp()-interval '31 minutes',
-    expires_at=clock_timestamp()-interval '1 minute' WHERE token_hash=$1`, [hashToken(current)]);
+  await pool.query(`UPDATE customer_password_tokens SET issued_at=issued_at-interval '31 minutes',
+    expires_at=expires_at-interval '31 minutes' WHERE account_id=$1`, [owner.id]);
   assert.equal(await recovery.consume(current, password, '192.0.2.31'), 'expired');
   assert.equal(await recovery.deliverNext({ async send() { assert.fail('Expired token must not send'); } }), false);
-  assert.deepEqual([(await job(owner)).status, (await job(owner)).payload], ['expired', null]);
+  const expiredJob = await job(owner);
+  assert.equal(expiredJob.token_hash, hashToken(current));
+  assert.deepEqual([expiredJob.status, expiredJob.payload], ['expired', null]);
 
   const limited = await fixture();
   await Promise.all(Array.from({ length: 30 }, () => recovery.request(unknown, '192.0.2.40')));
@@ -250,4 +253,26 @@ test('expired claim is recovered; simultaneous worker cannot claim fenced job; s
     lease_until=clock_timestamp()-interval '1 second' WHERE id=$1`, [lostJob.id, randomUUID()]);
   assert.equal(await recovery.deliverNext(mailer), false);
   assert.deepEqual([(await job(lost)).status, (await job(lost)).payload], ['failed', null]);
+});
+
+test('accepted SMTP history does not mask consumed or expired reset links', async () => {
+  const account = await fixture();
+  assert.equal(await issue(account), true);
+  const token = await tokenFor(account);
+  const row = await job(account);
+  await pool.query("UPDATE customer_password_outbox SET status='accepted',payload=NULL WHERE id=$1", [row.id]);
+  const read = () => transaction(tx => recovery.status(tx, account.id));
+  assert.equal((await read()).status, 'accepted');
+  assert.equal(await recovery.consume(token, password, '192.0.2.90'), 'changed');
+  assert.equal((await read()).status, 'completed');
+  assert.equal((await read()).smtpStatus, 'accepted');
+  // Age the whole account history equally, keeping the newer reset newer than the consumed one.
+  assert.equal(await issue(account), true);
+  const next = await job(account);
+  assert.notEqual(next.id, row.id);
+  await pool.query("UPDATE customer_password_outbox SET status='accepted',payload=NULL WHERE id=$1", [next.id]);
+  await pool.query("UPDATE customer_password_tokens SET issued_at=issued_at-interval '31 minutes',expires_at=expires_at-interval '31 minutes' WHERE account_id=$1", [account.id]);
+  assert.equal((await job(account)).id, next.id);
+  assert.equal((await read()).status, 'expired');
+  assert.equal((await read()).smtpStatus, 'accepted');
 });

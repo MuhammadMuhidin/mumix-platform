@@ -1,6 +1,6 @@
 import {adminTask} from "@/modules/auth/guards";
 import {isCustomerEmail,passwordRecovery} from "@/modules/auth/recovery";
-import {deliveryStatusLabels} from "@/shared/password-email/recovery.mjs";
+import {deliveryStatusLabels,passwordStatusLabel} from "@/shared/password-email/recovery.mjs";
 import {pageWindow} from "@/shared/pagination";
 import {expiryWindow,monthPeriod} from "./reporting";
 const query=(raw:unknown)=>typeof raw==="string"?raw.trim().slice(0,100):"";
@@ -44,7 +44,7 @@ export function adminCustomers(token:string|undefined,q:unknown,status:unknown,p
     return {
      username:account.username,active:account.active,setupPending:account.password_setup_pending,
      hasEmail:isCustomerEmail(account.username),
-     delivery:delivery?{purpose:delivery.purpose,label:deliveryStatusLabels[delivery.status]}:null,
+     delivery:delivery?{purpose:delivery.purpose,status:delivery.status,label:passwordStatusLabel(delivery,account.password_setup_pending),smtpLabel:deliveryStatusLabels[delivery.smtpStatus]}:null,
     };
    }),
   })),plans,window};

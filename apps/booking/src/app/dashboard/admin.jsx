@@ -144,15 +144,16 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   <label>Pelanggan<select name="tenantId" required value={recoveryTenantId} disabled={busy} onChange={e=>setRecoveryTenantId(e.target.value)}><option value="">Pilih pelanggan</option>{tenantOptions}</select></label>
   {recoveryTenant&&<>
    <p>{recoveryTenant.hasEmail?'Email tujuan':'Nama pengguna lama'} <strong>{recoveryTenant.username}</strong></p>
-   {recoveryTenant.delivery&&<p aria-live="polite">Pengiriman terakhir {recoveryTenant.delivery.purpose==='setup'?'pengaturan':'reset'} · <strong>{recoveryTenant.delivery.label}</strong></p>}
-   {recoveryTenant.delivery&&<button type="button" className="booking-work-secondary" disabled={busy} onClick={async()=>{setBusy(true);try{await refresh();}catch{setMessage('Status pengiriman belum dapat dimuat.');}finally{setBusy(false);}}}>Perbarui status pengiriman</button>}
+   <p aria-live="polite">Kata sandi: <strong>{recoveryTenant.delivery?.label??(recoveryTenant.password_setup_pending?'Belum diatur':'Sudah diatur')}</strong></p>
+    {recoveryTenant.delivery&&!['completed','expired'].includes(recoveryTenant.delivery.status)&&<p>Email: {recoveryTenant.delivery.smtpLabel}</p>}
+   {recoveryTenant.delivery&&<button type="button" className="booking-work-secondary" disabled={busy} onClick={async()=>{setBusy(true);try{await refresh();}catch{setMessage('Status kata sandi belum dapat dimuat.');}finally{setBusy(false);}}}>Perbarui status kata sandi</button>}
    {!recoveryTenant.hasEmail?<>
     <label>Email pelanggan<input key={recoveryTenant.id} type="email" name="email" autoComplete="email" maxLength={150} required disabled={busy}/></label>
     <button value="migrate_owner_email" disabled={busy}>{recoveryLabels.migrate_owner_email}</button>
    </>:recoveryTenant.active&&recoveryTenant.suspension!=='blocked'&&(recoveryTenant.password_setup_pending?
     <button value="resend_setup" disabled={busy}>{recoveryLabels.resend_setup}</button>:<>
      <button value="reset_owner" disabled={busy}>{recoveryLabels.reset_owner}</button>
-     {recoveryTenant.delivery?.purpose==='reset'&&<button value="resend_reset" disabled={busy}>{recoveryLabels.resend_reset}</button>}
+     {recoveryTenant.delivery?.purpose==='reset'&&recoveryTenant.delivery.status!=='completed'&&<button value="resend_reset" disabled={busy}>{recoveryLabels.resend_reset}</button>}
     </>)}
   </>}
  </form>

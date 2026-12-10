@@ -10,7 +10,7 @@ import { protectedPage } from "@/shared/page-auth";
 import { config } from "@/shared/config";
 import { formatMoney } from "@/modules/finance/input";
 import { snapshotLabel } from "@/modules/report/labels";
-import { deliveryStatusLabels } from '@/shared/password-email/recovery.mjs';
+import { deliveryStatusLabels, passwordStatusLabel, canResendReset } from '@/shared/password-email/recovery.mjs';
 import { Suspense, type ReactNode } from "react";
 import PageSkeleton from "../components/page-skeleton";
 import "./admin.css";
@@ -151,7 +151,8 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
             <Link className="button secondary" href={href(tab,{...query,history:c.id})}>Riwayat</Link>
             {["ACTIVE","EXPIRED"].includes(c.entitlement)&&<AdminModal label="Kelola akses" title="Cabut langganan" secondary><p>{c.email}</p><ActionForm path="/api/admin/subscriptions" label="Cabut langganan" fixed={{customerId:c.id,action:"REVOKE"}} danger confirmText="Akses kas dan portal publik pelanggan akan ditutup." successMessage="Langganan berhasil dicabut."/></AdminModal>}</>:<AdminModal label="Lihat detail pelanggan" title={c.email} secondary>
               <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Langganan</dt><dd><Status value={c.entitlement}/></dd></div><div><dt>Paket</dt><dd>{c.planName??"—"}</dd></div><div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div></dl>
-              {c.delivery && <p>Email {c.delivery.purpose === 'setup' ? 'pengaturan' : 'reset'}: {deliveryStatusLabels[c.delivery.status]}</p>}
+              <p>Kata sandi: {passwordStatusLabel(c.delivery, c.setupPending)}</p>
+               {c.delivery && !['completed', 'expired'].includes(c.delivery.status) && <p>Email: {deliveryStatusLabels[c.delivery.smtpStatus]}</p>}
               <div className="cash-admin-detail-actions">
                 {c.status === 'ACTIVE' && <ActionForm inlineConfirmation path="/api/admin/accounts"
                    label="Ubah email pelanggan" fixed={{customerId:c.id,action:'CHANGE_EMAIL',previousEmail:c.email}}
@@ -166,7 +167,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
                   label="Reset kata sandi" fixed={{customerId:c.id,action:'RESET'}}
                   confirmText={`Kirim tautan reset ke ${c.email}? Sesi pelanggan berakhir setelah kata sandi baru disimpan.`}
                   successMessage={`Email ke ${c.email} masuk antrean.`} />}
-                {c.status === 'ACTIVE' && !c.setupPending && c.delivery?.purpose === 'reset' && <ActionForm inlineConfirmation path="/api/admin/accounts"
+                {c.status === 'ACTIVE' && !c.setupPending && canResendReset(c.delivery) && <ActionForm inlineConfirmation path="/api/admin/accounts"
                   label="Kirim ulang email reset kata sandi" fixed={{customerId:c.id,action:'RESEND_RESET'}}
                   confirmText={`Kirim tautan reset baru ke ${c.email}? Tautan sebelumnya akan dibatalkan.`}
                   successMessage={`Email ke ${c.email} masuk antrean.`} />}
