@@ -39,7 +39,7 @@ help:
 		'  make verify PRODUCT=cash VERIFY_PUBLIC=1' \
 		'' \
 		'Runner CI (tanpa PRODUCT):' \
-		'  make runner-start  Masukkan token; pilih produk atau all pada Lightweight CI.' \
+		'  make runner-start  PAT dari infra/runner/.env; pilih produk atau all pada Lightweight CI.' \
 		'  make runner-stop   Opsional jika batal, macet, atau cleanup gagal.' \
 		'  - Setelah job selesai, runner dan fixture dihapus otomatis.' \
 		'' \
