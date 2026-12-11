@@ -12,7 +12,9 @@ import { createRuntime } from '@/shared/runtime';
 export function createMediaApiRuntime(env: NodeJS.ProcessEnv = process.env) {
   const orderUrl = z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:4002').parse(env.ORDER_SERVICE_URL);
   const { config, prisma, storage, repo, jobs: createJobs, check } = createRuntime(4004, env);
-  const app = createApp(check);
+  const app = createApp(async () => {
+    await Promise.all([check(), jobs.check()]);
+  });
   const jobs = createJobs(app);
 
   const deliveryToken = z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional()

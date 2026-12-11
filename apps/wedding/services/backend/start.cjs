@@ -40,6 +40,13 @@ async function start() {
     await domain.app.listen({ host: '127.0.0.1', port });
   }
 
+  const catalog = await fetch('http://127.0.0.1:4003/themes/catalog', {
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!catalog.ok || !(await catalog.json()).success) {
+    throw new Error('Wedding catalog unavailable');
+  }
+
   const port = Number(process.env.PORT ?? 3000);
   const dir = path.join(__dirname, 'web');
   process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(config);
