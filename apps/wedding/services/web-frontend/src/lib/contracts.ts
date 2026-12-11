@@ -17,6 +17,14 @@ const date = z.iso.datetime();
 export const user = z.strictObject({ id, email, role });
 export const customer = z.strictObject({ id, email, role: z.literal('CUSTOMER'), deletedAt: date.nullable(), version });
 export const customerRecovery = z.strictObject({
+  emailVerified: z.boolean(),
+  passwordLabel: z.string(),
+  emailChange: z.strictObject({
+    email: z.string(),
+    label: z.string(), smtpLabel: z.string(),
+    status: z.enum(['pending', 'confirmed', 'expired', 'cancelled']),
+    smtpStatus: z.enum(['queued', 'processing', 'accepted', 'failed', 'expired']),
+  }).nullable(),
   id,
   setupPending: z.boolean(),
   delivery: z.strictObject({

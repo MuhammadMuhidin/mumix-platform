@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { completeEmailRecovery, createPlan, login, loginAdmin, mobile, nonce, origin, provisionOwner } from "./support";
+import { completeEmailRecovery, createPlan, login, loginAdmin, mobile, nonce, origin, provisionOwner, queuedPasswordToken } from "./support";
 
 function adminFixture() {
   const username = process.env.E2E_ADMIN_USERNAME;
@@ -59,7 +59,7 @@ for (const width of [360, 390, 1440]) {
     const fixture = adminFixture();
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/login");
+    await page.goto("/login?area=admin");
     const expected = await fieldStyle(page, "Kata sandi");
     expect(expected.input[0]).toBe("48px");
     expect(expected.toggle.slice(0, 3)).toEqual(["absolute", "44px", "44px"]);
@@ -70,7 +70,7 @@ for (const width of [360, 390, 1440]) {
     await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
     await page.getByLabel("Buka menu akun").click();
     await page.getByRole("link", { name: "Ganti kata sandi", exact: true }).click();
-    await expect(page).toHaveURL(/\/change-password$/);
+    await expect(page).toHaveURL(/\/change-password\?area=admin$/);
     await expect(page.locator(".mumix-shared-dashboard .mumix-auth-card")).toBeVisible();
     await expect(page.getByLabel("Buka menu akun")).toBeVisible();
     for (const label of ["Kata sandi saat ini", "Kata sandi baru", "Ulangi kata sandi"]) {
@@ -80,17 +80,17 @@ for (const width of [360, 390, 1440]) {
     const card = page.locator(".mumix-auth-card");
     await expect(card.getByRole("button", { name: "Simpan kata sandi", exact: true })).toBeVisible();
     await expect(card.getByRole("button", { name: "Keluar", exact: true })).toHaveCount(0);
-    await expect(page).toHaveURL(/\/change-password$/);
+    await expect(page).toHaveURL(/\/change-password\?area=admin$/);
     await card.getByRole("link", { name: "Batal", exact: true }).click();
     await expect(page).toHaveURL(/\/admin$/);
-    await page.goto("/login");
+    await page.goto("/login?area=admin");
     await expect(page).toHaveURL(/\/admin$/);
   });
 }
 test("anonymous sessions cannot access privileged pages", async ({ page }) => {
   for (const path of ["/admin", "/dashboard", "/dashboard/manage", "/dashboard/orders", "/dashboard/reports", "/change-password"]) {
     await page.goto(path);
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(path === "/admin" ? /\/login\?area=admin$/ : /\/login$/);
     await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
   }
 });
@@ -139,8 +139,31 @@ test("owner email setup and admin reset preserve entitlement and revoke old sess
     await owner.page.goto("/dashboard/subscription");
     await expect(owner.page.getByRole("heading", { name: plan.name, exact: true })).toBeVisible();
 
+    const resetTab = await admin.context().newPage();
+    const newPassword = await completeEmailRecovery(resetTab, email, "reset");
+    await login(resetTab, email, newPassword);
+    await expect(resetTab).toHaveURL(/\/dashboard$/);
+    const adminCookie = (await admin.context().cookies()).find(c => c.name === "__Host-order-admin-session");
+    expect(adminCookie?.httpOnly && adminCookie.secure).toBe(true);
+    expect((await admin.context().cookies()).some(c => c.name === "__Host-order-customer-session")).toBe(true);
+    await resetTab.getByLabel("Buka menu akun").click();
+    await resetTab.getByRole("button", {name:"Keluar", exact:true}).click();
+    await expect(resetTab).toHaveURL(/\/login$/);
+    await admin.reload();
+    await expect(admin).toHaveURL(/\/admin(?:[/?]|$)/);
+    await login(resetTab, email, newPassword);
+    await expect(resetTab).toHaveURL(/\/dashboard$/);
+    const customerCookie = (await admin.context().cookies()).find(c => c.name === "__Host-order-customer-session");
+    expect(customerCookie?.value).toBeTruthy();
+    await admin.getByLabel("Buka menu akun").click();
+    await admin.getByRole("button", {name:"Keluar", exact:true}).click();
+    await expect(admin).toHaveURL(/\/login\?area=admin$/);
+    expect((await admin.context().cookies()).find(c => c.name === "__Host-order-customer-session")?.value).toBe(customerCookie?.value);
+    await resetTab.reload();
+    await expect(resetTab).toHaveURL(/\/dashboard$/);
+    await resetTab.close();
     const page = await recovery.newPage();
-    const newPassword = await completeEmailRecovery(page, email, "reset");
+    await page.goto("/login");
     await owner.page.goto("/dashboard");
     await expect(owner.page).toHaveURL(/\/login$/);
     await login(page, email, newPassword);
@@ -164,7 +187,50 @@ test('direct recovery link hydrates and removes the secret fragment', async ({pa
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
   }
   await page.goto(path + '?tujuan=reset');
-  await expect(page.getByRole('alert')).toHaveText('Tautan tidak valid atau sudah digunakan.');
+  await expect(page.locator('.mumix-auth-card').getByRole('alert')).toHaveText('Tautan tidak valid atau sudah digunakan.');
   await expect(page.getByRole('link', {name:'Minta tautan baru'})).toBeVisible();
   await expect(page.getByLabel('Kata sandi baru', {exact:true})).toHaveCount(0);
+});
+
+test("konfirmasi email mempertahankan akses dan paket sampai pelanggan mengonfirmasi", async ({ page: admin, browser }) => {
+  const suffix = nonce();
+  const email = `existing-${suffix}@example.test`;
+  const newEmail = `confirmed-${suffix}@example.test`;
+  await loginAdmin(admin);
+  const plan = await createPlan(admin, `Paket perubahan email ${suffix}`, 30, 50000);
+  const owner = await provisionOwner(admin, browser, plan, `Outlet ${suffix}`, `confirm-${suffix}`, email);
+  const tab = await admin.context().newPage();
+  try {
+    await admin.goto("/admin?bagian=pelanggan&q=" + encodeURIComponent(email));
+    const row = admin.getByRole("row").filter({ hasText: email });
+    await row.getByRole("button", { name: "Detail akun" }).click();
+    const dialog = admin.getByRole("dialog", { name: "Pengaturan akun " + owner.name });
+    await dialog.getByRole("button", { name: "Ubah email pelanggan", exact: true }).click();
+    await dialog.getByLabel("Email baru").fill(newEmail);
+    await dialog.getByLabel("Saya mengonfirmasi tindakan ini.").check();
+    await dialog.getByRole("button", { name: "Ubah email pelanggan", exact: true }).click();
+    await expect(dialog.getByRole("status")).toHaveText("Konfirmasi perubahan email masuk antrean.");
+    await owner.page.reload();
+    await expect(owner.page).toHaveURL(/\/dashboard(?:\/|$)/);
+    const token = queuedPasswordToken(newEmail, "email-change");
+    expect((await tab.request.get("/api/password-recovery?operation=confirm-email")).status()).toBe(405);
+    await tab.goto("/login/konfirmasi-email?tujuan=email-change#" + token);
+    await expect(tab.getByRole("button", { name: "Konfirmasi email", exact: true })).toBeVisible();
+    await tab.getByRole("button", { name: "Konfirmasi email", exact: true }).click();
+    await expect(tab).toHaveURL(/\/login\?email=changed$/);
+    expect((await tab.request.post("/api/password-recovery", {
+      headers: { Origin: origin }, data: { operation: "confirm-email", token },
+    })).status()).toBe(400);
+    await owner.page.goto("/dashboard");
+    await expect(owner.page).toHaveURL(/\/login$/);
+    await login(tab, newEmail, owner.secret);
+    await expect(tab).toHaveURL(/\/dashboard$/);
+    await tab.goto("/dashboard/subscription");
+    await expect(tab.getByRole("heading", { name: plan.name, exact: true })).toBeVisible();
+    await admin.reload();
+    await expect(admin).toHaveURL(/\/admin(?:\?|$)/);
+  } finally {
+    await tab.close();
+    await owner.context.close();
+  }
 });

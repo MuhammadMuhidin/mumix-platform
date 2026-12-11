@@ -164,7 +164,7 @@ export function ActionForm({
         const body = await submitJson(path, payload, attempt && financeScope ? { "X-Cash-Finance-Scope": financeScope } : undefined);
         if (login || logout) {
           window.location.assign(
-            logout ? "/login" : body.mustChangePassword ? "/dashboard/change-password" : body.role === "ADMIN" ? "/admin" : "/dashboard",
+            logout ? (fixed?.area === "admin" ? "/login?area=admin" : "/login") : body.passwordChanged ? "/login?password=changed" : body.mustChangePassword ? "/dashboard/change-password" : body.role === "ADMIN" ? "/admin" : "/dashboard",
           );
           return;
         }
@@ -258,7 +258,7 @@ export function ActionForm({
         {afterFields}
         <button className={danger ? "cash-admin-danger" : undefined} disabled={busy||(inlineConfirmation&&!!confirmation)}>{busy ? "Memproses…" : label}</button>
         {error && <span role="alert">{error}</span>}
-        {reauth && <p><a href="/login" target="_blank" rel="noopener noreferrer">Masuk kembali di tab baru</a>. Setelah berhasil, kembali ke form ini dan kirim ulang tanpa mengubah isian.</p>}
+        {reauth && <p><a href={path.startsWith("/api/admin/") ? "/login?area=admin" : "/login"} target="_blank" rel="noopener noreferrer">Masuk kembali di tab baru</a>. Setelah berhasil, kembali ke form ini dan kirim ulang tanpa mengubah isian.</p>}
         {result && (
           <output role="status" className="toast">
             {result}

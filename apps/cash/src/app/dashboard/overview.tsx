@@ -17,7 +17,7 @@ export function QuickTransactions({data}:{data:Pick<Data,"categories"|"today">})
  })}</div>
 }
 export async function CashOverview({active=false}:{active?:boolean}){
- const d=await protectedPage(customerExperience);
+ const d=await protectedPage("customer", customerExperience);
  const maximum=d.monthly.reduce((max,m)=>[BigInt(m.income),BigInt(m.expense)].reduce((a,b)=>a>b?a:b,max),1n);
  const height=(value:string)=>Number(BigInt(value)*100n/maximum);
  return <FinanceAttemptScope scope={d.retryScope}>

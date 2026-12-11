@@ -12,7 +12,7 @@ export async function PATCH(request:Request){
  if(!parsed.success)return Response.json({error:"Jadwal tidak valid."},{status:400});
  const {weekday,expected,value}=parsed.data;
  try{
-  const result=await tenantTask(await sessionToken(),{write:true,owner:true},async(tx,a)=>{
+  const result=await tenantTask(await sessionToken("customer"),{write:true,owner:true},async(tx,a)=>{
    // tenantTask locks the operational outlet before reading or writing.
    const where={tenant_id:a.tenant_id,weekday};
    const rows=await tx.openingHours.findMany({where,take:2});

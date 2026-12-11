@@ -112,7 +112,7 @@ test('email change notice uses old address and contains no credential or recover
   for (const product of ['wedding', 'order', 'booking', 'cash']) {
     const message = renderEmailChangeNotice(product, { to: 'old@example.test', messageId: '<notice@example.test>' });
     assert.equal(message.to, 'old@example.test');
-    assert.match(message.subject, /Email akun Anda telah diubah/);
+    assert.match(message.subject, /Permintaan perubahan email akun/);
     assert.ok(!message.html.includes('href='));
     assert.equal(message.attachments.length, 1);
   }
@@ -122,12 +122,13 @@ test('password status reflects link completion and only incomplete resets can be
   const delivery = (purpose, status) => ({ purpose, status });
   assert.equal(passwordStatusLabel(null, true), 'Belum diatur');
   assert.equal(passwordStatusLabel(null, false), 'Sudah diatur');
-  assert.equal(passwordStatusLabel(delivery('setup', 'accepted'), true), 'Menunggu pengaturan kata sandi');
+  assert.equal(passwordStatusLabel(delivery('setup', 'accepted'), true), 'Menunggu pengaturan');
   assert.equal(passwordStatusLabel(delivery('setup', 'completed'), false), 'Sudah diatur');
-  assert.equal(passwordStatusLabel(delivery('reset', 'accepted'), false), 'Menunggu reset kata sandi');
+  assert.equal(passwordStatusLabel(delivery('setup', 'completed'), false, true), 'Kata sandi diperbarui');
+  assert.equal(passwordStatusLabel(delivery('reset', 'accepted'), false), 'Menunggu reset');
   assert.equal(passwordStatusLabel(delivery('reset', 'completed'), false), 'Kata sandi diperbarui');
-  assert.equal(passwordStatusLabel(delivery('reset', 'expired'), false), 'Tautan kedaluwarsa');
-  assert.equal(passwordStatusLabel(delivery('reset', 'failed'), false), 'Pengiriman email gagal');
+  assert.equal(passwordStatusLabel(delivery('reset', 'expired'), false), 'Sudah diatur');
+  assert.equal(passwordStatusLabel(delivery('reset', 'failed'), false), 'Sudah diatur');
   assert.equal(canResendReset(delivery('reset', 'accepted')), true);
   assert.equal(canResendReset(delivery('reset', 'expired')), true);
   assert.equal(canResendReset(delivery('reset', 'completed')), false);

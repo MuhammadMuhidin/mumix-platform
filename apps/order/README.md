@@ -98,8 +98,8 @@ Produk pemesanan melalui QR meja dengan pembayaran langsung ke kasir. Satu outle
 
 ### Siklus kata sandi akun
 
-Pemilik mengatur kata sandi dari email pengaturan yang berlaku 24 jam. Tautan reset berlaku 30 menit dan bisa diminta dari `/login` meskipun paket kedaluwarsa, selama outlet dan akun aktif. Sesi lama dicabut setelah tautan digunakan dan kata sandi baru tersimpan.
+Pemilik mengatur kata sandi dari email pengaturan yang berlaku 24 jam. Tautan reset berlaku 30 menit dan bisa diminta dari `/login` meskipun paket kedaluwarsa, selama outlet dan akun aktif. Sesi akun pemilik yang terkait dicabut setelah tautan digunakan dan kata sandi baru tersimpan. Admin masuk melalui `/login?area=admin`. Pelanggan masuk melalui `/login`.
 
-Di **Pelanggan → Detail akun**, admin dapat melihat alamat tujuan dan status pengiriman, mengirim ulang tautan, atau menetapkan email pelanggan lama setelah memverifikasi alamat bersama pelanggan. Perubahan identitas menggunakan akun yang sama dan mencabut sesi. Akun lama dapat masuk dengan nama pengguna sampai admin menetapkan email.
+Di **Pelanggan → Detail akun**, admin dapat melihat email aktif, email pending, serta status verifikasi dan kata sandi. Admin dapat mengelola tautan konfirmasi dan reset. [Siklus akun pelanggan dan implikasi migrasi](../../README.md#siklus-kata-sandi-akun).
 
 Kasir tetap mengikuti [siklus kata sandi operasional](../../README.md#siklus-kata-sandi-akun). Sesi Order disimpan sebagai hash dengan masa berlaku 12 jam. [Konfigurasi SMTP dan verifikasi](../../infra/README.md).

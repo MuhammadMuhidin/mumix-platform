@@ -5,7 +5,7 @@ import { CashOverview, entitlementLabel } from "./overview";
 import { CashWorkspace } from "./workspace";
 
 export default async function Dashboard() {
-  const { entitlement, profile } = await protectedPage(dashboard);
+  const { entitlement, profile } = await protectedPage("customer", dashboard);
   const active = entitlement === "ACTIVE";
   return (
     <CashWorkspace>

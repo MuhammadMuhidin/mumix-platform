@@ -23,7 +23,7 @@ export function createAuthRepo(prisma: PrismaClient, recovery: Pick<WeddingRecov
       return prisma.$transaction(async tx => {
         const updated = await tx.user.updateMany({
           where: { id, version, passwordHash: previousHash, role: 'CUSTOMER', deletedAt: null, passwordSetupPending: false, mustChangePassword: required, ...(required ? { temporaryPasswordExpiresAt: { gt: new Date() } } : {}) },
-          data: { passwordHash, mustChangePassword: false, temporaryPasswordExpiresAt: null, version: { increment: 1 } },
+          data: { passwordHash, mustChangePassword: false, temporaryPasswordExpiresAt: null, password_updated_at: new Date(), version: { increment: 1 } },
         });
         if (updated.count !== 1) return false;
         await recovery.revoke(tx, id);

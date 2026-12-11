@@ -14,7 +14,7 @@ function setup(checkReadiness: () => Promise<void>, trustProxy = false) {
       changeCustomerPassword: vi.fn(),
     },
     users: { create: vi.fn(), deactivate: vi.fn(), sendRecovery: vi.fn(), changeEmail: vi.fn(), list: vi.fn(), listRecovery: vi.fn(), activate: vi.fn() },
-    recovery: { request: vi.fn(), consume: vi.fn() },
+    recovery: { request: vi.fn(), consume: vi.fn(), confirmEmailChange: vi.fn() },
   }, false);
 }
 

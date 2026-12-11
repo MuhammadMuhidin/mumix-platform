@@ -60,10 +60,13 @@ export function registerUsersRoutes(
 
   app.patch('/users/:id/email', { onRequest: requireAdmin }, async (request, reply) => {
     const { params, body } = parseRequest(z.strictObject({
-      params: userParams, body: z.strictObject({ expectedVersion, email: customerEmailSchema }),
+      params: userParams, body: z.discriminatedUnion('action', [
+        z.strictObject({ expectedVersion, action: z.literal('request'), email: customerEmailSchema }),
+        z.strictObject({ expectedVersion, action: z.enum(['resend', 'cancel']) }),
+      ]),
     }), request);
-    const data = await users.changeEmail(params.id, body.expectedVersion, body.email);
-    request.log.info({ userId: data.id }, 'Customer email changed');
+    const data = await users.changeEmail(params.id, body.expectedVersion, body.action, body.action === 'request' ? body.email : undefined);
+    request.log.info({ userId: data.id, action: body.action }, 'Customer email change request updated');
     return reply.header('cache-control', 'no-store').send({ success: true, data });
   });
 

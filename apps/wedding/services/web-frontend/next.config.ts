@@ -16,7 +16,7 @@ const config: NextConfig = {
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
       ],
     }, {
-      source: '/dashboard/login/:recovery(lupa-kata-sandi|pengaturan-kata-sandi)',
+      source: '/dashboard/login/:recovery(lupa-kata-sandi|pengaturan-kata-sandi|konfirmasi-email)',
       headers: [
         { key: 'Cache-Control', value: 'private, no-store' },
         { key: 'Referrer-Policy', value: 'no-referrer' },

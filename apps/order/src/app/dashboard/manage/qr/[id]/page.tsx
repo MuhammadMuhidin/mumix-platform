@@ -9,7 +9,7 @@ export default async function TableQr({params}:{params:Promise<{id:string}>}){
  const a=await requirePage("OWNER");if(!a.entitled)redirect("/dashboard");
  const {id}=await params;
  if(!/^[0-9a-f-]{36}$/i.test(id))notFound();
- const row=await tenantTask(await sessionToken(),{owner:true},async(tx,actor)=>{
+ const row=await tenantTask(await sessionToken("customer"),{owner:true},async(tx,actor)=>{
   const [r]=await tx.$queryRaw<{name:string;qr_token:string;slug:string;outlet:string}[]>`SELECT d.name,d.qr_token,o.slug,o.name AS outlet FROM dining_tables d JOIN outlets o ON o.id=d.tenant_id WHERE d.tenant_id=${actor.tenant_id}::uuid AND d.id=${id}::uuid AND d.active AND d.archived_at IS NULL AND d.qr_token IS NOT NULL`;
   return r;
  });

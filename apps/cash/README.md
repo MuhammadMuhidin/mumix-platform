@@ -126,7 +126,7 @@ sh infra/local.sh test npm run test:e2e
 
 ### Email akun pelanggan
 
-Pembuatan akun dari **Pelanggan** menyimpan akun dan kasnya, token pengaturan 24 jam, serta antrean email terenkripsi dalam satu transaksi. Pelanggan mengatur kata sandi melalui email dan masuk melalui `/login`. Gunakan **Lupa kata sandi?** untuk menerbitkan tautan reset 30 menit. Admin dapat menerbitkan atau mengirim ulang tautan reset, serta mengirim ulang tautan pengaturan untuk akun yang menantikannya. Perubahan kata sandi mencabut seluruh sesi akun di transaksi yang sama. Akun aktif dengan paket kedaluwarsa tetap dapat memakai reset. Aktivasi, perpanjangan dan status paket mengikuti alur langganan.
+Pembuatan akun dari **Pelanggan** menyimpan akun dan kasnya, token pengaturan 24 jam, serta antrean email terenkripsi dalam satu transaksi. Pelanggan mengatur kata sandi melalui email dan masuk melalui `/login`. Gunakan **Lupa kata sandi?** untuk menerbitkan tautan reset 30 menit. Admin dapat menerbitkan atau mengirim ulang tautan reset, serta mengirim ulang tautan pengaturan untuk akun yang menantikannya. Perubahan kata sandi mencabut seluruh sesi akun di transaksi yang sama. Akun aktif dengan paket kedaluwarsa tetap dapat memakai reset. Aktivasi, perpanjangan dan status paket mengikuti alur langganan. Admin masuk melalui `/login?area=admin`. [Siklus akun pelanggan dan implikasi migrasi](../../README.md#siklus-kata-sandi-akun).
 
 Runtime Next.js standalone memproses antrean dengan role `cash_control`, tanpa akses baru bagi `cash_tenant` atau `cash_public`. Ikuti [operasi SMTP](../../README.md#siklus-kata-sandi-akun) untuk konfigurasi pusat, kunci outbox Cash dan verifikasi dari container. `APP_ORIGIN` menentukan origin tautan serta validasi mutasi. Status **Diterima server email** berarti SMTP mengonfirmasi penerimaan pesan. Regresi membaca antrean yang dienkripsi dengan kunci sintetis pada database disposable sehingga setiap tes berjalan tanpa Gmail.
 
@@ -493,7 +493,7 @@ Use locked dependencies and isolated ephemeral services; never production creden
 - Regresi hardening: kehilangan respons setelah commit DIRECT lalu reload/retry, scope tab lama lintas akun, CSRF mismatch, logout sesi invalid, rentang laporan dipotong ke hari ini, penggantian reservasi lampiran belum final, storage readiness dengan kredensial runtime, pencarian privat tanpa q di URL. Uji tanggal efektif masa depan tetap terjadwal sesuai cutoff; bukan perubahan aturan posting.
 
 - Form mutasi memiliki fallback POST agar input privat tidak masuk query URL bila JavaScript belum aktif; endpoint tetap wajib JSON/CSRF. Drill menguji permission storage dicabut saat MinIO hidup (503), lalu dikembalikan (200).
-- Navigasi sesi aktif: beranda menampilkan Dashboard sesuai role, `/login` redirect server-side; refresh/tab baru, logout, reset/revoke, cookie palsu, idle 30 menit dan expiry absolut 12 jam tidak membuka akses yang tidak sah.
+- Navigasi sesi aktif: `/login` dan `/login?area=admin` memvalidasi konteks masing-masing di server; refresh/tab baru, logout, reset/revoke, cookie palsu, idle 30 menit dan expiry absolut 12 jam tidak membuka akses yang tidak sah.
 
 - Uji penolakan penyimpanan dari tab visibilitas yang kedaluwarsa dan pastikan data yang disembunyikan tetap privat. Uji tanggal pertama nonaktif, jadwal bergabung kembali, pembatalan undangan, reversal tagihan di luar masa keanggotaan, serta penerbitan ulang dengan tarif terbaru dan dua permintaan bersamaan. Verifikasi migrasi pada data lama untuk memastikan tagihan lunas dan alokasinya tetap tercatat.
 

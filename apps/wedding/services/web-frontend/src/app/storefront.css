@@ -1869,3 +1869,6 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
   background: linear-gradient(transparent 35%, #361620d9), url('/storefront/surat-cinta-klasik-cover.webp?v=1') center 43% / cover;
   color: #fff8ee;
 }
+
+.mumix-invitation-editor audio,
+.mumix-music-library audio { display: block; width: min(100%, 20rem); }

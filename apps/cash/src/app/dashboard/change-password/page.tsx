@@ -5,7 +5,7 @@ import { sessionDashboard } from "@/shared/page-auth";
 import { ActionForm, type Field } from "../../forms";
 
 export default async function ChangePasswordPage(){
-  const destination=await sessionDashboard();
+  const destination=await sessionDashboard("customer");
   if(!destination || destination==="/admin")redirect(destination??"/login");
   const required=destination==="/dashboard/change-password";
   const fields:Field[]=[

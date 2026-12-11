@@ -6,15 +6,20 @@ import { z } from 'zod';
 import { BackendError, call } from './backend';
 import { sessionToken, user } from './contracts';
 
-const cookieName = 'wedding_session';
+const cookieNames = {
+  ADMIN: '__Host-wedding-admin-session',
+  CUSTOMER: '__Host-wedding-customer-session',
+} as const;
+const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' } as const;
 export type Role = z.infer<typeof user>['role'];
 
-export const readSession = cache(async () => {
-  const token = sessionToken.safeParse((await cookies()).get(cookieName)?.value);
+export const readSession = cache(async (role: Role) => {
+  const token = sessionToken.safeParse((await cookies()).get(cookieNames[role])?.value);
   if (!token.success) return null;
   const requestId = randomUUID();
   try {
-    return { user: await call('auth', '/auth/password-session', user.extend({mustChangePassword:z.boolean()}), { token: token.data, requestId }), token: token.data, requestId };
+    const account = await call('auth', '/auth/password-session', user.extend({mustChangePassword:z.boolean()}), { token: token.data, requestId });
+    return account.role === role ? { user: account, token: token.data, requestId } : null;
   } catch (error) {
     if (error instanceof BackendError && error.status === 401) return null;
     throw error;
@@ -22,7 +27,7 @@ export const readSession = cache(async () => {
 });
 
 export async function requireSession(role: Role, allowPasswordChange = false) {
-  const session = await readSession();
+  const session = await readSession(role);
   if (!session || session.user.role !== role) {
     redirect(role === 'ADMIN' ? '/admin/login' : '/dashboard/login');
   }
@@ -40,16 +45,16 @@ export async function confirmSession(token: string, role: Role) {
   if (!account || account.role !== role) redirect(role === 'ADMIN' ? '/admin/login' : '/dashboard/login');
 }
 
-export async function setSession(token: string, expiresIn: number) {
-  (await cookies()).set(cookieName, token, {
-    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: expiresIn,
-  });
+export async function setSession(role: Role, token: string, expiresIn: number) {
+  (await cookies()).set(cookieNames[role], token, { ...cookieOptions, maxAge: expiresIn });
 }
 
-export async function clearSession() {
-  const jar = await cookies();
-  const token = sessionToken.safeParse(jar.get(cookieName)?.value);
-  // Do not report a successful logout until the backend has revoked the token.
-  if (token.success) await call('auth', '/auth/logout', z.null(), { token: token.data, method: 'POST' });
-  jar.delete(cookieName);
+export async function clearSession(role: Role) {
+  const session = await readSession(role);
+  if (session) await call('auth', '/auth/logout', z.null(), { token: session.token, method: 'POST' });
+  await expireSessionCookie(role);
+}
+
+export async function expireSessionCookie(role: Role) {
+  (await cookies()).set(cookieNames[role], '', { ...cookieOptions, maxAge: 0 });
 }

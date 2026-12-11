@@ -2,7 +2,7 @@
 import { Buffer } from 'node:buffer';
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from 'node:crypto';
 
-export const TOKEN_TTL = Object.freeze({ setup: 86_400, reset: 1_800 });
+export const TOKEN_TTL = Object.freeze({ setup: 86_400, reset: 1_800, 'email-change': 1_800 });
 const names = Object.freeze({ wedding: 'Mumix Wedding', order: 'Mumix Order', booking: 'Mumix Booking', cash: 'Mumix Cash' });
 const tokenPattern = /^[a-f0-9]{64}$/;
 const emailPattern = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.[a-zA-Z]{2,63}$/;
@@ -50,7 +50,7 @@ function encryptionKey(key) {
 export function sealToken(token, key, context) {
   hashToken(token);
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', encryptionKey(key), iv);
+  const cipher = createCipheriv('aes-256-gcm', encryptionKey(key), iv, { authTagLength: 16 });
   cipher.setAAD(contextBytes(context));
   const ciphertext = Buffer.concat([cipher.update(token, 'ascii'), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString('base64url');
@@ -62,7 +62,7 @@ export function openToken(envelope, key, context, now = new Date()) {
   if (typeof envelope !== 'string' || !/^[A-Za-z0-9_-]+$/.test(envelope) || envelope.length !== 123) throw new Error('INVALID_ENVELOPE');
   const data = Buffer.from(envelope, 'base64url');
   if (data.length !== 92) throw new Error('INVALID_ENVELOPE');
-  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(key), data.subarray(0, 12));
+  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(key), data.subarray(0, 12), { authTagLength: 16 });
   decipher.setAAD(aad);
   decipher.setAuthTag(data.subarray(12, 28));
   try {

@@ -20,7 +20,11 @@ export async function passwordMatches(hash: string | null, password: string) {
   const target = hash ?? (await (dummy ??= hashPassword(opaque())));
   return (await argon2.verify(target, password)) && hash !== null;
 }
-export const SESSION = "__Host-order-session";
+export const sessionCookies = {
+  admin: "__Host-order-admin-session",
+  customer: "__Host-order-customer-session",
+} as const;
+export type SessionArea = keyof typeof sessionCookies;
 export const cookieOptions = {
   httpOnly: true,
   secure: true,

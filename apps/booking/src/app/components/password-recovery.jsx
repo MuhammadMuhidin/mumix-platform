@@ -9,11 +9,12 @@ const genericConfirmation = "Jika email tersebut memenuhi syarat, tautan reset k
 const linkProblems = {
   invalid: "Tautan tidak valid atau sudah digunakan.",
   expired: "Tautan sudah kedaluwarsa.",
+  conflict: "Email baru sudah digunakan. Hubungi admin.",
   unavailable: "Tautan belum dapat dibuka dengan aman. Buka kembali email menggunakan browser utama.",
 };
 
 /**
- * @param {{mode:"forgot"|"change", endpoint:string, loginPath:string, forgotPath:string,
+ * @param {{mode:"forgot"|"change"|"confirm-email", endpoint:string, loginPath:string, forgotPath:string,
  * product?:string, maxEmailLength?:number, wedding?:boolean,
  * request?:(path:string, init:RequestInit)=>Promise<Response>}} props
  */
@@ -22,6 +23,7 @@ export default function PasswordRecovery({
   wedding = false, request = fetch,
 }) {
   const forgot = mode === "forgot";
+  const confirmEmail = mode === "confirm-email";
   const [link, setLink] = useState(null);
   const [problem, setProblem] = useState("");
   const [error, setError] = useState("");
@@ -45,7 +47,7 @@ export default function PasswordRecovery({
       setProblem("unavailable");
     }
   }, [forgot]);
-  const title = forgot ? "Lupa kata sandi" : link?.setup ? "Atur kata sandi" : "Reset kata sandi";
+  const title = confirmEmail ? "Konfirmasi email baru" : forgot ? "Lupa kata sandi" : link?.setup ? "Atur kata sandi" : "Reset kata sandi";
 
   async function submit(event) {
     event.preventDefault();
@@ -54,7 +56,7 @@ export default function PasswordRecovery({
     const password = data.get("password");
     const confirmation = data.get("confirmation");
     setError("");
-    if (!forgot && password !== confirmation) {
+    if (!forgot && !confirmEmail && password !== confirmation) {
       setError("Konfirmasi kata sandi harus sama.");
       return;
     }
@@ -66,22 +68,22 @@ export default function PasswordRecovery({
         headers: {"Content-Type": "application/json"},
         cache: "no-store",
         referrerPolicy: "no-referrer",
-        body: JSON.stringify(forgot ? {email: data.get("email")} : {token: link?.token, password, confirmation}),
+        body: JSON.stringify(forgot ? {email: data.get("email")} : confirmEmail ? {token: link?.token, operation: "confirm-email"} : {token: link?.token, password, confirmation}),
       });
       if (forgot && response.ok) {
         setComplete(true);
         return;
       }
       const result = await response.json();
-      if (!forgot && response.ok && result.status === "changed") {
+      if (!forgot && response.ok && (result.status === "changed" || (confirmEmail && result.status === "setup_required"))) {
         setComplete(true);
-        window.location.replace(loginPath);
+        window.location.replace(loginPath + (confirmEmail ? (result.status === "setup_required" ? "?email=setup" : "?email=changed") : link?.setup ? "?password=setup" : "?password=changed"));
       } else if (!forgot && Object.hasOwn(linkProblems, result.status)) {
         setProblem(result.status);
       } else if (!forgot && result.status === "rate_limited") {
         setError("Terlalu banyak percobaan. Coba lagi nanti.");
       } else if (!forgot && result.status === "invalid_password") {
-        setError("Gunakan kata sandi yang berbeda dari email akun.");
+        setError("Gunakan kata sandi baru yang berbeda dari kata sandi lama dan email akun.");
       } else {
         setError("Permintaan belum dapat diproses. Coba lagi.");
       }
@@ -101,11 +103,11 @@ export default function PasswordRecovery({
           <h1 id="password-recovery-title">{complete && forgot ? "Permintaan diproses" : title}</h1>
         </div>
         {complete ? (
-          <p role="status">{forgot ? genericConfirmation : "Kata sandi tersimpan. Mengarahkan ke halaman masuk…"}</p>
+          <p role="status">{forgot ? genericConfirmation : confirmEmail ? "Email berhasil dikonfirmasi." : "Kata sandi tersimpan. Mengarahkan ke halaman masuk…"}</p>
         ) : problem ? (
           <>
             <p role="alert">{linkProblems[problem]}</p>
-            {link?.setup
+            {confirmEmail ? <p>Hubungi admin untuk meminta tautan konfirmasi baru.</p> : link?.setup
               ? <p>Hubungi admin untuk meminta tautan pengaturan baru.</p>
               : <Link href={forgotPath}>Minta tautan baru</Link>}
           </>
@@ -113,7 +115,7 @@ export default function PasswordRecovery({
           <form method="post" onSubmit={submit} aria-busy={busy}>
             {forgot ? (
               <label>Email<input name="email" type="email" autoComplete="email" autoCapitalize="none" maxLength={maxEmailLength} required disabled={busy}/></label>
-            ) : (
+            ) : confirmEmail ? <p>Konfirmasikan email baru untuk akun Anda.</p> : (
               <fieldset className="mumix-recovery-fields" disabled={busy}>
                 <p className="mumix-auth-description">Gunakan 15–128 karakter untuk kata sandi baru.</p>
                 <SecurePasswordField label="Kata sandi baru" minLength={15}/>
@@ -121,7 +123,7 @@ export default function PasswordRecovery({
               </fieldset>
             )}
             {error && <p role="alert">{error}</p>}
-            <button type="submit" disabled={busy}>{busy ? "Memproses…" : forgot ? "Kirim tautan reset" : "Simpan kata sandi"}</button>
+            <button type="submit" disabled={busy}>{busy ? "Memproses…" : forgot ? "Kirim tautan reset" : confirmEmail ? "Konfirmasi email" : "Simpan kata sandi"}</button>
           </form>
         ) : <>
           <p role="status">Memuat…</p>

@@ -13,24 +13,31 @@ import { renderPasswordEmail, renderEmailChangeNotice } from './message.mjs';
 export { normalizeEmail } from './index.mjs';
 
 export const deliveryStatusLabels = Object.freeze({
-  queued: 'Menunggu',
-  processing: 'Diproses',
+  queued: 'Menunggu pengiriman',
+  processing: 'Sedang diproses',
   accepted: 'Diterima server email',
-  failed: 'Gagal',
+  failed: 'Pengiriman gagal',
   expired: 'Kedaluwarsa',
 });
 
 // Delivery is transport history; password completion comes from the token, not SMTP.
-export function passwordStatusLabel(delivery, setupPending) {
-  if (!delivery) return setupPending ? 'Belum diatur' : 'Sudah diatur';
-  switch (delivery.status) {
-    case 'completed': return delivery.purpose === 'setup' ? 'Sudah diatur' : 'Kata sandi diperbarui';
-    case 'accepted': return delivery.purpose === 'setup' ? 'Menunggu pengaturan kata sandi' : 'Menunggu reset kata sandi';
-    case 'expired': return 'Tautan kedaluwarsa';
-    case 'failed': return 'Pengiriman email gagal';
-    case 'processing': return 'Pengiriman email diproses';
-    default: return 'Menunggu pengiriman';
-  }
+export function passwordStatusLabel(delivery, setupPending, updated = false) {
+  const current = setupPending ? 'Belum diatur' : updated ? 'Kata sandi diperbarui' : 'Sudah diatur';
+  if (!delivery) return current;
+  if (delivery.status === 'completed') return delivery.purpose === 'reset' ? 'Kata sandi diperbarui' : current;
+  if (pendingDelivery(delivery)) return delivery.purpose === 'setup' ? 'Menunggu pengaturan' : 'Menunggu reset';
+  return current;
+}
+
+export const emailChangeStatusLabels = Object.freeze({
+  pending: 'Menunggu konfirmasi',
+  confirmed: 'Berhasil dikonfirmasi',
+  expired: 'Kedaluwarsa',
+  cancelled: 'Dibatalkan',
+});
+
+export function pendingDelivery(delivery) {
+  return ['queued', 'processing', 'accepted'].includes(delivery?.status);
 }
 
 export function canResendReset(delivery) {
@@ -74,7 +81,7 @@ const activeToken = 't.consumed_at IS NULL AND t.revoked_at IS NULL AND t.expire
 export function createRecovery(options) {
   const {
     product, origin, passwordPath, transaction, query, findAccount, passwordAllowed, hashPassword, updatePassword,
-    createTransport, env = runtimeEnv, reportWorkerFailure = () => reportError('[password-email] Pemrosesan antrean gagal.'),
+    emailChange, createTransport, env = runtimeEnv, reportWorkerFailure = () => reportError('[password-email] Pemrosesan antrean gagal.'),
   } = options;
 
   async function throttle(tx, scope, subject, max, seconds) {
@@ -94,28 +101,38 @@ export function createRecovery(options) {
   }
 
   async function revoke(tx, accountId) {
+    await revokeLinks(tx, accountId, false);
+  }
+
+  async function revokeLinks(tx, accountId, emailChangeOnly) {
     await query(tx, `
       WITH revoked AS (
         UPDATE customer_password_tokens SET revoked_at = clock_timestamp()
         WHERE account_id = $1::uuid AND consumed_at IS NULL AND revoked_at IS NULL
+          AND (purpose = 'email-change') = $2::boolean
         RETURNING id
       )
       UPDATE customer_password_outbox o SET status = 'expired', ${clearJob}
       FROM revoked r WHERE o.id = r.id AND ${processable}
-      RETURNING o.id`, [accountId]);
+      RETURNING o.id`, [accountId, String(emailChangeOnly)]);
   }
 
   async function issue(tx, account, purpose) {
     if (purpose !== (account.setupPending ? 'setup' : 'reset')) return false;
     const email = normalizeEmail(account.email);
     trustedLink(origin(), passwordPath, purpose, '');
-    const key = outboxKey(env);
     const [recent] = await query(tx, `
       SELECT id FROM customer_password_tokens
       WHERE account_id = $1::uuid AND issued_at > clock_timestamp() - interval '60 seconds'
-      AND consumed_at IS NULL AND revoked_at IS NULL ORDER BY issued_at DESC LIMIT 1`, [account.id]);
+      AND purpose <> 'email-change' AND consumed_at IS NULL AND revoked_at IS NULL ORDER BY issued_at DESC LIMIT 1`, [account.id]);
     if (recent) return false;
     await revoke(tx, account.id);
+    await enqueue(tx, account, email, purpose);
+    return true;
+  }
+
+  async function enqueue(tx, account, email, purpose) {
+    const key = outboxKey(env);
     const [clock] = await query(tx, 'SELECT clock_timestamp() AS now', []);
     const now = new Date(clock.now);
     const { token, tokenHash, expiresAt } = issueToken(purpose, now);
@@ -123,14 +140,106 @@ export function createRecovery(options) {
     const payload = sealToken(token, key, { product, jobId, accountId: account.id, email, purpose, expiresAt });
     await query(tx, `
       WITH inserted AS (
-        INSERT INTO customer_password_tokens (id, account_id, token_hash, purpose, issued_at, expires_at)
-        VALUES ($1::uuid, $2::uuid, $3, $4, $5::timestamptz, $6::timestamptz)
+        INSERT INTO customer_password_tokens (id, account_id, token_hash, purpose, issued_at, expires_at, previous_identity, target_email)
+        VALUES ($1::uuid, $2::uuid, $3, $4, $5::timestamptz, $6::timestamptz,
+          CASE WHEN $4 = 'email-change' THEN $8::text END,
+          CASE WHEN $4 = 'email-change' THEN $9::text END)
         RETURNING id, issued_at
       )
       INSERT INTO customer_password_outbox (id, payload, status, attempt_at, updated_at)
       SELECT id, $7, 'queued', issued_at, issued_at FROM inserted
-      RETURNING id`, [jobId, account.id, tokenHash, purpose, now, expiresAt, payload]);
+      RETURNING id`, [jobId, account.id, tokenHash, purpose, now, expiresAt, payload, account.email, email]);
+  }
+
+  async function lockDestination(tx, email) {
+    await query(tx, 'SELECT true AS locked FROM pg_advisory_xact_lock(hashtextextended($1, 1687502193))', [email]);
+  }
+
+  async function requestEmailChange(tx, account, action, target) {
+    const existing = await emailStatus(tx, account.id);
+    if (action === 'cancel') {
+      if (existing?.status !== 'pending') return false;
+      await revokeLinks(tx, account.id, true);
+      return true;
+    }
+    if (action === 'request' && existing?.status === 'pending') return false;
+    if (action === 'resend' && !['pending', 'expired'].includes(existing?.status)) return false;
+    const email = normalizeEmail(action === 'resend' ? existing.email : target);
+    if (email === account.email) return false;
+    await lockDestination(tx, email);
+    const [reserved] = await query(tx, `
+      SELECT id FROM customer_password_tokens t WHERE purpose='email-change'
+        AND target_email=$1 AND account_id<>$2::uuid AND (${activeToken}) LIMIT 1`, [email, account.id]);
+    if (reserved || await emailChange.inUse(tx, email)) return false;
+    if (!(await throttle(tx, 'email-change-account', account.id, 5, 1800))) return false;
+    trustedLink(origin(), emailChange.path, 'email-change', '');
+    await revokeLinks(tx, account.id, true);
+    await enqueue(tx, account, email, 'email-change');
+    if (action === 'request') {
+      let previousEmail;
+      try { previousEmail = normalizeEmail(account.email); } catch { /* Legacy usernames have no mailbox. */ }
+      if (previousEmail) await queueEmailChangeNotice(tx, account.id, previousEmail);
+    }
     return true;
+  }
+
+  async function confirmEmailChange(token, ip) {
+    if (!(await transaction(tx => throttle(tx, 'email-confirm-ip', ip, 30, 900)))) return 'rate_limited';
+    let tokenHash;
+    try { tokenHash = hashToken(token); } catch { return 'invalid'; }
+    try {
+      return await transaction(async tx => {
+        const [candidate] = await query(tx, `
+          SELECT account_id FROM customer_password_tokens
+          WHERE token_hash=$1 AND purpose='email-change' AND consumed_at IS NULL AND revoked_at IS NULL`, [tokenHash]);
+        if (!candidate) return 'invalid';
+        const account = await emailChange.findAccount(tx, candidate.account_id);
+        if (!account) return 'invalid';
+        const [row] = await query(tx, `
+          SELECT id, previous_identity, target_email, expires_at<=clock_timestamp() AS expired
+          FROM customer_password_tokens WHERE token_hash=$1 AND purpose='email-change'
+          AND consumed_at IS NULL AND revoked_at IS NULL FOR UPDATE`, [tokenHash]);
+        if (!row || account.email !== row.previous_identity) return 'invalid';
+        if (row.expired) return 'expired';
+        await lockDestination(tx, row.target_email);
+        if (await emailChange.inUse(tx, row.target_email)) return 'conflict';
+        const [consumed] = await query(tx, `
+          UPDATE customer_password_tokens SET consumed_at=clock_timestamp()
+          WHERE id=$1::uuid AND expires_at>clock_timestamp() RETURNING id`, [row.id]);
+        if (!consumed) return 'expired';
+        await emailChange.update(tx, account, row.target_email);
+        await revoke(tx, account.id);
+        if (account.setupPending) await enqueue(tx, account, row.target_email, 'setup');
+        await query(tx, `UPDATE customer_password_outbox o SET status='expired', ${clearJob}
+          WHERE o.id=$1::uuid AND ${processable} RETURNING o.id`, [row.id]);
+        return account.setupPending ? 'setup_required' : 'changed';
+      });
+    } catch (error) {
+      if (error?.code === '23505' || error?.code === 'P2002') return 'conflict';
+      throw error;
+    }
+  }
+
+  async function emailStatuses(tx, accountIds) {
+    if (!accountIds.length) return new Map();
+    const rows = await query(tx, `
+      SELECT DISTINCT ON (t.account_id) t.account_id, t.target_email, o.status AS smtp_status,
+        CASE WHEN t.consumed_at IS NOT NULL THEN 'confirmed'
+             WHEN t.revoked_at IS NOT NULL THEN 'cancelled'
+             WHEN t.expires_at<=clock_timestamp() THEN 'expired'
+             ELSE 'pending' END AS status
+      FROM customer_password_tokens t JOIN customer_password_outbox o ON o.id=t.id
+      WHERE t.purpose='email-change' AND t.account_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)
+      ORDER BY t.account_id,t.issued_at DESC,t.id DESC`, [JSON.stringify(accountIds)]);
+    return new Map(rows.map(row => [row.account_id, { email: row.target_email, status: row.status, smtpStatus: row.smtp_status }]));
+  }
+
+  async function emailStatus(tx, accountId) {
+    return (await emailStatuses(tx, [accountId])).get(accountId) ?? null;
+  }
+
+  async function cancelEmailChange(tx, accountId) {
+    await revokeLinks(tx, accountId, true);
   }
 
   // Independent of password tokens: replacing or consuming a setup link must not cancel the security notice.
@@ -142,7 +251,7 @@ export function createRecovery(options) {
     const email = normalizeEmail(previousEmail);
     const id = randomUUID();
     const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', Buffer.from(outboxKey(env), 'hex'), iv);
+    const cipher = createCipheriv('aes-256-gcm', Buffer.from(outboxKey(env), 'hex'), iv, { authTagLength: 16 });
     cipher.setAAD(noticeContext(id, accountId));
     const encrypted = Buffer.concat([cipher.update(email, 'utf8'), cipher.final()]);
     const payload = Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
@@ -181,7 +290,7 @@ export function createRecovery(options) {
     let status = 'failed', delay = null;
     try {
       const data = Buffer.from(job.payload, 'base64url');
-      const decipher = createDecipheriv('aes-256-gcm', Buffer.from(outboxKey(env), 'hex'), data.subarray(0, 12));
+      const decipher = createDecipheriv('aes-256-gcm', Buffer.from(outboxKey(env), 'hex'), data.subarray(0, 12), { authTagLength: 16 });
       decipher.setAAD(noticeContext(job.id, job.account_id));
       decipher.setAuthTag(data.subarray(12, 28));
       const email = normalizeEmail(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8'));
@@ -229,7 +338,7 @@ export function createRecovery(options) {
     return transaction(async tx => {
       const [tokenRow] = await query(tx, `
         SELECT id, account_id, purpose, (expires_at <= clock_timestamp()) AS expired
-        FROM customer_password_tokens WHERE token_hash = $1 AND consumed_at IS NULL AND revoked_at IS NULL`, [tokenHash]);
+        FROM customer_password_tokens WHERE token_hash = $1 AND purpose <> 'email-change' AND consumed_at IS NULL AND revoked_at IS NULL`, [tokenHash]);
       if (!tokenRow) return 'invalid';
       if (tokenRow.expired) return 'expired';
       const id = tokenRow.account_id;
@@ -241,14 +350,14 @@ export function createRecovery(options) {
         WHERE id = $1::uuid AND consumed_at IS NULL AND revoked_at IS NULL`, [tokenRow.id]);
       if (!usable) return 'invalid';
       if (usable.expired) return 'expired';
-      if (passwordAllowed && !passwordAllowed(account, password)) return 'invalid_password';
+      if (passwordAllowed && !await passwordAllowed(account, password)) return 'invalid_password';
       const passwordHash = await hashPassword(password);
       const [consumed] = await query(tx, `
         UPDATE customer_password_tokens SET consumed_at = clock_timestamp()
         WHERE id = $1::uuid AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > clock_timestamp()
         RETURNING id`, [tokenRow.id]);
       if (!consumed) return 'expired';
-      await updatePassword(tx, account, passwordHash);
+      await updatePassword(tx, account, passwordHash, tokenRow.purpose);
       await query(tx, `
         UPDATE customer_password_outbox o SET status = 'expired', ${clearJob}
         WHERE o.id = $1::uuid AND ${processable}
@@ -267,7 +376,7 @@ export function createRecovery(options) {
         o.status AS smtp_status,
         GREATEST(o.updated_at, t.consumed_at, t.revoked_at) AS updated_at
       FROM customer_password_tokens t JOIN customer_password_outbox o ON o.id = t.id
-      WHERE t.account_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)
+      WHERE t.purpose <> 'email-change' AND t.account_id IN (SELECT jsonb_array_elements_text($1::jsonb)::uuid)
       ORDER BY t.account_id, t.issued_at DESC, t.id DESC`, [JSON.stringify(accountIds)]);
     return new Map(rows.map(row => [row.account_id, {
       purpose: row.purpose, status: row.status, smtpStatus: row.smtp_status, updatedAt: new Date(row.updated_at),
@@ -335,14 +444,18 @@ export function createRecovery(options) {
     });
     if (!job) return false;
     const delivery = await transaction(async tx => {
-      const account = await findAccount(tx, { accountId: job.account_id });
-      if (!account) return null;
       const [row] = await query(tx, `
-        SELECT o.payload, t.purpose, t.expires_at, clock_timestamp() AS now
+        SELECT o.payload, t.purpose, t.previous_identity, t.target_email, t.expires_at, clock_timestamp() AS now
         FROM customer_password_outbox o JOIN customer_password_tokens t ON t.id = o.id
         WHERE o.id = $1::uuid AND o.status = 'processing' AND o.claim_id = $2::uuid
           AND o.lease_until > clock_timestamp() AND (${activeToken})`, [job.id, claimId]);
-      if (!row || row.purpose !== (account.setupPending ? 'setup' : 'reset')) return null;
+      if (!row) return null;
+      if (row.purpose === 'email-change') {
+        const account = await emailChange.findAccount(tx, job.account_id);
+        return account?.email === row.previous_identity ? { email: row.target_email, row } : null;
+      }
+      const account = await findAccount(tx, { accountId: job.account_id });
+      if (!account || row.purpose !== (account.setupPending ? 'setup' : 'reset')) return null;
       return { email: account.email, row };
     });
 
@@ -355,7 +468,7 @@ export function createRecovery(options) {
         const token = openToken(row.payload, outboxKey(env), {
           product, jobId: job.id, accountId: job.account_id, email, purpose: row.purpose, expiresAt,
         }, new Date(row.now));
-        const url = trustedLink(origin(), passwordPath, row.purpose, token);
+        const url = trustedLink(origin(), row.purpose === 'email-change' ? emailChange.path : passwordPath, row.purpose, token);
         await mailer.send(renderPasswordEmail(product, row.purpose, {
           to: email, url, messageId: '<' + job.id + '@mumix.biz.id>',
         }));
@@ -402,7 +515,8 @@ export function createRecovery(options) {
   }
 
   return {
-    issue, request, consume, revoke, statuses, startWorker, deliverNext, queueEmailChangeNotice, deliverNoticeNext,
+    issue, request, consume, revoke, statuses, startWorker, deliverNext, deliverNoticeNext,
+    requestEmailChange, confirmEmailChange, cancelEmailChange, emailStatus, emailStatuses,
     async status(tx, accountId) { return (await statuses(tx, [accountId])).get(accountId) ?? null; },
   };
 }

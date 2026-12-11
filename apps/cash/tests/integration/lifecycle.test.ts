@@ -230,24 +230,41 @@ test("Hak update email Cash hanya untuk akun pelanggan melalui control role", as
   } finally { await pool.end(); }
 });
 
-test("Admin mengubah email tanpa mengubah identitas atau langganan", async () => {
-  const f = await foundation(), a = await f.customer();
+test("Konfirmasi email mempertahankan password, UUID dan langganan", async () => {
+  const f = await foundation(), a = await f.customer(), other = await f.customer();
   const email = label() + "@example.invalid";
   const input = { customerId: a.id, action: "CHANGE_EMAIL" as const, previousEmail: a.email, email };
   const controlDb = control();
   try {
     await recovery.request(a.email, label());
     const oldToken = await customerPasswordToken(a.email, 'reset');
-    const before = (await dashboard(a.token)).entitlement;
+    const before = await dashboard(a.token);
+    const account = () => controlDb.query("SELECT password_hash,email_verified_at FROM accounts WHERE id=$1", [a.id]).then(q => q.rows[0]);
+    const oldHash = (await account()).password_hash;
     await assert.rejects(changeAccount(a.token, input, uid()), { status: 403 });
-    assert.deepEqual(await changeAccount(f.admin, input, uid()), { id: a.id, email });
-    await assert.rejects(changeAccount(f.admin, input, uid()), { status: 409 });
+    assert.deepEqual(await changeAccount(f.admin, input, uid()), { id: a.id, email: a.email });
+    await assert.rejects(changeAccount(f.admin, { ...input, customerId: other.id, previousEmail: other.email }, uid()), { status: 409 });
+    await dashboard(a.token);
+    await login(a.email, a.password, label());
+    await assert.rejects(login(email, a.password, label()), { status: 401 });
+    const first = await customerPasswordToken(email, 'email-change');
+    await changeAccount(f.admin, { customerId: a.id, action: 'RESEND_EMAIL' }, uid());
+    const second = await customerPasswordToken(email, 'email-change');
+    assert.equal(await recovery.confirmEmailChange(first, label()), 'invalid');
+    await changeAccount(f.admin, { customerId: a.id, action: 'CANCEL_EMAIL' }, uid());
+    assert.equal(await recovery.confirmEmailChange(second, label()), 'invalid');
+    await changeAccount(f.admin, input, uid());
+    const third = await customerPasswordToken(email, 'email-change');
+    const result = await Promise.all([recovery.confirmEmailChange(third, label()), recovery.confirmEmailChange(third, label())]);
+    assert.deepEqual(result.sort(), ['changed','invalid']);
     await assert.rejects(dashboard(a.token), { status: 401 });
     assert.equal(await recovery.consume(oldToken, opaque(), label()), 'invalid');
-    const setup = await customerPasswordToken(email, 'setup');
-    const next = opaque();
-    assert.equal(await recovery.consume(setup, next, label()), 'changed');
-    assert.equal((await dashboard((await login(email, next, label())).token)).entitlement, before);
+    await assert.rejects(login(a.email, a.password, label()), { status: 401 });
+    assert.equal((await dashboard((await login(email, a.password, label())).token)).entitlement, before.entitlement);
+    assert.equal((await account()).password_hash, oldHash);
+    assert.ok((await account()).email_verified_at instanceof Date);
+    await adminOverview(f.admin);
+    await dashboard(other.token);
     const { rows: [notice] } = await controlDb.query("SELECT status,payload FROM customer_email_change_notices WHERE account_id=$1", [a.id]);
     assert.equal(notice.status, "queued");
     assert.ok(!notice.payload.includes(a.email));
@@ -324,14 +341,14 @@ test("deskripsi paket publik dapat diubah admin, bukan pelanggan; paket arsip ti
 
 test("admin dapat mengganti kata sandi sendiri dan sesi lama dicabut", async () => {
   const admin=await syntheticAdmin(), next=opaque();
-  const first=await login(admin.email,admin.password,label()), second=await login(admin.email,admin.password,label());
+  const first=await login(admin.email,admin.password,label(),"admin"), second=await login(admin.email,admin.password,label(),"admin");
   await assert.rejects(changeAdminPassword(first.token,"salah",next,uid()),{status:400});
   const f=await foundation(), customer=await f.customer();
   await assert.rejects(changeAdminPassword(customer.token,customer.password,next,uid()),{status:403});
   const fresh=await changeAdminPassword(first.token,admin.password,next,uid());
   await assert.rejects(adminOverview(first.token),{status:401});
-  await assert.rejects(sessionChange(second.token,true),{status:401});
+  await assert.rejects(sessionChange(second.token,true,"admin"),{status:401});
   await adminOverview(fresh);
-  await assert.rejects(login(admin.email,admin.password,label()),{status:401});
-  await login(admin.email,next,label());
+  await assert.rejects(login(admin.email,admin.password,label(),"admin"),{status:401});
+  await login(admin.email,next,label(),"admin");
 });

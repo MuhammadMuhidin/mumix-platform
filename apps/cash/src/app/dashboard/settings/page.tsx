@@ -8,8 +8,8 @@ import { CashWorkspace } from "../workspace";
 import { entitlementLabel } from "../overview";
 
 export default async function Settings() {
-  const { entitlement, profile } = await protectedPage(dashboard);
-  const subscription = await protectedPage(customerSubscription);
+  const { entitlement, profile } = await protectedPage("customer", dashboard);
+  const subscription = await protectedPage("customer", customerSubscription);
   const remaining = subscription?.endsAt ? Math.max(0, Math.ceil((subscription.endsAt.getTime() - subscription.asOf.getTime()) / 86400000)) : 0;
   const whatsapp = config().WHATSAPP_NUMBER;
   return (

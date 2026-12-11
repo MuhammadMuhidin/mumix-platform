@@ -3,7 +3,7 @@ import {z} from "zod";
 import {adminTask} from "@/modules/auth/guards";
 import {customerEmailSchema} from "@/modules/auth/service";
 import {hashPassword,opaque} from "@/modules/auth/secrets";
-import {isCustomerEmail,passwordRecovery,recoveryOwner} from "@/modules/auth/recovery";
+import {passwordRecovery,recoveryOwner} from "@/modules/auth/recovery";
 import {validSlug} from "@/modules/tenant/slug";
 import {extendSubscription} from "@/modules/subscription/period";
 import type {Tx} from "@/shared/db";
@@ -104,6 +104,7 @@ export function manageCustomer(token:string|undefined,raw:unknown){
    if(owner){
     await tx.$queryRaw`SELECT id FROM accounts WHERE id=${owner.id}::uuid FOR UPDATE`;
     await passwordRecovery.revoke(tx,owner.id);
+    await passwordRecovery.cancelEmailChange(tx,owner.id);
    }
   }
   await event(tx,a.account_id,"OUTLET_STATUS_CHANGED",outlet.id);
@@ -124,35 +125,16 @@ export function sendCustomerRecovery(token:string|undefined,raw:unknown){
  });
 }
 
-export function migrateCustomerEmail(token:string|undefined,raw:unknown){
- const v=z.strictObject({tenantId:z.uuid(),username:z.string(),email:customerEmailSchema}).parse(raw);
- return adminTask(token,async(tx,a)=>{
-  const [outlet]=await tx.$queryRaw<{id:string}[]>`SELECT id FROM outlets WHERE id=${v.tenantId}::uuid FOR UPDATE`;
-  if(!outlet)throw Error("Pelanggan tidak ditemukan.");
-  const [owner]=await tx.$queryRaw<{id:string;username:string}[]>`
-   SELECT id,username FROM accounts WHERE tenant_id=${outlet.id}::uuid AND role='OWNER' FOR UPDATE`;
-  if(!owner||owner.username!==v.username||isCustomerEmail(owner.username))throw Error("Identitas akun berubah.");
-  await tx.account.update({where:{id:owner.id},data:{username:v.email}});
-  await tx.session.deleteMany({where:{account_id:owner.id}});
-  await passwordRecovery.revoke(tx,owner.id);
-  await event(tx,a.account_id,"OWNER_EMAIL_MIGRATED",owner.id);
- });
-}
-
 export function changeCustomerEmail(token:string|undefined,raw:unknown){
- const v=z.strictObject({tenantId:z.uuid(),username:customerEmailSchema,email:customerEmailSchema}).parse(raw);
- if(v.username===v.email)throw Error("Email baru harus berbeda.");
+ const v=z.discriminatedUnion("action",[
+  z.strictObject({tenantId:z.uuid(),username:z.string().max(120),email:customerEmailSchema,action:z.literal("request")}),
+  z.strictObject({tenantId:z.uuid(),username:z.string().max(120),action:z.enum(["resend","cancel"])}),
+ ]).parse(raw);
  return adminTask(token,async(tx,a)=>{
-  const owner=await recoveryOwner(tx,{tenantId:v.tenantId});
+  const owner=await recoveryOwner(tx,{tenantId:v.tenantId,allowLegacy:true});
   if(!owner||owner.email!==v.username)throw Error("Identitas akun berubah.");
-  const hash=await hashPassword(opaque());
-  await tx.account.update({where:{id:owner.id},data:{username:v.email,password_hash:hash,
-   password_setup_pending:true,must_change_password:false,temporary_password_expires_at:null}});
-  await tx.session.deleteMany({where:{account_id:owner.id}});
-  await passwordRecovery.revoke(tx,owner.id);
-  await passwordRecovery.queueEmailChangeNotice(tx,owner.id,owner.email);
-  if(!await passwordRecovery.issue(tx,{id:owner.id,email:v.email,setupPending:true},"setup"))
-   throw Error("Pengaturan kata sandi belum dapat dijadwalkan.");
-  await event(tx,a.account_id,"OWNER_EMAIL_CHANGED",owner.id);
+  if(!await passwordRecovery.requestEmailChange(tx,owner,v.action,v.action==="request"?v.email:undefined))
+   throw Error("Perubahan email tidak tersedia. Periksa alamat dan status permintaan.");
+  await event(tx,a.account_id,"OWNER_EMAIL_"+v.action.toUpperCase(),owner.id);
  });
 }

@@ -106,6 +106,21 @@ for filename in ("password-recovery.jsx", "password-recovery.css"):
         else: path.write_bytes(source)
 print("MUMIX password recovery: Wedding, Cash, Order, Booking")
 
+for filename in ("admin-refresh.jsx", "use-admin-refresh.jsx"):
+    source=(ROOT/"design-system"/filename).read_bytes()
+    directories = [
+        "apps/cash/src/app/components", "apps/order/src/app/components",
+        "apps/wedding/services/web-frontend/src/components",
+    ]
+    if filename == "use-admin-refresh.jsx":
+        directories.append("apps/booking/src/app/components")
+    for directory in directories:
+        path=ROOT/directory/filename
+        if args.check:
+            if path.read_bytes()!=source: raise SystemExit("Admin refresh drift: "+str(path.relative_to(ROOT)))
+        else: path.write_bytes(source)
+print("MUMIX automatic admin refresh: Wedding, Cash, Order, Booking")
+
 source=(ROOT/"design-system/issued-credential.jsx").read_bytes()
 for target in ["apps/booking/src/app/components/issued-credential.jsx","apps/order/src/app/components/issued-credential.jsx"]:
     path=ROOT/target

@@ -12,7 +12,7 @@ export async function GET(request: Request, context: RouteContext<'/api/orders/[
   try {
     const params = paramsSchema.safeParse(await context.params);
     if (!params.success) return new Response(null, { status: 404, headers: privateHeaders });
-    const session = await readSession();
+    const session = await readSession('CUSTOMER');
     if (!session || session.user.role !== 'CUSTOMER') return new Response(null, { status: 401, headers: privateHeaders });
     const { orderId, assetId } = params.data;
     const order = (await listOrders(session)).find(item => item.id === orderId);

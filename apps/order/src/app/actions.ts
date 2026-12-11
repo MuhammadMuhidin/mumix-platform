@@ -2,33 +2,34 @@
 import {cookies} from "next/headers";
 import {redirect} from "next/navigation";
 import {login,logout,changePassword} from "@/modules/auth/service";
-import {cookieOptions,SESSION} from "@/modules/auth/secrets";
+import {cookieOptions,sessionCookies,type SessionArea} from "@/modules/auth/secrets";
 import {sessionToken,destination,checkOrigin,requestIp} from "@/shared/page-auth";
 function field(form:FormData,key:string){const value=form.get(key);return typeof value==="string"?value:"";}
-export async function loginAction(form:FormData){
+export async function loginAction(area:SessionArea,form:FormData){
  let next:string;
  try{
   await checkOrigin();
-  const result=await login({username:field(form,"username"),password:field(form,"password"),old:await sessionToken(),ip:await requestIp()});
-  (await cookies()).set(SESSION,result.token,{...cookieOptions,maxAge:43200});
+  const result=await login({username:field(form,"username"),password:field(form,"password"),old:await sessionToken(area),ip:await requestIp(),area});
+  (await cookies()).set(sessionCookies[area],result.token,{...cookieOptions,maxAge:43200});
   next=destination(result.actor);
- }catch{next="/login?error=1";}
+ }catch{next=area==="admin"?"/login?area=admin&error=1":"/login?error=1";}
  redirect(next);
 }
-export async function logoutAction(){
+export async function logoutAction(area:SessionArea){
  await checkOrigin();
- await logout(await sessionToken());
- (await cookies()).set(SESSION,"",{...cookieOptions,maxAge:0});
- redirect("/login");
+ await logout(await sessionToken(area),area);
+ (await cookies()).set(sessionCookies[area],"",{...cookieOptions,maxAge:0});
+ redirect(area==="admin"?"/login?area=admin":"/login");
 }
-export async function passwordAction(form:FormData){
- let next="/dashboard";
+export async function passwordAction(area:SessionArea,form:FormData){
+ let next=area==="admin"?"/admin":"/dashboard";
  try{
   await checkOrigin();
   const password=field(form,"password");
   if(password!==field(form,"confirmation"))throw Error();
-  const token=await changePassword(await sessionToken(),field(form,"current"),password);
-  (await cookies()).set(SESSION,token,{...cookieOptions,maxAge:43200});
- }catch{next="/change-password?error=1";}
+  const token=await changePassword(await sessionToken(area),field(form,"current"),password,area);
+  (await cookies()).set(sessionCookies[area],token??"",{...cookieOptions,maxAge:token?43200:0});
+  if(!token)next="/login?password=changed";
+ }catch{next=area==="admin"?"/change-password?area=admin&error=1":"/change-password?error=1";}
  redirect(next);
 }

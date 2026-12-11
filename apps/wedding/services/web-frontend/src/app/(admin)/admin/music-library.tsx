@@ -30,7 +30,7 @@ export async function MusicLibrary({ session }: { session: { token: string; requ
           <span>{statuses[status]}</span>
           <span>{license}</span>
           {(status === 'DRAFT' || status === 'ACTIVE') && (
-            <audio aria-label={`Pratinjau ${title}`} controls preload="none" src={musicUrl('catalog', id)} />
+            <audio aria-label={`Pratinjau ${title}`} controls preload="none" src={musicUrl('admin-catalog', id)} />
           )}
           {status === 'PENDING' && <details>
             <summary>Ulangi unggahan</summary>

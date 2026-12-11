@@ -1,4 +1,4 @@
-import { hash } from 'argon2';
+import { hash, verify } from 'argon2';
 import nodemailer from 'nodemailer';
 import { Prisma, type PrismaClient } from '@/generated/prisma/client';
 import { bindQueryParameters, createRecovery } from '@/shared/password-email/recovery.mjs';
@@ -11,8 +11,8 @@ export async function lockRecoveryCustomer(tx: Tx, filter: AccountFilter) {
     ? { id: filter.accountId, email: null }
     : { id: null, email: filter.email ?? null };
   const [account] = await tx.$queryRaw<{
-    id: string; email: string; version: number; setupPending: boolean;
-  }[]>`SELECT id, email, version, "passwordSetupPending" AS "setupPending"
+    id: string; email: string; version: number; setupPending: boolean; passwordHash: string;
+  }[]>`SELECT id, email, version, "passwordHash", "passwordSetupPending" AS "setupPending"
        FROM "User" WHERE role = 'CUSTOMER' AND "deletedAt" IS NULL
          AND (id = ${match.id}::uuid OR email = ${match.email}) FOR UPDATE`;
   return account ?? null;
@@ -27,14 +27,25 @@ export function createWeddingRecovery(prisma: PrismaClient, origin: () => string
       return tx.$queryRaw(Prisma.sql(strings, ...parameters));
     },
     findAccount: lockRecoveryCustomer,
+    passwordAllowed: async (account, password) => !account.passwordHash || !await verify(account.passwordHash, password),
+    emailChange: {
+      path: '/dashboard/login/konfirmasi-email',
+      findAccount: (tx, accountId) => lockRecoveryCustomer(tx, { accountId }),
+      async inUse(tx, email) { return Boolean(await tx.user.findUnique({ where: { email }, select: { id: true } })); },
+      async update(tx, account, email) {
+        await tx.user.update({ where: { id: account.id }, data: {
+          email, email_verified_at: new Date(), version: { increment: 1 },
+        } });
+      },
+    },
     hashPassword: password => hash(password),
-    async updatePassword(tx: Tx, account, passwordHash) {
+    async updatePassword(tx: Tx, account, passwordHash, purpose) {
       // The account version is checked on every Redis session lookup.
       await tx.user.update({
         where: { id: account.id },
         data: {
           passwordHash, passwordSetupPending: false, mustChangePassword: false,
-          temporaryPasswordExpiresAt: null, version: { increment: 1 },
+          temporaryPasswordExpiresAt: null, ...(purpose === 'setup' ? { email_verified_at: new Date() } : { password_updated_at: new Date() }), version: { increment: 1 },
         },
       });
     },

@@ -2,7 +2,7 @@ import { dashboardLink } from "./dashboard-navigation";
 import { test, expect, type Page } from "@playwright/test";
 import { syntheticAdmin, label, operator, customerPasswordToken } from "../synthetic";
 import { randomBytes } from "node:crypto";
-import { digest, SESSION } from "../../src/modules/auth/secrets";
+import { digest, sessionCookies } from "../../src/modules/auth/secrets";
 
 async function expectDashboardHeader(page: Page) {
   const original = page.viewportSize();
@@ -47,6 +47,18 @@ async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard
   await expectDashboardHeader(page);
   await page.locator(".mumix-dashboard-brand").click();
   await expect(page).toHaveURL(new URL("/", process.env.APP_ORIGIN!).href);
+  if (destination === "/admin") {
+    await page.getByRole("link", { name: "Masuk", exact: true }).click();
+    await page.getByRole("link", { name: "Masuk admin", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Ringkasan" })).toBeVisible();
+    const tab = await page.context().newPage();
+    await tab.goto("/login?area=admin");
+    await expect(tab).toHaveURL(/\/admin$/);
+    await tab.close();
+    return;
+  }
   const dashboard = page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link", { name: "Dashboard", exact: true });
   await expect(dashboard).toHaveCount(1);
   await expect(dashboard).toHaveAttribute("href", destination);
@@ -93,7 +105,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
     plan = "Paket " + label();
   const pass = randomBytes(25).toString("hex");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/login");
+  await page.goto("/login?area=admin");
   await page.getByLabel("Email", { exact: true }).fill(admin.email);
   await page.getByLabel("Kata sandi", { exact: true }).fill(admin.password);
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
@@ -185,7 +197,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await cp.getByLabel("Kata sandi baru",{exact:true}).fill(pass);
   await cp.getByLabel("Ulangi kata sandi",{exact:true}).fill(pass);
   await cp.getByRole("button",{name:"Simpan kata sandi",exact:true}).click();
-  await expect(cp).toHaveURL(/\/login$/);
+  await expect(cp).toHaveURL(/\/login\?password=setup$/);
   await cp.getByLabel("Email",{exact:true}).fill(email);
   await cp.getByLabel("Kata sandi",{exact:true}).fill(pass);
   await cp.getByRole("button",{name:"Masuk",exact:true}).click();
@@ -233,7 +245,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await expect(details.getByRole("status")).toContainText("masuk antrean");
   await expect(details.getByRole("region",{name:"Kata sandi sementara"})).toHaveCount(0);
   await expect(page.locator("dialog[open]")).toHaveCount(1);
-  await expect(details.getByText("Email reset: Menunggu",{exact:true})).toBeVisible();
+  await expect(details.getByText("Pengiriman email kata sandi: Menunggu pengiriman",{exact:true})).toBeVisible();
   if(viewportBeforeReset)await page.setViewportSize(viewportBeforeReset);
   expect((await cp.request.get("/api/customer/portal")).status()).toBe(200);
   const resetToken = await customerPasswordToken(email, 'reset');
@@ -241,7 +253,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await cp.getByLabel("Kata sandi baru",{exact:true}).fill(pass + "-reset");
   await cp.getByLabel("Ulangi kata sandi",{exact:true}).fill(pass + "-reset");
   await cp.getByRole("button",{name:"Simpan kata sandi",exact:true}).click();
-  await expect(cp).toHaveURL(/\/login$/);
+  await expect(cp).toHaveURL(/\/login\?password=changed$/);
   expect((await cp.request.get("/api/customer/portal")).status()).toBe(401);
   await cp.goto("/");
   await expect(cp.getByRole("link", { name: "Masuk", exact: true })).toBeVisible();
@@ -269,11 +281,11 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await dashboardLink(page, "Pengaturan");
   await page.getByLabel("Buka menu akun", { exact: true }).click();
   await page.getByRole("button", { name: "Keluar" }).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?area=admin$/);
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Masuk", exact: true })).toBeVisible();
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?area=admin$/);
   await customer.close();
   await portal.close();
 });
@@ -295,7 +307,7 @@ test("permukaan HTTP, CSRF, namespace, cookie dan penolakan lintas role", async 
   ])
     expect((await request.get(path)).status()).toBe(404);
   const admin = await syntheticAdmin(),
-    body = { email: admin.email, password: admin.password };
+    body = { email: admin.email, password: admin.password, area: "admin" };
   expect((await request.post("/api/auth/login", { data: body })).status()).toBe(
     403,
   );
@@ -327,7 +339,7 @@ test("permukaan HTTP, CSRF, namespace, cookie dan penolakan lintas role", async 
   ])
     expect(cookie.toLowerCase()).toContain(flag.toLowerCase());
   expect(cookie.toLowerCase()).not.toContain("domain=");
-  expect((await request.get("/api/customer/export")).status()).toBe(403);
+  expect((await request.get("/api/customer/export")).status()).toBe(401);
   expect(
     (
       await request.post("/api/customer/portal", {
@@ -372,7 +384,9 @@ test("CSRF mismatch ditandai hanya untuk origin sah, logout sesi invalid menghap
   expect(crossOrigin.headers()["x-cash-csrf"]).toBeUndefined();
   const logout = await page.request.post("/api/auth/logout", { data: {}, headers: { Origin: origin, "X-CSRF-Token": csrf.token } });
   expect(logout.status()).toBe(200);
-  expect((await page.context().cookies()).some((cookie) => cookie.name === "__Host-cash-session" || cookie.name === "__Host-cash-csrf")).toBe(false);
+  const cookies = await page.context().cookies();
+  expect(cookies.some(cookie => cookie.name === sessionCookies.customer)).toBe(false);
+  expect(cookies.some(cookie => cookie.name === "__Host-cash-csrf")).toBe(true);
 });
 
 test("cookie sesi palsu, kedaluwarsa absolut dan idle tetap ditolak pada halaman publik", async ({ page }) => {
@@ -382,7 +396,7 @@ test("cookie sesi palsu, kedaluwarsa absolut dan idle tetap ditolak pada halaman
   const context = page.context();
   const origin = process.env.APP_ORIGIN!;
   await context.addCookies([{
-    name: SESSION,
+    name: sessionCookies.admin,
     value: "a".repeat(64),
     domain: new URL(origin).hostname,
     path: "/",
@@ -390,18 +404,18 @@ test("cookie sesi palsu, kedaluwarsa absolut dan idle tetap ditolak pada halaman
     secure: true,
     sameSite: "Strict",
   }]);
-  expect((await context.cookies(origin)).some((cookie) => cookie.name === SESSION && cookie.secure)).toBe(true);
+  expect((await context.cookies(origin)).some((cookie) => cookie.name === sessionCookies.admin && cookie.secure)).toBe(true);
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
   const pool = operator();
   try {
     for (const column of ["expires_at", "last_seen"] as const) {
-      await page.goto("/login");
+      await page.goto("/login?area=admin");
       await page.getByLabel("Email", { exact: true }).fill(admin.email);
       await page.getByLabel("Kata sandi", { exact: true }).fill(admin.password);
       await page.getByRole("button", { name: "Masuk", exact: true }).click();
       await expect(page).toHaveURL(/\/admin$/);
-      const cookie = (await context.cookies()).find((c) => c.name === SESSION);
+      const cookie = (await context.cookies()).find((c) => c.name === sessionCookies.admin);
       expect(cookie).toBeDefined();
       const query = column === "expires_at"
         ? "UPDATE sessions SET expires_at=clock_timestamp()-interval '1 second' WHERE token_hash=$1"
@@ -412,7 +426,7 @@ test("cookie sesi palsu, kedaluwarsa absolut dan idle tetap ditolak pada halaman
       await page.goto("/login");
       await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
       await page.goto("/admin");
-      await expect(page).toHaveURL(/\/login$/);
+      await expect(page).toHaveURL(/\/login\?area=admin$/);
     }
   } finally {
     await pool.end();
@@ -421,7 +435,7 @@ test("cookie sesi palsu, kedaluwarsa absolut dan idle tetap ditolak pada halaman
 
 test("admin mengganti kata sandi melalui menu akun",async({page})=>{
   const admin=await syntheticAdmin(), next=randomBytes(25).toString("hex");
-  await page.goto("/login");
+  await page.goto("/login?area=admin");
   await page.getByLabel("Email",{exact:true}).fill(admin.email);
   await page.getByLabel("Kata sandi",{exact:true}).fill(admin.password);
   await page.getByRole("button",{name:"Masuk",exact:true}).click();
@@ -448,14 +462,14 @@ test("admin mengganti kata sandi melalui menu akun",async({page})=>{
 test("password reveal remains stable after real logout", async ({page}) => {
   const admin=await syntheticAdmin();
   await page.setViewportSize({width:390,height:844});
-  await page.goto("/login");
+  await page.goto("/login?area=admin");
   await page.getByLabel("Email",{exact:true}).fill(admin.email);
   await page.getByLabel("Kata sandi",{exact:true}).fill(admin.password);
   await page.getByRole("button",{name:"Masuk",exact:true}).click();
   await expect(page).toHaveURL(/\/admin$/);
   await page.getByLabel("Buka menu akun",{exact:true}).click();
   await page.getByRole("button",{name:"Keluar",exact:true}).click();
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?area=admin$/);
   const field=page.getByLabel("Kata sandi",{exact:true});
   await expect(field).toHaveAttribute("type","password");
   await field.fill("fixture-password-123!");
@@ -481,7 +495,43 @@ test('direct recovery link hydrates and removes the secret fragment', async ({pa
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
   }
   await page.goto(path + '?tujuan=reset');
-  await expect(page.getByRole('alert')).toHaveText('Tautan tidak valid atau sudah digunakan.');
+  await expect(page.locator('.mumix-auth-card').getByRole('alert')).toHaveText('Tautan tidak valid atau sudah digunakan.');
   await expect(page.getByRole('link', {name:'Minta tautan baru'})).toBeVisible();
   await expect(page.getByLabel('Kata sandi baru', {exact:true})).toHaveCount(0);
+});
+
+test("sesi admin dan pelanggan dapat dipakai dan diakhiri secara independen", async ({ page }) => {
+  const admin = await syntheticAdmin();
+  const email = label() + "@example.invalid";
+  const password = randomBytes(24).toString("hex");
+  const origin = process.env.APP_ORIGIN!;
+  const post = async (path: string, data: object) => {
+    const { token } = await (await page.request.get("/api/auth/csrf")).json();
+    return page.request.post(path, { data, headers: { Origin: origin, "X-CSRF-Token": token } });
+  };
+  expect((await post("/api/auth/login", { ...admin, area: "admin" })).status()).toBe(200);
+  const created = await post("/api/admin/customers", { email });
+  expect(created.ok()).toBe(true);
+  const setup = await customerPasswordToken(email, "setup");
+  expect((await post("/api/auth/password-email/change", { token: setup, password, confirmation: password })).status()).toBe(200);
+  expect((await post("/api/auth/login", { email, password })).status()).toBe(200);
+  const sessions = await page.context().cookies();
+  for (const name of Object.values(sessionCookies)) {
+    expect(sessions.find(cookie => cookie.name === name)).toMatchObject({ secure: true, httpOnly: true, path: "/" });
+  }
+  expect((await page.request.get("/api/admin/overview")).status()).toBe(200);
+  expect((await post("/api/auth/logout", { area: "customer" })).status()).toBe(200);
+  expect((await page.request.get("/api/customer/portal")).status()).toBe(401);
+  expect((await page.request.get("/api/admin/overview")).status()).toBe(200);
+  expect((await post("/api/auth/login", { email, password })).status()).toBe(200);
+  const replacement = randomBytes(24).toString("hex");
+  const changed = await post("/api/auth/customer-password", { current: password, password: replacement, confirmation: replacement });
+  expect(changed.status()).toBe(200);
+  expect((await page.request.get("/api/customer/portal")).status()).toBe(401);
+  expect((await page.request.get("/api/admin/overview")).status()).toBe(200);
+  expect((await post("/api/auth/login", { email, password })).status()).toBe(401);
+  expect((await post("/api/auth/login", { email, password: replacement })).status()).toBe(200);
+  expect((await post("/api/auth/logout", { area: "admin" })).status()).toBe(200);
+  expect((await page.request.get("/api/admin/overview")).status()).toBe(401);
+  expect((await page.request.get("/api/customer/portal")).status()).toBe(200);
 });

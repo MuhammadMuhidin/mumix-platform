@@ -53,7 +53,7 @@ export async function POST(request: Request, context: RouteContext<'/api/orders/
   }
   let release: (() => void) | undefined;
   try {
-    const session = await readSession();
+    const session = await readSession('CUSTOMER');
     if (!session || session.user.role !== 'CUSTOMER') {
       return uploadError(401, 'UNAUTHENTICATED', 'Masuk kembali untuk mengunggah media.');
     }

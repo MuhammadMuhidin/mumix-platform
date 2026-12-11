@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import { CSRF, SESSION, sameSecret } from "@/modules/auth/secrets";
+import { CSRF, sessionCookies, sameSecret } from "@/modules/auth/secrets";
 import { config } from "./config";
 import { Fault, conflict, denied, missing } from "./errors";
 class CsrfMismatch extends Fault {
@@ -19,10 +19,13 @@ export function endpoint(fn: (ctx: RequestContext) => Promise<unknown>) {
     const start = Date.now();
     let response: NextResponse;
     try {
+      const path = req.nextUrl.pathname;
+      const area = path.startsWith("/api/admin/") || path === "/api/auth/change-password" ? "admin" :
+        path.startsWith("/api/customer/") || path === "/api/auth/customer-password" ? "customer" : null;
       const value = await fn({
         req,
         requestId,
-        token: req.cookies.get(SESSION)?.value,
+        token: area ? req.cookies.get(sessionCookies[area])?.value : undefined,
       });
       response =
         value instanceof NextResponse ? value : NextResponse.json(value);

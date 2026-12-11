@@ -99,7 +99,7 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     return response.json<{ data: { id: string; email: string; version: number } }>().data;
   }
 
-  async function queuedToken(user: { id: string; email: string }, purpose: 'setup' | 'reset') {
+  async function queuedToken(user: { id: string; email: string }, purpose: 'setup' | 'reset' | 'email-change') {
     const [job] = await prisma.$queryRaw<{ id: string; expires_at: Date; payload: string }[]>`
       SELECT t.id,t.expires_at,o.payload FROM customer_password_tokens t JOIN customer_password_outbox o ON o.id=t.id
       WHERE t.account_id=${user.id}::uuid AND t.purpose=${purpose} AND t.revoked_at IS NULL AND t.consumed_at IS NULL
@@ -138,27 +138,70 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     expect((await app.inject({ url: '/auth/session', headers: bearer(session) })).statusCode).toBe(200);
   });
 
-  it('changes customer email without changing UUID and invalidates old access', async () => {
+  it('keeps the current email and hash until explicit confirmation and preserves the account', async () => {
     const user = await createCustomer(`old-email${domain}`);
+    const oldHash = (await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).passwordHash;
     const session = await login(user.email);
     const nextEmail = `new-email${domain}`;
-    const payload = { expectedVersion: user.version, email: nextEmail };
+    const target = { id: user.id, email: nextEmail };
+    const payload = { expectedVersion: user.version, email: nextEmail, action: 'request' };
     const url = `/users/${user.id}/email`;
+    const submit = (body: object) => app.inject({ method: 'PATCH', url, headers: bearer(adminToken), payload: body });
+    const confirm = (token: string) => app.inject({ method: 'POST', url: '/auth/password-email/confirm-email',
+      remoteAddress: '192.0.2.32', payload: { token, operation: 'confirm-email' } });
     expect((await app.inject({ method: 'PATCH', url, headers: bearer(session), payload })).statusCode).toBe(403);
-    const response = await app.inject({ method: 'PATCH', url, headers: bearer(adminToken), payload });
+    const response = await submit(payload);
     expect(response.statusCode, response.body).toBe(200);
-    expect(response.json().data).toEqual({ id: user.id, email: nextEmail });
-    expect((await app.inject({ method: 'PATCH', url, headers: bearer(adminToken), payload })).statusCode).toBe(409);
+    expect(response.json().data).toEqual({ id: user.id, email: user.email });
+    const rejectLogin = (email: string) => app.inject({ method: 'POST', url: '/auth/login', payload: { email, password } });
+    expect((await rejectLogin(nextEmail)).statusCode).toBe(401);
+    await login(user.email);
+    expect((await app.inject({ url: '/auth/session', headers: bearer(session) })).statusCode).toBe(200);
+    const first = await queuedToken(target, 'email-change');
+    await prisma.$executeRaw`UPDATE customer_password_tokens SET expires_at=now()-interval '1 second', issued_at=now()-interval '2 minutes'
+      WHERE account_id=${user.id}::uuid AND purpose='email-change'`;
+    expect((await confirm(first)).json().data.status).toBe('expired');
+    expect((await submit({ expectedVersion: user.version, action: 'resend' })).statusCode).toBe(200);
+    const fresh = await queuedToken(target, 'email-change');
+    expect((await confirm(first)).json().data.status).toBe('invalid');
+    expect((await app.inject({ url: '/auth/password-email/confirm-email' })).statusCode).toBe(404);
+    const results = await Promise.all([confirm(fresh), confirm(fresh)]);
+    expect(results.map(result => result.json().data.status).sort()).toEqual(['changed', 'invalid']);
     expect((await app.inject({ url: '/auth/session', headers: bearer(session) })).statusCode).toBe(401);
-    expect((await app.inject({ method: 'POST', url: '/auth/login', payload: { email: nextEmail, password } })).statusCode).toBe(401);
-    const token = await queuedToken({ id: user.id, email: nextEmail }, 'setup');
-    expect((await consume(token)).json().data.status).toBe('changed');
+    expect((await app.inject({ url: '/auth/session', headers: bearer(adminToken) })).statusCode).toBe(200);
+    expect((await rejectLogin(user.email)).statusCode).toBe(401);
     await login(nextEmail);
-    expect(await prisma.user.findUnique({ where: { id: user.id }, select: { email: true } })).toEqual({ email: nextEmail });
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
+      email: nextEmail, passwordHash: oldHash, email_verified_at: expect.any(Date), deletedAt: null,
+    });
     const [notice] = await prisma.$queryRaw<{ payload: string; status: string }[]>`
       SELECT payload,status FROM customer_email_change_notices WHERE account_id=${user.id}::uuid`;
     expect(notice.status).toBe('queued');
     expect(notice.payload).not.toContain(user.email);
+  });
+
+  it('issues a new setup link when an account confirms email before choosing a password', async () => {
+    const user = await provisionCustomer(`awaiting-setup${domain}`);
+    const setup = await queuedToken(user, 'setup');
+    const target = { id: user.id, email: `substituted-setup${domain}` };
+    const hashBefore = (await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).passwordHash;
+    const request = await app.inject({
+      method: 'PATCH', url: `/users/${user.id}/email`, headers: bearer(adminToken),
+      payload: { action: 'request', email: target.email, expectedVersion: user.version },
+    });
+    expect(request.statusCode,request.body).toBe(200);
+    const link = await queuedToken(target, 'email-change');
+    const confirmation = await app.inject({
+      method: 'POST', url: '/auth/password-email/confirm-email', remoteAddress: '192.0.2.33',
+      payload: { token: link, operation: 'confirm-email' },
+    });
+    expect(confirmation.json().data.status).toBe('setup_required');
+    expect((await consume(setup)).json().data.status).toBe('invalid');
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({
+      passwordHash: hashBefore, passwordSetupPending: true, email: target.email,
+    });
+    expect((await consume(await queuedToken(target, 'setup'))).json().data.status).toBe('changed');
+    await login(target.email);
   });
 
   it('rejects an expired setup token and allows a fresh admin send', async () => {

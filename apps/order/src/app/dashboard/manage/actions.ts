@@ -16,7 +16,7 @@ export async function manageAction(form:FormData){
    raw.serviceBps=percentageToBps(form.get("servicePercent"));
    raw.taxBps=percentageToBps(form.get("taxPercent"));
   }
-  await manage(await sessionToken(),raw);
+  await manage(await sessionToken("customer"),raw);
  }catch{result="error";}
  const kind=String(form.get("kind")??"");
  const panels:Record<string,string>={pause:"penerimaan",category:"kategori",menu:"menu",option:"menu",availability:"menu",table:"meja",method:"metode",cashier:"kasir",settings:"identitas",hours:"jadwal"};
@@ -29,8 +29,8 @@ export async function quickOperationalAction(raw:{kind:"pause"|"availability";id
  try{
   await checkOrigin();
   if(typeof raw.value!=="boolean")return {ok:false};
-  if(raw.kind==="pause")await manage(await sessionToken(),{kind:"pause",paused:raw.value});
-  else if(raw.kind==="availability")await manage(await sessionToken(),{kind:"availability",id:raw.id,entity:raw.entity,available:raw.value});
+  if(raw.kind==="pause")await manage(await sessionToken("customer"),{kind:"pause",paused:raw.value});
+  else if(raw.kind==="availability")await manage(await sessionToken("customer"),{kind:"availability",id:raw.id,entity:raw.entity,available:raw.value});
   else return {ok:false};
   return {ok:true};
  }catch{return {ok:false};}
@@ -39,7 +39,7 @@ export async function quickOperationalAction(raw:{kind:"pause"|"availability";id
 export async function manageCashierWithResult(_previous:{ok:boolean;message:string;credential?:string|null},form:FormData):Promise<{ok:boolean;message:string;credential?:string|null}>{
  try{
   await checkOrigin();if(form.has("password"))throw Error();
-  const {credential}=await manage(await sessionToken(),{kind:"cashier",id:form.get("id")||undefined,username:form.get("username")||undefined,reset:form.get("reset")==="on",active:form.get("active")==="on"});
+  const {credential}=await manage(await sessionToken("customer"),{kind:"cashier",id:form.get("id")||undefined,username:form.get("username")||undefined,reset:form.get("reset")==="on",active:form.get("active")==="on"});
   return {ok:true,message:"Perubahan tersimpan.",credential};
  }catch{return {ok:false,message:"Perubahan akun kasir gagal."};}
 }

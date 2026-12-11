@@ -30,9 +30,20 @@ Gunakan lockfile dan tes tiap produk; Landing npm ci + npm ci --prefix tooling/l
 
 ## Siklus kata sandi akun
 
-Admin membuat akun pelanggan dengan email di Wedding, Cash, Order, dan Booking. Pelanggan mengatur kata sandi melalui tautan sekali pakai yang berlaku 24 jam. Reset melalui halaman login atau dashboard admin menerbitkan tautan sekali pakai yang berlaku 30 menit dan mencabut sesi lama setelah kata sandi berubah. Langganan mengikuti alur aktivasi, renewal, dan reaktivasi pada masing-masing produk. Status **Diterima server email** menunjukkan penerimaan oleh server SMTP.
+Admin dan pelanggan memakai cookie sesi terpisah per produk. Wedding memakai `/admin/login` dan `/dashboard/login`. Di Order, Booking dan Cash, buka **Masuk admin** dari `/login`. Staf dan kasir masuk melalui area pelanggan dengan role dan batas akses operasional yang sama. Cookie lama diabaikan. Pengguna dari rilis sebelumnya perlu masuk kembali. Cookie baru memakai prefiks `__Host-`, Secure, HttpOnly, Path=/, dan SameSite sesuai produk. Produksi memakai HTTPS dan fixture browser memakai loopback.
 
-Pelanggan lama yang memakai nama pengguna di Order atau Booking tetap dapat masuk. Operator dapat memperbarui identitas akun tersebut dengan email pelanggan yang sudah dikonfirmasi. Staf dan kasir tetap menggunakan mekanisme kredensial operasional masing-masing. Admin platform dipulihkan melalui CLI. [Konfigurasi dan verifikasi SMTP](infra/README.md#smtp-pelanggan) · [Pemulihan admin](infra/README.md#pemulihan-admin)
+| Tindakan pelanggan | Tautan email | Hasil |
+| --- | --- | --- |
+| Pengaturan pertama | 24 jam | Email terverifikasi saat kata sandi tersimpan. Pelanggan masuk secara manual. |
+| Ubah email oleh admin | 30 menit | Identitas saat ini berlaku hingga pelanggan mengonfirmasi lewat POST. Email baru terverifikasi. Sistem mencabut sesi pelanggan dan tautan kata sandi lama. Kata sandi tetap berlaku. |
+| Reset oleh pelanggan atau admin | 30 menit | Kata sandi lama berlaku hingga penggantinya tersimpan. Sistem mencabut sesi pelanggan dan meminta pelanggan masuk kembali. |
+| Ganti kata sandi di menu Akun | — | Sistem memvalidasi kata sandi saat ini, mencabut seluruh sesi pelanggan dan tautan pemulihan, lalu meminta login ulang. |
+
+Admin dapat mengirim ulang atau membatalkan konfirmasi. Sistem mengirim pemberitahuan keamanan ke alamat lama jika identitas saat ini berupa email. Pelanggan legacy Order dan Booking masih dapat memakai nama pengguna selama perubahan menunggu konfirmasi. Akun yang masih menunggu pengaturan pertama menerima tautan pengaturan baru setelah perubahan email dikonfirmasi. Akun tanpa bukti verifikasi yang tercatat tampil sebagai **Belum terverifikasi**. Status **Diterima server email** menandakan penerimaan SMTP. Status akun, pengiriman, verifikasi email, kata sandi, perubahan email dan langganan dicatat terpisah.
+
+Terapkan migrasi aditif `confirm_customer_email` sebelum versi baru menerima trafik. Migrasi menambah metadata dan memperluas tabel token. Hash kata sandi, ID akun, tenant, data bisnis dan langganan tetap utuh. Hentikan versi lama sebelum versi baru menangani perubahan akun. Untuk pemulihan setelah migrasi, gunakan perbaikan maju. Restore ke snapshot sebelum migrasi memerlukan rekonsiliasi perubahan akun dan bisnis yang terjadi setelah snapshot.
+
+Staf dan kasir tetap menggunakan kredensial operasional masing-masing. Pemulihan admin tersedia melalui CLI. [Konfigurasi SMTP](infra/README.md#smtp-pelanggan) · [Pemulihan admin](infra/README.md#pemulihan-admin)
 
 ### Shared scanner
 

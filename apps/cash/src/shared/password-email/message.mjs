@@ -11,6 +11,13 @@ const content = {
     expiry: 'Tautan berlaku selama 24 jam dan hanya dapat digunakan sekali.',
     unsolicited: 'Jika Anda tidak mengenali permintaan ini, abaikan email ini.',
   },
+  'email-change': {
+    title: 'Konfirmasi email baru',
+    intro: 'Admin meminta perubahan email untuk akun pelanggan Anda. Buka tautan dan pilih Konfirmasi email.',
+    action: 'Buka konfirmasi email',
+    expiry: 'Tautan berlaku selama 30 menit dan hanya dapat digunakan sekali.',
+    unsolicited: 'Jika Anda tidak mengenali permintaan ini, abaikan email ini.',
+  },
   reset: {
     title: 'Reset kata sandi akun Anda',
     intro: 'Kami menerima permintaan untuk mereset kata sandi akun Anda.',
@@ -53,8 +60,8 @@ export function renderPasswordEmail(product, purpose, { to, url, messageId }) {
 export function renderEmailChangeNotice(product, { to, messageId }) {
   const name = senderName(product);
   const { accent, png } = marks[product];
-  const title = 'Email akun Anda telah diubah';
-  const message = 'Administrator telah mengubah alamat email akun pelanggan Anda. Sesi dan tautan pengaturan atau pemulihan sebelumnya tidak berlaku lagi.';
+  const title = 'Permintaan perubahan email akun';
+  const message = 'Admin meminta perubahan alamat email akun pelanggan Anda. Alamat saat ini tetap berlaku sampai email baru dikonfirmasi.';
   const help = 'Jika Anda tidak mengenali perubahan ini, segera hubungi layanan pelanggan Mumix melalui kanal resmi. Email ini tidak berisi tautan masuk atau kata sandi.';
   const cid = 'product-logo@mumix.biz.id';
   return {

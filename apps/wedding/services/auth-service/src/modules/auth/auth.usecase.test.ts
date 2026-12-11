@@ -79,9 +79,9 @@ describe('auth use cases', () => {
     await expect(auth.authenticate('token')).rejects.toMatchObject({statusCode:403});
     await expect(auth.authenticate('token',true)).resolves.toMatchObject({mustChangePassword:true});
     await expect(auth.changeCustomerPassword('token','',password,'ip')).rejects.toMatchObject({statusCode:400});
-    await auth.changeCustomerPassword('token','','a new valid password','ip');
+    await expect(auth.changeCustomerPassword('token','','a new valid password','ip')).resolves.toBe(userId);
     expect(repo.changeCustomerPassword).toHaveBeenCalledWith(userId,2,passwordHash,expect.any(String),true);
-    expect(sessions.create).toHaveBeenCalledWith(userId,3);
+    expect(sessions.create).not.toHaveBeenCalled();
   });
   it('revokes the exact session on logout', async () => {
     const { auth, sessions } = setup();

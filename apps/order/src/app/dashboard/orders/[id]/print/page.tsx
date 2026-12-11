@@ -8,7 +8,7 @@ const rupiah=(n:bigint)=>"Rp"+n.toLocaleString("id-ID");
 export default async function PrintOrder({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{kind?:string}>}){
  const actor=await requirePage();if(actor.role==="ADMIN")redirect("/admin");
  const {id}=await params,{kind}=await searchParams;
- const d=await orderDetail(await sessionToken(),id).catch(()=>null);if(!d||d.order.status!=="PAID")notFound();
+ const d=await orderDetail(await sessionToken("customer"),id).catch(()=>null);if(!d||d.order.status!=="PAID")notFound();
  const o=d.order,kitchen=kind==="kitchen";
  return <>
   <div className="no-print summary order-receipt-actions"><Link href={"/dashboard/orders/"+id}>← Pesanan</Link><Print/></div>

@@ -4,7 +4,7 @@ import {workbook} from "@/modules/report/xlsx";
 export async function GET(request:Request){
  try{
   const q=new URL(request.url).searchParams;
-  const data=await report(await sessionToken(),{from:q.get("from")??"",to:q.get("to")??"",cashier:q.get("cashier")??undefined,method:q.get("method")??undefined},true);
+  const data=await report(await sessionToken("customer"),{from:q.get("from")??"",to:q.get("to")??"",cashier:q.get("cashier")??undefined,method:q.get("method")??undefined},true);
   const rows=[["Nomor","Waktu lokal","Meja","Kasir","Metode","Subtotal","Layanan","Pajak","Total"],...data.rows.map(r=>[r.number.toString().padStart(3,"0"),r.date,r.table_name,r.cashier,r.method_name,r.subtotal,r.service_fee,r.tax,r.total])];
   const file=workbook(rows);
   return new Response(new Uint8Array(file),{headers:{"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":"attachment; filename=penjualan.xlsx","Cache-Control":"private, no-store"}});

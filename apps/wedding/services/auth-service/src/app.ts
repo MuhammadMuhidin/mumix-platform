@@ -13,7 +13,7 @@ interface AppDependencies {
   trustProxy?: boolean;
   auth: ReturnType<typeof createAuthUseCases>;
   users: ReturnType<typeof createUsersUseCases>;
-  recovery: Pick<WeddingRecovery, 'request' | 'consume'>;
+  recovery: Pick<WeddingRecovery, 'request' | 'consume' | 'confirmEmailChange'>;
 }
 
 function handleError(error: unknown, request: FastifyRequest, reply: FastifyReply) {

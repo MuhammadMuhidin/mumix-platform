@@ -27,7 +27,7 @@ export default async function Manage({searchParams}:{searchParams:Promise<{succe
  const result=await searchParams;
  const items=[{id:"penerimaan",label:"Penerimaan"},{id:"menu",label:"Menu"},...(owner?[{id:"kategori",label:"Kategori"},{id:"meja",label:"Meja"},{id:"metode",label:"Pembayaran"},{id:"kasir",label:"Kasir"},{id:"identitas",label:"Identitas & biaya"},{id:"jadwal",label:"Jadwal"}]:[])];
  const panel=items.some(i=>i.id===result.bagian)?result.bagian:owner?"index":"penerimaan";
- const {outlet,settings,categories,menus,tables,methods,cashiers,hours}=await management(await sessionToken(),panel);
+ const {outlet,settings,categories,menus,tables,methods,cashiers,hours}=await management(await sessionToken("customer"),panel);
  const selected=owner?menus.find(m=>m.id===result.edit):undefined;
  const filtered=menus.filter(m=>(!result.category||m.category_id===result.category)&&(!result.q||m.name.toLocaleLowerCase("id-ID").includes(result.q.slice(0,100).toLocaleLowerCase("id-ID"))));
  const icons:Record<string,IconName>={penerimaan:"check",menu:"coffee",kategori:"grid",meja:"qr",metode:"card",kasir:"users",identitas:"shield",jadwal:"clock"};

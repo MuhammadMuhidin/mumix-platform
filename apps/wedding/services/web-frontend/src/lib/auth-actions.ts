@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { call } from './backend';
 import { email, role, sessionToken, user } from './contracts';
 import { formError, type FormState } from './forms';
-import { clearSession, setSession, requireSession, type Role } from './session';
+import { clearSession, expireSessionCookie, setSession, requireSession, type Role } from './session';
 
 const loginFields = z.strictObject({
   email, password: z.string().min(1).max(128), website: z.string().max(255),
@@ -25,15 +25,16 @@ export async function login(expectedRole: Role, _state: FormState, data: FormDat
       await call('auth', '/auth/logout', z.null(), { token: session.sessionToken, method: 'POST' });
       return { error: 'Email atau kata sandi salah.' };
     }
-    await setSession(session.sessionToken, session.expiresIn);
+    await setSession(expectedRole, session.sessionToken, session.expiresIn);
   } catch (error) {
     return formError(error);
   }
   redirect(expectedRole === 'ADMIN' ? '/admin' : '/dashboard');
 }
 
-export async function logout() {
-  await clearSession();
+export async function logout(expectedRole: Role) {
+  if (!role.safeParse(expectedRole).success) return;
+  await clearSession(expectedRole);
   redirect('/');
 }
 
@@ -46,7 +47,7 @@ export async function changeAdminPassword(_state: FormState, data: FormData): Pr
     return { error: 'Kata sandi baru harus berbeda, minimal 15 karakter, dan konfirmasi harus cocok.' };
   try {
     const fresh = await call('auth', '/auth/change-password', loginResult, { method: 'POST', body: parsed.data, token: session.token, clientIp: await trustedClientIp() });
-    await setSession(fresh.sessionToken, fresh.expiresIn);
+    await setSession('ADMIN', fresh.sessionToken, fresh.expiresIn);
   } catch (error) {
     return formError(error);
   }
@@ -61,8 +62,8 @@ export async function changeCustomerPassword(_state: FormState, data: FormData):
   if (!parsed.success || parsed.data.password !== parsed.data.confirmation || (!session.user.mustChangePassword && !parsed.data.current))
     return { error: 'Kata sandi baru minimal 15 karakter dan konfirmasi harus cocok.' };
   try {
-    const fresh = await call('auth', '/auth/customer-password', loginResult, { method: 'POST', body: parsed.data, token: session.token, clientIp: await trustedClientIp() });
-    await setSession(fresh.sessionToken, fresh.expiresIn);
+    await call('auth', '/auth/customer-password', z.null(), { method: 'POST', body: parsed.data, token: session.token, clientIp: await trustedClientIp() });
+    await expireSessionCookie('CUSTOMER');
   } catch (error) { return formError(error); }
-  redirect('/dashboard');
+  redirect('/dashboard/login?password=changed');
 }

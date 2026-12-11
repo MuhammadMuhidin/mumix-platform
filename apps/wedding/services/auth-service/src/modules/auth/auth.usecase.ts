@@ -84,8 +84,7 @@ export function createAuthUseCases(repo: AuthRepo, sessions: SessionStore) {
           (!user.mustChangePassword && !await verify(credentials.passwordHash, current))) throw invalid;
       const nextHash = await hash(password);
       if (!(await sessions.find(sessionToken)) || !await repo.changeCustomerPassword(user.id, session.version, credentials.passwordHash, nextHash, user.mustChangePassword)) throw invalid;
-      const fresh = await sessions.create(user.id, session.version + 1);
-      return { user: { id: user.id, email: user.email, role: user.role }, ...fresh };
+      return user.id;
     },
     async logout(sessionToken: string | undefined) {
       if (sessionToken) await sessions.revoke(sessionToken);
