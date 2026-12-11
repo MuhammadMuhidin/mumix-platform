@@ -7,6 +7,9 @@ if [[ $action == status ]]; then exec docker compose ps --all; fi
 if [[ $action == logs ]]; then exec docker compose logs --no-color --tail=100; fi
 if [[ $action == verify ]]; then
   verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend
+  for domain in auth order invitation media; do
+    bash infra/deploy/database-access.sh verify-boundary "$domain"
+  done
   exit
 fi
 exec 9>>/run/lock/wedding-deploy.lock
