@@ -133,22 +133,35 @@ def backup(product, release, state):
                 objects.dump(dc, BUCKETS[product], work / "objects.tar")
                 if output("docker", "inspect", "--format", "{{.State.Running}}", frontend) != "false":
                     raise ValueError("writer restarted during backup")
-                name = publish(work, destination, product, release)
             finally:
                 # Restart only the exact original container, never build or recreate.
-                run(["docker", "start", frontend], stdout=subprocess.DEVNULL, timeout=75)
+                if output("docker", "inspect", "--format", "{{.State.Running}}", frontend) != "true":
+                    run(["docker", "start", frontend], stdout=subprocess.DEVNULL, timeout=75)
                 deadline = time.monotonic() + 240
                 while output("docker", "inspect", "--format", "{{.State.Health.Status}}", frontend) != "healthy":
                     if time.monotonic() >= deadline:
                         raise ValueError("frontend did not become healthy")
                     time.sleep(2)
-            with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as stream:
-                marker = Path(stream.name)
-                json.dump({"archive": name, "mode": "local"}, stream)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(marker, state / "last-backup.json")
-            syncdir(state)
-            return name
+            # The staged payload is immutable to the application. Resume traffic
+            # before archive assembly and checksum verification.
+            return publish(work, destination, product, release)
     finally:
         os.umask(old_umask)
+
+
+def mark_verified(state, name):
+    """Called only after the native operator confirms application readiness."""
+    private_dir(state)
+    if not re.fullmatch(r"[0-9]{8}T[0-9]{6}[0-9]{6}Z-[a-f0-9]{64}\.tar", name):
+        raise ValueError("invalid backup name")
+    archive = state / "backups" / name
+    info = archive.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError("unsafe published archive")
+    with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as stream:
+        marker = Path(stream.name)
+        json.dump({"archive": name, "mode": "local"}, stream)
+        stream.flush()
+        os.fsync(stream.fileno())
+    os.replace(marker, state / "last-backup.json")
+    syncdir(state)

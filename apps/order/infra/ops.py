@@ -253,6 +253,7 @@ def main(action):
             spec.loader.exec_module(module)
             name = module.backup("order", active, STATE)
             verify(active["revision"], active)
+            module.mark_verified(STATE, name)
             print("Backup lokal Order:", name)
             return
         if action == "resources":
@@ -377,6 +378,6 @@ def main(action):
 if __name__ == "__main__":
     try:
         main(sys.argv[1] if len(sys.argv)==2 else "")
-    except (subprocess.CalledProcessError,BlockingIOError,EOFError,ValueError,KeyError) as e:
+    except (subprocess.SubprocessError,OSError,EOFError,ValueError,KeyError) as e:
         # Do not echo command lines containing credentials.
         fail("Operasi Order gagal ("+type(e).__name__+"). Periksa status dan log; jangan hapus volume.")

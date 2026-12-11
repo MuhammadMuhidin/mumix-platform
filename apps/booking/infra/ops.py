@@ -325,6 +325,7 @@ def main():
             spec.loader.exec_module(module)
             name=module.backup("booking",prior,STATE)
             verify_release(prior)
+            module.mark_verified(STATE,name)
             print("Backup lokal Booking:",name)
             return
         if action=="resources":
@@ -382,5 +383,5 @@ def main():
 if __name__=="__main__":
     try:
         main()
-    except (subprocess.CalledProcessError,OSError,EOFError,ValueError,KeyError) as e:
+    except (subprocess.SubprocessError,OSError,EOFError,ValueError,KeyError) as e:
         raise SystemExit("Operasi Booking gagal ("+type(e).__name__+"). Periksa status/log; jangan hapus volume.") from None
