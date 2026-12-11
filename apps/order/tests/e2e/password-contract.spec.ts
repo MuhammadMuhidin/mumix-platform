@@ -152,9 +152,13 @@ test("owner email setup and admin reset preserve entitlement and revoke old sess
     await admin.reload();
     await expect(admin).toHaveURL(/\/admin(?:[/?]|$)/);
     await login(resetTab, email, newPassword);
+    await expect(resetTab).toHaveURL(/\/dashboard$/);
+    const customerCookie = (await admin.context().cookies()).find(c => c.name === "__Host-order-customer-session");
+    expect(customerCookie?.value).toBeTruthy();
     await admin.getByLabel("Buka menu akun").click();
     await admin.getByRole("button", {name:"Keluar", exact:true}).click();
     await expect(admin).toHaveURL(/\/login\?area=admin$/);
+    expect((await admin.context().cookies()).find(c => c.name === "__Host-order-customer-session")?.value).toBe(customerCookie?.value);
     await resetTab.reload();
     await expect(resetTab).toHaveURL(/\/dashboard$/);
     await resetTab.close();
