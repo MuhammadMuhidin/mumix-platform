@@ -7,6 +7,7 @@ export function createNotificationWorker<Tx>(options: {
   query(tx: Tx, sql: string, values: SqlValues): Promise<Record<string, unknown>[]>;
   createTransport: CreateTransport;
   env?: NodeJS.ProcessEnv;
+  validateJob?(job: Record<string, unknown>): Promise<boolean>;
   reportFailure?(): void;
 }): {
   deliverNext(mailer: Pick<Mailer, 'send'>): Promise<boolean>;

@@ -104,7 +104,6 @@ CREATE VIEW notification_recipients WITH (security_invoker=true) AS
 REVOKE ALL ON notification_recipients FROM PUBLIC;
 GRANT SELECT ON notification_recipients TO cash_control;
 -- The public proof definer is the migration role. It may enqueue only a tenant-scoped proof event through this trigger.
-CREATE POLICY notification_proof_insert ON notification_outbox FOR INSERT TO cash_migrator WITH CHECK(kind='cash.proof-ready' AND scope='tenant' AND scope_id=current_tenant());
 GRANT EXECUTE ON FUNCTION enqueue_system_notification(text,text,uuid,text,timestamptz,timestamptz,timestamptz) TO cash_migrator;
 CREATE FUNCTION capture_cash_proof_notification() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public AS $notification$
 BEGIN
@@ -116,4 +115,14 @@ END;
 $notification$;
 REVOKE ALL ON FUNCTION capture_cash_proof_notification() FROM PUBLIC;
 CREATE TRIGGER system_cash_proof_notification AFTER INSERT OR UPDATE OF ready ON payment_proofs FOR EACH ROW EXECUTE FUNCTION capture_cash_proof_notification();
+CREATE TABLE notification_send_budget (
+ day date PRIMARY KEY,
+ attempts integer NOT NULL CHECK(attempts BETWEEN 1 AND 60)
+);
+REVOKE ALL ON notification_send_budget FROM PUBLIC;
+ALTER TABLE notification_send_budget ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notification_send_budget FORCE ROW LEVEL SECURITY;
+CREATE POLICY notification_budget_control ON notification_send_budget TO cash_control USING(true) WITH CHECK(true);
+CREATE POLICY notification_migration ON notification_outbox TO cash_migrator USING(true) WITH CHECK(true);
+GRANT SELECT,INSERT,UPDATE,DELETE ON notification_send_budget TO cash_control;
 COMMIT;

@@ -11,7 +11,7 @@ const clearClaim = 'claim_id=NULL, lease_until=NULL, updated_at=clock_timestamp(
 // No SMTP call runs in a database transaction. A lost lease after acceptance may
 // cause redelivery; the stable Message-ID mitigates, but cannot eliminate, this.
 export function createNotificationWorker({ product, transaction, query, createTransport,
-  env = runtimeEnv, reportFailure = () => console.error('[notification] Pemrosesan antrean gagal.') }) {
+  env = runtimeEnv, validateJob = async () => true, reportFailure = () => console.error('[notification] Pemrosesan antrean gagal.') }) {
   async function claim() {
     return transaction(async tx => {
       await query(tx, "DELETE FROM notification_outbox WHERE key IN (SELECT key FROM notification_outbox WHERE " +
@@ -23,7 +23,13 @@ export function createNotificationWorker({ product, transaction, query, createTr
       // Serialize the quota decision across replicas of this product.
       const [lock] = await query(tx, "SELECT pg_try_advisory_xact_lock(41369271) AS acquired", []);
       if (!lock?.acquired) return null;
-      const [budget] = await query(tx, "SELECT count(*)::int AS used FROM notification_outbox WHERE last_attempt_at>=date_trunc('day',now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'", []);
+      await query(tx,"DELETE FROM notification_send_budget WHERE day<(now() AT TIME ZONE 'Asia/Jakarta')::date-30",[]);
+      const [budget] = await query(tx,"SELECT attempts AS used FROM notification_send_budget WHERE day=(now() AT TIME ZONE 'Asia/Jakarta')::date",[]);
+      // Seed only future reminders for currently active subscriptions; never replay
+      // historical activation or expired notices when the feature is first deployed.
+      if (product !== 'wedding') {
+        await query(tx,"SELECT schedule_subscription_notifications(r.tenant_id,r.deadline)::text FROM notification_recipients r WHERE r.subscription_state='active' AND r.enabled AND r.deadline>now() AND NOT EXISTS(SELECT 1 FROM notification_outbox o WHERE o.scope='tenant' AND o.scope_id=r.tenant_id AND o.kind='subscription.expired' AND o.deadline=r.deadline) ORDER BY r.tenant_id LIMIT 50",[]);
+      }
       if (Number(budget?.used) >= 60) return null;
       const [job] = await query(tx, "WITH candidate AS (SELECT key FROM notification_outbox WHERE " +
         "valid_until>now() AND attempts<4 AND ((status='queued' AND attempt_at<=now()) OR (status='processing' AND lease_until<=now())) " +
@@ -31,6 +37,7 @@ export function createNotificationWorker({ product, transaction, query, createTr
         "AND NOT EXISTS(SELECT 1 FROM customer_email_change_notices WHERE status IN ('queued','processing') AND attempt_at<=now()) " +
         "ORDER BY priority,attempt_at,key LIMIT 1 FOR UPDATE SKIP LOCKED) " +
         "UPDATE notification_outbox o SET status='processing',attempts=attempts+1,claim_id=$1::uuid,lease_until=now()+interval '2 minutes',last_attempt_at=now(),updated_at=now() FROM candidate c WHERE o.key=c.key RETURNING o.*", [randomUUID()]);
+      if (job) await query(tx,"INSERT INTO notification_send_budget(day,attempts) VALUES((now() AT TIME ZONE 'Asia/Jakarta')::date,1) ON CONFLICT(day) DO UPDATE SET attempts=notification_send_budget.attempts+1",[]);
       return job ?? null;
     });
   }
@@ -44,6 +51,7 @@ export function createNotificationWorker({ product, transaction, query, createTr
       if (job.kind === 'account.deactivated') {
         if (row.enabled) return null;
       } else if (!row.enabled) return null;
+      if (job.kind.startsWith('invitation.reminder-') && (!job.deadline || +new Date(job.deadline) <= Date.now())) return null;
       if (job.kind.startsWith('subscription.')) {
         const kind = job.kind;
         if (kind === 'subscription.revoked') {
@@ -67,11 +75,20 @@ export function createNotificationWorker({ product, transaction, query, createTr
     if (!job) return false;
     const to = await recipient(job);
     if (!to) { await finish(job, 'expired'); return true; }
+    let relevant;
+    try { relevant = await validateJob(job); }
+    catch {
+      const delay = retryDelay(Number(job.attempts),{code:'ECONNECTION'});
+      await finish(job,delay === null ? 'failed' : 'queued',delay ?? 0);
+      return true;
+    }
+    if (!relevant) { await finish(job,'expired'); return true; }
+    let failed = false;
     let failure;
     try {
       await mailer.send(renderSystemNotification(product,job.kind,{to,key:job.key,deadline:job.deadline ? new Date(job.deadline) : undefined}));
-    } catch (error) { failure = error; }
-    if (failure) {
+    } catch (error) { failed = true; failure = error; }
+    if (failed) {
       const delay = retryDelay(Number(job.attempts), failure);
       await finish(job, delay === null ? 'failed' : 'queued', delay ?? 0);
     } else {

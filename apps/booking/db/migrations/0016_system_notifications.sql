@@ -96,3 +96,19 @@ CREATE VIEW notification_recipients WITH (security_invoker=true) AS
  CASE WHEN t.expires_at>now() THEN 'active' WHEN t.expires_at IS NULL THEN 'pending' ELSE 'expired' END subscription_state
  FROM accounts a JOIN tenants t ON t.id=a.tenant_id WHERE a.role='owner';
 REVOKE ALL ON notification_recipients FROM PUBLIC;
+
+CREATE TABLE notification_send_budget (
+ day date PRIMARY KEY,
+ attempts integer NOT NULL CHECK(attempts BETWEEN 1 AND 60)
+);
+REVOKE ALL ON notification_send_budget FROM PUBLIC;
+DO $grants$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='booking_runtime') THEN
+  GRANT SELECT,INSERT,UPDATE,DELETE ON notification_outbox,notification_send_budget TO booking_runtime;
+  GRANT SELECT ON notification_recipients TO booking_runtime;
+  GRANT EXECUTE ON FUNCTION enqueue_system_notification(text,text,uuid,text,timestamptz,timestamptz,timestamptz) TO booking_runtime;
+  GRANT EXECUTE ON FUNCTION schedule_subscription_notifications(uuid,timestamptz) TO booking_runtime;
+ END IF;
+END;
+$grants$;

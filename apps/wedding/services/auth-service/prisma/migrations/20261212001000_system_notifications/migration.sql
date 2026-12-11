@@ -2,9 +2,10 @@ BEGIN;
 
 CREATE TABLE notification_outbox (
  key text PRIMARY KEY CHECK (key ~ '^[0-9a-f]{64}$'),
- kind text NOT NULL CHECK (kind IN ('account.password-updated','account.email-confirmed','account.deactivated','account.reactivated')),
+ kind text NOT NULL CHECK (kind IN ('account.password-updated','account.email-confirmed','account.deactivated','account.reactivated','invitation.assigned','invitation.published','invitation.reminder-7','invitation.reminder-1','invitation.expired')),
  scope text NOT NULL CHECK(scope IN ('account','tenant')),
  scope_id uuid NOT NULL,
+ subject_id uuid,
  deadline timestamptz,
  priority integer NOT NULL CHECK(priority IN (0,10,20)),
  status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','processing','accepted','failed','expired')),
@@ -63,4 +64,19 @@ CREATE VIEW notification_recipients WITH (security_invoker=true) AS
  SELECT id account_id,NULL::uuid tenant_id,email,("deletedAt" IS NULL) enabled,NULL::timestamptz deadline,'pending'::text subscription_state
  FROM "User" WHERE role='CUSTOMER';
 REVOKE ALL ON notification_recipients FROM PUBLIC;
+CREATE TABLE notification_send_budget (
+ day date PRIMARY KEY,
+ attempts integer NOT NULL CHECK(attempts BETWEEN 1 AND 60)
+);
+REVOKE ALL ON notification_send_budget FROM PUBLIC;
+DO $grants$
+BEGIN
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='auth_runtime') THEN
+  GRANT SELECT,INSERT,UPDATE,DELETE ON notification_outbox,notification_send_budget TO auth_runtime;
+  GRANT SELECT ON notification_recipients TO auth_runtime;
+  GRANT EXECUTE ON FUNCTION enqueue_system_notification(text,text,uuid,text,timestamptz,timestamptz,timestamptz) TO auth_runtime;
+  
+ END IF;
+END;
+$grants$;
 COMMIT;

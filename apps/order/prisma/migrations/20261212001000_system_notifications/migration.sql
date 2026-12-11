@@ -102,4 +102,14 @@ CREATE VIEW notification_recipients WITH (security_invoker=true) AS
  FROM accounts a JOIN outlets o ON o.id=a.tenant_id WHERE a.role='OWNER';
 REVOKE ALL ON notification_recipients FROM PUBLIC;
 GRANT SELECT ON notification_recipients TO order_control;
+CREATE TABLE notification_send_budget (
+ day date PRIMARY KEY,
+ attempts integer NOT NULL CHECK(attempts BETWEEN 1 AND 60)
+);
+REVOKE ALL ON notification_send_budget FROM PUBLIC;
+ALTER TABLE notification_send_budget ENABLE ROW LEVEL SECURITY;
+ALTER TABLE notification_send_budget FORCE ROW LEVEL SECURITY;
+CREATE POLICY notification_budget_control ON notification_send_budget TO order_control USING(true) WITH CHECK(true);
+CREATE POLICY notification_migration ON notification_outbox TO order_migrator USING(true) WITH CHECK(true);
+GRANT SELECT,INSERT,UPDATE,DELETE ON notification_send_budget TO order_control;
 COMMIT;
