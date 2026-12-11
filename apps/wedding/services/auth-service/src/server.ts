@@ -4,12 +4,14 @@ import { createAuthRepo, createAuthUseCases, createSessionStore } from '@/module
 import { createUsersRepo, createUsersUseCases } from '@/modules/users';
 import { createPrisma } from '@/shared/prisma';
 import { createRedis } from '@/shared/redis';
+import { createPostgresSessionStore, startAuthStateCleanup } from '@/modules/auth/auth.postgres-session';
 import { createWeddingRecovery, createWeddingNotificationWorker } from '@/modules/auth/customer-recovery';
 import { createWeddingNotificationRelay } from '@/modules/auth/notification-relay';
 
 const config = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4001),
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
+  AUTH_STATE_BACKEND: z.enum(['redis', 'postgres']).default('redis'),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://redis:6379'),
   TRUST_INGRESS_REAL_IP: z.enum(['true', 'false']).default('false'),
   SESSION_TTL_SECONDS: z.coerce.number().int().min(1).max(604800).default(86400),
@@ -20,14 +22,20 @@ const config = z.object({
 }).parse(process.env);
 
 const prisma = createPrisma(config.DATABASE_URL);
-const redis = createRedis(config.REDIS_URL);
+const redis = config.AUTH_STATE_BACKEND === 'redis' ? createRedis(config.REDIS_URL) : undefined;
+const sessions = redis ? createSessionStore(redis, config.SESSION_TTL_SECONDS) : createPostgresSessionStore(prisma, config.SESSION_TTL_SECONDS);
 const recovery = createWeddingRecovery(prisma, () => config.APP_ORIGIN);
 const app = createApp({
   trustProxy: config.TRUST_INGRESS_REAL_IP === 'true',
   async checkReadiness() {
-    await Promise.all([prisma.$queryRaw`SELECT 1`, redis.ping()]);
+    await prisma.$queryRaw`SELECT 1`;
+    if (redis) await redis.ping();
+    else await Promise.all([
+      prisma.$queryRaw`SELECT 1 FROM wedding_auth_sessions LIMIT 1`,
+      prisma.$queryRaw`SELECT 1 FROM wedding_auth_login_windows LIMIT 1`,
+    ]);
   },
-  auth: createAuthUseCases(createAuthRepo(prisma, recovery), createSessionStore(redis, config.SESSION_TTL_SECONDS)),
+  auth: createAuthUseCases(createAuthRepo(prisma, recovery), sessions),
   users: createUsersUseCases(createUsersRepo(prisma, recovery)),
   recovery,
 });
@@ -36,12 +44,14 @@ const notificationRelay=config.ORDER_STATUS_SYNC_TOKEN?createWeddingNotification
 notificationRelay?.register(app);
 const stopNotification=createWeddingNotificationWorker(prisma,notificationRelay?.validateJob??(async job=>typeof job.kind==='string'&&!job.kind.startsWith('invitation.'))).startWorker();
 
-redis.on('error', () => app.log.warn('Redis connection error'));
+redis?.on('error', () => app.log.warn('Redis connection error'));
+const stopStateCleanup = redis ? undefined : startAuthStateCleanup(prisma, () => app.log.warn('Auth state cleanup will retry'));
 
 app.addHook('onClose', async () => {
   await stopNotification();
   await stopRecovery();
-  redis.disconnect();
+  await stopStateCleanup?.();
+  redis?.disconnect();
   await prisma.$disconnect();
 });
 
