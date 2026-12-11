@@ -3,9 +3,9 @@ let pool;
 export function db(){if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL required');return pool??=new pg.Pool({connectionString:process.env.DATABASE_URL,max:10,statement_timeout:15000});}
 export async function tx(work,{readOnly=false}={}){
 
- const c=await db().connect();
+ const c=await db().connect();let discarded=false;
  try{await c.query(readOnly?'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY':'BEGIN'); await c.query("SELECT set_config('booking.tenant_id','',true),set_config('booking.private_token_hash','',true)"); const result=await work(c);await c.query('COMMIT');return result;}
- catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ catch(e){try{await c.query('ROLLBACK');}catch{discarded=true;c.release(true);}throw e;}finally{if(!discarded)c.release();}
 }
 // Never change a transaction from one tenant to another. No global bypass.
 export async function tenantScope(c,id){
@@ -22,13 +22,18 @@ export async function audit(c,tenant,actor,action,entity=null,detail={}){await c
 // Shared by readiness and disposable runtime-role regression tests.
 export async function runtimeRoleReady(){
  const {rows}=await db().query(`SELECT (rolname='booking_runtime' AND NOT rolsuper AND NOT rolbypassrls
-   AND NOT rolcreaterole AND NOT rolcreatedb
+   AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication
    AND NOT pg_has_role(current_user,'booking_migrator','MEMBER')
    AND NOT has_schema_privilege(current_user,'public','CREATE')
    AND to_regclass('public.tenants') IS NOT NULL
    AND has_table_privilege(current_user,'public.tenants','SELECT')
    AND (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
       WHERE n.nspname='public' AND c.relname=ANY(ARRAY['services', 'resources', 'service_resources', 'service_sessions', 'session_resources', 'blocks', 'payment_methods', 'bookings', 'reschedules', 'allocations', 'payment_proofs', 'operator_evidence', 'ledger', 'refund_obligations', 'cancellation_requests', 'idempotency', 'media_assets'])
-        AND c.relrowsecurity AND c.relforcerowsecurity)= 17) AS safe FROM pg_roles WHERE rolname=current_user`);
+        AND c.relrowsecurity AND c.relforcerowsecurity
+        AND NOT pg_has_role(current_user,c.relowner,'MEMBER')
+        AND EXISTS(SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid AND p.polname='booking_tenant_scope'
+          AND p.polqual IS NOT NULL AND p.polwithcheck IS NOT NULL AND p.polroles=ARRAY[(SELECT oid FROM pg_roles WHERE rolname='booking_runtime')]))= 17
+   AND NOT has_table_privilege(current_user,'public.ledger','UPDATE,DELETE,TRUNCATE,TRIGGER')
+   AND NOT has_table_privilege(current_user,'public.audit_events','UPDATE,DELETE,TRUNCATE,TRIGGER')) AS safe FROM pg_roles WHERE rolname=current_user`);
  return rows[0]?.safe===true;
 }

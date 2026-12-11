@@ -21,6 +21,7 @@ help:
 		'  resource-adjust  Hitung limit dari target persentase RAM/CPU aktual semua produk dan scanner; RESOURCE_ADJUST_DRY_RUN=1 untuk simulasi.' \
 		'  doctor    Diagnosis read-only, PRODUCT=all atau satu produk; VERIFY_PUBLIC=1 opsional.' \
 		'  monitor   Doctor strict + HTTPS; exit nonzero jika FAIL/WARN (external scheduler).' \
+		'  database-security  Audit role, RLS dan grants (read-only), PRODUCT=all atau satu produk.' \
 		'  release-status  Audit record rilis lokal, PRODUCT=all atau satu produk.' \
 		'  backup-status   Inventaris bukti backup lokal tanpa perubahan.' \
 		'  backup-verify   Periksa checksum arsip lokal yang didukung.' \
@@ -129,3 +130,7 @@ restore-drill:
 .PHONY: backup-export
 backup-export:
 	@python3 -B infra/deploy/backup-export.py "$${PRODUCT:-}" --archive "$${ARCHIVE:-}" --destination "$${BACKUP_EXPORT_DIR:-}" --recipient "$${BACKUP_RECIPIENT:-}"
+
+.PHONY: database-security
+database-security:
+	@python3 -B infra/deploy/database-security.py "$${PRODUCT:-}"

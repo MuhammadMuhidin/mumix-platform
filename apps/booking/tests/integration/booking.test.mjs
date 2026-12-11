@@ -55,6 +55,9 @@ test('database RLS denies missing scope, foreign reads and writes, and resets af
 test('foreign service from another tenant and stale prices are rejected',async()=>{const f=await fixture(),g=await fixture();await assert.rejects(()=>availability(f.slug,{...f.range,serviceId:g.s}));const x=await request(f);await q('UPDATE services SET price=20000 WHERE tenant_id=$1 AND id=$2',[f.t,f.s]);await assert.rejects(()=>createBooking(f.slug,x),e=>e.status===409);});
 test('runtime readiness uses the actual restricted PostgreSQL role',async()=>{
  assert.equal(await runtimeRoleReady(),true);
+ const {rows:[grants]}=await q(`SELECT has_table_privilege(current_user,'public.ledger','UPDATE,DELETE,TRUNCATE,TRIGGER') AS ledger,
+ has_table_privilege(current_user,'public.audit_events','UPDATE,DELETE,TRUNCATE,TRIGGER') AS audit`);
+ assert.deepEqual(grants,{ledger:false,audit:false});
 });
 test('migration history exists and runtime cannot mutate it',async()=>{
  const result=await q(`SELECT count(*)::int AS applied,

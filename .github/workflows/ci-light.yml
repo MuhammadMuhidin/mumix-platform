@@ -44,6 +44,7 @@ jobs:
           python3 -B infra/deploy/test-archive-verify.py
           python3 -B infra/deploy/test-restore-drill.py
           python3 -B infra/deploy/test-backup-export.py
+          python3 -B infra/deploy/test-database-security.py
           python3 -B .github/scripts/test-detect-changes.py
           python3 -B infra/runner/test-contract.py
       - name: All products (sequential)

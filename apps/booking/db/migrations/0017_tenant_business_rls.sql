@@ -18,6 +18,8 @@ BEGIN
   END IF;
   EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', table_name);
   EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', table_name);
+  -- The offline owner must still be able to perform reviewed data migrations.
+  EXECUTE format('CREATE POLICY migration_owner_access ON public.%I TO booking_migrator USING (true) WITH CHECK (true)', table_name);
   EXECUTE format($policy$CREATE POLICY booking_tenant_scope ON public.%I
    FOR ALL TO booking_runtime USING (tenant_id = NULLIF(current_setting('booking.tenant_id', true), '')::uuid)
    WITH CHECK (tenant_id = NULLIF(current_setting('booking.tenant_id', true), '')::uuid)$policy$, table_name);
@@ -30,3 +32,6 @@ $rls$;
 CREATE POLICY booking_private_token_lookup ON public.bookings FOR SELECT TO booking_runtime
  USING (NULLIF(current_setting('booking.tenant_id', true), '') IS NULL
    AND private_token_hash = NULLIF(current_setting('booking.private_token_hash', true), ''));
+
+-- Append-only records are protected by grants as well as existing triggers.
+REVOKE UPDATE, DELETE, TRUNCATE, TRIGGER, REFERENCES ON public.ledger, public.audit_events FROM booking_runtime;
