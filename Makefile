@@ -25,6 +25,7 @@ help:
 		'  backup-status   Inventaris bukti backup lokal tanpa perubahan.' \
 		'  backup-verify   Periksa checksum arsip lokal yang didukung.' \
 		'  backup          Backup DB+objek, PRODUCT=cash|order|booking (maintenance window).' \
+		'  backup-export  Enkripsi arsip lokal ke filesystem terpisah (ARCHIVE, BACKUP_EXPORT_DIR, BACKUP_RECIPIENT).' \
 		'  restore-drill  PostgreSQL disposable Order/Booking; ARCHIVE, DRILL_IMAGE, DRILL_CONFIRM=1.' \
 		'  cleanup  Dry-run default; penghapusan tag frontend hanya PRODUCT=order|booking DRY_RUN=0.' \
 		'  status    Lihat status container produk.' \
@@ -124,3 +125,7 @@ monitor:
 .PHONY: restore-drill
 restore-drill:
 	@DRILL_CONFIRM="$${DRILL_CONFIRM:-0}" python3 -B infra/deploy/restore-drill.py "$${PRODUCT:-}" --archive "$${ARCHIVE:-}" --image "$${DRILL_IMAGE:-}"
+
+.PHONY: backup-export
+backup-export:
+	@python3 -B infra/deploy/backup-export.py "$${PRODUCT:-}" --archive "$${ARCHIVE:-}" --destination "$${BACKUP_EXPORT_DIR:-}" --recipient "$${BACKUP_RECIPIENT:-}"
