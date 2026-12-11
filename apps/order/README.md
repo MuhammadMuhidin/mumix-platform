@@ -103,3 +103,6 @@ Pemilik mengatur kata sandi dari email pengaturan yang berlaku 24 jam. Tautan re
 Di **Pelanggan → Detail akun**, admin dapat melihat email aktif, email pending, serta status verifikasi dan kata sandi. Admin dapat mengelola tautan konfirmasi dan reset. [Siklus akun pelanggan dan implikasi migrasi](../../README.md#siklus-kata-sandi-akun).
 
 Kasir tetap mengikuti [siklus kata sandi operasional](../../README.md#siklus-kata-sandi-akun). Sesi Order disimpan sebagai hash dengan masa berlaku 12 jam. [Konfigurasi SMTP dan verifikasi](../../infra/README.md).
+
+### Kontrak keamanan database
+Migrasi `20261212002000_force_tenant_rls` mewajibkan FORCE RLS pada 16 tabel yang telah mempunyai policy tenant/control. Akses owner `order_migrator` dibuat eksplisit agar fungsi SECURITY DEFINER dan migrasi existing tetap berfungsi; `order_tenant` dan `order_control` tidak memperoleh akses tambahan atau keanggotaan migrator. Wajib lulus tenant-isolation-contract dan full runtime gate sebelum rollout.

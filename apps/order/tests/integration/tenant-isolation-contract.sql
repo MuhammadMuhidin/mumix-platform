@@ -1,4 +1,17 @@
 -- Latest-schema RLS, FK, sequence, immutable outlet and least-privilege checks.
+-- Assert catalog-level RLS and role boundary in addition to data behavior.
+DO $contract$
+BEGIN
+ IF (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+     WHERE n.nspname='public' AND c.relname=ANY(ARRAY['outlets','accounts','outlet_settings','opening_hours','categories','menu_items','menu_options','dining_tables','payment_methods','daily_sequences','orders','order_lines','audit_events','catalog_usage','photo_cleanup','subscriptions'])
+       AND c.relrowsecurity AND c.relforcerowsecurity) <> 16 THEN
+  RAISE EXCEPTION 'Order tenant tables must enforce FORCE RLS';
+ END IF;
+ IF pg_has_role('order_tenant','order_migrator','MEMBER') OR pg_has_role('order_control','order_migrator','MEMBER') THEN
+  RAISE EXCEPTION 'Runtime can assume migration role';
+ END IF;
+END
+$contract$;
 -- Exercise the new customer-facing subscription projection under the actual tenant role.
 INSERT INTO accounts(id,username,password_hash,role,must_change_password)
  VALUES ('20000000-0000-4000-8000-000000000004','contract-platform-admin','fixture','ADMIN',false);
@@ -30,6 +43,11 @@ BEGIN
   RAISE EXCEPTION 'Tenant can extend own subscription';
  EXCEPTION WHEN insufficient_privilege THEN NULL;
  END;
+ IF EXISTS(SELECT 1 FROM orders WHERE tenant_id='10000000-0000-4000-8000-000000000002') THEN
+  RAISE EXCEPTION 'Cross-tenant read accepted';
+ END IF;
+ UPDATE categories SET name='Denied' WHERE tenant_id='10000000-0000-4000-8000-000000000002';
+ IF FOUND THEN RAISE EXCEPTION 'Cross-tenant update accepted'; END IF;
  BEGIN
   INSERT INTO categories(tenant_id,name) VALUES('10000000-0000-4000-8000-000000000002','Denied');
   RAISE EXCEPTION 'Cross-tenant insert accepted';
