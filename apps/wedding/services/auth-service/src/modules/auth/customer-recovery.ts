@@ -56,4 +56,4 @@ export function createWeddingRecovery(prisma: PrismaClient, origin: () => string
 
 export type WeddingRecovery = ReturnType<typeof createWeddingRecovery>;
 
-export function createWeddingNotificationWorker(prisma:PrismaClient,env=process.env){return createNotificationWorker({product:'wedding',env,transaction:work=>prisma.$transaction(work),query(tx:Tx,sql,values){const {strings,parameters}=bindQueryParameters(sql,values);return tx.$queryRaw(Prisma.sql(strings,...parameters));},createTransport:nodemailer.createTransport});}
+export function createWeddingNotificationWorker(prisma:PrismaClient,validateJob:(job:Record<string,unknown>)=>Promise<boolean>,env=process.env){return createNotificationWorker({product:'wedding',env,validateJob,transaction:work=>prisma.$transaction(work),query(tx:Tx,sql,values){const {strings,parameters}=bindQueryParameters(sql,values);return tx.$queryRaw(Prisma.sql(strings,...parameters));},createTransport:nodemailer.createTransport});}

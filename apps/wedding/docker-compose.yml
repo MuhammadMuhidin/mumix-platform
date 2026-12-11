@@ -86,6 +86,8 @@ services:
         required: false
     environment:
       PORT: "4001"
+      ORDER_STATUS_SYNC_TOKEN: ${ORDER_STATUS_SYNC_TOKEN:?set ORDER_STATUS_SYNC_TOKEN}
+      ORDER_SERVICE_URL: http://${COMPOSE_PROJECT_NAME:-wedding}-backend:4002
       APP_ORIGIN: ${APP_ORIGIN:-https://wedding.mumix.biz.id}
       TRUST_INGRESS_REAL_IP: ${TRUST_INGRESS_REAL_IP:-false}
       REDIS_URL: redis://auth:${AUTH_REDIS_PASSWORD:?set AUTH_REDIS_PASSWORD}@${COMPOSE_PROJECT_NAME:-wedding}-redis-app:6379

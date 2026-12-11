@@ -4,6 +4,7 @@ import { createApp } from '@/app';
 import { PrismaClient } from '@/generated/prisma/client';
 import { createOrdersRepo, createOrdersUseCases } from '@/modules/orders';
 import { createAuthClient } from '@/shared/auth-client';
+import { startNotificationRelay } from '@/shared/notification-relay';
 
 const config = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4002),
@@ -32,7 +33,17 @@ const app = createApp({
   internalToken: config.ORDER_STATUS_SYNC_TOKEN,
 });
 
+const stopNotifications = config.ORDER_STATUS_SYNC_TOKEN ? startNotificationRelay({
+  prisma, authUrl:config.AUTH_SERVICE_URL, token:config.ORDER_STATUS_SYNC_TOKEN,
+  async resolve(job) {
+    const order=await prisma.order.findUnique({where:{id:job.order_id},select:{customerId:true,status:true}});
+    return order?.status==='ASSIGNED'?order.customerId:null;
+  },
+  reportFailure:()=>app.log.warn('Notification relay will retry'),
+}) : undefined;
+
 app.addHook('onClose', async () => {
+  await stopNotifications?.();
   await prisma.$disconnect();
 });
 

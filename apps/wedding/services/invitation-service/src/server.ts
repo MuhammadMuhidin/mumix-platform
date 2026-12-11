@@ -8,6 +8,8 @@ import { createMusicRepo, createMusicUseCases } from '@/modules/music';
 import { createInvitationRedis, createRedisClient } from '@/shared/redis';
 import { ApiError } from '@/shared/http';
 import { createAuthClient, createOrderClient } from '@/shared/service-client';
+import { readNotificationOrder, startNotificationRelay } from '@/shared/notification-relay';
+import { invitationDeadline } from '@/modules/invitations/invitation-deadline';
 
 const config = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4003),
@@ -92,6 +94,21 @@ const app = createApp(async () => {
 redis.on('error', (error: Error) => app.log.warn({ errorName: error.name }, 'Redis unavailable'));
 
 const stopSync = orderSync.start();
+const stopNotifications = startNotificationRelay({
+  prisma,authUrl:config.AUTH_SERVICE_URL,token:config.ORDER_STATUS_SYNC_TOKEN,
+  async resolve(job) {
+    const invitation=await prisma.invitation.findUnique({where:{orderId:job.order_id},select:{id:true,status:true,publishedAt:true}});
+    if (!invitation) return null;
+    const expired=job.kind==='invitation.expired';
+    if (invitation.status!==(expired?'EXPIRED':'LIVE')) return null;
+    if (!expired && (!invitation.publishedAt || !job.deadline ||
+      +invitationDeadline(invitation.publishedAt)!==+job.deadline || +job.deadline<=Date.now())) return null;
+    if (await prisma.orderStatusEvent.count({where:{invitationId:invitation.id}})) return undefined;
+    const order=await readNotificationOrder(config.ORDER_SERVICE_URL,config.ORDER_STATUS_SYNC_TOKEN,job.order_id);
+    return order.status===(expired?'EXPIRED':'LIVE')?order.customerId:undefined;
+  },
+  reportFailure:()=>app.log.warn('Notification relay will retry'),
+});
 let expiryWork: Promise<void> | undefined;
 async function expireDueInvitations() {
   for (const item of await invitationRepo.dueForExpiry()) {
@@ -109,6 +126,7 @@ expiryTimer.unref();
 app.addHook('onClose', async () => {
   clearInterval(expiryTimer);
   await expiryWork;
+  await stopNotifications();
   await stopSync();
   redis.disconnect();
   await prisma.$disconnect();
