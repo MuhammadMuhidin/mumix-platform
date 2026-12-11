@@ -22,7 +22,7 @@ make status PRODUCT=cash
 make verify PRODUCT=cash
 make update PRODUCT=cash
 ```
-Ganti PRODUCT dengan satu produk eksplisit. Target lain: build, resources, restart, rollback, admin, reset-password, logs, images. Config hanya menginisialisasi/memvalidasi konfigurasi privat; deploy/update build bila perlu, rollout dan verifikasi internal. Backup/persetujuan migrasi sesuai produk; lihat runbook. VERIFY_PUBLIC=1 memeriksa HTTPS publik. Jangan ganti secret atau hapus volume existing.
+Ganti PRODUCT dengan satu produk eksplisit. Target lain: build, resources, restart, rollback, admin, reset-password, logs, images. Config hanya menginisialisasi/memvalidasi konfigurasi privat; deploy/update build bila perlu, rollout dan verifikasi internal. Backup database sebelum perubahan schema berjalan otomatis; kegagalan menghentikan migrasi. Lihat [panduan backup migrasi](infra/deploy/MIGRATION-BACKUPS.md). VERIFY_PUBLIC=1 memeriksa HTTPS publik. Jangan ganti secret atau hapus volume existing.
 
 ## Pengembangan dan rilis
 
