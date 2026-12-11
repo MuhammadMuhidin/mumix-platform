@@ -1,15 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { PrismaClient } from '@/generated/prisma/client';
-import type { createInvitationRedis } from './redis';
 
-// PostgreSQL is authoritative for public invitation reads. No stale local
-// or Redis documents in the candidate backend; retain the use-case contract.
-export function createInvitationPostgresState(prisma: PrismaClient): ReturnType<typeof createInvitationRedis> {
+export function createInvitationPostgresState(prisma: PrismaClient) {
   return {
-    get: async () => undefined,
-    set: async () => undefined,
-    invalidate: async () => undefined,
-    async allow(kind, slug, ip) {
+    async allow(kind: 'wish' | 'rsvp', slug: string, ip: string) {
       const key=createHash('sha256').update(JSON.stringify([kind,slug,ip])).digest('hex');
       try {
         const rows=await prisma.$queryRaw<{allowed:boolean}[]>`

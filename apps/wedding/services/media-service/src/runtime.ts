@@ -10,14 +10,14 @@ import { createRuntime } from '@/shared/runtime';
 
 // Domain runtime; do not bind a listener or register process signals at import time.
 export function createMediaApiRuntime(env: NodeJS.ProcessEnv = process.env) {
-  const orderUrl = z.url({ protocol: /^https?$/ }).default('http://wedding-backend:4002').parse(env.ORDER_SERVICE_URL);
+  const orderUrl = z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:4002').parse(env.ORDER_SERVICE_URL);
   const { config, prisma, storage, repo, jobs: createJobs, check } = createRuntime(4004, env);
   const app = createApp(check);
   const jobs = createJobs(app);
 
   const deliveryToken = z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional()
     .parse(env.MEDIA_DELIVERY_TOKEN || undefined);
-  const invitationUrl = z.url({ protocol: /^https?$/ }).default('http://wedding-backend:4003').parse(env.INVITATION_SERVICE_URL);
+  const invitationUrl = z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:4003').parse(env.INVITATION_SERVICE_URL);
   async function requireClean(bytes: Buffer) {
     try { await scanUpload(bytes, env.CLAMAV_HOST, Number(env.CLAMAV_PORT ?? 3310)); }
     catch (error) {

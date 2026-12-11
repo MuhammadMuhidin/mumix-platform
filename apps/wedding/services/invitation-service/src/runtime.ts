@@ -5,7 +5,6 @@ import { createApp } from '@/app';
 import { PrismaClient } from '@/generated/prisma/client';
 import { createInvitationsRepo, createInvitationsUseCases, createOrderSync } from '@/modules/invitations';
 import { createMusicRepo, createMusicUseCases } from '@/modules/music';
-import { createInvitationRedis, createRedisClient } from '@/shared/redis';
 import { createInvitationPostgresState, startGuestStateCleanup } from '@/shared/postgres-state';
 import { ApiError } from '@/shared/http';
 import { createAuthClient, createOrderClient } from '@/shared/service-client';
@@ -17,38 +16,35 @@ export function createInvitationRuntime(env: NodeJS.ProcessEnv = process.env) {
   const config = z.object({
     PORT: z.coerce.number().int().min(1).max(65535).default(4003),
     DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
-    INVITATION_STATE_BACKEND: z.enum(['redis', 'postgres']).default('redis'),
-    REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://redis:6379'),
-    AUTH_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://wedding-core:4001'),
-    ORDER_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://wedding-backend:4002'),
+    AUTH_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:4001'),
+    ORDER_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:4002'),
     ORDER_STATUS_SYNC_TOKEN: z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/),
     MEDIA_DELIVERY_TOKEN: z.preprocess(
       (value) => value === '' ? undefined : value,
       z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
     ),
-    MEDIA_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://wedding-backend:4004'),
+    MEDIA_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:4004'),
     INVITATION_TRUST_PROXY: z.string().optional(),
   }).parse(env);
 
   const prisma = new PrismaClient({
     adapter: new PrismaPg({
       connectionString: config.DATABASE_URL,
-      connectionTimeoutMillis: 1000,
+      max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 1000,
       query_timeout: 1500,
     }),
   });
-  const redis = config.INVITATION_STATE_BACKEND === 'redis' ? createRedisClient(config.REDIS_URL) : undefined;
   const orders = createOrderClient(config.ORDER_SERVICE_URL, config.ORDER_STATUS_SYNC_TOKEN);
   const orderSync = createOrderSync(prisma, orders, (error) => {
     app.log.warn({ errorName: error instanceof Error ? error.name : 'UnknownError' }, 'Order status sync will retry');
   });
   const invitationRepo = createInvitationsRepo(prisma);
-  const invitationRedis = redis ? createInvitationRedis(redis) : createInvitationPostgresState(prisma);
+  const invitationState = createInvitationPostgresState(prisma);
   const app = createApp(async () => {
     await prisma.invitation.count({ where: { id: '00000000-0000-0000-0000-000000000000' } });
-    if (!redis) await prisma.$queryRaw`SELECT 1 FROM wedding_guest_windows LIMIT 1`;
+    await prisma.$queryRaw`SELECT 1 FROM wedding_guest_windows LIMIT 1`;
   }, true, {
-    invitations: createInvitationsUseCases(invitationRepo, orders, invitationRedis, orderSync),
+    invitations: createInvitationsUseCases(invitationRepo, orders, invitationState, orderSync),
     auth: createAuthClient(config.AUTH_SERVICE_URL),
     trustProxy: config.INVITATION_TRUST_PROXY || undefined,
     mediaDeliveryToken: config.MEDIA_DELIVERY_TOKEN,
@@ -108,9 +104,8 @@ export function createInvitationRuntime(env: NodeJS.ProcessEnv = process.env) {
     const deadline=invitation.status==='EXPIRED'?invitation.expiredAt:invitation.publishedAt?invitationDeadline(invitation.publishedAt):null;
     return reply.header('cache-control','no-store').send({success:true,data:{status:invitation.status,deadline:deadline?.toISOString()??null}});
   });
-  redis?.on('error', (error: Error) => app.log.warn({ errorName: error.name }, 'Redis unavailable'));
 
-  const stopStateCleanup = redis ? undefined : startGuestStateCleanup(prisma, () => app.log.warn('Guest rate limit cleanup will retry'));
+  const stopStateCleanup = startGuestStateCleanup(prisma, () => app.log.warn('Guest rate limit cleanup will retry'));
   const stopSync = orderSync.start();
   const stopNotifications = startNotificationRelay({
     prisma,authUrl:config.AUTH_SERVICE_URL,token:config.ORDER_STATUS_SYNC_TOKEN,
@@ -135,8 +130,7 @@ export function createInvitationRuntime(env: NodeJS.ProcessEnv = process.env) {
   let expiryWork: Promise<void> | undefined;
   async function expireDueInvitations() {
     for (const item of await invitationRepo.dueForExpiry()) {
-      const updated = await invitationRepo.transition(item.id, item.version, item.orderVersion, 'EXPIRED', randomUUID(), item.musicId);
-      if (updated) await invitationRedis.invalidate(item.slug);
+      await invitationRepo.transition(item.id, item.version, item.orderVersion, 'EXPIRED', randomUUID(), item.musicId);
     }
   }
   const expiryTimer = setInterval(() => {
@@ -151,8 +145,7 @@ export function createInvitationRuntime(env: NodeJS.ProcessEnv = process.env) {
     await expiryWork;
     await stopNotifications();
     await stopSync();
-    await stopStateCleanup?.();
-    redis?.disconnect();
+    await stopStateCleanup();
     await prisma.$disconnect();
   });
   return { app, port: config.PORT };

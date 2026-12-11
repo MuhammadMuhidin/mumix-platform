@@ -2,7 +2,7 @@ import sanitizeHtml from 'sanitize-html';
 import { themeContent } from './content.schema';
 import type { Invitation, InvitationStatus, Prisma } from '@/generated/prisma/client';
 import { ApiError } from '@/shared/http';
-import type { createInvitationRedis, PublicInvitation } from '@/shared/redis';
+import type { createInvitationPostgresState } from '@/shared/postgres-state';
 import type { createOrderClient } from '@/shared/service-client';
 import { type createInvitationsRepo, requireLive } from './invitations.repo';
 import type { createOrderSync } from './order-sync';
@@ -64,11 +64,9 @@ function invitationData({
 export function createInvitationsUseCases(
   repo: ReturnType<typeof createInvitationsRepo>,
   orders: Pick<ReturnType<typeof createOrderClient>, 'findOwned'>,
-  redis: ReturnType<typeof createInvitationRedis>,
+  guestLimits: ReturnType<typeof createInvitationPostgresState>,
   orderSync: Pick<ReturnType<typeof createOrderSync>, 'flush'>,
 ) {
-  const publicReads = new Map<string, Promise<PublicInvitation>>();
-
   async function ownedOrder(access: CustomerAccess) {
     const order = await orders.findOwned(access.orderId, access.authorization, access.requestId);
     if (order.customerId !== access.customerId) throw new ApiError(404, 'ORDER_NOT_FOUND', 'Order was not found');
@@ -81,18 +79,16 @@ export function createInvitationsUseCases(
     return invitation;
   }
 
-  async function loadPublic(slug: string): Promise<PublicInvitation> {
+  async function readPublic(slug: string) {
     const invitation = await repo.findBySlug(slug);
     requireLive(invitation);
     const { themeId, content, status, version, publishedAt, musicId } = invitation;
-    const data = { slug, themeId, content, status, version, musicId, publishedAt: publishedAt?.toISOString() ?? null };
-    await redis.set(data);
-    return data;
+    return { slug, themeId, content, status, version, musicId, publishedAt: publishedAt?.toISOString() ?? null };
   }
 
   async function rateLimit(kind: 'wish' | 'rsvp', slug: string, ip: string, website?: string) {
     if (website?.trim()) throw new ApiError(400, 'INVALID_INPUT', 'Invalid request input');
-    if (!await redis.allow(kind, slug, ip)) throw new ApiError(429, 'RATE_LIMITED', 'Try again in one minute');
+    if (!await guestLimits.allow(kind, slug, ip)) throw new ApiError(429, 'RATE_LIMITED', 'Try again in one minute');
   }
 
   async function syncTransition(
@@ -104,7 +100,6 @@ export function createInvitationsUseCases(
   ) {
     const updated = await repo.transition(invitation.id, expectedVersion, orderVersion, status, requestId, invitation.musicId);
     if (!updated) throw conflict();
-    await redis.invalidate(invitation.slug);
     const orderSynced = await orderSync.flush(invitation.id);
     return { data: invitationData(updated), orderSynced };
   }
@@ -190,19 +185,7 @@ export function createInvitationsUseCases(
       if (invitation.status !== 'LIVE') throw conflict();
       return syncTransition(invitation, expectedVersion, invitation.orderVersion, 'EXPIRED', requestId);
     },
-    async readPublic(slug: string) {
-      // Check status and version even when Redis has a cached document.
-      const [current, cached] = await Promise.all([repo.findPublicVersion(slug), redis.get(slug)]);
-      requireLive(current);
-      if (cached?.version === current.version) return cached;
-
-      const key = `${slug}:${current.version}`;
-      const active = publicReads.get(key);
-      if (active) return active;
-      const read = loadPublic(slug).finally(() => { publicReads.delete(key); });
-      publicReads.set(key, read);
-      return read;
-    },
+    readPublic,
     async wish(slug: string, ip: string, input: { name: string; message: string; website?: string }) {
       await rateLimit('wish', slug, ip, input.website);
       return repo.addWish(slug, cleanText(input.name), cleanText(input.message));

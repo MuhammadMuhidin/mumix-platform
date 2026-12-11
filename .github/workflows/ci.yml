@@ -234,7 +234,7 @@ jobs:
           printf '%s\n' '=== Setup — Validate Docker Compose configuration ==='
           (
           docker compose --env-file .env.example --profile provision config --quiet
-          docker compose --env-file .env.example --profile provision config --format json | python3 -c 'import json,sys; cfg=json.load(sys.stdin); assert cfg["name"]=="wedding", cfg["name"]; s=cfg["services"]; assert set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","storage-init"}, sorted(s); assert s["backend"]["image"]==s["worker"]["image"] and "build" not in s["worker"]; assert all(service["container_name"] == cfg["name"]+"-"+name for name,service in s.items()), "Use explicit project-prefixed container names without replica suffix"'
+          docker compose --env-file .env.example --profile provision config --format json | python3 -c 'import json,sys; cfg=json.load(sys.stdin); assert cfg["name"]=="wedding", cfg["name"]; s=cfg["services"]; assert set(s)=={"frontend","worker","postgres","redis-queue","minio","storage-init"}, sorted(s); assert s["frontend"]["build"]["target"]=="frontend" and s["worker"]["build"]["target"]=="worker"; assert all(service["container_name"] == cfg["name"]+"-"+name for name,service in s.items()), "Use explicit project-prefixed container names without replica suffix"'
           )
 
           # 01 · Setup — Validate security deployment scripts
@@ -403,9 +403,9 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           # Build the pinned data images before applications; no Go toolchain/cache needed.
-          docker compose --parallel 2 build postgres redis-app minio
-          docker compose --parallel 2 build frontend core backend
-          docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["backend"]["image"] == s["worker"]["image"] and "build" not in s["worker"] and s["minio"]["image"] == s["storage-init"]["image"] and "build" not in s["storage-init"] and s["redis-app"]["image"] == s["redis-queue"]["image"] and "build" not in s["redis-queue"] and set(s)=={"frontend","backend","core","worker","postgres","redis-app","redis-queue","minio","storage-init"}'
+          docker compose --parallel 2 build postgres redis-queue minio
+          docker compose --parallel 2 build frontend worker
+          docker compose --profile provision config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; assert s["frontend"]["build"]["target"] == "frontend" and s["worker"]["build"]["target"] == "worker" and s["minio"]["image"] == s["storage-init"]["image"] and "build" not in s["storage-init"] and set(s)=={"frontend","worker","postgres","redis-queue","minio","storage-init"}'
           docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-storage-init")')" -T --entrypoint mc storage-init --version
           df -h /
           docker system df
@@ -473,7 +473,7 @@ jobs:
           # 06 · Start databases, Redis and MinIO
           printf '%s\n' '=== Start databases, Redis and MinIO ==='
           (
-          docker compose up -d --wait --no-build postgres redis-app redis-queue minio
+          docker compose up -d --wait --no-build postgres redis-queue minio
           for service in auth order invitation media; do bash infra/deploy/database-access.sh init "$service"; done
           # Check actual TCP authentication for the four migration owners.
           for domain in AUTH ORDER INVITATION MEDIA; do
@@ -497,13 +497,6 @@ jobs:
           printf '%s\n' '=== Verify Redis authentication boundaries ==='
           (
           docker compose exec -T redis-queue sh /usr/local/bin/wedding-redis.sh health
-          docker compose exec -T redis-app sh /usr/local/bin/wedding-redis.sh app-health
-          docker compose exec -T redis-app sh -ec '
-            test "$(REDISCLI_AUTH="$AUTH_REDIS_PASSWORD" redis-cli --user auth -e SET auth:ci-probe ok EX 10)" = OK
-            test "$(REDISCLI_AUTH="$INVITATION_REDIS_PASSWORD" redis-cli --user invitation -e SET inv:ci-probe ok EX 10)" = OK
-            if REDISCLI_AUTH="$AUTH_REDIS_PASSWORD" redis-cli --user auth -e GET inv:denied; then exit 1; fi
-            if REDISCLI_AUTH="$INVITATION_REDIS_PASSWORD" redis-cli --user invitation -e GET auth:session:denied; then exit 1; fi
-          '
           )
 
           # 06 · Reject missing migration history before provisioning
@@ -570,7 +563,7 @@ jobs:
           (
           docker compose run --rm --no-deps -T \
             -e ADMIN_EMAIL -e ADMIN_PASSWORD \
-            core node dist/create-admin.js
+            frontend node /app/auth/dist/create-admin.js
           )
 
           # 06 · Verify custom prices and theme status survive repeat migrations
@@ -617,7 +610,7 @@ jobs:
           (
           bash ../../infra/scanner/manage.sh start-ci
           docker compose up -d --wait --no-build
-          docker compose exec -T backend node --input-type=module < ../../infra/scanner/probe.mjs
+          docker compose exec -T frontend node --input-type=module < ../../infra/scanner/probe.mjs
           curl --fail --silent --show-error --retry 15 --retry-connrefused \
             --retry-delay 2 http://127.0.0.1:3000/health
           curl --fail --silent --show-error --max-time 45 http://127.0.0.1:3000/ | python3 -B ../../infra/http/assert-page.py footer

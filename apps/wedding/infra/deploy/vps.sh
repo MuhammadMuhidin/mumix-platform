@@ -75,9 +75,9 @@ fi
 
 check_existing_schema() {
   local running domain service
-  docker volume inspect wedding_postgres_data wedding_redis_app_data wedding_redis_queue_data wedding_minio_data >/dev/null
+  docker volume inspect wedding_postgres_data wedding_redis_queue_data wedding_minio_data >/dev/null
   running=$(docker compose ps --status running --services)
-  for service in postgres redis-app redis-queue minio; do
+  for service in postgres redis-queue minio; do
     if ! grep -Fxq "$service" <<< "$running"; then
       echo "Layanan existing Wedding belum berjalan: $service." >&2
       return 1
@@ -108,11 +108,24 @@ build_release_images "$require_schema_match"
 docker compose config --format json | python3 infra/deploy/production-guard.py identity "$mode"
 if [[ $require_schema_match == 1 ]]; then check_existing_schema; fi
 snapshot_dir=
-if [[ $mode == update ]]; then
-  # Build before downtime; quiesce all writers before taking the baseline.
-  docker compose stop frontend backend core worker
-  mapfile -t legacy_media < <(docker ps -q --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.service=media')
-  if (( ${#legacy_media[@]} )); then docker stop "${legacy_media[@]}"; fi
+legacy=()
+for old_service in core backend media redis-app; do
+  ids=$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$old_service")
+  if [[ -n $ids ]]; then
+    while IFS= read -r id; do legacy+=("$id"); done <<< "$ids"
+  fi
+done
+if (( ${#legacy[@]} )) && [[ $mode != update ]]; then
+  echo 'Existing Wedding runtime detected. Use update for the session cutover.' >&2
+  exit 1
+fi
+if [[ $mode == update && ( $require_schema_match == 0 || ${#legacy[@]} -gt 0 ) ]]; then
+  docker compose stop frontend worker
+  if (( ${#legacy[@]} )); then
+    docker stop "${legacy[@]}"
+    # Drain both 60-second sliding rate windows before accepting traffic again.
+    cutover_time=$SECONDS
+  fi
   snapshot_dir=$(mktemp -d)
   mkdir "$snapshot_dir/before" "$snapshot_dir/after"
   trap 'rc=$?; if [[ $rc == 0 ]]; then rm -r -- "$snapshot_dir"; else echo "Update stopped; applications may be offline. Inspect protected snapshots at $snapshot_dir before retrying." >&2; fi' EXIT
@@ -124,7 +137,7 @@ if [[ $mode == update ]]; then
 fi
 
 if [[ $require_schema_match == 0 ]]; then
-  docker compose up -d --wait --no-build postgres redis-app redis-queue minio
+  docker compose up -d --wait --no-build postgres redis-queue minio
   for service in auth order invitation media; do
     bash infra/deploy/database-access.sh init "$service"
   done
@@ -147,7 +160,7 @@ if [[ $require_schema_match == 0 ]]; then
   done
 fi
 
-if [[ $mode == update ]]; then
+if [[ -n $snapshot_dir ]]; then
   for service in auth order invitation media; do
     bash infra/deploy/database-access.sh snapshot "$service" > "$snapshot_dir/after/$service.json"
   done
@@ -161,27 +174,20 @@ docker compose --profile provision run --rm --no-deps --pull never --name "$proj
 
 if [[ $mode == deploy ]]; then
   docker compose run --rm --no-deps -T -e ADMIN_EMAIL -e ADMIN_PASSWORD \
-    core node dist/create-admin.js
+    frontend node /app/auth/dist/create-admin.js
   unset ADMIN_PASSWORD
 fi
 
-# Remove only the obsolete Media API container of this Compose project.
-# Its data lives in PostgreSQL/MinIO; do not delete any volumes.
-mapfile -t old_media < <(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter 'label=com.docker.compose.service=media')
-if (( ${#old_media[@]} )); then
-  docker stop "${old_media[@]}"
-  docker rm "${old_media[@]}"
+if [[ $mode == update ]]; then
+  bash infra/deploy/import-sessions.sh
 fi
-# Validate the new backend before reopening ingress to the frontend.
+if [[ -v cutover_time ]] && (( SECONDS < cutover_time + 60 )); then
+  sleep "$((cutover_time + 60 - SECONDS))"
+fi
 dependencies=()
 if [[ $require_schema_match == 1 ]]; then dependencies=(--no-deps); fi
-MUMIX_SMTP_DIRECTORY="${MUMIX_SMTP_PRODUCTION_DIRECTORY:-}" docker compose up -d --wait --no-build "${dependencies[@]}" core backend
-docker compose exec -T backend node -e 'fetch("http://127.0.0.1:4003/themes/catalog", {signal: AbortSignal.timeout(5000)}).then(async r => {if (!r.ok || !(await r.json()).success) throw Error("Catalog smoke test failed")}).catch(() => {console.error("Catalog smoke test failed; inspect core/backend logs."); process.exitCode=1})'
-if [[ $require_schema_match == 1 ]]; then
-  docker compose up -d --wait --no-build --no-deps worker frontend
-else
-  MUMIX_SMTP_DIRECTORY="${MUMIX_SMTP_PRODUCTION_DIRECTORY:-}" docker compose up -d --wait --no-build
-fi
-
+MUMIX_SMTP_DIRECTORY="${MUMIX_SMTP_PRODUCTION_DIRECTORY:-}" docker compose up -d --wait --no-build "${dependencies[@]}" worker frontend
+docker compose exec -T frontend node -e 'fetch("http://127.0.0.1:4003/themes/catalog",{signal:AbortSignal.timeout(5000)}).then(async r=>{if(!r.ok||!(await r.json()).success)process.exitCode=1}).catch(()=>{process.exitCode=1})'
 source ../../infra/deploy/runtime.sh
-verify_existing wedding postgres redis-app redis-queue minio core backend worker frontend
+verify_existing wedding postgres redis-queue minio worker frontend
+if (( ${#legacy[@]} )); then docker rm "${legacy[@]}"; fi

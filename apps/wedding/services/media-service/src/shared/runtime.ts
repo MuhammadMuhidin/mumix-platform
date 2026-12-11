@@ -19,7 +19,7 @@ export function createRuntime(defaultPort: number, env: NodeJS.ProcessEnv = proc
   }).parse(env);
 
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: config.DATABASE_URL, connectionTimeoutMillis: 5000 }),
+    adapter: new PrismaPg({ connectionString: config.DATABASE_URL, max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5000 }),
   });
   const storage = createObjectStore(config);
 

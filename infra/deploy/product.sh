@@ -81,7 +81,7 @@ fi
 if [[ $action == images ]]; then
   case "$product" in
     landing) filters=(landing-frontend) ;;
-    wedding) filters=(wedding-frontend wedding-core wedding-backend wedding-postgres wedding-redis wedding-minio 'wedding-migrate-*') ;;
+    wedding) filters=(wedding-frontend wedding-worker wedding-postgres wedding-redis wedding-minio 'wedding-migrate-*') ;;
     cash) filters=(cash-frontend cash-operator cash-postgres cash-minio) ;;
   esac
   for image in "${filters[@]}"; do

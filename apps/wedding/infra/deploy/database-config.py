@@ -13,12 +13,7 @@ def value(services, domain, field):
     if field != "runtime":
         return postgres[domain.upper() + "_DB_" + field]
 
-    # Auth can be deployed separately or as part of the consolidated backend.
-    if domain == "auth" and "core" in services:
-        service, key = "core", "DATABASE_URL"
-    else:
-        service, key = "backend", domain.upper() + "_DATABASE_URL"
-    runtime_url = services[service]["environment"][key]
+    runtime_url = services["frontend"]["environment"][domain.upper() + "_DATABASE_URL"]
     parsed = urlsplit(runtime_url)
     password = unquote(parsed.password or "")
     if (

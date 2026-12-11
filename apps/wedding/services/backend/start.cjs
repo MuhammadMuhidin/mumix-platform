@@ -1,44 +1,63 @@
 'use strict';
-// Keep the existing independent domain builds and listeners under one supervised container.
-const { spawn } = require('node:child_process');
-const {
-  ORDER_DATABASE_URL, INVITATION_DATABASE_URL, MEDIA_DATABASE_URL, REDIS_URL, MEDIA_REDIS_URL,
-  MEDIA_DELIVERY_TOKEN, INVITATION_TRUST_PROXY, ORDER_SERVICE_URL, MINIO_ENDPOINT, MINIO_BUCKET,
-  MINIO_ACCESS_KEY, MINIO_SECRET_KEY, ...shared
-} = process.env;
-if (!ORDER_DATABASE_URL || !INVITATION_DATABASE_URL || !MEDIA_DATABASE_URL || !MEDIA_REDIS_URL ||
-    !MINIO_ENDPOINT || !MINIO_BUCKET || !MINIO_ACCESS_KEY || !MINIO_SECRET_KEY) {
-  throw new Error('Missing backend domain configuration');
+
+const http = require('node:http');
+const path = require('node:path');
+const { createAuthRuntime } = require('./auth/dist/runtime');
+const { createOrderRuntime } = require('./orders/dist/runtime');
+const { createInvitationRuntime } = require('./invitations/dist/runtime');
+const { createMediaApiRuntime } = require('./media/dist/runtime');
+const next = require('./web/node_modules/next');
+const { config } = require('./web/.next/required-server-files.json');
+
+const domains = [];
+let server;
+let web;
+let closing;
+function shutdown() {
+  closing ??= (async () => {
+    if (server?.listening) await new Promise(resolve => server.close(resolve));
+    await web?.close();
+    await Promise.all(domains.map(({ app }) => app.close()));
+  })();
+  return closing;
 }
-const children = [
-  spawn(process.execPath, ['/app/orders/dist/server.js'], { cwd: '/app/orders', env: { ...shared, PORT: '4002', DATABASE_URL: ORDER_DATABASE_URL }, stdio: 'inherit' }),
-  spawn(process.execPath, ['/app/invitations/dist/server.js'], { cwd: '/app/invitations', env: { ...shared, PORT: '4003', MEDIA_SERVICE_URL: 'http://127.0.0.1:4004', DATABASE_URL: INVITATION_DATABASE_URL, ...(REDIS_URL ? { REDIS_URL } : {}), ...(MEDIA_DELIVERY_TOKEN ? { MEDIA_DELIVERY_TOKEN } : {}), ...(INVITATION_TRUST_PROXY ? { INVITATION_TRUST_PROXY } : {}), ...(ORDER_SERVICE_URL ? { ORDER_SERVICE_URL } : {}) }, stdio: 'inherit' }),
-  spawn(process.execPath, ['/app/media/dist/server.js'], {
-    cwd: '/app/media', stdio: 'inherit',
-    env: { ...shared, PORT: '4004', DATABASE_URL: MEDIA_DATABASE_URL, REDIS_URL: MEDIA_REDIS_URL,
-      MINIO_ENDPOINT, MINIO_BUCKET, MINIO_ACCESS_KEY, MINIO_SECRET_KEY,
-      ORDER_SERVICE_URL: 'http://127.0.0.1:4002', INVITATION_SERVICE_URL: 'http://127.0.0.1:4003',
-      ...(MEDIA_DELIVERY_TOKEN ? { MEDIA_DELIVERY_TOKEN } : {}) },
-  }),
-];
-let stopping = false;
-let failed = false;
-function stop(error = false) {
-  failed ||= error;
-  if (stopping) return;
-  stopping = true;
-  for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM');
-  setTimeout(() => {
-    for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
-  }, 25000).unref();
-}
-let remaining = children.length;
-for (const child of children) {
-  child.once('error', () => stop(true));
-  child.once('close', (code) => {
-    if (!stopping || code !== 0) stop(true);
-    if (--remaining === 0) process.exitCode = failed ? 1 : 0;
+
+async function start() {
+  for (const [factory, database, port] of [
+    [createAuthRuntime, 'AUTH_DATABASE_URL', 4001],
+    [createOrderRuntime, 'ORDER_DATABASE_URL', 4002],
+    [createInvitationRuntime, 'INVITATION_DATABASE_URL', 4003],
+    [createMediaApiRuntime, 'MEDIA_DATABASE_URL', 4004],
+  ]) {
+    const domain = factory({
+      ...process.env, PORT: String(port), DATABASE_URL: process.env[database],
+      REDIS_URL: process.env.MEDIA_REDIS_URL,
+    });
+    domains.push(domain);
+    await domain.prepare?.();
+    await domain.app.listen({ host: '127.0.0.1', port });
+  }
+
+  const port = Number(process.env.PORT ?? 3000);
+  const dir = path.join(__dirname, 'web');
+  process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(config);
+  web = next({ dir, dev: false, hostname: '0.0.0.0', port, conf: config });
+  await web.prepare();
+  server = http.createServer(web.getRequestHandler());
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, '0.0.0.0', resolve);
   });
 }
-process.once('SIGTERM', () => stop());
-process.once('SIGINT', () => stop());
+
+const started = start();
+function stop() {
+  started.catch(() => {}).then(shutdown).catch(() => { process.exitCode = 1; });
+}
+process.once('SIGINT', stop);
+process.once('SIGTERM', stop);
+started.catch(error => {
+  console.error('Wedding startup failed', error.name, error.code ?? '');
+  process.exitCode = 1;
+  stop();
+});

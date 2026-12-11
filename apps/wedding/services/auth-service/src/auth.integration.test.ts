@@ -2,19 +2,15 @@ import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { hash } from 'argon2';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '@/app';
-import { createAuthRepo, createAuthUseCases, createSessionStore } from '@/modules/auth';
+import { createAuthRepo, createAuthUseCases } from '@/modules/auth';
 import { createUsersRepo, createUsersUseCases } from '@/modules/users';
 import { createPrisma } from '@/shared/prisma';
-import { createRedis } from '@/shared/redis';
 import { createPostgresSessionStore } from '@/modules/auth/auth.postgres-session';
 import { createWeddingRecovery } from '@/modules/auth/customer-recovery';
 import { createWeddingNotificationRelay } from '@/modules/auth/notification-relay';
 import { openToken } from '@/shared/password-email/index.mjs';
 
-const { TEST_DATABASE_URL, TEST_REDIS_URL } = process.env;
-if (Boolean(TEST_DATABASE_URL) !== Boolean(TEST_REDIS_URL)) {
-  throw new Error('Set both TEST_DATABASE_URL and TEST_REDIS_URL to run integration tests.');
-}
+const { TEST_DATABASE_URL } = process.env;
 
 const password = 'original test password';
 const newPassword = 'replacement test password';
@@ -25,13 +21,12 @@ function bearer(token: string) {
   return { authorization: `Bearer ${token}` };
 }
 
-describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL).each(['redis', 'postgres'] as const)('auth and users with %s session state', (backend) => {
+describe.skipIf(!TEST_DATABASE_URL)('auth and users with PostgreSQL session state', () => {
   const runId = randomUUID();
   const namespace = `auth-test:${runId}`;
   const domain = `@${runId}.example.com`;
   const adminEmail = `admin${domain}`;
   let prisma: ReturnType<typeof createPrisma>;
-  let redis: ReturnType<typeof createRedis> | undefined;
   let app: ReturnType<typeof createApp>;
   let adminToken: string;
   let adminId: string;
@@ -40,25 +35,16 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL).each(['redis', 'postgres'
   const relayToken=randomBytes(32).toString('hex');
 
   beforeAll(async () => {
-    if (!TEST_DATABASE_URL || !TEST_REDIS_URL) throw new Error('Missing test infrastructure configuration');
+    if (!TEST_DATABASE_URL) throw new Error('Missing test infrastructure configuration');
     prisma = createPrisma(TEST_DATABASE_URL);
-    if (backend === 'redis') {
-      const client = createRedis(TEST_REDIS_URL);
-      redis = client;
-      await new Promise<void>((resolve, reject) => {
-        client.once('ready', resolve);
-        client.once('error', reject);
-      });
-    }
 
     recovery = createWeddingRecovery(prisma, () => 'http://localhost:3000', { SMTP_OUTBOX_KEY: testKey });
     app = createApp({
       recovery,
       async checkReadiness() {
         await prisma.$queryRaw`SELECT 1`;
-        if (redis) await redis.ping();
       },
-      auth: createAuthUseCases(createAuthRepo(prisma, recovery), redis ? createSessionStore(redis, ttlSeconds, namespace) : createPostgresSessionStore(prisma, ttlSeconds, namespace)),
+      auth: createAuthUseCases(createAuthRepo(prisma, recovery), createPostgresSessionStore(prisma, ttlSeconds, namespace)),
       users: createUsersUseCases(createUsersRepo(prisma, recovery)),
     }, false);
     createWeddingNotificationRelay(prisma,relayToken,'http://order.example.test','http://invitation.example.test').register(app);
@@ -83,7 +69,6 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL).each(['redis', 'postgres'
         await prisma.user.deleteMany({ where: { email: { endsWith: domain } } });
       }
     } finally {
-      redis?.disconnect();
       await prisma?.$disconnect();
     }
   });
@@ -258,29 +243,21 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL).each(['redis', 'postgres'
   });
 
   it('uses a hashed token with a TTL and returns only the session identity', async () => {
-    const key = `${namespace}:session:${createHash('sha256').update(adminToken).digest('hex')}`;
-    if (redis) {
-      expect(await redis.ttl(key)).toBeGreaterThan(0);
-      expect(await redis.ttl(key)).toBeLessThanOrEqual(ttlSeconds);
-    } else {
-      const rows = await prisma.$queryRaw<{ttl: number; token_hash: string}[]>`
-        SELECT extract(epoch FROM expires_at-clock_timestamp())::float8 AS ttl,token_hash
-        FROM wedding_auth_sessions WHERE namespace=${namespace} AND user_id=${adminId}::uuid
-        AND token_hash=${createHash('sha256').update(adminToken).digest('hex')}`;
-      expect(rows).toHaveLength(1);
-      expect(rows[0]?.ttl).toBeGreaterThan(0);
-      expect(rows[0]?.ttl).toBeLessThanOrEqual(ttlSeconds);
-      expect(rows[0]?.token_hash).toBe(createHash('sha256').update(adminToken).digest('hex'));
-    }
+    const rows = await prisma.$queryRaw<{ttl: number; token_hash: string}[]>`
+      SELECT extract(epoch FROM expires_at-clock_timestamp())::float8 AS ttl,token_hash
+      FROM wedding_auth_sessions WHERE namespace=${namespace} AND user_id=${adminId}::uuid
+      AND token_hash=${createHash('sha256').update(adminToken).digest('hex')}`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.ttl).toBeGreaterThan(0);
+    expect(rows[0]?.ttl).toBeLessThanOrEqual(ttlSeconds);
+    expect(rows[0]?.token_hash).toBe(createHash('sha256').update(adminToken).digest('hex'));
     const session = await app.inject({ url: '/auth/session', headers: bearer(adminToken) });
     expect(session.statusCode).toBe(200);
     expect(session.json()).toEqual({ success: true, data: { id: adminId, email: adminEmail, role: 'ADMIN' } });
     const email = `expired${domain}`;
     await createCustomer(email);
     const token = await login(email);
-    const sessionKey = `${namespace}:session:${createHash('sha256').update(token).digest('hex')}`;
-    if (redis) await redis.pexpire(sessionKey, 0);
-    else await prisma.$executeRaw`UPDATE wedding_auth_sessions SET expires_at=clock_timestamp()-interval '1 second'
+    await prisma.$executeRaw`UPDATE wedding_auth_sessions SET expires_at=clock_timestamp()-interval '1 second'
       WHERE namespace=${namespace} AND token_hash=${createHash('sha256').update(token).digest('hex')}`;
     expect((await app.inject({ url: '/auth/session', headers: bearer(token) })).statusCode).toBe(401);
   });

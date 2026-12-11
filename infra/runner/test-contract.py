@@ -344,8 +344,8 @@ prepare_images
         repo = ROOT.parents[1]
         cases = {
             "apps/landing/docker-compose.yml": ("frontend",),
-            "apps/wedding/docker-compose.yml": ("frontend", "core", "backend", "worker",
-                                                  "postgres", "redis-app", "redis-queue", "minio"),
+            "apps/wedding/docker-compose.yml": ("frontend", "worker",
+                                                  "postgres", "redis-queue", "minio"),
             "apps/order/docker-compose.yml": ("frontend", "postgres", "minio"),
             "apps/booking/docker-compose.yml": ("frontend", "postgres", "minio"),
             "apps/cash/docker-compose.runtime.yml": ("frontend", "postgres", "minio"),

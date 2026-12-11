@@ -7,7 +7,6 @@ import { createApp } from '@/app';
 import { PrismaClient } from '@/generated/prisma/client';
 import { createInvitationsRepo, createInvitationsUseCases, createOrderSync } from '@/modules/invitations';
 import { createMusicRepo, createMusicUseCases } from '@/modules/music';
-import { createInvitationRedis } from '@/shared/redis';
 import { createInvitationPostgresState } from '@/shared/postgres-state';
 import { createAuthClient, createOrderClient } from '@/shared/service-client';
 
@@ -47,14 +46,6 @@ let orderOffline: boolean;
 let loseResponse: boolean;
 let musicFailure: { status: number; code: string } | undefined;
 
-const redisData = new Map<string, string>();
-const mockRedis = {
-  get: vi.fn(async (key: string) => redisData.get(key) ?? null),
-  set: vi.fn(async (key: string, value: string) => { redisData.set(key, value); return 'OK' as const; }),
-  del: vi.fn(async (key: string) => Number(redisData.delete(key))),
-  eval: vi.fn(async () => 1),
-};
-
 const syncCalls: { status: string; expectedVersion: number; requestId: string | null }[] = [];
 
 beforeAll(async () => {
@@ -72,10 +63,10 @@ beforeAll(async () => {
   });
 
   const orders = createOrderClient('http://order-service:4002', syncToken);
-  const redis = createInvitationRedis(mockRedis);
+  const limits = createInvitationPostgresState(prisma);
   sync = createOrderSync(prisma, orders, vi.fn());
   app = createApp(async () => {}, false, {
-    invitations: createInvitationsUseCases(createInvitationsRepo(prisma), orders, redis, sync),
+    invitations: createInvitationsUseCases(createInvitationsRepo(prisma), orders, limits, sync),
     auth: createAuthClient('http://auth-service:4001'),
     mediaDeliveryToken: syncToken,
     music: createMusicUseCases(createMusicRepo(prisma), orders, 'http://media-service:4004', syncToken),
@@ -92,7 +83,6 @@ beforeEach(async () => {
   await prisma.themePresentation.updateMany({ data: { demoMusicId: null } });
   await prisma.musicTrack.deleteMany();
   vi.clearAllMocks();
-  redisData.clear();
   syncCalls.length = 0;
   order = assignment();
   orderOffline = false;
@@ -238,11 +228,9 @@ describe('invitation lifecycle', () => {
     expect(first.json().data).toMatchObject({ slug, content, themeId: 'floral' });
     expect(first.json().data).not.toHaveProperty('orderId');
     expect(first.json().data).not.toHaveProperty('to');
-    expect(mockRedis.set.mock.calls.map(([key]) => key)).toEqual([`inv:${slug}`]);
     expect((await save(3, 'new-slug')).json()).toMatchObject({ error: { code: 'INVITATION_LOCKED' } });
     expect((await save(3, slug, orderId, {})).statusCode).toBe(400);
     expect((await save(3, slug, orderId, { ...content, story: 'Updated' })).statusCode).toBe(409);
-    expect(mockRedis.del).toHaveBeenCalledWith(`inv:${slug}`);
     expect((await app.inject(url)).json()).toMatchObject({ data: { content, version: 3 } });
   });
 
@@ -274,16 +262,14 @@ describe('invitation lifecycle', () => {
     expect(afterExpiry).toEqual([{kind:'invitation.expired',status:'queued'},...['invitation.published','invitation.reminder-1','invitation.reminder-7'].map(kind=>({kind,status:'expired'}))]);
   });
 
-  it('locks public and customer mutations after expiration even when Redis is stale', async () => {
+  it('locks public and customer mutations after expiration', async () => {
     await makeLive();
     await app.inject(`/${slug}`);
     expect((await expire(2, customerHeaders)).statusCode).toBe(403);
     expect((await expire(1)).statusCode).toBe(409);
-    mockRedis.del.mockRejectedValueOnce(new Error('Redis offline'));
     const expired = await expire(2);
     expect(expired.json()).toMatchObject({ data: { status: 'EXPIRED', version: 3 }, meta: { orderSynced: true } });
     expect(order.status).toBe('EXPIRED');
-    expect(redisData.has(`inv:${slug}`)).toBe(true);
     expect((await app.inject(`/${slug}?to=Rina`)).statusCode).toBe(410);
     expect((await app.inject(`/${slug}/wishes`)).statusCode).toBe(410);
     expect((await wish()).statusCode).toBe(410);
@@ -321,7 +307,7 @@ describe('invitation lifecycle', () => {
   });
 });
 
-describe('PostgreSQL guest state candidate', () => {
+describe('PostgreSQL guest state', () => {
   it('limits five submissions per kind, slug and IP, expires and denies on DB failure', async () => {
     const state=createInvitationPostgresState(prisma);
     for(let i=0;i<5;i++) expect(await state.allow('wish',slug,'192.0.2.1')).toBe(true);
@@ -332,7 +318,6 @@ describe('PostgreSQL guest state candidate', () => {
     const rows=await prisma.$queryRaw<{key:string; size:number}[]>`
       SELECT key,cardinality(attempts) AS size FROM wedding_guest_windows`;
     expect(rows.every(row=>/^[0-9a-f]{64}$/.test(row.key)&&row.size<=5)).toBe(true);
-    expect(await state.get(slug)).toBeUndefined();
     await prisma.$executeRaw`UPDATE wedding_guest_windows
       SET attempts=ARRAY[clock_timestamp()-interval '61 seconds'], expires_at=clock_timestamp()-interval '1 second'`;
     expect(await state.allow('wish',slug,'192.0.2.1')).toBe(true);
@@ -349,7 +334,7 @@ describe('guest submissions', () => {
       method: 'POST', url: `/${slug}/wishes`, payload: { name: 'Bot', message: 'Spam', website: 'trap' },
     });
     expect(spam.statusCode).toBe(400);
-    expect(mockRedis.eval).not.toHaveBeenCalled();
+    expect(await prisma.$queryRaw`SELECT key FROM wedding_guest_windows`).toEqual([]);
 
     const wished = await wish({ name: '<b>Rina</b>', message: '<script>bad()</script><b>Selamat!</b>' });
     expect(wished.statusCode).toBe(201);
@@ -372,13 +357,10 @@ describe('guest submissions', () => {
 
   it('fails closed for guest writes but keeps public reads available', async () => {
     await makeLive();
-    mockRedis.eval.mockResolvedValueOnce(0);
+    for (let n = 0; n < 5; n++) expect((await wish()).statusCode).toBe(201);
     expect((await wish()).statusCode).toBe(429);
-    expect(mockRedis.eval).toHaveBeenCalledWith(expect.any(String), 1, `limit:inv:wish:${slug}:127.0.0.1`,
-      60_000, 5, expect.any(String));
-    mockRedis.eval.mockRejectedValueOnce(new Error('Redis offline'));
-    expect((await wish()).statusCode).toBe(429);
-    mockRedis.get.mockRejectedValueOnce(new Error('Redis offline'));
+    const query = vi.spyOn(prisma, '$queryRaw').mockRejectedValueOnce(new Error('Limiter unavailable'));
+    try { expect((await wish()).statusCode).toBe(429); } finally { query.mockRestore(); }
     expect((await app.inject(`/${slug}`)).statusCode).toBe(200);
   });
 });
