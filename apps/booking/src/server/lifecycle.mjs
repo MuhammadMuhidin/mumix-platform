@@ -49,7 +49,7 @@ export async function publicCancel(raw,input){
  const bal=await balances(c,t.id,b.id);
  if(bal.received===0&&!await pendingProof(c,t.id,b.id))return endBooking(c,t,b,null,'cancelled',why);
  const row=(await c.query("INSERT INTO cancellation_requests(tenant_id,booking_id,reason,state) VALUES($1,$2,$3,'pending') RETURNING id",[t.id,b.id,why])).rows[0];
- await audit(c,t.id,null,'cancellation_requested',b.id,{reason:why});return {id:row.id,status:'pending',reason:why};
+ await c.query("SELECT enqueue_system_notification('booking.cancellation-requested','tenant',$1,$2)",[t.id,row.id]);await audit(c,t.id,null,'cancellation_requested',b.id,{reason:why});return {id:row.id,status:'pending',reason:why};
  });
 }
 export async function expireChanges(c,tenantId){
@@ -92,6 +92,7 @@ async function requestChange(c,t,b,x,actor){
  for(const p2 of p.allocations)await c.query('INSERT INTO allocations(tenant_id,booking_id,resource_id,session_id,reschedule_id,starts_at,ends_at,quantity) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[t.id,b.id,p2.resourceId,p2.sessionId,row.id,new Date(p.time.from),new Date(p.time.to),p2.quantity]);
  const result=policy.confirmation==='auto'&&extra===0?await swap(c,t,b,row,actor):{id:row.id,status:'pending',extra,holdUntil:hold.toISOString()};
  await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,'reschedule:'+b.id,x.key,fp,JSON.stringify(result)]);
+ if(!actor&&result.status==='pending')await c.query("SELECT enqueue_system_notification('booking.reschedule-requested','tenant',$1,$2)",[t.id,row.id]);
  await audit(c,t.id,actor,'reschedule_requested',b.id,{rescheduleId:row.id});return result;
 }
 export async function publicChange(raw,input){const x=parse(change,input);return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});return requestChange(c,t,b,x,null);});}

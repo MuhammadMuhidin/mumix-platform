@@ -59,7 +59,7 @@ const syncCalls: { status: string; expectedVersion: number; requestId: string | 
 beforeAll(async () => {
   db = await PGlite.create();
   await db.exec(await readFile('prisma/migrations/20261121150000_create_invitations/migration.sql', 'utf8'));
-  for (const migration of ['20261122160000_theme_presentations', '20261122210000_theme_pricing_version', '20261203090000_music_library', '20261209070000_discard_rejected_music']) {
+  for (const migration of ['20261122160000_theme_presentations', '20261122210000_theme_pricing_version', '20261203090000_music_library', '20261209070000_discard_rejected_music', '20261212001000_notification_relay']) {
     await db.exec(await readFile(`prisma/migrations/${migration}/migration.sql`, 'utf8'));
   }
   socket = new PGLiteSocketServer({ db, port: 0, maxConnections: 4 });
@@ -82,6 +82,7 @@ beforeAll(async () => {
 }, 15_000);
 
 beforeEach(async () => {
+  await prisma.$executeRaw`DELETE FROM notification_relay_outbox`;
   await prisma.orderStatusEvent.deleteMany();
   await prisma.guestWish.deleteMany();
   await prisma.guestRsvp.deleteMany();
@@ -261,10 +262,14 @@ describe('invitation lifecycle', () => {
     expect(live.statusCode).toBe(200);
     const data = live.json().data;
     expect(data).toMatchObject({ status: 'LIVE', publishedAt: expect.any(String), expiredAt: null });
+    const queued=await prisma.$queryRaw<{kind:string;status:string}[]>`SELECT kind,status FROM notification_relay_outbox WHERE order_id=${orderId}::uuid ORDER BY kind`;
+    expect(queued).toEqual(['invitation.published','invitation.reminder-1','invitation.reminder-7'].map(kind=>({kind,status:'queued'})));
     expect((await expire(2)).statusCode).toBe(200);
     const ended = await app.inject({ url, headers: adminHeaders });
     expect(ended.statusCode).toBe(200);
     expect(ended.json().data).toMatchObject({ status: 'EXPIRED', publishedAt: data.publishedAt, expiredAt: expect.any(String) });
+    const afterExpiry=await prisma.$queryRaw<{kind:string;status:string}[]>`SELECT kind,status FROM notification_relay_outbox WHERE order_id=${orderId}::uuid ORDER BY kind`;
+    expect(afterExpiry).toEqual([{kind:'invitation.expired',status:'queued'},...['invitation.published','invitation.reminder-1','invitation.reminder-7'].map(kind=>({kind,status:'expired'}))]);
   });
 
   it('locks public and customer mutations after expiration even when Redis is stale', async () => {

@@ -323,6 +323,21 @@ prepare_images
                 registration.registration_token(fake_pat, opener)
         self.assertIsNone(registration.NoRedirect().redirect_request(None, None, 302, "", {}, "https://example.com"))
 
+    def test_cash_lightweight_database_coverage(self):
+        repo = ROOT.parents[1]
+        source = (ROOT / "integration.sh").read_text()
+        cash = source.split("  cash)\n", 1)[1]
+        line = next(line for line in cash.splitlines() if "node --import tsx --test" in line)
+        actual = {part for part in line.split() if part.startswith("tests/integration/")}
+        directory = repo / "apps/cash/tests/integration"
+        excluded = {"finance-storage.test.ts", "functional-parity-storage.test.ts",
+                    "proofs.test.ts", "storage.test.ts"}
+        expected = {"tests/integration/" + path.name for path in directory.glob("*.test.ts")
+                    if path.name not in excluded}
+        self.assertEqual(actual, expected)
+        self.assertTrue(all((directory / name).is_file() for name in excluded))
+        self.assertIn("npm run test:security", cash)
+
     def test_shell_syntax(self):
         files = sorted(ROOT.glob("*.sh")) + [ROOT.parents[1] / "apps/order/tests/integration/run.sh"]
         self.assertGreaterEqual(len(files), 6)

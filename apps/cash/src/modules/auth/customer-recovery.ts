@@ -1,3 +1,4 @@
+import { createNotificationWorker } from '@/shared/password-email/notification-worker.mjs';
 import nodemailer from 'nodemailer';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@/generated/prisma/client';
@@ -52,3 +53,10 @@ async function findAccount(tx: Tx, filter: import('@/shared/password-email/recov
       FOR UPDATE OF a`;
     return account ?? null;
 }
+
+export const notificationWorker = createNotificationWorker({product:'cash',async validateJob(job){
+  if(job.kind!=='cash.proof-ready')return true;
+  if(typeof job.scope_id!=='string'||typeof job.subject_id!=='string')return false;
+  const [row]=await db('control').$queryRaw<{pending:boolean}[]>`SELECT notification_cash_proof_pending(${job.scope_id}::uuid,${job.subject_id}::uuid) AS pending`;
+  return row?.pending===true;
+},transaction:work=>db('control').$transaction(work),query(tx:Tx,sql,values){const {strings,parameters}=bindQueryParameters(sql,values);return tx.$queryRaw(Prisma.sql(strings,...parameters));},createTransport:nodemailer.createTransport});

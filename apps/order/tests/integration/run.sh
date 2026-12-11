@@ -49,6 +49,7 @@ run_contract() {
 psql_test < tests/integration/identity-contract.sql
 psql_test < tests/integration/runtime-privileges-contract.sql
 psql_test < tests/integration/subscription-plan-contract.sql
+psql_test < tests/integration/notification-contract.sql
 for suite in tenant-isolation-contract.sql payment-finality-contract.sql catalog-history-contract.sql \
     received-payment-contract.sql disabled-cashier-recovery-contract.sql expired-subscription-contract.sql photo-cleanup-contract.sql; do
   run_contract "$suite"

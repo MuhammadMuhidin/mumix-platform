@@ -197,7 +197,8 @@ export async function createBooking(slug,input,a=null){
  for(const p of allocations)await c.query('INSERT INTO allocations(tenant_id,booking_id,resource_id,session_id,starts_at,ends_at,quantity) VALUES($1,$2,$3,$4,$5,$6,$7)',[t.id,id,p.resourceId,p.sessionId,new Date(time.from),new Date(time.to),p.quantity]);
  const result={id,status,total:time.total,upfront:time.upfront,holdUntil:hold?.toISOString()??null};
  await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,action,x.key,fingerprint,JSON.stringify(result)]);
- await audit(c,t.id,a?.id??null,'booking_created',id);return {...result,token:raw};
+ if(!a)await c.query("SELECT enqueue_system_notification('booking.created','tenant',$1,$2)",[t.id,id]);
+  await audit(c,t.id,a?.id??null,'booking_created',id);return {...result,token:raw};
  };
  if(a)return tenantWrite(a,'manual_book',['owner','staff'],run);
  return tx(async c=>{const t=await tenantLock(c,await resolveSlug(c,slug));assertAccess(t,'public_book');return run(c,t);});

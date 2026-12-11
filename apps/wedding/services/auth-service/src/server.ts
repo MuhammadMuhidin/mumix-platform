@@ -4,7 +4,8 @@ import { createAuthRepo, createAuthUseCases, createSessionStore } from '@/module
 import { createUsersRepo, createUsersUseCases } from '@/modules/users';
 import { createPrisma } from '@/shared/prisma';
 import { createRedis } from '@/shared/redis';
-import { createWeddingRecovery } from '@/modules/auth/customer-recovery';
+import { createWeddingRecovery, createWeddingNotificationWorker } from '@/modules/auth/customer-recovery';
+import { createWeddingNotificationRelay } from '@/modules/auth/notification-relay';
 
 const config = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4001),
@@ -12,6 +13,9 @@ const config = z.object({
   REDIS_URL: z.url({ protocol: /^rediss?$/ }).default('redis://redis:6379'),
   TRUST_INGRESS_REAL_IP: z.enum(['true', 'false']).default('false'),
   SESSION_TTL_SECONDS: z.coerce.number().int().min(1).max(604800).default(86400),
+  ORDER_STATUS_SYNC_TOKEN:z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
+  ORDER_SERVICE_URL:z.url({protocol:/^https?$/}).default('http://wedding-backend:4002'),
+  INVITATION_SERVICE_URL:z.url({protocol:/^https?$/}).default('http://wedding-backend:4003'),
   APP_ORIGIN: z.url().default('https://wedding.mumix.biz.id'),
 }).parse(process.env);
 
@@ -28,10 +32,14 @@ const app = createApp({
   recovery,
 });
 const stopRecovery = recovery.startWorker();
+const notificationRelay=config.ORDER_STATUS_SYNC_TOKEN?createWeddingNotificationRelay(prisma,config.ORDER_STATUS_SYNC_TOKEN,config.ORDER_SERVICE_URL,config.INVITATION_SERVICE_URL):undefined;
+notificationRelay?.register(app);
+const stopNotification=createWeddingNotificationWorker(prisma,notificationRelay?.validateJob??(async job=>typeof job.kind==='string'&&!job.kind.startsWith('invitation.'))).startWorker();
 
 redis.on('error', () => app.log.warn('Redis connection error'));
 
 app.addHook('onClose', async () => {
+  await stopNotification();
   await stopRecovery();
   redis.disconnect();
   await prisma.$disconnect();

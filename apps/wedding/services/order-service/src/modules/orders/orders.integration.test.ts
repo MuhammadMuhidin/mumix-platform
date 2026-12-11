@@ -31,6 +31,7 @@ beforeAll(async () => {
   await db.exec(await readFile('prisma/migrations/20261121133000_create_orders/migration.sql', 'utf8'));
   await db.exec(await readFile('prisma/migrations/20261122210000_theme_availability/migration.sql', 'utf8'));
   await db.exec(await readFile('prisma/migrations/20261122213000_default_new_themes_inactive/migration.sql', 'utf8'));
+  await db.exec(await readFile('prisma/migrations/20261212001000_notification_relay/migration.sql','utf8'));
   await db.exec("INSERT INTO \"ThemeAvailability\" (\"themeId\") VALUES ('floral'), ('classic')");
   socket = new PGLiteSocketServer({ db, port: 0 });
   await socket.start();
@@ -60,6 +61,7 @@ beforeEach(async () => {
     }
     return new Response(null, { status: 404 });
   }));
+  await prisma.$executeRaw`DELETE FROM notification_relay_outbox`;
   await prisma.order.deleteMany();
   await prisma.themeAvailability.deleteMany({ where: { themeId: 'future-theme' } });
   await prisma.themeAvailability.updateMany({ data: { active: true, version: 1 } });
@@ -96,6 +98,8 @@ async function createOrder() {
 describe('order lifecycle', () => {
   it('creates assignments, publishes them out of the pending list, and archives expired orders', async () => {
     const id = await createOrder();
+    const notices=await prisma.$queryRaw<{kind:string;order_id:string}[]>`SELECT kind,order_id FROM notification_relay_outbox WHERE order_id=${id}::uuid`;
+    expect(notices).toEqual([{kind:'invitation.assigned',order_id:id}]);
     const pending = () => app.inject({ url: '/admin/orders/pending', headers: adminHeaders });
     const history = () => app.inject({ url: '/orders/history', headers: customerHeaders });
 

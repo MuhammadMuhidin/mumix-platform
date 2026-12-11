@@ -150,6 +150,16 @@ test("aktivasi, snapshot, expiry, perpanjangan, pencabutan, suspend dan pemuliha
       events.rows.map((e) => e.action),
       ["ACTIVATE", "RENEW", "RENEW", "REVOKE", "ACTIVATE"],
     );
+    const notices=await op.query("SELECT kind FROM notification_outbox WHERE scope_id IN ($1,$2)",[a.tenant,a.id]);
+    const count=(kind:string)=>notices.rows.filter(row=>row.kind===kind).length;
+    assert.equal(count("subscription.activated"),1);
+    assert.equal(count("subscription.reactivated"),2);
+    assert.equal(count("subscription.renewed"),1);
+    assert.equal(count("subscription.revoked"),1);
+    assert.equal(count("account.deactivated"),1);
+    assert.equal(count("account.reactivated"),1);
+    assert.equal(count("account.password-updated"),1);
+
   } finally {
     await op.end();
   }
