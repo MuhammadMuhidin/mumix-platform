@@ -70,7 +70,8 @@ export const notificationWorker=createNotificationWorker({product:'booking',tran
    'booking.reschedule-requested':"SELECT 1 FROM reschedules WHERE tenant_id=$1 AND id=$2 AND state='pending' AND hold_until>now()",
    'booking.cancellation-requested':"SELECT 1 FROM cancellation_requests WHERE tenant_id=$1 AND id=$2 AND state='pending'",
   };
-  if(typeof job.kind!=='string'||!Object.hasOwn(checks,job.kind))return true;
-  if(typeof job.scope_id!=='string'||typeof job.subject_id!=='string')return false;
-  return tx(async client=>(await client.query(checks[job.kind],[job.scope_id,job.subject_id])).rowCount>0);
+  const kind=job.kind,tenant=job.scope_id,subject=job.subject_id;
+  if(typeof kind!=='string'||!Object.hasOwn(checks,kind))return true;
+  if(typeof tenant!=='string'||typeof subject!=='string')return false;
+  return tx(async client=>(await client.query(checks[kind],[tenant,subject])).rowCount>0);
  },createTransport:nodemailer.createTransport});

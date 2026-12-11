@@ -14,3 +14,7 @@ Build context produk independen. Jalankan `python3 packages/shared-smtp/sync.py`
 Jalankan `node --test packages/shared-smtp/index.test.mjs` untuk tes fondasi. Tes transaksi PostgreSQL ada di `apps/booking/tests/integration/shared-password-outbox.test.mjs` dan memakai transport injeksi. Jalankan pada fixture Booking disposable melalui gate integrasi produk.
 
 [OWASP Forgot Password Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) · [Nodemailer SMTP](https://nodemailer.com/smtp) · [PostgreSQL SELECT](https://www.postgresql.org/docs/current/sql-select.html) · [SMTP RFC 5321](https://www.rfc-editor.org/rfc/rfc5321)
+
+## Notifikasi sistem
+
+Lihat [kontrak notifikasi sistem](NOTIFICATIONS.md) untuk katalog event, outbox terpisah, pengingat, relay Wedding, kuota dan pengujian.

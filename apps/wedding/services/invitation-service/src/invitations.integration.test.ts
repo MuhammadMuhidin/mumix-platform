@@ -262,10 +262,14 @@ describe('invitation lifecycle', () => {
     expect(live.statusCode).toBe(200);
     const data = live.json().data;
     expect(data).toMatchObject({ status: 'LIVE', publishedAt: expect.any(String), expiredAt: null });
+    const queued=await prisma.$queryRaw<{kind:string;status:string}[]>`SELECT kind,status FROM notification_relay_outbox WHERE order_id=${orderId}::uuid ORDER BY kind`;
+    expect(queued).toEqual(['invitation.published','invitation.reminder-1','invitation.reminder-7'].map(kind=>({kind,status:'queued'})));
     expect((await expire(2)).statusCode).toBe(200);
     const ended = await app.inject({ url, headers: adminHeaders });
     expect(ended.statusCode).toBe(200);
     expect(ended.json().data).toMatchObject({ status: 'EXPIRED', publishedAt: data.publishedAt, expiredAt: expect.any(String) });
+    const afterExpiry=await prisma.$queryRaw<{kind:string;status:string}[]>`SELECT kind,status FROM notification_relay_outbox WHERE order_id=${orderId}::uuid ORDER BY kind`;
+    expect(afterExpiry).toEqual([{kind:'invitation.expired',status:'queued'},...['invitation.published','invitation.reminder-1','invitation.reminder-7'].map(kind=>({kind,status:'expired'}))]);
   });
 
   it('locks public and customer mutations after expiration even when Redis is stale', async () => {

@@ -17,15 +17,15 @@ export function createNotificationWorker(options) {
   async function claim() {
     return transaction(async tx => {
       await query(tx, "DELETE FROM notification_outbox WHERE key IN (SELECT key FROM notification_outbox WHERE " +
-        terminal + " AND updated_at < now()-interval '30 days' LIMIT 100 FOR UPDATE SKIP LOCKED)", []);
+        terminal + " AND updated_at < now()-interval '30 days' LIMIT 100 FOR UPDATE SKIP LOCKED) RETURNING key", []);
       await query(tx, "UPDATE notification_outbox SET status='expired'," + clearClaim +
-        " WHERE key IN (SELECT key FROM notification_outbox WHERE status IN ('queued','processing') AND valid_until<=now() AND (lease_until IS NULL OR lease_until<=now()) LIMIT 100 FOR UPDATE SKIP LOCKED)", []);
+        " WHERE key IN (SELECT key FROM notification_outbox WHERE status IN ('queued','processing') AND valid_until<=now() AND (lease_until IS NULL OR lease_until<=now()) LIMIT 100 FOR UPDATE SKIP LOCKED) RETURNING key", []);
       await query(tx, "UPDATE notification_outbox SET status='failed'," + clearClaim +
-        " WHERE key IN (SELECT key FROM notification_outbox WHERE status='processing' AND attempts>=4 AND lease_until<=now() LIMIT 100 FOR UPDATE SKIP LOCKED)", []);
+        " WHERE key IN (SELECT key FROM notification_outbox WHERE status='processing' AND attempts>=4 AND lease_until<=now() LIMIT 100 FOR UPDATE SKIP LOCKED) RETURNING key", []);
       // Serialize the quota decision across replicas of this product.
       const [lock] = await query(tx, "SELECT pg_try_advisory_xact_lock(41369271) AS acquired", []);
       if (!lock?.acquired) return null;
-      await query(tx,"DELETE FROM notification_send_budget WHERE day<(now() AT TIME ZONE 'Asia/Jakarta')::date-30",[]);
+      await query(tx,"DELETE FROM notification_send_budget WHERE day<(now() AT TIME ZONE 'Asia/Jakarta')::date-30 RETURNING day",[]);
       const [budget] = await query(tx,"SELECT attempts AS used FROM notification_send_budget WHERE day=(now() AT TIME ZONE 'Asia/Jakarta')::date",[]);
       // Seed only future reminders for currently active subscriptions; never replay
       // historical activation or expired notices when the feature is first deployed.
@@ -40,7 +40,7 @@ export function createNotificationWorker(options) {
         "AND NOT EXISTS(SELECT 1 FROM customer_email_change_notices WHERE status IN ('queued','processing') AND attempt_at<=now()) " +
         "ORDER BY priority,attempt_at,key LIMIT 1 FOR UPDATE SKIP LOCKED) " +
         "UPDATE notification_outbox o SET status='processing',attempts=attempts+1,claim_id=$1::uuid,lease_until=now()+interval '2 minutes',last_attempt_at=now(),updated_at=now() FROM candidate c WHERE o.key=c.key RETURNING o.*", [randomUUID(),used]);
-      if (job) await query(tx,"INSERT INTO notification_send_budget(day,attempts) VALUES((now() AT TIME ZONE 'Asia/Jakarta')::date,1) ON CONFLICT(day) DO UPDATE SET attempts=notification_send_budget.attempts+1",[]);
+      if (job) await query(tx,"INSERT INTO notification_send_budget(day,attempts) VALUES((now() AT TIME ZONE 'Asia/Jakarta')::date,1) ON CONFLICT(day) DO UPDATE SET attempts=notification_send_budget.attempts+1 RETURNING day",[]);
       return job ?? null;
     });
   }
@@ -71,7 +71,7 @@ export function createNotificationWorker(options) {
 
   async function finish(job, status, delay = 0) {
     await transaction(tx => query(tx, "UPDATE notification_outbox SET status=$3,attempt_at=now()+($4::int*interval '1 millisecond')," + clearClaim +
-      " WHERE key=$1 AND claim_id=$2::uuid AND status='processing'", [job.key,job.claim_id,status,delay]));
+      " WHERE key=$1 AND claim_id=$2::uuid AND status='processing' RETURNING key", [job.key,job.claim_id,status,delay]));
   }
 
   async function deliverNext(mailer) {
@@ -105,7 +105,9 @@ export function createNotificationWorker(options) {
   let timer;
   let pending;
   let mailer;
+  let failed=false;
   function startWorker() {
+    if (!env.SMTP_HOST && !env.SMTP_PASSWORD) return async () => {};
     if (running) throw new Error('NOTIFICATION_WORKER_ALREADY_STARTED');
     running = true;
     const tick = () => {
@@ -113,7 +115,8 @@ export function createNotificationWorker(options) {
       pending = Promise.resolve().then(async () => {
         mailer ??= createMailer(createTransport,env,product);
         await deliverNext(mailer);
-      }).catch(() => reportFailure()).finally(() => {
+        failed=false;
+      }).catch(() => { if(!failed)reportFailure(); failed=true; }).finally(() => {
         if (running) { timer = setTimeout(tick, 30_000); timer.unref(); }
       });
     };
