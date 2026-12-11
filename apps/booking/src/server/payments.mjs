@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {db,tx,HttpError,audit} from './db.mjs';
+import {tenantQuery,tx,HttpError,audit} from './db.mjs';
 import {privateBooking} from './public.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {expireHolds} from './engine.mjs';
@@ -48,7 +48,7 @@ export async function uploadEvidence(a,id,req){
 }
 export async function getEvidence(a,id,kind){
  parse(uuid,id);const table=kind==='proof'?'payment_proofs':kind==='operator'?'operator_evidence':null;if(!table)throw new HttpError(400,'Jenis tidak valid');
- const row=(await db().query('SELECT object_key FROM '+table+' WHERE tenant_id=$1 AND id=$2',[a.tenant_id,id])).rows[0];if(!row)throw new HttpError(404,'File tidak ditemukan');return imageResponse(row.object_key);
+ const row=(await tenantQuery(a.tenant_id,'SELECT object_key FROM '+table+' WHERE tenant_id=$1 AND id=$2',[a.tenant_id,id])).rows[0];if(!row)throw new HttpError(404,'File tidak ditemukan');return imageResponse(row.object_key);
 }
 const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('verify'),bookingId:uuid,proofId:uuid,amount:money,reason:z.string().trim().max(500),reference:name.optional()}),

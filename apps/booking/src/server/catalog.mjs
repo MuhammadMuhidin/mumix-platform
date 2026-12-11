@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {catalogImpact,enforceImpact} from './action-guard.mjs';
-import {db,HttpError,audit} from './db.mjs';
+import {tx,tenantScope,HttpError,audit} from './db.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {profile,service,resource,method,uuid,name,dateTime} from '../domain/config.mjs';
 import {calendarRange} from '../domain/workspace-dates.mjs';
@@ -20,7 +20,7 @@ async function noActive(c,t,kind,id){
 export async function catalog(a){if(a.role!=='owner'||!a.tenant_id)throw new HttpError(403,'Akses ditolak');
  const id=a.tenant_id;
  const queries=['SELECT id,name,slug,timezone,publication,published_at,expires_at,suspension,config FROM tenants WHERE id=$1','SELECT * FROM services WHERE tenant_id=$1 ORDER BY name LIMIT 500','SELECT * FROM resources WHERE tenant_id=$1 ORDER BY name LIMIT 500','SELECT * FROM service_resources WHERE tenant_id=$1','SELECT * FROM blocks WHERE tenant_id=$1 AND ends_at>now() ORDER BY starts_at LIMIT 500','SELECT * FROM payment_methods WHERE tenant_id=$1 ORDER BY label LIMIT 100',"SELECT id,username,active FROM accounts WHERE tenant_id=$1 AND role='staff' ORDER BY username LIMIT 100",'SELECT * FROM service_sessions WHERE tenant_id=$1 AND ends_at>now() ORDER BY starts_at LIMIT 500',"SELECT id,purpose,service_id,resource_id FROM media_assets WHERE tenant_id=$1 AND active AND purpose<>'qris' ORDER BY purpose,id LIMIT 500"];
- const [t,s,r,g,b,m,a2,ss,media]=await Promise.all(queries.map(q=>db().query(q,[id])));return {tenant:t.rows[0],services:s.rows,resources:r.rows,groups:g.rows,blocks:b.rows,methods:m.rows,staff:a2.rows,sessions:ss.rows,media:media.rows};
+ return tx(async client=>{await tenantScope(client,id);const [t,s,r,g,b,m,a2,ss,media]=await Promise.all(queries.map(q=>client.query(q,[id])));return {tenant:t.rows[0],services:s.rows,resources:r.rows,groups:g.rows,blocks:b.rows,methods:m.rows,staff:a2.rows,sessions:ss.rows,media:media.rows};},{readOnly:true});
 }
 export async function catalogCommand(a,cmd,preview=false){
  if(!cmd||typeof cmd.action!=='string')throw new HttpError(400,'Data tidak valid');

@@ -8,7 +8,15 @@ const {availability,createBooking}=await import('../../src/server/engine.mjs');c
 const dbAdmin=new pg.Client({connectionString:url});await dbAdmin.connect();
 const config={schedule:Array.from({length:7},(_,day)=>({day,start:0,end:1440})),leadMin:0,leadMax:43200,holdMinutes:30,retryMinutes:15,maxRetries:2,lateMinutes:15};
 const policy={pricing:'session',perParticipant:false,rates:[],depositKind:'percent',depositValue:50,settleBefore:'complete',refundRules:[],reschedule:{enabled:false,cutoffMinutes:0,maxChanges:0,confirmation:'manual'},fields:[],description:''};
-const q=(sql,params)=>dbAdmin.query(sql,params);
+// Fixtures explicitly select their tenant; the client remains booking_runtime.
+const q=async(sql,params=[])=>{
+ await dbAdmin.query('BEGIN');
+ try{
+  if(typeof params[0]==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params[0]))
+   await dbAdmin.query("SELECT set_config('booking.tenant_id',$1,true)",[params[0]]);
+  const result=await dbAdmin.query(sql,params);await dbAdmin.query('COMMIT');return result;
+ }catch(e){await dbAdmin.query('ROLLBACK');throw e;}
+};
 async function fixture(kind='exclusive'){
  const slug='test-'+randomUUID(),t=(await q("INSERT INTO tenants(slug,name,publication,published_at,expires_at,config) VALUES($1,'Fixture','live',now(),now()+interval '2 days',$2) RETURNING id",[slug,JSON.stringify(config)])).rows[0].id;
  const s=(await q("INSERT INTO services(tenant_id,name,confirmation,payment_mode,duration_min,duration_max,duration_step,min_participants,max_participants,price,config) VALUES($1,'Fixture','auto','onsite',60,60,60,1,4,10000,$2) RETURNING id",[t,JSON.stringify(policy)])).rows[0].id;
@@ -25,6 +33,25 @@ test('concurrent exclusive booking is serialized and replay is idempotent',async
  const index=all.findIndex(v=>v.status==='fulfilled'),ok=all[index].value,replay=await createBooking(f.slug,index===0?x:y);assert.equal(replay.id,ok.id);assert.equal(replay.token,ok.token);assert.equal((await status(ok.token)).id,ok.id);
 });
 test('shared capacity counts holds/confirmed bookings across connections',async()=>{const f=await fixture('shared'),x=await request(f),y=await request(f);const res=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(res.filter(v=>v.status==='fulfilled').length,1);});
+test('database RLS denies missing scope, foreign reads and writes, and resets after commit',async()=>{
+ const f=await fixture(),g=await fixture();
+ const client=await db().connect();
+ try{
+  await client.query('BEGIN');
+  assert.equal((await client.query('SELECT id FROM services')).rowCount,0);
+  await client.query("SELECT set_config('booking.tenant_id',$1,true)",[f.t]);
+  assert.deepEqual((await client.query('SELECT id FROM services')).rows.map(x=>x.id),[f.s]);
+  assert.equal((await client.query('SELECT id FROM services WHERE tenant_id=$1',[g.t])).rowCount,0);
+  assert.equal((await client.query("UPDATE services SET name='foreign' WHERE tenant_id=$1",[g.t])).rowCount,0);
+  await client.query('SAVEPOINT foreign_insert');
+  await assert.rejects(()=>client.query("INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,'Foreign','exclusive',1)",[g.t]),e=>e.code==='42501');
+  await client.query('ROLLBACK TO SAVEPOINT foreign_insert');
+  await client.query('COMMIT');
+  assert.equal((await client.query('SELECT id FROM services')).rowCount,0);
+ }finally{await client.query('ROLLBACK');client.release();}
+ const {tx,tenantScope}=await import('../../src/server/db.mjs');
+ await assert.rejects(()=>tx(async c=>{await tenantScope(c,f.t);await tenantScope(c,g.t);}),e=>e.status===403);
+});
 test('foreign service from another tenant and stale prices are rejected',async()=>{const f=await fixture(),g=await fixture();await assert.rejects(()=>availability(f.slug,{...f.range,serviceId:g.s}));const x=await request(f);await q('UPDATE services SET price=20000 WHERE tenant_id=$1 AND id=$2',[f.t,f.s]);await assert.rejects(()=>createBooking(f.slug,x),e=>e.status===409);});
 test('runtime readiness uses the actual restricted PostgreSQL role',async()=>{
  assert.equal(await runtimeRoleReady(),true);
@@ -309,7 +336,8 @@ test('weekly schedule calendar scopes overlapping historical records by tenant a
  const f=await fixture(),g=await fixture(),owner=await accountFor(f.t);
  const {catalogCalendar}=await import('../../src/server/catalog.mjs');
  const start='2026-12-01T15:00:00Z',end='2026-12-01T19:00:00Z';
- await q("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$3,$4,'Own'),($2,$3,$4,'Foreign')",[f.t,g.t,start,end]);
+ await q("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$2,$3,'Own')",[f.t,start,end]);
+ await q("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$2,$3,'Foreign')",[g.t,start,end]);
  const result=await catalogCalendar(owner.actor,'2026-12-01','blocks');assert.equal(result.entries.length,1);assert.equal(result.entries[0].reason,'Own');
  await assert.rejects(()=>catalogCalendar(owner.actor,'2026-02-31','blocks'),e=>e.status===400);
 });

@@ -1,9 +1,9 @@
-import {db} from './db.mjs';
+import {tenantQuery} from './db.mjs';
 import {profile} from '../domain/config.mjs';
 export async function bookingOnboarding(actor){
  if(actor.role!=='owner'||!actor.tenant_id||actor.suspension!=='none')return null;
  if(!actor.expires_at||new Date(actor.expires_at)<=new Date())return null;
- const {rows:[t]}=await db().query(`SELECT t.name,t.slug,t.timezone,t.config,t.publication,
+ const {rows:[t]}=await tenantQuery(actor.tenant_id,`SELECT t.name,t.slug,t.timezone,t.config,t.publication,
  EXISTS(SELECT 1 FROM resources WHERE tenant_id=t.id AND active) AS resource,
  EXISTS(SELECT 1 FROM services s WHERE s.tenant_id=t.id AND s.active AND EXISTS(SELECT 1 FROM service_resources g WHERE g.tenant_id=s.tenant_id AND g.service_id=s.id) AND NOT EXISTS(SELECT 1 FROM service_resources g JOIN resources r ON (r.tenant_id,r.id)=(g.tenant_id,g.resource_id) WHERE g.tenant_id=s.tenant_id AND g.service_id=s.id GROUP BY g.group_key HAVING count(*) FILTER(WHERE r.active)=0)) AS service,
  EXISTS(SELECT 1 FROM payment_methods WHERE tenant_id=t.id AND active) AS method,
