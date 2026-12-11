@@ -37,6 +37,7 @@ jobs:
           python3 -B infra/deploy/test-migration-backup.py
           python3 -B infra/deploy/check-migrations.py --base refs/remotes/origin/main
           python3 -B infra/deploy/test-migration-contract.py
+          python3 -B infra/deploy/test-doctor.py
           python3 -B .github/scripts/test-detect-changes.py
           python3 -B infra/runner/test-contract.py
       - name: All products (sequential)

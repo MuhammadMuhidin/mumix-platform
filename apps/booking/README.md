@@ -55,7 +55,7 @@ Operator build, checksum, migrasi, bootstrap admin via stdin jika belum ada, rea
 
 **Akun → Kata sandi pelanggan** menampilkan email tujuan dan status pengiriman terakhir serta tindakan pengiriman ulang yang sesuai. Verifikasi alamat bersama pelanggan sebelum menetapkan email pada akun dengan nama pengguna lama. Akun yang sama memakai email baru pada login berikutnya. Sesi lama dicabut ketika email ditetapkan. Lihat [konfigurasi SMTP dan verifikasi](../../infra/README.md).
 
-Update biasa tanpa approval/verification.json. Schema berubah: backup/restore terverifikasi lalu `BOOKING_MIGRATION_BACKUP_APPROVAL="$(git rev-parse HEAD)" make update PRODUCT=booking`. Jangan ubah migrasi lama. Pending hanya retry revisi sama/descendant dengan aksi dan manifest identik; periksa logs/status bila gagal, jangan hapus pending.json/volume. Restart/rollback ditolak saat pending; rollback hanya dengan checksum schema dan identitas image cocok (`make rollback PRODUCT=booking`). VERIFY_PUBLIC=1 setelah HTTPS aktif.
+Update biasa tanpa approval/verification.json. Schema berubah: operator otomatis membuat dan memverifikasi backup database sebelum migrasi; kegagalan menghentikan rollout. Jalankan `make update PRODUCT=booking`; latihan restore terisolasi tetap diperlukan. Jangan ubah migrasi lama. Pending hanya retry revisi sama/descendant dengan aksi dan manifest identik; periksa logs/status bila gagal, jangan hapus pending.json/volume. Restart/rollback ditolak saat pending; rollback hanya dengan checksum schema dan identitas image cocok (`make rollback PRODUCT=booking`). VERIFY_PUBLIC=1 setelah HTTPS aktif.
 
 ## Pengujian dan batas rilis
 

@@ -26,7 +26,8 @@ if [[ $action == update && -n ${DEPLOYED_REVISION:-} ]]; then
     exit 2
   fi
   current_tree=$(git rev-parse --verify "HEAD:apps/$product")
-  if [[ $deployed_tree == "$current_tree" ]]; then
+  # Shared implementation changes must not be skipped by a product-only tree comparison.
+  if [[ $deployed_tree == "$current_tree" ]] && git diff --quiet "$DEPLOYED_REVISION" HEAD -- packages design-system infra Makefile; then
     printf '%s\n' "Tree $product sama dengan rilis aktif. Tidak ada operasi Docker."
     exit 0
   fi
