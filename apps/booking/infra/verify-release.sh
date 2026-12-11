@@ -94,6 +94,8 @@ if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$fixture_password";
 printf '%s\n' "$fixture_password" | dc --profile provision run --rm -T --no-deps migrate scripts/admin.mjs fixture-admin
 dc up -d --no-build --wait --wait-timeout 240 frontend
 curl --fail --silent --show-error "http://127.0.0.1:$port/api/health"
+curl --fail --silent --show-error "http://127.0.0.1:$port/api/health/live"
+curl --fail --silent --show-error "http://127.0.0.1:$port/api/health/ready"
 # Assert rendered pages, not only health endpoints.
 curl --fail --silent --show-error --max-time 45 "http://127.0.0.1:$port/" | python3 -B ../../infra/http/assert-page.py footer
 curl --fail --silent --show-error --max-time 45 "http://127.0.0.1:$port/login" | python3 -B ../../infra/http/assert-page.py login

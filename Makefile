@@ -24,6 +24,7 @@ help:
 		'  backup-status   Inventaris bukti backup lokal tanpa perubahan.' \
 		'  backup-verify   Periksa checksum arsip lokal yang didukung.' \
 		'  backup          Backup penuh Cash melalui operator existing; PRODUCT=cash saja.' \
+		'  cleanup  Dry-run default; penghapusan tag frontend hanya PRODUCT=order|booking DRY_RUN=0.' \
 		'  status    Lihat status container produk.' \
 		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
 		'  restart   Restart layanan aplikasi dan periksa kesehatan.' \
@@ -110,3 +111,7 @@ release-status backup-status backup-verify:
 backup:
 	@test "$${PRODUCT:-}" = cash && test "$${CASH_PROJECT:-cash}" = cash && test -z "$${CASH_STATE_ROOT:-}" || { echo 'Backup penuh root saat ini hanya mendukung project produksi cash.' >&2; exit 2; }
 	@cd apps/cash && python3 -B infra/ops.py backup
+
+.PHONY: cleanup
+cleanup:
+	@case "$${DRY_RUN:-1}" in 1) python3 -B infra/deploy/cleanup.py "$${PRODUCT:-}" ;; 0) python3 -B infra/deploy/cleanup.py "$${PRODUCT:-}" --apply ;; *) echo 'Gunakan DRY_RUN=1 atau 0.' >&2; exit 2;; esac

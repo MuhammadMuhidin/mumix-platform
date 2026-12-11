@@ -39,6 +39,7 @@ jobs:
           python3 -B infra/deploy/test-migration-contract.py
           python3 -B infra/deploy/test-doctor.py
           python3 -B infra/deploy/test-platform-audit.py
+          python3 -B infra/deploy/test-cleanup.py
           python3 -B .github/scripts/test-detect-changes.py
           python3 -B infra/runner/test-contract.py
       - name: All products (sequential)
