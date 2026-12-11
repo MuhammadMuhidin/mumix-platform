@@ -8,6 +8,7 @@ import { PrismaClient } from '@/generated/prisma/client';
 import { createInvitationsRepo, createInvitationsUseCases, createOrderSync } from '@/modules/invitations';
 import { createMusicRepo, createMusicUseCases } from '@/modules/music';
 import { createInvitationRedis } from '@/shared/redis';
+import { createInvitationPostgresState } from '@/shared/postgres-state';
 import { createAuthClient, createOrderClient } from '@/shared/service-client';
 
 const admin = { id: '00000000-0000-4000-8000-000000000001', email: 'admin@example.com', role: 'ADMIN' };
@@ -59,7 +60,7 @@ const syncCalls: { status: string; expectedVersion: number; requestId: string | 
 beforeAll(async () => {
   db = await PGlite.create();
   await db.exec(await readFile('prisma/migrations/20261121150000_create_invitations/migration.sql', 'utf8'));
-  for (const migration of ['20261122160000_theme_presentations', '20261122210000_theme_pricing_version', '20261203090000_music_library', '20261209070000_discard_rejected_music', '20261212001000_notification_relay']) {
+  for (const migration of ['20261122160000_theme_presentations', '20261122210000_theme_pricing_version', '20261203090000_music_library', '20261209070000_discard_rejected_music', '20261212001000_notification_relay', '20261212002000_postgres_guest_limits']) {
     await db.exec(await readFile(`prisma/migrations/${migration}/migration.sql`, 'utf8'));
   }
   socket = new PGLiteSocketServer({ db, port: 0, maxConnections: 4 });
@@ -83,6 +84,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await prisma.$executeRaw`DELETE FROM notification_relay_outbox`;
+  await prisma.$executeRaw`DELETE FROM wedding_guest_windows`;
   await prisma.orderStatusEvent.deleteMany();
   await prisma.guestWish.deleteMany();
   await prisma.guestRsvp.deleteMany();
@@ -316,6 +318,27 @@ describe('invitation lifecycle', () => {
       ['LIVE', 1], ['LIVE', 1], ['EXPIRED', 2],
     ]);
     expect(order.status).toBe('EXPIRED');
+  });
+});
+
+describe('PostgreSQL guest state candidate', () => {
+  it('limits five submissions per kind, slug and IP, expires and denies on DB failure', async () => {
+    const state=createInvitationPostgresState(prisma);
+    for(let i=0;i<5;i++) expect(await state.allow('wish',slug,'192.0.2.1')).toBe(true);
+    expect(await state.allow('wish',slug,'192.0.2.1')).toBe(false);
+    expect(await state.allow('rsvp',slug,'192.0.2.1')).toBe(true);
+    expect(await state.allow('wish',slug,'192.0.2.2')).toBe(true);
+    expect(await state.allow('wish','different-slug','192.0.2.1')).toBe(true);
+    const rows=await prisma.$queryRaw<{key:string; size:number}[]>`
+      SELECT key,cardinality(attempts) AS size FROM wedding_guest_windows`;
+    expect(rows.every(row=>/^[0-9a-f]{64}$/.test(row.key)&&row.size<=5)).toBe(true);
+    expect(await state.get(slug)).toBeUndefined();
+    await prisma.$executeRaw`UPDATE wedding_guest_windows
+      SET attempts=ARRAY[clock_timestamp()-interval '61 seconds'], expires_at=clock_timestamp()-interval '1 second'`;
+    expect(await state.allow('wish',slug,'192.0.2.1')).toBe(true);
+    const query=vi.spyOn(prisma,'$queryRaw').mockRejectedValueOnce(new Error('Database unavailable'));
+    try { expect(await state.allow('wish',slug,'192.0.2.1')).toBe(false); }
+    finally { query.mockRestore(); }
   });
 });
 

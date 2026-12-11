@@ -265,7 +265,8 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL).each(['redis', 'postgres'
     } else {
       const rows = await prisma.$queryRaw<{ttl: number; token_hash: string}[]>`
         SELECT extract(epoch FROM expires_at-clock_timestamp())::float8 AS ttl,token_hash
-        FROM wedding_auth_sessions WHERE namespace=${namespace} AND user_id=${adminId}::uuid`;
+        FROM wedding_auth_sessions WHERE namespace=${namespace} AND user_id=${adminId}::uuid
+        AND token_hash=${createHash('sha256').update(adminToken).digest('hex')}`;
       expect(rows).toHaveLength(1);
       expect(rows[0]?.ttl).toBeGreaterThan(0);
       expect(rows[0]?.ttl).toBeLessThanOrEqual(ttlSeconds);
