@@ -1,3 +1,4 @@
+import {createNotificationWorker} from "@/shared/password-email/notification-worker.mjs";
 import nodemailer from "nodemailer";
 import {Prisma} from "@/generated/prisma/client";
 import {config} from "@/shared/config";
@@ -76,3 +77,5 @@ export const passwordRecovery=createRecovery({
   },
   createTransport:nodemailer.createTransport,
 });
+
+export const notificationWorker=createNotificationWorker({product:"order",transaction:<T>(work:(tx:Tx)=>Promise<T>)=>db("control").$transaction(work),query,createTransport:nodemailer.createTransport});

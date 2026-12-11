@@ -1,3 +1,4 @@
+import {createNotificationWorker} from '../shared/password-email/notification-worker.mjs';
 import nodemailer from 'nodemailer';
 import argon2 from 'argon2';
 import {createRecovery,normalizeEmail} from '../shared/password-email/recovery.mjs';
@@ -60,3 +61,5 @@ export const passwordRecovery=createRecovery({
  },
  createTransport:nodemailer.createTransport,
 });
+
+export const notificationWorker=createNotificationWorker({product:'booking',transaction:tx,async query(client,sql,values){return (await client.query(sql,values)).rows;},createTransport:nodemailer.createTransport});

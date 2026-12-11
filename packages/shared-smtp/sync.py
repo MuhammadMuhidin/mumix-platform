@@ -11,7 +11,7 @@ APPS = (
     "apps/order",
     "apps/wedding/services/auth-service",
 )
-FILES = ("index.mjs", "index.d.mts", "recovery.mjs", "recovery.d.mts", "message.mjs", "marks.mjs")
+FILES = ("index.mjs", "index.d.mts", "recovery.mjs", "recovery.d.mts", "message.mjs", "marks.mjs", "notification.mjs", "notification-worker.mjs", "notification-worker.d.mts")
 
 
 def main():

@@ -1,0 +1,110 @@
+// Synced from packages/shared-smtp. Run packages/shared-smtp/sync.py.
+import { randomUUID } from 'node:crypto';
+import { env as runtimeEnv } from 'node:process';
+import { setTimeout, clearTimeout } from 'node:timers';
+import { createMailer, normalizeEmail, retryDelay } from './index.mjs';
+import { renderSystemNotification } from './notification.mjs';
+
+const terminal = "status IN ('accepted','failed','expired')";
+const clearClaim = 'claim_id=NULL, lease_until=NULL, updated_at=clock_timestamp()';
+
+// No SMTP call runs in a database transaction. A lost lease after acceptance may
+// cause redelivery; the stable Message-ID mitigates, but cannot eliminate, this.
+export function createNotificationWorker({ product, transaction, query, createTransport,
+  env = runtimeEnv, reportFailure = () => console.error('[notification] Pemrosesan antrean gagal.') }) {
+  async function claim() {
+    return transaction(async tx => {
+      await query(tx, "DELETE FROM notification_outbox WHERE key IN (SELECT key FROM notification_outbox WHERE " +
+        terminal + " AND updated_at < now()-interval '30 days' LIMIT 100)", []);
+      await query(tx, "UPDATE notification_outbox SET status='expired'," + clearClaim +
+        " WHERE key IN (SELECT key FROM notification_outbox WHERE status IN ('queued','processing') AND valid_until<=now() AND (lease_until IS NULL OR lease_until<=now()) LIMIT 100)", []);
+      await query(tx, "UPDATE notification_outbox SET status='failed'," + clearClaim +
+        " WHERE key IN (SELECT key FROM notification_outbox WHERE status='processing' AND attempts>=4 AND lease_until<=now() LIMIT 100)", []);
+      // Serialize the quota decision across replicas of this product.
+      const [lock] = await query(tx, "SELECT pg_try_advisory_xact_lock(41369271) AS acquired", []);
+      if (!lock?.acquired) return null;
+      const [budget] = await query(tx, "SELECT count(*)::int AS used FROM notification_outbox WHERE last_attempt_at>=date_trunc('day',now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'", []);
+      if (Number(budget?.used) >= 60) return null;
+      const [job] = await query(tx, "WITH candidate AS (SELECT key FROM notification_outbox WHERE " +
+        "valid_until>now() AND attempts<4 AND ((status='queued' AND attempt_at<=now()) OR (status='processing' AND lease_until<=now())) " +
+        "AND NOT EXISTS(SELECT 1 FROM customer_password_outbox WHERE status IN ('queued','processing') AND attempt_at<=now()) " +
+        "AND NOT EXISTS(SELECT 1 FROM customer_email_change_notices WHERE status IN ('queued','processing') AND attempt_at<=now()) " +
+        "ORDER BY priority,attempt_at,key LIMIT 1 FOR UPDATE SKIP LOCKED) " +
+        "UPDATE notification_outbox o SET status='processing',attempts=attempts+1,claim_id=$1::uuid,lease_until=now()+interval '2 minutes',last_attempt_at=now(),updated_at=now() FROM candidate c WHERE o.key=c.key RETURNING o.*", [randomUUID()]);
+      return job ?? null;
+    });
+  }
+
+  async function recipient(job) {
+    return transaction(async tx => {
+      const [row] = await query(tx, "SELECT r.email,r.enabled,r.deadline,r.subscription_state FROM notification_recipients r " +
+        "JOIN notification_outbox o ON ((o.scope='account' AND r.account_id=o.scope_id) OR (o.scope='tenant' AND r.tenant_id=o.scope_id)) " +
+        "WHERE o.key=$1 AND o.claim_id=$2::uuid AND o.lease_until>now() AND o.valid_until>now()", [job.key,job.claim_id]);
+      if (!row) return null;
+      if (job.kind === 'account.deactivated') {
+        if (row.enabled) return null;
+      } else if (!row.enabled) return null;
+      if (job.kind.startsWith('subscription.')) {
+        const kind = job.kind;
+        if (kind === 'subscription.revoked') {
+          if (row.subscription_state !== 'revoked') return null;
+        } else {
+          if (!row.deadline || !job.deadline || +new Date(row.deadline) !== +new Date(job.deadline)) return null;
+          if (kind === 'subscription.expired' ? row.subscription_state !== 'expired' : row.subscription_state !== 'active') return null;
+        }
+      }
+      try { return normalizeEmail(row.email); } catch { return null; }
+    });
+  }
+
+  async function finish(job, status, delay = 0) {
+    await transaction(tx => query(tx, "UPDATE notification_outbox SET status=$3,attempt_at=now()+($4::int*interval '1 millisecond')," + clearClaim +
+      " WHERE key=$1 AND claim_id=$2::uuid AND status='processing'", [job.key,job.claim_id,status,delay]));
+  }
+
+  async function deliverNext(mailer) {
+    const job = await claim();
+    if (!job) return false;
+    const to = await recipient(job);
+    if (!to) { await finish(job, 'expired'); return true; }
+    let failure;
+    try {
+      await mailer.send(renderSystemNotification(product,job.kind,{to,key:job.key,deadline:job.deadline ? new Date(job.deadline) : undefined}));
+    } catch (error) { failure = error; }
+    if (failure) {
+      const delay = retryDelay(Number(job.attempts), failure);
+      await finish(job, delay === null ? 'failed' : 'queued', delay ?? 0);
+    } else {
+      await finish(job, 'accepted');
+    }
+    return true;
+  }
+
+  let running = false;
+  let timer;
+  let pending;
+  let mailer;
+  function startWorker() {
+    if (running) throw new Error('NOTIFICATION_WORKER_ALREADY_STARTED');
+    running = true;
+    const tick = () => {
+      if (!running) return;
+      pending = Promise.resolve().then(async () => {
+        mailer ??= createMailer(createTransport,env,product);
+        await deliverNext(mailer);
+      }).catch(() => reportFailure()).finally(() => {
+        if (running) { timer = setTimeout(tick, 30_000); timer.unref(); }
+      });
+    };
+    timer = setTimeout(tick, 30_000);
+    timer.unref();
+    return async () => {
+      running = false;
+      clearTimeout(timer);
+      await pending;
+      mailer?.close();
+      mailer = undefined;
+    };
+  }
+  return { deliverNext, startWorker };
+}

@@ -4,7 +4,7 @@ import { createAuthRepo, createAuthUseCases, createSessionStore } from '@/module
 import { createUsersRepo, createUsersUseCases } from '@/modules/users';
 import { createPrisma } from '@/shared/prisma';
 import { createRedis } from '@/shared/redis';
-import { createWeddingRecovery } from '@/modules/auth/customer-recovery';
+import { createWeddingRecovery, createWeddingNotificationWorker } from '@/modules/auth/customer-recovery';
 
 const config = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4001),
@@ -28,10 +28,12 @@ const app = createApp({
   recovery,
 });
 const stopRecovery = recovery.startWorker();
+const stopNotification = createWeddingNotificationWorker(prisma).startWorker();
 
 redis.on('error', () => app.log.warn('Redis connection error'));
 
 app.addHook('onClose', async () => {
+  await stopNotification();
   await stopRecovery();
   redis.disconnect();
   await prisma.$disconnect();
