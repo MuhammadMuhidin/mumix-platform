@@ -25,6 +25,7 @@ help:
 		'  backup-status   Inventaris bukti backup lokal tanpa perubahan.' \
 		'  backup-verify   Periksa checksum arsip lokal yang didukung.' \
 		'  backup          Backup DB+objek, PRODUCT=cash|order|booking (maintenance window).' \
+		'  restore-drill  PostgreSQL disposable Order/Booking; ARCHIVE, DRILL_IMAGE, DRILL_CONFIRM=1.' \
 		'  cleanup  Dry-run default; penghapusan tag frontend hanya PRODUCT=order|booking DRY_RUN=0.' \
 		'  status    Lihat status container produk.' \
 		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
@@ -119,3 +120,7 @@ cleanup:
 .PHONY: monitor
 monitor:
 	@python3 -B infra/deploy/doctor.py "$${PRODUCT:-}" --public --strict
+
+.PHONY: restore-drill
+restore-drill:
+	@DRILL_CONFIRM="$${DRILL_CONFIRM:-0}" python3 -B infra/deploy/restore-drill.py "$${PRODUCT:-}" --archive "$${ARCHIVE:-}" --image "$${DRILL_IMAGE:-}"

@@ -69,6 +69,7 @@ jobs:
           python3 -B infra/deploy/test-cleanup.py || failed=1
           python3 -B infra/deploy/test-business-backup.py || failed=1
           python3 -B infra/deploy/test-archive-verify.py || failed=1
+          python3 -B infra/deploy/test-restore-drill.py || failed=1
           python3 infra/deploy/test-no-published-ports.py || failed=1
           python3 infra/deploy/test-make-contract.py || failed=1
           python3 infra/deploy/test-resources.py || failed=1
