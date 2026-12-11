@@ -24,6 +24,7 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Shared Contracts
         run: |
           python3 -B design-system/sync-brand.py --check
@@ -34,6 +35,8 @@ jobs:
           python3 -B infra/deploy/test-resources.py
           python3 -B infra/deploy/test-resource-adjust.py
           python3 -B infra/deploy/test-migration-backup.py
+          python3 -B infra/deploy/check-migrations.py --base refs/remotes/origin/main
+          python3 -B infra/deploy/test-migration-contract.py
           python3 -B .github/scripts/test-detect-changes.py
           python3 -B infra/runner/test-contract.py
       - name: All products (sequential)
