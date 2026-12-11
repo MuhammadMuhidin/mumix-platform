@@ -7,7 +7,7 @@ import { createMediaJobs } from '@/shared/jobs';
 import { redisErrorCode } from '@/shared/redis-error';
 import { createObjectStore } from '@/shared/storage';
 
-export function createRuntime(defaultPort: number) {
+export function createRuntime(defaultPort: number, env: NodeJS.ProcessEnv = process.env) {
   const config = z.object({
     PORT: z.coerce.number().int().min(1).max(65535).default(defaultPort),
     DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
@@ -16,7 +16,7 @@ export function createRuntime(defaultPort: number) {
     MINIO_ACCESS_KEY: z.string().min(1),
     MINIO_SECRET_KEY: z.string().min(1),
     MINIO_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/).default('wedding-media'),
-  }).parse(process.env);
+  }).parse(env);
 
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: config.DATABASE_URL, connectionTimeoutMillis: 5000 }),
