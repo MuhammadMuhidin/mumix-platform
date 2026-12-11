@@ -138,3 +138,5 @@ test('password status reflects link completion and only incomplete resets can be
 
 // Run the system notification contracts in the existing shared SMTP CI gate.
 import './notification.test.mjs';
+
+import './notification-worker.test.mjs';

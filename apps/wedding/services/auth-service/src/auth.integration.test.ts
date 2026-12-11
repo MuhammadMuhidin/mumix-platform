@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { hash } from 'argon2';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '@/app';
@@ -7,6 +7,7 @@ import { createUsersRepo, createUsersUseCases } from '@/modules/users';
 import { createPrisma } from '@/shared/prisma';
 import { createRedis } from '@/shared/redis';
 import { createWeddingRecovery } from '@/modules/auth/customer-recovery';
+import { createWeddingNotificationRelay } from '@/modules/auth/notification-relay';
 import { openToken } from '@/shared/password-email/index.mjs';
 
 const { TEST_DATABASE_URL, TEST_REDIS_URL } = process.env;
@@ -35,6 +36,7 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
   let adminId: string;
   let recovery: ReturnType<typeof createWeddingRecovery>;
   const testKey = randomBytes(32).toString('hex');
+  const relayToken=randomBytes(32).toString('hex');
 
   beforeAll(async () => {
     if (!TEST_DATABASE_URL || !TEST_REDIS_URL) throw new Error('Missing test infrastructure configuration');
@@ -54,6 +56,7 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
       auth: createAuthUseCases(createAuthRepo(prisma, recovery), createSessionStore(redis, ttlSeconds, namespace)),
       users: createUsersUseCases(createUsersRepo(prisma, recovery)),
     }, false);
+    createWeddingNotificationRelay(prisma,relayToken,'http://order.example.test','http://invitation.example.test').register(app);
     const admin = await prisma.user.create({
       data: { email: adminEmail, passwordHash: await hash(password), role: 'ADMIN' },
     });
@@ -65,6 +68,7 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     try {
       await app?.close();
       if (prisma) {
+        await prisma.$executeRaw`DELETE FROM notification_outbox o USING "User" u WHERE o.scope_id=u.id AND u.email LIKE ${'%' + domain}`;
         await prisma.$executeRaw`DELETE FROM customer_password_outbox o USING customer_password_tokens t, "User" u
           WHERE o.id=t.id AND u.id=t.account_id AND u.email LIKE ${'%' + domain}`;
         await prisma.$executeRaw`DELETE FROM customer_password_tokens t USING "User" u
@@ -98,6 +102,20 @@ describe.skipIf(!TEST_DATABASE_URL || !TEST_REDIS_URL)('auth and users with Post
     } });
     return response.json<{ data: { id: string; email: string; version: number } }>().data;
   }
+
+  it('accepts only authenticated internal invitation events and deduplicates relay retries',async()=>{
+    const customer=await provisionCustomer('notification'+domain);
+    const orderId=randomUUID();
+    const payload={kind:'invitation.assigned',accountId:customer.id,orderId,deadline:null,validUntil:new Date(Date.now()+3600000).toISOString()};
+    const url='/internal/system-notifications';
+    expect((await app.inject({method:'POST',url,payload})).statusCode).toBe(401);
+    const credential=createHmac('sha256',relayToken).update('mumix/wedding/system-notification/v1').digest('hex');
+    const headers=bearer(credential);
+    expect((await app.inject({method:'POST',url,headers,payload:{...payload,to:'untrusted@example.test'}})).statusCode).toBe(400);
+    for(let i=0;i<2;i++)expect((await app.inject({method:'POST',url,headers,payload})).statusCode).toBe(202);
+    const jobs=await prisma.$queryRaw<{kind:string;subject_id:string}[]>`SELECT kind,subject_id FROM notification_outbox WHERE scope_id=${customer.id}::uuid`;
+    expect(jobs).toEqual([{kind:'invitation.assigned',subject_id:orderId}]);
+  });
 
   async function queuedToken(user: { id: string; email: string }, purpose: 'setup' | 'reset' | 'email-change') {
     const [job] = await prisma.$queryRaw<{ id: string; expires_at: Date; payload: string }[]>`

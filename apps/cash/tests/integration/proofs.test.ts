@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
 import { paymentFixture, enableProofs } from "../payment-fixture";
-import { label, uid, operator } from "../fixtures";
+import { label, uid, operator, control } from "../fixtures";
 import { changePortal } from "../../src/modules/tenant/service";
 import {
   submitSelfProof,
@@ -14,6 +14,14 @@ import { db } from "../../src/shared/db";
 import { config } from "../../src/shared/config";
 import { fileDigest, receiptLimit } from "../../src/modules/finance/images";
 import { scan } from "../../src/modules/finance/scan";
+
+async function proofNotifications(tenant:string){
+  const pool=control();
+  try {
+    const result=await pool.query("SELECT count(*)::int AS n FROM notification_outbox WHERE kind='cash.proof-ready' AND scope_id=$1",[tenant]);
+    return result.rows[0].n;
+  }finally{await pool.end();}
+}
 
 test("bukti mandiri, karantina dan verifikasi transfer oleh pemilik", async () => {
   const { a, f, ids, pay, second, send, snapshot } = await paymentFixture(),
@@ -66,6 +74,7 @@ test("bukti mandiri, karantina dan verifikasi transfer oleh pemilik", async () =
   // Model an interrupted process between metadata reservation and private object write.
   const [stage] = await db("public").$queryRaw<{ id: string }[]>`
     SELECT id FROM submit_self_proof(${slug},${code},NULL::date,ARRAY[${ids[0]}::uuid],${fileDigest(bytes)},'image/png',${bytes.length}::int,false,${uid()}::uuid)`;
+  assert.equal(await proofNotifications(a.tenant),0);
   await assert.rejects(readProof(a.token, stage.id), { status: 404 });
   await assert.rejects(
     send({ action: "APPROVE_PROOF", id: stage.id, date: pay.date }),
@@ -73,6 +82,7 @@ test("bukti mandiri, karantina dan verifikasi transfer oleh pemilik", async () =
   );
   assert.deepEqual(await submit(), { submitted: true });
   assert.deepEqual(await submit(), { submitted: true });
+  assert.equal(await proofNotifications(a.tenant),1);
   const [pending] = (await listFinance(a.token, { view: "proofs" })).rows;
   assert.equal(pending.status, "PENDING");
   assert.equal((await snapshot()).payments, 0);

@@ -59,7 +59,7 @@ const syncCalls: { status: string; expectedVersion: number; requestId: string | 
 beforeAll(async () => {
   db = await PGlite.create();
   await db.exec(await readFile('prisma/migrations/20261121150000_create_invitations/migration.sql', 'utf8'));
-  for (const migration of ['20261122160000_theme_presentations', '20261122210000_theme_pricing_version', '20261203090000_music_library', '20261209070000_discard_rejected_music']) {
+  for (const migration of ['20261122160000_theme_presentations', '20261122210000_theme_pricing_version', '20261203090000_music_library', '20261209070000_discard_rejected_music', '20261212001000_notification_relay']) {
     await db.exec(await readFile(`prisma/migrations/${migration}/migration.sql`, 'utf8'));
   }
   socket = new PGLiteSocketServer({ db, port: 0, maxConnections: 4 });
@@ -82,6 +82,7 @@ beforeAll(async () => {
 }, 15_000);
 
 beforeEach(async () => {
+  await prisma.$executeRaw`DELETE FROM notification_relay_outbox`;
   await prisma.orderStatusEvent.deleteMany();
   await prisma.guestWish.deleteMany();
   await prisma.guestRsvp.deleteMany();
