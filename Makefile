@@ -51,7 +51,7 @@ help:
 		'  - Cash: isi anggaran CPU/RAM dan konfigurasi operator di apps/cash/.env, lalu ulangi config.' \
 		'  - Cash: network proxy tetap di Compose produksi; pastikan NPM terhubung.' \
 		'  - Cash, Wedding, Order dan Booking: bootstrap admin saat deploy; target admin untuk cadangan.' \
-		'  - Booking: verifikasi lengkap terpisah; migrasi pada update beda schema memerlukan backup terverifikasi.' \
+		'  - Migrasi beda schema: backup otomatis sebelum migrasi; kegagalan menghentikan update.' \
 		'  - VERIFY_PUBLIC=1 memeriksa HTTPS publik; default hanya kesehatan internal.' \
 		'  - Rollback Landing: ROLLBACK_IMAGE=<tag yang disimpan>.' \
 		'  - Rollback Wedding: ROLLBACK_REVISION=<SHA penuh rilis sebelumnya>.' \

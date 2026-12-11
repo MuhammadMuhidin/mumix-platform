@@ -201,6 +201,15 @@ def verify_existing_engines():
         require(actual==model[service]["image"],
                 "Perubahan engine Booking memerlukan backup dan cutover terverifikasi; jangan ganti image di volume produksi lama.")
 
+def migration_backup(prior, expected, backup_id=None):
+    context = hashlib.sha256(json.dumps([prior["schema"], expected], sort_keys=True).encode()).hexdigest()
+    command = [sys.executable, str(ROOT.parents[1] / "infra/deploy/migration-backup.py"),
+               "verify" if backup_id else "create", "booking", context]
+    if backup_id:
+        command.append(backup_id)
+    return subprocess.check_output([*command, "booking"], text=True).strip()
+
+
 def rollout(action, prior, pending, record_path, pending_path):
     clean()
     expected=schema()
@@ -212,9 +221,6 @@ def rollout(action, prior, pending, record_path, pending_path):
         if prior["revision"]==revision:
             print("Revisi Booking sudah aktif dan sehat.")
             return
-    if prior and prior["schema"]!=expected:
-        # A schema-changing update retains the existing explicit backup safeguard.
-        require(os.environ.get("BOOKING_MIGRATION_BACKUP_APPROVAL")==revision,"Backup terverifikasi dan persetujuan migrasi diperlukan (BOOKING_MIGRATION_BACKUP_APPROVAL=SHA).")
     volume_names = set(output(["docker", "volume", "ls", "--format", "{{.Name}}"]).splitlines())
     require(not volume_names & {"booking_database", "booking_objects"},
             "Volume Booking lama ditemukan; gunakan instalasi bersih atau restore terverifikasi.")
@@ -225,7 +231,10 @@ def rollout(action, prior, pending, record_path, pending_path):
     build()
     runtime=checked_image(revision)
     run(["docker","network","inspect","proxy"],stdout=subprocess.DEVNULL)
-    write(pending_path,{"revision":revision,"action":action,"schema":expected})
+    pending_record = {"revision":revision,"action":action,"schema":expected}
+    if pending and pending.get("migration_backup"):
+        pending_record["migration_backup"] = pending["migration_backup"]
+    write(pending_path,pending_record)
     compose("up","-d","--no-build","--wait","postgres","minio")
     applied=applied_schema()
     check_prefix(applied,expected)
@@ -235,6 +244,13 @@ def rollout(action, prior, pending, record_path, pending_path):
             require(applied==prior["schema"],"Database berubah sejak rilis aktif.")
     # Stop the old frontend before provisioning or migrating, including retry.
     compose("stop","frontend")
+    if prior and prior["schema"] != expected:
+        backup_id = pending_record.get("migration_backup")
+        if not backup_id:
+            require(applied_schema() == prior["schema"],
+                    "Migrasi sudah berubah tanpa backup tercatat; lakukan pemulihan terverifikasi.")
+        pending_record["migration_backup"] = migration_backup(prior, expected, backup_id)
+        write(pending_path, pending_record)
     compose("--profile","provision","run","--rm","-T","--no-deps","storage-init")
     compose("--profile","provision","run","--rm","-T","--no-deps","migrate")
     require(applied_schema()==expected,"Histori migrasi tidak sama dengan checkout.")

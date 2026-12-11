@@ -10,3 +10,5 @@ services/*/src/generated/prisma/
 
 security-sbom-*.json
 __pycache__/
+
+.state/
