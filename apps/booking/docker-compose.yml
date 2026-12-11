@@ -1,6 +1,10 @@
 name: booking
+x-logging: &bounded-logging
+  driver: local
+  options: {max-size: "10m", max-file: "3"}
 services:
   frontend:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-frontend
     image: booking-frontend:${BOOKING_REVISION:?}
     build:
@@ -44,6 +48,7 @@ services:
       retries: 12
       start_period: 30s
   postgres:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-postgres
     image: booking-postgres:17.12-alpine-20261209
     build: {context: ./infra, dockerfile: postgres.Dockerfile}
@@ -68,6 +73,7 @@ services:
       timeout: 5s
       retries: 20
   minio:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-minio
     image: booking-minio:chainguard-20261209
     build: {context: ./infra, dockerfile: minio.Dockerfile}
@@ -81,7 +87,13 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
     volumes: [minio_data:/data]
     networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 MC_HOST_local=http://127.0.0.1:9000 mc ready local"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
   storage-init:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-storage-init
     image: booking-minio:chainguard-20261209
     pull_policy: never
@@ -93,6 +105,7 @@ services:
       STORAGE_PASSWORD: ${STORAGE_PASSWORD:?}
     networks: [private]
   migrate:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-migrate
     image: booking-operator:${BOOKING_REVISION:?}
     profiles: [provision]

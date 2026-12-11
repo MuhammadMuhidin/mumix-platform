@@ -338,6 +338,38 @@ prepare_images
         self.assertTrue(all((directory / name).is_file() for name in excluded))
         self.assertIn("npm run test:security", cash)
 
+    def test_platform_runtime_logging_and_storage_health(self):
+        # Static source contract. Docker Compose resolution and runtime probes
+        # remain separate, because CI Light has no Docker socket.
+        repo = ROOT.parents[1]
+        cases = {
+            "apps/landing/docker-compose.yml": ("frontend",),
+            "apps/wedding/docker-compose.yml": ("frontend", "core", "backend", "worker",
+                                                  "postgres", "redis-app", "redis-queue", "minio"),
+            "apps/order/docker-compose.yml": ("frontend", "postgres", "minio"),
+            "apps/booking/docker-compose.yml": ("frontend", "postgres", "minio"),
+            "apps/cash/docker-compose.runtime.yml": ("frontend", "postgres", "minio"),
+            "infra/scanner/docker-compose.yml": ("scanner",),
+        }
+        import re
+        for filename, names in cases.items():
+            with self.subTest(file=filename):
+                source = (repo / filename).read_text()
+                self.assertIn("driver: local", source)
+                self.assertRegex(source, r"max-size: ['\"]10m['\"]")
+                self.assertRegex(source, r"max-file: ['\"]3['\"]")
+                for name in names:
+                    block = re.search(rf"(?m)^  {name}:\n(.*?)(?=^  [a-z][a-z-]*:\n|^[a-z][a-z-]*:|\Z)",
+                                      source.split("services:\n", 1)[1], re.S)
+                    self.assertIsNotNone(block, name)
+                    self.assertRegex(block.group(1), r"logging:|<<: \*(node-service|postgres|persistent)")
+                if "minio" in names:
+                    block = re.search(r"(?ms)^  minio:\n(.*?)(?=^  [a-z][a-z-]*:\n|^[a-z][a-z-]*:|\Z)",
+                                      source.split("services:\n", 1)[1])
+                    self.assertIsNotNone(block)
+                    self.assertIn("healthcheck:", block.group(1))
+                    self.assertIn("mc ready", block.group(1))
+
     def test_shell_syntax(self):
         files = sorted(ROOT.glob("*.sh")) + [ROOT.parents[1] / "apps/order/tests/integration/run.sh"]
         self.assertGreaterEqual(len(files), 6)

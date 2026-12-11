@@ -1,7 +1,7 @@
 name: wedding
 
 x-logging: &bounded-logging
-  driver: json-file
+  driver: local
   options:
     max-size: '10m'
     max-file: '3'

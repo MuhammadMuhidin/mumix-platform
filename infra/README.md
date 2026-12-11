@@ -2,6 +2,32 @@
 
 Panduan lintas produk; konfigurasi, Makefile, Compose dan Dockerfile terkini tetap otoritatif. Untuk detail spesifik lihat README produk.
 
+## Standar arsitektur platform
+
+Arsitektur yang disetujui: modular monolith per produk, dengan worker terpisah hanya untuk pekerjaan berat Wedding. Shared SMTP dan Design System tetap library/source; scanner tetap service bersama. Jangan menambah Redis, service auth, atau container kosong untuk menyamakan jumlah container.
+
+| Produk | Runtime saat ini | Target runtime |
+| --- | --- | --- |
+| Landing | frontend (1) | frontend (1) |
+| Wedding | frontend, core, backend, worker, postgres, redis-app, redis-queue, minio (8) | frontend (application modular), worker, postgres, redis-queue, minio (5) |
+| Order, Booking, Cash | frontend, postgres, minio (3 masing-masing) | tetap |
+| Shared | scanner (1) | tetap |
+
+Total target 16 service reguler, tidak termasuk provisioning, reverse proxy, atau runner sementara. Saat ini masih 19; standar ini bukan klaim migrasi selesai. Pertahankan nama `wedding-frontend` dan alias ingress existing agar NPM tidak perlu berubah.
+
+- Isolasi: database, volume, storage, role, secret dan lifecycle rilis tetap per produk; hanya frontend pada proxy. Worker Wedding tetap memiliki limit dan jaringan privat terpisah.
+- Runtime: logging driver local dengan rotation 10 MB × 3; healthcheck service persisten; proses non-root dan hardening sesuai kebutuhan yang sudah diuji. CPU/RAM tetap konfigurasi operator, tidak diubah oleh standar ini. Gunakan image immutable/pinned setelah identitas engine aktif diverifikasi; jangan mengganti engine pada volume existing hanya untuk keseragaman.
+- Rilis: Makefile sebagai entry point; cek readiness, migrasi kompatibel, backup/restore terverifikasi dan rollback per produk. Jangan deploy ulang service tidak terdampak tanpa alasan. CI Light memeriksa source contract, bukan bukti runtime/build.
+- Backup dan observability: standar bersama, data serta log tetap terisolasi. Verifikasi restore dengan database dan objek yang konsisten sebelum perubahan stateful.
+
+### Kriteria migrasi Wedding ke lima container
+
+Ekstrak composition root menjadi modul yang dapat diuji dan dipanggil satu aplikasi, bukan sekadar menjalankan beberapa proses Node di container yang sama. Pertahankan batas auth, order, invitation, media dan kontrak BFF/URL publik; jangan ubah tema atau bisnis. Pertahankan empat database dan kredensial runtime per domain pada cutover awal. Hindari akses lintas database; gunakan interface modul yang memvalidasi otorisasi dan kontrak yang sudah ada.
+
+Pindahkan sesi hash dan rate limiter ke PostgreSQL dengan TTL, pembersihan terbatas, atomic rate limiting dan fail-closed yang setara. Perubahan harus memiliki migrasi maju, strategi sesi existing (reauth terkontrol jika tidak dimigrasikan), pengujian konkurensi dan rollback. Cache undangan hanya boleh dihapus setelah status, versi, expiry dan performa public read diverifikasi. Redis Queue BullMQ tetap terisolasi dan persistent; jangan menggabungkan volume/ACL queue dengan cache. Media worker tetap terpisah; antrean dan outbox notifikasi existing harus dapat melanjutkan pekerjaan tanpa kehilangan event.
+
+Jangan mengaktifkan topology baru sampai lulus pengujian regresi API, autentikasi, tenant, media/codec/scanner, expiry, SMTP/outbox, migrasi dan restore pada stack disposable. Bandingkan idle/startup/peak CPU, RAM, latensi dan queue backlog dengan baseline; tidak ada klaim hemat RAM hanya berdasarkan jumlah container. Jangan hapus volume atau service lama sebelum cutover yang disetujui, dan jangan mengubah resource tanpa persetujuan operator.
+
 ## Operasi produk dari root monorepo
 
 Jalankan `make <operasi> PRODUCT=<landing|wedding|cash|order|booking>` dari root checkout rilis yang direview. CLI menargetkan satu produk per perintah. `config` menginisialisasi konfigurasi privat bila instalasi kosong dan memvalidasi konfigurasi, `status` menampilkan service, `verify` memeriksa layanan existing (tambahkan `VERIFY_PUBLIC=1` untuk HTTP 200 pada health dan root domain publik), dan `build` membentuk image dari context produk. `deploy` dan `update` menjalankan validasi, build bila diperlukan, rollout, dan verifikasi internal; `restart` dan `rollback` memverifikasi layanan setelah operasi. Untuk pemeriksaan HTTPS publik, jalankan `make verify PRODUCT=<produk> VERIFY_PUBLIC=1` secara terpisah.
