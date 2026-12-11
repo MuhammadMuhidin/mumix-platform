@@ -107,6 +107,15 @@ def expected_schema():
     return sorted(p.parent.name + ":" + hashlib.sha256(p.read_bytes()).hexdigest()
                   for p in (ROOT / "prisma/migrations").glob("*/migration.sql"))
 
+def migration_backup(prior, expected, backup_id=None):
+    context = hashlib.sha256(json.dumps([prior["schema"], expected], sort_keys=True).encode()).hexdigest()
+    command = [sys.executable, str(ROOT.parents[1] / "infra/deploy/migration-backup.py"),
+               "verify" if backup_id else "create", "order", context]
+    if backup_id:
+        command.append(backup_id)
+    return subprocess.check_output([*command, "order"], text=True).strip()
+
+
 def database_schema(rev):
     sql = "SELECT migration_name||':'||checksum FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL UNION ALL SELECT 'FAILED:'||migration_name FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL ORDER BY 1"
     return compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "order", "-c", sql, capture=True).splitlines()
@@ -288,13 +297,23 @@ def main(action):
             if action == "build":
                 return
             run("docker","network","inspect","proxy",capture=True)
-            atomic(PENDING,json.dumps({"revision":rev,"action":action})+"\n")
+            pending_record = {"revision":rev,"action":action}
+            if pending and pending.get("migration_backup"):
+                pending_record["migration_backup"] = pending["migration_backup"]
+            atomic(PENDING,json.dumps(pending_record)+"\n")
             compose(rev,"up","-d","--wait","postgres","minio")
             if not active:
                 initialize_roles(rev)
-            compose(rev,"--profile","provision","run","--rm","-T","--no-deps","storage-init")
             if active:
                 compose(active["revision"],"stop","frontend")
+                expected = expected_schema()
+                if active["schema"] != expected:
+                    backup_id = pending_record.get("migration_backup")
+                    if not backup_id and database_schema(rev) != active["schema"]:
+                        fail("Migrasi sudah berubah tanpa backup tercatat; lakukan pemulihan terverifikasi.")
+                    pending_record["migration_backup"] = migration_backup(active, expected, backup_id)
+                    atomic(PENDING,json.dumps(pending_record)+"\n")
+            compose(rev,"--profile","provision","run","--rm","-T","--no-deps","storage-init")
             # Fail closed: if migration or verification fails, do not restart an old image
             # against an unknown schema. Operator must investigate, never delete data.
             compose(rev,"--profile","provision","run","--rm","-T","--no-deps","migrate")
