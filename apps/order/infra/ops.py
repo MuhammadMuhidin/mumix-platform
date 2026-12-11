@@ -243,6 +243,18 @@ def main(action):
         if PENDING.exists() and (PENDING.is_symlink() or not PENDING.is_file() or PENDING.stat().st_mode & 0o077):
             fail("Pending release state tidak aman.")
         pending = json.loads(PENDING.read_text()) if PENDING.exists() else None
+        if action == "backup":
+            if not active or pending:
+                fail("Backup memerlukan rilis aktif tanpa rollout pending.")
+            verify(active["revision"], active)
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("business_backup", ROOT.parents[1] / "infra/deploy/business-backup.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            name = module.backup("order", active, STATE)
+            verify(active["revision"], active)
+            print("Backup lokal Order:", name)
+            return
         if action == "resources":
             if not active or pending:
                 fail("Resources memerlukan rilis Order aktif tanpa rollout pending.")

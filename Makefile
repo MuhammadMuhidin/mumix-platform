@@ -23,7 +23,7 @@ help:
 		'  release-status  Audit record rilis lokal, PRODUCT=all atau satu produk.' \
 		'  backup-status   Inventaris bukti backup lokal tanpa perubahan.' \
 		'  backup-verify   Periksa checksum arsip lokal yang didukung.' \
-		'  backup          Backup penuh Cash melalui operator existing; PRODUCT=cash saja.' \
+		'  backup          Backup DB+objek, PRODUCT=cash|order|booking (maintenance window).' \
 		'  cleanup  Dry-run default; penghapusan tag frontend hanya PRODUCT=order|booking DRY_RUN=0.' \
 		'  status    Lihat status container produk.' \
 		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
@@ -109,8 +109,7 @@ release-status backup-status backup-verify:
 	@python3 -B infra/deploy/platform-audit.py "$@" "$${PRODUCT:-}"
 
 backup:
-	@test "$${PRODUCT:-}" = cash && test "$${CASH_PROJECT:-cash}" = cash && test -z "$${CASH_STATE_ROOT:-}" || { echo 'Backup penuh root saat ini hanya mendukung project produksi cash.' >&2; exit 2; }
-	@cd apps/cash && python3 -B infra/ops.py backup
+	@case "${PRODUCT:-}" in cash) test "${CASH_PROJECT:-cash}" = cash && test -z "${CASH_STATE_ROOT:-}" && cd apps/cash && python3 -B infra/ops.py backup ;; order|booking) cd "apps/$PRODUCT" && python3 -B infra/ops.py backup ;; *) echo 'Pilih PRODUCT=cash, order atau booking.' >&2; exit 2;; esac
 
 .PHONY: cleanup
 cleanup:

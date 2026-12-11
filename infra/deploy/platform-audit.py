@@ -123,7 +123,7 @@ def backup_status(root, product, verify=False):
         return dict(row, status="PASS", scope="no persistent database")
     try:
         folder = state(root, product)
-        if product == "cash":
+        if product == "cash" or (product in ("order", "booking") and os.path.lexists(folder / "last-backup.json")):
             marker = folder / "last-backup.json"
             data = load(marker)
             mode, name = data["mode"], data["archive"]

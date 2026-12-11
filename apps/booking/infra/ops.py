@@ -266,7 +266,7 @@ def main():
     os.chdir(ROOT)
     require(len(sys.argv)==2,"Satu target diperlukan.")
     action=sys.argv[1]
-    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","reset-password","logs","images"},"Target tidak dikenal.")
+    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","reset-password","logs","images","backup"},"Target tidak dikenal.")
     require(not any(k.startswith("COMPOSE_") for k in os.environ), "Hapus override COMPOSE_*.")
     revision=output(["git","rev-parse","HEAD"])
     require(os.environ.get("VERIFY_PUBLIC","0") in ("0","1"),"VERIFY_PUBLIC harus 0 atau 1.")
@@ -316,6 +316,17 @@ def main():
         prior=read_record(record)
         pending_path=STATE/"pending.json"
         pending=read_record(pending_path)
+        if action=="backup":
+            require(prior and not pending,"Backup memerlukan rilis aktif tanpa rollout pending.")
+            verify_release(prior)
+            import importlib.util
+            spec=importlib.util.spec_from_file_location("business_backup",ROOT.parents[1]/"infra/deploy/business-backup.py")
+            module=importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            name=module.backup("booking",prior,STATE)
+            verify_release(prior)
+            print("Backup lokal Booking:",name)
+            return
         if action=="resources":
             require(prior and not pending,"Resources memerlukan rilis Booking aktif tanpa rollout pending.")
             verify_release(prior)
