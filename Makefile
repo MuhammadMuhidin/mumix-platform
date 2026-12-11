@@ -20,6 +20,7 @@ help:
 		'  resources Terapkan CPU/RAM dari .env pada container aktif tanpa build/migrasi.' \
 		'  resource-adjust  Hitung limit dari target persentase RAM/CPU aktual semua produk dan scanner; RESOURCE_ADJUST_DRY_RUN=1 untuk simulasi.' \
 		'  doctor    Diagnosis read-only, PRODUCT=all atau satu produk; VERIFY_PUBLIC=1 opsional.' \
+		'  monitor   Doctor strict + HTTPS; exit nonzero jika FAIL/WARN (external scheduler).' \
 		'  release-status  Audit record rilis lokal, PRODUCT=all atau satu produk.' \
 		'  backup-status   Inventaris bukti backup lokal tanpa perubahan.' \
 		'  backup-verify   Periksa checksum arsip lokal yang didukung.' \
@@ -114,3 +115,7 @@ backup:
 .PHONY: cleanup
 cleanup:
 	@case "$${DRY_RUN:-1}" in 1) python3 -B infra/deploy/cleanup.py "$${PRODUCT:-}" ;; 0) python3 -B infra/deploy/cleanup.py "$${PRODUCT:-}" --apply ;; *) echo 'Gunakan DRY_RUN=1 atau 0.' >&2; exit 2;; esac
+
+.PHONY: monitor
+monitor:
+	@python3 -B infra/deploy/doctor.py "$${PRODUCT:-}" --public --strict

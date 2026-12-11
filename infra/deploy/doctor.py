@@ -87,9 +87,25 @@ def backup_marker(root=ROOT, now=None):
             "age_seconds": age, "scope": "marker age only; not archive or restore verification"}
 
 
+def memory_check(path=Path("/proc/meminfo")):
+    try:
+        values = {}
+        for line in path.read_text().splitlines():
+            key, _, value = line.partition(":")
+            if key in ("MemTotal", "MemAvailable"):
+                values[key] = int(value.split()[0])
+        percent = round(100 * values["MemAvailable"] / values["MemTotal"], 1)
+        if not 0 <= percent <= 100:
+            raise ValueError()
+        return {"check": "host-memory", "status": "FAIL" if percent < 5 else "WARN" if percent < 15 else "PASS",
+                "available_percent": percent}
+    except (OSError, ValueError, KeyError, IndexError, ZeroDivisionError):
+        return {"check": "host-memory", "status": "WARN", "reason": "memory metrics unavailable"}
+
+
 def collect(product, public=False, run=command, root=ROOT):
     selected = SERVICES if product == "all" else (product,)
-    rows = [disk_check(root)]
+    rows = [disk_check(root), memory_check()]
     for name in selected:
         rows.extend(inspect(name, service, run) for service in SERVICES[name])
         if public:
@@ -105,10 +121,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("product", choices=(*SERVICES, "all"))
     parser.add_argument("--public", action="store_true")
+    parser.add_argument("--strict", action="store_true", help="Return nonzero for warnings, for external alert scheduling.")
     args = parser.parse_args()
     rows = collect(args.product, args.public)
     print(json.dumps({"checks": rows}, indent=2))
-    return 1 if any(row["status"] == "FAIL" for row in rows) else 0
+    return 1 if any(row["status"] == "FAIL" or (args.strict and row["status"] == "WARN") for row in rows) else 0
 
 
 if __name__ == "__main__":

@@ -47,6 +47,13 @@ class DoctorTests(unittest.TestCase):
         self.assertTrue(all(args[:3] == ["docker", "container", "inspect"] for args in calls))
         self.assertEqual(rows[-1]["status"], "WARN")
 
+    def test_memory_threshold(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "meminfo"
+            for available, status in ((500, "PASS"), (100, "WARN"), (40, "FAIL")):
+                path.write_text(f"MemTotal: 1000 kB\nMemAvailable: {available} kB\n")
+                self.assertEqual(doctor.memory_check(path)["status"], status)
+
     def test_landing_does_not_require_scanner(self):
         with tempfile.TemporaryDirectory() as directory:
             rows = doctor.collect("landing", run=lambda _: fixture("landing"), root=Path(directory))
