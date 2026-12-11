@@ -110,7 +110,7 @@ release-status backup-status backup-verify:
 	@python3 -B infra/deploy/platform-audit.py "$@" "$${PRODUCT:-}"
 
 backup:
-	@case "${PRODUCT:-}" in cash) test "${CASH_PROJECT:-cash}" = cash && test -z "${CASH_STATE_ROOT:-}" && cd apps/cash && python3 -B infra/ops.py backup ;; order|booking) cd "apps/$PRODUCT" && python3 -B infra/ops.py backup ;; *) echo 'Pilih PRODUCT=cash, order atau booking.' >&2; exit 2;; esac
+	@case "$${PRODUCT:-}" in cash) test "$${CASH_PROJECT:-cash}" = cash && test -z "$${CASH_STATE_ROOT:-}" && cd apps/cash && python3 -B infra/ops.py backup ;; order|booking) cd "apps/$$PRODUCT" && python3 -B infra/ops.py backup ;; *) echo 'Pilih PRODUCT=cash, order atau booking.' >&2; exit 2;; esac
 
 .PHONY: cleanup
 cleanup:
