@@ -33,6 +33,7 @@ jobs:
           python3 -B infra/deploy/test-no-published-ports.py
           python3 -B infra/deploy/test-resources.py
           python3 -B infra/deploy/test-resource-adjust.py
+          python3 -B infra/deploy/test-migration-backup.py
           python3 -B .github/scripts/test-detect-changes.py
           python3 -B infra/runner/test-contract.py
       - name: All products (sequential)

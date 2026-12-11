@@ -134,6 +134,24 @@ if [[ $mode == update && ( $require_schema_match == 0 || ${#legacy[@]} -gt 0 ) ]
     bash infra/deploy/database-access.sh snapshot "$service" > "$snapshot_dir/before/$service.json"
   done
   python3 infra/deploy/production-guard.py baseline "$snapshot_dir/before"
+  if [[ $require_schema_match == 0 ]]; then
+    needs_backup=0
+    for service in auth order invitation media; do
+      if ! bash infra/deploy/database-access.sh verify-exact "$service" >/dev/null 2>&1; then
+        needs_backup=1
+      fi
+    done
+    if [[ $needs_backup == 1 ]]; then
+      # Preserve all four databases together before provisioning or schema changes.
+      databases=()
+      for service in auth order invitation media; do
+        databases+=("$(docker compose config --format json | python3 infra/deploy/database-config.py "$service" NAME)")
+      done
+      context=$(git rev-parse HEAD | sha256sum)
+      backup_id=$(python3 -B ../../infra/deploy/migration-backup.py create wedding "${context%% *}" "${databases[@]}")
+      echo "Backup migrasi Wedding: $backup_id"
+    fi
+  fi
 fi
 
 if [[ $require_schema_match == 0 ]]; then
