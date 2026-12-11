@@ -244,13 +244,18 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls(), [])
         # A shared implementation change must reach the scanner preflight, not skip Docker.
+        scanner = root / "infra/scanner"
+        scanner.mkdir()
+        (scanner / "manage.sh").write_text("exit 1\n")
         (root / "packages").mkdir()
         (root / "packages/shared.txt").write_text("new shared contract\n")
-        git("add", "packages")
+        git("add", "packages", "infra/scanner")
         git("commit", "-qm", "shared change")
         result = self.run_make("update", "wedding", root, DEPLOYED_REVISION=baseline)
+        self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("Tidak ada operasi Docker", result.stdout)
-        self.assertTrue(self.calls())
+        self.assertIn("Shared scanner belum siap", result.stderr)
+        self.assertEqual(self.calls(), [])
 
     def test_landing_rollback_retains_active_image_and_touches_only_frontend(self):
         target = "landing-frontend:rollback-" + AFTER.removeprefix("sha256:")
