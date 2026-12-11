@@ -18,7 +18,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const accountHref=(await sessionDashboard())??"/login";
+  const accountHref=(await sessionDashboard("customer"))??"/login";
   return (
     <html lang="id">
       <body data-mumix-product="cash">

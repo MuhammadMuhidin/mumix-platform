@@ -1135,3 +1135,39 @@ test('admin password change uses shared auth card', async ({page}) => {
   await card.getByRole('link',{name:'Batal'}).click();
   await expect(page).toHaveURL(/\/admin$/);
 });
+
+test('sesi Wedding admin dan pelanggan tetap terpisah dalam satu browser', async ({ page: admin }) => {
+  const adminEmail = process.env.E2E_ADMIN_EMAIL;
+  const adminPassword = process.env.E2E_ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword) throw new Error('Fixture admin Wedding wajib disediakan.');
+  const email = `session-${randomUUID()}@example.com`;
+  const password = `Pelanggan-${randomUUID()}`;
+  await login(admin, '/admin/login', adminEmail, adminPassword);
+  await admin.getByRole('link', { name: 'Data Pelanggan', exact: true }).click();
+  await admin.getByLabel('Email pelanggan').fill(email);
+  await admin.getByRole('button', { name: 'Buat Pelanggan' }).click();
+  await expect(admin.getByText('Pelanggan dibuat. Email pengaturan kata sandi masuk antrean.', { exact: true })).toBeVisible();
+
+  const customer = await admin.context().newPage();
+  try {
+    await setInitialPassword(customer, email, password);
+    await login(customer, '/dashboard/login', email, password);
+    for (const name of ['__Host-wedding-admin-session', '__Host-wedding-customer-session']) {
+      expect((await admin.context().cookies()).find(c => c.name === name))
+        .toMatchObject({ secure: true, httpOnly: true, path: '/' });
+    }
+    await customer.getByLabel('Buka menu akun', { exact: true }).click();
+    await customer.getByRole('button', { name: 'Keluar', exact: true }).click();
+    await expect(customer).toHaveURL(/\/$/);
+    await admin.reload();
+    await expect(admin).toHaveURL(/\/admin(?:\?|$)/);
+    await login(customer, '/dashboard/login', email, password);
+    await admin.getByLabel('Buka menu akun', { exact: true }).click();
+    await admin.getByRole('button', { name: 'Keluar', exact: true }).click();
+    await expect(admin).toHaveURL(/\/$/);
+    await customer.reload();
+    await expect(customer).toHaveURL(/\/dashboard$/);
+  } finally {
+    await customer.close();
+  }
+});

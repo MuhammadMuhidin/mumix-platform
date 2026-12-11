@@ -16,7 +16,7 @@ function error(status: number, message: string) {
 export async function GET(request: Request, context: RouteContext<'/api/orders/[orderId]/responses/export'>) {
   let release: (() => void) | undefined;
   try {
-    const session = await readSession();
+    const session = await readSession('CUSTOMER');
     if (!session || session.user.role !== 'CUSTOMER') return error(401, 'Masuk sebagai pelanggan terlebih dahulu.');
     const parsed = id.safeParse((await context.params).orderId);
     if (!parsed.success) return error(404, 'Pesanan tidak ditemukan.');

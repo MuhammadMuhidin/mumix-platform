@@ -27,6 +27,8 @@ model Account {
   id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email               String              @unique
   password_hash       String?
+  email_verified_at DateTime? @db.Timestamptz(6)
+  password_updated_at DateTime? @db.Timestamptz(6)
   must_change_password Boolean @default(false)
   temporary_password_expires_at DateTime? @db.Timestamptz
   role                Role

@@ -31,13 +31,13 @@ export async function syntheticAdmin() {
   return { email, password };
 }
 
-export async function customerPasswordToken(email: string, purpose: 'setup' | 'reset') {
+export async function customerPasswordToken(email: string, purpose: 'setup' | 'reset' | 'email-change') {
   const pool = control();
   try {
     const { rows: [row] } = await pool.query<{ id: string; account_id: string; expires_at: Date; payload: string }>(`
       SELECT t.id,t.account_id,t.expires_at,o.payload FROM customer_password_tokens t
       JOIN customer_password_outbox o ON o.id=t.id JOIN accounts a ON a.id=t.account_id
-      WHERE a.email=$1 AND t.purpose=$2 AND t.consumed_at IS NULL AND t.revoked_at IS NULL
+      WHERE COALESCE(t.target_email,a.email)=$1 AND t.purpose=$2 AND t.consumed_at IS NULL AND t.revoked_at IS NULL
       ORDER BY t.issued_at DESC LIMIT 1`, [email, purpose]);
     const key = process.env.SMTP_OUTBOX_KEY;
     if (!row || !key) throw Error('Antrean email sintetis belum tersedia.');

@@ -14,6 +14,7 @@ export const emailSchema = z.union([customerEmailSchema, z.email().trim().toLowe
 export const createCustomerInput = z.strictObject({ email: customerEmailSchema });
 export const accountInput = z.union([
   z.strictObject({ customerId: z.uuid(), action: z.enum(["SUSPEND", "RESTORE", "RESET", "RESEND_SETUP", "RESEND_RESET"]) }),
+  z.strictObject({ customerId: z.uuid(), action: z.enum(["RESEND_EMAIL", "CANCEL_EMAIL"]) }),
   z.strictObject({ customerId: z.uuid(), action: z.literal("CHANGE_EMAIL"), previousEmail: customerEmailSchema, email: customerEmailSchema }),
 ]);
 export async function lockCustomer(tx: Tx, id: string) {
@@ -48,17 +49,13 @@ export function changeAccount(
 ) {
   return adminTask(token, async (tx, admin) => {
     const a = await lockCustomer(tx, input.customerId);
-    if (input.action === "CHANGE_EMAIL") {
-      if (a.status !== "ACTIVE" || a.email !== input.previousEmail || a.email === input.email) throw conflict();
-      await tx.account.update({ where: { id: a.id }, data: { email: input.email, password_hash: null,
-        must_change_password: false, temporary_password_expires_at: null } });
-      await tx.session.updateMany({ where: { user_id: a.id, revoked_at: null }, data: { revoked_at: new Date() } });
-      await tx.credential.deleteMany({ where: { user_id: a.id } });
-      await recovery.revoke(tx, a.id);
-      await recovery.queueEmailChangeNotice(tx, a.id, a.email);
-      if (!await recovery.issue(tx, { id: a.id, email: input.email, setupPending: true }, 'setup')) throw conflict();
-      await platformEvent(tx, admin, "CUSTOMER_EMAIL_CHANGED", a.id, requestId);
-      return { id: a.id, email: input.email };
+    if (input.action === "CHANGE_EMAIL" || input.action === "RESEND_EMAIL" || input.action === "CANCEL_EMAIL") {
+      if (a.status !== "ACTIVE" || (input.action === "CHANGE_EMAIL" && a.email !== input.previousEmail)) throw conflict();
+      const action = input.action === "CHANGE_EMAIL" ? "request" : input.action === "RESEND_EMAIL" ? "resend" : "cancel";
+      if (!await recovery.requestEmailChange(tx, a, action, input.action === "CHANGE_EMAIL" ? input.email : undefined))
+        throw new Fault(409, "Perubahan email tidak tersedia. Periksa alamat dan status permintaan.");
+      await platformEvent(tx, admin, "CUSTOMER_EMAIL_" + action.toUpperCase(), a.id, requestId);
+      return { id: a.id, email: a.email };
     }
     if ((input.action === "RESTORE") !== (a.status === "SUSPENDED"))
       throw conflict();
@@ -74,6 +71,7 @@ export function changeAccount(
         });
         await tx.credential.deleteMany({ where: { user_id: a.id } });
         await recovery.revoke(tx, a.id);
+        await recovery.cancelEmailChange(tx, a.id);
       }
     } else {
       const purpose = input.action === 'RESEND_SETUP' ? 'setup' : 'reset';

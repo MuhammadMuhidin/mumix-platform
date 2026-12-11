@@ -389,3 +389,5 @@ body[data-mumix-product="booking"] .booking-admin-plans :is(.booking-plan-edit,.
 
 /* Read recovery is a persistent status, not an action toast. */
 .booking-sync-warning{margin:0 0 12px;padding:12px 14px;border:1px solid #b7791f;border-radius:12px;background:#fff7e3;color:#744a09;overflow-wrap:anywhere}
+
+.booking-pending-actions .booking-work-filter{margin-top:.5rem}.booking-pending-actions .booking-task-row{display:flex;align-items:center;justify-content:space-between;gap:.75rem;width:100%;margin-top:.5rem;text-align:left;min-height:44px}.booking-task-row span{min-width:0;overflow-wrap:anywhere}.booking-task-row small{flex-shrink:0;font-size:.75rem}

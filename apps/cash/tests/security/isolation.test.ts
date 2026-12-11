@@ -23,11 +23,11 @@ test("guard role/objek/sesi, rotasi, logout, idle dan absolute expiry", async ()
     changePortal(a.token, { action: "ARCHIVE", profileId: p.id }, uid()),
     { status: 404 },
   );
-  const newToken = await sessionChange(a.token, true);
+  const newToken = await sessionChange(a.token, true, "customer");
   assert(newToken);
   await assert.rejects(dashboard(a.token), { status: 401 });
   assert.equal((await dashboard(newToken)).entitlement, "ACTIVE");
-  await sessionChange(newToken, false);
+  await sessionChange(newToken, false, "customer");
   await assert.rejects(dashboard(newToken), { status: 401 });
   const op = operator();
   try {

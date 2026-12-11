@@ -9,6 +9,10 @@ export const POST=handler(async req=>{
  const input=await json(req);
  if(!input||typeof input!=='object')return reply({error:'Data tidak valid'},400);
  const ip=clientKey(req);
+ if(input.operation==='confirm-email'){
+  const status=await passwordRecovery.confirmEmailChange(input.token,ip);
+  return reply({status},{changed:200,setup_required:200,invalid:400,expired:410,conflict:409,rate_limited:429}[status]);
+ }
  if(typeof input.email==='string'){
   await passwordRecovery.request(input.email,ip);
   return reply({ok:true});

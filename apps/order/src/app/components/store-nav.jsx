@@ -15,7 +15,7 @@ function subscribe(callback){
  const events=['scroll','resize','hashchange','popstate','pageshow'];
  for(const event of events)window.addEventListener(event,update,{passive:true});
  const observer=new ResizeObserver(update);
- const landing=document.querySelector('.order-landing');
+ const landing=document.querySelector('.booking-landing, .order-landing, .landing');
  if(landing)observer.observe(landing);
  const packages=document.getElementById('paket');
  if(packages)observer.observe(packages);

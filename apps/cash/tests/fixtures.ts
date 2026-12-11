@@ -10,7 +10,7 @@ import { operator, syntheticAdmin, label, uid, customerPasswordToken } from "./s
 export { operator, control, syntheticAdmin, label, uid, customerPasswordToken } from "./synthetic";
 export async function foundation() {
   const admin = await syntheticAdmin();
-  const { token } = await login(admin.email, admin.password, label());
+  const { token } = await login(admin.email, admin.password, label(), "admin");
   const plan = await savePlan(
     token,
     { name: "Paket uji " + label(), days: 7, price: "100", available: true },

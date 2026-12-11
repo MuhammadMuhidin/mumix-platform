@@ -1,4 +1,5 @@
 "use client";
+import type {EmailChangeStatus} from "@/shared/password-email/recovery.mjs";
 import {useActionState,useId,useRef,useState,useTransition,type ReactNode,type FormEvent} from "react";
 import Link from "next/link";
 import SubmitButton from "@/app/components/submit-button";
@@ -25,7 +26,7 @@ export function RenewalFields({plans,end,now}:{plans:Choice[];end:string;now:num
  return <><label className="label">{activation?"Paket aktivasi":"Paket perpanjangan"}<select name="planId" value={selected} onChange={e=>setSelected(e.target.value)}>{plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>{plan&&expiry?<div className="order-admin-preview"><strong>{rupiah(plan.price)}</strong><p>Estimasi masa berlaku baru: {expiry.toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})} WIB</p></div>:null}<label><input type="checkbox" name="paid" required/> Pembayaran diterima</label><SubmitButton>{activation?"Aktifkan langganan":reactivation?"Aktifkan kembali":"Perpanjang"}</SubmitButton></>;
 }
 type RecoveryAccount={
- username:string;active:boolean;setupPending:boolean;hasEmail:boolean;
+ passwordLabel:string;username:string;active:boolean;setupPending:boolean;hasEmail:boolean;emailVerified:boolean;emailChange:(EmailChangeStatus&{label:string;smtpLabel:string})|null;
  delivery:{purpose:"setup"|"reset";status:string;label:string;smtpLabel:string}|null;
 };
 const recoveryLabels={
@@ -34,6 +35,8 @@ const recoveryLabels={
  resend_reset:"Kirim ulang email reset kata sandi",
  migrate:"Tetapkan email pelanggan",
  change_email:"Ubah email pelanggan",
+ resend_email:"Kirim ulang konfirmasi email",
+ cancel_email:"Batalkan perubahan email",
 };
 
 export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId:string;owner?:RecoveryAccount}){
@@ -69,9 +72,12 @@ export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId
     <legend>{recoveryLabels[action]}</legend>
     {(action==="migrate"||action==="change_email")?<>
      <input type="hidden" name="username" value={owner.username}/>
-     <p>Email saat ini <strong>{owner.username}</strong></p>
+     <p>{owner.hasEmail?"Email saat ini":"Nama pengguna lama"} <strong>{owner.username}</strong></p>
       <label>{action==="change_email"?"Email baru":"Email pelanggan"}<input type="email" name="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="email" maxLength={120} required/></label>
-     <p>{action==="change_email"?"Sesi dan tautan lama dicabut. Pelanggan harus mengatur kata sandi melalui email baru.":"Verifikasi alamat bersama pelanggan. Sesi akun akan dicabut setelah email tersimpan."}</p>
+     <p>Identitas saat ini tetap berlaku hingga pelanggan mengonfirmasi email baru.</p>
+    </>:action==="resend_email"||action==="cancel_email"?<>
+     <input type="hidden" name="username" value={owner.username}/>
+     <p>Email baru <strong>{owner.emailChange?.email}</strong></p>
     </>:<>
      <input type="hidden" name="email" value={owner.username}/>
      <p>Email tujuan <strong>{owner.username}</strong></p>
@@ -92,11 +98,15 @@ export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId
     </fieldset>
    </form>
    {owner&&<div className="stack">
-    <p>Kata sandi: <strong>{owner.delivery?.label??(owner.setupPending?"Belum diatur":"Sudah diatur")}</strong></p>
-     {owner.delivery&&!["completed","expired"].includes(owner.delivery.status)&&<p>Email: {owner.delivery.smtpLabel}</p>}
+    <p>Verifikasi email: {owner.emailVerified?"Terverifikasi":"Belum terverifikasi"}</p>
+    {owner.emailChange&&<p>Perubahan email: {owner.emailChange.label}{owner.emailChange.status==="pending"&&<> · {owner.emailChange.email} · {owner.emailChange.smtpLabel}</>}</p>}
+    {enabled&&owner.active&&owner.emailChange&&(owner.emailChange.status==="pending"||owner.emailChange.status==="expired")&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("resend_email")}>{recoveryLabels.resend_email}</button>}
+    {enabled&&owner.active&&owner.emailChange?.status==="pending"&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("cancel_email")}>{recoveryLabels.cancel_email}</button>}
+    <p>Kata sandi: <strong>{owner.passwordLabel}</strong></p>
+     {owner.delivery&&!["completed","expired"].includes(owner.delivery.status)&&<p>Pengiriman email kata sandi: {owner.delivery.smtpLabel}</p>}
     {owner.delivery&&<button type="button" className="secondary" disabled={pending||refreshing} onClick={()=>startRefresh(()=>router.refresh())}>{refreshing?"Memuat…":"Perbarui status kata sandi"}</button>}
-    {owner.hasEmail&&enabled&&owner.active&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("change_email")}>{recoveryLabels.change_email}</button>}
-     {!owner.hasEmail?<button type="button" className="secondary" disabled={pending} onClick={()=>choose("migrate")}>{recoveryLabels.migrate}</button>:
+    {owner.hasEmail&&enabled&&owner.active&&owner.emailChange?.status!=="pending"&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("change_email")}>{recoveryLabels.change_email}</button>}
+     {!owner.hasEmail&&enabled&&owner.active&&owner.emailChange?.status!=="pending"?<button type="button" className="secondary" disabled={pending} onClick={()=>choose("migrate")}>{recoveryLabels.migrate}</button>:
      enabled&&owner.active&&(owner.setupPending?
       <button type="button" className="secondary" disabled={pending} onClick={()=>choose("resend_setup")}>{recoveryLabels.resend_setup}</button>:<>
        <button type="button" className="secondary" disabled={pending} onClick={()=>choose("reset")}>{recoveryLabels.reset}</button>
@@ -117,6 +127,6 @@ export function Activation(){
  const [state,action,pending]=useActionState(activateWithResult,{ok:false,message:""});
  const [name,setName]=useState(""),[slug,setSlug]=useState(""),[edited,setEdited]=useState(false),[username,setUsername]=useState("");
  const suggest=(v:string)=>v.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,63).replace(/-+$/,"");
- if(state.ok)return <div className="stack"><p className="success-message" role="status">{state.message}</p><p><strong>{name}</strong> · {slug}</p><p>Email {state.email}</p><p>Status awal email pengaturan · <strong>Menunggu</strong></p><Link href="/admin?bagian=pelanggan">Lihat daftar pelanggan</Link><button type="button" className="secondary" onClick={()=>location.reload()}>Buat akun berikutnya</button></div>;
+ if(state.ok)return <div className="stack"><p className="success-message" role="status">{state.message}</p><p><strong>{name}</strong> · {slug}</p><p>Email {state.email}</p><p>Status awal pengiriman · <strong>Menunggu pengiriman</strong></p><Link href="/admin?bagian=pelanggan">Lihat daftar pelanggan</Link><button type="button" className="secondary" onClick={()=>location.reload()}>Buat akun berikutnya</button></div>;
  return <form action={action} className="stack">{state.message?<p className="error" role="alert">{state.message}</p>:null}<fieldset disabled={pending} className="order-admin-fieldset"><legend>Informasi outlet</legend><label className="label">Nama outlet<input name="name" value={name} onChange={e=>{setName(e.target.value);if(!edited)setSlug(suggest(e.target.value));}} required maxLength={160}/></label><label className="label">Slug permanen<input name="slug" value={slug} onChange={e=>{setEdited(true);setSlug(e.target.value);}} required maxLength={63} pattern="[a-z0-9]+(-[a-z0-9]+)*"/></label><small className="muted">Slug tidak dapat diubah setelah aktivasi.</small></fieldset><fieldset disabled={pending} className="order-admin-fieldset"><legend>Akun pemilik</legend><label className="label">Email pemilik<input type="email" name="username" value={username} onChange={e=>setUsername(e.target.value)} required autoComplete="email" maxLength={120}/></label><p>Pelanggan menerima tautan pengaturan kata sandi melalui email. Aktifkan langganan setelah pembayaran diterima.</p></fieldset><SubmitButton>Buat akun</SubmitButton></form>;
 }

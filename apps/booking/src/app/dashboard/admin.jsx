@@ -9,8 +9,9 @@ import {savingsTenths} from '../../domain/plan-pricing.mjs';
 import {subscriptionPreview,formatSubscriptionDate} from '../../domain/subscription-preview.mjs';
 const rupiah=value=>'Rp'+BigInt(value).toLocaleString('id-ID');
 const empty={packages:[],tenants:[]};
-const recoveryLabels={reset_owner:'Reset kata sandi',resend_setup:'Kirim ulang email pengaturan kata sandi',resend_reset:'Kirim ulang email reset kata sandi',migrate_owner_email:'Tetapkan email pelanggan',change_owner_email:'Ubah email pelanggan'};
-const successMessages=new Set(['Tersimpan','Akun dibuat. Email pengaturan dijadwalkan.','Email dijadwalkan.','Email pelanggan tersimpan.']);
+import {useAdminRefresh} from '../components/admin-refresh';
+const recoveryLabels={reset_owner:'Reset kata sandi',resend_setup:'Kirim ulang email pengaturan kata sandi',resend_reset:'Kirim ulang email reset kata sandi',migrate_owner_email:'Tetapkan email pelanggan',change_owner_email:'Ubah email pelanggan',resend_owner_email:'Kirim ulang konfirmasi email',cancel_owner_email:'Batalkan perubahan email'};
+const successMessages=new Set(['Tersimpan','Akun dibuat. Email pengaturan dijadwalkan.','Email dijadwalkan.','Konfirmasi perubahan email masuk antrean.','Perubahan email dibatalkan.']);
 const accountState=t=>t.suspension==='blocked'?'Terblokir':t.suspension==='limited'?'Terbatas':'Aktif';
 const subscriptionState=t=>!t.expires_at?'Menunggu aktivasi':Date.parse(t.expires_at)<=Date.now()?'Kedaluwarsa':'Aktif';
 function SubscriptionSummary({tenant,plan,preview}){
@@ -30,8 +31,23 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
  const editForm=useRef(null),editTrigger=useRef(null),submitLock=useRef(false);
  const [resetConfirmation,setResetConfirmation]=useState(null),[activationConfirmation,setActivationConfirmation]=useState(null),[suspendConfirmation,setSuspendConfirmation]=useState(null),[packageConfirmation,setPackageConfirmation]=useState(null);
  useEffect(()=>{if(edit){editForm.current?.querySelector('input[name="name"]')?.focus();}},[edit]);
- async function refresh(){const r=await fetch('/api/admin',{cache:'no-store'});if(!r.ok)throw Error('Gagal memuat data');setData(await r.json());}
- useEffect(()=>{fetch('/api/admin',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Gagal memuat data');return r.json();}).then(setData).catch(e=>{setLoadFailed(true);setMessage(friendlyError(e));}).finally(()=>setLoading(false));},[]);
+ async function refresh(signal){
+  const r=await fetch('/api/admin',{cache:'no-store',signal});
+  if(!r.ok)throw Error('Gagal memuat data');
+  const latest=await r.json();
+  if(!signal?.aborted)setData(latest);
+ }
+ useEffect(()=>{
+  const controller=new AbortController();
+  fetch('/api/admin',{cache:'no-store',signal:controller.signal}).then(r=>{
+   if(!r.ok)throw Error('Gagal memuat data');
+   return r.json();
+  }).then(latest=>{if(!controller.signal.aborted)setData(latest);}).catch(e=>{
+   if(!controller.signal.aborted){setLoadFailed(true);setMessage(friendlyError(e));}
+  }).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
+  return ()=>controller.abort();
+ },[]);
+ useAdminRefresh(signal=>refresh(signal),{enabled:(panel==='pelanggan'||panel==='akun')&&!loading&&!busy&&!modal,polling:data.tenants.some(t=>t.pending)});
  async function submit(e,action){
   e.preventDefault();
   if(submitLock.current||busy||resetConfirmation||activationConfirmation||suspendConfirmation||packageConfirmation)return;
@@ -43,11 +59,12 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   if(Object.hasOwn(recoveryLabels,action)){
    const tenant=data.tenants.find(t=>t.id===x.tenantId);
    if(!tenant){setMessage('Pilih pelanggan.');return;}
-   const migration=action==='migrate_owner_email'||action==='change_owner_email';
-   if(migration)x.username=tenant.username;else x.email=tenant.username;
+   const change=action.endsWith('_owner_email');
+   if(change)x.username=tenant.username;else x.email=tenant.username;
    const label=recoveryLabels[action];
-   const description=action==='change_owner_email'?'Sesi dan tautan lama dicabut. Pelanggan harus mengatur kata sandi melalui email baru.':migration?'Verifikasi alamat bersama pelanggan. Sesi akun akan dicabut setelah email tersimpan.':action==='resend_setup'?'Tautan pengaturan sebelumnya akan dibatalkan.':'Sesi lama dicabut setelah pelanggan menyimpan kata sandi baru.';
-   setMessage('');setResetConfirmation({form,action,x,intent:{title:'Konfirmasi '+label.toLowerCase(),label,icon:'users',description,rows:[['Pelanggan',tenant.name],...(action==='change_owner_email'?[['Email saat ini',tenant.username]]:[]),[action==='change_owner_email'?'Email baru':migration?'Email pelanggan':'Email tujuan',x.email]]}});setModal('reset');return;
+   const description=action==='cancel_owner_email'?'Pelanggan tetap dapat masuk dengan identitas saat ini.':action==='resend_owner_email'?'Tautan konfirmasi sebelumnya akan dibatalkan.':change?'Identitas saat ini tetap berlaku hingga pelanggan mengonfirmasi email baru.':action==='resend_setup'?'Tautan pengaturan sebelumnya akan dibatalkan.':'Sesi lama dicabut setelah pelanggan menyimpan kata sandi baru.';
+   const target=x.email??tenant.emailChange?.email;
+   setMessage('');setResetConfirmation({form,action,x,intent:{title:'Konfirmasi '+label.toLowerCase(),label,icon:'users',description,rows:[['Pelanggan',tenant.name],[change?'Email baru':'Email tujuan',target]]}});setModal('reset');return;
   }
   if(action==='activate'){
    const tenant=data.tenants.find(t=>t.id===x.tenantId),plan=data.packages.find(p=>p.id===x.packageId&&p.active);
@@ -71,7 +88,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
    const r=await fetch('/api/admin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...x})});
    await responseJson(r);
    form.reset();setEdit(null);setResetConfirmation(null);setActivationConfirmation(null);setSuspendConfirmation(null);setPackageConfirmation(null);setModal('');
-   const success=action==='create_owner'?'Akun dibuat. Email pengaturan dijadwalkan.':action==='migrate_owner_email'?'Email pelanggan tersimpan.':Object.hasOwn(recoveryLabels,action)?'Email dijadwalkan.':'Tersimpan';
+   const success=action==='create_owner'?'Akun dibuat. Email pengaturan dijadwalkan.':action==='cancel_owner_email'?'Perubahan email dibatalkan.':action.endsWith('_owner_email')?'Konfirmasi perubahan email masuk antrean.':Object.hasOwn(recoveryLabels,action)?'Email dijadwalkan.':'Tersimpan';
    try{await refresh();setMessage(success);}catch{setMessage('Perubahan tersimpan, tetapi data belum dapat diperbarui. Muat ulang halaman.');}
   }catch(e){setMessage(mutationError(e));}finally{submitLock.current=false;setBusy(false);}
  }
@@ -143,26 +160,31 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   <h2>Kata sandi pelanggan</h2>
   <label>Pelanggan<select name="tenantId" required value={recoveryTenantId} disabled={busy} onChange={e=>setRecoveryTenantId(e.target.value)}><option value="">Pilih pelanggan</option>{tenantOptions}</select></label>
   {recoveryTenant&&<>
-   <p>{recoveryTenant.hasEmail?'Email tujuan':'Nama pengguna lama'} <strong>{recoveryTenant.username}</strong></p>
-   <p aria-live="polite">Kata sandi: <strong>{recoveryTenant.delivery?.label??(recoveryTenant.password_setup_pending?'Belum diatur':'Sudah diatur')}</strong></p>
-    {recoveryTenant.delivery&&!['completed','expired'].includes(recoveryTenant.delivery.status)&&<p>Email: {recoveryTenant.delivery.smtpLabel}</p>}
-   {recoveryTenant.delivery&&<button type="button" className="booking-work-secondary" disabled={busy} onClick={async()=>{setBusy(true);try{await refresh();}catch{setMessage('Status kata sandi belum dapat dimuat.');}finally{setBusy(false);}}}>Perbarui status kata sandi</button>}
-   {!recoveryTenant.hasEmail?<>
-    <label>Email pelanggan<input key={recoveryTenant.id} type="email" name="email" autoComplete="email" maxLength={150} required disabled={busy}/></label>
-    <button value="migrate_owner_email" disabled={busy}>{recoveryLabels.migrate_owner_email}</button>
-   </>:recoveryTenant.active&&recoveryTenant.suspension!=='blocked'&&(recoveryTenant.password_setup_pending?
+   <p>{recoveryTenant.hasEmail?'Email aktif':'Nama pengguna lama'} <strong>{recoveryTenant.username}</strong></p>
+   <p>Verifikasi email: {recoveryTenant.email_verified?'Terverifikasi':'Belum terverifikasi'}</p>
+   {recoveryTenant.emailChange&&<p>Perubahan email: {recoveryTenant.emailChange.label}{recoveryTenant.emailChange.status==='pending'&&<> · {recoveryTenant.emailChange.email} · {recoveryTenant.emailChange.smtpLabel}</>}</p>}
+   <p aria-live="polite">Kata sandi: <strong>{recoveryTenant.passwordLabel}</strong></p>
+    {recoveryTenant.delivery&&!['completed','expired'].includes(recoveryTenant.delivery.status)&&<p>Pengiriman email kata sandi: {recoveryTenant.delivery.smtpLabel}</p>}
+   {recoveryTenant.hasEmail&&recoveryTenant.active&&recoveryTenant.suspension!=='blocked'&&(recoveryTenant.password_setup_pending?
     <button value="resend_setup" disabled={busy}>{recoveryLabels.resend_setup}</button>:<>
      <button value="reset_owner" disabled={busy}>{recoveryLabels.reset_owner}</button>
      {recoveryTenant.delivery?.purpose==='reset'&&recoveryTenant.delivery.status!=='completed'&&<button value="resend_reset" disabled={busy}>{recoveryLabels.resend_reset}</button>}
     </>)}
   </>}
  </form>
- {recoveryTenant?.hasEmail&&recoveryTenant.active&&recoveryTenant.suspension!=='blocked'&&
-   <form key={recoveryTenant.id} className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,'change_owner_email')}>
+ {recoveryTenant?.active&&recoveryTenant.suspension!=='blocked'&&recoveryTenant.emailChange?.status!=='pending'&&
+   <form key={recoveryTenant.id} className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,recoveryTenant.hasEmail?'change_owner_email':'migrate_owner_email')}>
     <h2>Ubah email pelanggan</h2><input type="hidden" name="tenantId" value={recoveryTenant.id}/>
-    <p>Email saat ini <strong>{recoveryTenant.username}</strong></p>
+    <p>{recoveryTenant.hasEmail?"Email saat ini":"Nama pengguna lama"} <strong>{recoveryTenant.username}</strong></p>
     <label>Email baru<input type="email" name="email" autoComplete="email" maxLength={150} required disabled={busy}/></label>
-    <button disabled={busy}>Ubah email pelanggan</button>
+    <button disabled={busy}>{recoveryTenant.hasEmail?'Ubah email pelanggan':'Tetapkan email pelanggan'}</button>
+   </form>}
+ {recoveryTenant?.active&&recoveryTenant.suspension!=='blocked'&&['pending','expired'].includes(recoveryTenant.emailChange?.status)&&
+   <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,e.nativeEvent.submitter.value)}>
+    <input type="hidden" name="tenantId" value={recoveryTenant.id}/>
+    <p>Email baru <strong>{recoveryTenant.emailChange.email}</strong></p>
+    <button value="resend_owner_email" disabled={busy}>Kirim ulang konfirmasi email</button>
+    {recoveryTenant.emailChange.status==='pending'&&<button value="cancel_owner_email" disabled={busy}>Batalkan perubahan email</button>}
    </form>}
   <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,'suspend')}><h2>Penangguhan akun</h2><label>Pelanggan<select name="tenantId" required>{tenantOptions}</select></label><label>Status<select name="state"><option value="none">Normal</option><option value="limited">Terbatas</option><option value="blocked">Terblokir</option></select></label><label>Alasan<textarea name="reason" rows={3} required/></label><button disabled={busy}>Simpan status</button></form></>}</>;
 }

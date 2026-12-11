@@ -11,10 +11,10 @@ import { StorefrontOrnaments } from './storefront-ornaments';
 import { storefrontFontClasses } from '@/lib/storefront-fonts';
 import './password-recovery.css';
 
-export async function Login({ role }: { role: Role }) {
-  const session = await readSession();
+export async function Login({ role, passwordChanged, emailChanged, emailSetup, setupComplete }: { role: Role; passwordChanged?: boolean; emailChanged?: boolean; emailSetup?: boolean; setupComplete?: boolean }) {
+  const session = await readSession(role);
   const isAdmin = role === 'ADMIN';
-  if (session?.user.role === role) redirect(isAdmin ? '/admin' : '/dashboard');
+  if (session?.user.role === role && !passwordChanged && !emailChanged && !emailSetup && !setupComplete) redirect(isAdmin ? '/admin' : '/dashboard');
 
   const form = (
     <ActionForm action={login.bind(null, role)} label="Masuk">
@@ -56,6 +56,10 @@ export async function Login({ role }: { role: Role }) {
             <span className="mumix-section-eyebrow">Selamat datang kembali</span>
             <h1>Masuk ke Mumix Wedding</h1>
             <p>Lihat dan kelola pesanan undanganmu.</p>
+            {setupComplete && <p role="status">Kata sandi berhasil diatur. Silakan masuk.</p>}
+            {emailSetup && <p role="status">Email berhasil dikonfirmasi. Periksa email baru untuk mengatur kata sandi pertama.</p>}
+            {emailChanged && <p role="status">Email berhasil dikonfirmasi. Silakan masuk menggunakan email baru dan kata sandi sebelumnya.</p>}
+            {passwordChanged && <p role="status">Kata sandi berhasil diperbarui. Silakan masuk kembali.</p>}
             {form}
             <p className="mumix-login-note">Akun pelanggan disiapkan oleh admin setelah pesanan dikonfirmasi.</p>
           </div>

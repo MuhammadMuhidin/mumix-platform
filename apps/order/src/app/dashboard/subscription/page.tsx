@@ -6,7 +6,7 @@ import {config} from "@/shared/config";
 export default async function SubscriptionPage(){
  const actor=await requirePage();
  if(actor.role!=="OWNER")redirect(actor.role==="ADMIN"?"/admin":"/dashboard");
- const info=await tenantTask(await sessionToken(),{owner:true},async(tx,a)=>{
+ const info=await tenantTask(await sessionToken("customer"),{owner:true},async(tx,a)=>{
   const [outlet]=await tx.$queryRaw<{subscription_end:Date;as_of:Date}[]>`SELECT subscription_end,statement_timestamp() AS as_of FROM outlets WHERE id=${a.tenant_id}::uuid`;
   const [plan]=await tx.$queryRaw<{plan_name:string;duration_days:number;starts_at:Date;ends_at:Date}[]>`SELECT plan_name,duration_days,starts_at,ends_at FROM subscriptions WHERE tenant_id=${a.tenant_id}::uuid AND starts_at<=statement_timestamp() ORDER BY starts_at DESC,ends_at DESC LIMIT 1`;
   return {outlet,plan};

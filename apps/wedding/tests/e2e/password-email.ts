@@ -34,5 +34,5 @@ export async function setInitialPassword(page: Page, email: string, password: st
   await page.getByLabel('Kata sandi baru', { exact: true }).fill(password);
   await page.getByLabel('Ulangi kata sandi', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Simpan kata sandi', exact: true }).click();
-  await expect(page).toHaveURL(/\/dashboard\/login$/);
+  await expect(page).toHaveURL(/\/dashboard\/login\?password=setup$/);
 }

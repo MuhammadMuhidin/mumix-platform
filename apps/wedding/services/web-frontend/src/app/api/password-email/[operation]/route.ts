@@ -36,16 +36,17 @@ export async function POST(request: Request, { params }: RouteContext<'/api/pass
     return Response.json({ error: 'Data tidak valid.' }, { status: 415, headers });
   }
   const { operation } = await params;
-  if (operation !== 'request' && operation !== 'change') return new Response(null, { status: 404, headers });
-  const schema = operation === 'request' ? requestFields : changeFields;
+  if (operation !== 'request' && operation !== 'change' && operation !== 'confirm-email') return new Response(null, { status: 404, headers });
+  const schema = operation === 'request' ? requestFields : operation === 'confirm-email'
+    ? z.strictObject({ token: z.string().max(64), operation: z.literal('confirm-email') }) : changeFields;
   const parsed = schema.safeParse(await readPasswordBody(request).catch(() => null));
   if (!parsed.success) return Response.json({ error: 'Data tidak valid.' }, { status: 400, headers });
 
   try {
     const data = await call('auth', `/auth/password-email/${operation}`, z.strictObject({
-      status: z.enum(['requested', 'changed', 'invalid', 'expired', 'rate_limited']),
+      status: z.enum(['requested', 'changed', 'invalid', 'expired', 'conflict', 'setup_required', 'rate_limited', 'invalid_password']),
     }), { method: 'POST', body: parsed.data, clientIp: await trustedClientIp() });
-    const status = { requested: 202, changed: 200, invalid: 400, expired: 410, rate_limited: 429 }[data.status];
+    const status = { requested: 202, changed: 200, setup_required: 200, invalid: 400, invalid_password: 400, expired: 410, conflict: 409, rate_limited: 429 }[data.status];
     return Response.json(data, { status, headers });
   } catch (error) {
     const status = error instanceof BackendError && error.status === 400 ? 400 : 503;

@@ -61,6 +61,8 @@ model Account {
   tenant Outlet? @relation(fields:[tenant_id],references:[id],onDelete:NoAction,onUpdate:NoAction)
   username String @unique
   password_hash String
+  email_verified_at DateTime? @db.Timestamptz(6)
+  password_updated_at DateTime? @db.Timestamptz(6)
   role AccountRole
   active Boolean @default(true)
   must_change_password Boolean @default(true)

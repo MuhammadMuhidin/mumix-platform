@@ -1,7 +1,7 @@
 import { expect, test, type APIResponse, type Browser, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { openToken, type Purpose } from "../../src/shared/password-email/index.mjs";
+import { openToken, type LinkPurpose, type Purpose } from "../../src/shared/password-email/index.mjs";
 
 export const origin = "http://localhost:3140";
 export const mobile = { width: 390, height: 844 };
@@ -11,8 +11,8 @@ export const password = () => randomBytes(24).toString("hex");
 export const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 export const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 export const section = (page: Page, name: string) => page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
-export async function login(page: Page, username: string, secret: string) {
-  await page.goto("/login");
+export async function login(page: Page, username: string, secret: string, area: "customer" | "admin" = "customer") {
+  await page.goto(area === "admin" ? "/login?area=admin" : "/login");
   await page.getByLabel("Email atau nama pengguna", { exact: true }).fill(username);
   await page.getByLabel("Kata sandi", { exact: true }).fill(secret);
   await button(page, "Masuk").click();
@@ -21,7 +21,7 @@ export async function loginAdmin(page: Page, scope: "layout" | "lifecycle" = "la
   const username = scope === "lifecycle" ? process.env.E2E_LIFECYCLE_ADMIN_USERNAME : process.env.E2E_ADMIN_USERNAME;
   const secret = scope === "lifecycle" ? process.env.E2E_LIFECYCLE_ADMIN_PASSWORD : process.env.E2E_ADMIN_PASSWORD;
   if (!username || !secret) throw new Error("Disposable admin fixture required; run tests/e2e/run.sh");
-  await login(page, username, secret);
+  await login(page, username, secret, "admin");
   await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
 }
 export async function noOverflow(page: Page) {
@@ -86,7 +86,7 @@ export async function activatePassword(page: Page, username: string, temporary: 
   return secret;
 }
 
-export function queuedPasswordToken(email: string, purpose: Purpose) {
+export function queuedPasswordToken(email: string, purpose: LinkPurpose) {
   const key = process.env.ORDER_TEST_SMTP_OUTBOX_KEY;
   if (!key || !/^[a-f0-9]{64}$/.test(key)) throw new Error("Disposable Order outbox fixture required");
   const row = execFileSync("bash", [
@@ -98,7 +98,7 @@ export function queuedPasswordToken(email: string, purpose: Purpose) {
       SELECT o.id, o.payload, t.account_id, t.expires_at
       FROM customer_password_outbox o JOIN customer_password_tokens t ON t.id=o.id
       JOIN accounts a ON a.id=t.account_id
-      WHERE a.username=:'email' AND t.purpose=:'purpose' AND o.status='queued'
+      WHERE COALESCE(t.target_email,a.username)=:'email' AND t.purpose=:'purpose' AND o.status='queued'
       ORDER BY t.issued_at DESC LIMIT 1
     ) r;`,
   }).trim();
@@ -107,7 +107,7 @@ export function queuedPasswordToken(email: string, purpose: Purpose) {
   return openToken(payload, key, { product: "order", purpose, jobId: id, accountId: account_id, email, expiresAt: new Date(expires_at) });
 }
 
-export async function completeEmailRecovery(page: Page, email: string, purpose: Purpose, capture = false, destination = /\/login$/) {
+export async function completeEmailRecovery(page: Page, email: string, purpose: Purpose, capture = false) {
   const token = queuedPasswordToken(email, purpose);
   const response = await page.goto("/login/pengaturan-kata-sandi?tujuan=" + purpose + "#" + token);
   expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
@@ -122,7 +122,7 @@ export async function completeEmailRecovery(page: Page, email: string, purpose: 
   await first.fill(email);
   await second.fill(email);
   await button(page, "Simpan kata sandi").click();
-  await expect(page.locator(".mumix-auth-card").getByRole("alert")).toHaveText("Gunakan kata sandi yang berbeda dari email akun.");
+  await expect(page.locator(".mumix-auth-card").getByRole("alert")).toHaveText("Gunakan kata sandi baru yang berbeda dari kata sandi lama dan email akun.");
   await first.fill(secret);
   await second.fill(password());
   await button(page, "Simpan kata sandi").click();
@@ -140,7 +140,7 @@ export async function completeEmailRecovery(page: Page, email: string, purpose: 
   }
   await noOverflow(page);
   await button(page, "Simpan kata sandi").click();
-  await expect(page).toHaveURL(destination);
+  await expect(page).toHaveURL(purpose === "setup" ? /\/login\?password=setup$/ : /\/login\?password=changed$/);
   const replay = await page.request.post("/api/password-recovery", {
     headers: { Origin: origin },
     data: { token, password: secret, confirmation: secret },
@@ -185,7 +185,7 @@ export async function provisionOwner(admin: Page, browser: Browser, plan: Plan, 
   expect(await form.locator("form").evaluate((el: HTMLFormElement) => el.checkValidity())).toBe(true);
   await form.getByRole("button", { name: "Buat akun", exact: true }).click();
   await expect(form.getByRole("status")).toHaveText("Akun dibuat. Langganan menunggu aktivasi.");
-  await expect(form.getByText("Menunggu", { exact: true })).toBeVisible();
+  await expect(form.getByText("Menunggu pengiriman", { exact: true })).toBeVisible();
   await expect(form.getByRole("region", { name: "Kata sandi sementara" })).toHaveCount(0);
   await admin.goto("/admin?bagian=pelanggan&q=" + encodeURIComponent(username));
   await expect(admin.getByText(slug + " · " + username)).toBeVisible();

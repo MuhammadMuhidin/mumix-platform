@@ -11,7 +11,7 @@ const changeInput = z.strictObject({
     .refine(({ password, confirmation }) => password === confirmation),
 });
 
-export function registerRecoveryRoutes(app: FastifyInstance, recovery: Pick<WeddingRecovery, 'request' | 'consume'>) {
+export function registerRecoveryRoutes(app: FastifyInstance, recovery: Pick<WeddingRecovery, 'request' | 'consume' | 'confirmEmailChange'>) {
   app.post('/auth/password-email/request', async (request, reply) => {
     const { body } = parseRequest(requestInput, request);
     await recovery.request(body.email, request.ip);
@@ -19,6 +19,15 @@ export function registerRecoveryRoutes(app: FastifyInstance, recovery: Pick<Wedd
       .send({ success: true, data: { status: 'requested' } });
   });
 
+  app.post('/auth/password-email/confirm-email', async (request, reply) => {
+    const { body } = parseRequest(z.strictObject({
+      params: emptyObject, body: z.strictObject({ token: z.string().max(64), operation: z.literal('confirm-email') }),
+    }), request);
+    const status = await recovery.confirmEmailChange(body.token, request.ip);
+    if (status === 'changed' || status === 'setup_required') request.log.info({ event: 'customer_email_confirmed' }, 'Customer email confirmed');
+    return reply.header('cache-control', 'no-store').header('referrer-policy', 'no-referrer')
+      .send({ success: true, data: { status } });
+  });
   app.post('/auth/password-email/change', async (request, reply) => {
     const { body } = parseRequest(changeInput, request);
     const status = await recovery.consume(body.token, body.password, request.ip);

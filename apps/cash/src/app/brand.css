@@ -54,6 +54,10 @@ body[data-mumix-product] #paket{scroll-margin-top:88px}
 :is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-card button:disabled{opacity:.55;cursor:wait}
 :is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-card :is(input,button,summary):focus-visible{outline:3px solid var(--mumix-product-accent);outline-offset:3px}
 :is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-card [role="alert"]{display:block;padding:10px 12px;background:#fff0ef;border:1px solid #f0ceca;border-radius:10px;color:#9e2c30;font-size:.88rem}
+:is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-activation{border:0;border-top:1px solid #dce5df;border-radius:0;background:transparent;margin:0;padding:12px 0 0}
+:is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-activation summary{cursor:pointer;min-height:44px;align-content:center;color:var(--mumix-product-accent);font-size:.88rem;font-weight:650}
+:is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-activation[open] summary{margin-bottom:8px}
+:is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-activation p{color:#52675d;font-size:.85rem;margin-bottom:12px}
 body[data-mumix-product]:has(.mumix-auth-wrap)>.mumix-work-footer{display:none}
 @media(max-width:44rem){
  :is(body[data-mumix-product],.mumix-wedding-auth) .mumix-auth-wrap,.mumix-auth-wrap.mumix-wedding-auth{min-height:0;padding:16px 0}

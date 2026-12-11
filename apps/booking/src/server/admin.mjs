@@ -5,7 +5,7 @@ import {tx,db,tenantLock,HttpError,audit} from './db.mjs';
 import {randomBytes} from 'node:crypto';
 import {hashPassword} from './auth.mjs';
 import {customerEmail,isCustomerEmail,passwordRecovery} from './recovery.mjs';
-import {canResendReset,deliveryStatusLabels,passwordStatusLabel} from '../shared/password-email/recovery.mjs';
+import {canResendReset,deliveryStatusLabels,emailChangeStatusLabels,pendingDelivery,passwordStatusLabel} from '../shared/password-email/recovery.mjs';
 const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),email=z.string().refine(isCustomerEmail).transform(customerEmail),money=z.number().int().min(0).max(1000000000000);
 const recoveryActions=/** @type {const} */(['reset_owner','resend_setup','resend_reset']);
 const packageData={name,description:z.string().max(3000),price:money,durationDays:z.number().int().min(1).max(3650),regularPrice:money.nullable().optional(),featured:z.boolean().optional()};
@@ -17,19 +17,23 @@ const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('renew'),tenantId:uuid,packageId:uuid,reference:name,expectedEnd:z.string().datetime()}),
  z.object({action:z.enum(recoveryActions),tenantId:uuid,email}).strict(),
  z.object({action:z.literal('migrate_owner_email'),tenantId:uuid,username:z.string().max(150),email}).strict(),
- z.object({action:z.literal('change_owner_email'),tenantId:uuid,username:email,email}).strict(),
+ z.object({action:z.literal('change_owner_email'),tenantId:uuid,username:z.string().max(150),email}).strict(),
+ z.object({action:z.literal('resend_owner_email'),tenantId:uuid,username:z.string().max(150)}).strict(),
+ z.object({action:z.literal('cancel_owner_email'),tenantId:uuid,username:z.string().max(150)}).strict(),
  z.object({action:z.literal('suspend'),tenantId:uuid,state:z.enum(['none','limited','blocked']),reason:name})
 ]);
 export async function adminList(){const [p,t,stats]=await Promise.all([
  db().query('SELECT id,name,description,price,duration_days,active,regular_price,featured FROM packages ORDER BY name,id LIMIT 500'),
- db().query(`SELECT t.id,t.name,t.slug,t.publication,t.suspension,t.expires_at,a.username,a.active,a.password_setup_pending,a.id AS account_id,
+ db().query(`SELECT t.id,t.name,t.slug,t.publication,t.suspension,t.expires_at,a.username,a.active,a.password_setup_pending,(a.email_verified_at IS NOT NULL) AS email_verified,(a.password_updated_at IS NOT NULL) AS password_updated,a.id AS account_id,
   (SELECT count(*)::int FROM subscriptions s WHERE s.tenant_id=t.id) AS subscription_count FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner' ORDER BY t.name,t.id LIMIT 500`),
  db().query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE t.expires_at>now())::int AS active,count(*) FILTER (WHERE t.expires_at<=now())::int AS expired,count(*) FILTER (WHERE t.expires_at IS NULL)::int AS pending,count(*) FILTER (WHERE t.suspension='blocked')::int AS blocked FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner'`)
 ]);
- const statuses=await passwordRecovery.statuses(db(),t.rows.map(row=>row.account_id));
+ const ids=t.rows.map(row=>row.account_id);
+ const [statuses,emailChanges]=await Promise.all([passwordRecovery.statuses(db(),ids),passwordRecovery.emailStatuses(db(),ids)]);
  const tenants=t.rows.map(({account_id,...tenant})=>{
-  const delivery=statuses.get(account_id);
-  return {...tenant,hasEmail:isCustomerEmail(tenant.username),
+  const delivery=statuses.get(account_id),change=emailChanges.get(account_id);
+  const passwordLabel=passwordStatusLabel(delivery,tenant.password_setup_pending,tenant.password_updated);
+  return {...tenant,passwordLabel,hasEmail:isCustomerEmail(tenant.username),emailChange:change?{...change,label:emailChangeStatusLabels[change.status],smtpLabel:deliveryStatusLabels[change.smtpStatus]}:null,pending:pendingDelivery(delivery)||change?.status==='pending',
    delivery:delivery?{purpose:delivery.purpose,status:delivery.status,label:passwordStatusLabel(delivery,tenant.password_setup_pending),smtpLabel:deliveryStatusLabels[delivery.smtpStatus]}:null};
  });
  return {packages:p.rows,tenants,tenantSummary:stats.rows[0]};
@@ -61,7 +65,7 @@ export async function adminCommand(actor,input,preview=false){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
  const parsed=command.safeParse(input);if(!parsed.success)throw new HttpError(400,'Data tidak valid');
  const x=parsed.data;
- const hash=!preview&&(x.action==='create_owner'||x.action==='change_owner_email')?await hashPassword(randomBytes(32).toString('hex')):null;
+ const hash=!preview&&x.action==='create_owner'?await hashPassword(randomBytes(32).toString('hex')):null;
  return tx(async c=>{
  const valid=await c.query("SELECT 1 FROM accounts a JOIN sessions s ON s.account_id=a.id WHERE a.id=$1 AND a.role='admin' AND a.active AND s.token_hash=$2 AND s.expires_at>now() FOR SHARE OF a",[actor.id,actor.sessionHash]);if(!valid.rowCount)throw new HttpError(403,'Akses ditolak');
  if(x.action==='create_package'||x.action==='update_package'){
@@ -107,27 +111,16 @@ export async function adminCommand(actor,input,preview=false){
    ELSE 'Aktivasi pertama' END AS kind`,[t.expires_at,t.id,row.id])).rows[0].kind;
    await c.query('UPDATE tenants SET expires_at=$2 WHERE id=$1',[t.id,row.end_at]);await audit(c,t.id,actor.id,x.action,row.id,{transactionType:kind});return row;
  }
- if(x.action==='reset_owner'||x.action==='resend_setup'||x.action==='resend_reset'||x.action==='migrate_owner_email'||x.action==='change_owner_email'){
+ if(x.action==='reset_owner'||x.action==='resend_setup'||x.action==='resend_reset'||x.action==='migrate_owner_email'||x.action==='change_owner_email'||x.action==='resend_owner_email'||x.action==='cancel_owner_email'){
   const owner=(await c.query(`SELECT id,username,active,password_setup_pending FROM accounts
    WHERE tenant_id=$1 AND role='owner' FOR UPDATE`,[t.id])).rows[0];
   if(!owner)throw new HttpError(404,'Pemilik tidak ditemukan');
-  if(x.action==='change_owner_email'){
-   if(!owner.active||t.suspension==='blocked'||owner.username!==x.username||owner.username===x.email)
+  if(x.action==='change_owner_email'||x.action==='migrate_owner_email'||x.action==='resend_owner_email'||x.action==='cancel_owner_email'){
+   if(!owner.active||t.suspension==='blocked'||owner.username!==x.username)
     throw new HttpError(409,'Identitas atau status akun berubah.');
-   await c.query('UPDATE accounts SET username=$2,password_hash=$3,password_setup_pending=true,must_change_password=false,temporary_password_expires_at=NULL WHERE id=$1',[owner.id,x.email,hash]);
-   await c.query('DELETE FROM sessions WHERE account_id=$1',[owner.id]);
-   await passwordRecovery.revoke(c,owner.id);
-   await passwordRecovery.queueEmailChangeNotice(c,owner.id,owner.username);
-   if(!await passwordRecovery.issue(c,{id:owner.id,email:x.email,setupPending:true},'setup'))
-    throw new HttpError(503,'Pengaturan kata sandi belum dapat dijadwalkan.');
-   await audit(c,t.id,actor.id,x.action,owner.id);
-   return {ok:true};
-  }
-  if(x.action==='migrate_owner_email'){
-   if(owner.username!==x.username||isCustomerEmail(owner.username))throw new HttpError(409,'Identitas akun berubah. Muat ulang halaman.');
-   await c.query('UPDATE accounts SET username=$2 WHERE id=$1',[owner.id,x.email]);
-   await c.query('DELETE FROM sessions WHERE account_id=$1',[owner.id]);
-   await passwordRecovery.revoke(c,owner.id);
+   const action=x.action==='resend_owner_email'?'resend':x.action==='cancel_owner_email'?'cancel':'request';
+   if(!await passwordRecovery.requestEmailChange(c,{id:owner.id,email:owner.username,setupPending:owner.password_setup_pending},action,'email' in x?x.email:undefined))
+    throw new HttpError(409,'Perubahan email tidak tersedia. Periksa alamat dan status permintaan.');
    await audit(c,t.id,actor.id,x.action,owner.id);
    return {ok:true};
   }
@@ -145,7 +138,7 @@ export async function adminCommand(actor,input,preview=false){
  await c.query('UPDATE tenants SET suspension=$2,suspended_reason=$3 WHERE id=$1',[t.id,x.state,x.reason]);
  if(x.state==='blocked'){
   const owner=(await c.query("SELECT id FROM accounts WHERE tenant_id=$1 AND role='owner' FOR UPDATE",[t.id])).rows[0];
-  if(owner)await passwordRecovery.revoke(c,owner.id);
+  if(owner){await passwordRecovery.revoke(c,owner.id);await passwordRecovery.cancelEmailChange(c,owner.id);}
   await c.query('DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE tenant_id=$1)',[t.id]);
  }
  await audit(c,t.id,actor.id,x.action,t.id,{state:x.state,reason:x.reason});return {ok:true};

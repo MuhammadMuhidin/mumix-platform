@@ -3,7 +3,7 @@ import {customerExperience} from "@/modules/finance/customer-experience";
 import {snapshotLabel} from "@/modules/report/labels";
 import { notFound, redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { SESSION } from "@/modules/auth/secrets";
+import { sessionCookies } from "@/modules/auth/secrets";
 import { readSearch, searchCookie } from "@/shared/private-search";
 import { FinanceFilter } from "../filter";
 import Link from "next/link";
@@ -95,24 +95,24 @@ export default async function FinancePage(
   // Old URLs are not propagated or used for private search.
   if (params.q !== undefined) redirect("/dashboard/" + viewKey);
   const jar = await cookies();
-  const q = readSearch(jar.get(searchCookie(viewKey))?.value, jar.get(SESSION)?.value, viewKey);
+  const q = readSearch(jar.get(searchCookie(viewKey))?.value, jar.get(sessionCookies.customer)?.value, viewKey);
   const validated = listInput.safeParse({ ...params, view: viewKey, q });
   if (!validated.success) notFound();
   const query = validated.data,
     { view } = query;
-  const { rows, writable, today, hasNext, retryScope, totals } = await protectedPage((token) =>
+  const { rows, writable, today, hasNext, retryScope, totals } = await protectedPage("customer", (token) =>
     listFinance(token, query),
   );
-  const overview = ["ledger","members"].includes(view) ? await protectedPage(token=>customerExperience(token,false)) : null;
+  const overview = ["ledger","members"].includes(view) ? await protectedPage("customer", token=>customerExperience(token,false)) : null;
   const publication =
     view === "ledger" && writable
-      ? (await protectedPage(dashboard)).profile
+      ? (await protectedPage("customer", dashboard)).profile
       : null;
   const reconciliation =
-    view === "payments" ? await protectedPage(reconcilePayments) : null;
+    view === "payments" ? await protectedPage("customer", reconcilePayments) : null;
   const months =
     view === "invoices"
-      ? await protectedPage((token) => invoiceYear(token, query.period))
+      ? await protectedPage("customer", (token) => invoiceYear(token, query.period))
       : null;
   function href(page: number) {
     return (

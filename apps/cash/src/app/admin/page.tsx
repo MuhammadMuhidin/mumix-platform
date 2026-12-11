@@ -10,7 +10,8 @@ import { protectedPage } from "@/shared/page-auth";
 import { config } from "@/shared/config";
 import { formatMoney } from "@/modules/finance/input";
 import { snapshotLabel } from "@/modules/report/labels";
-import { deliveryStatusLabels, passwordStatusLabel, canResendReset } from '@/shared/password-email/recovery.mjs';
+import { AdminRefresh } from "../components/admin-refresh";
+import { deliveryStatusLabels, passwordStatusLabel, canResendReset, pendingDelivery, emailChangeStatusLabels } from '@/shared/password-email/recovery.mjs';
 import { Suspense, type ReactNode } from "react";
 import PageSkeleton from "../components/page-skeleton";
 import "./admin.css";
@@ -19,7 +20,7 @@ import "./admin.css";
 const states:Record<string,string>={ACTIVE:"Aktif",SUSPENDED:"Ditangguhkan",PENDING:"Menunggu aktivasi",ENDING:"Segera berakhir",EXPIRED:"Kedaluwarsa",REVOKED:"Dicabut",CUSTOMER:"Pelanggan",PLAN:"Paket",SUBSCRIPTION:"Langganan",ADMIN:"Administrator"};
 const actions:Record<string,string>={
   CUSTOMER_PASSWORD_CHANGED:"Kata sandi pelanggan diubah",CUSTOMER_CREATED:"Akun pelanggan dibuat",CUSTOMER_RESET:"Kredensial pelanggan direset",CUSTOMER_SUSPEND:"Akun pelanggan ditangguhkan",CUSTOMER_RESTORE:"Akun pelanggan dipulihkan",
-  CUSTOMER_EMAIL_CHANGED:"Email pelanggan diubah",CUSTOMER_PASSWORD_RECOVERED:"Kata sandi pelanggan diubah melalui email",CUSTOMER_RESET_EMAIL_QUEUED:"Email reset dimasukkan ke antrean",CUSTOMER_RESEND_SETUP:"Email pengaturan dimasukkan kembali ke antrean",CUSTOMER_RESEND_RESET:"Email reset dimasukkan kembali ke antrean",
+  CUSTOMER_EMAIL_CHANGED:"Email pelanggan diubah",CUSTOMER_EMAIL_REQUEST:"Perubahan email diminta",CUSTOMER_EMAIL_CONFIRMED:"Email baru dikonfirmasi",CUSTOMER_EMAIL_RESEND:"Konfirmasi email dikirim ulang",CUSTOMER_EMAIL_CANCEL:"Perubahan email dibatalkan",CUSTOMER_PASSWORD_RECOVERED:"Kata sandi pelanggan diubah melalui email",CUSTOMER_RESET_EMAIL_QUEUED:"Email reset dimasukkan ke antrean",CUSTOMER_RESEND_SETUP:"Email pengaturan dimasukkan kembali ke antrean",CUSTOMER_RESEND_RESET:"Email reset dimasukkan kembali ke antrean",
   PLAN_CREATED:"Paket dibuat",PLAN_UPDATED:"Paket diperbarui",SUBSCRIPTION_ACTIVATE:"Langganan diaktifkan",SUBSCRIPTION_RENEW:"Langganan diperpanjang",SUBSCRIPTION_REVOKE:"Langganan dicabut",
   ADMIN_BOOTSTRAP:"Akun admin disiapkan",ADMIN_RESET:"Kredensial admin direset",ADMIN_PASSWORD_CHANGED:"Kata sandi admin diubah",
   ACTIVATE:"Aktivasi",RENEW:"Perpanjangan",REVOKE:"Pencabutan",
@@ -92,7 +93,7 @@ export default async function Admin({searchParams}:PageProps<"/admin">){
 }
 async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
   if(tab==="ringkasan"){
-    const metrics=await protectedPage(adminMetrics);
+    const metrics=await protectedPage("admin", adminMetrics);
     return <>
       <div className="cash-admin-hero"><Icon name="langganan"/><div><span>Langganan aktif</span><strong>{metrics.active}</strong><p>{metrics.ending} langganan berakhir dalam 7 hari.</p></div><Link href={href("langganan",{status:"ENDING"})}>Lihat masa aktif →</Link></div>
       <SubscriptionMetrics metrics={metrics} all/>
@@ -100,7 +101,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
     </>
   }
   if(tab==="pengaturan"){
-    await protectedPage(adminMetrics);
+    await protectedPage("admin", adminMetrics);
     return <div className="cash-admin-settings">
       <section><Icon name="langganan"/><div><h2>Pemesanan langganan</h2><p>WhatsApp: {config().WHATSAPP_NUMBER??"Belum dikonfigurasi"}</p><small>Hanya baca · diatur melalui konfigurasi server.</small></div></section>
       <section><Icon name="pengaturan"/><div><h2>Keamanan akun</h2><p>Ubah kata sandi administrator.</p><Link className="button secondary" href="/admin/change-password">Ubah kata sandi</Link></div></section>
@@ -108,7 +109,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
     </div>
   }
   if(tab==="paket"){
-    const result=await protectedPage(token=>adminPlans(token,page,query.availability));
+    const result=await protectedPage("admin", token=>adminPlans(token,page,query.availability));
     return <><div className="cash-admin-toolbar"><h2>Daftar paket</h2><AdminModal label="+ Paket" title="Paket baru"><ActionForm path="/api/admin/plans" label="Simpan paket" fields={planFields()} resetOnSuccess successMessage="Paket berhasil dibuat."/></AdminModal></div>
       <nav className="cash-admin-chips" aria-label="Filter ketersediaan paket">{[{value:"",label:"Semua"},{value:"available",label:"Tersedia"},{value:"archived",label:"Diarsipkan"}].map(f=><Link key={f.value} href={href(tab,{availability:f.value})} aria-current={(query.availability??"")===f.value?"page":undefined}>{f.label}</Link>)}</nav>
       {!result.rows.length&&<Empty>Belum ada paket pada halaman ini. Tambahkan paket untuk memulai.</Empty>}
@@ -117,22 +118,23 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
     </>
   }
   if(tab==="monitoring"){
-    const result=await protectedPage(token=>adminAudit(token,{page,query:query.q??"",category:query.category??"",from:query.from??"",to:query.to??""}));
+    const result=await protectedPage("admin", token=>adminAudit(token,{page,query:query.q??"",category:query.category??"",from:query.from??"",to:query.to??""}));
     return <><FilterBar key={href(tab,query)} tab={tab} query={query}/><section><h2>Aktivitas platform</h2>{!result.rows.length?<Empty>Belum ada aktivitas yang cocok dengan filter.</Empty>:<ol className="cash-admin-timeline">{result.rows.map(e=><li key={e.id}><Icon name={e.action.startsWith("PLAN_")?"paket":e.action.startsWith("SUBSCRIPTION_")?"langganan":e.action.startsWith("CUSTOMER_")?"pelanggan":"pengaturan"}/><div><strong>{actions[e.action]??"Perubahan platform"}</strong><p>{e.resource}</p><small>{date(e.createdAt)} · {e.actor}</small></div></li>)}</ol>}<Pagination tab={tab} query={query} page={page} hasNext={result.hasNext} count={result.rows.length}/></section></>
   }
   if(tab==="langganan"&&query.history){
-    const result=await protectedPage(token=>adminHistory(token,query.history!,page));
+    const result=await protectedPage("admin", token=>adminHistory(token,query.history!,page));
     return <section><div className="cash-admin-toolbar"><h2>Riwayat langganan</h2><Link className="button secondary" href={href(tab,{...query,history:undefined})}>Kembali</Link></div>
       {result.customer?<p>{result.customer.email}</p>:<Empty>Pelanggan tidak ditemukan.</Empty>}
       {result.customer&&(!result.rows.length?<Empty>Belum ada riwayat langganan.</Empty>:<ol className="cash-admin-timeline">{result.rows.map(e=><li key={e.id}><Icon name="langganan"/><div><strong>{actions[e.action]??e.action}</strong><p>{e.name??"—"}{e.price?" · "+formatMoney(e.price):""}{e.days?" · "+e.days+" hari":""}</p><p>Masa aktif: {date(e.startsAt)} – {date(e.endsAt)}</p><small>{date(e.createdAt)} · {e.actor}</small></div></li>)}</ol>)}
       <Pagination tab={tab} query={query} page={page} count={result.rows.length} hasNext={result.hasNext}/></section>
   }
-  const result=await protectedPage(token=>adminCustomers(token,{page,query:query.q??"",account:query.account,subscription:query.status}));
+  const result=await protectedPage("admin", token=>adminCustomers(token,{page,query:query.q??"",account:query.account,subscription:query.status}));
   const subscriptions=tab==="langganan";
-  const choices=subscriptions?await protectedPage(subscriptionChoices):[];
-  const metrics=subscriptions?await protectedPage(adminMetrics):null;
+  const choices=subscriptions?await protectedPage("admin", subscriptionChoices):[];
+  const metrics=subscriptions?await protectedPage("admin", adminMetrics):null;
   const now=new Date();
   return <>
+    {!subscriptions&&<AdminRefresh interval={10000} polling={result.rows.some(c=>c.emailChange?.status==="pending"||pendingDelivery(c.delivery))}/>}
     {metrics&&<SubscriptionMetrics metrics={metrics}/>}
     <div className="cash-admin-toolbar"><h2>{subscriptions?"Masa aktif pelanggan":"Daftar pelanggan"}</h2>{!subscriptions&&<AdminModal label="+ Pelanggan" title="Buat akun pelanggan"><ActionForm path="/api/admin/customers" label="Buat pelanggan" fields={[{name:"email",label:"Email pelanggan",type:"email",maxLength:254}]} resetOnSuccess successMessage="Pelanggan dibuat. Email pengaturan kata sandi masuk antrean."/></AdminModal>}</div>
     <FilterBar key={href(tab,query)} tab={tab} query={query}/>
@@ -151,14 +153,23 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
             <Link className="button secondary" href={href(tab,{...query,history:c.id})}>Riwayat</Link>
             {["ACTIVE","EXPIRED"].includes(c.entitlement)&&<AdminModal label="Kelola akses" title="Cabut langganan" secondary><p>{c.email}</p><ActionForm path="/api/admin/subscriptions" label="Cabut langganan" fixed={{customerId:c.id,action:"REVOKE"}} danger confirmText="Akses kas dan portal publik pelanggan akan ditutup." successMessage="Langganan berhasil dicabut."/></AdminModal>}</>:<AdminModal label="Lihat detail pelanggan" title={c.email} secondary>
               <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Langganan</dt><dd><Status value={c.entitlement}/></dd></div><div><dt>Paket</dt><dd>{c.planName??"—"}</dd></div><div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div></dl>
-              <p>Kata sandi: {passwordStatusLabel(c.delivery, c.setupPending)}</p>
-               {c.delivery && !['completed', 'expired'].includes(c.delivery.status) && <p>Email: {deliveryStatusLabels[c.delivery.smtpStatus]}</p>}
+              <p>Verifikasi email: {c.emailVerified?"Terverifikasi":"Belum terverifikasi"}</p>
+              {c.emailChange&&<p>Perubahan email: {emailChangeStatusLabels[c.emailChange.status]}{c.emailChange.status==="pending"&&<> · {c.emailChange.email} · {deliveryStatusLabels[c.emailChange.smtpStatus]}</>}</p>}
+              <p>Kata sandi: {passwordStatusLabel(c.delivery, c.setupPending, c.passwordUpdated)}</p>
+               {c.delivery && !['completed', 'expired'].includes(c.delivery.status) && <p>Pengiriman email kata sandi: {deliveryStatusLabels[c.delivery.smtpStatus]}</p>}
               <div className="cash-admin-detail-actions">
-                {c.status === 'ACTIVE' && <ActionForm inlineConfirmation path="/api/admin/accounts"
+                {c.status === 'ACTIVE' && c.emailChange?.status !== 'pending' && <ActionForm inlineConfirmation path="/api/admin/accounts"
                    label="Ubah email pelanggan" fixed={{customerId:c.id,action:'CHANGE_EMAIL',previousEmail:c.email}}
                    fields={[{name:"email",label:"Email baru",type:"email",autoComplete:"email",maxLength:254}]}
-                   confirmText="Pastikan email baru milik pelanggan. Sesi dan tautan lama dicabut. Pelanggan harus mengatur kata sandi baru."
-                   successMessage="Email diubah. Email pengaturan kata sandi masuk antrean." />}
+                   confirmText="Kirim konfirmasi ke email baru? Email saat ini tetap berlaku hingga pelanggan mengonfirmasi."
+                   successMessage="Konfirmasi perubahan email masuk antrean." />}
+                 {c.status==="ACTIVE"&&c.emailChange&&(c.emailChange.status==="pending"||c.emailChange.status==="expired")&&<ActionForm inlineConfirmation path="/api/admin/accounts"
+                  label="Kirim ulang konfirmasi email" fixed={{customerId:c.id,action:"RESEND_EMAIL"}}
+                  confirmText={`Kirim konfirmasi baru ke ${c.emailChange.email}? Tautan sebelumnya akan dibatalkan.`}
+                  successMessage="Konfirmasi perubahan email masuk antrean." />}
+                 {c.status==="ACTIVE"&&c.emailChange?.status==="pending"&&<ActionForm inlineConfirmation path="/api/admin/accounts"
+                  label="Batalkan perubahan email" fixed={{customerId:c.id,action:"CANCEL_EMAIL"}}
+                  confirmText="Batalkan permintaan perubahan email?" successMessage="Perubahan email dibatalkan." />}
                  {c.status === 'ACTIVE' && c.setupPending && <ActionForm inlineConfirmation path="/api/admin/accounts"
                   label="Kirim ulang email pengaturan kata sandi" fixed={{customerId:c.id,action:'RESEND_SETUP'}}
                   confirmText={`Kirim tautan pengaturan baru ke ${c.email}? Tautan sebelumnya akan dibatalkan.`}

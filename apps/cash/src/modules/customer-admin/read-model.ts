@@ -18,7 +18,7 @@ type Customer = {
   id: string; email: string; status: string; createdAt: Date;
   entitlement: string; planName: string | null; startsAt: Date | null;
   endsAt: Date | null; days: number | null; ending: boolean;
-  setupPending: boolean;
+  setupPending: boolean; emailVerified: boolean; passwordUpdated: boolean;
 };
 
 function paginate<T>(rows: T[]) {
@@ -31,7 +31,7 @@ export function adminCustomers(token: string | undefined, filter: CustomerFilter
     const rows = await tx.$queryRaw<Customer[]>`
       WITH customers AS (
         SELECT a.id,a.email,a.status::text AS status,a.created_at AS "createdAt",
-          (a.password_hash IS NULL) AS "setupPending",
+          (a.password_hash IS NULL) AS "setupPending", (a.email_verified_at IS NOT NULL) AS "emailVerified", (a.password_updated_at IS NOT NULL) AS "passwordUpdated",
           effective_subscription(t.id) AS entitlement,s.plan_name AS "planName",
           s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.days,
           coalesce(s.revoked_at IS NULL
@@ -47,8 +47,10 @@ export function adminCustomers(token: string | undefined, filter: CustomerFilter
           OR entitlement=${subscription})
       ORDER BY email,id LIMIT ${ADMIN_PAGE_SIZE + 1} OFFSET ${(page-1)*ADMIN_PAGE_SIZE}`;
     const result = paginate(rows);
-    const statuses = await recovery.statuses(tx, result.rows.map(({ id }) => id));
-    return { ...result, rows: result.rows.map(row => ({ ...row, delivery: statuses.get(row.id) ?? null })) };
+    const ids = result.rows.map(({ id }) => id);
+    const statuses = await recovery.statuses(tx, ids);
+    const emailChanges = await recovery.emailStatuses(tx, ids);
+    return { ...result, rows: result.rows.map(row => ({ ...row, delivery: statuses.get(row.id) ?? null, emailChange: emailChanges.get(row.id) ?? null })) };
   });
 }
 

@@ -17,15 +17,15 @@ async function serve(request: Request, context: RouteContext<'/api/music/[...seg
   }
   try {
     const [scope] = parsed.data;
-    const privateScope = scope === 'catalog' || scope === 'review';
-    const session = privateScope ? await readSession() : null;
+    const privateScope = scope === 'catalog' || scope === 'admin-catalog' || scope === 'review';
+    const session = privateScope ? await readSession(scope === 'admin-catalog' ? 'ADMIN' : 'CUSTOMER') : null;
     if (privateScope && (!session || session.user.mustChangePassword
       || (scope === 'review' && session.user.role !== 'CUSTOMER'))) {
       return new Response(null, { status: 404, headers: cacheHeaders });
     }
     const token = process.env.MEDIA_DELIVERY_TOKEN;
     if (!token) throw unavailable();
-    const { id: trackId } = await call('invitation', `/music/${parsed.data.join('/')}`, track, session ?? undefined);
+    const { id: trackId } = await call('invitation', `/music/${(scope === 'admin-catalog' ? ['catalog', ...parsed.data.slice(1)] : parsed.data).join('/')}`, track, session ?? undefined);
     const { url } = await call('media', `/internal/music/${trackId}`, delivery, { token, requestId: session?.requestId });
     // MinIO signatures are for GET. A HEAD request returns only the object's headers.
     const object = await fetch(url, {

@@ -31,8 +31,11 @@ test("customer password rotation revokes old sessions and never grants admin rol
  await assert.rejects(changeCustomerPassword(f.admin,"wrong",next,uid()),{status:403});
  await assert.rejects(changeAdminPassword(a.token,a.password,next,uid()),{status:403});
  await assert.rejects(changeCustomerPassword(a.token,"wrong",next,uid()),{status:400});
- const token=await changeCustomerPassword(a.token,a.password,next,uid());
+ const other=await login(a.email,a.password,"test-"+uid());
+ assert.equal(await changeCustomerPassword(a.token,a.password,next,uid()),null);
  await assert.rejects(customerExperience(a.token),{status:401});
- assert.equal((await customerSubscription(token)).email,a.email);
+ await assert.rejects(customerExperience(other.token),{status:401});
+ await assert.rejects(login(a.email,a.password,"test-"+uid()),{status:401});
+ assert.equal((await customerSubscription((await login(a.email,next,"test-"+uid())).token)).email,a.email);
  assert.equal((await login(a.email,next,"test-"+uid())).role,"CUSTOMER");
 });

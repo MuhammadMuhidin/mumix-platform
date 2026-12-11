@@ -99,8 +99,14 @@ export async function changeAccount(operation: string, _state: FormState, data: 
 
 export async function changeCustomerEmail(_state: FormState, data: FormData): Promise<FormState> {
   const session = await requireSession('ADMIN');
-  const input = accountVersion.extend({ email }).safeParse({
-    id: data.get('id'), expectedVersion: data.get('expectedVersion'), email: data.get('email'),
+  const action = data.get('operation') ?? 'request';
+  const schema = z.discriminatedUnion('action', [
+    accountVersion.extend({ action: z.literal('request'), email }),
+    accountVersion.extend({ action: z.enum(['resend', 'cancel']) }),
+  ]);
+  const input = schema.safeParse({
+    id: data.get('id'), expectedVersion: data.get('expectedVersion'), action,
+    ...(action === 'request' ? { email: data.get('email') } : {}),
   });
   if (!input.success) return { error: 'Gunakan email yang valid.' };
   try {
@@ -109,7 +115,7 @@ export async function changeCustomerEmail(_state: FormState, data: FormData): Pr
       ...session, method: 'PATCH', body,
     });
     revalidatePath('/admin');
-    return { success: 'Email diubah. Email pengaturan kata sandi masuk antrean.' };
+    return { success: action === 'cancel' ? 'Perubahan email dibatalkan.' : 'Konfirmasi perubahan email masuk antrean.' };
   } catch (error) {
     return formError(error);
   }

@@ -43,19 +43,19 @@ test('admin password change revokes old sessions and verifies the old password',
  const {login,session,hashPassword,changeAdminPassword}=await import('../../src/server/auth.mjs');
  const username='admin-'+randomUUID(), password='original test password', next='replacement test password';
  await q("INSERT INTO accounts(username,password_hash,role) VALUES($1,$2,'admin')",[username,await hashPassword(password)]);
- const first=await login(username,password),second=await login(username,password),actor=await session(first.raw,['admin']);
+ const first=await login(username,password,'admin'),second=await login(username,password,'admin'),actor=await session(first.raw,['admin']);
  await assert.rejects(()=>changeAdminPassword(first.raw,actor,'incorrect',next),e=>e.status===400);
  const fresh=await changeAdminPassword(first.raw,actor,password,next);
  for(const raw of [first.raw,second.raw])await assert.rejects(()=>session(raw,['admin']),e=>e.status===401);
  await session(fresh,['admin']);
- await assert.rejects(()=>login(username,password),e=>e.status===401);
- await login(username,next);
+ await assert.rejects(()=>login(username,password,'admin'),e=>e.status===401);
+ await login(username,next,'admin');
 });
 async function accountFor(tenant,role='owner'){
  const {login,session,hashPassword}=await import('../../src/server/auth.mjs');
  const username='workspace-'+randomUUID(),password='workspace fixture password';
  await q('INSERT INTO accounts(tenant_id,username,password_hash,role) VALUES($1,$2,$3,$4)',[tenant,username,await hashPassword(password),role]);
- const loginResult=await login(username,password);return {username,raw:loginResult.raw,actor:await session(loginResult.raw,[role])};
+ const loginResult=await login(username,password,role==='admin'?'admin':'customer');return {username,raw:loginResult.raw,actor:await session(loginResult.raw,[role])};
 }
 test('profile changes cannot invalidate an active scheduled session',async()=>{
  const f=await fixture('shared'),owner=await accountFor(f.t);
@@ -99,7 +99,7 @@ test('owner initial credentials are restricted, expire and cannot be reused',asy
  const actor=await session(first.raw,['owner'],true);assert.equal(actor.must_change_password,true);
  await assert.rejects(()=>changePassword(first.raw,actor,'',password),e=>e.status===400);
  const fresh=await changePassword(first.raw,actor,'',next);
- await session(fresh,['owner']);
+ assert.equal(fresh,null);
  for(const raw of [first.raw,second.raw])await assert.rejects(()=>session(raw,['owner']),e=>e.status===401);
  await assert.rejects(()=>login(username,password),e=>e.status===401);
  const again=await login(username,next);
@@ -145,7 +145,7 @@ test('owner setup and reset preserve subscription state and serialize token use'
  async function age(){await q("UPDATE customer_password_tokens SET issued_at=issued_at-interval '61 seconds' WHERE account_id=$1",[owner.id]);}
  const setup=await latest('setup');
  assert.equal((setup.row.expires_at-setup.row.issued_at)/1000,86400);
- assert.deepEqual((await adminList()).tenants.find(row=>row.id===tenant.id).delivery,{purpose:'setup',status:'queued',label:'Menunggu pengiriman',smtpLabel:'Menunggu'});
+ assert.deepEqual((await adminList()).tenants.find(row=>row.id===tenant.id).delivery,{purpose:'setup',status:'queued',label:'Menunggu pengaturan',smtpLabel:'Menunggu pengiriman'});
  const resend={action:'resend_setup',tenantId:tenant.id,email};
  await assert.rejects(()=>adminCommand(admin.actor,resend),e=>e.status===429);
  await assert.rejects(()=>adminCommand(admin.actor,{...resend,email:'wrong@example.test'}),e=>e.status===409);
@@ -166,7 +166,7 @@ test('owner setup and reset preserve subscription state and serialize token use'
  assert.equal(await passwordRecovery.request(email.toUpperCase(),'reset-ip'),undefined);
  const reset=await latest('reset');
  assert.equal((reset.row.expires_at-reset.row.issued_at)/1000,1800);
- assert.deepEqual((await adminList()).tenants.find(row=>row.id===tenant.id).delivery,{purpose:'reset',status:'queued',label:'Menunggu pengiriman',smtpLabel:'Menunggu'});
+ assert.deepEqual((await adminList()).tenants.find(row=>row.id===tenant.id).delivery,{purpose:'reset',status:'queued',label:'Menunggu reset',smtpLabel:'Menunggu pengiriman'});
  const resendReset={action:'resend_reset',tenantId:tenant.id,email};
  await assert.rejects(()=>adminCommand(admin.actor,resendReset),e=>e.status===429);
  await age();
@@ -184,15 +184,25 @@ test('owner setup and reset preserve subscription state and serialize token use'
  assert.deepEqual((await q('SELECT expires_at,suspension FROM tenants WHERE id=$1',[tenant.id])).rows[0],{expires_at:expired,suspension:'limited'});
 });
 
-test('admin email change revokes old credentials, preserves account and independently queues old-address notice',async()=>{
- const {adminCommand}=await import('../../src/server/admin.mjs');
+async function emailChangeToken(accountId,email){
+ const {openToken}=await import('../../src/shared/password-email/index.mjs');
+ const {rows:[job]}=await q(`SELECT t.id,t.issued_at,t.expires_at,o.payload FROM customer_password_tokens t JOIN customer_password_outbox o USING(id)
+  WHERE t.account_id=$1 AND t.revoked_at IS NULL AND t.consumed_at IS NULL AND t.purpose='email-change'`,[accountId]);
+ assert.equal((job.expires_at-job.issued_at)/1000,1800);
+ return openToken(job.payload,process.env.SMTP_OUTBOX_KEY,{product:'booking',purpose:'email-change',accountId,jobId:job.id,email,expiresAt:job.expires_at});
+}
+
+test('email confirmation preserves account and credentials and sends an independent security notice',async()=>{
+ const {adminCommand,adminList}=await import('../../src/server/admin.mjs');
  const {login,session}=await import('../../src/server/auth.mjs');
  const {passwordRecovery}=await import('../../src/server/recovery.mjs');
  const {openToken}=await import('../../src/shared/password-email/index.mjs');
  const f=await fixture(),admin=await accountFor(null,'admin'),owner=await accountFor(f.t);
- const oldEmail='old+'+randomUUID()+'@example.test',email='new+'+randomUUID()+'@example.test';
+ const oldEmail='old+'+randomUUID()+'@example.test',email='new+'+randomUUID()+'@example.test',password='workspace fixture password';
  await q('UPDATE accounts SET username=$2 WHERE id=$1',[owner.actor.id,oldEmail]);
- const oldSession=await login(oldEmail,'workspace fixture password');
+ const account=()=>q('SELECT id,username,password_hash,password_setup_pending FROM accounts WHERE id=$1',[owner.actor.id]).then(({rows})=>rows[0]);
+ const before=await account();
+ const oldSession=await login(oldEmail,password);
  const oldTenant=(await q('SELECT expires_at,suspension FROM tenants WHERE id=$1',[f.t])).rows[0];
  await passwordRecovery.request(oldEmail,'email-change-request-ip');
  const oldJob=(await q(`SELECT t.id,t.expires_at,o.payload FROM customer_password_tokens t JOIN customer_password_outbox o USING(id)
@@ -201,17 +211,22 @@ test('admin email change revokes old credentials, preserves account and independ
  const command={action:'change_owner_email',tenantId:f.t,username:oldEmail,email};
  await assert.rejects(()=>adminCommand(owner.actor,command),e=>e.status===403);
  await adminCommand(admin.actor,command);
- await assert.rejects(()=>adminCommand(admin.actor,command),e=>e.status===409);
+ assert.equal((await adminList()).tenants.find(row=>row.id===f.t).emailChange.status,'pending');
+ assert.deepEqual(await account(),before);
+ await session(oldSession.raw,['owner']);
+ await login(oldEmail,password);
+ await assert.rejects(()=>login(email,password),e=>e.status===401);
+ const confirmation=await emailChangeToken(owner.actor.id,email);
+ assert.deepEqual((await Promise.all([passwordRecovery.confirmEmailChange(confirmation,'confirm-ip'),
+  passwordRecovery.confirmEmailChange(confirmation,'confirm-ip')])).sort(),['changed','invalid']);
+ assert.equal((await adminList()).tenants.find(row=>row.id===f.t).emailChange.status,'confirmed');
  await assert.rejects(()=>session(oldSession.raw,['owner']),e=>e.status===401);
- await assert.rejects(()=>login(email,'workspace fixture password'),e=>e.status===401);
+ await session(admin.raw,['admin']);
+ await assert.rejects(()=>login(oldEmail,password),e=>e.status===401);
  assert.equal(await passwordRecovery.consume(oldToken,'replacement fixture password','email-change-consume-ip'),'invalid');
- assert.deepEqual((await q('SELECT id,username,password_setup_pending FROM accounts WHERE id=$1',[owner.actor.id])).rows[0],{id:owner.actor.id,username:email,password_setup_pending:true});
+ assert.deepEqual(await account(),{...before,username:email});
  assert.deepEqual((await q('SELECT expires_at,suspension FROM tenants WHERE id=$1',[f.t])).rows[0],oldTenant);
- const job=(await q(`SELECT t.id,t.expires_at,o.payload FROM customer_password_tokens t JOIN customer_password_outbox o USING(id)
-  WHERE t.account_id=$1 AND t.revoked_at IS NULL AND t.purpose='setup'`,[owner.actor.id])).rows[0];
- const setup=openToken(job.payload,process.env.SMTP_OUTBOX_KEY,{product:'booking',purpose:'setup',accountId:owner.actor.id,jobId:job.id,email,expiresAt:job.expires_at});
- assert.equal(await passwordRecovery.consume(setup,'replacement fixture password','email-change-consume-ip'),'changed');
- const next=await login(email,'replacement fixture password');
+ const next=await login(email,password);
  assert.equal((await session(next.raw,['owner'])).id,owner.actor.id);
  const notice=(await q('SELECT id,payload,status FROM customer_email_change_notices WHERE account_id=$1',[owner.actor.id])).rows[0];
  assert.equal(notice.status,'queued');
@@ -219,7 +234,7 @@ test('admin email change revokes old credentials, preserves account and independ
  const messages=[];
  assert.equal(await passwordRecovery.deliverNoticeNext({async send(message){messages.push(message);return {status:'accepted'};}}),true);
  assert.equal(messages[0].to,oldEmail);
- assert.ok(!messages[0].text.includes(email)&&!messages[0].text.includes(setup));
+ assert.ok(!messages[0].text.includes(email)&&!messages[0].text.includes(confirmation));
  assert.deepEqual((await q('SELECT status,payload FROM customer_email_change_notices WHERE id=$1',[notice.id])).rows[0],{status:'accepted',payload:null});
 });
 
@@ -232,9 +247,13 @@ test('legacy email conversion preserves the owner and rejects operational recove
  const unaffected=await accountFor((await fixture()).t);
  const {rows:[operator]}=await q("INSERT INTO accounts(tenant_id,username,password_hash,role) VALUES($1,$2,$3,'staff') RETURNING id",[f.t,staffEmail,await hashPassword('workspace fixture password')]);
  await q("UPDATE accounts SET username=$2 WHERE id=$1",[admin.actor.id,adminEmail]);
- await assert.rejects(()=>adminCommand(owner.actor,{action:'migrate_owner_email',tenantId:f.t,username:owner.username,email}),e=>e.status===403);
- await assert.rejects(()=>adminCommand(admin.actor,{action:'migrate_owner_email',tenantId:f.t,username:owner.username,email:staffEmail}),e=>e.code==='23505');
- await adminCommand(admin.actor,{action:'migrate_owner_email',tenantId:f.t,username:owner.username,email});
+ const change={action:'migrate_owner_email',tenantId:f.t,username:owner.username,email};
+ await assert.rejects(()=>adminCommand(owner.actor,change),e=>e.status===403);
+ await assert.rejects(()=>adminCommand(admin.actor,{...change,email:staffEmail}),e=>e.status===409);
+ await adminCommand(admin.actor,change);
+ await session(owner.raw,['owner']);
+ const token=await emailChangeToken(owner.actor.id,email);
+ assert.equal(await passwordRecovery.confirmEmailChange(token,'legacy-confirm-ip'),'changed');
  await session(unaffected.raw,['owner']);
  await assert.rejects(()=>session(owner.raw,['owner']),e=>e.status===401);
  await assert.rejects(()=>login(owner.username,'workspace fixture password'),e=>e.status===401);
@@ -242,7 +261,7 @@ test('legacy email conversion preserves the owner and rejects operational recove
  assert.equal((await session(next.raw,['owner'])).id,owner.actor.id);
  await q("UPDATE tenants SET suspension='blocked' WHERE id=$1",[f.t]);
  for(const identity of [email,staffEmail,adminEmail])assert.equal(await passwordRecovery.request(identity,'exclusion-ip'),undefined);
- assert.equal((await q('SELECT id FROM customer_password_tokens WHERE account_id=ANY($1::uuid[])',[[owner.actor.id,operator.id,admin.actor.id]])).rowCount,0);
+ assert.equal((await q("SELECT id FROM customer_password_tokens WHERE purpose<>'email-change' AND account_id=ANY($1::uuid[])",[[owner.actor.id,operator.id,admin.actor.id]])).rowCount,0);
 });
 test('reservation summary is tenant scoped and independent of page offset',async()=>{
  const f=await fixture(),g=await fixture();await createBooking(f.slug,await request(f));await createBooking(g.slug,await request(g));

@@ -1,9 +1,10 @@
 export type Product = 'wedding' | 'order' | 'booking' | 'cash';
 export type Purpose = 'setup' | 'reset';
+export type LinkPurpose = Purpose | 'email-change';
 
 export interface OutboxContext {
   product: Product;
-  purpose: Purpose;
+  purpose: LinkPurpose;
   accountId: string;
   jobId: string;
   email: string;
@@ -46,10 +47,10 @@ export interface Mailer {
   close(): void;
 }
 
-export const TOKEN_TTL: Readonly<Record<Purpose, number>>;
+export const TOKEN_TTL: Readonly<Record<LinkPurpose, number>>;
 export function normalizeEmail(value: unknown): string;
 export function hashToken(token: unknown): string;
-export function issueToken(purpose: Purpose, now?: Date): { token: string; tokenHash: string; expiresAt: Date };
+export function issueToken(purpose: LinkPurpose, now?: Date): { token: string; tokenHash: string; expiresAt: Date };
 export function sealToken(token: string, key: string, context: OutboxContext): string;
 export function openToken(envelope: string, key: string, context: OutboxContext, now?: Date): string;
 export function smtpOptions(env: NodeJS.ProcessEnv): SmtpOptions;

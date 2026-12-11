@@ -10,11 +10,11 @@ import { CashWorkspace } from "../workspace";
 import { ShareLink, VisibilityForm } from "./visibility";
 
 export default async function Transparency() {
-  const { entitlement, profile } = await protectedPage(dashboard);
+  const { entitlement, profile } = await protectedPage("customer", dashboard);
   const write = entitlement === "ACTIVE" && profile?.status !== "ARCHIVED";
   const settings =
     write && profile
-      ? await protectedPage(async (token) => {
+      ? await protectedPage("customer", async (token) => {
           const settings = await portalSettings(token);
           return settings
             ? { settings, preview: await previewPortal(token) }

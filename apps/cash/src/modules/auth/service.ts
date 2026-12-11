@@ -22,6 +22,7 @@ export async function login(
   email: string,
   password: string,
   ip: string,
+  area: "admin" | "customer" = "customer",
   old?: string,
 ) {
   await limit("control", "login-ip", ip, 50, 900);
@@ -38,7 +39,7 @@ export async function login(
   return db("control").$transaction(async (tx) => {
     const [a] = await tx.$queryRaw<
       { role: "ADMIN" | "CUSTOMER"; must_change_password:boolean }[]
-    >`SELECT role::text,must_change_password FROM accounts WHERE id=${account.id}::uuid AND status='ACTIVE' AND password_hash=${account.password_hash} AND (NOT must_change_password OR temporary_password_expires_at>clock_timestamp()) FOR SHARE`;
+    >`SELECT role::text,must_change_password FROM accounts WHERE id=${account.id}::uuid AND email=${email} AND role::text=${area === 'admin' ? 'ADMIN' : 'CUSTOMER'} AND status='ACTIVE' AND password_hash=${account.password_hash} AND (NOT must_change_password OR temporary_password_expires_at>clock_timestamp()) FOR SHARE`;
     if (!a) throw invalid();
     if (old && tokenPattern.test(old))
       await tx.session.updateMany({
@@ -65,17 +66,19 @@ async function changeOwnPassword(token: string | undefined, current: string, pas
     const [locked] = await tx.$queryRaw<{id:string}[]>`SELECT id FROM accounts WHERE id=${actor.user_id}::uuid AND role::text=${role} AND status='ACTIVE' AND password_hash=${account.password_hash} FOR UPDATE`;
     const freshActor = await passwordIdentity(tx,token);
     if (!locked || freshActor.user_id !== actor.user_id || freshActor.role !== role || freshActor.tenant_id !== actor.tenant_id || freshActor.must_change_password !== actor.must_change_password) throw invalidChange();
-    await tx.account.update({where:{id:actor.user_id},data:{password_hash:nextHash,must_change_password:false,temporary_password_expires_at:null}});
+    await tx.account.update({where:{id:actor.user_id},data:{password_hash:nextHash,must_change_password:false,temporary_password_expires_at:null,...(role==="CUSTOMER"?{password_updated_at:new Date()}:{})}});
     await tx.credential.deleteMany({where:{user_id:actor.user_id}});
     if (role === 'CUSTOMER') await recovery.revoke(tx, actor.user_id);
     await tx.session.updateMany({where:{user_id:actor.user_id,revoked_at:null},data:{revoked_at:new Date()}});
     await platformEvent(tx,actor.user_id,role+"_PASSWORD_CHANGED",actor.user_id,requestId);
-    return issue(tx,actor.user_id);
+    return role === "ADMIN" ? issue(tx,actor.user_id) : null;
   });
 }
 
-export function changeAdminPassword(token:string|undefined,current:string,password:string,requestId:string){
- return changeOwnPassword(token,current,password,requestId,"ADMIN");
+export async function changeAdminPassword(token:string|undefined,current:string,password:string,requestId:string){
+ const fresh = await changeOwnPassword(token,current,password,requestId,"ADMIN");
+ if (!fresh) throw unauthenticated();
+ return fresh;
 }
 export function changeCustomerPassword(token:string|undefined,current:string,password:string,requestId:string){
  return changeOwnPassword(token,current,password,requestId,"CUSTOMER");
@@ -84,10 +87,11 @@ export function changeCustomerPassword(token:string|undefined,current:string,pas
 export async function sessionChange(
   token: string | undefined,
   rotate: boolean,
+  area: "admin" | "customer",
 ) {
   return db("control").$transaction(async (tx) => {
     const a = await (rotate ? authenticate(tx, token) : passwordIdentity(tx, token));
-    if (!token) throw unauthenticated();
+    if (!token || a.role !== (area === "admin" ? "ADMIN" : "CUSTOMER")) throw unauthenticated();
     // Serialize rotation with password changes and revalidate after acquiring the account lock.
     await tx.$queryRaw`SELECT id FROM accounts WHERE id=${a.user_id}::uuid FOR UPDATE`;
     await (rotate ? authenticate(tx, token) : passwordIdentity(tx, token));

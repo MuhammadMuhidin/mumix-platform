@@ -22,6 +22,7 @@ export async function openCustomer(
   await post(request, "/api/auth/login", {
     email: admin.email,
     password: admin.password,
+    area: "admin",
   });
   const plan = await post(request, "/api/admin/plans", {
     name: label(),
@@ -38,7 +39,7 @@ export async function openCustomer(
   });
   expect(
     (await request.get("/api/customer/finance?view=ledger")).status(),
-  ).toBe(403);
+  ).toBe(401);
   expect(customer).not.toHaveProperty('credential');
   expect((await customerClient.get("/api/customer/finance?view=ledger")).status()).toBe(401);
   const password = uid();

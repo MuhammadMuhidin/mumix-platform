@@ -107,7 +107,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
   return (
     <DashboardLayout area="admin" current={current ? `/admin?panel=${current}` : '/admin'}>
       {current === 'undangan' && <AdminRefresh />}
-      {current === 'pelanggan' && <AdminRefresh interval={10000} polling={recovery.some(item => item.delivery && ['queued', 'processing', 'accepted'].includes(item.delivery.status))} /> }
+      {current === 'pelanggan' && <AdminRefresh interval={10000} polling={recovery.some(item => item.emailChange?.status === 'pending' || (item.delivery && ['queued', 'processing', 'accepted'].includes(item.delivery.status)))} /> }
       <header className="mumix-dashboard-heading" data-reveal>
         <h1>{current ? titles[current] : 'Dashboard Admin'}</h1>
         {!current && <p>Ringkasan pelanggan dan undangan pernikahan.</p>}
@@ -141,14 +141,17 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                 {customers.map(({ id, email, version, deletedAt }) => {
                   const active = deletedAt === null;
                   const password = recoveryById.get(id);
+                  const change = password?.emailChange;
                   return (
                     <tr key={id}>
                       <th scope="row">{email}</th>
                       <td><span className={`mumix-status ${active ? 'mumix-status--live' : 'mumix-status--expired'}`}>
                         {active ? 'Aktif' : 'Nonaktif'}
                       </span>{password && <>
-                        <p className="mumix-customer-password">Kata sandi: {password.delivery?.label ?? (password.setupPending ? 'Belum diatur' : 'Sudah diatur')}</p>
-                        {password.delivery && !['completed', 'expired'].includes(password.delivery.status) && <p className="mumix-customer-delivery">Email: {password.delivery.smtpLabel}</p>}
+                        <p>Verifikasi email: {password.emailVerified ? 'Terverifikasi' : 'Belum terverifikasi'}</p>
+                        {change && <p>Perubahan email: {change.label}{change.status === 'pending' && <> · {change.email} · {change.smtpLabel}</>}</p>}
+                        <p className="mumix-customer-password">Kata sandi: {password.passwordLabel}</p>
+                        {password.delivery && !['completed', 'expired'].includes(password.delivery.status) && <p className="mumix-customer-delivery">Pengiriman email kata sandi: {password.delivery.smtpLabel}</p>}
                       </>}</td>
                       <td><details>
                         <summary aria-label={`Aksi untuk ${email}`}>Aksi</summary>
@@ -157,10 +160,18 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                         action={changeAccount.bind(null, active ? 'deactivate' : 'activate')}>
                         <VersionFields id={id} version={version} />
                       </ActionForm>
-                      {active && <ActionForm action={changeCustomerEmail} label="Ubah email pelanggan"
-                        confirmation="Pastikan email baru milik pelanggan. Sesi dan tautan lama akan dicabut, lalu pelanggan harus mengatur kata sandi baru.">
+                      {active && change?.status !== 'pending' && <ActionForm action={changeCustomerEmail} label="Ubah email pelanggan"
+                        confirmation="Kirim konfirmasi ke email baru? Email saat ini tetap berlaku hingga pelanggan mengonfirmasi.">
                         <VersionFields id={id} version={version} />
                         <label>Email baru<input name="email" type="email" maxLength={254} autoComplete="email" required /></label>
+                      </ActionForm>}
+                      {active && change && (change.status === 'pending' || change.status === 'expired') && <ActionForm action={changeCustomerEmail} label="Kirim ulang konfirmasi email"
+                        confirmation={`Kirim konfirmasi baru ke ${change.email}? Tautan sebelumnya akan dibatalkan.`}>
+                        <VersionFields id={id} version={version} /><input type="hidden" name="operation" value="resend" />
+                      </ActionForm>}
+                      {active && change?.status === 'pending' && <ActionForm action={changeCustomerEmail} label="Batalkan perubahan email"
+                        confirmation="Batalkan permintaan perubahan email?">
+                        <VersionFields id={id} version={version} /><input type="hidden" name="operation" value="cancel" />
                       </ActionForm>}
                       {active && password && <>
                         {password.setupPending ? (

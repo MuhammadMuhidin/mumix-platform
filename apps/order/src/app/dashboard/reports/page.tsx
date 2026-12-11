@@ -34,7 +34,7 @@ function RevenueComparison({total,prior,range,todayPreset}:{total:bigint;prior:b
  </div>;
 }
 export default async function Reports({searchParams}:{searchParams:Promise<{from?:string;to?:string;cashier?:string;method?:string;period?:string}>}){
- await requirePage("OWNER");const token=await sessionToken(),defaults=await defaultReportDates(token),raw=await searchParams;
+ await requirePage("OWNER");const token=await sessionToken("customer"),defaults=await defaultReportDates(token),raw=await searchParams;
  const selected=resolveReportPeriod(defaults,raw);
  const filter={from:selected.from,to:selected.to,cashier:raw.cashier,method:raw.method};
  const data=await report(token,filter).catch(()=>null);

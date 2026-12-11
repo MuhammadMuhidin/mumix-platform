@@ -19,7 +19,7 @@ export default async function Reports({
   const parsed = reportQuery(params);
   const preset=(["today","this-month","last-month"] as const).find(p=>p===params.preset);
   const selected=preset??(params.from||params.to||params.month?"custom":"this-month");
-  const { report, totals, error } = await protectedPage(async (token) => {
+  const { report, totals, error } = await protectedPage("customer", async (token) => {
     try {
       if (!parsed.success)
         throw new Fault(

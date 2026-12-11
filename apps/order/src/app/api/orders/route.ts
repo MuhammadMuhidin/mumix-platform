@@ -17,8 +17,8 @@ export async function POST(request:Request){
   body+=decoder.decode();
   const input=envelope.parse(JSON.parse(body));
   if(input.mode==="QR")return Response.json(await createPublicOrder(input.slug,input.token,input.order,await requestIp()));
-  if(input.mode==="CASHIER")return Response.json(await createCashierOrder(await sessionToken(),input.tableId,input.order));
-  await editOrder(await sessionToken(),input.orderId,input.version,input.order);
+  if(input.mode==="CASHIER")return Response.json(await createCashierOrder(await sessionToken("customer"),input.tableId,input.order));
+  await editOrder(await sessionToken("customer"),input.orderId,input.version,input.order);
   return Response.json({id:input.orderId});
  }catch(error){
   if(error instanceof OrderRateLimited)return Response.json({error:error.message},{status:429,headers:{"Retry-After":String(error.retryAfter),"Cache-Control":"no-store"}});
