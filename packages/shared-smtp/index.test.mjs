@@ -135,3 +135,6 @@ test('password status reflects link completion and only incomplete resets can be
   assert.equal(canResendReset(delivery('setup', 'accepted')), false);
   assert.equal(canResendReset(null), false);
 });
+
+// Run the system notification contracts in the existing shared SMTP CI gate.
+import './notification.test.mjs';
