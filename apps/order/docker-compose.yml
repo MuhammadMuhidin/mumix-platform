@@ -2,12 +2,13 @@ name: order
 x-logging: &bounded-logging
   driver: local
   options: {max-size: "10m", max-file: "3"}
-x-minio: &minio "cgr.dev/chainguard/minio:latest"
+x-postgres: &postgres "${ORDER_POSTGRES_IMAGE:-cgr.dev/chainguard/postgres@sha256:6b59ba754cab502a5804d19ef4ce62726f9884866ebc498608ed54ed9f8b73d7}"
+x-minio: &minio "${ORDER_MINIO_IMAGE:-cgr.dev/chainguard/minio@sha256:3eca1c5c75b305c0e37c68409620bfce0b3535927ff0fd948992b238e9edc7c1}"
 services:
   postgres:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-order}-postgres
-    image: cgr.dev/chainguard/postgres:latest
+    image: *postgres
     environment:
       POSTGRES_DB: order
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
@@ -28,7 +29,7 @@ services:
     logging: *bounded-logging
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-postgres-init
-    image: cgr.dev/chainguard/postgres:latest
+    image: *postgres
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |

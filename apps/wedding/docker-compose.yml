@@ -22,6 +22,8 @@ x-postgres: &postgres
 
 x-node-service: &node-service
   init: true
+  read_only: true
+  tmpfs: [/tmp]
   security_opt: [no-new-privileges:true]
   cap_drop: [ALL]
   pids_limit: 256
@@ -48,6 +50,7 @@ services:
     cpus: ${FRONTEND_CPUS:-${WEDDING_NODE_CPUS:-1.5}}
     mem_limit: ${FRONTEND_MEMORY:-768m}
     image: ${COMPOSE_PROJECT_NAME:-wedding}-frontend:${WEDDING_FRONTEND_IMAGE_TAG:-local}
+    tmpfs: [/tmp, "/app/web/.next/cache:uid=65532,gid=65532"]
     build:
       context: ./services
       dockerfile: backend/Dockerfile

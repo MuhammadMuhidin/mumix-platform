@@ -41,6 +41,7 @@ case "$action" in
     build_release_images
     ;;
   restart|rollback)
+    prepare_build_tags
     docker compose --profile "*" config --format json | python3 ../../infra/deploy/no-published-ports.py
     docker compose config --format json | python3 infra/deploy/production-guard.py identity update
     if [[ $action == restart ]]; then

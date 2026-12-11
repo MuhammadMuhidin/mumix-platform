@@ -75,8 +75,8 @@ fi
 
 check_existing_schema() {
   local running domain service
-  docker volume inspect wedding_postgres_data wedding_redis_queue_data wedding_minio_data >/dev/null
-  running=$(docker compose ps --status running --services)
+  docker volume inspect wedding_postgres_data wedding_redis_queue_data wedding_minio_data >/dev/null || return 1
+  running=$(docker compose ps --status running --services) || return 1
   for service in postgres redis-queue minio; do
     if ! grep -Fxq "$service" <<< "$running"; then
       echo "Layanan existing Wedding belum berjalan: $service." >&2
@@ -84,7 +84,7 @@ check_existing_schema() {
     fi
   done
   for domain in auth order invitation media; do
-    bash infra/deploy/database-access.sh verify-exact "$domain"
+    bash infra/deploy/database-access.sh verify-exact "$domain" || return 1
   done
 }
 
@@ -102,16 +102,23 @@ for domain in auth order invitation media; do
     exit 1
   fi
 done
-build_release_images "$require_schema_match"
+skip_migrations=$require_schema_match
+if [[ $mode == update && $skip_migrations == 0 ]] && check_existing_schema >/dev/null 2>&1; then
+  skip_migrations=1
+fi
+build_release_images "$skip_migrations"
 
 # Recheck after the build, before touching running services.
 docker compose config --format json | python3 infra/deploy/production-guard.py identity "$mode"
-if [[ $require_schema_match == 1 ]]; then check_existing_schema; fi
+if [[ $skip_migrations == 1 ]]; then check_existing_schema; fi
 snapshot_dir=
 legacy=()
 for old_service in core backend media redis-app; do
   ids=$(docker ps -aq --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$old_service")
   if [[ -n $ids ]]; then
+    if [[ $old_service == redis-app || $old_service == core ]]; then
+      docker volume inspect "${project}_redis_app_data" >/dev/null
+    fi
     while IFS= read -r id; do legacy+=("$id"); done <<< "$ids"
   fi
 done
@@ -119,7 +126,7 @@ if (( ${#legacy[@]} )) && [[ $mode != update ]]; then
   echo 'Existing Wedding runtime detected. Use update for the session cutover.' >&2
   exit 1
 fi
-if [[ $mode == update && ( $require_schema_match == 0 || ${#legacy[@]} -gt 0 ) ]]; then
+if [[ $mode == update && ( $skip_migrations == 0 || ${#legacy[@]} -gt 0 ) ]]; then
   docker compose stop frontend worker
   if (( ${#legacy[@]} )); then
     docker stop "${legacy[@]}"
@@ -154,7 +161,7 @@ if [[ $mode == update && ( $require_schema_match == 0 || ${#legacy[@]} -gt 0 ) ]
   fi
 fi
 
-if [[ $require_schema_match == 0 ]]; then
+if [[ $skip_migrations == 0 ]]; then
   docker compose up -d --wait --no-build postgres redis-queue minio
   for service in auth order invitation media; do
     bash infra/deploy/database-access.sh init "$service"

@@ -27,6 +27,17 @@ class ConfigContract(unittest.TestCase):
         paths.start()
         self.addCleanup(paths.stop)
 
+    def test_update_uses_digest_of_existing_volume_engine(self):
+        repo = "cgr.dev/chainguard/postgres@sha256:" + "1" * 64
+        mount = '[{"Type":"volume","Name":"order_postgres_data","Destination":"/var/lib/postgresql/data"}]'
+        responses = ["a" * 12, mount, "sha256:" + "2" * 64, '["' + repo + '"]']
+        with patch.dict(os.environ), patch.object(ops, "run", side_effect=responses):
+            ops.preserve_data_images({"order_postgres_data"})
+            self.assertEqual(os.environ["ORDER_POSTGRES_IMAGE"], repo)
+        for replies in ([""], ["a" * 12, "[]"], responses[:3] + ["[]"]):
+            with self.subTest(replies=replies), patch.object(ops, "run", side_effect=replies), self.assertRaises(SystemExit):
+                ops.preserve_data_images({"order_postgres_data"})
+
     def test_missing_config_is_not_recreated_if_durable_state_exists(self):
         for filename in ("release.json", "pending.json"):
             with self.subTest(filename=filename):

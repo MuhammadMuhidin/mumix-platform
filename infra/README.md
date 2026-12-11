@@ -6,27 +6,21 @@ Panduan lintas produk; konfigurasi, Makefile, Compose dan Dockerfile terkini tet
 
 Arsitektur yang disetujui: modular monolith per produk, dengan worker terpisah hanya untuk pekerjaan berat Wedding. Shared SMTP dan Design System tetap library/source; scanner tetap service bersama. Jangan menambah Redis, service auth, atau container kosong untuk menyamakan jumlah container.
 
-| Produk | Runtime saat ini | Target runtime |
-| --- | --- | --- |
-| Landing | frontend (1) | frontend (1) |
-| Wedding | frontend, core, backend, worker, postgres, redis-app, redis-queue, minio (8) | frontend (application modular), worker, postgres, redis-queue, minio (5) |
-| Order, Booking, Cash | frontend, postgres, minio (3 masing-masing) | tetap |
-| Shared | scanner (1) | tetap |
+| Produk | Container reguler |
+| --- | --- |
+| Landing | frontend |
+| Wedding | frontend, worker media, postgres, redis-queue, minio |
+| Order, Booking, Cash | frontend, postgres, minio per produk |
+| Shared | scanner |
 
-Total target 16 service reguler, tidak termasuk provisioning, reverse proxy, atau runner sementara. Saat ini masih 19; standar ini bukan klaim migrasi selesai. Pertahankan nama `wedding-frontend` dan alias ingress existing agar NPM tidak perlu berubah.
+Total 16 container reguler. Profil provisioning dijalankan saat dibutuhkan.
 
 - Isolasi: database, volume, storage, role, secret dan lifecycle rilis tetap per produk; hanya frontend pada proxy. Worker Wedding tetap memiliki limit dan jaringan privat terpisah.
 - Runtime: logging driver local dengan rotation 10 MB × 3; healthcheck service persisten; proses non-root dan hardening sesuai kebutuhan yang sudah diuji. CPU/RAM tetap konfigurasi operator, tidak diubah oleh standar ini. Gunakan image immutable/pinned setelah identitas engine aktif diverifikasi; jangan mengganti engine pada volume existing hanya untuk keseragaman.
 - Rilis: Makefile sebagai entry point; cek readiness, migrasi kompatibel, backup/restore terverifikasi dan rollback per produk. Jangan deploy ulang service tidak terdampak tanpa alasan. CI Light memeriksa source contract, bukan bukti runtime/build.
 - Backup dan observability: standar bersama, data serta log tetap terisolasi. Verifikasi restore dengan database dan objek yang konsisten sebelum perubahan stateful.
 
-### Kriteria migrasi Wedding ke lima container
-
-Auth, Order, Invitation, dan Media API telah memiliki runtime factory yang menerima environment masing-masing; entry point lama tetap menjadi pemilik listener dan signal. Factory ini memungkinkan composition root satu aplikasi. Penggabungan proses dan cutover belum dilakukan; jangan sekadar menumpuk beberapa proses Node di satu container. Pertahankan batas auth, order, invitation, media dan kontrak BFF/URL publik; jangan ubah tema atau bisnis. Pertahankan empat database dan kredensial runtime per domain pada cutover awal. Hindari akses lintas database; gunakan interface modul yang memvalidasi otorisasi dan kontrak yang sudah ada.
-
-Kandidat PostgreSQL Auth session/rate limiter tersedia melalui konfigurasi proses internal AUTH_STATE_BACKEND=postgres, default tetap redis; tidak ada fallback otomatis. Pengujian integrasi Auth menjalankan kontrak API pada kedua backend. Cutover produksi belum diaktifkan. Pindahkan sesi hash dan rate limiter ke PostgreSQL dengan TTL, pembersihan terbatas, atomic rate limiting dan fail-closed yang setara. Perubahan harus memiliki migrasi maju, strategi sesi existing (reauth terkontrol jika tidak dimigrasikan), pengujian konkurensi dan rollback. Kandidat Invitation memakai PostgreSQL untuk rate limiter dan tidak menyimpan cache, melalui konfigurasi proses internal INVITATION_STATE_BACKEND=postgres (default redis). Cache undangan hanya boleh dihapus pada cutover setelah status, versi, expiry dan performa public read diverifikasi. Redis Queue BullMQ tetap terisolasi dan persistent; jangan menggabungkan volume/ACL queue dengan cache. Media worker tetap terpisah; antrean dan outbox notifikasi existing harus dapat melanjutkan pekerjaan tanpa kehilangan event.
-
-Jangan mengaktifkan topology baru sampai lulus pengujian regresi API, autentikasi, tenant, media/codec/scanner, expiry, SMTP/outbox, migrasi dan restore pada stack disposable. Bandingkan idle/startup/peak CPU, RAM, latensi dan queue backlog dengan baseline; tidak ada klaim hemat RAM hanya berdasarkan jumlah container. Jangan hapus volume atau service lama sebelum cutover yang disetujui, dan jangan mengubah resource tanpa persetujuan operator.
+Wedding menggunakan satu proses Node untuk Next.js dan empat API domain. Prosedur cutover, sesi dan batas rollback tersedia di [runbook Wedding](../apps/wedding/README.md#topologi-service-wedding). Arsip sebelum migrasi mengikuti [runbook backup](deploy/MIGRATION-BACKUPS.md).
 
 ## Operasi produk dari root monorepo
 
@@ -36,7 +30,7 @@ Jalankan `make <operasi> PRODUCT=<landing|wedding|cash|order|booking>` dari root
 | --- | --- | --- | --- |
 | `build` | Compose `build frontend`. | Build image runtime, provisioning dan migrasi melalui skrip build Wedding. | `infra/build.sh` membentuk pasangan image sesuai SHA checkout. |
 | `update` | Build dan rollout frontend dari checkout saat ini. | Deploy ulang dari checkout saat ini dengan lock, migrasi, guard snapshot, dan health yang sama dengan update existing. | Build pasangan image jika belum tersedia lalu operasi `infra/ops.py` dengan state existing. |
-| `restart` | Hanya container frontend existing, dengan cek health. | Hanya core, backend, worker, dan frontend existing setelah guard volume/proyek. | Hanya frontend existing yang cocok dengan image rilis sehat, memakai lock operator dan cek readiness. |
+| `restart` | Hanya container frontend existing, dengan cek health. | Hanya worker dan frontend existing setelah guard volume/proyek. | Hanya frontend existing yang cocok dengan image rilis sehat, memakai lock operator dan cek readiness. |
 | `rollback` | Berikan `ROLLBACK_IMAGE` berupa tag yang dicetak saat deploy/update. Tag memuat ID image yang harus cocok dengan image lokal. | Berikan `ROLLBACK_REVISION` berupa SHA penuh monorepo dengan image Wedding yang masih tersimpan dan riwayat migrasi identik. | Gunakan pasangan rilis sehat terdahulu yang dipilih guard operator. Histori migrasi dan image ID diperiksa. |
 
 `update` dari root memakai checkout yang sudah dipilih operator. Untuk menghindari restart pada perubahan produk lain, berikan `DEPLOYED_REVISION=<SHA rilis aktif>` yang tercatat. Jika tree produk identik, perintah keluar sebelum operasi Docker. Landing dan Wedding mengunci operasi root per produk. Cash memakai `ops.lock` di state lokal; gunakan checkout produksi permanen dan jangan menjalankan project yang sama dari checkout lain dengan lock berbeda. Gunakan satu entry point operasi per project selama perubahan berlangsung.
@@ -82,7 +76,7 @@ Dari root, jalankan `make reset-password PRODUCT=wedding` (atau `cash`, `order`,
 
 1. Dari root checkout produksi yang akan dipakai untuk operasi, jalankan `make smtp-config`. Masukkan Google App Password untuk `cs.mumix@gmail.com` melalui prompt tersembunyi. `.env.smtp` menyimpan konfigurasi Gmail `smtp.gmail.com:587` dengan STARTTLS wajib dan verifikasi sertifikat. `.env.smtp.wedding`, `.env.smtp.order`, `.env.smtp.booking`, dan `.env.smtp.cash` masing-masing berisi kunci outbox 256-bit yang berbeda. Cadangkan kelima file dengan secret store operator. Semua file wajib dimiliki user operator, berupa regular file, dan memiliki mode `0600`.
 2. Jalankan `make smtp-verify` untuk menguji TLS dan autentikasi dari host. Siapkan backup terverifikasi dan ikuti persetujuan migrasi produk sebelum menjalankan `make deploy PRODUCT=<produk>` pada stack baru atau `make update PRODUCT=<produk>` pada stack existing. Operasi rollout memeriksa kelengkapan file serta format nilai sebelum Docker Compose memuat konfigurasi. Compose hanya menerima lokasi file saat membuat ulang backend akun dari entry point operator. Jangan arahkan diagnostik Compose atau fixture pengujian ke kelima file produksi.
-3. Jalankan `make verify PRODUCT=<produk>` dan `make smtp-verify PRODUCT=<produk>` dari root. Pemeriksaan SMTP berjalan di container `wedding-core`, `order-frontend`, `booking-frontend`, atau `cash-frontend` dan menguji koneksi serta autentikasi yang digunakan worker. Pastikan container tersebut dapat membuat koneksi keluar ke Gmail TCP 587. Wedding menggunakan bridge keluar khusus `smtp_egress` tanpa publikasi port. Tiga produk Next.js menggunakan network `front` yang sudah tersedia.
+3. Jalankan `make verify PRODUCT=<produk>` dan `make smtp-verify PRODUCT=<produk>` dari root. Pemeriksaan SMTP berjalan di container `wedding-frontend`, `order-frontend`, `booking-frontend`, atau `cash-frontend` dan menguji koneksi serta autentikasi yang digunakan worker. Pastikan container tersebut dapat membuat koneksi keluar ke Gmail TCP 587. Wedding menggunakan bridge keluar khusus `smtp_egress` tanpa publikasi port. Tiga produk Next.js menggunakan network `front` yang sudah tersedia.
 4. Uji delivery secara eksplisit dari lingkungan yang diizinkan dengan `SMTP_TEST_TO=<alamat-inbox-uji> make smtp-verify PRODUCT=<produk>`. Jika server menerima pesan, konfirmasikan secara terpisah bahwa pesan muncul di inbox uji. Uji pembuatan pelanggan, pengaturan kata sandi, dan reset pada tenant uji melalui login produk. Verifikasi tertulis harus mencatat produk, revisi, status outbox, dan hasil inbox tanpa menyalin token atau alamat pelanggan ke log.
 
 Untuk pembatasan berdasarkan IP pelanggan, gunakan ingress tepercaya yang menimpa `X-Real-IP` dan blokir akses langsung ke backend. Pada `.env` produk gunakan `TRUST_INGRESS_REAL_IP=true` untuk Wedding serta `TRUST_PROXY_IP=yes` untuk Order, Booking, dan Cash bila kedua kondisi tersebut terpenuhi. Tanpa IP tepercaya, permintaan pemulihan berbagi batas per-IP sebagai perlindungan konservatif.
@@ -124,7 +118,7 @@ Validasi fixture Wedding dari direktori produknya dengan `docker compose --env-f
 
 Docker dapat memakai layer yang sama untuk digest Node Bookworm pada platform yang sama. Setiap Dockerfile menyimpan pin agar produk tetap dapat dibangun dari context masing-masing. Cache package tetap terpisah per produk. Wedding berbagi cache pnpm di dalam produk dan memakai image backend yang sama untuk backend dan worker. Instalasi memakai `npm ci` di Landing/Cash dan `pnpm install --frozen-lockfile` pada CI Wedding. Simpan lockfile per produk atau per service sesuai baseline.
 
-Landing memakai Node Alpine (musl) saat build dan Nginx saat runtime. Cash memakai runtime Chainguard `glibc-dynamic` dengan user `65532:65532`. Wedding memakai runtime Bookworm, termasuk ffmpeg pada backend dan worker. PostgreSQL 16 Alpine di Wedding, PostgreSQL 17 Bookworm di Cash, distribusi MinIO masing-masing, Redis dan ClamAV mengikuti baseline produk. Layer base dan cache build menyimpan artefak build. State runtime berada di service dan volume masing-masing.
+Landing memakai Node Alpine (musl) saat build dan Nginx saat runtime. Cash memakai runtime Chainguard `glibc-dynamic` dengan user `65532:65532`. Wedding memakai runtime Wolfi dengan FFmpeg pada frontend dan worker. PostgreSQL 16 Alpine di Wedding, PostgreSQL 17 Bookworm di Cash, distribusi MinIO masing-masing, Redis dan ClamAV mengikuti baseline produk. Layer base dan cache build menyimpan artefak build. State runtime berada di service dan volume masing-masing.
 
 Untuk perubahan pin berikutnya, catat manifest platform yang digunakan, lalu uji native modules, engine Prisma, build, startup dan hardening pada produk yang memakai image tersebut. Pertahankan context build mandiri dan image rilis terdahulu untuk rollback.
 

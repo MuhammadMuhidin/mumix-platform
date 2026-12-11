@@ -32,6 +32,8 @@ async function start() {
     const domain = factory({
       ...process.env, PORT: String(port), DATABASE_URL: process.env[database],
       REDIS_URL: process.env.MEDIA_REDIS_URL,
+      // The BFF now reaches the guest API exclusively over IPv4 loopback.
+      INVITATION_TRUST_PROXY: process.env.INVITATION_TRUST_PROXY ? '127.0.0.1' : undefined,
     });
     domains.push(domain);
     await domain.prepare?.();
