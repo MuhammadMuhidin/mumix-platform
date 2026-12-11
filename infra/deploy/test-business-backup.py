@@ -1,4 +1,6 @@
 import hashlib
+import io
+import tarfile
 import importlib.util
 import json
 from pathlib import Path
@@ -19,7 +21,10 @@ class BackupTests(unittest.TestCase):
             destination = root / "destination"
             destination.mkdir()
             (work / "database.dump").write_bytes(b"db")
-            (work / "objects.tar").write_bytes(b"objects")
+            with tarfile.open(work / "objects.tar", "w") as archive:
+                member = tarfile.TarInfo("inventory.json")
+                member.size = 2
+                archive.addfile(member, io.BytesIO(b"{}"))
             release = {"revision": "a"*40, "schema": ["fixture"]}
             name = backup.publish(work, destination, "order", release)
             self.assertTrue(name.endswith(hashlib.sha256((destination/name).read_bytes()).hexdigest()+".tar"))

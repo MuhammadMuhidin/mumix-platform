@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("object_backup", ROOT / "apps/cash/infra/object_backup.py")
 objects = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(objects)
+verify_spec = importlib.util.spec_from_file_location("archive_verify", Path(__file__).with_name("archive-verify.py"))
+archive_verify = importlib.util.module_from_spec(verify_spec)
+verify_spec.loader.exec_module(archive_verify)
 BUCKETS = {"order": "order-menu", "booking": "booking-private"}
 
 
@@ -82,6 +85,7 @@ def publish(work, destination, product, release):
                     raise ValueError("archive payload mismatch")
         if json.load(stream.extractfile("manifest.json")) != manifest:
             raise ValueError("archive manifest mismatch")
+    archive_verify.verify_archive(archive, product)
     checksum = digest(archive)
     name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ-") + checksum + ".tar"
     os.link(archive, destination / name)

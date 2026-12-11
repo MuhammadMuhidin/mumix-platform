@@ -128,3 +128,5 @@ Admin platform dapat mengganti email akun pelanggan aktif tanpa mengganti UUID a
 ### Monitoring eksternal
 
 `make monitor PRODUCT=all` menjalankan Doctor dengan probe HTTPS dan mode strict (exit 1 untuk WARN/FAIL), termasuk persentase MemAvailable host. Jadwalkan melalui scheduler eksternal yang telah diotorisasi, misalnya n8n dengan akses SSH terbatas; jangan memberikan Docker socket atau secret produk pada n8n. Output JSON tidak menyertakan log, env, atau kredensial. Notifikasi hanya saat status berubah atau setelah interval reminder yang dipilih operator. Tidak memasang cron/timer di host, tidak mengirim alert sendiri, tidak melakukan self-healing. Gunakan `make verify` dan runbook untuk diagnosis detail.
+
+`backup-verify` juga memeriksa checksum kedua payload, manifest dan setiap objek dalam arsip lokal DB+objek Cash/Order/Booking tanpa ekstraksi ke filesystem. Doctor/monitor melaporkan usia marker backup semua produk dinamis; marker hilang menghasilkan WARN, termasuk Wedding yang belum memiliki backup penuh terjadwal. Pemeriksaan byte tidak membuktikan restore, rekonsiliasi referensi bisnis, atau cakupan offsite.

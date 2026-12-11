@@ -4,6 +4,8 @@ Do not use this as a restore test. No Docker mutations or secret reads.
 """
 import argparse
 import hashlib
+import importlib.util
+import tarfile
 import json
 import os
 from pathlib import Path
@@ -12,6 +14,9 @@ import stat
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("archive_verify", Path(__file__).with_name("archive-verify.py"))
+archive_verify = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(archive_verify)
 PRODUCTS = ("landing", "wedding", "order", "booking", "cash")
 DB_COUNTS = {"wedding": 4, "order": 1, "booking": 1}
 SHA = re.compile(r"[a-f0-9]{64}")
@@ -139,8 +144,8 @@ def backup_status(root, product, verify=False):
                 checked(local, directory=True)
                 if sha256(local / name) != name.rsplit("-", 1)[1].split(".")[0]:
                     raise ValueError("checksum mismatch")
-                return dict(row, status="WARN" if age > 86400 else "PASS", age_seconds=age,
-                            scope="local archive checksum only")
+                details = archive_verify.verify_archive(local / name, product)
+                return dict(row, status="WARN" if age > 86400 else "PASS", age_seconds=age, **details)
             return dict(row, status="WARN" if age > 86400 or verify else "PASS",
                         age_seconds=age, scope="marker only; remote/custom archive not verified")
         backups = folder / "migration-backups"
@@ -158,7 +163,7 @@ def backup_status(root, product, verify=False):
                     scope="migration database archives only; daily/offsite coverage not established", archives=rows)
     except FileNotFoundError:
         return dict(row, status="WARN", scope="no backup evidence")
-    except (OSError, ValueError, TypeError, KeyError):
+    except (OSError, ValueError, TypeError, KeyError, tarfile.TarError, EOFError):
         return dict(row, status="FAIL", scope="invalid backup record or checksum")
 
 

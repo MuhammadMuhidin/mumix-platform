@@ -74,8 +74,11 @@ def disk_check(root=ROOT):
             "used_percent": percent, "free_bytes": usage.free}
 
 
-def backup_marker(root=ROOT, now=None):
-    marker = root / "apps/cash/.state/cash/last-backup.json"
+def backup_marker(root=ROOT, now=None, product="cash"):
+    state = root / "apps" / product / ".state"
+    if product != "wedding":
+        state = state / product
+    marker = state / "last-backup.json"
     try:
         if marker.is_symlink() or not marker.is_file():
             raise OSError()
@@ -83,7 +86,7 @@ def backup_marker(root=ROOT, now=None):
     except OSError:
         age = None
     # A marker is not evidence that an archive remains available or restores.
-    return {"check": "cash-backup-marker", "status": "WARN" if age is None or age > 86400 else "PASS",
+    return {"check": f"{product}-backup-marker", "status": "WARN" if age is None or age > 86400 else "PASS",
             "age_seconds": age, "scope": "marker age only; not archive or restore verification"}
 
 
@@ -112,8 +115,9 @@ def collect(product, public=False, run=command, root=ROOT):
             rows.append(public_probe(name, run))
     if product != "landing":
         rows.append(inspect("shared", "scanner", run))
-    if product in ("all", "cash"):
-        rows.append(backup_marker(root))
+    for name in selected:
+        if name != "landing":
+            rows.append(backup_marker(root, product=name))
     return rows
 
 
