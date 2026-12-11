@@ -82,16 +82,16 @@ REVOKE ALL ON FUNCTION capture_account_notification() FROM PUBLIC;
 CREATE TRIGGER system_account_notification AFTER UPDATE ON accounts FOR EACH ROW EXECUTE FUNCTION capture_account_notification();
 
 CREATE FUNCTION capture_cash_subscription_notification() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public AS $notification$
-DECLARE occurrence text:=gen_random_uuid()::text; kind text;
+DECLARE occurrence text:=gen_random_uuid()::text; v_event_kind text;
 BEGIN
- IF TG_OP='INSERT' THEN kind:='subscription.activated';
- ELSIF NEW.revoked_at IS NOT NULL AND OLD.revoked_at IS NULL THEN kind:='subscription.revoked';
+ IF TG_OP='INSERT' THEN v_event_kind:='subscription.activated';
+ ELSIF NEW.revoked_at IS NOT NULL AND OLD.revoked_at IS NULL THEN v_event_kind:='subscription.revoked';
  ELSIF NEW.revoked_at IS NULL AND NEW.ends_at>clock_timestamp() AND (OLD.revoked_at IS NOT NULL OR NEW.ends_at IS DISTINCT FROM OLD.ends_at) THEN
-  kind:=CASE WHEN OLD.revoked_at IS NOT NULL OR OLD.ends_at<=clock_timestamp() THEN 'subscription.reactivated' ELSE 'subscription.renewed' END;
+  v_event_kind:=CASE WHEN OLD.revoked_at IS NOT NULL OR OLD.ends_at<=clock_timestamp() THEN 'subscription.reactivated' ELSE 'subscription.renewed' END;
  ELSE RETURN NEW; END IF;
- PERFORM enqueue_system_notification(kind,'tenant',NEW.tenant_id,occurrence,NEW.ends_at);
- UPDATE notification_outbox SET status='expired',updated_at=clock_timestamp() WHERE scope='tenant' AND scope_id=NEW.tenant_id AND status='queued'
- AND kind IN ('subscription.reminder-7','subscription.reminder-1','subscription.expired') AND (NEW.revoked_at IS NOT NULL OR deadline IS DISTINCT FROM NEW.ends_at);
+ PERFORM enqueue_system_notification(v_event_kind,'tenant',NEW.tenant_id,occurrence,NEW.ends_at);
+ UPDATE notification_outbox AS o SET status='expired',updated_at=clock_timestamp() WHERE o.scope='tenant' AND o.scope_id=NEW.tenant_id AND o.status='queued'
+ AND o.kind IN ('subscription.reminder-7','subscription.reminder-1','subscription.expired') AND (NEW.revoked_at IS NOT NULL OR o.deadline IS DISTINCT FROM NEW.ends_at);
  IF NEW.revoked_at IS NULL THEN PERFORM schedule_subscription_notifications(NEW.tenant_id,NEW.ends_at); END IF;
  RETURN NEW;
 END;

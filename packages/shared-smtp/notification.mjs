@@ -52,7 +52,7 @@ function validDate(value) {
 export function notificationKey(product, kind, accountId, occurrence) {
   notificationEvent(product, kind);
   if (typeof accountId !== 'string' || !uuid.test(accountId) ||
-      typeof occurrence !== 'string' || !occurrence || occurrence.length > 256 || /[\x00-\x1f\x7f]/.test(occurrence)) {
+      typeof occurrence !== 'string' || !occurrence || occurrence.length > 256 || Array.from(occurrence).some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) {
     throw new Error('INVALID_NOTIFICATION_IDENTITY');
   }
   return createHash('sha256').update(JSON.stringify([product, kind, accountId.toLowerCase(), occurrence])).digest('hex');

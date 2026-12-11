@@ -71,3 +71,10 @@ test('system notification can use existing SMTP transport without sending real m
   assert.equal(sent.messageId, message.messageId);
   assert.equal(sent.from.name, 'Mumix Cash');
 });
+
+test('notification identity rejects all ASCII controls without changing valid Unicode identities', () => {
+  for (const value of ['event\u0000', 'event\n', 'event\r', 'event\u001f', 'event\u007f']) {
+    assert.throws(() => notificationKey('order', 'account.password-updated', account, value), /INVALID_NOTIFICATION_IDENTITY/);
+  }
+  assert.match(notificationKey('order', 'account.password-updated', account, 'perubahan-é'), /^[a-f0-9]{64}$/);
+});
