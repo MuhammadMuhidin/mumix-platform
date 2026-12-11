@@ -132,10 +132,20 @@ class BookingOps(unittest.TestCase):
                 ops.rollout("deploy",None,None,Mock(),Mock())
             build.assert_not_called()
 
-    def test_changed_schema_requires_backup_before_build(self):
-        prior={"revision":"a"*40,"schema":{"a":"b"},"image":"old"}
-        with patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value={"a":"b","c":"d"}),patch.object(ops,"verify_existing_engines"),patch.object(ops,"verify_release"),patch.object(ops,"build") as build:
-            with self.assertRaises(SystemExit): ops.rollout("update",prior,None,Mock(),Mock())
-            build.assert_not_called()
+    def test_changed_schema_requires_verified_backup_before_migration(self):
+        old={"a":"b"}
+        expected={"a":"b","c":"d"}
+        prior={"revision":"a"*40,"schema":old,"image":"old"}
+        for fail in (True, False):
+            with self.subTest(fail=fail), patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"verify_existing_engines"),patch.object(ops,"verify_release"),patch.object(ops,"build"),patch.object(ops,"checked_image",return_value="new"),patch.object(ops,"run"),patch.object(ops,"output",return_value="booking_postgres_data\nbooking_minio_data"),patch.object(ops,"write") as write,patch.object(ops,"compose") as compose,patch.object(ops,"applied_schema",side_effect=[old,old,expected]),patch.object(ops,"admin"),patch.object(ops,"start"),patch.object(ops,"migration_backup",side_effect=SystemExit("backup failed") if fail else None,return_value="a"*32) as backup:
+                if fail:
+                    with self.assertRaisesRegex(SystemExit,"backup failed"):
+                        ops.rollout("update",prior,None,Mock(),Mock())
+                    self.assertFalse(any("migrate" in c.args for c in compose.call_args_list))
+                else:
+                    ops.rollout("update",prior,None,Mock(),Mock())
+                    self.assertTrue(any("migrate" in c.args for c in compose.call_args_list))
+                    self.assertEqual(write.call_args_list[1].args[1]["migration_backup"],"a"*32)
+                backup.assert_called_once_with(prior,expected,None)
 
 if __name__=="__main__": unittest.main()
