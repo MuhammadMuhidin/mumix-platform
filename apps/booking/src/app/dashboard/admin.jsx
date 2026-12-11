@@ -9,7 +9,7 @@ import {savingsTenths} from '../../domain/plan-pricing.mjs';
 import {subscriptionPreview,formatSubscriptionDate} from '../../domain/subscription-preview.mjs';
 const rupiah=value=>'Rp'+BigInt(value).toLocaleString('id-ID');
 const empty={packages:[],tenants:[]};
-import {useAdminRefresh} from '../components/admin-refresh';
+import {useAdminRefresh} from '../components/use-admin-refresh';
 const recoveryLabels={reset_owner:'Reset kata sandi',resend_setup:'Kirim ulang email pengaturan kata sandi',resend_reset:'Kirim ulang email reset kata sandi',migrate_owner_email:'Tetapkan email pelanggan',change_owner_email:'Ubah email pelanggan',resend_owner_email:'Kirim ulang konfirmasi email',cancel_owner_email:'Batalkan perubahan email'};
 const successMessages=new Set(['Tersimpan','Akun dibuat. Email pengaturan dijadwalkan.','Email dijadwalkan.','Konfirmasi perubahan email masuk antrean.','Perubahan email dibatalkan.']);
 const accountState=t=>t.suspension==='blocked'?'Terblokir':t.suspension==='limited'?'Terbatas':'Aktif';

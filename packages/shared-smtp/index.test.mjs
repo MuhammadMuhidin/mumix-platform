@@ -124,6 +124,7 @@ test('password status reflects link completion and only incomplete resets can be
   assert.equal(passwordStatusLabel(null, false), 'Sudah diatur');
   assert.equal(passwordStatusLabel(delivery('setup', 'accepted'), true), 'Menunggu pengaturan');
   assert.equal(passwordStatusLabel(delivery('setup', 'completed'), false), 'Sudah diatur');
+  assert.equal(passwordStatusLabel(delivery('setup', 'completed'), false, true), 'Kata sandi diperbarui');
   assert.equal(passwordStatusLabel(delivery('reset', 'accepted'), false), 'Menunggu reset');
   assert.equal(passwordStatusLabel(delivery('reset', 'completed'), false), 'Kata sandi diperbarui');
   assert.equal(passwordStatusLabel(delivery('reset', 'expired'), false), 'Sudah diatur');

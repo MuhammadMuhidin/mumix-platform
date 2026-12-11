@@ -1,7 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect, useEffectEvent, useTransition } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
 export function useAdminRefresh(refresh, { polling, enabled = true, interval = 10000 }) {
   const run = useEffectEvent(refresh);
@@ -46,11 +45,4 @@ export function useAdminRefresh(refresh, { polling, enabled = true, interval = 1
       document.removeEventListener('visibilitychange', pauseOrRefresh);
     };
   }, [enabled, interval, polling]);
-}
-
-export function AdminRefresh({ interval = 5000, polling = true } = {}) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  useAdminRefresh(() => startTransition(() => router.refresh()), { enabled: !pending, interval, polling });
-  return null;
 }

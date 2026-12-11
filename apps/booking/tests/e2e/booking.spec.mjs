@@ -609,9 +609,9 @@ test('admin reset confirmation is centered, cancellable and protects credentials
  const suffix=crypto.randomUUID().slice(0,8),email='reset+'+suffix+'@example.test';
  const res=await page.request.post('/api/admin',{headers:{Origin:origin},data:{action:'create_owner',name:'Reset '+suffix,username:email}});
  expect(res.ok()).toBe(true);const tenant=await res.json();expect(tenant).not.toHaveProperty('credential');
- const oldContext=await browser.newContext({baseURL:origin}),newContext=await browser.newContext({baseURL:origin});
+ const oldContext=await browser.newContext({baseURL:origin});
  try{
-  const oldOwner=await oldContext.newPage(),newOwner=await newContext.newPage();
+  const oldOwner=await oldContext.newPage();
   await completeEmailRecovery(oldOwner,email,'setup');
   await page.goto('/dashboard?bagian=akun&area=admin');
   const reset=page.locator('form').filter({has:page.getByRole('heading',{name:'Kata sandi pelanggan',exact:true})});
@@ -644,9 +644,8 @@ test('admin reset confirmation is centered, cancellable and protects credentials
   await page.reload();
   await expect(page).toHaveURL(/area=admin/);
   await sameBrowser.close();
-  await newOwner.goto('/login');
   await oldOwner.goto('/dashboard');await expect(oldOwner).toHaveURL(/\/login$/);
- }finally{await oldContext.close();await newContext.close();}
+ }finally{await oldContext.close();}
 });
 
 test('private reservation status adapts to mobile and desktop and displays relevant actions',async({page})=>{
@@ -934,12 +933,13 @@ test('direct recovery link hydrates and removes the secret fragment', async ({pa
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
   }
   await page.goto(path + '?tujuan=reset');
-  await expect(page.getByRole('alert')).toHaveText('Tautan tidak valid atau sudah digunakan.');
+  await expect(page.locator('.mumix-auth-card').getByRole('alert')).toHaveText('Tautan tidak valid atau sudah digunakan.');
   await expect(page.getByRole('link', {name:'Minta tautan baru'})).toBeVisible();
   await expect(page.getByLabel('Kata sandi baru', {exact:true})).toHaveCount(0);
 });
 
 test('email konfirmasi requires a POST and customer status polling stops after completion', async ({page}) => {
+ test.setTimeout(90000);
  const origin=process.env.BOOKING_TEST_ORIGIN;
  const adminPassword=process.env.BOOKING_TEST_ADMIN_PASSWORD;
  if(!adminPassword)throw Error('Disposable bootstrap fixture required');
@@ -947,7 +947,11 @@ test('email konfirmasi requires a POST and customer status polling stops after c
  const signIn=async (username,password,area='customer')=>page.request.post('/api/login',{
   headers:{Origin:origin},data:{username,password,area},
  });
- expect((await signIn('fixture-admin',adminPassword,'admin')).status()).toBe(200);
+ await page.goto('/login?area=admin');
+ await page.getByLabel('Email atau nama pengguna',{exact:true}).fill('fixture-admin');
+ await page.getByLabel('Kata sandi',{exact:true}).fill(adminPassword);
+ await page.getByRole('button',{name:'Masuk',exact:true}).click();
+ await expect(page).toHaveURL(/\/dashboard\?area=admin$/);
  const oldEmail='old+'+crypto.randomUUID()+'@example.test';
  const email='new+'+crypto.randomUUID()+'@example.test';
  const created=await api({action:'create_owner',name:'Konfirmasi email '+crypto.randomUUID().slice(0,8),username:oldEmail});
@@ -960,14 +964,13 @@ test('email konfirmasi requires a POST and customer status polling stops after c
  expect((await signIn(oldEmail,password)).status()).toBe(200);
  let reads=0;
  page.on('request',request=>{if(request.method()==='GET'&&new URL(request.url()).pathname==='/api/admin')reads++;});
- await page.clock.install();
  await page.goto('/dashboard?bagian=akun&area=admin');
- await page.getByLabel('Pelanggan',{exact:true}).first().selectOption(tenant.id);
- await expect(page.getByText('Perubahan email: Menunggu konfirmasi', {exact:false})).toBeVisible();
+ const account=page.locator('form').filter({has:page.getByRole('heading',{name:'Kata sandi pelanggan',exact:true})});
+ await account.getByLabel('Pelanggan').selectOption(tenant.id);
+ await expect(account.getByText('Perubahan email: Menunggu konfirmasi', {exact:false})).toBeVisible();
  await page.locator('h1').click();
  const pendingReads=reads;
- await page.clock.fastForward(10000);
- await expect.poll(()=>reads).toBeGreaterThan(pendingReads);
+ await expect.poll(()=>reads,{timeout:15000}).toBeGreaterThan(pendingReads);
  const token=queuedPasswordToken(email,'email-change');
  expect((await customer.request.get('/api/password-recovery?operation=confirm-email')).status()).toBe(405);
  const confirm=await customer.goto('/login/konfirmasi-email?tujuan=email-change#'+token);
@@ -980,10 +983,10 @@ test('email konfirmasi requires a POST and customer status polling stops after c
  expect((await signIn(email,password)).status()).toBe(200);
  expect((await page.request.get('/api/admin')).status()).toBe(200);
  await page.bringToFront();
- await page.clock.fastForward(10000);
- await expect(page.getByText('Perubahan email: Berhasil dikonfirmasi', {exact:true})).toBeVisible();
+ await expect(account.getByText('Perubahan email: Berhasil dikonfirmasi', {exact:true})).toBeVisible({timeout:15000});
  const finalReads=reads;
- await page.clock.fastForward(30000);
+ const timedPoll=page.waitForRequest(request=>request.method()==='GET'&&new URL(request.url()).pathname==='/api/admin',{timeout:11000});
+ await expect(timedPoll).rejects.toThrow(/Timeout/);
  expect(reads).toBe(finalReads);
  expect((await page.request.post('/api/logout?area=admin',{headers:{Origin:origin}})).status()).toBe(200);
  expect((await page.request.get('/api/admin')).status()).toBe(401);

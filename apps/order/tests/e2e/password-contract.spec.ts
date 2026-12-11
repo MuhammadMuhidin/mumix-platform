@@ -183,7 +183,7 @@ test('direct recovery link hydrates and removes the secret fragment', async ({pa
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('');
   }
   await page.goto(path + '?tujuan=reset');
-  await expect(page.getByRole('alert')).toHaveText('Tautan tidak valid atau sudah digunakan.');
+  await expect(page.locator('.mumix-auth-card').getByRole('alert')).toHaveText('Tautan tidak valid atau sudah digunakan.');
   await expect(page.getByRole('link', {name:'Minta tautan baru'})).toBeVisible();
   await expect(page.getByLabel('Kata sandi baru', {exact:true})).toHaveCount(0);
 });
