@@ -6,7 +6,7 @@ help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
 		'' \
-		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking> (all untuk update/doctor)' \
+		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking> (all untuk update, doctor dan audit)' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
 		'  smtp-config  Siapkan Gmail SMTP dan empat kunci outbox (interaktif).' \
@@ -20,6 +20,10 @@ help:
 		'  resources Terapkan CPU/RAM dari .env pada container aktif tanpa build/migrasi.' \
 		'  resource-adjust  Hitung limit dari target persentase RAM/CPU aktual semua produk dan scanner; RESOURCE_ADJUST_DRY_RUN=1 untuk simulasi.' \
 		'  doctor    Diagnosis read-only, PRODUCT=all atau satu produk; VERIFY_PUBLIC=1 opsional.' \
+		'  release-status  Audit record rilis lokal, PRODUCT=all atau satu produk.' \
+		'  backup-status   Inventaris bukti backup lokal tanpa perubahan.' \
+		'  backup-verify   Periksa checksum arsip lokal yang didukung.' \
+		'  backup          Backup penuh Cash melalui operator existing; PRODUCT=cash saja.' \
 		'  status    Lihat status container produk.' \
 		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
 		'  restart   Restart layanan aplikasi dan periksa kesehatan.' \
@@ -98,3 +102,11 @@ smtp-config smtp-verify:
 .PHONY: doctor
 doctor:
 	@case "$${VERIFY_PUBLIC:-0}" in 0) python3 -B infra/deploy/doctor.py "$${PRODUCT:-}" ;; 1) python3 -B infra/deploy/doctor.py "$${PRODUCT:-}" --public ;; *) echo 'Gunakan VERIFY_PUBLIC=0 atau 1.' >&2; exit 2;; esac
+
+.PHONY: release-status backup-status backup-verify backup
+release-status backup-status backup-verify:
+	@python3 -B infra/deploy/platform-audit.py "$@" "$${PRODUCT:-}"
+
+backup:
+	@test "$${PRODUCT:-}" = cash && test "$${CASH_PROJECT:-cash}" = cash && test -z "$${CASH_STATE_ROOT:-}" || { echo 'Backup penuh root saat ini hanya mendukung project produksi cash.' >&2; exit 2; }
+	@cd apps/cash && python3 -B infra/ops.py backup
