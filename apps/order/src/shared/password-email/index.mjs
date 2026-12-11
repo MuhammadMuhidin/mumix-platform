@@ -50,7 +50,7 @@ function encryptionKey(key) {
 export function sealToken(token, key, context) {
   hashToken(token);
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', encryptionKey(key), iv);
+  const cipher = createCipheriv('aes-256-gcm', encryptionKey(key), iv, { authTagLength: 16 });
   cipher.setAAD(contextBytes(context));
   const ciphertext = Buffer.concat([cipher.update(token, 'ascii'), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString('base64url');
@@ -62,7 +62,7 @@ export function openToken(envelope, key, context, now = new Date()) {
   if (typeof envelope !== 'string' || !/^[A-Za-z0-9_-]+$/.test(envelope) || envelope.length !== 123) throw new Error('INVALID_ENVELOPE');
   const data = Buffer.from(envelope, 'base64url');
   if (data.length !== 92) throw new Error('INVALID_ENVELOPE');
-  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(key), data.subarray(0, 12));
+  const decipher = createDecipheriv('aes-256-gcm', encryptionKey(key), data.subarray(0, 12), { authTagLength: 16 });
   decipher.setAAD(aad);
   decipher.setAuthTag(data.subarray(12, 28));
   try {

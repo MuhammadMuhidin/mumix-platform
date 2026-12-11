@@ -251,7 +251,7 @@ export function createRecovery(options) {
     const email = normalizeEmail(previousEmail);
     const id = randomUUID();
     const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', Buffer.from(outboxKey(env), 'hex'), iv);
+    const cipher = createCipheriv('aes-256-gcm', Buffer.from(outboxKey(env), 'hex'), iv, { authTagLength: 16 });
     cipher.setAAD(noticeContext(id, accountId));
     const encrypted = Buffer.concat([cipher.update(email, 'utf8'), cipher.final()]);
     const payload = Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
@@ -290,7 +290,7 @@ export function createRecovery(options) {
     let status = 'failed', delay = null;
     try {
       const data = Buffer.from(job.payload, 'base64url');
-      const decipher = createDecipheriv('aes-256-gcm', Buffer.from(outboxKey(env), 'hex'), data.subarray(0, 12));
+      const decipher = createDecipheriv('aes-256-gcm', Buffer.from(outboxKey(env), 'hex'), data.subarray(0, 12), { authTagLength: 16 });
       decipher.setAAD(noticeContext(job.id, job.account_id));
       decipher.setAuthTag(data.subarray(12, 28));
       const email = normalizeEmail(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8'));
