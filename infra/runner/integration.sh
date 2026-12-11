@@ -69,9 +69,10 @@ SQL
     export APP_ORIGIN=http://127.0.0.1:3000 RATE_KEY="$(password)" STORAGE_ENDPOINT=http://127.0.0.1:59000 STORAGE_BUCKET=cash-private STORAGE_ACCESS_KEY=fixture-ci STORAGE_SECRET_KEY="$(password)"
     export SMTP_OUTBOX_KEY="$(password)"
     npm run db:migrate
-    node --import tsx --test --test-concurrency=1 tests/integration/admin-read-model.test.ts tests/integration/customer-experience.test.ts tests/integration/lifecycle.test.ts tests/integration/payments.test.ts tests/integration/reporting.test.ts
+    node --import tsx --test --test-concurrency=1 tests/integration/admin-read-model.test.ts tests/integration/customer-experience.test.ts tests/integration/finance.test.ts tests/integration/functional-parity.test.ts tests/integration/lifecycle.test.ts tests/integration/payments.test.ts tests/integration/reporting.test.ts
+    echo '=== Cash: database security contracts ==='
     npm run test:security
-    echo '::notice::Cash finance, functional-parity, proofs and storage integration suites require MinIO/ClamAV and are not run by lightweight CI.'
+    echo '::notice::Cash finance-storage, functional-parity-storage, proofs and storage suites require MinIO/ClamAV and are not run by lightweight CI.'
     ;;
   *) exit 2 ;;
 esac

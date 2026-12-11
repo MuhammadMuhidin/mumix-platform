@@ -50,6 +50,17 @@ class FlowTests(unittest.TestCase):
         self.assertIn("options: [all, landing, wedding, order, booking, cash]", source)
         self.assertIn("run: python3 -B infra/runner/ci-all.py", source)
         self.assertIn("if: always() && inputs.product != 'all'", source)
+        self.assertEqual(source.count("name: Shared Contracts"), 1)
+        ordered(source, "name: Preparation", "name: Shared Contracts",
+                "name: Setup", "name: Lint", "name: Typecheck", "name: Unit Test",
+                "name: Integration Test", "name: Security Audit",
+                "name: Cleanup", "name: Final Verification")
+        for command in ("design-system/sync-brand.py --check",
+                        "packages/shared-smtp/sync.py --check",
+                        "node --test packages/shared-smtp/index.test.mjs",
+                        "infra/runner/test-contract.py"):
+            self.assertEqual(source.count(command), 1)
+        self.assertIn('cleanup-all "$PRODUCT"', source)
 
     def test_product_order(self):
         jobs = re.findall(r"(?m)^  ([a-z0-9_]+):$", WORKFLOW.split("\njobs:\n", 1)[1])

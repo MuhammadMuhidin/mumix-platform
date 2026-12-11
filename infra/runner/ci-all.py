@@ -5,6 +5,11 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCTS = ("landing", "wedding", "order", "booking", "cash")
+STAGE_NAMES = {
+    "setup": "Setup", "lint": "Lint", "typecheck": "Typecheck",
+    "unit": "Unit Test", "integration": "Integration Test",
+    "security": "Security Audit", "wedding-all": "Wedding services (sequential)",
+}
 
 
 def stages(product):
@@ -21,11 +26,12 @@ def run_all(execute, report):
         failed = None
         try:
             for stage in stages(product):
-                print(f"=== {product}: {stage} ===", flush=True)
+                print(f"=== {product}: {STAGE_NAMES[stage]} ===", flush=True)
                 if execute(stage, product):
                     failed = stage
                     break
         finally:
+            print(f"=== {product}: Cleanup ===", flush=True)
             clean = execute("cleanup-all", product)
             print("::endgroup::", flush=True)
         if clean:

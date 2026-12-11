@@ -51,16 +51,24 @@ if [[ "$product" == wedding ]]; then
     for service in auth-service order-service invitation-service media-service web-frontend; do
       cd "$root/apps/wedding/services/$service"
       echo "::group::Wedding $service (source and integration)"
+      echo "=== Setup ==="
       pnpm install --frozen-lockfile --ignore-scripts --store-dir /home/runner/.pnpm-store
+      echo "=== Lint ==="
       pnpm run lint
+      echo "=== Typecheck ==="
       pnpm run typecheck
+      echo "=== Unit Test (including static dependency analysis) ==="
       pnpm run knip
       pnpm run test --exclude '**/*.integration.test.ts'
+      echo "=== Integration Test ==="
       case "$service" in
         auth-service) bash "$root/infra/runner/integration.sh" wedding-auth ;;
         order-service|invitation-service|media-service) pnpm run test .integration.test.ts ;;
+        web-frontend) echo "::notice::No service database integration for Wedding web-frontend." ;;
       esac
+      echo "=== Security Audit ==="
       pnpm audit --audit-level high
+      echo "=== Cleanup ==="
       rm -rf -- node_modules .next
       rm -rf -- /home/runner/.pnpm-store /home/runner/.cache
       echo "::endgroup::"

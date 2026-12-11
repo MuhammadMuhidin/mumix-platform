@@ -24,20 +24,17 @@ jobs:
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
           persist-credentials: false
-      - name: Shared Design System contracts
-        run: python3 -B design-system/sync-brand.py --check
-      - name: Shared platform source contracts
+      - name: Shared Contracts
         run: |
+          python3 -B design-system/sync-brand.py --check
+          python3 -B packages/shared-smtp/sync.py --check
+          node --test packages/shared-smtp/index.test.mjs
           python3 -B infra/docker/check-node-bases.py
           python3 -B infra/deploy/test-no-published-ports.py
           python3 -B infra/deploy/test-resources.py
           python3 -B infra/deploy/test-resource-adjust.py
           python3 -B .github/scripts/test-detect-changes.py
-      - name: Shared SMTP contracts
-        if: inputs.product != 'landing'
-        run: |
-          python3 -B packages/shared-smtp/sync.py --check
-          node --test packages/shared-smtp/index.test.mjs
+          python3 -B infra/runner/test-contract.py
       - name: All products (sequential)
         if: inputs.product == 'all'
         run: python3 -B infra/runner/ci-all.py
@@ -56,15 +53,15 @@ jobs:
       - name: Unit Test
         if: inputs.product != 'all' && inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh unit "$PRODUCT"
-      - name: Database Integration
+      - name: Integration Test
         if: inputs.product != 'all' && inputs.product != 'wedding' && inputs.product != 'landing'
         run: bash infra/runner/ci-light.sh integration "$PRODUCT"
-      - name: Dependency Audit
+      - name: Security Audit
         if: inputs.product != 'all' && inputs.product != 'wedding'
         run: bash infra/runner/ci-light.sh security "$PRODUCT"
       - name: Cleanup
         if: always() && inputs.product != 'all'
-        run: bash infra/runner/ci-light.sh cleanup "$PRODUCT"
-      - name: Final Verification (lightweight only)
+        run: bash infra/runner/ci-light.sh cleanup-all "$PRODUCT"
+      - name: Final Verification
         run: |
           printf '%s\n' '### Lightweight gate passed' 'Not a release attestation. Production build, full runtime integration (including Cash storage/scanner), E2E and image scanning not executed.' >> "$GITHUB_STEP_SUMMARY"
