@@ -51,7 +51,15 @@ def sync_dir(path):
 
 def directory(product):
     state = ROOT / "apps" / product / ".state"
-    private_dir(state)
+    if product == "wedding":
+        private_dir(state)
+    else:
+        # Existing Order may have a 0755 parent; the product state itself is 0700.
+        info = state.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
+            raise ValueError("Direktori state tidak aman.")
+        state = state / product
+        private_dir(state)
     root = state / "migration-backups"
     private_dir(root)
     return root
