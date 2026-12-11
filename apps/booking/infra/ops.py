@@ -103,10 +103,11 @@ def validate_compose():
     validate_mounts(json.loads(model))
     run([sys.executable, str(ROOT.parents[1] / "infra/deploy/no-published-ports.py")], input=model, text=True)
 
-def build():
+def build(*, include_engines=True):
     clean()
     validate_compose()
-    compose("--profile","provision","build","postgres","minio","frontend","migrate")
+    engines = ["postgres", "minio"] if include_engines else []
+    compose("--profile", "provision", "build", *engines, "frontend", "migrate")
 def capture(*args, rev=None):
     return compose(*args, rev=rev, capture_output=True, text=True).stdout.strip()
 
@@ -198,7 +199,9 @@ def verify_existing_engines():
         require(bool(re.fullmatch(r"[a-f0-9]{12,64}",container)),
                 "Container database/storage existing tidak ditemukan; lakukan recovery terverifikasi.")
         actual=output(["docker","inspect","--format","{{.Config.Image}}",container])
-        require(actual==model[service]["image"],
+        running_id = output(["docker", "inspect", "--format", "{{.Image}}", container])
+        tagged_id = output(["docker", "image", "inspect", "--format", "{{.Id}}", actual])
+        require(actual == model[service]["image"] and running_id == tagged_id,
                 "Perubahan engine Booking memerlukan backup dan cutover terverifikasi; jangan ganti image di volume produksi lama.")
 
 def migration_backup(prior, expected, backup_id=None):
@@ -228,7 +231,7 @@ def rollout(action, prior, pending, record_path, pending_path):
         require({"booking_postgres_data", "booking_minio_data"} <= volume_names,
                 "Volume rilis Booking tidak lengkap; hentikan rollout.")
         verify_existing_engines()
-    build()
+    build(include_engines=prior is None)
     runtime=checked_image(revision)
     run(["docker","network","inspect","proxy"],stdout=subprocess.DEVNULL)
     pending_record = {"revision":revision,"action":action,"schema":expected}

@@ -51,7 +51,7 @@ elif args[0] == "compose":
     elif "config" in args and "--images" in args:
         print("fixture/" + args[-1])
     elif "ps" in args and "--services" in args:
-        print("\n".join(config.get("running", ["postgres", "redis-app", "redis-queue", "minio"])))
+        print("\n".join(config.get("running", ["postgres", "redis-queue", "minio"])))
     elif "ps" in args and ("-aq" in args or "--quiet" in args):
         print(project + "-" + args[-1])
     elif "api/health/ready" in " ".join(args):
@@ -132,11 +132,8 @@ class OperationsTests(unittest.TestCase):
         # Model the resolved Wedding Compose services, including shared image aliases.
         services = {
             "frontend": {"image": "fixture/frontend"},
-            "core": {"image": "fixture/core"},
-            "backend": {"image": "fixture/backend"},
             "worker": {"image": "fixture/worker"},
             "postgres": {"image": "fixture/postgres", "environment": postgres},
-            "redis-app": {"image": "fixture/redis"},
             "redis-queue": {"image": "fixture/redis"},
             "minio": {"image": "fixture/minio"},
             "storage-init": {"image": "fixture/minio"},
