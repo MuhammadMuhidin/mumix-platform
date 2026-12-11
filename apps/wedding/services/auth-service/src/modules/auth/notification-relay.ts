@@ -11,7 +11,7 @@ const orderSchema=z.object({success:z.literal(true),data:z.object({
   id:z.uuid(),customerId:z.uuid(),status:z.enum(['ASSIGNED','LIVE','EXPIRED']),
 })});
 
-export function createWeddingNotificationRelay(prisma:PrismaClient,token:string,orderUrl:string) {
+export function createWeddingNotificationRelay(prisma:PrismaClient,token:string,orderUrl:string,invitationUrl:string) {
   const credential=createHmac('sha256',token).update('mumix/wedding/system-notification/v1').digest('hex');
   const digest=(v:string)=>createHash('sha256').update(v).digest();
   const expected=digest('Bearer '+credential);
@@ -25,7 +25,16 @@ export function createWeddingNotificationRelay(prisma:PrismaClient,token:string,
     if(!response.ok)throw new Error('NOTIFICATION_ORDER_UNAVAILABLE');
     const order=orderSchema.parse(await response.json()).data;
     if(order.id!==job.subject_id||order.customerId!==job.scope_id)return false;
-    return order.status===(job.kind==='invitation.assigned'?'ASSIGNED':job.kind==='invitation.expired'?'EXPIRED':'LIVE');
+    const status=job.kind==='invitation.assigned'?'ASSIGNED':job.kind==='invitation.expired'?'EXPIRED':'LIVE';
+    if(order.status!==status)return false;
+    if(status==='ASSIGNED')return true;
+    const invitationResponse=await fetch(new URL('/internal/system-notifications/invitations/'+job.subject_id,invitationUrl),{
+      headers:{authorization:'Bearer '+credential},redirect:'error',signal:AbortSignal.timeout(1500),
+    });
+    if(!invitationResponse.ok)throw new Error('NOTIFICATION_INVITATION_UNAVAILABLE');
+    const invitation=z.object({success:z.literal(true),data:z.object({status:z.enum(['ASSIGNED','LIVE','EXPIRED']),deadline:z.iso.datetime().nullable()})}).parse(await invitationResponse.json()).data;
+    if(invitation.status!==status||!invitation.deadline||!(job.deadline instanceof Date))return false;
+    return Date.parse(invitation.deadline)===+job.deadline && (status==='EXPIRED'||+job.deadline>Date.now());
   }
 
   function register(app:FastifyInstance) {

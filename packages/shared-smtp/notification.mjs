@@ -78,6 +78,10 @@ function escapeHtml(value) {
 
 // No tokens, financial details, private booking URLs or user-generated HTML.
 // The worker resolves the current recipient through its own product adapter.
+/** @param {import('./index.mjs').Product} product
+ * @param {string} kind
+ * @param {{to?: string, key?: string, deadline?: Date}} [options]
+ */
 export function renderSystemNotification(product, kind, { to, key, deadline } = {}) {
   const definition = notificationEvent(product, kind);
   const recipient = normalizeEmail(to);

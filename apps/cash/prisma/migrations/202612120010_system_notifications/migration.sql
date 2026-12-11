@@ -5,6 +5,7 @@ CREATE TABLE notification_outbox (
  kind text NOT NULL CHECK (kind IN ('account.password-updated','account.email-confirmed','account.deactivated','account.reactivated','subscription.activated','subscription.renewed','subscription.reactivated','subscription.reminder-7','subscription.reminder-1','subscription.expired','subscription.revoked','cash.proof-ready')),
  scope text NOT NULL CHECK(scope IN ('account','tenant')),
  scope_id uuid NOT NULL,
+ subject_id uuid,
  deadline timestamptz,
  priority integer NOT NULL CHECK(priority IN (0,10,20)),
  status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','processing','accepted','failed','expired')),
@@ -33,9 +34,9 @@ CREATE FUNCTION enqueue_system_notification(p_kind text,p_scope text,p_id uuid,p
  LANGUAGE plpgsql SET search_path=pg_catalog,public AS $notification$
 BEGIN
  IF p_id IS NULL OR p_at IS NULL OR p_occurrence IS NULL OR (p_until IS NOT NULL AND p_until<=p_at) THEN RETURN; END IF;
- INSERT INTO notification_outbox(key,kind,scope,scope_id,deadline,priority,attempt_at,valid_until)
+ INSERT INTO notification_outbox(key,kind,scope,scope_id,subject_id,deadline,priority,attempt_at,valid_until)
  VALUES(encode(sha256(convert_to(concat_ws('|','cash',p_kind,p_scope,p_id::text,p_occurrence),'UTF8')),'hex'),
- p_kind,p_scope,p_id,p_deadline,CASE WHEN p_kind LIKE 'account.%' THEN 0 WHEN p_kind LIKE '%.reminder-%' THEN 20 ELSE 10 END,
+ p_kind,p_scope,p_id,CASE WHEN p_kind='cash.proof-ready' THEN p_occurrence::uuid ELSE NULL END,p_deadline,CASE WHEN p_kind LIKE 'account.%' THEN 0 WHEN p_kind LIKE '%.reminder-%' THEN 20 ELSE 10 END,
  p_at,coalesce(p_until,p_at+interval '24 hours')) ON CONFLICT(key) DO NOTHING;
 END;
 $notification$;
@@ -68,7 +69,7 @@ BEGIN
  IF NEW.password_updated_at IS DISTINCT FROM OLD.password_updated_at AND NEW.password_updated_at IS NOT NULL THEN
   PERFORM enqueue_system_notification('account.password-updated','account',NEW.id,occurrence);
  END IF;
- IF NEW.email IS DISTINCT FROM OLD.email AND NEW.email_verified_at IS NOT NULL THEN
+ IF NEW.email IS DISTINCT FROM OLD.email AND NEW.email_verified_at IS NOT NULL AND NEW.email_verified_at IS DISTINCT FROM OLD.email_verified_at THEN
   PERFORM enqueue_system_notification('account.email-confirmed','account',NEW.id,occurrence);
  END IF;
  IF (OLD.status='ACTIVE') IS DISTINCT FROM (NEW.status='ACTIVE') THEN
@@ -85,7 +86,7 @@ DECLARE occurrence text:=gen_random_uuid()::text; kind text;
 BEGIN
  IF TG_OP='INSERT' THEN kind:='subscription.activated';
  ELSIF NEW.revoked_at IS NOT NULL AND OLD.revoked_at IS NULL THEN kind:='subscription.revoked';
- ELSIF NEW.revoked_at IS NULL AND (OLD.revoked_at IS NOT NULL OR NEW.ends_at IS DISTINCT FROM OLD.ends_at) THEN
+ ELSIF NEW.revoked_at IS NULL AND NEW.ends_at>clock_timestamp() AND (OLD.revoked_at IS NOT NULL OR NEW.ends_at IS DISTINCT FROM OLD.ends_at) THEN
   kind:=CASE WHEN OLD.revoked_at IS NOT NULL OR OLD.ends_at<=clock_timestamp() THEN 'subscription.reactivated' ELSE 'subscription.renewed' END;
  ELSE RETURN NEW; END IF;
  PERFORM enqueue_system_notification(kind,'tenant',NEW.tenant_id,occurrence,NEW.ends_at);
@@ -125,4 +126,11 @@ ALTER TABLE notification_send_budget FORCE ROW LEVEL SECURITY;
 CREATE POLICY notification_budget_control ON notification_send_budget TO cash_control USING(true) WITH CHECK(true);
 CREATE POLICY notification_migration ON notification_outbox TO cash_migrator USING(true) WITH CHECK(true);
 GRANT SELECT,INSERT,UPDATE,DELETE ON notification_send_budget TO cash_control;
+-- Narrow read-only revalidation: no proof details or email addresses are exposed.
+CREATE FUNCTION notification_cash_proof_pending(p_tenant uuid,p_proof uuid) RETURNS boolean
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $notification$
+ SELECT EXISTS(SELECT 1 FROM payment_proofs WHERE tenant_id=p_tenant AND id=p_proof AND ready AND status='PENDING')
+$notification$;
+REVOKE ALL ON FUNCTION notification_cash_proof_pending(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION notification_cash_proof_pending(uuid,uuid) TO cash_control;
 COMMIT;

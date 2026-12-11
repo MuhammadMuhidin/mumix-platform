@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { z } from 'zod';
 import { createApp } from '@/app';
@@ -8,7 +8,7 @@ import { createMusicRepo, createMusicUseCases } from '@/modules/music';
 import { createInvitationRedis, createRedisClient } from '@/shared/redis';
 import { ApiError } from '@/shared/http';
 import { createAuthClient, createOrderClient } from '@/shared/service-client';
-import { readNotificationOrder, startNotificationRelay } from '@/shared/notification-relay';
+import { startNotificationRelay } from '@/shared/notification-relay';
 import { invitationDeadline } from '@/modules/invitations/invitation-deadline';
 
 const config = z.object({
@@ -91,6 +91,18 @@ const app = createApp(async () => {
     return { theme: { id: data.themeId, name: data.name, code: data.code, category: data.category, description: data.description, originalPrice: data.originalPrice, price: data.price }, labels: data.labels, demoContent: data.demoContent, demoMedia: data.demoMedia, demoWishes: data.demoWishes, demoMusicId: data.demoMusicId };
   },
 });
+// Read-only, service-authenticated revalidation for the Auth SMTP worker.
+const relayDigest=(value:string)=>createHash('sha256').update(value).digest();
+const relayCredential=createHmac('sha256',config.ORDER_STATUS_SYNC_TOKEN).update('mumix/wedding/system-notification/v1').digest('hex');
+app.get('/internal/system-notifications/invitations/:orderId',async(request,reply)=>{
+  if(!timingSafeEqual(relayDigest('Bearer '+relayCredential),relayDigest(request.headers.authorization??'')))return reply.code(401).send({success:false});
+  const params=z.strictObject({orderId:z.uuid()}).safeParse(request.params);
+  if(!params.success)return reply.code(400).send({success:false});
+  const invitation=await prisma.invitation.findUnique({where:{orderId:params.data.orderId},select:{status:true,publishedAt:true,expiredAt:true}});
+  if(!invitation)return reply.code(404).send({success:false});
+  const deadline=invitation.status==='EXPIRED'?invitation.expiredAt:invitation.publishedAt?invitationDeadline(invitation.publishedAt):null;
+  return reply.header('cache-control','no-store').send({success:true,data:{status:invitation.status,deadline:deadline?.toISOString()??null}});
+});
 redis.on('error', (error: Error) => app.log.warn({ errorName: error.name }, 'Redis unavailable'));
 
 const stopSync = orderSync.start();
@@ -104,7 +116,12 @@ const stopNotifications = startNotificationRelay({
     if (!expired && (!invitation.publishedAt || !job.deadline ||
       +invitationDeadline(invitation.publishedAt)!==+job.deadline || +job.deadline<=Date.now())) return null;
     if (await prisma.orderStatusEvent.count({where:{invitationId:invitation.id}})) return undefined;
-    const order=await readNotificationOrder(config.ORDER_SERVICE_URL,config.ORDER_STATUS_SYNC_TOKEN,job.order_id);
+    const response=await fetch(new URL('/internal/orders/'+job.order_id+'/status',config.ORDER_SERVICE_URL),{
+      headers:{authorization:'Bearer '+config.ORDER_STATUS_SYNC_TOKEN},redirect:'error',signal:AbortSignal.timeout(1500),
+    });
+    if(!response.ok)throw new Error('NOTIFICATION_ORDER_UNAVAILABLE');
+    const order=z.object({success:z.literal(true),data:z.object({id:z.uuid(),customerId:z.uuid(),status:z.enum(['ASSIGNED','LIVE','EXPIRED'])})}).parse(await response.json()).data;
+    if(order.id!==job.order_id)return null;
     return order.status===(expired?'EXPIRED':'LIVE')?order.customerId:undefined;
   },
   reportFailure:()=>app.log.warn('Notification relay will retry'),

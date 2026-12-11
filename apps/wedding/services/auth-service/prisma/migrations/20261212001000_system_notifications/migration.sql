@@ -48,7 +48,7 @@ BEGIN
  IF NEW.password_updated_at IS DISTINCT FROM OLD.password_updated_at AND NEW.password_updated_at IS NOT NULL THEN
   PERFORM enqueue_system_notification('account.password-updated','account',NEW.id,occurrence);
  END IF;
- IF NEW.email IS DISTINCT FROM OLD.email AND NEW.email_verified_at IS NOT NULL THEN
+ IF NEW.email IS DISTINCT FROM OLD.email AND NEW.email_verified_at IS NOT NULL AND NEW.email_verified_at IS DISTINCT FROM OLD.email_verified_at THEN
   PERFORM enqueue_system_notification('account.email-confirmed','account',NEW.id,occurrence);
  END IF;
  IF (OLD."deletedAt" IS NULL) IS DISTINCT FROM (NEW."deletedAt" IS NULL) THEN

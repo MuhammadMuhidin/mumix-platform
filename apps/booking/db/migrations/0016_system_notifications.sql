@@ -4,6 +4,7 @@ CREATE TABLE notification_outbox (
  kind text NOT NULL CHECK (kind IN ('account.password-updated','account.email-confirmed','account.deactivated','account.reactivated','subscription.activated','subscription.renewed','subscription.reactivated','subscription.reminder-7','subscription.reminder-1','subscription.expired','booking.created','booking.proof-ready','booking.reschedule-requested','booking.cancellation-requested')),
  scope text NOT NULL CHECK(scope IN ('account','tenant')),
  scope_id uuid NOT NULL,
+ subject_id uuid,
  deadline timestamptz,
  priority integer NOT NULL CHECK(priority IN (0,10,20)),
  status text NOT NULL DEFAULT 'queued' CHECK(status IN ('queued','processing','accepted','failed','expired')),
@@ -29,9 +30,9 @@ CREATE FUNCTION enqueue_system_notification(p_kind text,p_scope text,p_id uuid,p
  LANGUAGE plpgsql SET search_path=pg_catalog,public AS $notification$
 BEGIN
  IF p_id IS NULL OR p_at IS NULL OR p_occurrence IS NULL OR (p_until IS NOT NULL AND p_until<=p_at) THEN RETURN; END IF;
- INSERT INTO notification_outbox(key,kind,scope,scope_id,deadline,priority,attempt_at,valid_until)
+ INSERT INTO notification_outbox(key,kind,scope,scope_id,subject_id,deadline,priority,attempt_at,valid_until)
  VALUES(encode(sha256(convert_to(concat_ws('|','booking',p_kind,p_scope,p_id::text,p_occurrence),'UTF8')),'hex'),
- p_kind,p_scope,p_id,p_deadline,CASE WHEN p_kind LIKE 'account.%' THEN 0 WHEN p_kind LIKE '%.reminder-%' THEN 20 ELSE 10 END,
+ p_kind,p_scope,p_id,CASE WHEN p_kind LIKE 'booking.%' THEN p_occurrence::uuid ELSE NULL END,p_deadline,CASE WHEN p_kind LIKE 'account.%' THEN 0 WHEN p_kind LIKE '%.reminder-%' THEN 20 ELSE 10 END,
  p_at,coalesce(p_until,p_at+interval '24 hours')) ON CONFLICT(key) DO NOTHING;
 END;
 $notification$;
@@ -63,7 +64,7 @@ BEGIN
  IF NEW.password_updated_at IS DISTINCT FROM OLD.password_updated_at AND NEW.password_updated_at IS NOT NULL THEN
   PERFORM enqueue_system_notification('account.password-updated','account',NEW.id,occurrence);
  END IF;
- IF NEW.username IS DISTINCT FROM OLD.username AND NEW.email_verified_at IS NOT NULL THEN
+ IF NEW.username IS DISTINCT FROM OLD.username AND NEW.email_verified_at IS NOT NULL AND NEW.email_verified_at IS DISTINCT FROM OLD.email_verified_at THEN
   PERFORM enqueue_system_notification('account.email-confirmed','account',NEW.id,occurrence);
  END IF;
  

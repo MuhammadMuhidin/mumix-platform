@@ -1,24 +1,9 @@
 // Synced from packages/shared-smtp. Run packages/shared-smtp/sync.py.
 import { createHmac } from 'node:crypto';
 import { setTimeout, clearTimeout } from 'node:timers';
-import { z } from 'zod';
 import type { PrismaClient } from '@/generated/prisma/client';
 
 type RelayJob = { kind: string; order_id: string; deadline: Date | null; valid_until: Date };
-const orderSchema = z.object({ success: z.literal(true), data: z.object({
-  id: z.uuid(), customerId: z.uuid(), status: z.enum(['ASSIGNED', 'LIVE', 'EXPIRED']),
-}) });
-
-export async function readNotificationOrder(url: string, token: string, orderId: string) {
-  const response = await fetch(new URL('/internal/orders/' + orderId + '/status', url), {
-    headers: { authorization: 'Bearer ' + token }, redirect: 'error', signal: AbortSignal.timeout(1500),
-  });
-  if (!response.ok) throw new Error('NOTIFICATION_ORDER_UNAVAILABLE');
-  const order = orderSchema.parse(await response.json()).data;
-  if (order.id !== orderId) throw new Error('NOTIFICATION_ORDER_MISMATCH');
-  return order;
-}
-
 // Domain outboxes hold IDs only. The receiving Auth outbox deduplicates retries.
 export function startNotificationRelay(options: {
   prisma: PrismaClient; authUrl: string; token: string;

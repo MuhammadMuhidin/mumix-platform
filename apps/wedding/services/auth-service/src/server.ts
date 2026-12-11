@@ -15,6 +15,7 @@ const config = z.object({
   SESSION_TTL_SECONDS: z.coerce.number().int().min(1).max(604800).default(86400),
   ORDER_STATUS_SYNC_TOKEN:z.string().min(32).max(128).regex(/^[A-Za-z0-9_-]+$/).optional(),
   ORDER_SERVICE_URL:z.url({protocol:/^https?$/}).default('http://wedding-backend:4002'),
+  INVITATION_SERVICE_URL:z.url({protocol:/^https?$/}).default('http://wedding-backend:4003'),
   APP_ORIGIN: z.url().default('https://wedding.mumix.biz.id'),
 }).parse(process.env);
 
@@ -31,7 +32,7 @@ const app = createApp({
   recovery,
 });
 const stopRecovery = recovery.startWorker();
-const notificationRelay=config.ORDER_STATUS_SYNC_TOKEN?createWeddingNotificationRelay(prisma,config.ORDER_STATUS_SYNC_TOKEN,config.ORDER_SERVICE_URL):undefined;
+const notificationRelay=config.ORDER_STATUS_SYNC_TOKEN?createWeddingNotificationRelay(prisma,config.ORDER_STATUS_SYNC_TOKEN,config.ORDER_SERVICE_URL,config.INVITATION_SERVICE_URL):undefined;
 notificationRelay?.register(app);
 const stopNotification=createWeddingNotificationWorker(prisma,notificationRelay?.validateJob??(async job=>typeof job.kind==='string'&&!job.kind.startsWith('invitation.'))).startWorker();
 
