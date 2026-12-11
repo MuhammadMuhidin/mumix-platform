@@ -29,6 +29,16 @@ class AuditTests(unittest.TestCase):
         self.write(self.state/"pending.json", {})
         self.assertEqual(audit.release_status(self.root,"order")["status"], "WARN")
 
+    def test_booking_native_image_record(self):
+        folder = self.root / "apps/booking/.state/booking"
+        folder.mkdir(parents=True, mode=0o700)
+        rev = "a"*40
+        image = "sha256:"+"b"*64
+        self.write(folder/"release.json", {"revision":rev,"image":image+" "+rev})
+        self.assertEqual(audit.release_status(self.root,"booking")["current"], {"revision":rev,"image":image})
+        self.write(folder/"release.json", {"revision":rev,"image":image+" "+"c"*40})
+        self.assertEqual(audit.release_status(self.root,"booking")["status"], "FAIL")
+
     def test_invalid_release_no_secret_output(self):
         self.write(self.state/"release.json", {"current": {"revision": "fixture-secret"}})
         result = audit.release_status(self.root,"order")

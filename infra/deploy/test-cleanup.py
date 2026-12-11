@@ -40,6 +40,14 @@ class CleanupTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             cleanup.plan("order",self.release,self.run_fixture)
 
+    def test_booking_label_must_match(self):
+        def run(*args):
+            if args[:2] == ("image", "inspect"):
+                return image("1") + " " + "f"*40
+            raise AssertionError(args)
+        with self.assertRaises(ValueError):
+            cleanup.plan("booking", self.release, run)
+
     def test_unsupported_is_non_mutating(self):
         self.assertEqual(cleanup.execute("wedding")["status"],"WARN")
 

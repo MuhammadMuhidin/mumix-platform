@@ -54,12 +54,17 @@ def state(root, product):
     return path
 
 
-def release_fields(record):
+def release_fields(record, product=None):
     if not isinstance(record, dict):
         raise ValueError("invalid release")
     rev, image = record["revision"], record["image"]
     if not isinstance(rev, str) or not REV.fullmatch(rev):
         raise ValueError("invalid revision")
+    if product == "booking" and isinstance(image, str):
+        fields = image.split()
+        if len(fields) != 2 or fields[1] != rev:
+            raise ValueError("invalid Booking image revision")
+        image = fields[0]
     if not isinstance(image, str) or not image.startswith("sha256:") or not SHA.fullmatch(image[7:]):
         raise ValueError("invalid image")
     return {"revision": rev, "image": image}
@@ -73,10 +78,10 @@ def release_status(root, product):
         folder = state(root, product)
         record = load(folder / "release.json")
         current = record if product == "booking" else record["current"]
-        result = dict(row, current=release_fields(current))
+        result = dict(row, current=release_fields(current, product))
         previous = record.get("previous")
         if previous is not None:
-            result["previous"] = release_fields(previous)
+            result["previous"] = release_fields(previous, product)
         pending = folder / ("deployment-started" if product == "cash" else "pending.json")
         result["pending_marker_present"] = os.path.lexists(pending)
         # Cash deployment-started can remain as a durable installation marker.

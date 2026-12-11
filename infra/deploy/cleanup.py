@@ -31,7 +31,9 @@ def plan(product, release, run=docker):
     protected = {current["image"], previous["image"]}
     repo = product + "-frontend"
     for entry in (current, previous):
-        if run("image", "inspect", "--format", "{{.Id}}", repo + ":" + entry["revision"]) != entry["image"]:
+        fmt = '{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' if product == "booking" else "{{.Id}}"
+        expected = entry["image"] + " " + entry["revision"] if product == "booking" else entry["image"]
+        if run("image", "inspect", "--format", fmt, repo + ":" + entry["revision"]) != expected:
             raise ValueError("protected image mismatch")
     live = run("container", "inspect", "--format",
                '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}} {{.Image}} {{.State.Status}}',
