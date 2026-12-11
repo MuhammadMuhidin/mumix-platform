@@ -69,7 +69,7 @@ test('Botanical reveals once per page visit without flicker and pauses ornaments
   await page.goto('/demo/botanical');
   await page.evaluate(()=>{
     document.addEventListener('animationstart',event=>{
-      if(event.animationName!=='BotanicalBrideReveal' || !(event.target instanceof HTMLElement)) return;
+      if(event.animationName!=='BotanicalCoupleReveal' || !(event.target instanceof HTMLElement)) return;
       const el=event.target;
       el.dataset.testRevealCount=String(Number(el.dataset.testRevealCount || '0')+1);
     });
@@ -79,7 +79,7 @@ test('Botanical reveals once per page visit without flicker and pauses ornaments
   const leaf = card.locator('.garden-leaf').first();
   const section = page.locator('#mempelai');
   await card.scrollIntoViewIfNeeded();
-  await expect(card).toHaveAttribute('data-garden-reveal','BotanicalBrideReveal');
+  await expect(card).toHaveAttribute('data-garden-reveal','BotanicalCoupleReveal');
   await expect(card).toHaveAttribute('data-test-reveal-count','1');
   await expect(section).toHaveAttribute('data-garden-active','true');
   await section.locator('.garden-object--top-left').scrollIntoViewIfNeeded();
@@ -97,7 +97,7 @@ test('Botanical reveals once per page visit without flicker and pauses ornaments
   await expect(leaf).toHaveCSS('animation-play-state','paused');
   await expect(card).toHaveAttribute('data-garden-shown','true');
   await card.scrollIntoViewIfNeeded();
-  await expect(card).toHaveAttribute('data-garden-reveal','BotanicalBrideReveal');
+  await expect(card).toHaveAttribute('data-garden-reveal','BotanicalCoupleReveal');
   await expect(card).toHaveAttribute('data-test-reveal-count','1');
   await expect(leaf).toHaveCSS('animation-play-state','running');
   await page.emulateMedia({reducedMotion:'reduce'});
