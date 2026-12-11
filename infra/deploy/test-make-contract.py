@@ -133,6 +133,18 @@ class MakeContract(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn('|ops.py|update', result.stdout)
 
+    def test_backup_and_monitor_dispatch(self):
+        for product in ("cash", "order", "booking"):
+            result = self.make("backup", f"PRODUCT={product}")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(result.stdout.strip().endswith("|ops.py|backup"))
+        self.assertNotEqual(self.make("backup", "PRODUCT=all").returncode, 0)
+        self.assertNotEqual(self.make("backup", "PRODUCT=cash", CASH_PROJECT="cash-restore-fixture").returncode, 0)
+        (self.root / "infra/deploy/doctor.py").write_text(
+            'import sys\nassert sys.argv[1:] == ["all", "--public", "--strict"]\n')
+        result = self.make("monitor", "PRODUCT=all")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_help_and_invalid_product(self):
         for args in ((), ('help',)):
             result = self.make(*args)

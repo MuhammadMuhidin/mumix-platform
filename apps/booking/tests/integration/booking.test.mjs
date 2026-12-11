@@ -4,7 +4,7 @@ if(process.env.BOOKING_TEST_ONLY!=='1'||!url||!/^booking_test_[a-z0-9_]+$/.test(
 process.env.DATABASE_URL=url;process.env.BOOKING_TOKEN_SECRET=randomBytes(32).toString('hex');
 process.env.APP_ORIGIN='http://127.0.0.1:3151';
 process.env.SMTP_OUTBOX_KEY=randomBytes(32).toString('hex');
-const {availability,createBooking}=await import('../../src/server/engine.mjs');const {db}=await import('../../src/server/db.mjs');const {status}=await import('../../src/server/public.mjs');
+const {availability,createBooking}=await import('../../src/server/engine.mjs');const {db,runtimeRoleReady}=await import('../../src/server/db.mjs');const {status}=await import('../../src/server/public.mjs');
 const dbAdmin=new pg.Client({connectionString:url});await dbAdmin.connect();
 const config={schedule:Array.from({length:7},(_,day)=>({day,start:0,end:1440})),leadMin:0,leadMax:43200,holdMinutes:30,retryMinutes:15,maxRetries:2,lateMinutes:15};
 const policy={pricing:'session',perParticipant:false,rates:[],depositKind:'percent',depositValue:50,settleBefore:'complete',refundRules:[],reschedule:{enabled:false,cutoffMinutes:0,maxChanges:0,confirmation:'manual'},fields:[],description:''};
@@ -26,6 +26,9 @@ test('concurrent exclusive booking is serialized and replay is idempotent',async
 });
 test('shared capacity counts holds/confirmed bookings across connections',async()=>{const f=await fixture('shared'),x=await request(f),y=await request(f);const res=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(res.filter(v=>v.status==='fulfilled').length,1);});
 test('foreign service from another tenant and stale prices are rejected',async()=>{const f=await fixture(),g=await fixture();await assert.rejects(()=>availability(f.slug,{...f.range,serviceId:g.s}));const x=await request(f);await q('UPDATE services SET price=20000 WHERE tenant_id=$1 AND id=$2',[f.t,f.s]);await assert.rejects(()=>createBooking(f.slug,x),e=>e.status===409);});
+test('runtime readiness uses the actual restricted PostgreSQL role',async()=>{
+ assert.equal(await runtimeRoleReady(),true);
+});
 test('migration history exists and runtime cannot mutate it',async()=>{
  const result=await q(`SELECT count(*)::int AS applied,
  has_table_privilege(current_user,'public.schema_migrations','SELECT') AS can_read,
