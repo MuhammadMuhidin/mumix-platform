@@ -101,33 +101,39 @@ export function createNotificationWorker(options) {
     return true;
   }
 
-  let running = false;
-  let timer;
-  let pending;
-  let mailer;
-  let failed=false;
+  let active = false;
   function startWorker() {
     if (!env.SMTP_HOST && !env.SMTP_PASSWORD) return async () => {};
-    if (running) throw new Error('NOTIFICATION_WORKER_ALREADY_STARTED');
-    running = true;
+    if (active) throw new Error('NOTIFICATION_WORKER_ALREADY_STARTED');
+    active = true;
+
+    let timer;
+    let pending;
+    let mailer;
+    let stopping;
+    let failed = false;
     const tick = () => {
-      if (!running) return;
       pending = Promise.resolve().then(async () => {
-        mailer ??= createMailer(createTransport,env,product);
+        mailer ??= createMailer(createTransport, env, product);
         await deliverNext(mailer);
-        failed=false;
-      }).catch(() => { if(!failed)reportFailure(); failed=true; }).finally(() => {
-        if (running) { timer = setTimeout(tick, 30_000); timer.unref(); }
+        failed = false;
+      }).catch(() => {
+        if (!failed) reportFailure();
+        failed = true;
+      }).finally(() => {
+        if (!stopping) timer = setTimeout(tick, 30_000).unref();
       });
     };
-    timer = setTimeout(tick, 30_000);
-    timer.unref();
-    return async () => {
-      running = false;
-      clearTimeout(timer);
-      await pending;
-      mailer?.close();
-      mailer = undefined;
+    timer = setTimeout(tick, 30_000).unref();
+
+    return () => {
+      if (!stopping) {
+        clearTimeout(timer);
+        stopping = Promise.resolve(pending)
+          .finally(() => mailer?.close())
+          .finally(() => { active = false; });
+      }
+      return stopping;
     };
   }
   return { deliverNext, startWorker };

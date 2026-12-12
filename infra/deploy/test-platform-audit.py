@@ -60,6 +60,29 @@ class AuditTests(unittest.TestCase):
         dump.write_bytes(b"corrupt")
         self.assertEqual(audit.backup_status(self.root,"order",True)["status"], "FAIL")
 
+    def test_order_marker_requires_matching_local_archive(self):
+        archive = "20261212T000000Z-" + "a" * 64 + ".tar"
+        marker = self.state / "last-backup.json"
+        self.write(marker, {"mode": "local", "archive": archive})
+        self.assertEqual(audit.backup_status(self.root, "order")["status"], "FAIL")
+        local = self.state / "backups"
+        local.mkdir(mode=0o700)
+        self.write(local / archive, {})
+        self.assertEqual(audit.backup_status(self.root, "order")["status"], "PASS")
+        self.assertEqual(audit.backup_status(self.root, "order", True)["status"], "FAIL")
+        for invalid in ({"mode": "offsite", "archive": archive.removesuffix(".tar") + ".gpg"},
+                        {"mode": "local", "archive": archive.removesuffix(".tar") + ".gpg"}):
+            with self.subTest(invalid=invalid):
+                self.write(marker, invalid)
+                self.assertEqual(audit.backup_status(self.root, "order")["status"], "FAIL")
+
+    def test_cash_custom_location_remains_unverified(self):
+        folder = self.root / "apps/cash/.state/cash"
+        folder.mkdir(parents=True, mode=0o700)
+        self.write(folder / "last-backup.json",
+                   {"mode": "local", "archive": "20261212T000000Z-" + "a" * 64 + ".tar"})
+        self.assertEqual(audit.backup_status(self.root, "cash")["status"], "WARN")
+
     def test_symlink_archive_rejected(self):
         base = self.state/"migration-backups"
         base.mkdir(mode=0o700)

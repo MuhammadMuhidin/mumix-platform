@@ -17,6 +17,12 @@ class ClassifyTests(unittest.TestCase):
     def test_order_operations_select_shared_gate(self):
         self.assertEqual(ci.classify(["apps/order/infra/ops.py"]), {"order", "operations"})
 
+    def test_prisma_product_migrations_select_shared_gate(self):
+        for product in ("cash", "order"):
+            with self.subTest(product=product):
+                path = f"apps/{product}/prisma/migrations/123_change/migration.sql"
+                self.assertEqual(ci.classify([path]), {product, "operations"})
+
     def test_order_only_excludes_existing_products(self):
         self.assertEqual(ci.classify(["apps/order/src/modules/order/pricing.ts"]), {"order"})
         self.assertEqual(ci.select("workflow_dispatch", MAIN, "", "", "order"), {"order"})

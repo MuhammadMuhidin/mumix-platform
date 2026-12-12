@@ -52,7 +52,8 @@ def classify(paths):
                 selected.add("operations")
         elif path.startswith("apps/order/"):
             selected.add("order")
-            if path.startswith("apps/order/infra/") or path.startswith("apps/order/docker-compose") or path == "apps/order/Dockerfile":
+            if (path.startswith(("apps/order/infra/", "apps/order/prisma/migrations/", "apps/order/docker-compose"))
+                    or path in {"apps/order/Dockerfile", "apps/order/.env.example"}):
                 selected.add("operations")
         elif path.startswith("apps/booking/"):
             selected.add("booking")
@@ -61,7 +62,8 @@ def classify(paths):
                 selected.add("operations")
         elif path.startswith("apps/cash/"):
             selected.add("cash")
-            if path in {"apps/cash/Dockerfile", "apps/cash/infra/ops.py", "apps/cash/infra/configure.py"} or path.startswith("apps/cash/docker-compose"):
+            if (path.startswith(("apps/cash/infra/", "apps/cash/prisma/migrations/", "apps/cash/docker-compose"))
+                    or path in {"apps/cash/Dockerfile", "apps/cash/.env.example"}):
                 selected.add("operations")
         elif path.startswith("apps/wedding/"):
             if path.startswith("apps/wedding/docs/") or path == "apps/wedding/AGENTS.md":

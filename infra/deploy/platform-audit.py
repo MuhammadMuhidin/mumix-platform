@@ -132,19 +132,32 @@ def backup_status(root, product, verify=False):
             marker = folder / "last-backup.json"
             data = load(marker)
             mode, name = data["mode"], data["archive"]
-            if mode not in ("local", "offsite") or not isinstance(name, str) or not re.fullmatch(
-                    r"[0-9]{8}T[0-9]{6}(?:[0-9]{6})?Z-[a-f0-9]{64}\.(?:tar|gpg)", name):
+            allowed_modes = {"local", "offsite"} if product == "cash" else {"local"}
+            if mode not in allowed_modes or not isinstance(name, str) or not re.fullmatch(
+                    r"[0-9]{8}T[0-9]{6}(?:[0-9]{6})?Z-[a-f0-9]{64}", Path(name).stem):
                 raise ValueError("invalid backup marker")
+            extension = ".tar" if mode == "local" else ".gpg"
+            if Path(name).name != name or Path(name).suffix != extension:
+                raise ValueError("backup marker mode and archive do not match")
             age = max(0, int(time.time() - marker.stat().st_mtime))
-            # Default local directory only; do not read the secret configuration or assume remote storage.
-            if verify and mode == "local":
+            # Cash can use a configured directory. Order/Booking always publish here.
+            if mode == "local":
                 local = folder / "backups"
-                if not local.exists() or not (local / name).exists():
-                    return dict(row, status="WARN", scope="default local archive missing; may be configured elsewhere")
+                target = local / name
+                if not os.path.lexists(target):
+                    if product == "cash":
+                        return dict(row, status="WARN", age_seconds=age,
+                                    scope="default local archive missing; may be configured elsewhere")
+                    raise ValueError("local backup referenced by marker is missing")
                 checked(local, directory=True)
-                if sha256(local / name) != name.rsplit("-", 1)[1].split(".")[0]:
+                if not checked(target).st_size:
+                    raise ValueError("empty local backup")
+                if not verify:
+                    return dict(row, status="WARN" if age > 86400 else "PASS",
+                                age_seconds=age, scope="local archive present; checksums not verified")
+                if sha256(target) != name.rsplit("-", 1)[1].split(".")[0]:
                     raise ValueError("checksum mismatch")
-                details = archive_verify.verify_archive(local / name, product)
+                details = archive_verify.verify_archive(target, product)
                 return dict(row, status="WARN" if age > 86400 else "PASS", age_seconds=age, **details)
             return dict(row, status="WARN" if age > 86400 or verify else "PASS",
                         age_seconds=age, scope="marker only; remote/custom archive not verified")

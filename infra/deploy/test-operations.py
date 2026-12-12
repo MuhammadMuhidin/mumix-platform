@@ -56,6 +56,12 @@ elif args[0] == "compose":
         print(project + "-" + args[-1])
     elif "api/health/ready" in " ".join(args):
         sys.exit(config.get("readiness_exit", 0))
+    elif "-f" in args and any(x.startswith("allowed=") for x in args):
+        domain = next(x.split("=", 1)[1] for x in args if x.startswith("DB_NAME="))
+        sql = sys.stdin.read()
+        if "pg_has_role(" not in sql or "has_any_column_privilege(" not in sql:
+            sys.exit(1)
+        print("f" if config.get("bad_wedding_boundary") == domain else "t")
     elif "_prisma_migrations" in " ".join(args):
         if project == "cash":
             query = args[-1]
@@ -280,6 +286,16 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         restarted = [args for _, args in self.calls() if args[:2] == ["compose", "restart"]]
         self.assertEqual(restarted, [["compose", "restart", "--no-deps", "worker", "frontend"]])
+
+    def test_wedding_verify_rejects_runtime_database_boundary_drift(self):
+        self.config["bad_wedding_boundary"] = "order"
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("verify", "wedding")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Runtime role/grant boundary failed: order", result.stderr)
+        probes = [args for _, args in self.calls() if any(x.startswith("allowed=") for x in args)]
+        self.assertEqual([next(x for x in args if x.startswith("DB_NAME=")) for args in probes],
+                         ["DB_NAME=auth", "DB_NAME=order"])
 
     def test_wedding_rollback_checks_history_before_app_recreate(self):
         root, previous = self.wedding_rollback_checkout()

@@ -63,6 +63,7 @@ def docker_args(product, image, name):
     return ["docker", "run", "--rm", "-i", "--name", name,
             "--label", f"org.mumix.restore-drill={name}",
             "--network", "none", "--pull", "never", "--no-healthcheck",
+            "--user", "postgres",
             "--log-driver", "none", "--cap-drop", "ALL",
             "--security-opt", "no-new-privileges", "--memory", "768m",
             "--cpus", "0.5", "--pids-limit", "128",

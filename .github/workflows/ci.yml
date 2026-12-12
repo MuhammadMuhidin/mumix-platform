@@ -54,7 +54,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           MANUAL_PRODUCT: ${{ inputs.product || 'all' }}
         run: python3 .github/scripts/detect-changes.py
-      - name: Validate shared operations (All only)
+      - name: Validate selected shared operations
         id: operations
         if: steps.detect.outputs.operations == 'true'
         run: |
@@ -74,13 +74,16 @@ jobs:
           python3 -B infra/deploy/test-restore-drill.py || failed=1
           python3 -B infra/deploy/test-backup-export.py || failed=1
           python3 -B infra/deploy/test-database-security.py || failed=1
+          python3 -B infra/deploy/test-migration-backup.py || failed=1
+          python3 -B infra/deploy/check-migrations.py --base refs/remotes/origin/main || failed=1
+          python3 -B infra/deploy/test-migration-contract.py || failed=1
           python3 infra/deploy/test-no-published-ports.py || failed=1
           python3 infra/deploy/test-make-contract.py || failed=1
           python3 infra/deploy/test-resources.py || failed=1
           python3 infra/deploy/test-resource-adjust.py || failed=1
           python3 -B infra/deploy/test-smtp-config.py || failed=1
           python3 -B packages/shared-smtp/sync.py --check || failed=1
-          node --test packages/shared-smtp/index.test.mjs || failed=1
+          node --test packages/shared-smtp/*.test.mjs || failed=1
           python3 -B packages/shared-platform/sync.py --check || failed=1
           node --test packages/shared-platform/security.test.mjs || failed=1
           python3 -B infra/docker/check-node-bases.py || failed=1
