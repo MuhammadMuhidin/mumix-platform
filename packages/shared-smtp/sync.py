@@ -9,7 +9,6 @@ APPS = (
     "apps/booking",
     "apps/cash",
     "apps/order",
-    "apps/wedding/services/auth-service",
 )
 FILES = ("index.mjs", "index.d.mts", "recovery.mjs", "recovery.d.mts", "message.mjs", "marks.mjs", "notification.mjs", "notification-worker.mjs", "notification-worker.d.mts")
 
@@ -32,16 +31,6 @@ def main():
             else:
                 destination.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(content)
-    for service in ("order", "invitation"):
-        file = ROOT / "apps/wedding/services" / (service + "-service") / "src/shared/notification-relay.ts"
-        content = b"// Synced from packages/shared-smtp. Run packages/shared-smtp/sync.py.\n" + (SOURCE / "wedding-relay.ts").read_bytes()
-        if file.is_file() and file.read_bytes() == content:
-            continue
-        if args.check:
-            drift.append(str(file.relative_to(ROOT)))
-        else:
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_bytes(content)
     if drift:
         parser.exit(1, "Shared SMTP copies differ:\n" + "\n".join(drift) + "\n")
 

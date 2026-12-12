@@ -6,11 +6,11 @@ help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
 		'' \
-		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking> (all khusus update)' \
+		'Penggunaan: make <target> PRODUCT=<landing|cash|order|booking> (all khusus update)' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
-		'  smtp-config  Siapkan Gmail SMTP dan empat kunci outbox (interaktif).' \
-		'  smtp-verify  Verifikasi SMTP dari host atau container terpilih (PRODUCT=wedding|order|booking|cash).' \
+		'  smtp-config  Siapkan Gmail SMTP dan tiga kunci outbox (interaktif).' \
+		'  smtp-verify  Verifikasi SMTP dari host atau container terpilih (PRODUCT=order|booking|cash).' \
 		'  runner-start  Siapkan runner CI; pilih satu produk atau all di GitHub Actions.' \
 		'  runner-stop   Penghentian darurat runner dan cleanup stack CI.' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
@@ -23,16 +23,16 @@ help:
 		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
 		'  restart   Restart layanan aplikasi dan periksa kesehatan.' \
 		'  rollback  Kembali ke rilis sebelumnya jika image dan schema kompatibel.' \
-		'  admin     Bootstrap admin Wedding/Cash/Order/Booking; bukan reset password.' \
+		'  admin     Bootstrap admin Cash/Order/Booking; bukan reset password.' \
 		'  reset-password  Reset password admin existing; cabut sesi lama (terminal interaktif).' \
 		'  logs      Lihat 100 baris log terakhir per service.' \
 		'  images    Lihat daftar tag dan ID image lokal produk.' \
 		'' \
-		'Instalasi awal (contoh Wedding):' \
-		'  make config PRODUCT=wedding' \
-		'  make deploy PRODUCT=wedding' \
-		'  make status PRODUCT=wedding' \
-		'  make verify PRODUCT=wedding VERIFY_PUBLIC=1' \
+		'Instalasi awal (contoh Order):' \
+		'  make config PRODUCT=order' \
+		'  make deploy PRODUCT=order' \
+		'  make status PRODUCT=order' \
+		'  make verify PRODUCT=order VERIFY_PUBLIC=1' \
 		'' \
 		'Pemeliharaan (contoh Cash):' \
 		'  make update PRODUCT=cash' \
@@ -50,11 +50,10 @@ help:
 		'  - Build terpisah opsional; deploy/update membangun image jika diperlukan.' \
 		'  - Cash: isi anggaran CPU/RAM dan konfigurasi operator di apps/cash/.env, lalu ulangi config.' \
 		'  - Cash: network proxy tetap di Compose produksi; pastikan NPM terhubung.' \
-		'  - Cash, Wedding, Order dan Booking: bootstrap admin saat deploy; target admin untuk cadangan.' \
+		'  - Cash, Order dan Booking: bootstrap admin saat deploy; target admin untuk cadangan.' \
 		'  - Migrasi beda schema: backup otomatis sebelum migrasi; kegagalan menghentikan update.' \
 		'  - VERIFY_PUBLIC=1 memeriksa HTTPS publik; default hanya kesehatan internal.' \
 		'  - Rollback Landing: ROLLBACK_IMAGE=<tag yang disimpan>.' \
-		'  - Rollback Wedding: ROLLBACK_REVISION=<SHA penuh rilis sebelumnya>.' \
 		'  - Rollback Cash: rilis sehat sebelumnya di apps/cash/.state/cash.' \
 		'  - CASH_BUILD=0: gunakan image Cash yang sudah tersedia dan diverifikasi.' \
 		'  - Landing tidak memiliki admin atau database.' \
@@ -65,12 +64,12 @@ config status verify build deploy resources restart rollback admin reset-passwor
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
 
 update:
-	@case "$${PRODUCT:-}" in landing|wedding|cash|order|booking|all) ;; *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, PRODUCT=order, PRODUCT=booking, atau PRODUCT=all.' >&2; exit 2;; esac
+	@case "$${PRODUCT:-}" in landing|cash|order|booking|all) ;; *) echo 'Pilih PRODUCT=landing, PRODUCT=cash, PRODUCT=order, PRODUCT=booking, atau PRODUCT=all.' >&2; exit 2;; esac
 	@test "$$(git branch --show-current)" = main || { echo 'Update produksi wajib pada branch main.' >&2; exit 1; }
 	@git diff --quiet && git diff --cached --quiet || { echo 'Update membutuhkan checkout Git yang bersih.' >&2; exit 1; }
 	@git pull --ff-only origin main
 	@if [ "$${PRODUCT:-}" = all ]; then \
-		for p in landing wedding order booking cash; do \
+		for p in landing order booking cash; do \
 			printf '[%s] Update\n' "$$p"; \
 			PRODUCT="$$p" bash infra/deploy/product.sh "$$p" update || exit $$?; \
 		done; \

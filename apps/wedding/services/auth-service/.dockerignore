@@ -1,7 +1,0 @@
-node_modules
-dist
-.next
-coverage
-*.tsbuildinfo
-src/generated/prisma
-.env*
