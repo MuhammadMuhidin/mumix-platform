@@ -12,7 +12,7 @@ async function main() {
     email: emailSchema,
     password: newPasswordSchema,
   }).strict().safeParse({
-    databaseUrl: process.env.DATABASE_URL,
+    databaseUrl: process.env.AUTH_DATABASE_URL ?? process.env.DATABASE_URL,
     email: reset ? process.argv[3] : process.env.ADMIN_EMAIL,
     password: reset ? readFileSync(0, 'utf8') : process.env.ADMIN_PASSWORD,
   });

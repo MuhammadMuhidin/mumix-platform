@@ -23,9 +23,9 @@ owner_psql() {
 # Only the existing domain tables are granted to runtime. A new migration that
 # creates a table must explicitly extend this contract before deployment.
 case "$service" in
- auth) allowed='User,customer_password_tokens,customer_password_outbox,customer_password_rate_limits,customer_email_change_notices,notification_outbox,notification_send_budget,notification_recipients';;
+ auth) allowed='User,customer_password_tokens,customer_password_outbox,customer_password_rate_limits,customer_email_change_notices,notification_outbox,notification_send_budget,notification_recipients,wedding_auth_sessions,wedding_auth_login_windows';;
  order) allowed='Order,ThemeAvailability,notification_relay_outbox';;
- invitation) allowed='Invitation,GuestWish,GuestRsvp,OrderStatusEvent,ThemePresentation,MusicTrack,notification_relay_outbox';;
+ invitation) allowed='Invitation,GuestWish,GuestRsvp,OrderStatusEvent,ThemePresentation,MusicTrack,notification_relay_outbox,wedding_guest_windows';;
  media) allowed='MediaOrder,MediaAsset';;
 esac
 verify_boundary() {
@@ -172,7 +172,8 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app_user";
 SQL
     case "$service" in
       auth) cat <<'SQL'
-GRANT SELECT, INSERT, UPDATE, DELETE ON "User", customer_password_tokens, customer_password_outbox, customer_password_rate_limits, customer_email_change_notices, notification_outbox, notification_send_budget TO :"app_user";
+GRANT SELECT, INSERT, UPDATE, DELETE ON "User", customer_password_tokens, customer_password_outbox, customer_password_rate_limits, customer_email_change_notices, notification_outbox, notification_send_budget, wedding_auth_sessions, wedding_auth_login_windows TO :"app_user";
+GRANT EXECUTE ON FUNCTION wedding_auth_allow_login(text,text,text) TO :"app_user";
 GRANT SELECT ON notification_recipients TO :"app_user";
 SQL
         ;;
@@ -181,7 +182,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "Order", "ThemeAvailability", notificati
 SQL
         ;;
       invitation) cat <<'SQL'
-GRANT SELECT, INSERT, UPDATE, DELETE ON "Invitation", "GuestWish", "GuestRsvp", "OrderStatusEvent", "ThemePresentation", "MusicTrack", notification_relay_outbox TO :"app_user";
+GRANT SELECT, INSERT, UPDATE, DELETE ON "Invitation", "GuestWish", "GuestRsvp", "OrderStatusEvent", "ThemePresentation", "MusicTrack", notification_relay_outbox, wedding_guest_windows TO :"app_user";
+GRANT EXECUTE ON FUNCTION wedding_guest_allow(text) TO :"app_user";
 SQL
         ;;
       media) cat <<'SQL'

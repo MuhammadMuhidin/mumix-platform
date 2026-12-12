@@ -93,6 +93,28 @@ def compose(revision, *args, capture=False, stdin=None):
                "-f", "docker-compose.yml", "-f", "docker-compose.prod.yml", *build_files, *args,
                capture=capture, stdin=stdin, env=env)
 
+def preserve_data_images(volumes):
+    """Keep the exact registry image currently serving each persistent volume."""
+    for service, destination in (("postgres", "/var/lib/postgresql/data"), ("minio", "/data")):
+        volume = f"order_{service}_data"
+        if volume not in volumes:
+            continue
+        cid = run("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=order",
+                  "--filter", "label=com.docker.compose.service=" + service, capture=True)
+        if not re.fullmatch(r"[a-f0-9]{12,64}", cid):
+            fail(f"Container asal {volume} harus tersedia untuk memeriksa engine sebelum update.")
+        mounts = json.loads(run("docker", "inspect", "--format", "{{json .Mounts}}", cid, capture=True))
+        if not any(m.get("Type") == "volume" and m.get("Name") == volume
+                   and m.get("Destination") == destination for m in mounts):
+            fail("Mount data Order tidak cocok: " + service)
+        image = run("docker", "inspect", "--format", "{{.Image}}", cid, capture=True)
+        refs = json.loads(run("docker", "image", "inspect", "--format", "{{json .RepoDigests}}", image, capture=True))
+        pinned = next((ref for ref in refs or [] if re.fullmatch(
+            "cgr[.]dev/chainguard/" + service + r"@sha256:[a-f0-9]{64}", ref)), None)
+        if not pinned:
+            fail("Digest engine Order tidak tersedia: " + service)
+        os.environ["ORDER_" + service.upper() + "_IMAGE"] = pinned
+
 def current_revision():
     rev = run("git", "rev-parse", "HEAD", capture=True)
     if not SHA.fullmatch(rev):
@@ -205,7 +227,7 @@ def validate_initial_resume(action, rev, active, pending):
 
 def main(action):
     global ENV
-    if any(k in os.environ for k in KEYS | set(RESOURCE_ALIASES) | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE"}):
+    if any(k in os.environ for k in KEYS | set(RESOURCE_ALIASES) | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE","ORDER_POSTGRES_IMAGE","ORDER_MINIO_IMAGE"}):
         fail("Gunakan .env produk (atau stack.env lama), bukan override environment.")
     if os.environ.get("COMPOSE_PROJECT_NAME", "order") != "order":
         fail("Project harus order.")
@@ -298,6 +320,7 @@ def main(action):
                     fail("Volume Order lama ditemukan; gunakan instalasi bersih atau restore terverifikasi.")
                 if active and not {"order_postgres_data", "order_minio_data"} <= volume_names:
                     fail("Volume rilis Order tidak lengkap; hentikan rollout.")
+                preserve_data_images(volume_names)
             # Fail before changing the live stack if required images cannot be built.
             compose(rev,"--profile","provision","build","migrate","frontend")
             if action == "build":

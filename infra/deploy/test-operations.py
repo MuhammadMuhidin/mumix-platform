@@ -51,7 +51,7 @@ elif args[0] == "compose":
     elif "config" in args and "--images" in args:
         print("fixture/" + args[-1])
     elif "ps" in args and "--services" in args:
-        print("\n".join(config.get("running", ["postgres", "redis-app", "redis-queue", "minio"])))
+        print("\n".join(config.get("running", ["postgres", "redis-queue", "minio"])))
     elif "ps" in args and ("-aq" in args or "--quiet" in args):
         print(project + "-" + args[-1])
     elif "api/health/ready" in " ".join(args):
@@ -132,11 +132,8 @@ class OperationsTests(unittest.TestCase):
         # Model the resolved Wedding Compose services, including shared image aliases.
         services = {
             "frontend": {"image": "fixture/frontend"},
-            "core": {"image": "fixture/core"},
-            "backend": {"image": "fixture/backend"},
-            "worker": {"image": "fixture/backend"},
+            "worker": {"image": "fixture/worker"},
             "postgres": {"image": "fixture/postgres", "environment": postgres},
-            "redis-app": {"image": "fixture/redis"},
             "redis-queue": {"image": "fixture/redis"},
             "minio": {"image": "fixture/minio"},
             "storage-init": {"image": "fixture/minio"},
@@ -282,18 +279,17 @@ class OperationsTests(unittest.TestCase):
         result = self.run_make("restart", "wedding")
         self.assertEqual(result.returncode, 0, result.stderr)
         restarted = [args for _, args in self.calls() if args[:2] == ["compose", "restart"]]
-        self.assertEqual(restarted, [["compose", "restart", "--no-deps", "core", "backend", "worker", "frontend"]])
+        self.assertEqual(restarted, [["compose", "restart", "--no-deps", "worker", "frontend"]])
 
     def test_wedding_rollback_checks_history_before_app_recreate(self):
         root, previous = self.wedding_rollback_checkout()
         result = self.run_make("rollback", "wedding", root, ROLLBACK_REVISION=previous)
         self.assertEqual(result.returncode, 0, result.stderr)
         commands = [args for _, args in self.calls()]
-        first_stop = commands.index(["compose", "stop", "frontend"])
+        first_stop = next(i for i, cmd in enumerate(commands) if cmd[:2] == ["compose", "up"])
         self.assertEqual(sum("checksum" in command[-1] for command in commands[:first_stop]), 4)
         self.assertEqual([command for command in commands if command[:2] == ["compose", "up"]], [
-            ["compose", "up", "-d", "--no-deps", "--no-build", "--pull", "never", "--wait", "core", "backend", "worker"],
-            ["compose", "up", "-d", "--no-deps", "--no-build", "--pull", "never", "--wait", "frontend"],
+            ["compose", "up", "-d", "--no-deps", "--no-build", "--pull", "never", "--wait", "worker", "frontend"],
         ])
 
     def test_wedding_extra_migration_blocks_rollback(self):
@@ -387,10 +383,10 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         commands = [args for _, args in self.calls()]
         starts = [args for args in commands if args[:2] == ["compose", "up"]]
-        self.assertEqual([args[-2:] for args in starts], [["core", "backend"], ["worker", "frontend"]])
+        self.assertEqual([args[-2:] for args in starts], [["worker", "frontend"]])
         self.assertTrue(all("--no-deps" in args for args in starts))
         self.assertEqual([args for args in commands if args[:2] == ["compose", "stop"]],
-                         [["compose", "stop", "frontend", "backend", "core", "worker"]])
+                         [])
         self.assertFalse(any(args[0] in ("run", "build") or
                              (args[0] == "compose" and "build" in args) for args in commands))
         # Existing schema skips migration containers; only MinIO provisioning may run.
@@ -398,7 +394,7 @@ class OperationsTests(unittest.TestCase):
             ["compose", "--profile", "provision", "run", "--rm", "--no-deps",
              "--pull", "never", "--name", "wedding-storage-init", "-T", "storage-init"],
         ])
-        for image in ("frontend", "core", "backend", "postgres", "redis", "minio"):
+        for image in ("frontend", "worker", "postgres", "redis", "minio"):
             self.assertIn(["image", "inspect", f"fixture/{image}"], commands)
         self.assertEqual(env_file.read_bytes(), original_env)
 

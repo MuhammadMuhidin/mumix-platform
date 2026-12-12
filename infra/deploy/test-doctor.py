@@ -48,6 +48,10 @@ class DoctorTests(unittest.TestCase):
         self.assertTrue(all(args[:3] == ["docker", "container", "inspect"] for args in calls))
         self.assertEqual(rows[-1]["status"], "WARN")
 
+    def test_wedding_matches_modular_runtime(self):
+        self.assertEqual(set(doctor.SERVICES['wedding']),
+                         {'frontend', 'worker', 'postgres', 'redis-queue', 'minio'})
+
     def test_memory_threshold(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "meminfo"

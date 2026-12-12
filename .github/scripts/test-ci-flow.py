@@ -131,8 +131,8 @@ class FlowTests(unittest.TestCase):
     def test_wedding_storage_build_keeps_all_images_and_is_disposable(self):
         source = job("wedding")
         ordered(source, 'test "$RUNNER_ENVIRONMENT" = github-hosted',
-                'sudo rm -rf -- "$directory"', 'docker compose --parallel 2 build postgres redis-app minio',
-                'docker compose --parallel 2 build frontend core backend', 'docker builder prune --all --force',
+                'sudo rm -rf -- "$directory"', 'docker compose --parallel 2 build postgres redis-queue minio',
+                'docker compose --parallel 2 build frontend worker', 'docker builder prune --all --force',
                 "06 · Service integration")
         self.assertNotIn("docker system prune", source)
         self.assertNotIn('pnpm --dir "services/$service" build', source)
@@ -140,7 +140,7 @@ class FlowTests(unittest.TestCase):
                 'check-cpu-limits.py "$daemon_cpus"', "docker compose --parallel 2 build postgres")
         self.assertNotIn("wedding-storage-cache", source)
         self.assertIn('s["minio"]["image"] == s["storage-init"]["image"]', source)
-        self.assertIn('s["redis-app"]["image"] == s["redis-queue"]["image"]', source)
+        self.assertIn('s["worker"]["build"]["target"] == "worker"', source)
         self.assertIn("07 · Scan exact runtime and migration images", source)
 
     def test_wedding_migration_image_runs_nonroot_with_offline_engine(self):
@@ -376,9 +376,9 @@ esac
         expected = {
             "shared": ({"scanner"}, {"scanner", "scanner_updates"}, {"scanner_signatures"}),
             "landing": ({"frontend"}, {"proxy"}, set()),
-            "wedding": ({"frontend", "core", "backend", "worker", "postgres", "redis-app", "redis-queue", "minio", "storage-init"},
-                        {"internal", "database", "app_cache", "queue", "media_storage", "smtp_egress", "proxy", "shared_scanner"},
-                        {"postgres_data", "redis_app_data", "redis_queue_data", "minio_data"}),
+            "wedding": ({"frontend", "worker", "postgres", "redis-queue", "minio", "storage-init"},
+                        {"database", "queue", "media_storage", "smtp_egress", "proxy", "shared_scanner"},
+                        {"postgres_data", "redis_queue_data", "minio_data"}),
             "order": ({"frontend", "postgres", "minio", "postgres-init", "storage-init", "migrate"},
                       {"private", "front", "shared_scanner"}, {"postgres_data", "minio_data"}),
             "booking": ({"frontend", "postgres", "minio", "storage-init", "migrate"},
@@ -416,9 +416,9 @@ esac
         cash_runtime = (ROOT / "apps/cash/docker-compose.runtime.yml").read_text()
         self.assertIn("container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate", cash_runtime)
         containers.add("cash-migrate")
-        self.assertEqual(len(containers), 27)
-        self.assertEqual(len(networks), 15)
-        self.assertEqual(len(volumes), 11)
+        self.assertEqual(len(containers), 24)
+        self.assertEqual(len(networks), 13)
+        self.assertEqual(len(volumes), 10)
         self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in networks | volumes))
 
     def test_final_gate(self):

@@ -9,13 +9,18 @@ prepare_build_tags() {
     echo 'Commit or remove untracked/modified build-context files before deploying.' >&2
     return 1
   fi
-  for key in FRONTEND AUTH BACKEND MINIO POSTGRES REDIS; do
+  local -a contexts
+  for key in FRONTEND WORKER MINIO POSTGRES REDIS; do
     case "$key" in
-      FRONTEND) context=services/web-frontend ;;
-      AUTH) context=services/auth-service ;;
-      BACKEND)
-        value=$(set -o pipefail; git rev-parse "$revision:${prefix}services/backend" "$revision:${prefix}services/order-service" "$revision:${prefix}services/invitation-service" "$revision:${prefix}services/media-service" | git hash-object --stdin) || return 1
-        export WEDDING_BACKEND_IMAGE_TAG="$value"
+      FRONTEND|WORKER)
+        contexts=(services/backend/Dockerfile services/backend/Dockerfile.dockerignore services/media-service)
+        if [[ $key == FRONTEND ]]; then
+          contexts+=(services/backend/start.cjs services/web-frontend services/auth-service services/order-service services/invitation-service)
+        fi
+        local -a objects=()
+        for context in "${contexts[@]}"; do objects+=("$revision:${prefix}$context"); done
+        value=$(set -o pipefail; git rev-parse "${objects[@]}" | git hash-object --stdin) || return 1
+        export "WEDDING_${key}_IMAGE_TAG=$value"
         continue ;;
       MINIO) context=infra/minio ;;
       POSTGRES) context=infra/postgres ;;
@@ -52,7 +57,7 @@ build_release_images() {
   images=$(docker compose --profile provision config --format json | python3 -c '
 import json, sys
 services = json.load(sys.stdin)["services"]
-for name in ("frontend", "core", "backend", "postgres", "redis-app", "minio"):
+for name in ("frontend", "worker", "postgres", "redis-queue", "minio"):
     print(name, services[name]["image"])
 ')
   while read -r service image; do

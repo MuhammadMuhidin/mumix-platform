@@ -5,7 +5,7 @@ export function createPrisma(databaseUrl: string) {
   return new PrismaClient({
     adapter: new PrismaPg({
       connectionString: databaseUrl,
-      connectionTimeoutMillis: 1000,
+      max: 10, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 1000,
       query_timeout: 1500,
     }),
   });

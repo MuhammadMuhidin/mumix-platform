@@ -5,7 +5,7 @@ Monorepo aplikasi independen, dengan kode, konfigurasi, lockfile, schema/migrasi
 | Produk | Domain | Stack dan dokumentasi |
 | --- | --- | --- |
 | Landing | https://www.mumix.biz.id | [Astro static, Nginx](apps/landing/README.md) |
-| Wedding | https://wedding.mumix.biz.id | [Frontend, core, backend, worker; PostgreSQL, Redis, MinIO](apps/wedding/README.md) · [AGENTS](apps/wedding/AGENTS.md) |
+| Wedding | https://wedding.mumix.biz.id | [Frontend modular, worker, PostgreSQL, Redis Queue, MinIO](apps/wedding/README.md) · [AGENTS](apps/wedding/AGENTS.md) |
 | Cash | https://cash.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/cash/README.md) · [AGENTS](apps/cash/AGENTS.md) |
 | Order | https://order.mumix.biz.id | [Next.js, Prisma, PostgreSQL, MinIO](apps/order/README.md) · [AGENTS](apps/order/AGENTS.md) |
 | Booking | https://booking.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/booking/README.md) · [AGENTS](apps/booking/AGENTS.md) |

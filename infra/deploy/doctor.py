@@ -12,7 +12,7 @@ import public_health
 ROOT = Path(__file__).resolve().parents[2]
 SERVICES = {
     "landing": ("frontend",),
-    "wedding": ("frontend", "core", "backend", "worker", "postgres", "redis-app", "redis-queue", "minio"),
+    "wedding": ("frontend", "worker", "postgres", "redis-queue", "minio"),
     "order": ("frontend", "postgres", "minio"),
     "booking": ("frontend", "postgres", "minio"),
     "cash": ("frontend", "postgres", "minio"),

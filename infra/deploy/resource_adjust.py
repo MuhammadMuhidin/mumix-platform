@@ -28,7 +28,7 @@ def inputs(ram_percent, cpu_percent):
 def limits(project, service, used, cpu_used, ram_percent, cpu_percent, capacity):
     # Round up, with floors to keep idle services ready for initial traffic.
     floor = 3072 * MIB if project == "shared" else (
-        128 * MIB if service in ("frontend", "core", "backend", "worker")
+        128 * MIB if service in ("frontend", "worker")
         and project != "landing" else 64 * MIB)
     memory = max(floor, int((Decimal(used) * 100 / ram_percent / STEP)
                             .to_integral_value(rounding=ROUND_CEILING)) * STEP)

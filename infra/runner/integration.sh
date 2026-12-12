@@ -53,7 +53,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO auth_runt
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO auth_runtime;
 REVOKE ALL ON TABLE public._prisma_migrations FROM auth_runtime;
 SQL
-    TEST_DATABASE_URL="postgresql://auth_runtime:$runtime_password@127.0.0.1:5432/$db" TEST_REDIS_URL=redis://127.0.0.1:6379 pnpm run test .integration.test.ts
+    TEST_DATABASE_URL="postgresql://auth_runtime:$runtime_password@127.0.0.1:5432/$db" pnpm run test .integration.test.ts
     ;;
   cash)
     cd apps/cash
