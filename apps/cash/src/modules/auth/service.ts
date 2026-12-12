@@ -93,6 +93,6 @@ export async function sessionChange(
     await (rotate ? authenticate(tx, token) : passwordIdentity(tx, token));
     const old = await tx.session.findUnique({where:{token_hash:digest(token)},select:{expires_at:true}});
     if (!old || !(await tx.session.updateMany({where:{token_hash:digest(token),revoked_at:null},data:{revoked_at:new Date()}})).count) throw unauthenticated();
-    return rotate ? await issue(tx, a.user_id, old.expires_at) : null;
+    return rotate ? { token: await issue(tx, a.user_id, old.expires_at), expiresAt: old.expires_at } : null;
   });
 }

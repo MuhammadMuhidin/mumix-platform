@@ -524,6 +524,17 @@ test("sesi admin dan pelanggan dapat dipakai dan diakhiri secara independen", as
     expect(sessions.find(cookie => cookie.name === name)).toMatchObject({ secure: true, httpOnly: true, path: "/" });
   }
   expect((await page.request.get("/api/admin/overview")).status()).toBe(200);
+  const previous = sessions.find(cookie => cookie.name === sessionCookies.customer)!;
+  expect((await post("/api/auth/rotate", { area: "customer" })).status()).toBe(200);
+  const rotated = (await page.context().cookies()).find(cookie => cookie.name === sessionCookies.customer)!;
+  expect(rotated.value).not.toBe(previous.value);
+  expect(Math.abs(rotated.expires-previous.expires)).toBeLessThanOrEqual(2);
+  expect(rotated.expires).toBeGreaterThan(Date.now()/1000);
+  await page.context().addCookies([previous]);
+  expect((await page.request.get("/api/customer/portal")).status()).toBe(401);
+  await page.context().addCookies([rotated]);
+  expect((await page.request.get("/api/customer/portal")).status()).toBe(200);
+  expect((await page.request.get("/api/admin/overview")).status()).toBe(200);
   expect((await post("/api/auth/logout", { area: "customer" })).status()).toBe(200);
   expect((await page.request.get("/api/customer/portal")).status()).toBe(401);
   expect((await page.request.get("/api/admin/overview")).status()).toBe(200);
