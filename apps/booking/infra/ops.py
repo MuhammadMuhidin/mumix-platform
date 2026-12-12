@@ -11,6 +11,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
+import public_health
 STATE = ROOT / ".state" / "booking"
 KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE") for kind in ("CPUS","MEMORY"))
@@ -38,31 +40,7 @@ def clean():
 def schema():
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT / "db/migrations").glob("*.sql"))}
 def verify_public():
-    url = "https://booking.mumix.biz.id/api/health"
-    # Match the public HTTPS transport used by the other Mumix products.
-    # Disable curlrc, require HTTPS and normal certificate verification,
-    # reject redirects/non-200 and retain the JSON readiness contract.
-    result = subprocess.run(
-        ["curl", "--disable", "--proto", "=https", "--silent", "--show-error",
-         "--max-time", "15", "--max-filesize", "1048576",
-         "--header", "Cache-Control: no-cache", "--write-out", "\n%{http_code}", url],
-        capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if result.returncode:
-        reason = {5: "resolusi proxy gagal", 6: "resolusi DNS gagal",
-                  7: "koneksi gagal", 28: "koneksi/respons timeout",
-                  35: "koneksi TLS gagal", 60: "verifikasi sertifikat TLS gagal"}.get(
-                      result.returncode, f"curl exit {result.returncode}")
-        require(False, f"Readiness Booking publik gagal: {reason}.")
-    body, separator, status = result.stdout.rpartition("\n")
-    require(separator and status == "200",
-            f"Readiness Booking publik gagal: HTTP {status if re.fullmatch(r'[0-9]{3}', status) else 'tidak valid'}.")
-    try:
-        payload = json.loads(body)
-    except ValueError:
-        payload = None
-    require(isinstance(payload, dict) and payload.get("ok") is True,
-            "Readiness Booking publik gagal: respons health tidak valid.")
-    print("Booking readiness publik OK")
+    public_health.verify("booking")
 
 def verify(public=False):
     if public:

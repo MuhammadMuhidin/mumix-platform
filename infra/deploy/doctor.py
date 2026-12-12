@@ -5,6 +5,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import time
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import public_health
 
 ROOT = Path(__file__).resolve().parents[2]
 SERVICES = {
@@ -14,9 +17,6 @@ SERVICES = {
     "booking": ("frontend", "postgres", "minio"),
     "cash": ("frontend", "postgres", "minio"),
 }
-HEALTH = {"landing": ("www", "/healthz"), "wedding": ("wedding", "/health"),
-          "order": ("order", "/api/health/ready"), "booking": ("booking", "/api/health"),
-          "cash": ("cash", "/api/health/ready")}
 FORMAT = ('{{json (index .Config.Labels "com.docker.compose.project")}}'
           '\t{{json (index .Config.Labels "com.docker.compose.service")}}'
           '\t{{.State.Status}}\t{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}'
@@ -58,14 +58,10 @@ def inspect(project, service, run=command):
             "oom": oom == "true", "restarts": restarts, "published_bindings": ports, "image": image}
 
 
-def public_probe(product, run=command):
-    subdomain, path = HEALTH[product]
-    status = run(["curl", "--disable", "--proto", "=https", "--silent", "--max-time", "15",
-                  "--header", "Cache-Control: no-cache", "--output", "/dev/null",
-                  "--write-out", "%{http_code}", f"https://{subdomain}.mumix.biz.id{path}"])
-    return {"check": f"{product}-https", "status": "PASS" if status == "200" else "FAIL",
-            "http": status if status and len(status) == 3 and status.isascii() and status.isdigit() else None}
-
+def public_probe(product, run=None):
+    result = public_health.probe(product, run=run)
+    return {"check": f"{product}-https", "status": "PASS" if result["ok"] else "FAIL",
+            "http": result["http"], **({"reason": result["reason"]} if not result["ok"] else {})}
 
 def disk_check(root=ROOT):
     usage = shutil.disk_usage(root)
@@ -112,7 +108,7 @@ def collect(product, public=False, run=command, root=ROOT):
     for name in selected:
         rows.extend(inspect(name, service, run) for service in SERVICES[name])
         if public:
-            rows.append(public_probe(name, run))
+            rows.append(public_probe(name))
     if product != "landing":
         rows.append(inspect("shared", "scanner", run))
     for name in selected:

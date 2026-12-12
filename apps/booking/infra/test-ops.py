@@ -30,9 +30,10 @@ class BookingOps(unittest.TestCase):
 
     def test_public_readiness_uses_curl_and_validates_json(self):
         completed = ops.subprocess.CompletedProcess([], 0, '{"ok":true}\n200', "")
-        with patch.object(ops.subprocess, "run", return_value=completed) as run, patch.object(ops, "compose") as compose:
+        with patch.object(ops.subprocess, "run", side_effect=[completed, ops.subprocess.CompletedProcess([],0,"200","")]) as run, patch.object(ops, "compose") as compose:
             ops.verify(True)
-            args = run.call_args.args[0]
+            args = run.call_args_list[0].args[0]
+            self.assertEqual(run.call_args_list[1].args[0][-1], "https://booking.mumix.biz.id/")
             self.assertEqual(args[:4], ["curl", "--disable", "--proto", "=https"])
             self.assertEqual(args[-1], "https://booking.mumix.biz.id/api/health")
             for flag in ("--insecure", "-k", "--location", "-L", "--user-agent", "-A"):

@@ -12,6 +12,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
+import public_health
 STATE = ROOT / ".state" / "order"
 ENV = ROOT / ".env"
 RELEASE = STATE / "release.json"
@@ -144,10 +146,7 @@ def verify(rev, record=None):
     compose(rev, "exec", "-T", "frontend", "/usr/bin/node", "-e",
             "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})")
     if os.environ.get("VERIFY_PUBLIC", "0") == "1":
-        for route in ("/api/health/ready", "/"):
-            status=run("curl", "--disable", "--proto", "=https", "--silent", "--show-error", "--max-time", "15", "--output", "/dev/null", "--write-out", "%{http_code}", ORIGIN + route, capture=True)
-            if status != "200":
-                fail("Verifikasi domain publik gagal: HTTP "+status)
+        public_health.verify("order")
 
 def initialize_roles(rev):
     # First deploy (and a retry after successful provisioning) must not rotate roles.

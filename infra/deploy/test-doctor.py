@@ -2,6 +2,7 @@
 import importlib.util
 from pathlib import Path
 import tempfile
+import subprocess
 import unittest
 
 spec = importlib.util.spec_from_file_location("doctor", Path(__file__).with_name("doctor.py"))
@@ -30,9 +31,9 @@ class DoctorTests(unittest.TestCase):
         self.assertEqual(doctor.inspect("order", "frontend", lambda _: fixture(restarts="2"))["status"], "WARN")
 
     def test_public_no_redirect(self):
-        for value in ("301", "503", None):
-            self.assertEqual(doctor.public_probe("order", lambda _: value)["status"], "FAIL")
-        self.assertEqual(doctor.public_probe("order", lambda _: "200")["status"], "PASS")
+        for value in ('{"status":"ok"}\n301', '{"status":"ok"}\n503', '<html>challenge</html>\n200'):
+            self.assertEqual(doctor.public_probe("order", lambda *a, **k: subprocess.CompletedProcess([],0,value,""))["status"], "FAIL")
+        self.assertEqual(doctor.public_probe("order", lambda *a, **k: subprocess.CompletedProcess([],0,'{"status":"ok"}\n200',""))["status"], "PASS")
 
     def test_all_is_read_only_and_scanner_once(self):
         calls = []

@@ -101,27 +101,16 @@ if [[ $action == verify ]]; then
   case "$product" in
     landing)
       bash "$root/infra/deploy/landing.sh" verify
-      origin=https://www.mumix.biz.id health_path=/healthz
       ;;
     wedding)
       bash "$root/infra/deploy/wedding.sh" verify
-      origin=https://wedding.mumix.biz.id health_path=/health
       ;;
     cash)
       python3 infra/ops.py verify
-      origin=https://cash.mumix.biz.id health_path=/api/health/ready
       ;;
   esac
   if [[ ${VERIFY_PUBLIC:-0} == 1 ]]; then
-    for path in "$health_path" /; do
-      status=$(curl --disable --proto '=https' --silent --show-error --max-time 15 \
-        --header 'Cache-Control: no-cache' --output /dev/null --write-out '%{http_code}' "$origin$path")
-      if [[ $status != 200 ]]; then
-        echo "$origin$path mengembalikan HTTP $status, diharapkan 200." >&2
-        exit 1
-      fi
-      printf '%s HTTP 200\n' "$origin$path"
-    done
+    python3 -B "$root/infra/deploy/public_health.py" "$product"
   fi
   exit 0
 fi
