@@ -5,14 +5,16 @@ Gunakan `make update PRODUCT=booking`, `make update PRODUCT=order`,
 `make update PRODUCT=all`. Booking tidak lagi memakai
 `BOOKING_MIGRATION_BACKUP_APPROVAL` untuk perubahan schema.
 
-- Booking dan Order: sebelum migrasi beda schema, hentikan frontend, buat
-  arsip PostgreSQL dari database aktif, verifikasi, lalu simpan ID backup di
-  pending rollout. Retry memeriksa checksum arsip lama. Jika schema telah
-  berubah tetapi tidak ada bukti backup awal, operasi ditolak.
-- Wedding: setelah writers dihentikan dan baseline tervalidasi, jika histori
-  belum identik dengan checkout, arsipkan keempat database sebelum provisioning
-  atau migrasi. Snapshot dan guard existing tetap dipakai.
-- Cash: tetap memakai mekanisme backup database dan objek existing.
+- Booking dan Order memakai prosedur yang sama. Operator memeriksa direktori
+  serta alat PostgreSQL sebelum menghentikan frontend. Untuk schema berbeda,
+  operator membuat atau memverifikasi arsip sebelum menyimpan ID di pending
+  rollout. Jika histori sudah berubah, retry memerlukan bukti backup awal.
+- Wedding mencatat histori keempat database dan ID container yang berjalan
+  sebelum menghentikan proses penulis. Operator mengarsipkan keempat database
+  jika update memasuki jalur migrasi. Validasi data bisnis dan cutover legacy
+  tetap berlaku.
+- Cash memeriksa alat PostgreSQL serta tujuan backup sebelum menghentikan
+  frontend. Backup tetap mencakup database, objek, dan rekonsiliasi ledger.
 - Landing: tidak memiliki database.
 
 Backup baru tidak dibutuhkan untuk update Booking/Order dengan schema identik.
@@ -33,18 +35,21 @@ Validasi arsip tidak sama dengan uji restore ke database disposable.
 Backup ini hanya melindungi data/schema PostgreSQL, bukan seluruh stack,
 MinIO atau konfigurasi/role global. Prosedur pemulihan dan cutover engine
 existing tetap berlaku. Jangan melakukan restore otomatis ke produksi.
-Jika backup gagal, migrasi dihentikan. Order memeriksa akses direktori dan
-ketersediaan alat PostgreSQL sebelum menghentikan frontend. Jika pembuatan
-atau verifikasi arsip gagal setelah frontend berhenti, operator Order memulai
-kembali container asli hanya jika image cocok dengan rilis aktif dan histori
-migrasi masih sama. Untuk kegagalan lama dengan rollout tertunda, jalankan
-`make restart PRODUCT=order` dari checkout yang sudah memuat guard ini.
-Arsip sebelumnya dipertahankan, tetapi snapshot yang dibuat sebelum penulisan
-dilanjutkan tidak boleh dipakai pada retry. Periksa pesan langkah yang gagal
-dan ruang disk sebelum mengulang update. Jika pesan menyebut direktori induk
-`.state`, cek owner dan mode dengan `stat -c '%U %a %n' apps/order/.state`.
-Direktori lama hanya dapat dipakai jika dimiliki operator dan tidak bisa ditulis
-oleh grup atau publik. Jangan hapus volume atau state pending.
+Jika backup gagal sebelum migrasi, operator menghidupkan kembali container
+asli hanya setelah pemeriksaan identitas dan histori lulus. Container harus
+sehat sebelum pemulihan dilaporkan berhasil. Wedding hanya menghidupkan
+container yang sudah berjalan saat update dimulai. Setelah provisioning atau
+migrasi dimulai, pemulihan mengikuti guard native produk.
+
+Untuk Order dan Booking yang terlanjur tertahan sebelum migrasi, gunakan
+`make restart PRODUCT=order` atau `make restart PRODUCT=booking` dari
+checkout yang sudah memuat guard ini. Operator memeriksa image dan histori
+rilis aktif. Jika ada snapshot yang dirujuk pending rollout, operator melepas
+referensinya sebelum memulai frontend. Arsip tetap disimpan dan retry
+mengambil snapshot baru. Periksa langkah yang gagal dan ruang disk sebelum
+mengulang update. Untuk izin direktori induk, gunakan
+`stat -c '%U %a %n' apps/<produk>/.state` dengan produk yang sesuai. Direktori
+harus dimiliki operator dan tidak dapat ditulis grup atau publik.
 
 Sebelum merge, jalankan gate produk dan uji backup/restore serta retry terhadap
 engine PostgreSQL produk di lingkungan disposable. Tes kontrak lokal tersedia

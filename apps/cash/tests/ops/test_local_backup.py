@@ -6,9 +6,10 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "infra"))
 import ops
@@ -53,6 +54,35 @@ class LocalBackupTest(unittest.TestCase):
                 self.assertEqual(list(destination.iterdir()), [archive])
             finally:
                 os.umask(previous)
+
+    def test_failed_backup_restores_only_the_verified_active_frontend(self):
+        cid = "a" * 64
+        release = {"schema": ["old"], "image": "sha256:" + "b" * 64}
+        commands = []
+
+        def compose(*args, **kwargs):
+            commands.append(args)
+            if args[0] == "ps":
+                return Mock(stdout=cid)
+            if "pg_dump" in args and "--version" not in args:
+                raise subprocess.CalledProcessError(1, args)
+
+        with tempfile.TemporaryDirectory() as root, \
+             patch.object(ops, "record", {"current": release}, create=True), \
+             patch.object(ops, "env", {}, create=True), \
+             patch.object(ops, "local_backup_dir", return_value=Path(root)), \
+             patch.object(ops, "history", return_value=["old"]), \
+             patch.object(ops, "output", return_value=release["image"]), \
+             patch.object(ops, "dc", side_effect=compose), \
+             patch.object(ops, "check_readiness") as readiness, \
+             patch.object(ops.migration_rollout, "start_existing") as start:
+            with self.assertRaises(subprocess.CalledProcessError):
+                ops.backup(resume=False)
+            self.assertEqual(commands[0][-2:], ("pg_dump", "--version"))
+            self.assertEqual(commands[1][-2:], ("pg_restore", "--version"))
+            self.assertIn(("stop", "-t", "45", "frontend"), commands)
+            start.assert_called_once_with([cid], timeout=180, output=ops.output, run=ops.run)
+            readiness.assert_called_once()
 
     def test_default_private_path_and_unsafe_directory_rejected(self):
         with tempfile.TemporaryDirectory() as root, patch.object(ops, "env", {}, create=True):

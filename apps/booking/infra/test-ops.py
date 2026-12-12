@@ -3,6 +3,8 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch, Mock
 import os
+import json
+import tempfile
 
 spec=importlib.util.spec_from_file_location("ops",Path(__file__).with_name("ops.py"))
 ops=importlib.util.module_from_spec(spec)
@@ -139,19 +141,39 @@ class BookingOps(unittest.TestCase):
             build.assert_not_called()
 
     def test_changed_schema_requires_verified_backup_before_migration(self):
-        old={"a":"b"}
-        expected={"a":"b","c":"d"}
-        prior={"revision":"a"*40,"schema":old,"image":"old"}
-        for fail in (True, False):
-            with self.subTest(fail=fail), patch.dict(os.environ,{},clear=True),patch.object(ops,"revision","b"*40,create=True),patch.object(ops,"clean"),patch.object(ops,"schema",return_value=expected),patch.object(ops,"verify_existing_engines"),patch.object(ops,"verify_release"),patch.object(ops,"build"),patch.object(ops,"checked_image",return_value="new"),patch.object(ops,"run"),patch.object(ops,"output",return_value="booking_postgres_data\nbooking_minio_data"),patch.object(ops,"write") as write,patch.object(ops,"compose") as compose,patch.object(ops,"applied_schema",side_effect=[old,old,expected]),patch.object(ops,"admin"),patch.object(ops,"start"),patch.object(ops,"migration_backup",side_effect=SystemExit("backup failed") if fail else None,return_value="a"*32) as backup:
-                if fail:
-                    with self.assertRaisesRegex(SystemExit,"backup failed"):
-                        ops.rollout("update",prior,None,Mock(),Mock())
-                    self.assertFalse(any("migrate" in c.args for c in compose.call_args_list))
-                else:
-                    ops.rollout("update",prior,None,Mock(),Mock())
-                    self.assertTrue(any("migrate" in c.args for c in compose.call_args_list))
-                    self.assertEqual(write.call_args_list[1].args[1]["migration_backup"],"a"*32)
-                backup.assert_called_once_with(prior,expected,None)
+        old = {"a": "b"}
+        expected = {"a": "b", "c": "d"}
+        prior = {"revision": "a" * 40, "schema": old, "image": "old"}
+        for failure in (True, False):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory:
+                pending_path = Path(directory) / "pending.json"
+                record_path = Path(directory) / "release.json"
+                result = SystemExit("backup failed") if failure else "a" * 32
+                with patch.object(ops, "revision", "b" * 40, create=True), \
+                     patch.object(ops, "clean"), patch.object(ops, "schema", return_value=expected), \
+                     patch.object(ops, "verify_existing_engines"), patch.object(ops, "verify_release"), \
+                     patch.object(ops, "build"), patch.object(ops, "checked_image", return_value="new"), \
+                     patch.object(ops, "run"), patch.object(ops, "compose") as compose, \
+                     patch.object(ops, "output", return_value="booking_postgres_data\nbooking_minio_data"), \
+                     patch.object(ops, "applied_schema", side_effect=[old, old, old, expected]), \
+                     patch.object(ops, "admin"), patch.object(ops, "start"), \
+                     patch.object(ops, "resume_active_frontend") as recover, \
+                     patch.object(ops.migration_rollout, "database_backup", side_effect=[None, result]) as backup:
+                    if failure:
+                        with self.assertRaisesRegex(SystemExit, "backup failed"):
+                            ops.rollout("update", prior, None, record_path, pending_path)
+                        recover.assert_called_once_with(prior, json.loads(pending_path.read_text()), pending_path)
+                    else:
+                        def assert_backup_record(*args, **kwargs):
+                            if "migrate" in args:
+                                self.assertEqual(json.loads(pending_path.read_text())["migration_backup"], "a" * 32)
+                        compose.side_effect = assert_backup_record
+                        ops.rollout("update", prior, None, record_path, pending_path)
+                        self.assertFalse(pending_path.exists())
+                        recover.assert_not_called()
+                    self.assertEqual(any("migrate" in c.args for c in compose.call_args_list), not failure)
+                    self.assertEqual(backup.call_args_list[0].kwargs, {"preflight": True})
+                    backup.assert_called_with("booking", old, expected, None)
+
 
 if __name__=="__main__": unittest.main()

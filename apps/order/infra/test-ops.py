@@ -167,25 +167,21 @@ class PendingUpdateRecovery(unittest.TestCase):
             ops.pending_update_frontend(self.active, self.pending)
 
     def test_invalidates_backup_before_restarting_verified_container(self):
-        sequence = []
-        def record_atomic(_path, data):
-            self.assertEqual(json.loads(data), {"revision": self.pending["revision"], "action": "update"})
-            sequence.append("invalidate")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pending.json"
+            ops.atomic(path, json.dumps(self.pending))
 
-        def record_run(*args, **kwargs):
-            if args[:2] == ("docker", "start"):
-                self.assertEqual(args[2], self.cid)
-                sequence.append("start")
-            else:
-                self.assertEqual(args[-1], self.cid)
-                return "running healthy"
+            def assert_invalidation(containers):
+                self.assertEqual(containers, [self.cid])
+                self.assertEqual(json.loads(path.read_text()),
+                                 {"revision": self.pending["revision"], "action": "update"})
 
-        with patch.object(ops, "pending_update_frontend", return_value=self.cid), \
-             patch.object(ops, "atomic", side_effect=record_atomic), \
-             patch.object(ops, "run", side_effect=record_run), patch.object(ops, "verify") as verify:
-            ops.resume_active_frontend(self.active, self.pending)
-        self.assertEqual(sequence, ["invalidate", "start"])
-        verify.assert_called_once_with(self.active["revision"], self.active)
+            with patch.object(ops, "PENDING", path), \
+                 patch.object(ops, "pending_update_frontend", return_value=self.cid), \
+                 patch.object(ops.migration_rollout, "start_existing", side_effect=assert_invalidation), \
+                 patch.object(ops, "verify") as verify:
+                ops.resume_active_frontend(self.active, self.pending)
+            verify.assert_called_once_with(self.active["revision"], self.active)
 
     def test_backup_failure_restores_writer_without_running_migrations(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -201,7 +197,7 @@ class PendingUpdateRecovery(unittest.TestCase):
                  patch.object(ops, "preserve_data_images"), patch.object(ops, "verify"), \
                  patch.object(ops, "run", side_effect=lambda *args, **kw: "order_postgres_data\norder_minio_data" if args[:3] == ("docker", "volume", "ls") else ""), \
                  patch.object(ops, "compose") as compose, \
-                 patch.object(ops, "migration_backup", side_effect=[None, failure]) as backup, \
+                 patch.object(ops.migration_rollout, "database_backup", side_effect=[None, failure]) as backup, \
                  patch.object(ops, "resume_active_frontend") as recover, self.assertRaises(ops.subprocess.CalledProcessError):
                 ops.main("update")
             self.assertEqual(backup.call_args_list[0].kwargs, {"preflight": True})

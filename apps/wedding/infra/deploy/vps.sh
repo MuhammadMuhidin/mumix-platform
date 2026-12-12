@@ -126,40 +126,79 @@ if (( ${#legacy[@]} )) && [[ $mode != update ]]; then
   echo 'Existing Wedding runtime detected. Use update for the session cutover.' >&2
   exit 1
 fi
+migration_history_fingerprint() {
+  local service applied
+  for service in auth order invitation media; do
+    applied=$(bash infra/deploy/database-access.sh history "$service") || return 1
+    [[ -n $applied ]] || return 1
+    printf '%s\n%s\n' "$service" "$applied"
+  done
+}
+
+finish_pre_migration() {
+  local rc=$? actual_history
+  if (( rc == 0 )); then
+    rm -r -- "$snapshot_dir"
+  else
+    if [[ -v writers_stopped && ! -v migration_started ]] && (( ${#running_writers[@]} )); then
+      if actual_history=$(migration_history_fingerprint) && [[ $actual_history == "$before_history" ]] \
+        && python3 -B ../../infra/deploy/migration_rollout.py "${running_writers[@]}"; then
+        echo 'Container Wedding lama kembali sehat; percobaan ini belum menjalankan migrasi.' >&2
+      else
+        echo 'Container Wedding lama belum dapat dipulihkan secara aman.' >&2
+      fi
+    fi
+    echo "Update berhenti; periksa snapshot privat di $snapshot_dir sebelum retry." >&2
+  fi
+}
+
 if [[ $mode == update && ( $skip_migrations == 0 || ${#legacy[@]} -gt 0 ) ]]; then
+  running_writers=()
+  for service in redis-app core backend media worker frontend; do
+    ids=$(docker ps --quiet --no-trunc --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$service")
+    if [[ -n $ids ]]; then
+      while IFS= read -r id; do running_writers+=("$id"); done <<< "$ids"
+    fi
+  done
+  if (( ${#running_writers[@]} )); then
+    before_history=$(migration_history_fingerprint)
+  fi
+  if [[ $skip_migrations == 0 ]]; then
+    databases=()
+    for service in auth order invitation media; do
+      databases+=("$(docker compose config --format json | python3 infra/deploy/database-config.py "$service" NAME)")
+    done
+    context=$(git rev-parse HEAD | sha256sum)
+    if (( ${#running_writers[@]} )); then
+      python3 -B ../../infra/deploy/migration-backup.py preflight wedding "${context%% *}" "${databases[@]}"
+    fi
+  fi
+
+  snapshot_dir=$(mktemp -d)
+  trap finish_pre_migration EXIT
+  mkdir "$snapshot_dir/before" "$snapshot_dir/after"
+  writers_stopped=1
   docker compose stop frontend worker
   if (( ${#legacy[@]} )); then
     docker stop "${legacy[@]}"
     # Drain both 60-second sliding rate windows before accepting traffic again.
     cutover_time=$SECONDS
   fi
-  snapshot_dir=$(mktemp -d)
-  mkdir "$snapshot_dir/before" "$snapshot_dir/after"
-  trap 'rc=$?; if [[ $rc == 0 ]]; then rm -r -- "$snapshot_dir"; else echo "Update stopped; applications may be offline. Inspect protected snapshots at $snapshot_dir before retrying." >&2; fi' EXIT
   if [[ $require_schema_match == 0 ]]; then docker compose up -d --wait --no-build postgres; fi
   for service in auth order invitation media; do
     bash infra/deploy/database-access.sh snapshot "$service" > "$snapshot_dir/before/$service.json"
   done
   python3 infra/deploy/production-guard.py baseline "$snapshot_dir/before"
-  if [[ $require_schema_match == 0 ]]; then
-    needs_backup=0
-    for service in auth order invitation media; do
-      if ! bash infra/deploy/database-access.sh verify-exact "$service" >/dev/null 2>&1; then
-        needs_backup=1
-      fi
-    done
-    if [[ $needs_backup == 1 ]]; then
-      # Preserve all four databases together before provisioning or schema changes.
-      databases=()
-      for service in auth order invitation media; do
-        databases+=("$(docker compose config --format json | python3 infra/deploy/database-config.py "$service" NAME)")
-      done
-      context=$(git rev-parse HEAD | sha256sum)
-      backup_id=$(python3 -B ../../infra/deploy/migration-backup.py create wedding "${context%% *}" "${databases[@]}")
-      echo "Backup migrasi Wedding: $backup_id"
-    fi
+  if [[ $skip_migrations == 0 ]]; then
+    backup_id=$(python3 -B ../../infra/deploy/migration-backup.py create wedding "${context%% *}" "${databases[@]}")
+    echo "Backup migrasi Wedding: $backup_id"
+  else
+    check_existing_schema
   fi
 fi
+
+# Recovery can only reopen writers before provisioning or migration begins.
+migration_started=1
 
 if [[ $skip_migrations == 0 ]]; then
   docker compose up -d --wait --no-build postgres redis-queue minio

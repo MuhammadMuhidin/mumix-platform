@@ -9,12 +9,12 @@ import re
 import secrets
 import subprocess
 import sys
-import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
 import public_health
 import operator_state
+import migration_rollout
 STATE = ROOT / ".state" / "order"
 ENV = ROOT / ".env"
 RELEASE = STATE / "release.json"
@@ -126,47 +126,19 @@ def expected_schema():
     return sorted(p.parent.name + ":" + hashlib.sha256(p.read_bytes()).hexdigest()
                   for p in (ROOT / "prisma/migrations").glob("*/migration.sql"))
 
-def migration_backup(prior, expected, backup_id=None, *, preflight=False):
-    context = hashlib.sha256(json.dumps([prior["schema"], expected], sort_keys=True).encode()).hexdigest()
-    command = [sys.executable, str(ROOT.parents[1] / "infra/deploy/migration-backup.py"),
-               "preflight" if preflight else ("verify" if backup_id else "create"), "order", context]
-    if backup_id:
-        command.append(backup_id)
-    return subprocess.check_output([*command, "order"], text=True).strip()
-
-
 def pending_update_frontend(active, pending):
-    """Identify the old writer before permitting any pre-migration recovery."""
-    if pending.get("action") != "update" or not SHA.fullmatch(pending.get("revision", "")):
-        fail("State rollout Order bukan update yang dapat dipulihkan.")
+    migration_rollout.pending_update(pending)
     rev = active["revision"]
-    if database_schema(rev) != active["schema"]:
-        fail("Pemulihan frontend ditolak: histori migrasi berbeda dari rilis aktif.")
-    cid = compose(rev, "ps", "--all", "--quiet", "frontend", capture=True)
-    if not re.fullmatch(r"[a-f0-9]{12,64}", cid) or run(
-            "docker", "inspect", "--format", "{{.Image}}", cid, capture=True) != active["image"]:
-        fail("Pemulihan frontend ditolak: container asli rilis aktif tidak ditemukan.")
-    return cid
+    return migration_rollout.release_frontend(
+        active, lambda: database_schema(rev),
+        lambda: compose(rev, "ps", "--all", "--quiet", "frontend", capture=True),
+        output=lambda args: run(*args, capture=True))
 
 
 def resume_active_frontend(active, pending):
-    cid = pending_update_frontend(active, pending)
-    # Once writes resume, the old pre-migration snapshot cannot protect a retry.
-    # Preserve the archive itself while clearing its reference before starting.
-    if "migration_backup" in pending:
-        updated = {key: value for key, value in pending.items() if key != "migration_backup"}
-        atomic(PENDING, json.dumps(updated) + "\n")
-    # Start the same container without consulting Compose rollout or image tags.
-    run("docker", "start", cid)
-    deadline = time.monotonic() + 240
-    while True:
-        state = run("docker", "inspect", "--format", "{{.State.Status}} {{.State.Health.Status}}", cid, capture=True)
-        if state == "running healthy":
-            break
-        if not state.startswith("running ") or time.monotonic() >= deadline:
-            fail("Frontend Order lama belum sehat; periksa status dan log.")
-        time.sleep(2)
-    verify(active["revision"], active)
+    migration_rollout.resume_pending_frontend(
+        PENDING, pending, lambda: pending_update_frontend(active, pending),
+        lambda: verify(active["revision"], active))
 
 
 def database_schema(rev):
@@ -376,26 +348,10 @@ def main(action):
             if not active:
                 initialize_roles(rev)
             if active:
-                expected = expected_schema()
-                backup_id = pending_record.get("migration_backup")
-                if active["schema"] != expected and not backup_id:
-                    if database_schema(rev) != active["schema"]:
-                        fail("Migrasi sudah berubah tanpa backup tercatat; lakukan pemulihan terverifikasi.")
-                    migration_backup(active, expected, preflight=True)
-                compose(active["revision"],"stop","frontend")
-                if active["schema"] != expected:
-                    try:
-                        pending_record["migration_backup"] = migration_backup(active, expected, backup_id)
-                        atomic(PENDING,json.dumps(pending_record)+"\n")
-                    except (subprocess.SubprocessError, OSError, ValueError, KeyboardInterrupt):
-                        try:
-                            resume_active_frontend(active, pending_record)
-                        except (subprocess.SubprocessError, OSError, ValueError, SystemExit):
-                            print("Frontend Order lama belum dapat dipulihkan secara aman; pending dipertahankan.",
-                                  file=sys.stderr)
-                        else:
-                            print("Frontend Order lama kembali sehat; migrasi belum dijalankan.", file=sys.stderr)
-                        raise
+                migration_rollout.before_migration(
+                    "order", active["schema"], expected_schema(), lambda: database_schema(rev),
+                    PENDING, pending_record, lambda: compose(active["revision"], "stop", "frontend"),
+                    lambda latest: resume_active_frontend(active, latest))
             compose(rev,"--profile","provision","run","--rm","-T","--no-deps","storage-init")
             # Fail closed: if migration or verification fails, do not restart an old image
             # against an unknown schema. Operator must investigate, never delete data.

@@ -22,6 +22,7 @@ from state_paths import configuration_path, state_directory
 SHARED_DEPLOY = Path(__file__).resolve().parents[3] / "infra/deploy"
 sys.path.insert(0, str(SHARED_DEPLOY))
 import operator_state
+import migration_rollout
 _archive_spec = importlib.util.spec_from_file_location("archive_verify", SHARED_DEPLOY / "archive-verify.py")
 archive_verify = importlib.util.module_from_spec(_archive_spec)
 _archive_spec.loader.exec_module(archive_verify)
@@ -299,14 +300,22 @@ def backup(resume=True):
         run(["gpg", "--batch", "--list-keys", fingerprint], stdout=subprocess.DEVNULL)
         sftp("pwd")
         staging = workspace()
+    for tool in ("pg_dump", "pg_restore"):
+        dc("exec", "-T", "postgres", tool, "--version", stdout=subprocess.DEVNULL)
     with tempfile.TemporaryDirectory(dir=staging) as scratch:
         path = Path(scratch)
         running = dc("ps", "--status", "running", "-q", "frontend", text=True,
                      stdout=subprocess.PIPE).stdout.strip()
         if running:
-            dc("stop", "-t", "45", "frontend")
+            release = record.get("current") or {
+                "schema": history(),
+                "image": output(["docker", "inspect", "--format", "{{.Image}}", running]),
+            }
+            migration_rollout.release_frontend(release, history, lambda: running, output=output)
         completed = False
         try:
+            if running:
+                dc("stop", "-t", "45", "frontend")
             with (path/"database.dump").open("wb") as stream:
                 dc("exec", "-T", "postgres", "pg_dump", "-U", "postgres", "-Fc", "cash", stdout=stream)
             # Decode the complete dump, not just its table of contents.
@@ -341,7 +350,18 @@ def backup(resume=True):
         finally:
             # No migration has happened here. Resume the old release on failure.
             if running and (resume or not completed):
-                run(["docker", "start", running], stdout=subprocess.DEVNULL)
+                try:
+                    cid = migration_rollout.release_frontend(
+                        release, history, lambda: dc("ps", "-aq", "frontend", text=True,
+                                                     stdout=subprocess.PIPE).stdout.strip(), output=output)
+                    require(cid == running, "Container asli Cash berubah selama backup.")
+                    migration_rollout.start_existing([cid], timeout=180, output=output, run=run)
+                    check_readiness()
+                except migration_rollout.ERRORS:
+                    if completed:
+                        raise
+                    print("Frontend Cash lama belum dapat dipulihkan secara aman; periksa status dan log.",
+                          file=sys.stderr)
 
 
 def restore():
@@ -624,13 +644,10 @@ def verify():
 
 def restart():
     cid = active_frontend()
+    require(history() == record["current"]["schema"], "Restart ditolak: schema berbeda dari rilis sehat.")
     dc("restart", "--no-deps", "frontend")
-    deadline = time.monotonic() + 180
-    while output(["docker", "inspect", "-f", "{{.State.Health.Status}}", cid]) != "healthy":
-        require(time.monotonic() < deadline, "Frontend Cash belum siap setelah restart.")
-        time.sleep(2)
+    migration_rollout.wait_existing([cid], timeout=180, output=output)
     verify()
-
 
 def rollback():
     validate_production_ingress()
