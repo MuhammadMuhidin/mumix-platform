@@ -1,9 +1,14 @@
 name: order
-x-minio: &minio "cgr.dev/chainguard/minio:latest"
+x-logging: &bounded-logging
+  driver: local
+  options: {max-size: "10m", max-file: "3"}
+x-postgres: &postgres "${ORDER_POSTGRES_IMAGE:-cgr.dev/chainguard/postgres@sha256:6b59ba754cab502a5804d19ef4ce62726f9884866ebc498608ed54ed9f8b73d7}"
+x-minio: &minio "${ORDER_MINIO_IMAGE:-cgr.dev/chainguard/minio@sha256:3eca1c5c75b305c0e37c68409620bfce0b3535927ff0fd948992b238e9edc7c1}"
 services:
   postgres:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-order}-postgres
-    image: cgr.dev/chainguard/postgres:latest
+    image: *postgres
     environment:
       POSTGRES_DB: order
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
@@ -21,9 +26,10 @@ services:
       timeout: 3s
       retries: 30
   postgres-init:
+    logging: *bounded-logging
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-postgres-init
-    image: cgr.dev/chainguard/postgres:latest
+    image: *postgres
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
@@ -49,6 +55,7 @@ services:
       postgres: {condition: service_healthy}
     networks: [private]
   minio:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-order}-minio
     image: *minio
     command: ["server","/data"]
@@ -58,7 +65,13 @@ services:
       MINIO_BROWSER: "off"
     volumes: [minio_data:/data]
     networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "NO_PROXY=localhost,127.0.0.1 no_proxy=localhost,127.0.0.1 MC_HOST_local=http://127.0.0.1:9000 mc ready local"]
+      interval: 10s
+      timeout: 4s
+      retries: 12
   storage-init:
+    logging: *bounded-logging
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-storage-init
     image: *minio
@@ -73,6 +86,7 @@ services:
     volumes: ["./infra/storage-init.sh:/init/setup.sh:ro"]
     networks: [private]
   migrate:
+    logging: *bounded-logging
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-migrate
     image: order-operator:${ORDER_REVISION:-local}
@@ -85,6 +99,7 @@ services:
       postgres: {condition: service_healthy}
     networks: [private]
   frontend:
+    logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-order}-frontend
     image: order-frontend:${ORDER_REVISION:-local}
     build:

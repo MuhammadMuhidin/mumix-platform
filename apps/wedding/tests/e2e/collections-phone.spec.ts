@@ -69,7 +69,8 @@ test('product details open in a modal without moving the collection cards or pag
     await trigger.click();
     const modal = page.getByRole('dialog', { name: 'Detail yang didapat' });
     await expect(modal).toBeVisible();
-    await expect(modal.locator('.mumix-product-features li')).toHaveCount(15);
+    await expect(modal.locator('.mumix-product-features li')).toHaveCount(16);
+    await expect(modal.getByText('Unduh arsip Excel', { exact: true })).toBeVisible();
     await expect(modal.getByText('Google Maps', { exact: true })).toBeVisible();
     await expect(modal).toContainText('Maksimal 13 foto');
     await expect(modal).toContainText('hingga 10 foto galeri');

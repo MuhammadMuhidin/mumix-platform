@@ -66,8 +66,8 @@ def check_identity(config, volumes, containers, mode):
                 conflict = aliases & {"wedding-frontend"}
                 legitimate = owner == project and service == "frontend" and name == "wedding-frontend"
             elif network == "wedding_smtp_egress":
-                if owner != project or service != "core" or name != "wedding-core":
-                    raise ValueError("Only wedding-core can join the Wedding SMTP network.")
+                if owner != project or service not in {"core", "frontend"} or name != project + "-" + service:
+                    raise ValueError("Unexpected container on the Wedding SMTP network.")
                 continue
             elif network in {"wedding_internal", "wedding_database", "wedding_app_cache", "wedding_queue", "wedding_media_storage"}:
                 conflict = aliases & {"frontend", "core", "backend", "postgres", "auth-service",

@@ -224,8 +224,8 @@ class WeddingSecrets(unittest.TestCase):
         before = self.generate()
         values = dict(re.findall(rb'^([A-Z_]+)=(.*)$', before, re.M))
         secret_values = [value for key, value in values.items() if key.endswith((b'_PASSWORD', b'_TOKEN'))]
-        self.assertEqual(len(secret_values), 16)
-        self.assertEqual(len(set(secret_values)), 16)
+        self.assertEqual(len(secret_values), 14)
+        self.assertEqual(len(set(secret_values)), 14)
         self.assertTrue(all(re.fullmatch(rb'[a-f0-9]{64}', value) for value in secret_values))
         self.assertEqual(self.path.stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.generate(), before)

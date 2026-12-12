@@ -37,6 +37,8 @@ Dari root mumix-platform:
 ```sh
 make config PRODUCT=order
 ```
+Instalasi baru memakai digest PostgreSQL dan MinIO yang dipatok di Compose. Saat update, operator membaca digest image dari container yang memiliki volume `order_postgres_data` dan `order_minio_data`. Provisioner memakai image yang sama. Jika container asal atau digest tidak dapat diverifikasi, pulihkan identitas engine sebelum meneruskan update. Perubahan major version atau distribusi storage memerlukan restore terpisah.
+
 Isi WHATSAPP_NUMBER dan pasangan FRONTEND_CPUS/FRONTEND_MEMORY, POSTGRES_CPUS/POSTGRES_MEMORY, MINIO_CPUS/MINIO_MEMORY di apps/order/.env (0600), kemudian ulangi config. Instalasi lama tetap membaca .state/order/stack.env jika .env belum ada; pindahkan file asli tanpa rotasi secret, bukan membuat file baru. Nama ORDER_APP/DB/STORAGE lama masih diterima. Terapkan limit tanpa build dengan `make resources PRODUCT=order`. Sesuaikan anggaran dengan kapasitas host yang masih tersedia. Jangan ubah secret setelah volume dibuat. Origin tetap https://order.mumix.biz.id. Produksi tidak menerbitkan port host; `ORDER_PORT` tetap diterima untuk kompatibilitas konfigurasi dan port loopback 3140 hanya untuk development/CI.
 Setelah CI dan uji staging lulus, tersedia:
 ```sh

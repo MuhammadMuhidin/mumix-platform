@@ -13,7 +13,7 @@ def check(config, available):
             continue
         try:
             limit = Decimal(str(service["cpus"]))
-            if limit == 0 and name in {"postgres", "redis-app", "redis-queue", "minio"}:
+            if limit == 0 and name in {"postgres", "redis-queue", "minio"}:
                 continue  # Previously unlimited data services; explicit positive budgets are optional.
             if not limit.is_finite() or not Decimal("0.01") <= limit <= available:
                 errors.append(name)

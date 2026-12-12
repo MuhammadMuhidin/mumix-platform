@@ -2,10 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { hash, verify } from 'argon2';
 import { ApiError } from '@/shared/http';
 import type { createAuthRepo } from './auth.repo';
-import type { createSessionStore } from './auth.session';
+import type { createPostgresSessionStore } from './auth.postgres-session';
 
 type AuthRepo = ReturnType<typeof createAuthRepo>;
-type SessionStore = ReturnType<typeof createSessionStore>;
+type SessionStore = ReturnType<typeof createPostgresSessionStore>;
 let dummyPasswordHash: Promise<string> | undefined;
 
 function invalidCredentials() {

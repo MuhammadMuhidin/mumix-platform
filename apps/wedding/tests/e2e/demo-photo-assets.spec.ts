@@ -54,7 +54,9 @@ for (const theme of themes) {
     const cover = page.locator('.invitation-hero-demo-photo');
     await expect(cover).toBeVisible();
     const hero = page.locator('.invitation-hero');
-    await expect(hero).toHaveCSS('background-image', 'none');
+    await expect(hero).toHaveCSS('background-image', theme === 'botanical'
+      ? 'linear-gradient(rgb(233, 242, 225), rgb(225, 235, 217))'
+      : 'none');
     const after = await hero.evaluate(element => getComputedStyle(element, '::after').backgroundImage);
     if (theme === 'ivory-studio') {
       expect(await hero.evaluate(element => getComputedStyle(element, '::after').content)).toBe('none');

@@ -17,21 +17,21 @@ class CpuLimitsTest(unittest.TestCase):
         )
 
     def test_four_cpu_vps(self):
-        result = self.run_check({"frontend": 1.5, "core": 1.5, "backend": 3, "worker": 2})
+        result = self.run_check({"frontend": 1.5, "postgres": 0, "minio": 0, "redis-queue": 0, "worker": 2})
         self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_previous_backend_limit_fails(self):
-        result = self.run_check({"backend": 4.5})
+    def test_excessive_frontend_limit_fails(self):
+        result = self.run_check({"frontend": 4.5})
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("backend", result.stderr)
+        self.assertIn("frontend", result.stderr)
 
     def test_invalid_limits(self):
         for limit in (0, -1, "NaN", "Infinity", "bad"):
-            self.assertNotEqual(self.run_check({"backend": limit}).returncode, 0)
+            self.assertNotEqual(self.run_check({"frontend": limit}).returncode, 0)
 
     def test_smaller_host_requires_override(self):
-        self.assertNotEqual(self.run_check({"backend": 3}, "2").returncode, 0)
-        self.assertEqual(self.run_check({"backend": 1.5, "worker": 1}, "2").returncode, 0)
+        self.assertNotEqual(self.run_check({"frontend": 3}, "2").returncode, 0)
+        self.assertEqual(self.run_check({"frontend": 1.5, "worker": 1}, "2").returncode, 0)
 
 
 if __name__ == "__main__":

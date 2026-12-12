@@ -41,7 +41,7 @@ export function createWeddingRecovery(prisma: PrismaClient, origin: () => string
     },
     hashPassword: password => hash(password),
     async updatePassword(tx: Tx, account, passwordHash, purpose) {
-      // The account version is checked on every Redis session lookup.
+      // The account version is checked on every authenticated request.
       await tx.user.update({
         where: { id: account.id },
         data: {

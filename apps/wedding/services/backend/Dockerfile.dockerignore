@@ -1,4 +1,8 @@
 **
+!web-frontend/
+!web-frontend/**
+!auth-service/
+!auth-service/**
 !order-service/
 !order-service/**
 !invitation-service/

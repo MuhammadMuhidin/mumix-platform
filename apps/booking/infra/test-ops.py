@@ -61,6 +61,11 @@ class BookingOps(unittest.TestCase):
         ops.validate_mounts(model(["/tmp","/app/.next/cache:uid=65532,gid=65532"]))
         with self.assertRaises(SystemExit):
             ops.validate_mounts(model(["/tmp","/app/.next/cache:uid=65532","gid=65532"]))
+    def test_update_build_reuses_verified_data_images(self):
+        with patch.object(ops, "clean"), patch.object(ops, "validate_compose"), patch.object(ops, "compose") as compose:
+            ops.build(include_engines=False)
+            compose.assert_called_once_with("--profile", "provision", "build", "frontend", "migrate")
+
     def test_build_preflight_rejects_invalid_mount_before_build(self):
         with patch.object(ops,"clean"),patch.object(ops,"capture",return_value='{"services":{"frontend":{"tmpfs":["/tmp","gid=65532"]}}}'),patch.object(ops,"compose") as compose:
             with self.assertRaises(SystemExit): ops.build()

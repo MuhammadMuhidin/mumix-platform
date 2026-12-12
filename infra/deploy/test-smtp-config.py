@@ -84,7 +84,7 @@ class SmtpConfigurationTests(unittest.TestCase):
                     args.extend(["-f", name])
                     env.update(dict.fromkeys(re.findall(r"\$\{([A-Z_]+):\?", (app / name).read_text()), "1"))
                 args.extend(["config", "--format", "json"])
-                service = "core" if product == "wedding" else "frontend"
+                service = "frontend"
                 model = json.loads(subprocess.check_output(args, cwd=app, env=env))
                 for name, definition in model["services"].items():
                     settings = definition.get("environment", {})
@@ -94,10 +94,10 @@ class SmtpConfigurationTests(unittest.TestCase):
                         self.assertTrue(settings["SMTP_PASSWORD"] == self.password)
                         self.assertTrue(settings["SMTP_OUTBOX_KEY"] == f"{index:064x}")
                 if product == "wedding":
-                    self.assertNotIn("proxy", model["services"]["core"]["networks"])
+                    self.assertIn("proxy", model["services"]["frontend"]["networks"])
                     self.assertFalse(model["networks"]["smtp_egress"].get("internal", False))
                     self.assertEqual([name for name, definition in model["services"].items()
-                                      if "smtp_egress" in definition.get("networks", {})], ["core"])
+                                      if "smtp_egress" in definition.get("networks", {})], ["frontend"])
                 del env["MUMIX_SMTP_DIRECTORY"]
                 redacted = subprocess.check_output(args, cwd=app, env=env, text=True)
                 self.assertFalse(self.password in redacted, "Diagnostic output contains the SMTP App Password")
