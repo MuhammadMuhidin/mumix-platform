@@ -9,11 +9,9 @@ RUN set -eux; \
     test "$(node --version)" = v24.22.3; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-      ca-certificates curl git python3 make g++ pkg-config ffmpeg postgresql-client \
+      ca-certificates curl git python3 make g++ pkg-config postgresql-client \
       libatomic1 libicu72 libkrb5-3 libssl3 liblttng-ust1 zlib1g; \
     rm -rf /var/lib/apt/lists/*; \
-    npm install --global --no-audit --no-fund pnpm@11.25.0; \
-    test "$(pnpm --version)" = 11.25.0; \
     groupadd --gid 1001 runner; \
     useradd --uid 1001 --gid 1001 --create-home --shell /bin/bash runner; \
     mkdir -p /opt/runner-seed; \
@@ -38,7 +36,6 @@ ENV HOME=/home/runner RUNNER_TOOL_CACHE=/home/runner/_tool CI=true MUMIX_CI_RUNN
 RUN --network=none set -eu; \
     test "$(id -u)" = 1001; \
     test "$(node --version)" = v24.22.3; \
-    test "$(pnpm --version)" = 11.25.0; \
     cd /opt/runner-seed; \
     test "$(./bin/Runner.Listener --version)" = 2.338.2; \
     rm -rf -- _diag

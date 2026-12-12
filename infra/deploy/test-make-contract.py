@@ -54,7 +54,7 @@ class MakeContract(unittest.TestCase):
         return subprocess.run(['make', '--no-print-directory', *args], cwd=self.root,
                               env=self.env | env, text=True, capture_output=True, timeout=15)
 
-    def test_all_45_dispatch_paths(self):
+    def test_all_product_dispatch_paths(self):
         for product in PRODUCTS:
             for action in ACTIONS:
                 with self.subTest(product=product, action=action):
@@ -155,7 +155,7 @@ class MakeContract(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         for target in ('help', *ACTIONS, 'admin', 'reset-password', 'logs', 'images'):
             self.assertRegex(result.stdout, rf'(?m)^  {target}\s+\S')
-        for option in ('VERIFY_PUBLIC=1', 'ROLLBACK_IMAGE=', 'ROLLBACK_REVISION=', 'CASH_BUILD=0'):
+        for option in ('VERIFY_PUBLIC=1', 'ROLLBACK_IMAGE=', 'CASH_BUILD=0'):
             self.assertIn(option, result.stdout)
 
     def test_child_failure_propagates(self):

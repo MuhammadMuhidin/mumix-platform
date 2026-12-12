@@ -6,7 +6,6 @@ root=$PWD
 [[ "${RUNNER_ENVIRONMENT:-}" == self-hosted && "${MUMIX_CI_RUNNER:-}" == 1 ]]
 [[ "$(id -u)" == 1001 && "$HOME" == /home/runner && ! -S /var/run/docker.sock ]]
 [[ "$(node --version)" == v24.22.3 ]]
-[[ "$(pnpm --version)" == 11.25.0 ]]
 export CI=true NODE_OPTIONS=--max-old-space-size=1536 npm_config_cache=/home/runner/.npm
 export NEXT_TELEMETRY_DISABLED=1
 # All app checks run sequentially and only on disposable ephemeral checkout.
@@ -38,7 +37,7 @@ if [[ "$stage" == cleanup-all ]]; then
   [[ "$root" == /home/runner/_work/* && "$root" == "${GITHUB_WORKSPACE:-}" ]]
   bash "$root/infra/runner/ci-light.sh" cleanup "$product"
   git -C "$root" clean -ffdx -- "apps/$product"
-  rm -rf -- /home/runner/.npm /home/runner/.pnpm-store /home/runner/.cache
+  rm -rf -- /home/runner/.npm /home/runner/.cache
   case "$product" in
     order|booking|cash) bash "$root/infra/runner/integration.sh" "cleanup-$product" ;;
   esac

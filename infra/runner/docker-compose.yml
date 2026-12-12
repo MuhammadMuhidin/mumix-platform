@@ -62,30 +62,6 @@ services:
     logging:
       driver: local
       options: {max-size: '5m', max-file: '2'}
-  redis:
-    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
-    container_name: mumix-ci-redis
-    network_mode: service:runner
-    user: '999:1000'
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    cpus: "${REDIS_CPU:-0.1}"
-    mem_limit: "${REDIS_MEMORY:-128m}"
-    memswap_limit: "${REDIS_MEMORY:-128m}"
-    pids_limit: 64
-    restart: 'no'
-    command: [redis-server, '--bind', '127.0.0.1', '--protected-mode', 'yes', '--save', '', '--appendonly', 'no', '--maxmemory', '64mb', '--maxmemory-policy', 'noeviction']
-    tmpfs:
-      - /data:rw,nosuid,nodev,size=16m,uid=999,gid=1000,mode=0700
-    healthcheck:
-      test: [CMD, redis-cli, '-h', '127.0.0.1', ping]
-      interval: 3s
-      timeout: 3s
-      retries: 20
-    logging:
-      driver: local
-      options: {max-size: '5m', max-file: '2'}
 networks:
   ci:
     name: mumix-ci-net

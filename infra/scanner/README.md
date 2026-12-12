@@ -1,7 +1,7 @@
 # Shared scanner
 
 Satu ClamAV/FreshClam untuk Order, Booking dan Cash. Landing tidak memakai scanner.
-Produksi: project `shared`, service `scanner`, container/DNS `shared-scanner`, image `shared-scanner:20261209-shared1`, network privat `shared_scanner`, network update `shared_scanner_updates`, volume `shared_scanner_signatures`. Tidak ada port host produksi, mount database aplikasi, Docker socket atau akses proxy. Hanya backend Wedding dan frontend Order/Booking/Cash bergabung pada network scanner; jangan sambungkan container lain. ClamD TCP tidak memiliki autentikasi/enkripsi, sehingga anggota network tetap harus dipercaya.
+Produksi: project `shared`, service `scanner`, container/DNS `shared-scanner`, image `shared-scanner:20261209-shared1`, network privat `shared_scanner`, network update `shared_scanner_updates`, volume `shared_scanner_signatures`. Tidak ada port host produksi, mount database aplikasi, Docker socket atau akses proxy. Hanya frontend Order/Booking/Cash bergabung pada network scanner; jangan sambungkan container lain. ClamD TCP tidak memiliki autentikasi/enkripsi, sehingga anggota network tetap harus dipercaya.
 
 ## Instalasi bersih
 1. Pastikan backup data/konfigurasi terverifikasi apabila sebelumnya ada instalasi. Jangan menghapus volume aplikasi lain, proxy, atau NPM. Nama lama tidak dimigrasikan otomatis; guard menolak storage lama yang terdeteksi. Gunakan project yang bersih hanya setelah operator menyiapkan reset yang disetujui.
@@ -22,6 +22,6 @@ make scanner-verify
 
 ## Development dan CI
 `bash infra/scanner/manage.sh build` membangun image bersama.
-`bash infra/scanner/manage.sh start-dev` menjalankan satu shared scanner development pada project `shared-dev` (network `shared-dev_scanner`, DNS `shared-scanner`). Override development menerbitkan port loopback 53310 untuk pengujian Cash berbasis host. Jangan gunakan override ini pada produksi. Development tidak mengubah scanner produksi. CI hanya memakai resource disposable di runner GitHub-hosted, dan membersihkannya setelah tes; scan keamanan image tetap wajib. Wedding CI menguji konfigurasi produksi shared tanpa port host.
+`bash infra/scanner/manage.sh start-dev` menjalankan satu shared scanner development pada project `shared-dev` (network `shared-dev_scanner`, DNS `shared-scanner`). Override development menerbitkan port loopback 53310 untuk pengujian Cash berbasis host. Jangan gunakan override ini pada produksi. Development tidak mengubah scanner produksi. CI hanya memakai resource disposable di runner GitHub-hosted, dan membersihkannya setelah tes; scan keamanan image tetap wajib.
 
 Dokumentasi: [ClamAV Docker](https://docs.clamav.net/manual/Installing/Docker.html), [ClamD protocol](https://docs.clamav.net/manual/Usage/ClamdProtocol.html), [Compose networks](https://docs.docker.com/reference/compose-file/networks/). Pantau OOM, log FreshClam dan umur signature; PING saja bukan bukti signature terbaru.
