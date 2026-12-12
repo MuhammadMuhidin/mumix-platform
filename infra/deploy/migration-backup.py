@@ -16,6 +16,8 @@ import sys
 import tempfile
 import uuid
 
+import operator_state
+
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCTS = {"wedding": ("wedding_admin", 4), "order": ("postgres", 1),
             "booking": ("postgres", 1)}
@@ -28,10 +30,10 @@ class BackupError(ValueError):
 
 
 def private_dir(path):
-    path.mkdir(mode=0o700, exist_ok=True)
-    info = path.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise BackupError(f"Direktori {path.name} harus privat dan milik operator.")
+    try:
+        operator_state.directory(path, create=True)
+    except ValueError as error:
+        raise BackupError(str(error)) from None
 
 
 def private_file(path):
@@ -60,9 +62,11 @@ def directory(product):
         private_dir(state)
     else:
         # Existing Order may have a 0755 parent; the product state itself is 0700.
-        info = state.lstat()
-        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
-            raise BackupError("Direktori induk .state harus milik operator dan tanpa izin tulis grup/publik.")
+        try:
+            if not operator_state.directory(state, private=False):
+                raise BackupError("Direktori induk .state tidak ditemukan.")
+        except ValueError as error:
+            raise BackupError(str(error)) from None
         state = state / product
         private_dir(state)
     root = state / "migration-backups"

@@ -254,10 +254,13 @@ def main():
     revision=output(["git","rev-parse","HEAD"])
     require(os.environ.get("VERIFY_PUBLIC","0") in ("0","1"),"VERIFY_PUBLIC harus 0 atau 1.")
     require(re.fullmatch("[a-f0-9]{40}",revision),"SHA tidak valid.")
-    require(not (ROOT/".state").is_symlink() and not STATE.is_symlink(),"State symlink ditolak.")
     os.umask(0o077)
-    STATE.mkdir(parents=True,exist_ok=True)
-    require(STATE.stat().st_mode & 0o077 == 0,"Direktori state harus privat.")
+    try:
+        operator_state.directory(STATE.parent, private=False, create=True)
+        operator_state.directory(STATE, create=True)
+        operator_state.directory(STATE / "migration-backups")
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Preflight state Booking gagal: {error}. Jangan hapus state atau volume.") from None
     with (STATE/"operator.lock").open("a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         legacy=STATE/"stack.env"

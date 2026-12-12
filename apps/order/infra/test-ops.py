@@ -21,7 +21,8 @@ class ConfigContract(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name)
+        self.path = Path(directory.name) / "order"
+        self.path.mkdir(mode=0o700)
         self.env = self.path / ".env"
         paths = patch.multiple(ops, STATE=self.path, ENV=self.env,
                                RELEASE=self.path / "release.json", PENDING=self.path / "pending.json")
