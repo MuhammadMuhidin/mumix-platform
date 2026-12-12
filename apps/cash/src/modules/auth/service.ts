@@ -87,7 +87,7 @@ export function changeCustomerPassword(token:string|undefined,current:string,pas
  return changeOwnPassword(token,current,password,requestId,"CUSTOMER");
 }
 
-export async function sessionChange(
+async function replaceSession(
   token: string | undefined,
   rotate: boolean,
   area: "admin" | "customer",
@@ -100,6 +100,14 @@ export async function sessionChange(
     await (rotate ? authenticate(tx, token) : passwordIdentity(tx, token));
     const old = await tx.session.findUnique({where:{token_hash:digest(token)},select:{expires_at:true}});
     if (!old || !(await tx.session.updateMany({where:{token_hash:digest(token),revoked_at:null},data:{revoked_at:new Date()}})).count) throw unauthenticated();
-    return rotate ? await issue(tx, a.user_id, old.expires_at) : null;
+    return rotate ? {token:await issue(tx, a.user_id, old.expires_at),expiresAt:old.expires_at} : null;
   });
+}
+
+// The HTTP adapter needs the existing absolute deadline, not a new cookie lifetime.
+export function rotateSession(token: string | undefined, area: "admin" | "customer") {
+  return replaceSession(token, true, area);
+}
+export async function sessionChange(token: string | undefined, rotate: boolean, area: "admin" | "customer") {
+  return (await replaceSession(token, rotate, area))?.token ?? null;
 }
