@@ -35,6 +35,8 @@ class BackupTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "unsafe"
             path.mkdir(mode=0o755)
+            # mkdir is filtered by the runner's restrictive umask.
+            path.chmod(0o755)
             with self.assertRaises(ValueError):
                 backup.private_dir(path)
 

@@ -33,6 +33,8 @@ class ExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/"public"
             path.mkdir(mode=0o755)
+            # mkdir is filtered by the runner's restrictive umask.
+            path.chmod(0o755)
             with self.assertRaises(ValueError):
                 export.private(path,directory=True)
 
