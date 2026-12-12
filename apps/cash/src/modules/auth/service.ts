@@ -45,14 +45,7 @@ export async function login(
     if(area!=="auto"&&area!==actualArea)throw invalid();
     const previous=typeof old==="string"?old:old?.[actualArea];
     if (previous && tokenPattern.test(previous))
-      await tx.session.updateMany({
-        where: {
-          token_hash: digest(previous),
-          user_id: account.id,
-          revoked_at: null,
-        },
-        data: { revoked_at: new Date() },
-      });
+      await tx.$executeRaw`UPDATE sessions s SET revoked_at=clock_timestamp() FROM accounts a WHERE s.user_id=a.id AND s.token_hash=${digest(previous)} AND s.revoked_at IS NULL AND (a.role='ADMIN')=${actualArea==="admin"}`;
     return { role: a.role, token: await issue(tx, account.id), mustChangePassword:a.must_change_password };
   });
 }

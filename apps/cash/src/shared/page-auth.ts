@@ -11,7 +11,7 @@ export async function protectedPage<T>(
   try {
     return await load(token);
   } catch (e) {
-    if (e instanceof Fault && e.status === 401) redirect(area === "admin" ? "/login?area=admin" : "/login");
+    if (e instanceof Fault && e.status === 401) redirect(area === "admin" ? "/login?area=admin" : "/login?area=customer");
     if (e instanceof Fault && e.status === 403) forbidden();
     throw e;
   }

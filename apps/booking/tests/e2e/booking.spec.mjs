@@ -66,7 +66,9 @@ test('valid session persists through home, refresh and browser navigation; logou
  test.skip(!password,'Disposable bootstrap fixture required');
  await page.goto('/login?area=admin');await expect(page.getByRole('heading',{name:'Masuk ke akun',exact:true})).toBeVisible();await page.getByLabel('Email atau nama pengguna',{exact:true}).fill('fixture-admin');await page.getByRole('textbox', {name: 'Kata sandi'}).fill(password);await page.getByRole('button',{name:'Masuk'}).click();await page.waitForURL('**/dashboard?area=admin', {timeout: 30000}).catch(async ()=>{const error=await page.getByRole('alert').textContent().catch(()=>'no alert');throw new Error('Login failed: '+error);});await expect(page).toHaveURL(/\/dashboard\?area=admin$/);
  const cookie=(await context.cookies()).find(c=>c.name==='__Host-booking-admin-session');expect(cookie?.httpOnly).toBe(true);expect(cookie?.expires).toBeGreaterThan(Date.now()/1000);
- await page.goto('/');await expect(page.getByRole('link',{name:'Masuk',exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('link',{name:'Masuk',exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByRole('link',{name:'Dashboard',exact:true})).toHaveAttribute('href','/dashboard?area=admin');await page.reload();await expect(page.getByRole('link',{name:'Dashboard',exact:true})).toBeVisible();
+ await page.goto('/login');await expect(page).toHaveURL(/\/dashboard\?area=admin$/);
+ const tab=await context.newPage();try{await tab.goto('/login');await expect(tab).toHaveURL(/\/dashboard\?area=admin$/);await tab.goto('/login?area=customer');await expect(tab.getByRole('heading',{name:'Masuk ke akun'})).toBeVisible();}finally{await tab.close();}
  await page.goto('/login?area=admin');await page.waitForURL('**/dashboard?area=admin', {timeout: 30000}).catch(async ()=>{const error=await page.getByRole('alert').textContent().catch(()=>'no alert');throw new Error('Login failed: '+error);});await expect(page).toHaveURL(/\/dashboard\?area=admin$/);await page.getByLabel('Buka menu akun').click();await page.getByRole('button',{name:'Keluar'}).click();await expect(page).toHaveURL(/\/login\?area=admin$/);
  await context.addCookies([cookie]);await page.goto('/dashboard?area=admin');await expect(page).toHaveURL(/\/login\?area=admin$/);
 });
@@ -640,11 +642,11 @@ test('admin reset confirmation is centered, cancellable and protects credentials
   expect(stored.some(c=>c.name==='__Host-booking-customer-session'&&c.secure&&c.httpOnly)).toBe(true);
   await sameBrowser.getByLabel('Buka menu akun').click();
   await sameBrowser.getByRole('button',{name:'Keluar',exact:true}).click();
-  await expect(sameBrowser).toHaveURL(/\/login$/);
+  await expect(sameBrowser).toHaveURL(/\/login\?area=customer$/);
   await page.reload();
   await expect(page).toHaveURL(/area=admin/);
   await sameBrowser.close();
-  await oldOwner.goto('/dashboard');await expect(oldOwner).toHaveURL(/\/login$/);
+  await oldOwner.goto('/dashboard');await expect(oldOwner).toHaveURL(/\/login\?area=customer$/);
  }finally{await oldContext.close();}
 });
 

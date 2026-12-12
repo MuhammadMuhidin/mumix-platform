@@ -48,16 +48,19 @@ async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard
   await page.locator(".mumix-dashboard-brand").click();
   await expect(page).toHaveURL(new URL("/", process.env.APP_ORIGIN!).href);
   if (destination === "/admin") {
-    await page.getByRole("link", { name: "Masuk", exact: true }).click();
-    await expect(page.getByRole("link", { name: "Masuk admin", exact: true })).toHaveCount(0);
-    await page.goto("/login?area=admin");
+    await expect(page.getByRole("link", { name: "Dashboard", exact: true })).toHaveAttribute("href","/admin");
+    await page.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+    await page.goto("/login");
     await expect(page).toHaveURL(/\/admin$/);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Ringkasan" })).toBeVisible();
     const tab = await page.context().newPage();
-    await tab.goto("/login?area=admin");
-    await expect(tab).toHaveURL(/\/admin$/);
-    await tab.close();
+    try { await tab.goto("/login");
+      await expect(tab).toHaveURL(/\/admin$/);
+      await tab.goto("/login?area=customer");
+      await expect(tab.getByRole("heading",{name:"Masuk ke akun"})).toBeVisible();
+    } finally { await tab.close(); }
     return;
   }
   const dashboard = page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link", { name: "Dashboard", exact: true });

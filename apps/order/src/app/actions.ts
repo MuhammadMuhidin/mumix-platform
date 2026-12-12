@@ -20,7 +20,7 @@ export async function logoutAction(area:SessionArea){
  await checkOrigin();
  await logout(await sessionToken(area),area);
  (await cookies()).set(sessionCookies[area],"",{...cookieOptions,maxAge:0});
- redirect(area==="admin"?"/login?area=admin":"/login");
+ redirect(area==="admin"?"/login?area=admin":"/login?area=customer");
 }
 export async function passwordAction(area:SessionArea,form:FormData){
  let next=area==="admin"?"/admin":"/dashboard";

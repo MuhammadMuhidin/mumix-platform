@@ -9,7 +9,7 @@ export function destination(actor:Identity){return actor.must_change_password?(a
 export async function requirePage(role?:"ADMIN"|"OWNER"|"CASHIER"){
  const area=role==="ADMIN"?"admin":"customer";
  const actor=await identity(await sessionToken(area));
- if(!actor||(actor.role==="ADMIN")!==(area==="admin"))redirect(area==="admin"?"/login?area=admin":"/login");
+ if(!actor||(actor.role==="ADMIN")!==(area==="admin"))redirect(area==="admin"?"/login?area=admin":"/login?area=customer");
  if(actor.must_change_password)redirect(destination(actor));
  if(role&&actor.role!==role)redirect(destination(actor));
  return actor;

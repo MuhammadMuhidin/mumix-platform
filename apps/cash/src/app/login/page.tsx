@@ -6,9 +6,10 @@ import { sessionDashboard } from "@/shared/page-auth";
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
   const query = await searchParams;
-  const area = query.area === "admin" ? "admin" : "customer";
-  const dashboard = await sessionDashboard(area);
-  if (dashboard && !query.password && !query.email) redirect(dashboard);
+  if (!query.password && !query.email) {
+    const areas = query.area === "admin" ? ["admin"] as const : query.area === "customer" ? ["customer"] as const : ["customer", "admin"] as const;
+    for (const area of areas) { const dashboard = await sessionDashboard(area); if (dashboard) redirect(dashboard); }
+  }
   return (
     <div className="mumix-auth-wrap">
       <section className="mumix-auth-card">

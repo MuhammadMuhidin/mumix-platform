@@ -14,7 +14,7 @@ export default async function Dashboard({searchParams}){
  const {bagian,area:requestedArea}=await searchParams;
  const area=requestedArea==='admin'?'admin':'customer';
  const suffix=area==='admin'?'?area=admin':'';
- const a=await currentSession(area);if(!a)redirect('/login'+suffix);if(a.must_change_password)redirect('/dashboard/change-password'+suffix);
+ const a=await currentSession(area);if(!a)redirect('/login?area='+area);if(a.must_change_password)redirect('/dashboard/change-password'+suffix);
  const {links}=bookingWorkspaceContext(a);
  const panel=a.role==="owner"&&bagian==="langganan-saya"?bagian:links.some(([id])=>id===bagian)?bagian:links[0][0];
  const setup=panel==="operasional"&&a.role==="owner"?await bookingOnboarding(a):null;

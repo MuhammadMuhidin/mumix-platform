@@ -12,7 +12,7 @@ export const button = (page: Page, name: string) => page.getByRole("button", { n
 export const link = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 export const section = (page: Page, name: string) => page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
 export async function login(page: Page, username: string, secret: string, area: "customer" | "admin" = "customer") {
-  await page.goto(area === "admin" ? "/login?area=admin" : "/login");
+  await page.goto(area === "admin" ? "/login?area=admin" : "/login?area=customer");
   await page.getByLabel("Email atau nama pengguna", { exact: true }).fill(username);
   await page.getByLabel("Kata sandi", { exact: true }).fill(secret);
   await button(page, "Masuk").click();

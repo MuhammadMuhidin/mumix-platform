@@ -6,7 +6,7 @@ import { ActionForm, type Field } from "../../forms";
 
 export default async function ChangePasswordPage(){
   const destination=await sessionDashboard("customer");
-  if(!destination || destination==="/admin")redirect(destination??"/login");
+  if(!destination || destination==="/admin")redirect(destination??"/login?area=customer");
   const required=destination==="/dashboard/change-password";
   const fields:Field[]=[
     ...(!required?[{name:"current",label:"Kata sandi saat ini",type:"password" as const,autoComplete:"current-password",maxLength:256}]:[]),

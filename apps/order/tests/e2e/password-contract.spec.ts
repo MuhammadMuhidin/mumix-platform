@@ -90,7 +90,7 @@ for (const width of [360, 390, 1440]) {
 test("anonymous sessions cannot access privileged pages", async ({ page }) => {
   for (const path of ["/admin", "/dashboard", "/dashboard/manage", "/dashboard/orders", "/dashboard/reports", "/change-password"]) {
     await page.goto(path);
-    await expect(page).toHaveURL(path === "/admin" ? /\/login\?area=admin$/ : /\/login$/);
+    await expect(page).toHaveURL(path === "/admin" ? /\/login\?area=admin$/ : /\/login\?area=customer$/);
     await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
   }
 });
@@ -149,7 +149,7 @@ test("owner email setup and admin reset preserve entitlement and revoke old sess
     expect((await admin.context().cookies()).some(c => c.name === "__Host-order-customer-session")).toBe(true);
     await resetTab.getByLabel("Buka menu akun").click();
     await resetTab.getByRole("button", {name:"Keluar", exact:true}).click();
-    await expect(resetTab).toHaveURL(/\/login$/);
+    await expect(resetTab).toHaveURL(/\/login\?area=customer$/);
     await admin.reload();
     await expect(admin).toHaveURL(/\/admin(?:[/?]|$)/);
     await login(resetTab, email, newPassword);
@@ -166,7 +166,7 @@ test("owner email setup and admin reset preserve entitlement and revoke old sess
     const page = await recovery.newPage();
     await page.goto("/login");
     await owner.page.goto("/dashboard");
-    await expect(owner.page).toHaveURL(/\/login$/);
+    await expect(owner.page).toHaveURL(/\/login\?area=customer$/);
     await login(page, email, newPassword);
     await expect(page).toHaveURL(/\/dashboard$/);
     await page.goto("/dashboard/subscription");
@@ -223,7 +223,7 @@ test("konfirmasi email mempertahankan akses dan paket sampai pelanggan mengonfir
       headers: { Origin: origin }, data: { operation: "confirm-email", token },
     })).status()).toBe(400);
     await owner.page.goto("/dashboard");
-    await expect(owner.page).toHaveURL(/\/login$/);
+    await expect(owner.page).toHaveURL(/\/login\?area=customer$/);
     await login(tab, newEmail, owner.secret);
     await expect(tab).toHaveURL(/\/dashboard$/);
     await tab.goto("/dashboard/subscription");
@@ -244,4 +244,10 @@ test("unified login detects administrator from credentials", async ({ page }) =>
   await page.getByLabel("Kata sandi", {exact:true}).fill(password);
   await page.getByRole("button", {name:"Masuk", exact:true}).click();
   await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
+  await page.goto("/");
+  await expect(page.getByRole("link",{name:"Dashboard",exact:true})).toHaveAttribute("href","/admin");
+  await page.goto("/login");
+  await expect(page).toHaveURL(/\/admin$/);
+  const tab=await page.context().newPage();
+  try {await tab.goto("/login");await expect(tab).toHaveURL(/\/admin$/);await tab.goto("/login?area=customer");await expect(tab.getByRole("heading",{name:"Masuk ke akun"})).toBeVisible();} finally {await tab.close();}
 });
