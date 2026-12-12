@@ -13,6 +13,7 @@ class DrillTests(unittest.TestCase):
         self.assertEqual(args[args.index("--network")+1], "none")
         self.assertEqual(args[args.index("--pull")+1], "never")
         self.assertIn("--rm", args)
+        self.assertEqual(args[args.index("--user")+1], "postgres")
         for forbidden in ("-v", "--volume", "--mount", "-p", "--publish", "--privileged", "--env-file"):
             self.assertNotIn(forbidden, args)
 

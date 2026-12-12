@@ -37,19 +37,21 @@ FROM unit AS build
 USER node
 RUN npm run build && node --test tests/portal.test.mjs
 
-FROM nginx:stable-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
-# Keep the reviewed base digest and require the Alpine fixes identified by CI 207.
+FROM nginx:stable-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849
+# Keep the Alpine security floors even if the base ships older packages.
 USER root
-RUN apk add --no-cache --upgrade \
+RUN --mount=type=secret,id=build_ca,mode=0444 \
+    if [ -f /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi; \
+    apk add --no-cache --upgrade \
     'busybox>=1.37.0-r32' \
     'busybox-binsh>=1.37.0-r32' \
     'ssl_client>=1.37.0-r32' \
     'libcrypto3>=3.5.10-r0' \
     'libssl3>=3.5.10-r0' \
     'libxml2>=2.13.9-r5'
-COPY nginx/nginx.conf /etc/nginx/nginx.conf
-COPY nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist/ /usr/share/nginx/html/
+COPY --chmod=0644 nginx/nginx.conf /etc/nginx/nginx.conf
+COPY --chmod=0644 nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=build --chmod=u=rwX,go=rX /app/dist/ /usr/share/nginx/html/
 USER nginx
 # Validate the real runtime configuration as the unprivileged user during Build.
 RUN nginx -t

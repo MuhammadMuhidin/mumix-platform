@@ -57,7 +57,7 @@ class FlowTests(unittest.TestCase):
                 "name: Cleanup", "name: Final Verification")
         for command in ("design-system/sync-brand.py --check",
                         "packages/shared-smtp/sync.py --check",
-                        "node --test packages/shared-smtp/index.test.mjs",
+                        "node --test packages/shared-smtp/*.test.mjs",
                         "infra/runner/test-contract.py"):
             self.assertEqual(source.count(command), 1)
         self.assertIn('cleanup-all "$PRODUCT"', source)
@@ -100,7 +100,9 @@ class FlowTests(unittest.TestCase):
         server = (landing / "nginx/default.conf").read_text()
         compose = (landing / "docker-compose.yml").read_text()
         deploy = (ROOT / "infra/deploy/landing.sh").read_text()
-        ordered(dockerfile, "COPY nginx/nginx.conf /etc/nginx/nginx.conf",
+        ordered(dockerfile, "COPY --chmod=0644 nginx/nginx.conf /etc/nginx/nginx.conf",
+                "COPY --chmod=0644 nginx/default.conf /etc/nginx/conf.d/default.conf",
+                "COPY --from=build --chmod=u=rwX,go=rX /app/dist/",
                 "USER nginx", "RUN nginx -t", "EXPOSE 8080")
         self.assertNotRegex(main, r"(?m)^\\s*user\\s")
         self.assertIn("pid /tmp/nginx.pid;", main)
@@ -115,7 +117,8 @@ class FlowTests(unittest.TestCase):
     def test_landing_runtime_security_patch_contract(self):
         dockerfile = (ROOT / "apps/landing/Dockerfile").read_text()
         runtime = dockerfile.split("FROM nginx:stable-alpine@", 1)[1]
-        ordered(runtime, "USER root", "RUN apk add --no-cache --upgrade",
+        ordered(runtime, "USER root", "RUN --mount=type=secret,id=build_ca",
+                "SSL_CERT_FILE=/run/secrets/build_ca", "apk add --no-cache --upgrade",
                 "'busybox>=1.37.0-r32'",
                 "'busybox-binsh>=1.37.0-r32'",
                 "'ssl_client>=1.37.0-r32'",

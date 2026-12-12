@@ -4,12 +4,12 @@ import { createNotificationWorker } from './notification-worker.mjs';
 
 const key='a'.repeat(64),claim='00000000-0000-4000-8000-000000000001';
 const deadline=new Date('2030-02-01T01:00:00Z');
-function fixture({kind='subscription.renewed',attempts=1,row={},used=0,available=true,validateJob,product='order'}={}) {
+function fixture({kind='subscription.renewed',attempts=1,row={},used=0,available=true,validateJob,product='order',env={}}={}) {
   let depth=0,claims=0;
   const calls=[],finishes=[],messages=[];
   const job={key,claim_id:claim,kind,attempts,deadline};
   const worker=createNotificationWorker({
-    product,validateJob,createTransport(){throw new Error('No actual SMTP in tests');},
+    product,env,validateJob,createTransport(){throw new Error('No actual SMTP in tests');},
     async transaction(work){depth++;try{return await work({});}finally{depth--;}},
     async query(_tx,sql,values){
       assert.equal(depth,1);
@@ -89,4 +89,21 @@ test('relay lookup failures retry without SMTP; exhausted daily budget does not 
   const empty=fixture({available:false});
   assert.equal(await empty.worker.deliverNext(empty.mailer),false);
   assert.equal(empty.messages.length,0);
+});
+
+test('stop drains the current worker and repeated calls cannot stop a later worker', async () => {
+  const { worker } = fixture({ env: { SMTP_HOST: 'smtp.example.test' } });
+  const stop = worker.startWorker();
+  const draining = stop();
+  assert.equal(stop(), draining);
+  assert.throws(() => worker.startWorker(), /NOTIFICATION_WORKER_ALREADY_STARTED/);
+  await draining;
+
+  const stopNext = worker.startWorker();
+  try {
+    await stop();
+    assert.throws(() => worker.startWorker(), /NOTIFICATION_WORKER_ALREADY_STARTED/);
+  } finally {
+    await stopNext();
+  }
 });

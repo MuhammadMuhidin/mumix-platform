@@ -45,9 +45,19 @@ class BackupTests(unittest.TestCase):
                 raise subprocess.CalledProcessError(1, args)
             self.fake_docker(args, **kwargs)
         with patch.object(backup, "container", return_value="b" * 64), patch.object(backup.subprocess, "run", side_effect=fail):
-            with self.assertRaises(subprocess.CalledProcessError):
+            with self.assertRaisesRegex(backup.BackupError, "pg_restore gagal"):
                 backup.create(self.root, "order", self.context, ["order"])
         self.assertEqual(list(self.root.iterdir()), [])
+
+    def test_preflight_checks_tools_and_leaves_no_archive(self):
+        with patch.object(backup, "container", return_value="b" * 64), patch.object(backup.subprocess, "run") as run:
+            backup.preflight(self.root, "order")
+            self.assertEqual([call.args[0][-2:] for call in run.call_args_list],
+                             [["pg_dump", "--version"], ["pg_restore", "--version"]])
+            self.assertEqual(list(self.root.iterdir()), [])
+            run.side_effect = subprocess.CalledProcessError(127, ["docker", "exec"])
+            with self.assertRaisesRegex(backup.BackupError, "pg_dump gagal.*127"):
+                backup.preflight(self.root, "order")
 
     def test_unsafe_directory_rejected(self):
         folder = self.root / "public"

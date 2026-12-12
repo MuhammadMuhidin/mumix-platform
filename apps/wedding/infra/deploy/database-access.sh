@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-mode=${1:?init, migration-url, verify, verify-exact, verify-boundary, snapshot or provision}
+mode=${1:?init, migration-url, verify, verify-exact, verify-boundary, history, snapshot or provision}
 service=${2:?service}
 case "$service" in auth|order|invitation|media) ;; *) exit 2 ;; esac
 # Only return the requested value; never print the resolved Compose configuration.
@@ -81,6 +81,14 @@ verify_migrations() {
     return 1
   fi
 }
+migration_history() {
+  if [[ $(owner_psql -At -c 'SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL') != 0 ]]; then
+    echo "Histori migrasi $service tidak dapat diverifikasi." >&2
+    return 1
+  fi
+  owner_psql -At -F $'\t' -c 'SELECT migration_name, checksum FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name COLLATE "C"'
+}
+
 if [[ "$mode" == init ]]; then
   docker compose config --format json | python3 -c '
 import json,re,sys
@@ -135,12 +143,10 @@ elif [[ "$mode" == snapshot ]]; then
   esac
 elif [[ "$mode" == verify ]]; then
   verify_migrations
+elif [[ "$mode" == history ]]; then
+  migration_history
 elif [[ "$mode" == verify-exact ]]; then
   verify_migrations
-  if [[ $(owner_psql -At -c 'SELECT count(*) FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL') != 0 ]]; then
-    echo "Histori migrasi $service memiliki migrasi yang belum selesai." >&2
-    exit 1
-  fi
   expected=$(
     for file in "$script_dir/../../services/$service-service/prisma/migrations/"*/migration.sql; do
       [[ -f $file ]] || continue
@@ -148,7 +154,7 @@ elif [[ "$mode" == verify-exact ]]; then
       printf '%s\t%s\n' "$(basename "$(dirname "$file")")" "${hash%% *}"
     done | LC_ALL=C sort
   )
-  applied=$(owner_psql -At -F $'\t' -c 'SELECT migration_name, checksum FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name COLLATE "C"')
+  applied=$(migration_history)
   if [[ $applied != "$expected" ]]; then
     echo "Histori atau checksum migrasi $service berbeda. Operasi dihentikan." >&2
     exit 1

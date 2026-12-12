@@ -1,5 +1,6 @@
 """Contract tests for the production operator, using temporary files and mocked Docker."""
 import hashlib
+import json
 import importlib.util
 import os
 from pathlib import Path
@@ -37,6 +38,18 @@ class ConfigContract(unittest.TestCase):
         for replies in ([""], ["a" * 12, "[]"], responses[:3] + ["[]"]):
             with self.subTest(replies=replies), patch.object(ops, "run", side_effect=replies), self.assertRaises(SystemExit):
                 ops.preserve_data_images({"order_postgres_data"})
+
+    def test_new_state_parent_is_private_with_group_writable_umask(self):
+        parent = self.path / ".state"
+        state = parent / "order"
+        old_umask = os.umask(0o002)
+        self.addCleanup(os.umask, old_umask)
+        with patch.dict(os.environ, {}, clear=True), patch.multiple(ops, STATE=state), \
+             patch.object(ops, "config", side_effect=SystemExit):
+            with self.assertRaises(SystemExit):
+                ops.main("config")
+        self.assertEqual(parent.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(state.stat().st_mode & 0o777, 0o700)
 
     def test_missing_config_is_not_recreated_if_durable_state_exists(self):
         for filename in ("release.json", "pending.json"):
@@ -136,6 +149,60 @@ class ResumeContract(unittest.TestCase):
             with self.assertRaises(ops.subprocess.CalledProcessError):
                 ops.validate_initial_resume("deploy", self.new, None, self.pending)
             compose.assert_not_called()
+
+
+class PendingUpdateRecovery(unittest.TestCase):
+    active = {"revision": "a" * 40, "schema": ["old"], "image": "sha256:" + "b" * 64}
+    pending = {"revision": "c" * 40, "action": "update", "migration_backup": "d" * 32}
+    cid = "e" * 64
+
+    def test_rejects_schema_drift_and_wrong_existing_image(self):
+        with patch.object(ops, "database_schema", return_value=["FAILED:new"]), \
+             patch.object(ops, "compose") as compose, self.assertRaises(SystemExit):
+            ops.pending_update_frontend(self.active, self.pending)
+        compose.assert_not_called()
+        with patch.object(ops, "database_schema", return_value=["old"]), \
+             patch.object(ops, "compose", return_value=self.cid), \
+             patch.object(ops, "run", return_value="wrong"), self.assertRaises(SystemExit):
+            ops.pending_update_frontend(self.active, self.pending)
+
+    def test_invalidates_backup_before_restarting_verified_container(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pending.json"
+            ops.atomic(path, json.dumps(self.pending))
+
+            def assert_invalidation(containers):
+                self.assertEqual(containers, [self.cid])
+                self.assertEqual(json.loads(path.read_text()),
+                                 {"revision": self.pending["revision"], "action": "update"})
+
+            with patch.object(ops, "PENDING", path), \
+                 patch.object(ops, "pending_update_frontend", return_value=self.cid), \
+                 patch.object(ops.migration_rollout, "start_existing", side_effect=assert_invalidation), \
+                 patch.object(ops, "verify") as verify:
+                ops.resume_active_frontend(self.active, self.pending)
+            verify.assert_called_once_with(self.active["revision"], self.active)
+
+    def test_backup_failure_restores_writer_without_running_migrations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            pending_path = path / "pending.json"
+            failure = ops.subprocess.CalledProcessError(1, ["backup"])
+            with patch.dict(os.environ, {}, clear=True), \
+                 patch.multiple(ops, STATE=path, PENDING=pending_path, ENV=path / ".env"), \
+                 patch.object(ops, "config"), patch.object(ops, "state", return_value={"current": self.active}), \
+                 patch.object(ops, "current_revision", return_value=self.pending["revision"]), \
+                 patch.object(ops, "expected_schema", return_value=["old", "new"]), \
+                 patch.object(ops, "database_schema", return_value=["old"]), \
+                 patch.object(ops, "preserve_data_images"), patch.object(ops, "verify"), \
+                 patch.object(ops, "run", side_effect=lambda *args, **kw: "order_postgres_data\norder_minio_data" if args[:3] == ("docker", "volume", "ls") else ""), \
+                 patch.object(ops, "compose") as compose, \
+                 patch.object(ops.migration_rollout, "database_backup", side_effect=[None, failure]) as backup, \
+                 patch.object(ops, "resume_active_frontend") as recover, self.assertRaises(ops.subprocess.CalledProcessError):
+                ops.main("update")
+            self.assertEqual(backup.call_args_list[0].kwargs, {"preflight": True})
+            self.assertEqual(compose.call_args.args, (self.active["revision"], "stop", "frontend"))
+            recover.assert_called_once_with(self.active, json.loads(pending_path.read_text()))
 
 
 class ReleaseContract(unittest.TestCase):

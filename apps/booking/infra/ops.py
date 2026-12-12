@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
 import public_health
 import operator_state
+import migration_rollout
 STATE = ROOT / ".state" / "booking"
 KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE") for kind in ("CPUS","MEMORY"))
@@ -180,13 +181,18 @@ def verify_existing_engines():
         require(actual == model[service]["image"] and running_id == tagged_id,
                 "Perubahan engine Booking memerlukan backup dan cutover terverifikasi; jangan ganti image di volume produksi lama.")
 
-def migration_backup(prior, expected, backup_id=None):
-    context = hashlib.sha256(json.dumps([prior["schema"], expected], sort_keys=True).encode()).hexdigest()
-    command = [sys.executable, str(ROOT.parents[1] / "infra/deploy/migration-backup.py"),
-               "verify" if backup_id else "create", "booking", context]
-    if backup_id:
-        command.append(backup_id)
-    return subprocess.check_output([*command, "booking"], text=True).strip()
+def pending_update_frontend(prior, pending):
+    migration_rollout.pending_update(pending)
+    rev = prior["revision"]
+    return migration_rollout.release_frontend(
+        prior, lambda: applied_schema(rev),
+        lambda: capture("ps", "--all", "--quiet", "frontend", rev=rev), output=output)
+
+
+def resume_active_frontend(prior, pending, pending_path):
+    migration_rollout.resume_pending_frontend(
+        pending_path, pending, lambda: pending_update_frontend(prior, pending),
+        lambda: verify_release(prior))
 
 
 def rollout(action, prior, pending, record_path, pending_path):
@@ -221,15 +227,13 @@ def rollout(action, prior, pending, record_path, pending_path):
         require(all(applied.get(k)==v for k,v in prior["schema"].items()),"Histori rilis aktif hilang atau berubah; investigasi database.")
         if not pending:
             require(applied==prior["schema"],"Database berubah sejak rilis aktif.")
-    # Stop the old frontend before provisioning or migrating, including retry.
-    compose("stop","frontend")
-    if prior and prior["schema"] != expected:
-        backup_id = pending_record.get("migration_backup")
-        if not backup_id:
-            require(applied_schema() == prior["schema"],
-                    "Migrasi sudah berubah tanpa backup tercatat; lakukan pemulihan terverifikasi.")
-        pending_record["migration_backup"] = migration_backup(prior, expected, backup_id)
-        write(pending_path, pending_record)
+    if prior:
+        migration_rollout.before_migration(
+            "booking", prior["schema"], expected, applied_schema, pending_path, pending_record,
+            lambda: compose("stop", "frontend"),
+            lambda latest: resume_active_frontend(prior, latest, pending_path))
+    else:
+        compose("stop", "frontend")
     compose("--profile","provision","run","--rm","-T","--no-deps","storage-init")
     compose("--profile","provision","run","--rm","-T","--no-deps","migrate")
     require(applied_schema()==expected,"Histori migrasi tidak sama dengan checkout.")
@@ -334,12 +338,15 @@ def main():
             start(old)
             write(record,{**old,"previous":{k:prior[k] for k in ("revision","schema","image")}})
         elif action=="verify":
-            require(not pending and prior,"Tidak ada rilis aktif sehat atau rollout masih pending.")
+            require(prior,"Tidak ada rilis aktif sehat.")
             verify_release(prior)
             if os.environ.get("VERIFY_PUBLIC")=="1": verify(True)
         elif action=="restart":
             validate_compose()
-            require(not pending and prior,"Tidak ada rilis aktif atau rollout masih pending.")
+            require(prior,"Tidak ada rilis aktif.")
+            if pending:
+                resume_active_frontend(prior, pending, pending_path)
+                return
             require(applied_schema()==prior["schema"] and checked_image(prior["revision"])==prior["image"],"Restart ditolak: schema/image berbeda.")
             compose("restart","--no-deps","frontend",rev=prior["revision"])
             start(prior)

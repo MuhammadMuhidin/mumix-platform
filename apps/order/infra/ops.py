@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
 import public_health
 import operator_state
+import migration_rollout
 STATE = ROOT / ".state" / "order"
 ENV = ROOT / ".env"
 RELEASE = STATE / "release.json"
@@ -125,13 +126,19 @@ def expected_schema():
     return sorted(p.parent.name + ":" + hashlib.sha256(p.read_bytes()).hexdigest()
                   for p in (ROOT / "prisma/migrations").glob("*/migration.sql"))
 
-def migration_backup(prior, expected, backup_id=None):
-    context = hashlib.sha256(json.dumps([prior["schema"], expected], sort_keys=True).encode()).hexdigest()
-    command = [sys.executable, str(ROOT.parents[1] / "infra/deploy/migration-backup.py"),
-               "verify" if backup_id else "create", "order", context]
-    if backup_id:
-        command.append(backup_id)
-    return subprocess.check_output([*command, "order"], text=True).strip()
+def pending_update_frontend(active, pending):
+    migration_rollout.pending_update(pending)
+    rev = active["revision"]
+    return migration_rollout.release_frontend(
+        active, lambda: database_schema(rev),
+        lambda: compose(rev, "ps", "--all", "--quiet", "frontend", capture=True),
+        output=lambda args: run(*args, capture=True))
+
+
+def resume_active_frontend(active, pending):
+    migration_rollout.resume_pending_frontend(
+        PENDING, pending, lambda: pending_update_frontend(active, pending),
+        lambda: verify(active["revision"], active))
 
 
 def database_schema(rev):
@@ -236,7 +243,10 @@ def main(action):
         fail("ORDER_RESUME_PENDING=1 hanya untuk deploy awal yang tertunda.")
     if os.environ.get("VERIFY_PUBLIC","0") not in ("0","1"):
         fail("VERIFY_PUBLIC harus 0 atau 1.")
-    STATE.mkdir(parents=True, mode=0o700, exist_ok=True)
+    STATE.parent.mkdir(mode=0o700, exist_ok=True)
+    if STATE.parent.is_symlink():
+        fail("Direktori induk state symlink ditolak.")
+    STATE.mkdir(mode=0o700, exist_ok=True)
     if STATE.is_symlink() or STATE.stat().st_mode & 0o077:
         fail("Direktori state wajib privat (0700).")
     with (STATE / "operator.lock").open("a") as lock:
@@ -309,9 +319,13 @@ def main(action):
             if resume == "1" and (not pending or active):
                 fail("Tidak ada initial deploy pending yang dapat dipulihkan.")
             if pending and pending["revision"] != rev:
-                if resume != "1":
+                if active and action == "update":
+                    pending_update_frontend(active, pending)
+                    run("git", "merge-base", "--is-ancestor", pending["revision"], rev)
+                elif resume == "1":
+                    validate_initial_resume(action, rev, active, pending)
+                else:
                     fail("Rollout sebelumnya belum selesai. Untuk initial deploy dengan schema identik, gunakan ORDER_RESUME_PENDING=1; selain itu ulangi revisi pending.")
-                validate_initial_resume(action, rev, active, pending)
             if active and not pending:
                 verify(active["revision"],active)
             if action != "build":
@@ -327,21 +341,17 @@ def main(action):
                 return
             run("docker","network","inspect","proxy",capture=True)
             pending_record = {"revision":rev,"action":action}
-            if pending and pending.get("migration_backup"):
+            if pending and pending["revision"] == rev and pending.get("migration_backup"):
                 pending_record["migration_backup"] = pending["migration_backup"]
             atomic(PENDING,json.dumps(pending_record)+"\n")
             compose(rev,"up","-d","--wait","postgres","minio")
             if not active:
                 initialize_roles(rev)
             if active:
-                compose(active["revision"],"stop","frontend")
-                expected = expected_schema()
-                if active["schema"] != expected:
-                    backup_id = pending_record.get("migration_backup")
-                    if not backup_id and database_schema(rev) != active["schema"]:
-                        fail("Migrasi sudah berubah tanpa backup tercatat; lakukan pemulihan terverifikasi.")
-                    pending_record["migration_backup"] = migration_backup(active, expected, backup_id)
-                    atomic(PENDING,json.dumps(pending_record)+"\n")
+                migration_rollout.before_migration(
+                    "order", active["schema"], expected_schema(), lambda: database_schema(rev),
+                    PENDING, pending_record, lambda: compose(active["revision"], "stop", "frontend"),
+                    lambda latest: resume_active_frontend(active, latest))
             compose(rev,"--profile","provision","run","--rm","-T","--no-deps","storage-init")
             # Fail closed: if migration or verification fails, do not restart an old image
             # against an unknown schema. Operator must investigate, never delete data.
@@ -364,8 +374,8 @@ def main(action):
         if not active:
             fail("Tidak ada release aktif.")
         rev = active["revision"]
-        if pending and action in ("restart","rollback","reset-password"):
-            fail("Rollout belum selesai; ulangi revisi rollout sebelum restart/rollback.")
+        if pending and action in ("rollback","reset-password"):
+            fail("Rollout belum selesai; ulangi rollout sebelum rollback atau reset password.")
         if action == "verify":
             verify(rev,active)
         elif action == "reset-password":
@@ -376,6 +386,9 @@ def main(action):
         elif action == "admin":
             ensure_admin(rev)
         elif action == "restart":
+            if pending:
+                resume_active_frontend(active, pending)
+                return
             if database_schema(rev)!=active["schema"] or image_id(rev)!=active["image"]:
                 fail("Restart ditolak: image atau schema berbeda dari release.")
             compose(rev,"restart","--no-deps","frontend")

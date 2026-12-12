@@ -33,6 +33,12 @@ elif args[:2] == ["volume", "ls"] and "--format" in args:
     print("\n".join(config.get("volumes", ["wedding_postgres_data"])))
 elif args[:2] == ["ps", "-aq"]:
     pass
+elif args[:2] == ["ps", "--quiet"] and config.get("wedding_backup_failure"):
+    service = args[-1].split("=")[-1]
+    if service in ("frontend", "worker"):
+        print(("a" if service == "frontend" else "b") * 64)
+elif args[0] == "exec" and "pg_dump" in args and "--version" not in args and config.get("wedding_backup_failure"):
+    sys.exit(1)
 elif args[:2] == ["network", "inspect"] and "--format" in args:
     print("false wrong-project scanner" if config.get("bad_scanner_network") else ("false shared scanner_updates" if args[-1] == "shared_scanner_updates" else "true shared scanner"))
 elif args[:2] == ["volume", "inspect"] and args[-1] == "shared_scanner_signatures":
@@ -56,6 +62,12 @@ elif args[0] == "compose":
         print(project + "-" + args[-1])
     elif "api/health/ready" in " ".join(args):
         sys.exit(config.get("readiness_exit", 0))
+    elif "-f" in args and any(x.startswith("allowed=") for x in args):
+        domain = next(x.split("=", 1)[1] for x in args if x.startswith("DB_NAME="))
+        sql = sys.stdin.read()
+        if "pg_has_role(" not in sql or "has_any_column_privilege(" not in sql:
+            sys.exit(1)
+        print("f" if config.get("bad_wedding_boundary") == domain else "t")
     elif "_prisma_migrations" in " ".join(args):
         if project == "cash":
             query = args[-1]
@@ -83,7 +95,13 @@ elif args[0] == "compose":
     elif "json_build_object" in " ".join(args):
         print(json.dumps({"counts": {"admins": 1}, "themes": {"fixture": {"active": True}}}))
 elif args[0] == "inspect":
-    if args[-2] == "{{.Name}}":
+    if args[1:] == ["--type", "container", "wedding-postgres"]:
+        print(json.dumps([{"Config":{"Labels":{"com.docker.compose.project":"wedding",
+                                                "com.docker.compose.service":"postgres"}},
+                           "State":{"Running":True},"Id":"c" * 64}]))
+    elif args[-2].startswith("{{.State.Status}} "):
+        print("running healthy")
+    elif args[-2] == "{{.Name}}":
         print("/" + args[-1])
     elif args[-2] == "{{.Image}}":
         print(config["active_image"])
@@ -281,6 +299,16 @@ class OperationsTests(unittest.TestCase):
         restarted = [args for _, args in self.calls() if args[:2] == ["compose", "restart"]]
         self.assertEqual(restarted, [["compose", "restart", "--no-deps", "worker", "frontend"]])
 
+    def test_wedding_verify_rejects_runtime_database_boundary_drift(self):
+        self.config["bad_wedding_boundary"] = "order"
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("verify", "wedding")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Runtime role/grant boundary failed: order", result.stderr)
+        probes = [args for _, args in self.calls() if any(x.startswith("allowed=") for x in args)]
+        self.assertEqual([next(x for x in args if x.startswith("DB_NAME=")) for args in probes],
+                         ["DB_NAME=auth", "DB_NAME=order"])
+
     def test_wedding_rollback_checks_history_before_app_recreate(self):
         root, previous = self.wedding_rollback_checkout()
         result = self.run_make("rollback", "wedding", root, ROLLBACK_REVISION=previous)
@@ -320,7 +348,16 @@ class OperationsTests(unittest.TestCase):
         wrong_image = self.run_make("restart", "cash", CASH_STATE_ROOT=str(self.fixture))
         self.assertNotEqual(wrong_image.returncode, 0)
         self.assertFalse(any("restart" in args for _, args in self.calls()))
-        release.write_text(json.dumps({"current": {"revision": "a" * 40, "image": BEFORE}}))
+        current = {"revision": "a" * 40, "image": BEFORE, "schema": ["fixture-checksum"]}
+        release.write_text(json.dumps({"current": current}))
+        self.config["cash_history"] = ["different-checksum"]
+        self.scenario.write_text(json.dumps(self.config))
+        drift = self.run_make("restart", "cash", CASH_STATE_ROOT=str(self.fixture))
+        self.assertNotEqual(drift.returncode, 0)
+        self.assertIn("schema berbeda", drift.stderr)
+        self.assertFalse(any("restart" in args for _, args in self.calls()))
+        self.config["cash_history"] = current["schema"]
+        self.scenario.write_text(json.dumps(self.config))
         result = self.run_make("restart", "cash", CASH_STATE_ROOT=str(self.fixture))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(all(project == "cash" for project, _ in self.calls()))
@@ -398,6 +435,29 @@ class OperationsTests(unittest.TestCase):
             self.assertIn(["image", "inspect", f"fixture/{image}"], commands)
         self.assertEqual(env_file.read_bytes(), original_env)
 
+
+    def test_wedding_backup_failure_starts_only_original_running_writers(self):
+        root = self.release_checkout("wedding")
+        wedding = root / "apps/wedding"
+        env_file = wedding / ".env"
+        env_file.write_text("\n".join(
+            f"{line.split('=', 1)[0]}=fixture-only-secret-{index:032d}"
+            if "_PASSWORD=" in line or "_TOKEN=" in line else line
+            for index, line in enumerate((wedding / ".env.example").read_text().splitlines())
+        ) + "\n")
+        env_file.chmod(0o600)
+        self.config.update(extra_migration=True, wedding_backup_failure=True)
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("update", "wedding", root)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("pg_dump gagal", result.stderr)
+        self.assertIn("Container Wedding lama kembali sehat", result.stderr)
+        commands = [args for _, args in self.calls()]
+        self.assertEqual([args for args in commands if args[0] == "start"],
+                         [["start", "b" * 64, "a" * 64]])
+        self.assertFalse(any(args[0] == "run" for args in commands))
+        stop = commands.index(["compose", "stop", "frontend", "worker"])
+        self.assertTrue(any("pg_dump" in cmd and "--version" in cmd for cmd in commands[:stop]))
 
     def test_smtp_preflight_precedes_application_rollout(self):
         root = self.release_checkout("wedding")
