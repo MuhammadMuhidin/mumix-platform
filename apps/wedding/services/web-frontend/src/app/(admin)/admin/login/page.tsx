@@ -1,5 +1,5 @@
-import { Login } from '@/components/login';
+import { redirect } from 'next/navigation';
 
 export default function AdminLogin() {
-  return <Login role="ADMIN" />;
+  redirect('/login?area=admin');
 }

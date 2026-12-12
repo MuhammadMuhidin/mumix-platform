@@ -21,8 +21,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
             path="/api/auth/login"
             label="Masuk"
             login
-            fixed={{area}}
-            afterFields={area === "customer" && <Link className="mumix-auth-forgot" href="/login/lupa-kata-sandi">Lupa kata sandi?</Link>}
+            afterFields={<Link className="mumix-auth-forgot" href="/login/lupa-kata-sandi">Lupa kata sandi?</Link>}
             fields={[
               {
                 name: "email",
@@ -38,7 +37,6 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
               },
             ]}
           />
-        <Link href={area === "admin" ? "/login" : "/login?area=admin"}>{area === "admin" ? "Masuk pelanggan" : "Masuk admin"}</Link>
       </section>
     </div>
   );

@@ -13,23 +13,21 @@ const loginFields = z.strictObject({
 });
 const loginResult = z.strictObject({ user, sessionToken, expiresIn: z.int().positive().max(604800) });
 
-export async function login(expectedRole: Role, _state: FormState, data: FormData): Promise<FormState> {
+export async function login(_state: FormState, data: FormData): Promise<FormState> {
   const parsed = loginFields.safeParse({
     email: data.get('email'), password: data.get('password'), website: data.get('website') ?? '',
   });
-  if (!parsed.success || !role.safeParse(expectedRole).success) return { error: 'Masukkan email dan kata sandi yang valid.' };
+  if (!parsed.success) return { error: 'Masukkan email dan kata sandi yang valid.' };
 
+  let destination: string;
   try {
     const session = await call('auth', '/auth/login', loginResult, { method: 'POST', body: parsed.data, clientIp: await trustedClientIp() });
-    if (session.user.role !== expectedRole) {
-      await call('auth', '/auth/logout', z.null(), { token: session.sessionToken, method: 'POST' });
-      return { error: 'Email atau kata sandi salah.' };
-    }
-    await setSession(expectedRole, session.sessionToken, session.expiresIn);
+    await setSession(session.user.role, session.sessionToken, session.expiresIn);
+    destination = session.user.role === 'ADMIN' ? '/admin' : '/dashboard';
   } catch (error) {
     return formError(error);
   }
-  redirect(expectedRole === 'ADMIN' ? '/admin' : '/dashboard');
+  redirect(destination);
 }
 
 export async function logout(expectedRole: Role) {

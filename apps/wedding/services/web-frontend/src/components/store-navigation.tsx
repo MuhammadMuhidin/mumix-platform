@@ -8,7 +8,7 @@ const destinations = [
   { id: 'home', label: 'Beranda', href: '/' },
   { id: 'collection', label: 'Koleksi', href: '/collections' },
   { id: 'cart', label: 'Keranjang', href: '/cart' },
-  { id: 'login', label: 'Masuk', href: '/dashboard' },
+  { id: 'login', label: 'Masuk', href: '/login' },
 ] as const;
 
 type Destination = (typeof destinations)[number]['id'];

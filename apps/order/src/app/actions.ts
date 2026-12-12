@@ -5,14 +5,15 @@ import {login,logout,changePassword} from "@/modules/auth/service";
 import {cookieOptions,sessionCookies,type SessionArea} from "@/modules/auth/secrets";
 import {sessionToken,destination,checkOrigin,requestIp} from "@/shared/page-auth";
 function field(form:FormData,key:string){const value=form.get(key);return typeof value==="string"?value:"";}
-export async function loginAction(area:SessionArea,form:FormData){
+export async function loginAction(form:FormData){
  let next:string;
  try{
   await checkOrigin();
-  const result=await login({username:field(form,"username"),password:field(form,"password"),old:await sessionToken(area),ip:await requestIp(),area});
+  const result=await login({username:field(form,"username"),password:field(form,"password"),oldByArea:{admin:await sessionToken("admin"),customer:await sessionToken("customer")},ip:await requestIp()});
+  const area:SessionArea=result.actor.role==="ADMIN"?"admin":"customer";
   (await cookies()).set(sessionCookies[area],result.token,{...cookieOptions,maxAge:43200});
   next=destination(result.actor);
- }catch{next=area==="admin"?"/login?area=admin&error=1":"/login?error=1";}
+ }catch{next="/login?error=1";}
  redirect(next);
 }
 export async function logoutAction(area:SessionArea){
