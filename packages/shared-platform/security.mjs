@@ -1,5 +1,6 @@
 // Shared authentication primitives. Token encodings and Argon2 costs remain
 // explicit in each product adapter to preserve existing sessions and hashes.
+import { Buffer } from "node:buffer";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const tokenPattern = /^[0-9a-f]{64}$/;
