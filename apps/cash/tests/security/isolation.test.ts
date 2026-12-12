@@ -4,7 +4,7 @@ import { Pool } from "pg";
 import { foundation, uid, label, operator } from "../fixtures";
 import { dashboard, changePortal } from "../../src/modules/tenant/service";
 import { adminOverview } from "../../src/modules/customer-admin/service";
-import { sessionChange } from "../../src/modules/auth/service";
+import { sessionChange, rotateSession } from "../../src/modules/auth/service";
 import { digest } from "../../src/modules/auth/secrets";
 import { limit } from "../../src/shared/rate-limit";
 test("guard role/objek/sesi, rotasi, logout, idle dan absolute expiry", async () => {
@@ -23,8 +23,12 @@ test("guard role/objek/sesi, rotasi, logout, idle dan absolute expiry", async ()
     changePortal(a.token, { action: "ARCHIVE", profileId: p.id }, uid()),
     { status: 404 },
   );
-  const newToken = await sessionChange(a.token, true, "customer");
-  assert(newToken);
+  const expiryPool = operator();
+  const expiry = await expiryPool.query("SELECT expires_at FROM sessions WHERE token_hash=$1", [digest(a.token)]).finally(()=>expiryPool.end());
+  const rotated = await rotateSession(a.token, "customer");
+  assert(rotated);
+  assert.equal(rotated.expiresAt.getTime(), new Date(expiry.rows[0].expires_at).getTime());
+  const newToken = rotated.token;
   await assert.rejects(dashboard(a.token), { status: 401 });
   assert.equal((await dashboard(newToken)).entitlement, "ACTIVE");
   await sessionChange(newToken, false, "customer");

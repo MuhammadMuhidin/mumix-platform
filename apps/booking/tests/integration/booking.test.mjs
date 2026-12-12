@@ -613,3 +613,16 @@ test('booking-first expiry releases the slot while pending proof and refund rema
 });
 
 test('legacy visitor questions no longer block booking; consent is required on both channels',async()=>{const f=await fixture(),owner=await accountFor(f.t);await q("UPDATE services SET config=jsonb_set(config,'{fields}',$3::jsonb) WHERE tenant_id=$1 AND id=$2",[f.t,f.s,JSON.stringify([{key:'team',label:'Nama tim',type:'text',required:true,options:[]}])]);const {publicCatalog}=await import('../../src/server/public.mjs');const catalog=await publicCatalog(f.slug);assert.deepEqual(catalog.services.find(s=>s.id===f.s).fields,[]);const x=await request(f);await assert.rejects(()=>createBooking(null,{...x,consent:false},owner.actor),e=>e.status===400);const b=await createBooking(f.slug,x);const row=(await q('SELECT answers,snapshot FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,b.id])).rows[0];assert.deepEqual(row.answers,{});assert.deepEqual(row.snapshot.policy.fields,[]);assert.equal(row.snapshot.termsAccepted,true);const y=await request(f,{...f.range,start:new Date(Date.parse(f.range.start)+7200000).toISOString(),end:new Date(Date.parse(f.range.end)+7200000).toISOString()});const manual=await createBooking(null,{...y,answers:{team:'ignored'}},owner.actor);assert.deepEqual((await q('SELECT answers FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,manual.id])).rows[0].answers,{});});
+
+
+test('relogin replaces only the session from the matching browser role',async()=>{
+ const {login,session,hashPassword}=await import('../../src/server/auth.mjs');
+ const username='relogin-'+randomUUID(),password='session rotation fixture';
+ await q("INSERT INTO accounts(username,password_hash,role) VALUES($1,$2,'admin')",[username,await hashPassword(password)]);
+ const first=await login(username,password),other=await login(username,password);
+ const unchanged=await login(username,password,'auto',{customer:first.raw});
+ await session(first.raw,['admin']);
+ const replaced=await login(username,password,'auto',{admin:first.raw});
+ await assert.rejects(()=>session(first.raw,['admin']),e=>e.status===401);
+ for(const token of [other.raw,unchanged.raw,replaced.raw])await session(token,['admin']);
+});

@@ -1,11 +1,9 @@
 'use client';
 import "../components/password-recovery.css";
 import {useState} from 'react';
-import {useRouter} from 'next/navigation';
 import Link from 'next/link';
 import SecurePasswordField from '../components/secure-password-field';
 export default function LoginForm(){
- const router=useRouter();
  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
  async function submit(e){
   e.preventDefault();setBusy(true);setError('');
@@ -14,7 +12,7 @@ export default function LoginForm(){
    const res=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(fd))});
    const data=await res.json();
    if(!res.ok){setError(data.error);return;}
-   router.push(data.role==='admin'?'/dashboard?area=admin':'/dashboard');
+   window.location.assign(data.role==='admin'?'/dashboard?area=admin':'/dashboard');
   }catch{setError('Koneksi gagal');}
   finally{setBusy(false);}
  }
