@@ -100,7 +100,9 @@ class FlowTests(unittest.TestCase):
         server = (landing / "nginx/default.conf").read_text()
         compose = (landing / "docker-compose.yml").read_text()
         deploy = (ROOT / "infra/deploy/landing.sh").read_text()
-        ordered(dockerfile, "COPY nginx/nginx.conf /etc/nginx/nginx.conf",
+        ordered(dockerfile, "COPY --chmod=0644 nginx/nginx.conf /etc/nginx/nginx.conf",
+                "COPY --chmod=0644 nginx/default.conf /etc/nginx/conf.d/default.conf",
+                "COPY --from=build --chmod=u=rwX,go=rX /app/dist/",
                 "USER nginx", "RUN nginx -t", "EXPOSE 8080")
         self.assertNotRegex(main, r"(?m)^\\s*user\\s")
         self.assertIn("pid /tmp/nginx.pid;", main)

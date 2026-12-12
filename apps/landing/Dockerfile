@@ -49,9 +49,9 @@ RUN --mount=type=secret,id=build_ca,mode=0444 \
     'libcrypto3>=3.5.10-r0' \
     'libssl3>=3.5.10-r0' \
     'libxml2>=2.13.9-r5'
-COPY nginx/nginx.conf /etc/nginx/nginx.conf
-COPY nginx/default.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist/ /usr/share/nginx/html/
+COPY --chmod=0644 nginx/nginx.conf /etc/nginx/nginx.conf
+COPY --chmod=0644 nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=build --chmod=u=rwX,go=rX /app/dist/ /usr/share/nginx/html/
 USER nginx
 # Validate the real runtime configuration as the unprivileged user during Build.
 RUN nginx -t
