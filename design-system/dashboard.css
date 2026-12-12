@@ -1,6 +1,5 @@
 /* Canonical authenticated dashboard; product content and access remain independent. */
 .mumix-shared-dashboard{--dashboard-line:#dce3e9;--dashboard-ink:#253746;--dashboard-muted:#52616e;width:100%;min-width:0;min-height:100svh;background:#f5f7fa;color:var(--dashboard-ink);font:400 15px/1.55 system-ui,sans-serif}
-.mumix-shared-dashboard[data-dashboard-product="wedding"]{--dashboard-accent:#9a536c}
 .mumix-shared-dashboard[data-dashboard-product="cash"]{--dashboard-accent:#245bc2}
 .mumix-shared-dashboard[data-dashboard-product="order"]{--dashboard-accent:#14654c}
 .mumix-shared-dashboard[data-dashboard-product="booking"]{--dashboard-accent:#7856b8}

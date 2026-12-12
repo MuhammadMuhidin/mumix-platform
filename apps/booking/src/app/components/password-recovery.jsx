@@ -15,12 +15,12 @@ const linkProblems = {
 
 /**
  * @param {{mode:"forgot"|"change"|"confirm-email", endpoint:string, loginPath:string, forgotPath:string,
- * product?:string, maxEmailLength?:number, wedding?:boolean,
+ * product?:string, maxEmailLength?:number,
  * request?:(path:string, init:RequestInit)=>Promise<Response>}} props
  */
 export default function PasswordRecovery({
   mode, endpoint, loginPath, forgotPath, product, maxEmailLength = 254,
-  wedding = false, request = fetch,
+  request = fetch,
 }) {
   const forgot = mode === "forgot";
   const confirmEmail = mode === "confirm-email";
@@ -96,7 +96,7 @@ export default function PasswordRecovery({
   }
 
   return (
-    <div className={wedding ? "mumix-auth-wrap mumix-wedding-auth" : "mumix-auth-wrap"} ref={captureLink}>
+    <div className="mumix-auth-wrap" ref={captureLink}>
       <section className="mumix-auth-card" aria-labelledby="password-recovery-title">
         <div className="mumix-auth-heading">
           {product && <p className="mumix-auth-eyebrow">{product}</p>}

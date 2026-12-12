@@ -1,4 +1,4 @@
-/* Shared Wedding-style viewport reveal; opt-in only. */
+/* Shared viewport reveal; opt-in only. */
 @media (prefers-reduced-motion: no-preference) {
   .will-reveal {
     opacity: 0;

@@ -2,7 +2,6 @@
 import Link from 'next/link';
 import {useEffect,useId,useRef,useState} from 'react';
 const brands={
- Wedding:'M3 5h18v14H3zM3 6l9 7 9-7',
  Cash:'M3 6h18v13H3zM3 10h18M15 14h6M17 14h.01',
  Order:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4',
  Booking:'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16m-12 5 3 3 5-5'

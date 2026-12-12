@@ -1,4 +1,4 @@
-/* Wedding storefront reference; isolated from product-specific loading styles. */
+/* Shared storefront reference; isolated from product-specific loading styles. */
 .mumix-landing-skeleton {
   box-sizing: border-box;
   width: min(68rem, calc(100% - 2rem));
