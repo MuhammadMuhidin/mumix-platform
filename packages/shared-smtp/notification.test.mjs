@@ -7,12 +7,12 @@ const account = '00000000-0000-4000-8000-000000000001';
 const deadline = new Date('2027-01-01T17:30:00Z');
 
 test('system notification catalog matches the agreed product scope', () => {
-  assert.equal(Object.keys(NOTIFICATION_EVENTS).length, 21);
-  const counts = Object.fromEntries(['wedding', 'order', 'booking', 'cash'].map(product => [
+  assert.equal(Object.keys(NOTIFICATION_EVENTS).length, 16);
+  const counts = Object.fromEntries(['order', 'booking', 'cash'].map(product => [
     product, Object.values(NOTIFICATION_EVENTS).filter(e => e.products.includes(product)).length,
   ]));
-  assert.deepEqual(counts, { wedding: 9, order: 10, booking: 14, cash: 12 });
-  for (const [product, kind] of [['wedding', 'subscription.activated'], ['order', 'booking.created'], ['booking', 'cash.proof-ready'], ['order', 'subscription.revoked'], ['cash', 'constructor']]) {
+  assert.deepEqual(counts, { order: 10, booking: 14, cash: 12 });
+  for (const [product, kind] of [['order', 'booking.created'], ['booking', 'cash.proof-ready'], ['order', 'subscription.revoked'], ['cash', 'constructor']]) {
     assert.throws(() => notificationEvent(product, kind), /INVALID_NOTIFICATION_EVENT/);
   }
   assert.ok(notificationEvent('order', 'account.password-updated').priority < notificationEvent('order', 'subscription.reminder-1').priority);
@@ -33,7 +33,7 @@ test('stable deduplication identity isolates products, accounts, event type and 
 
 test('reminders use WIB calendar days across month and year boundaries', () => {
   assert.equal(notificationReminderAt('cash', 'subscription.reminder-7', deadline).toISOString(), '2026-12-26T01:00:00.000Z');
-  assert.equal(notificationReminderAt('wedding', 'invitation.reminder-1', deadline).toISOString(), '2027-01-01T01:00:00.000Z');
+  assert.equal(notificationReminderAt('order', 'subscription.reminder-1', deadline).toISOString(), '2027-01-01T01:00:00.000Z');
   assert.throws(() => notificationReminderAt('cash', 'subscription.expired', deadline), /NOT_A_REMINDER/);
   assert.throws(() => notificationReminderAt('cash', 'subscription.reminder-1', new Date(NaN)));
 });

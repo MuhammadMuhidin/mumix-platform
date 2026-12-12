@@ -20,7 +20,6 @@ import warnings
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / ".env.smtp"
 RUNTIMES = {
-    "wedding": ("wedding-frontend", "/usr/bin/node"),
     "order": ("order-frontend", "/usr/bin/node"),
     "booking": ("booking-frontend", "/usr/local/bin/node"),
     "cash": ("cash-frontend", "/usr/local/bin/node"),
@@ -160,7 +159,7 @@ try {{
 }}
 """
     # Preserve only the success/failure code because SMTP errors may echo secrets.
-    subprocess.run(["docker", "exec", "-i", *(["-w", "/app/auth"] if product == "wedding" else []), container, node, "--input-type=module"],
+    subprocess.run(["docker", "exec", "-i", container, node, "--input-type=module"],
                    input=script, text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                    check=True, timeout=75)
     if recipient:
