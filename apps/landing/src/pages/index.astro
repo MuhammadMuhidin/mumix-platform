@@ -5,7 +5,6 @@ import '../styles/media-skeleton.css';
 import '../styles/scroll-reveal.css';
 import EcosystemFooter from '../components/ecosystem-footer.astro';
 import ProductPreview from '../components/ProductPreview.astro';
-const wedding = { type: 'Undangan digital', href: 'https://wedding.mumix.biz.id/', description: 'Buat undangan pernikahan digital yang elegan. Pilih desain, lengkapi detail, dan bagikan kepada orang terkasih.', features: ['Desain pilihan', 'RSVP & ucapan', 'Galeri & video'], icon: 'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z' };
 const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', description: 'Catat kas masuk, kas keluar, saldo, dan laporan keuangan dengan lebih teratur.', features: ['Kas masuk & keluar', 'Saldo', 'Laporan'], icon: 'M3 6h18v13H3z M3 9h18 M15 13h6 M16 15h.01' };
 ---
 <!doctype html>
@@ -13,7 +12,7 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Mumix, rumah bagi berbagai aplikasi digital. Jelajahi Mumix Wedding, Cash, Order dan Booking untuk undangan digital, kas, pemesanan dan reservasi." />
+  <meta name="description" content="Mumix, rumah bagi berbagai aplikasi digital. Jelajahi Mumix Cash, Order dan Booking untuk pengelolaan kas, pemesanan dan reservasi." />
   <meta name="theme-color" content="#f5f7fa" />
   <link rel="canonical" href="https://www.mumix.biz.id/" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
@@ -27,15 +26,10 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
     <div class="hero-copy">
       <p class="eyebrow"><span class="sparkle" aria-hidden="true">✳</span> SATU RUMAH, BANYAK SOLUSI</p>
       <h1 id="hero-title">Ruang digital untuk <em>hal-hal berarti.</em></h1>
-      <p class="lead">Temukan aplikasi digital untuk undangan pernikahan, pengelolaan kas, pemesanan dan reservasi. Dirancang agar kebutuhan Anda lebih mudah dikelola.</p>
+      <p class="lead">Temukan aplikasi digital untuk pengelolaan kas, pemesanan dan reservasi. Dirancang agar kebutuhan Anda lebih mudah dikelola.</p>
       </div>
     <div class="hero-art" aria-hidden="true">
       <div class="hero-orbit"></div>
-      <div class="hero-tile hero-tile-wedding">
-        <span>Undangan digital</span>
-        <img data-mumix-media src="/assets/wedding-illustration.svg" alt="" width="480" height="520" />
-        <strong>Wedding</strong>
-      </div>
       <div class="hero-tile hero-tile-cash">
         <span>Pengelolaan kas</span>
         <svg viewBox="0 0 144 74" aria-hidden="true">
@@ -51,51 +45,7 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
     </div>
   </section>
   <section id="produk" class="products shell" aria-labelledby="product-title">
-    <div class="section-heading" data-reveal><div><p class="eyebrow">KATALOG APLIKASI</p><h2 id="product-title">Temukan yang <em>Anda butuhkan.</em></h2></div><p>Pilih aplikasi sesuai kebutuhan Anda, dari undangan digital hingga pengelolaan kegiatan sehari-hari.</p></div>
-    <article class="featured" data-product-card="wedding" data-reveal>
-      <div class="featured-art">
-        <img class="feature-floral" src="/assets/blossom.svg" alt="" width="320" height="300" />
-        <div class="wedding-preview">
-          <img class="phone" data-mumix-media src="/assets/wedding-illustration.svg" alt="" width="480" height="520" loading="lazy" />
-          <svg class="preview-svg" viewBox="0 0 164 162" role="img" aria-label="Pilih tema, isi data mempelai dan acara, bagikan undangan lewat WhatsApp, lalu terima konfirmasi Hadir dari tamu.">
-            <path class="preview-connector" d="M18 20v117" />
-            <g class="preview-step">
-              <rect class="preview-panel" x="4" y="4" width="156" height="34" rx="8" />
-              <circle class="preview-indicator" cx="18" cy="21" r="4" />
-              <text x="30" y="18">Pilih tema</text>
-              <text class="preview-detail" x="30" y="31">Desain undangan</text>
-            </g>
-            <g class="preview-step">
-              <rect class="preview-panel" x="4" y="43" width="156" height="34" rx="8" />
-              <circle class="preview-indicator" cx="18" cy="60" r="4" />
-              <text x="30" y="57">Isi data</text>
-              <text class="preview-detail" x="30" y="70">Mempelai dan acara</text>
-            </g>
-            <g class="preview-step">
-              <rect class="preview-panel" x="4" y="82" width="156" height="34" rx="8" />
-              <circle class="preview-indicator" cx="18" cy="99" r="4" />
-              <text x="30" y="96">Bagikan undangan</text>
-              <text class="preview-detail" x="30" y="109">Lewat WhatsApp</text>
-            </g>
-            <g class="preview-step">
-              <rect class="preview-panel preview-confirmed" x="4" y="121" width="156" height="34" rx="8" />
-              <circle class="preview-indicator" cx="18" cy="138" r="4" />
-              <text x="30" y="135">Tamu pilih Hadir</text>
-              <text class="preview-detail" x="30" y="148">RSVP tercatat</text>
-            </g>
-          </svg>
-        </div>
-        <div class="photo-caption">MUMIX WEDDING <span aria-hidden="true">✧</span></div>
-      </div>
-      <div class="feature-copy">
-                <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={wedding.icon}/></svg></div>
-        <p class="eyebrow">{wedding.type}</p>
-        <h3>Mumix <em>Wedding</em></h3>
-        <p>{wedding.description}</p>
-        <ul class="tags" aria-label="Fitur Wedding">{wedding.features.map((feature) => <li>{feature}</li>)}</ul>
-        <a class="button primary" href={wedding.href}>Buka Mumix Wedding <span aria-hidden="true">↗</span></a>
-      </div>
-    </article>
+    <div class="section-heading" data-reveal><div><p class="eyebrow">KATALOG APLIKASI</p><h2 id="product-title">Temukan yang <em>Anda butuhkan.</em></h2></div><p>Pilih aplikasi sesuai kebutuhan Anda, untuk pengelolaan kegiatan sehari-hari.</p></div>
     <article class="featured cash-card" data-product-card="cash" data-reveal>
       <div class="featured-art cash-art">
         <div class="cash-product-preview">

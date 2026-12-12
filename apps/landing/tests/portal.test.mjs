@@ -2,13 +2,11 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
-test('portal provides active links to all four products', () => {
+test('portal provides active links to all three products', () => {
   assert.match(html, /<title>Mumix —/);
-  assert.match(html, /href="https:\/\/wedding\.mumix\.biz\.id\//);
-  assert.doesNotMatch(html, />Buka (Wedding|Cash) /);
-  assert.equal((html.match(/href="https:\/\/(wedding|cash|order|booking)\.mumix\.biz\.id\/"/g) ?? []).length, 4);
+  assert.doesNotMatch(html, />Buka Cash /);
+  assert.equal((html.match(/href="https:\/\/(cash|order|booking)\.mumix\.biz\.id\/"/g) ?? []).length, 3);
   assert.match(html, /<svg\b[^>]*class="preview-svg cash-preview"/);
-  assert.match(html, />Pilih tema<\/text>[\s\S]*>Isi data<\/text>[\s\S]*>Bagikan undangan<\/text>[\s\S]*>Tamu pilih Hadir<\/text>/);
   assert.match(html, />Catat arus kas<\/text>[\s\S]*>Pilih dan bayar tagihan<\/text>[\s\S]*>Saldo bertambah<\/text>[\s\S]*>Buat laporan<\/text>[\s\S]*>Publikasikan laporan<\/text>/);
   assert.match(html, />Rp4\.250\.000<\/text>/);
   assert.doesNotMatch(html, /preview-pause|preview-control/);
@@ -18,7 +16,7 @@ test('portal provides active links to all four products', () => {
   assert.doesNotMatch(html, /Mumix Store/);
 });
 test('portal references local artwork', () => {
-  for (const path of ['blossom.svg', 'wedding-illustration.svg', 'favicon.svg']) {
+  for (const path of ['favicon.svg']) {
     assert.match(html, new RegExp('/assets/' + path.replace('.', '\\.')));
     assert.ok(readFileSync(new URL('../dist/assets/' + path, import.meta.url)).length > 0);
   }
@@ -59,7 +57,7 @@ test('Order and Booking have active links and workflow artwork',()=>{for(const p
 test('all product cards use their canonical brand accent and one direct CTA', () => {
   const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
   const brand = readFileSync(new URL('../src/styles/brand.css', import.meta.url), 'utf8');
-  for (const product of ['wedding', 'cash', 'order', 'booking']) {
+  for (const product of ['cash', 'order', 'booking']) {
     const canonical = brand.match(new RegExp('data-product="' + product + '"\\]\\{--mumix-brand-accent:(#[0-9a-f]{6})'))?.[1];
     assert.ok(canonical, product);
     assert.ok(css.includes('[data-product-card="' + product + '"], .hero-tile-' + product + ' { --portal-accent: ' + canonical + ';'), product);
@@ -101,7 +99,7 @@ test('scroll navigation is loaded externally and all anchors resolve', () => {
 
 
 test('static landing progressively enhances pending image previews without hiding content', () => {
-  assert.equal((html.match(/<img\b[^>]*data-mumix-media(?=[\s=>])/g) ?? []).length, 2);
+  assert.equal((html.match(/<img\b[^>]*data-mumix-media(?=[\s=>])/g) ?? []).length, 0);
   assert.match(html, /<script\b[^>]*src="\/assets\/landing-media\.js\?v=1"/);
   assert.doesNotMatch(html, /data-mumix-media-state="loading"/);
   assert.ok(readFileSync(new URL('../dist/assets/landing-media.js', import.meta.url)).length > 0);
@@ -113,4 +111,9 @@ test('static landing loads the external copyright updater under its existing CSP
   for (const asset of ['landing-copyright.js', 'copyright-year.js']) {
     assert.ok(readFileSync(new URL('../dist/assets/' + asset, import.meta.url)).length > 0);
   }
+});
+
+test('retired product is absent from the rendered catalogue and assets', () => {
+  assert.doesNotMatch(html, /wedding|undangan pernikahan|blossom\.svg/i);
+  assert.equal((html.match(/data-product-card=/g) ?? []).length, 3);
 });

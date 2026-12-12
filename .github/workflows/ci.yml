@@ -159,7 +159,7 @@ jobs:
           docker compose up -d --wait --wait-timeout 90 --no-build
           docker compose exec -T frontend wget -q -O - http://127.0.0.1:8080/ | python3 -B ../../infra/http/assert-page.py footer
           docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/healthz
-          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/assets/wedding-illustration.svg
+          docker compose exec -T frontend wget -q -O /dev/null http://127.0.0.1:8080/assets/favicon.svg
           docker compose exec -T frontend nginx -t
           # Use the same digest-pinned Node base as Landing's build, not a floating probe image.
           probe=$(awk '$1=="FROM" && $2 ~ /^node:24-alpine@sha256:/ {print $2}' Dockerfile)
