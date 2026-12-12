@@ -66,10 +66,10 @@ test('mailer uses per-product identity, rejects headers and verifies acceptance 
   const mailer = createMailer(options => ({
     async verify() { assert.equal(options.requireTLS, true); },
     async sendMail(message) { sent = message; return { accepted: [message.to] }; },
-  }), env, 'wedding');
+  }), env, 'order');
   await mailer.verify();
   assert.deepEqual(await mailer.send({ to:'customer@example.com', subject:'Buat password', text:'text', html:'<p>text</p>' }), { status:'accepted' });
-  assert.deepEqual(sent.from, { name:'Mumix Wedding', address:'test@example.com' });
+  assert.deepEqual(sent.from, { name:'Mumix Order', address:'test@example.com' });
   await assert.rejects(mailer.send({ to:'customer@example.com', subject:'x\r\nBcc: x', text:'x', html:'x' }));
   const reject = createMailer(() => ({ async sendMail() { return { accepted: [] }; } }), env, 'cash');
   await assert.rejects(reject.send({ to:'customer@example.com', subject:'x', text:'x', html:'x' }), /SMTP_NOT_ACCEPTED/);
@@ -109,7 +109,7 @@ test('Prisma query bindings preserve repeated and out-of-order parameters separa
 });
 
 test('email change notice uses old address and contains no credential or recovery link', () => {
-  for (const product of ['wedding', 'order', 'booking', 'cash']) {
+  for (const product of ['order', 'booking', 'cash']) {
     const message = renderEmailChangeNotice(product, { to: 'old@example.test', messageId: '<notice@example.test>' });
     assert.equal(message.to, 'old@example.test');
     assert.match(message.subject, /Permintaan perubahan email akun/);

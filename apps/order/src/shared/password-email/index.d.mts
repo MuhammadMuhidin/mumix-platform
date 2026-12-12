@@ -1,5 +1,5 @@
 // Synced from packages/shared-smtp. Run packages/shared-smtp/sync.py.
-export type Product = 'wedding' | 'order' | 'booking' | 'cash';
+export type Product = 'order' | 'booking' | 'cash';
 export type Purpose = 'setup' | 'reset';
 export type LinkPurpose = Purpose | 'email-change';
 
