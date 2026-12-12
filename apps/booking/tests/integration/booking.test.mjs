@@ -53,6 +53,22 @@ test('database RLS denies missing scope, foreign reads and writes, and resets af
  await assert.rejects(()=>tx(async c=>{await tenantScope(c,f.t);await tenantScope(c,g.t);}),e=>e.status===403);
 });
 test('foreign service from another tenant and stale prices are rejected',async()=>{const f=await fixture(),g=await fixture();await assert.rejects(()=>availability(f.slug,{...f.range,serviceId:g.s}));const x=await request(f);await q('UPDATE services SET price=20000 WHERE tenant_id=$1 AND id=$2',[f.t,f.s]);await assert.rejects(()=>createBooking(f.slug,x),e=>e.status===409);});
+test('private booking resolver exposes only the exact identifiers, not unscoped booking rows',async()=>{
+ const f=await fixture(),g=await fixture();
+ const b=await createBooking(f.slug,await request(f));
+ const {digest}=await import('../../src/server/auth.mjs');
+ const {tx,tenantScope}=await import('../../src/server/db.mjs');
+ const hash=digest(b.token);
+ await tx(async c=>{
+  assert.equal((await c.query('SELECT id FROM bookings WHERE private_token_hash=$1',[hash])).rowCount,0);
+  assert.deepEqual((await c.query('SELECT * FROM public.resolve_private_booking($1)',[hash])).rows,[{tenant_id:f.t,id:b.id}]);
+  assert.equal((await c.query('SELECT * FROM public.resolve_private_booking($1)',['invalid'])).rowCount,0);
+  assert.equal((await c.query('SELECT * FROM public.resolve_private_booking($1)',[digest(randomUUID())])).rowCount,0);
+  await tenantScope(c,g.t);
+  assert.equal((await c.query('SELECT * FROM public.resolve_private_booking($1)',[hash])).rowCount,0);
+ });
+ assert.equal((await status(b.token)).id,b.id);
+});
 test('runtime readiness uses the actual restricted PostgreSQL role',async()=>{
  assert.equal(await runtimeRoleReady(),true);
  const {rows:[grants]}=await q(`SELECT has_table_privilege(current_user,'public.ledger','UPDATE,DELETE,TRUNCATE,TRIGGER') AS ledger,

@@ -25,9 +25,7 @@ export async function publicCatalog(slug,a=null,connection=null){
 export async function privateBooking(c,raw,{lock=false}={}){
  if(typeof raw!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(raw))throw new HttpError(404,'Reservasi tidak ditemukan');
  const hash=digest(raw);
- await c.query("SELECT set_config('booking.private_token_hash',$1,true)",[hash]);
- const found=(await c.query('SELECT tenant_id,id FROM bookings WHERE private_token_hash=$1',[hash])).rows[0];
- await c.query("SELECT set_config('booking.private_token_hash','',true)");
+ const found=(await c.query('SELECT tenant_id,id FROM public.resolve_private_booking($1)',[hash])).rows[0];
  if(!found)throw new HttpError(404,'Reservasi tidak ditemukan');
  await tenantScope(c,found.tenant_id);
  const t=lock?await tenantLock(c,found.tenant_id):(await c.query('SELECT * FROM tenants WHERE id=$1',[found.tenant_id])).rows[0];

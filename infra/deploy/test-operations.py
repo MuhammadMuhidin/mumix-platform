@@ -229,6 +229,12 @@ class OperationsTests(unittest.TestCase):
         (root / "apps/wedding/file").write_text("wedding\n")
         cash = root / "apps/cash/file"
         cash.write_text("cash v1\n")
+        scanner = root / "infra/scanner"
+        scanner.mkdir()
+        (scanner / "manage.sh").write_text("exit 1\n")
+        (root / "packages").mkdir()
+        shared = root / "packages/shared.txt"
+        shared.write_text("baseline shared contract\n")
 
         def git(*args):
             return subprocess.check_output(["git", "-c", "user.name=Test", "-c", "user.email=test@example.test", *args],
@@ -243,13 +249,14 @@ class OperationsTests(unittest.TestCase):
         result = self.run_make("update", "wedding", root, DEPLOYED_REVISION=baseline)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls(), [])
-        # A shared implementation change must reach the scanner preflight, not skip Docker.
-        scanner = root / "infra/scanner"
-        scanner.mkdir()
-        (scanner / "manage.sh").write_text("exit 1\n")
-        (root / "packages").mkdir()
-        (root / "packages/shared.txt").write_text("new shared contract\n")
-        git("add", "packages", "infra/scanner")
+        # A dirty shared input must fail before Docker or revision skip.
+        shared.write_text("new shared contract\n")
+        result = self.run_make("update", "wedding", root, DEPLOYED_REVISION=baseline)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checkout rilis produk yang bersih", result.stderr)
+        self.assertEqual(self.calls(), [])
+        # Only the shared package changes; the scanner fixture was already committed.
+        git("add", "packages/shared.txt")
         git("commit", "-qm", "shared change")
         result = self.run_make("update", "wedding", root, DEPLOYED_REVISION=baseline)
         self.assertNotEqual(result.returncode, 0)

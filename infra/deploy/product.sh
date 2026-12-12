@@ -14,7 +14,9 @@ case "$action" in config|status|verify|build|deploy|update|resources|restart|rol
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 
-if [[ $action == update ]] && ! git diff --quiet HEAD -- "apps/$product" infra/deploy; then
+# The same input boundary applies to dirty-check and revision-skip decisions.
+shared_inputs=(packages design-system infra Makefile)
+if [[ $action == update ]] && ! git diff --quiet HEAD -- "apps/$product" "${shared_inputs[@]}"; then
   echo 'Update membutuhkan checkout rilis produk yang bersih.' >&2
   exit 1
 fi
@@ -27,7 +29,7 @@ if [[ $action == update && -n ${DEPLOYED_REVISION:-} ]]; then
   fi
   current_tree=$(git rev-parse --verify "HEAD:apps/$product")
   # Shared implementation changes must not be skipped by a product-only tree comparison.
-  if [[ $deployed_tree == "$current_tree" ]] && git diff --quiet "$DEPLOYED_REVISION" HEAD -- packages design-system infra Makefile; then
+  if [[ $deployed_tree == "$current_tree" ]] && git diff --quiet "$DEPLOYED_REVISION" HEAD -- "${shared_inputs[@]}"; then
     printf '%s\n' "Tree $product sama dengan rilis aktif. Tidak ada operasi Docker."
     exit 0
   fi

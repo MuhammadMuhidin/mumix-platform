@@ -4,7 +4,7 @@ export function db(){if(!process.env.DATABASE_URL)throw new Error('DATABASE_URL 
 export async function tx(work,{readOnly=false}={}){
 
  const c=await db().connect();let discarded=false;
- try{await c.query(readOnly?'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY':'BEGIN'); await c.query("SELECT set_config('booking.tenant_id','',true),set_config('booking.private_token_hash','',true)"); const result=await work(c);await c.query('COMMIT');return result;}
+ try{await c.query(readOnly?'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY':'BEGIN'); await c.query("SELECT set_config('booking.tenant_id','',true)"); const result=await work(c);await c.query('COMMIT');return result;}
  catch(e){try{await c.query('ROLLBACK');}catch{discarded=true;c.release(true);}throw e;}finally{if(!discarded)c.release();}
 }
 // Never change a transaction from one tenant to another. No global bypass.
@@ -12,7 +12,7 @@ export async function tenantScope(c,id){
  if(typeof id!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw new HttpError(403,'Akses ditolak');
  const current=(await c.query("SELECT current_setting('booking.tenant_id',true) AS tenant")).rows[0]?.tenant;
  if(current&&current!==id.toLowerCase())throw new HttpError(403,'Akses ditolak');
- await c.query("SELECT set_config('booking.tenant_id',$1,true),set_config('booking.private_token_hash','',true)",[id.toLowerCase()]);
+ await c.query("SELECT set_config('booking.tenant_id',$1,true)",[id.toLowerCase()]);
 }
 export async function tenantQuery(id,sql,values){return tx(async c=>{await tenantScope(c,id);return c.query(sql,values);},{readOnly:true});}
 export async function tenantLock(c,id){await tenantScope(c,id);const {rows}=await c.query('SELECT * FROM tenants WHERE id=$1 FOR UPDATE',[id]);if(!rows[0])throw new HttpError(404,'Tidak ditemukan');return rows[0];}
@@ -33,6 +33,11 @@ export async function runtimeRoleReady(){
         AND NOT pg_has_role(current_user,c.relowner,'MEMBER')
         AND EXISTS(SELECT 1 FROM pg_policy p WHERE p.polrelid=c.oid AND p.polname='booking_tenant_scope'
           AND p.polqual IS NOT NULL AND p.polwithcheck IS NOT NULL AND p.polroles=ARRAY[(SELECT oid FROM pg_roles WHERE rolname='booking_runtime')]))= 17
+   AND EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+     WHERE p.oid=to_regprocedure('public.resolve_private_booking(text)')
+       AND n.nspname='public' AND p.prosecdef
+       AND pg_get_userbyid(p.proowner)='booking_migrator'
+       AND has_function_privilege(current_user,p.oid,'EXECUTE'))
    AND NOT has_table_privilege(current_user,'public.ledger','UPDATE,DELETE,TRUNCATE,TRIGGER')
    AND NOT has_table_privilege(current_user,'public.audit_events','UPDATE,DELETE,TRUNCATE,TRIGGER')) AS safe FROM pg_roles WHERE rolname=current_user`);
  return rows[0]?.safe===true;

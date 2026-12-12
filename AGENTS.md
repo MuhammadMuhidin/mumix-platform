@@ -5,6 +5,9 @@
 - Hindari laporan fase, changelog manual, riwayat migrasi repository, rencana spekulatif dan duplikasi dokumentasi. Riwayat kerja berada di Git/PR; hasil verifikasi melekat pada revisi yang diuji. Pertahankan atribusi, keputusan keamanan, acceptance criteria dan runbook yang masih diperlukan.
 - Jaga isolasi data, database, sesi, credential, network, volume, state operator dan identitas Compose per produk. Jangan mengubah logic, UI, API atau skema di luar scope yang disetujui.
 - Operasi server harus menunjuk produk eksplisit. Dilarang deploy/merge tanpa persetujuan, prune global, menghapus volume, atau mengubah migrasi database yang telah diterapkan.
+- Standardisasi kontrak lintas produk sebelum menambah implementasi: satu sumber kebenaran untuk perilaku yang sama, adapter hanya untuk perbedaan domain yang nyata. Jangan membuat solusi case-by-case, placeholder, status sukses palsu, atau kapabilitas separuh jadi yang dianggap production-ready.
+- Cash menjadi acuan kontrak keamanan database untuk semua produk yang memiliki database; implementasikan isolasi tenant dan batas role sesuai domain, dengan pengujian PostgreSQL nyata. Tidak ada bypass runtime untuk mengejar konsistensi semu.
+- Pertahankan antarmuka Makefile dan workflow operasional existing. Jangan menambah target, dependency, service, atau konfigurasi operator baru tanpa kebutuhan yang terverifikasi dan persetujuan eksplisit.
 - Utamakan perubahan nyata pada kode jika tugas meminta implementasi. PR memuat scope, bukti tes yang benar-benar dijalankan, risiko, gap, dan rollback bila relevan. Perbarui dokumentasi yang terdampak bersama perubahan kode.
 
 ## Anti-AI-slop (wajib untuk seluruh produk MUMIX)

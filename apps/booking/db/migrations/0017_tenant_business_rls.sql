@@ -27,11 +27,19 @@ BEGIN
 END
 $rls$;
 
--- A private token lookup may return only its exact booking before tenant scope is
--- bound. It is SELECT-only; the normal tenant policy remains mandatory for writes.
-CREATE POLICY booking_private_token_lookup ON public.bookings FOR SELECT TO booking_runtime
- USING (NULLIF(current_setting('booking.tenant_id', true), '') IS NULL
-   AND private_token_hash = NULLIF(current_setting('booking.private_token_hash', true), ''));
+-- Narrow resolver follows the Cash SECURITY DEFINER pattern. It exposes only
+-- tenant and booking identifiers for an exact token digest, never a booking row.
+-- The migration owner has an explicit policy; runtime cannot assume that role.
+CREATE FUNCTION public.resolve_private_booking(p_hash text)
+RETURNS TABLE(tenant_id uuid,id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $resolver$
+ SELECT b.tenant_id,b.id FROM public.bookings b
+ WHERE p_hash COLLATE "C" ~ '^[0-9a-f]{64}$' AND b.private_token_hash=p_hash
+ AND (NULLIF(current_setting('booking.tenant_id',true),'') IS NULL
+      OR b.tenant_id=NULLIF(current_setting('booking.tenant_id',true),'')::uuid)
+$resolver$;
+REVOKE ALL ON FUNCTION public.resolve_private_booking(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.resolve_private_booking(text) TO booking_runtime;
 
 -- Append-only records are protected by grants as well as existing triggers.
 REVOKE UPDATE, DELETE, TRUNCATE, TRIGGER, REFERENCES ON public.ledger, public.audit_events FROM booking_runtime;
