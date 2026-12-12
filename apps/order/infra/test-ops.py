@@ -186,7 +186,7 @@ class PendingUpdateRecovery(unittest.TestCase):
 
     def test_backup_failure_restores_writer_without_running_migrations(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp)
+            path = Path(tmp) / ".state" / "order"
             pending_path = path / "pending.json"
             failure = ops.subprocess.CalledProcessError(1, ["backup"])
             with patch.dict(os.environ, {}, clear=True), \

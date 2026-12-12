@@ -14,13 +14,16 @@ def directory(path, *, private=True, create=False, parents=False):
     """Validate without following a symlink or silently repairing existing state."""
     path = Path(path)
     try:
-        if create:
-            path.mkdir(mode=0o700, exist_ok=True, parents=parents)
         info = path.lstat()
     except FileNotFoundError:
         if not create:
             return False
-        raise
+        try:
+            path.mkdir(mode=0o700, parents=parents)
+        except FileExistsError:
+            # Validate a concurrent creation, including a dangling symlink.
+            pass
+        info = path.lstat()
     if stat.S_ISLNK(info.st_mode):
         raise ValueError(f"Direktori state tidak boleh symlink: {path}")
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid():

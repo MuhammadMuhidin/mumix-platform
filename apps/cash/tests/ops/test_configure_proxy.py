@@ -15,8 +15,12 @@ class ConfigureProxyTest(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.product = self.root / "checkout" / "apps" / "cash"
+        checkout = self.root / "checkout"
+        self.product = checkout / "apps" / "cash"
         self.product.mkdir(parents=True)
+        shared = checkout / "infra" / "deploy"
+        shared.mkdir(parents=True)
+        shutil.copyfile(ROOT / "infra" / "deploy" / "operator_state.py", shared / "operator_state.py")
         (self.product / "infra").mkdir()
         self.script = self.product / "infra" / "configure.py"
         shutil.copyfile(ROOT / "apps" / "cash" / "infra" / "configure.py", self.script)

@@ -57,6 +57,23 @@ class OperatorStateTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "symlink"):
                 operator_state.product_preflight(path, "cash", environ={"CASH_STATE_ROOT": str(link)})
 
+    def test_create_rejects_existing_and_dangling_symlinks(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            existing = root / "existing"
+            existing.mkdir(mode=0o700)
+            for target in (existing, root / "missing"):
+                for parents in (False, True):
+                    with self.subTest(target=target, parents=parents):
+                        link = root / "link"
+                        link.symlink_to(target)
+                        with self.assertRaisesRegex(ValueError, "symlink"):
+                            operator_state.directory(link, create=True, parents=parents)
+                        self.assertTrue(link.is_symlink())
+                        self.assertEqual(link.readlink(), target)
+                        link.unlink()
+            self.assertFalse((root / "missing").exists())
+
     def test_private_atomic_replacement(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "release.json"
