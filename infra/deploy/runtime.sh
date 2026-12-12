@@ -1,4 +1,4 @@
-# Runtime helpers shared by the Landing and Wedding operator entry points.
+# Runtime helpers shared by the Landing operator entry point.
 existing_containers() {
   local project=$1 service container name
   shift

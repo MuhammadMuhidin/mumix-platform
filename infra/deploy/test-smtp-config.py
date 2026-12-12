@@ -75,8 +75,7 @@ class SmtpConfigurationTests(unittest.TestCase):
                 files = ["docker-compose.yml"]
                 if product == "cash":
                     files.append("docker-compose.runtime.yml")
-                if product != "wedding":
-                    files.append("docker-compose.prod.yml")
+                files.append("docker-compose.prod.yml")
                 args = ["docker", "compose", "--env-file", "/dev/null", "-p", product, "--profile", "*"]
                 env = {"PATH": os.environ["PATH"], "MUMIX_SMTP_DIRECTORY": str(self.directory),
                        "COMPOSE_PROJECT_NAME": product}
@@ -93,11 +92,6 @@ class SmtpConfigurationTests(unittest.TestCase):
                     if name == service:
                         self.assertTrue(settings["SMTP_PASSWORD"] == self.password)
                         self.assertTrue(settings["SMTP_OUTBOX_KEY"] == f"{index:064x}")
-                if product == "wedding":
-                    self.assertIn("proxy", model["services"]["frontend"]["networks"])
-                    self.assertFalse(model["networks"]["smtp_egress"].get("internal", False))
-                    self.assertEqual([name for name, definition in model["services"].items()
-                                      if "smtp_egress" in definition.get("networks", {})], ["frontend"])
                 del env["MUMIX_SMTP_DIRECTORY"]
                 redacted = subprocess.check_output(args, cwd=app, env=env, text=True)
                 self.assertFalse(self.password in redacted, "Diagnostic output contains the SMTP App Password")

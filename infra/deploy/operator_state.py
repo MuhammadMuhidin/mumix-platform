@@ -39,7 +39,7 @@ def product_preflight(root, product, *, environ=None):
     """Check existing paths before any build; native operators create missing state."""
     if product == "landing":
         return
-    if product not in ("wedding", "order", "booking", "cash"):
+    if product not in ("order", "booking", "cash"):
         raise ValueError("Produk state tidak dikenal.")
     environ = os.environ if environ is None else environ
     state = Path(root) / "apps" / product / ".state"
@@ -52,10 +52,9 @@ def product_preflight(root, product, *, environ=None):
             state = Path(os.path.abspath(environ["CASH_STATE_ROOT"]))
     if not directory(state, private=product not in ("order", "booking")):
         return
-    if product != "wedding":
-        state = state / project
-        if not directory(state):
-            return
+    state = state / project
+    if not directory(state):
+        return
     if product != "cash":
         directory(state / "migration-backups")
     else:

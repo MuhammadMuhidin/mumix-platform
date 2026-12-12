@@ -84,7 +84,7 @@ class MigrationContractTest(unittest.TestCase):
             self.check()
 
     def test_inserted_older_migration(self):
-        self.write("apps/wedding/services/auth-service/prisma/migrations/0000_early/migration.sql", "SELECT 0;\n")
+        self.write("apps/order/prisma/migrations/0000_early/migration.sql", "SELECT 0;\n")
         self.commit()
         with self.assertRaisesRegex(ValueError, "ordered prefix"):
             self.check()

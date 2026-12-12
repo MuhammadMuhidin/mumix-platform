@@ -13,7 +13,7 @@ from decimal import Decimal, ROUND_CEILING
 from resources import SERVICES, docker, healthy, identity, inspect, require, size
 
 ROOT = Path(__file__).resolve().parents[2]
-PROJECTS = ("shared", "landing", "wedding", "order", "booking", "cash")
+PROJECTS = ("shared", "landing", "order", "booking", "cash")
 MIB = 1024**2
 STEP = 64 * MIB
 
@@ -182,8 +182,6 @@ def main():
             for kind in ("CPUS", "MEMORY"):
                 require(not any(key in os.environ for key in aliases(project, service, kind)),
                         "Hapus override resource shell sebelum adjustment.")
-    require(not any(key in os.environ for key in ("WEDDING_NODE_CPUS", "WEDDING_BACKEND_CPUS",
-            "WEDDING_WORKER_CPUS")), "Hapus override CPU Wedding.")
     dry = os.environ.get("RESOURCE_ADJUST_DRY_RUN", "0")
     require(dry in ("0", "1"), "RESOURCE_ADJUST_DRY_RUN harus 0 atau 1.")
     capacity_cpu, capacity_mem = docker("info", "--format", "{{.NCPU}} {{.MemTotal}}").split()

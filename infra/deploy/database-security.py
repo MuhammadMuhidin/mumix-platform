@@ -8,7 +8,7 @@ import json
 import re
 import subprocess
 
-PRODUCTS = ("landing", "wedding", "order", "booking", "cash")
+PRODUCTS = ("landing", "order", "booking", "cash")
 CONTRACTS = {
     "order": ("order_migrator", ("order_control", "order_tenant"),
               "outlets accounts outlet_settings opening_hours categories menu_items menu_options dining_tables payment_methods daily_sequences orders order_lines audit_events catalog_usage photo_cleanup subscriptions".split()),
@@ -17,9 +17,6 @@ CONTRACTS = {
     "cash": ("cash_migrator", ("cash_control", "cash_tenant", "cash_public"),
              "profiles slug_registry tenant_audit_events members memberships categories ledger_entries contribution_types contribution_rates invoices finance_requests receipts payments payment_allocations proof_tokens payment_proofs public_entries proof_invoice_items invoice_bookings".split()),
 }
-WEDDING = {"auth": ["User"], "order": ["Order"],
-           "invitation": ["Invitation", "GuestWish", "GuestRsvp", "OrderStatusEvent"],
-           "media": ["MediaOrder", "MediaAsset"]}
 CONTAINER = re.compile(r"[a-f0-9]{64}")
 # Fixed, catalog-only query. Never return policy expressions (which could contain literals).
 SQL = """
@@ -54,14 +51,9 @@ domain=$1
 roles=$2
 tables=$3
 case "$domain" in
- auth) db=$AUTH_DB_NAME; owner=$AUTH_DB_USER;;
- order) db=$ORDER_DB_NAME; owner=$ORDER_DB_USER;;
- invitation) db=$INVITATION_DB_NAME; owner=$INVITATION_DB_USER;;
- media) db=$MEDIA_DB_NAME; owner=$MEDIA_DB_USER;;
- single) db=$POSTGRES_DB; owner=;;
+ single) db=$POSTGRES_DB;;
  *) exit 2;;
 esac
-if [ "$domain" != single ]; then roles="$owner,$roles"; fi
 exec psql -X -qAt -w -v ON_ERROR_STOP=1 -U "${POSTGRES_USER:-postgres}" -d "$db" -v roles="$roles" -v tables="$tables"
 '''
 
@@ -107,7 +99,7 @@ def evaluate(product, domain, data, owner, runtime, tables):
         if product=="order" and table not in ("outlets","accounts","subscriptions"):
             add("control:"+table, bool(row and "order_control" not in row["direct_grants"]),
                 "no direct control business table grant")
-    if product in ("booking","wedding"):
+    if product == "booking":
         add("role-separation",False,"independent control/tenant/public boundaries not yet established")
     return {"product":product,"domain":domain,"status":"FAIL" if any(c["status"]=="FAIL" for c in checks) else "PASS",
             "checks":checks,"scope":"catalog and direct grants only; runtime behavior requires integration tests"}
@@ -118,8 +110,7 @@ def collect(product, run=command):
         return [{"product":product,"status":"PASS","scope":"no database"}]
     try:
         cid=container_id(product,run)
-        targets=[("single",*CONTRACTS[product])] if product!="wedding" else [
-            (domain,None,(domain+"_runtime",),tables) for domain,tables in WEDDING.items()]
+        targets=[("single",*CONTRACTS[product])]
         results=[]
         for domain,owner,runtime,tables in targets:
             roles=",".join(((owner,) if owner else ()) + runtime)

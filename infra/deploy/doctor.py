@@ -12,7 +12,6 @@ import public_health
 ROOT = Path(__file__).resolve().parents[2]
 SERVICES = {
     "landing": ("frontend",),
-    "wedding": ("frontend", "worker", "postgres", "redis-queue", "minio"),
     "order": ("frontend", "postgres", "minio"),
     "booking": ("frontend", "postgres", "minio"),
     "cash": ("frontend", "postgres", "minio"),
@@ -72,8 +71,7 @@ def disk_check(root=ROOT):
 
 def backup_marker(root=ROOT, now=None, product="cash"):
     state = root / "apps" / product / ".state"
-    if product != "wedding":
-        state = state / product
+    state = state / product
     marker = state / "last-backup.json"
     try:
         if marker.is_symlink() or not marker.is_file():
