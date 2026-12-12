@@ -38,21 +38,15 @@ class ClassifyTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(ci.classify(["apps/booking/" + path]), {"booking", "operations"})
 
-    def test_cash_only_excludes_wedding_and_landing(self):
+    def test_cash_only_excludes_other_products(self):
         self.assertEqual(ci.classify(["apps/cash/src/cash.ts"]), {"cash"})
         self.assertEqual(ci.classify(["apps/cash/infra/ops.py"]), {"cash", "operations"})
         self.assertEqual(ci.classify([".github/workflows/cash-verify.yml"]), ci.GATES)
 
     def test_docker_context_and_migration_paths_preserve_specific_gates(self):
-        self.assertEqual(ci.classify(["apps/wedding/services/backend/Dockerfile.dockerignore"]),
-                         {"wedding"})
-        self.assertEqual(ci.classify(["apps/wedding/services/order-service/prisma/migrations/123/migration.sql"]),
-                         {"wedding", "operations"})
         self.assertEqual(ci.classify(["apps/landing/docker-compose.yml"]), {"landing", "operations"})
         self.assertEqual(ci.classify(["apps/landing/Dockerfile"]), {"landing", "operations"})
         self.assertEqual(ci.classify(["apps/cash/Dockerfile"]), {"cash", "operations"})
-        self.assertEqual(ci.classify(["apps/wedding/services/backend/Dockerfile"]),
-                         {"wedding", "operations"})
 
     def test_shared_code_and_docs(self):
         self.assertEqual(ci.classify(["Makefile"]), ci.GATES)
@@ -76,7 +70,7 @@ class GitTests(unittest.TestCase):
         os.chdir(directory.name)
         self.git("init", "-q", "-b", "main")
         self.write("apps/cash/keep.txt")
-        self.write("apps/wedding/keep.txt")
+        self.write("apps/order/keep.txt")
         self.baseline = self.commit()
 
     def git(self, *args):
@@ -95,11 +89,11 @@ class GitTests(unittest.TestCase):
 
     def test_rename_across_products_includes_old_and_new_paths(self):
         filename = "apps/cash/renamed\nfile.txt"
-        self.git("mv", "apps/wedding/keep.txt", filename)
+        self.git("mv", "apps/order/keep.txt", filename)
         head = self.commit()
         paths = ci.changed_paths("push", self.baseline, head)
-        self.assertEqual(set(paths), {"apps/wedding/keep.txt", filename})
-        self.assertEqual(ci.classify(paths), {"wedding", "cash"})
+        self.assertEqual(set(paths), {"apps/order/keep.txt", filename})
+        self.assertEqual(ci.classify(paths), {"order", "cash"})
 
     def test_deletion_selects_the_old_product(self):
         Path("apps/cash/keep.txt").unlink()
@@ -111,11 +105,11 @@ class GitTests(unittest.TestCase):
         self.write("apps/cash/keep.txt", "changed\n")
         head = self.commit()
         self.git("switch", "-q", "main")
-        self.write("apps/wedding/keep.txt", "main changed\n")
+        self.write("apps/order/keep.txt", "main changed\n")
         base = self.commit()
         self.assertEqual(ci.select("pull_request", MAIN, base, head, ""), {"cash"})
         # Snapshot diff keeps both sides for a push that rewrites history.
-        self.assertEqual(ci.select("push", MAIN, base, head, ""), {"cash", "wedding"})
+        self.assertEqual(ci.select("push", MAIN, base, head, ""), {"cash", "order"})
 
     def test_more_than_three_hundred_changes_do_not_truncate_dispatch(self):
         for index in range(320):

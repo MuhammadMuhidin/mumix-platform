@@ -4,11 +4,10 @@ product=${1:-}
 action=${2:-}
 case "$product" in
   landing) project=landing ;;
-  wedding) project=wedding ;;
   cash) project=cash ;;
   order) project=order ;;
   booking) project=booking ;;
-  *) echo 'Pilih PRODUCT=landing, PRODUCT=wedding, PRODUCT=cash, PRODUCT=order, atau PRODUCT=booking.' >&2; exit 2 ;;
+  *) echo 'Pilih PRODUCT=landing, PRODUCT=cash, PRODUCT=order, atau PRODUCT=booking.' >&2; exit 2 ;;
 esac
 case "$action" in config|status|verify|build|deploy|update|resources|restart|rollback|admin|reset-password|logs|images) ;; *) exit 2 ;; esac
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -66,7 +65,7 @@ cd "$root/apps/$product"
 if [[ $product == order || $product == booking ]]; then exec python3 infra/ops.py "$action"; fi
 if [[ $product != cash ]]; then
   if [[ $action == resources ]]; then
-    for key in FRONTEND_CPUS FRONTEND_MEMORY WORKER_CPUS WORKER_MEMORY POSTGRES_CPUS POSTGRES_MEMORY REDIS_QUEUE_CPUS REDIS_QUEUE_MEMORY MINIO_CPUS MINIO_MEMORY WEDDING_NODE_CPUS WEDDING_WORKER_CPUS; do
+    for key in FRONTEND_CPUS FRONTEND_MEMORY WORKER_CPUS WORKER_MEMORY POSTGRES_CPUS POSTGRES_MEMORY REDIS_QUEUE_CPUS REDIS_QUEUE_MEMORY MINIO_CPUS MINIO_MEMORY; do
       if [[ -v "$key" ]]; then
         echo "Hapus override shell $key; gunakan .env produk." >&2
         exit 2
@@ -89,7 +88,6 @@ fi
 if [[ $action == images ]]; then
   case "$product" in
     landing) filters=(landing-frontend) ;;
-    wedding) filters=(wedding-frontend wedding-worker wedding-postgres wedding-redis wedding-minio 'wedding-migrate-*') ;;
     cash) filters=(cash-frontend cash-operator cash-postgres cash-minio) ;;
   esac
   for image in "${filters[@]}"; do
@@ -107,9 +105,6 @@ if [[ $action == verify ]]; then
     landing)
       bash "$root/infra/deploy/landing.sh" verify
       ;;
-    wedding)
-      bash "$root/infra/deploy/wedding.sh" verify
-      ;;
     cash)
       python3 infra/ops.py verify
       ;;
@@ -122,9 +117,6 @@ fi
 
 case "$product:$action" in
   landing:*) exec bash "$root/infra/deploy/landing.sh" "$action" ;;
-  wedding:config|wedding:deploy) exec bash infra/deploy/vps.sh "$action" ;;
-  wedding:update) exec bash infra/deploy/vps.sh update-pinned ;;
-  wedding:*) exec bash "$root/infra/deploy/wedding.sh" "$action" ;;
   cash:build) exec bash infra/build.sh ;;
   cash:*) exec python3 infra/ops.py "$action" ;;
 esac

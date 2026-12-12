@@ -4,17 +4,15 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCTS = ("landing", "wedding", "order", "booking", "cash")
+PRODUCTS = ("landing", "order", "booking", "cash")
 STAGE_NAMES = {
     "setup": "Setup", "lint": "Lint", "typecheck": "Typecheck",
     "unit": "Unit Test", "integration": "Integration Test",
-    "security": "Security Audit", "wedding-all": "Wedding services (sequential)",
+    "security": "Security Audit",
 }
 
 
 def stages(product):
-    if product == "wedding":
-        return ("wedding-all",)
     return ("setup", "lint", "typecheck", "unit",
             *(("integration",) if product != "landing" else ()), "security")
 

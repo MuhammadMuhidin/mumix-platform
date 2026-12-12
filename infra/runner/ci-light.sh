@@ -12,8 +12,8 @@ export NEXT_TELEMETRY_DISABLED=1
 # All app checks run sequentially and only on disposable ephemeral checkout.
 stage="${1:-}"
 product="${2:-}"
-case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup|cleanup-all|wedding-all) ;; *) exit 2;; esac
-case "$product" in landing|wedding|order|booking|cash) ;; *) exit 2;; esac
+case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup|cleanup-all) ;; *) exit 2;; esac
+case "$product" in landing|order|booking|cash) ;; *) exit 2;; esac
 source "$root/infra/runner/memory.sh"
 oom_before=$(memory_oom_kills)
 memory_snapshot "$product/$stage start"
@@ -40,47 +40,11 @@ if [[ "$stage" == cleanup-all ]]; then
   git -C "$root" clean -ffdx -- "apps/$product"
   rm -rf -- /home/runner/.npm /home/runner/.pnpm-store /home/runner/.cache
   case "$product" in
-    wedding|order|booking|cash) bash "$root/infra/runner/integration.sh" "cleanup-$product" ;;
+    order|booking|cash) bash "$root/infra/runner/integration.sh" "cleanup-$product" ;;
   esac
   exit 0
 fi
 cd "apps/$product"
-if [[ "$product" == wedding ]]; then
-  [[ "$stage" == wedding-all || "$stage" == cleanup ]] || exit 2
-  if [[ "$stage" == wedding-all ]]; then
-    for service in auth-service order-service invitation-service media-service web-frontend; do
-      cd "$root/apps/wedding/services/$service"
-      echo "::group::Wedding $service (source and integration)"
-      echo "=== Setup ==="
-      pnpm install --frozen-lockfile --ignore-scripts --store-dir /home/runner/.pnpm-store
-      echo "=== Lint ==="
-      pnpm run lint
-      echo "=== Typecheck ==="
-      pnpm run typecheck
-      echo "=== Unit Test (including static dependency analysis) ==="
-      pnpm run knip
-      pnpm run test --exclude '**/*.integration.test.ts'
-      echo "=== Integration Test ==="
-      case "$service" in
-        auth-service) bash "$root/infra/runner/integration.sh" wedding-auth ;;
-        order-service|invitation-service|media-service) pnpm run test .integration.test.ts ;;
-        web-frontend) echo "::notice::No service database integration for Wedding web-frontend." ;;
-      esac
-      echo "=== Security Audit ==="
-      pnpm audit --audit-level high
-      echo "=== Cleanup ==="
-      rm -rf -- node_modules .next
-      rm -rf -- /home/runner/.pnpm-store /home/runner/.cache
-      echo "::endgroup::"
-    done
-    exit 0
-  fi
-  for service in auth-service order-service invitation-service media-service web-frontend; do
-    cd "$root/apps/wedding/services/$service"
-    rm -rf -- node_modules .next
-  done
-  exit
-fi
 case "$stage" in
   setup)
     npm_install

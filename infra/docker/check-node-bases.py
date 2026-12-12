@@ -39,16 +39,7 @@ def main():
                   if "/" in image or image.startswith("node:")}
         if single_pin(path, "bookworm-slim") != bookworm or images != cash_images:
             raise SystemExit(f"{product} must use the same pinned build, operator and runtime bases as Cash.")
-    wedding = ROOT / "apps/wedding"
-    dockerfiles = sorted(wedding.glob("services/*/Dockerfile"))
-    for path in dockerfiles:
-        if single_pin(path, "bookworm-slim") != bookworm:
-            raise SystemExit(f"{path.relative_to(ROOT)} must use the same Node base as apps/cash/Dockerfile.")
-    operator = (wedding / "infra/deploy/migrate.Dockerfile").read_text()
-    wolfi = {image for image in FROM.findall((ROOT / "apps/cash/Dockerfile").read_text()) if "wolfi-base:" in image}
-    if len(wolfi) != 1 or set(FROM.findall(operator)) != wolfi:
-        raise SystemExit("Wedding migration operator must use the same pinned Wolfi base as Cash.")
-    print("Pinned Node bases verified for Landing, Wedding, Cash, Order and Booking.")
+    print("Pinned Node bases verified for Landing, Cash, Order and Booking.")
 
 
 if __name__ == "__main__":

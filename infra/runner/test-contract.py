@@ -240,14 +240,13 @@ prepare_images
         spec.loader.exec_module(ci_all)
         expected = [
             (stage, product)
-            for product in ("landing", "wedding", "order", "booking", "cash")
+            for product in ("landing", "order", "booking", "cash")
             for stage in (
-                ("wedding-all", "cleanup-all") if product == "wedding" else
                 ("setup", "lint", "typecheck", "unit", "security", "cleanup-all") if product == "landing" else
                 ("setup", "lint", "typecheck", "unit", "integration", "security", "cleanup-all")
             )
         ]
-        for failure in (None, ("lint", "order"), ("cleanup-all", "wedding")):
+        for failure in (None, ("lint", "order"), ("cleanup-all", "booking")):
             with self.subTest(failure=failure):
                 calls, summaries = [], []
                 def execute(stage, product):
@@ -266,7 +265,7 @@ prepare_images
                     self.assertEqual(summaries[0]["cash"], "PASS")
                 else:
                     self.assertEqual(calls, expected[:expected.index(failure) + 1])
-                    self.assertEqual(summaries[0]["wedding"], "FAIL (cleanup)")
+                    self.assertEqual(summaries[0]["booking"], "FAIL (cleanup)")
                     self.assertEqual(summaries[0]["cash"], "SKIPPED")
 
     def test_registration_token_host_only(self):
@@ -344,8 +343,6 @@ prepare_images
         repo = ROOT.parents[1]
         cases = {
             "apps/landing/docker-compose.yml": ("frontend",),
-            "apps/wedding/docker-compose.yml": ("frontend", "worker",
-                                                  "postgres", "redis-queue", "minio"),
             "apps/order/docker-compose.yml": ("frontend", "postgres", "minio"),
             "apps/booking/docker-compose.yml": ("frontend", "postgres", "minio"),
             "apps/cash/docker-compose.runtime.yml": ("frontend", "postgres", "minio"),

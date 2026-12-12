@@ -11,10 +11,6 @@ GROUPS = {
     "cash": "apps/cash/prisma/migrations",
     "order": "apps/order/prisma/migrations",
     "booking": "apps/booking/db/migrations",
-    **{
-        f"wedding/{service}": f"apps/wedding/services/{service}-service/prisma/migrations"
-        for service in ("auth", "order", "invitation", "media")
-    },
 }
 
 
