@@ -46,6 +46,24 @@ class ArchiveTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify.verify_archive(path, "booking")
 
+    def test_cash_legacy_format_and_product_boundary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"backup.tar"
+            self.backup(path)
+            with self.assertRaises(ValueError):
+                verify.verify_archive(path, "cash")
+            db = b"cash-db"
+            objects = tar_bytes([("inventory.json", b"{}")])
+            manifest = dict(schema=[], ledger=None, bucket="cash-private",
+                            database=sha(db), objects=sha(objects))
+            path.write_bytes(tar_bytes([("database.dump", db), ("objects.tar", objects),
+                                       ("manifest.json", json.dumps(manifest).encode())]))
+            self.assertEqual(verify.verify_archive(path, "cash", expected_bucket="cash-private")["object_count"], 0)
+            with self.assertRaises(ValueError):
+                verify.verify_archive(path, "cash", expected_bucket="other-private")
+            with self.assertRaises(ValueError):
+                verify.verify_archive(path, "order")
+
     def test_bad_inner_checksum_even_when_outer_matches(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/"backup.tar"

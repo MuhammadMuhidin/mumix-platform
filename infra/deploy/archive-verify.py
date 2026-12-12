@@ -51,8 +51,10 @@ def verify_objects(stream):
         return len(members)
 
 
-def verify_archive(path, product):
+def verify_archive(path, product, *, expected_bucket=None):
     """Check payload bytes and object inventory; this is NOT a restore drill."""
+    if product not in (*BUCKETS, "cash"):
+        raise ValueError("unsupported backup product")
     with tarfile.open(path, "r:") as archive:
         names = archive.getnames()
         if names != ["database.dump", "objects.tar", "manifest.json"]:
@@ -66,6 +68,18 @@ def verify_archive(path, product):
                                    or manifest.get("bucket") != BUCKETS[product]
                                    or manifest.get("format") != 1):
             raise ValueError("backup product mismatch")
+        if product == "cash":
+            # Preserve the established Cash manifest (no product field), but
+            # never accept an Order/Booking archive as a Cash backup.
+            ledger = manifest.get("ledger")
+            if (manifest.get("product", "cash") != "cash" or not isinstance(manifest.get("schema"), list)
+                    or "ledger" not in manifest or (ledger is not None and
+                        (not isinstance(ledger, str) or not SHA.fullmatch(ledger)))
+                    or not isinstance(manifest.get("bucket"), str)
+                    or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", manifest["bucket"])):
+                raise ValueError("invalid Cash manifest")
+        if expected_bucket is not None and manifest.get("bucket") != expected_bucket:
+            raise ValueError("backup bucket mismatch")
         for name, key in (("database.dump", "database"), ("objects.tar", "objects")):
             checksum = manifest[key]
             if not isinstance(checksum, str) or not SHA.fullmatch(checksum):

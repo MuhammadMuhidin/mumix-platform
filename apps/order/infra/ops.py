@@ -9,11 +9,11 @@ import re
 import secrets
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
 import public_health
+import operator_state
 STATE = ROOT / ".state" / "order"
 ENV = ROOT / ".env"
 RELEASE = STATE / "release.json"
@@ -41,13 +41,7 @@ def run(*args, capture=False, stdin=None, env=None):
     return result.stdout.strip() if capture else None
 
 def atomic(path, content):
-    with tempfile.NamedTemporaryFile(dir=STATE, mode="w", delete=False) as f:
-        os.fchmod(f.fileno(), 0o600)
-        f.write(content)
-        f.flush()
-        os.fsync(f.fileno())
-        name = f.name
-    os.replace(name, path)
+    operator_state.write_text(path, content)
 
 def config(create=False):
     if not ENV.exists() and not ENV.is_symlink():

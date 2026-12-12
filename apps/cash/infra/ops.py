@@ -4,6 +4,7 @@ import datetime
 import fcntl
 import getpass
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,13 @@ import time
 import warnings
 import object_backup
 from state_paths import configuration_path, state_directory
+
+SHARED_DEPLOY = Path(__file__).resolve().parents[3] / "infra/deploy"
+sys.path.insert(0, str(SHARED_DEPLOY))
+import operator_state
+_archive_spec = importlib.util.spec_from_file_location("archive_verify", SHARED_DEPLOY / "archive-verify.py")
+archive_verify = importlib.util.module_from_spec(_archive_spec)
+_archive_spec.loader.exec_module(archive_verify)
 
 RESOURCE_ALIASES = {f"{name}_{kind}": f"{old}_{kind}" for name, old in
                     (("FRONTEND","APP"),("POSTGRES","DB"),("MINIO","STORAGE"))
@@ -146,9 +154,7 @@ def approved():
 
 
 def persist(record):
-    tmp = directory / "release.tmp"
-    tmp.write_text(json.dumps(record))
-    os.replace(tmp, directory / "release.json")
+    operator_state.write_text(directory / "release.json", json.dumps(record))
 
 
 def tag(revision):
@@ -231,7 +237,15 @@ def local_backup_dir(restore_source=False):
     return path
 
 
+def verify_cash_archive(source):
+    try:
+        archive_verify.verify_archive(source, "cash", expected_bucket=env["STORAGE_BUCKET"])
+    except (OSError, ValueError, KeyError, TypeError, EOFError, tarfile.TarError):
+        raise SystemExit("Arsip Cash tidak valid; pemulihan atau publikasi dihentikan.") from None
+
+
 def read_backup_tar(source, path):
+    verify_cash_archive(source)
     with tarfile.open(source, "r:") as archive:
         require(archive.getnames() == ["database.dump", "objects.tar", "manifest.json"], "Isi backup salah.")
         for item in archive:
@@ -260,9 +274,7 @@ def publish_local_backup(path, destination):
                 archive.add(path/name, arcname=name, recursive=False)
         with archive_path.open("rb") as stream:
             os.fsync(stream.fileno())
-        verified = temp/"verified"
-        verified.mkdir(mode=0o700)
-        read_backup_tar(archive_path, verified)
+        verify_cash_archive(archive_path)
         checksum = digest(archive_path)
         name = archive_name(checksum, ".tar")
         # Atomic no-overwrite publication, with file and directory durability.
@@ -297,9 +309,9 @@ def backup(resume=True):
         try:
             with (path/"database.dump").open("wb") as stream:
                 dc("exec", "-T", "postgres", "pg_dump", "-U", "postgres", "-Fc", "cash", stdout=stream)
-            # Validate the archive catalog with the same PostgreSQL tooling.
+            # Decode the complete dump, not just its table of contents.
             with (path/"database.dump").open("rb") as stream:
-                dc("exec", "-T", "postgres", "pg_restore", "--list", stdin=stream, stdout=subprocess.DEVNULL)
+                dc("exec", "-T", "postgres", "pg_restore", "--exit-on-error", "--file=/dev/null", stdin=stream, stdout=subprocess.DEVNULL)
             inventory = object_backup.dump(dc, env["STORAGE_BUCKET"], path/"objects.tar")
             verify_references(inventory)
             manifest = dict(schema=history(), ledger=financial(), bucket=env["STORAGE_BUCKET"],
@@ -308,6 +320,9 @@ def backup(resume=True):
             if mode == "local":
                 name = publish_local_backup(path, destination)
             else:
+                # Validate staged object bytes before encrypting and sending off-host.
+                with (path/"objects.tar").open("rb") as payload:
+                    archive_verify.verify_objects(payload)
                 encrypted = path/"encrypted.gpg"
                 with subprocess.Popen(["tar", "-C", scratch, "-cf", "-", "database.dump", "objects.tar", "manifest.json"],
                                       stdout=subprocess.PIPE) as tar:
@@ -319,13 +334,7 @@ def backup(resume=True):
                 sftp(f'put "{encrypted}" {name}.part\nget {name}.part "{path}/verify"')
                 require(checksum == digest(path/"verify"), "Checksum off-host berbeda.")
                 sftp("rename "+name+".part "+name)
-            marker = directory/"last-backup.json"
-            with tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False) as stream:
-                marker_temp = Path(stream.name)
-                json.dump(dict(archive=name, mode=mode), stream)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(marker_temp, marker)
+            operator_state.write_text(directory/"last-backup.json", json.dumps(dict(archive=name, mode=mode)))
             completed = True
             print(json.dumps(dict(event="backup_verified", archive=name, mode=mode)), flush=True)
             return name

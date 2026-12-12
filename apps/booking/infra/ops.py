@@ -13,6 +13,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
 import public_health
+import operator_state
 STATE = ROOT / ".state" / "booking"
 KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE") for kind in ("CPUS","MEMORY"))
@@ -31,10 +32,7 @@ def private(path):
 def write(path, obj):
     temp = path.with_suffix(".tmp")
     require(not temp.exists() and not temp.is_symlink(), "File sementara lama; inspeksi operator diperlukan.")
-    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w") as stream:
-        json.dump(obj, stream)
-    os.replace(temp, path)
+    operator_state.write_text(path, json.dumps(obj))
 def clean():
     require(not output(["git","status","--porcelain","--untracked-files=normal","--",".","../../infra/deploy","../../Makefile"]), "Checkout Booking harus bersih.")
 def schema():

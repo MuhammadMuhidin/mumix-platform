@@ -14,6 +14,9 @@ import subprocess
 import tarfile
 import tempfile
 import time
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import operator_state
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -158,10 +161,4 @@ def mark_verified(state, name):
     info = archive.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise ValueError("unsafe published archive")
-    with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as stream:
-        marker = Path(stream.name)
-        json.dump({"archive": name, "mode": "local"}, stream)
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.replace(marker, state / "last-backup.json")
-    syncdir(state)
+    operator_state.write_text(state / "last-backup.json", json.dumps({"archive": name, "mode": "local"}))

@@ -39,6 +39,7 @@ jobs:
           python3 -B infra/deploy/test-migration-contract.py
           python3 -B infra/deploy/test-doctor.py
           python3 -B infra/deploy/test-public-health.py
+          python3 -B infra/deploy/test-operator-state.py
           python3 -B infra/deploy/test-platform-audit.py
           python3 -B infra/deploy/test-cleanup.py
           python3 -B infra/deploy/test-business-backup.py
