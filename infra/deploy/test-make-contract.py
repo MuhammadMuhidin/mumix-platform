@@ -19,7 +19,7 @@ class MakeContract(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         self.env = {'PATH': os.environ['PATH'], 'HOME': temp.name}
-        for path in ('Makefile', 'infra/deploy/product.sh', 'infra/deploy/admin.sh'):
+        for path in ('Makefile', 'infra/deploy/product.sh', 'infra/deploy/admin.sh', 'infra/deploy/operator_state.py'):
             dest = self.root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, dest)
@@ -75,6 +75,18 @@ class MakeContract(unittest.TestCase):
                         self.assertEqual(result.stdout.strip().splitlines()[-1], expected)
                     else:
                         self.assertEqual(result.stdout.strip(), expected)
+
+    def test_unsafe_state_stops_dispatch_before_build(self):
+        for product in ('wedding', 'order', 'booking', 'cash'):
+            with self.subTest(product=product):
+                state = self.root / 'apps' / product / '.state'
+                state.mkdir(mode=0o700)
+                state.chmod(0o777)
+                for action in ('build', 'deploy', 'update'):
+                    result = self.make(action, f'PRODUCT={product}')
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('Preflight state gagal', result.stderr)
+                    self.assertNotIn('|', result.stdout)
 
     def test_update_pulls_before_selected_product(self):
         self.git('commit', '--allow-empty', '-qm', 'remote revision')
@@ -267,7 +279,7 @@ class WeddingDeployPreflight(unittest.TestCase):
         self.wedding = self.root / 'apps/wedding'
         scripts = self.wedding / 'infra/deploy'
         scripts.mkdir(parents=True)
-        for path in ('Makefile', 'infra/deploy/product.sh', 'infra/deploy/admin.sh'):
+        for path in ('Makefile', 'infra/deploy/product.sh', 'infra/deploy/admin.sh', 'infra/deploy/operator_state.py'):
             dest = self.root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, dest)

@@ -56,3 +56,10 @@ engine PostgreSQL produk di lingkungan disposable. Tes kontrak lokal tersedia
 melalui `python3 -B infra/deploy/test-migration-backup.py` dan
 `python3 -B apps/order/infra/test-ops.py`. Jangan menggunakan database produksi
 sebagai fixture.
+
+Shared state preflight berjalan sebelum build/deploy/update: owner harus UID operator,
+symlink ditolak, dan direktori privat wajib 0700. Induk lama Order/Booking 0755
+tetap diterima selama tidak writable oleh grup/publik. Landing tidak memiliki
+state backup. Preflight tidak mengubah izin, owner, arsip atau volume existing.
+Perbaiki hanya path yang dilaporkan setelah memeriksa owner dan jenis direktori;
+jalankan make sebagai operator, bukan sudo. Cash recovery override tetap terpisah.

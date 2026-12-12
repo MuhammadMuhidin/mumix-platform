@@ -21,7 +21,8 @@ class ConfigContract(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.path = Path(directory.name)
+        self.path = Path(directory.name) / "order"
+        self.path.mkdir(mode=0o700)
         self.env = self.path / ".env"
         paths = patch.multiple(ops, STATE=self.path, ENV=self.env,
                                RELEASE=self.path / "release.json", PENDING=self.path / "pending.json")
@@ -185,7 +186,7 @@ class PendingUpdateRecovery(unittest.TestCase):
 
     def test_backup_failure_restores_writer_without_running_migrations(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp)
+            path = Path(tmp) / ".state" / "order"
             pending_path = path / "pending.json"
             failure = ops.subprocess.CalledProcessError(1, ["backup"])
             with patch.dict(os.environ, {}, clear=True), \

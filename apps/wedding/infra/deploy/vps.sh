@@ -53,6 +53,9 @@ else
   exit 2
 fi
 
+# Recheck after a direct update's pull, before building or changing containers.
+python3 -B ../../infra/deploy/operator_state.py wedding
+
 # Updates never initialize or rotate credentials for existing state.
 if [[ $mode == update ]]; then
   python3 infra/deploy/prepare-secrets.py --validate-only

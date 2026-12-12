@@ -8,6 +8,72 @@ import operator_state
 
 
 class OperatorStateTests(unittest.TestCase):
+    def test_product_preflight_rejects_unsafe_state(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            for product in ("wedding", "order", "booking", "cash"):
+                with self.subTest(product=product):
+                    parent = root / "apps" / product / ".state"
+                    parent.mkdir(mode=0o700, parents=True)
+                    parent.chmod(0o777)
+                    with self.assertRaises(ValueError):
+                        operator_state.product_preflight(root, product, environ={})
+                    self.assertEqual(parent.stat().st_mode & 0o777, 0o777)
+                    parent.chmod(0o700)
+                    state = parent if product == "wedding" else parent / product
+                    if state != parent:
+                        state.mkdir(mode=0o700)
+                    backup = state / ("backups" if product == "cash" else "migration-backups")
+                    backup.symlink_to(root)
+                    with self.assertRaisesRegex(ValueError, "symlink"):
+                        operator_state.product_preflight(root, product, environ={})
+                    backup.unlink()
+                    operator_state.product_preflight(root, product, environ={})
+
+    def test_legacy_parent_and_missing_state(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            for product in ("order", "booking"):
+                parent = root / "apps" / product / ".state"
+                operator_state.product_preflight(root, product, environ={})
+                self.assertFalse(parent.exists())
+                parent.mkdir(mode=0o755, parents=True)
+                parent.chmod(0o755)
+                operator_state.product_preflight(root, product, environ={})
+                self.assertFalse((parent / product).exists())
+            operator_state.product_preflight(root, "landing", environ={})
+
+    def test_wrong_owner_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            with patch.object(os, "geteuid", return_value=os.geteuid() + 1):
+                with self.assertRaisesRegex(ValueError, "milik operator"):
+                    operator_state.directory(root)
+
+    def test_cash_override_symlink_refused(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root)
+            link = path / "link"
+            link.symlink_to(path)
+            with self.assertRaisesRegex(ValueError, "symlink"):
+                operator_state.product_preflight(path, "cash", environ={"CASH_STATE_ROOT": str(link)})
+
+    def test_create_rejects_existing_and_dangling_symlinks(self):
+        with tempfile.TemporaryDirectory() as root:
+            root = Path(root)
+            existing = root / "existing"
+            existing.mkdir(mode=0o700)
+            for target in (existing, root / "missing"):
+                for parents in (False, True):
+                    with self.subTest(target=target, parents=parents):
+                        link = root / "link"
+                        link.symlink_to(target)
+                        with self.assertRaisesRegex(ValueError, "symlink"):
+                            operator_state.directory(link, create=True, parents=parents)
+                        self.assertTrue(link.is_symlink())
+                        self.assertEqual(link.readlink(), target)
+                        link.unlink()
+            self.assertFalse((root / "missing").exists())
+
     def test_private_atomic_replacement(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "release.json"

@@ -2,6 +2,10 @@
 import fcntl
 import os
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "infra/deploy"))
+import operator_state
 
 PRODUCT = Path(__file__).resolve().parents[1]
 LEGACY_ROOT = Path("/var/lib/mumix-cash")
@@ -9,7 +13,7 @@ LEGACY_ROOT = Path("/var/lib/mumix-cash")
 
 def state_directory(project):
     override = os.environ.get("CASH_STATE_ROOT")
-    root = Path(override).resolve() if override else PRODUCT / ".state"
+    root = Path(os.path.abspath(override)) if override else PRODUCT / ".state"
     directory = root / project
     try:
         if not override:
@@ -30,13 +34,10 @@ def state_directory(project):
                         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError:
                         raise SystemExit("Operasi Cash lama masih berjalan.") from None
-        for path in (root, directory):
-            if path.is_symlink():
-                raise SystemExit(f"Direktori state tidak boleh symlink: {path}")
-            path.mkdir(mode=0o700, parents=True, exist_ok=True)
-            if path.stat().st_mode & 0o777 != 0o700:
-                raise SystemExit(f"Direktori state wajib privat (0700): {path}")
-    except OSError as exc:
+        operator_state.directory(root, create=True, parents=True)
+        operator_state.directory(directory, create=True)
+        operator_state.directory(directory / "backups")
+    except (OSError, ValueError) as exc:
         raise SystemExit(f"Tidak dapat mengakses state Cash: {exc}. Periksa kepemilikan dan runbook.") from None
     return directory
 

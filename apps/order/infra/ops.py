@@ -243,12 +243,12 @@ def main(action):
         fail("ORDER_RESUME_PENDING=1 hanya untuk deploy awal yang tertunda.")
     if os.environ.get("VERIFY_PUBLIC","0") not in ("0","1"):
         fail("VERIFY_PUBLIC harus 0 atau 1.")
-    STATE.parent.mkdir(mode=0o700, exist_ok=True)
-    if STATE.parent.is_symlink():
-        fail("Direktori induk state symlink ditolak.")
-    STATE.mkdir(mode=0o700, exist_ok=True)
-    if STATE.is_symlink() or STATE.stat().st_mode & 0o077:
-        fail("Direktori state wajib privat (0700).")
+    try:
+        operator_state.directory(STATE.parent, private=False, create=True)
+        operator_state.directory(STATE, create=True)
+        operator_state.directory(STATE / "migration-backups")
+    except (OSError, ValueError) as error:
+        fail(f"Preflight state Order gagal: {error}. Jangan hapus state atau volume.")
     with (STATE / "operator.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         legacy = STATE / "stack.env"
