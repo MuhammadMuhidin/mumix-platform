@@ -1,6 +1,6 @@
 "use client";
 import type {EmailChangeStatus} from "@/shared/password-email/recovery.mjs";
-import {useActionState,useId,useRef,useState,useTransition,type ReactNode,type FormEvent} from "react";
+import {useActionState,useId,useRef,useState,type ReactNode,type FormEvent} from "react";
 import Link from "next/link";
 import SubmitButton from "@/app/components/submit-button";
 import {useRouter} from "next/navigation";
@@ -11,7 +11,7 @@ export function AdminModal({title,label,children,primary=false,resetOnClose=fals
  const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId(),[open,setOpen]=useState(false);
  const saving=()=>!!dialog.current?.querySelector(".order-admin-account-flow[aria-busy=true]");
  function close(){if(!saving())dialog.current?.close();}
- return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{label}</button><dialog ref={dialog} className="order-admin-dialog" aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}} onCancel={e=>{if(saving())e.preventDefault();}} onClick={e=>{if(e.target===e.currentTarget)close();}}><div className="order-admin-dialog-inner"><div className="order-admin-dialog-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={close}>Tutup</button></div><div className="order-admin-dialog-body">{(!resetOnClose||open)&&children}</div></div></dialog></>;
+ return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{label}</button><dialog ref={dialog} className="order-admin-dialog" data-account-refresh={resetOnClose?true:undefined} aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}} onCancel={e=>{if(saving())e.preventDefault();}} onClick={e=>{if(e.target===e.currentTarget)close();}}><div className="order-admin-dialog-inner"><div className="order-admin-dialog-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={close}>Tutup</button></div><div className="order-admin-dialog-body">{(!resetOnClose||open)&&children}</div></div></dialog></>;
 }
 export function Toast({message,error=false}:{message:string;error?:boolean}){
  const [visible,setVisible]=useState(true);
@@ -42,7 +42,6 @@ const recoveryLabels={
 export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId:string;owner?:RecoveryAccount}){
  const router=useRouter(),root=useRef<HTMLDivElement>(null),inFlight=useRef(false);
  const [active,setActive]=useState(enabled),[pending,setPending]=useState(false);
- const [refreshing,startRefresh]=useTransition();
  const [result,setResult]=useState<Awaited<ReturnType<typeof manageCustomerWithResult>>|null>(null);
  const [action,setAction]=useState<keyof typeof recoveryLabels|null>(null);
  const [email,setEmail]=useState("");
@@ -61,7 +60,7 @@ export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId
   router.refresh();
  }
  function choose(next:keyof typeof recoveryLabels){setResult(null);setEmail("");setAction(next);}
- return <div ref={root} className="order-admin-account-flow" aria-busy={pending||refreshing}>
+ return <div ref={root} className="order-admin-account-flow" aria-busy={pending} data-account-editing={Boolean(action||result||active!==enabled)}>
   {result?.ok?<div className="order-admin-account-result">
    <p className="success-message" role="status">{result.message}</p>
    <button type="button" className="secondary" onClick={finish}>Tutup</button>
@@ -98,13 +97,12 @@ export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId
     </fieldset>
    </form>
    {owner&&<div className="stack">
-    <p>Verifikasi email: {owner.emailVerified?"Terverifikasi":"Belum terverifikasi"}</p>
+    <p aria-live="polite">Verifikasi email: {owner.emailVerified?"Terverifikasi":"Belum terverifikasi"}</p>
     {owner.emailChange&&<p>Perubahan email: {owner.emailChange.label}{owner.emailChange.status==="pending"&&<> · {owner.emailChange.email} · {owner.emailChange.smtpLabel}</>}</p>}
     {enabled&&owner.active&&owner.emailChange&&(owner.emailChange.status==="pending"||owner.emailChange.status==="expired")&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("resend_email")}>{recoveryLabels.resend_email}</button>}
     {enabled&&owner.active&&owner.emailChange?.status==="pending"&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("cancel_email")}>{recoveryLabels.cancel_email}</button>}
-    <p>Kata sandi: <strong>{owner.passwordLabel}</strong></p>
+    <p aria-live="polite">Kata sandi: <strong>{owner.passwordLabel}</strong></p>
      {owner.delivery&&!["completed","expired"].includes(owner.delivery.status)&&<p>Pengiriman email kata sandi: {owner.delivery.smtpLabel}</p>}
-    {owner.delivery&&<button type="button" className="secondary" disabled={pending||refreshing} onClick={()=>startRefresh(()=>router.refresh())}>{refreshing?"Memuat…":"Perbarui status kata sandi"}</button>}
     {owner.hasEmail&&enabled&&owner.active&&owner.emailChange?.status!=="pending"&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("change_email")}>{recoveryLabels.change_email}</button>}
      {!owner.hasEmail&&enabled&&owner.active&&owner.emailChange?.status!=="pending"?<button type="button" className="secondary" disabled={pending} onClick={()=>choose("migrate")}>{recoveryLabels.migrate}</button>:
      enabled&&owner.active&&(owner.setupPending?

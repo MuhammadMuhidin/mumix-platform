@@ -164,7 +164,7 @@ export function ActionForm({
         const body = await submitJson(path, payload, attempt && financeScope ? { "X-Cash-Finance-Scope": financeScope } : undefined);
         if (login || logout) {
           window.location.assign(
-            logout ? (fixed?.area === "admin" ? "/login?area=admin" : "/login") : body.passwordChanged ? "/login?password=changed" : body.mustChangePassword ? "/dashboard/change-password" : body.role === "ADMIN" ? "/admin" : "/dashboard",
+            logout ? (fixed?.area === "admin" ? "/login?area=admin" : "/login") : body.passwordChanged ? "/login?password=changed" : body.mustChangePassword ? (body.role === "ADMIN" ? "/admin/change-password" : "/dashboard/change-password") : body.role === "ADMIN" ? "/admin" : "/dashboard",
           );
           return;
         }

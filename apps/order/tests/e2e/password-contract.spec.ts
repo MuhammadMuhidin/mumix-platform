@@ -130,6 +130,7 @@ test("owner email setup and admin reset preserve entitlement and revoke old sess
     const row = admin.getByRole("row").filter({ hasText: email });
     await row.getByRole("button", { name: "Detail akun" }).click();
     const account = admin.getByRole("dialog", { name: "Pengaturan akun " + owner.name });
+    await expect(account.getByRole("button", { name: "Perbarui status kata sandi" })).toHaveCount(0);
     await account.getByRole("button", { name: "Reset kata sandi", exact: true }).click();
     await expect(account.getByText(email, { exact: true }).last()).toBeVisible();
     await account.getByLabel("Saya mengonfirmasi tindakan ini.").check();
@@ -233,4 +234,14 @@ test("konfirmasi email mempertahankan akses dan paket sampai pelanggan mengonfir
     await tab.close();
     await owner.context.close();
   }
+});
+
+test("unified login detects administrator from credentials", async ({ page }) => {
+  const { username, password } = adminFixture();
+  await page.goto("/login");
+  await expect(page.getByRole("link", {name:/Masuk admin|Masuk pelanggan/i})).toHaveCount(0);
+  await page.getByLabel("Email atau nama pengguna", {exact:true}).fill(username);
+  await page.getByLabel("Kata sandi", {exact:true}).fill(password);
+  await page.getByRole("button", {name:"Masuk", exact:true}).click();
+  await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
 });

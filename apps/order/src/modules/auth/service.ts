@@ -22,7 +22,7 @@ async function issue(tx:Tx,id:string){
  await tx.$executeRaw`INSERT INTO sessions(token_hash,account_id,expires_at) VALUES(${digest(token)},${id}::uuid,clock_timestamp()+interval '12 hours')`;
  return token;
 }
-export async function login(input:{username:string;password:string;ip:string;old?:string;area:SessionArea}){
+export async function login(input:{username:string;password:string;ip:string;old?:string;area?:SessionArea;oldByArea?:Partial<Record<SessionArea,string>>}){
  const username=loginIdentitySchema.parse(input.username);
  if(input.password.length>128)throw invalid();
  await rateLimit("ip:"+input.ip,input.ip==="untrusted"?300:50);
@@ -30,15 +30,18 @@ export async function login(input:{username:string;password:string;ip:string;old
  const account=await db("control").account.findUnique({where:{username},select:{id:true,password_hash:true}});
  if(!(await passwordMatches(account?.password_hash??null,input.password))||!account)throw invalid();
  return db("control").$transaction(async tx=>{
-  const [row]=await tx.$queryRaw<{id:string}[]>`SELECT a.id FROM accounts a LEFT JOIN outlets o ON o.id=a.tenant_id
+  const [row]=await tx.$queryRaw<{id:string;role:"ADMIN"|"OWNER"|"CASHIER"}[]>`SELECT a.id,a.role::text AS role FROM accounts a LEFT JOIN outlets o ON o.id=a.tenant_id
   WHERE a.id=${account.id}::uuid AND a.active AND NOT a.password_setup_pending AND a.password_hash=${account.password_hash}
-  AND a.username=${username} AND (a.role='ADMIN')=${input.area==="admin"}
+  AND a.username=${username}
   AND (NOT a.must_change_password OR a.temporary_password_expires_at>clock_timestamp())
   AND (a.role='ADMIN' OR (o.enabled AND (a.role='OWNER' OR o.subscription_end>clock_timestamp()))) FOR SHARE OF a`;
   if(!row)throw invalid();
-  if(input.old&&tokenPattern.test(input.old))await tx.$executeRaw`
-   DELETE FROM sessions s USING accounts a WHERE s.account_id=a.id AND s.token_hash=${digest(input.old)}
-   AND (a.role='ADMIN')=${input.area==="admin"}`;
+  const area:SessionArea=row.role==="ADMIN"?"admin":"customer";
+  if(input.area&&input.area!==area)throw invalid();
+  const old=input.oldByArea?.[area]??input.old;
+  if(old&&tokenPattern.test(old))await tx.$executeRaw`
+   DELETE FROM sessions s USING accounts a WHERE s.account_id=a.id AND s.token_hash=${digest(old)}
+   AND (a.role='ADMIN')=${area==="admin"}`;
   await tx.$executeRaw`DELETE FROM sessions WHERE account_id=${row.id}::uuid AND expires_at<=clock_timestamp()`;
   const token=await issue(tx,row.id);
   const actor=await principal(tx,token);

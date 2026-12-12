@@ -107,7 +107,7 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
   return (
     <DashboardLayout area="admin" current={current ? `/admin?panel=${current}` : '/admin'}>
       {current === 'undangan' && <AdminRefresh />}
-      {current === 'pelanggan' && <AdminRefresh interval={10000} polling={recovery.some(item => item.emailChange?.status === 'pending' || (item.delivery && ['queued', 'processing', 'accepted'].includes(item.delivery.status)))} /> }
+      {current === 'pelanggan' && <AdminRefresh interval={5000} polling={recovery.some(item => item.emailChange?.status === 'pending' || (item.delivery && ['queued', 'processing', 'accepted'].includes(item.delivery.status)))} /> }
       <header className="mumix-dashboard-heading" data-reveal>
         <h1>{current ? titles[current] : 'Dashboard Admin'}</h1>
         {!current && <p>Ringkasan pelanggan dan undangan pernikahan.</p>}
@@ -148,9 +148,9 @@ async function renderAdminPage({ searchParams }: PageProps<'/admin'>, session: A
                       <td><span className={`mumix-status ${active ? 'mumix-status--live' : 'mumix-status--expired'}`}>
                         {active ? 'Aktif' : 'Nonaktif'}
                       </span>{password && <>
-                        <p>Verifikasi email: {password.emailVerified ? 'Terverifikasi' : 'Belum terverifikasi'}</p>
+                        <p aria-live="polite">Verifikasi email: {password.emailVerified ? 'Terverifikasi' : 'Belum terverifikasi'}</p>
                         {change && <p>Perubahan email: {change.label}{change.status === 'pending' && <> · {change.email} · {change.smtpLabel}</>}</p>}
-                        <p className="mumix-customer-password">Kata sandi: {password.passwordLabel}</p>
+                        <p aria-live="polite" className="mumix-customer-password">Kata sandi: {password.passwordLabel}</p>
                         {password.delivery && !['completed', 'expired'].includes(password.delivery.status) && <p className="mumix-customer-delivery">Pengiriman email kata sandi: {password.delivery.smtpLabel}</p>}
                       </>}</td>
                       <td><details>

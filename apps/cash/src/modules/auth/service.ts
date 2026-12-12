@@ -22,8 +22,8 @@ export async function login(
   email: string,
   password: string,
   ip: string,
-  area: "admin" | "customer" = "customer",
-  old?: string,
+  area: "admin" | "customer" | "auto" = "auto",
+  old?: string | Partial<Record<"admin"|"customer",string>>,
 ) {
   await limit("control", "login-ip", ip, 50, 900);
   await limit("control", "login-account", email, 10, 900);
@@ -39,12 +39,15 @@ export async function login(
   return db("control").$transaction(async (tx) => {
     const [a] = await tx.$queryRaw<
       { role: "ADMIN" | "CUSTOMER"; must_change_password:boolean }[]
-    >`SELECT role::text,must_change_password FROM accounts WHERE id=${account.id}::uuid AND email=${email} AND role::text=${area === 'admin' ? 'ADMIN' : 'CUSTOMER'} AND status='ACTIVE' AND password_hash=${account.password_hash} AND (NOT must_change_password OR temporary_password_expires_at>clock_timestamp()) FOR SHARE`;
+    >`SELECT role::text,must_change_password FROM accounts WHERE id=${account.id}::uuid AND email=${email} AND status='ACTIVE' AND password_hash=${account.password_hash} AND (NOT must_change_password OR temporary_password_expires_at>clock_timestamp()) FOR SHARE`;
     if (!a) throw invalid();
-    if (old && tokenPattern.test(old))
+    const actualArea=a.role==="ADMIN"?"admin":"customer";
+    if(area!=="auto"&&area!==actualArea)throw invalid();
+    const previous=typeof old==="string"?old:old?.[actualArea];
+    if (previous && tokenPattern.test(previous))
       await tx.session.updateMany({
         where: {
-          token_hash: digest(old),
+          token_hash: digest(previous),
           user_id: account.id,
           revoked_at: null,
         },

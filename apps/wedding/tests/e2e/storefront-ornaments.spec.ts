@@ -3,8 +3,6 @@ import { expect, test } from '@playwright/test';
 const pages = [
   { url: '/', scenes: ['hero', 'featured', 'proof', 'steps', 'faq', 'final'] },
   { url: '/collections', scenes: ['collections'] },
-  { url: '/dashboard/login', scenes: ['customer'] },
-  { url: '/admin/login', scenes: ['admin'] },
 ] as const;
 
 test('floral motifs appear throughout storefront without blocking controls or causing overflow', async ({ page }) => {

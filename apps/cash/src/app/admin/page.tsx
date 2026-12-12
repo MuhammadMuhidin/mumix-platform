@@ -134,7 +134,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
   const metrics=subscriptions?await protectedPage("admin", adminMetrics):null;
   const now=new Date();
   return <>
-    {!subscriptions&&<AdminRefresh interval={10000} polling={result.rows.some(c=>c.emailChange?.status==="pending"||pendingDelivery(c.delivery))}/>}
+    {!subscriptions&&<AdminRefresh interval={5000} polling={result.rows.some(c=>c.emailChange?.status==="pending"||pendingDelivery(c.delivery))}/>}
     {metrics&&<SubscriptionMetrics metrics={metrics}/>}
     <div className="cash-admin-toolbar"><h2>{subscriptions?"Masa aktif pelanggan":"Daftar pelanggan"}</h2>{!subscriptions&&<AdminModal label="+ Pelanggan" title="Buat akun pelanggan"><ActionForm path="/api/admin/customers" label="Buat pelanggan" fields={[{name:"email",label:"Email pelanggan",type:"email",maxLength:254}]} resetOnSuccess successMessage="Pelanggan dibuat. Email pengaturan kata sandi masuk antrean."/></AdminModal>}</div>
     <FilterBar key={href(tab,query)} tab={tab} query={query}/>
@@ -151,11 +151,11 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
         <div className="cash-admin-card-actions">
           {subscriptions?<>{c.status==="ACTIVE"&&choices.length>0&&<AdminModal label={["PENDING","REVOKED"].includes(c.entitlement)?"Aktifkan":c.entitlement==="EXPIRED"?"Aktifkan kembali":"Perpanjang"} title={"Langganan "+c.email}><SubscriptionAction customerId={c.id} email={c.email} entitlement={c.entitlement} endsAt={c.endsAt?.toISOString()??null} asOf={now.toISOString()} choices={choices}/></AdminModal>}
             <Link className="button secondary" href={href(tab,{...query,history:c.id})}>Riwayat</Link>
-            {["ACTIVE","EXPIRED"].includes(c.entitlement)&&<AdminModal label="Kelola akses" title="Cabut langganan" secondary><p>{c.email}</p><ActionForm path="/api/admin/subscriptions" label="Cabut langganan" fixed={{customerId:c.id,action:"REVOKE"}} danger confirmText="Akses kas dan portal publik pelanggan akan ditutup." successMessage="Langganan berhasil dicabut."/></AdminModal>}</>:<AdminModal label="Lihat detail pelanggan" title={c.email} secondary>
+            {["ACTIVE","EXPIRED"].includes(c.entitlement)&&<AdminModal label="Kelola akses" title="Cabut langganan" secondary><p>{c.email}</p><ActionForm path="/api/admin/subscriptions" label="Cabut langganan" fixed={{customerId:c.id,action:"REVOKE"}} danger confirmText="Akses kas dan portal publik pelanggan akan ditutup." successMessage="Langganan berhasil dicabut."/></AdminModal>}</>:<AdminModal label="Lihat detail pelanggan" title={c.email} secondary accountRefresh>
               <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Langganan</dt><dd><Status value={c.entitlement}/></dd></div><div><dt>Paket</dt><dd>{c.planName??"—"}</dd></div><div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div></dl>
-              <p>Verifikasi email: {c.emailVerified?"Terverifikasi":"Belum terverifikasi"}</p>
+              <p aria-live="polite">Verifikasi email: {c.emailVerified?"Terverifikasi":"Belum terverifikasi"}</p>
               {c.emailChange&&<p>Perubahan email: {emailChangeStatusLabels[c.emailChange.status]}{c.emailChange.status==="pending"&&<> · {c.emailChange.email} · {deliveryStatusLabels[c.emailChange.smtpStatus]}</>}</p>}
-              <p>Kata sandi: {passwordStatusLabel(c.delivery, c.setupPending, c.passwordUpdated)}</p>
+              <p aria-live="polite">Kata sandi: {passwordStatusLabel(c.delivery, c.setupPending, c.passwordUpdated)}</p>
                {c.delivery && !['completed', 'expired'].includes(c.delivery.status) && <p>Pengiriman email kata sandi: {deliveryStatusLabels[c.delivery.smtpStatus]}</p>}
               <div className="cash-admin-detail-actions">
                 {c.status === 'ACTIVE' && c.emailChange?.status !== 'pending' && <ActionForm inlineConfirmation path="/api/admin/accounts"
