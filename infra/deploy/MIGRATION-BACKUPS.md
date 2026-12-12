@@ -33,10 +33,21 @@ Validasi arsip tidak sama dengan uji restore ke database disposable.
 Backup ini hanya melindungi data/schema PostgreSQL, bukan seluruh stack,
 MinIO atau konfigurasi/role global. Prosedur pemulihan dan cutover engine
 existing tetap berlaku. Jangan melakukan restore otomatis ke produksi.
-Jika backup gagal, migrasi dihentikan dan frontend mungkin masih berhenti;
-periksa status/log dan ruang disk sebelum mencoba ulang. Jangan hapus volume
-atau state pending.
+Jika backup gagal, migrasi dihentikan. Order memeriksa akses direktori dan
+ketersediaan alat PostgreSQL sebelum menghentikan frontend. Jika pembuatan
+atau verifikasi arsip gagal setelah frontend berhenti, operator Order memulai
+kembali container asli hanya jika image cocok dengan rilis aktif dan histori
+migrasi masih sama. Untuk kegagalan lama dengan rollout tertunda, jalankan
+`make restart PRODUCT=order` dari checkout yang sudah memuat guard ini.
+Arsip sebelumnya dipertahankan, tetapi snapshot yang dibuat sebelum penulisan
+dilanjutkan tidak boleh dipakai pada retry. Periksa pesan langkah yang gagal
+dan ruang disk sebelum mengulang update. Jika pesan menyebut direktori induk
+`.state`, cek owner dan mode dengan `stat -c '%U %a %n' apps/order/.state`.
+Direktori lama hanya dapat dipakai jika dimiliki operator dan tidak bisa ditulis
+oleh grup atau publik. Jangan hapus volume atau state pending.
 
-Sebelum merge, jalankan CI Light untuk semua produk dan uji backup/restore
-serta retry terhadap engine PostgreSQL produk yang sebenarnya di lingkungan
-disposable. Jangan menggunakan database produksi sebagai fixture.
+Sebelum merge, jalankan gate produk dan uji backup/restore serta retry terhadap
+engine PostgreSQL produk di lingkungan disposable. Tes kontrak lokal tersedia
+melalui `python3 -B infra/deploy/test-migration-backup.py` dan
+`python3 -B apps/order/infra/test-ops.py`. Jangan menggunakan database produksi
+sebagai fixture.
