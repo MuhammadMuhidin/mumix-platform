@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+import { digest, opaqueToken } from '../../shared/platform-security.mjs';
 import type Redis from 'ioredis';
 import { z } from 'zod';
 
@@ -19,14 +20,10 @@ const checkLoginAttempts = `
   return 1
 `;
 
-function digest(value: string) {
-  return createHash('sha256').update(value).digest('hex');
-}
-
 export function createSessionStore(redis: Redis, ttlSeconds: number, namespace = 'auth') {
   return {
     async create(userId: string, version: number) {
-      const sessionToken = randomBytes(32).toString('base64url');
+      const sessionToken = opaqueToken('base64url');
       await redis.set(
         `${namespace}:session:${digest(sessionToken)}`,
         JSON.stringify({ userId, version }),

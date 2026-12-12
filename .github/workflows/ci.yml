@@ -81,6 +81,8 @@ jobs:
           python3 -B infra/deploy/test-smtp-config.py || failed=1
           python3 -B packages/shared-smtp/sync.py --check || failed=1
           node --test packages/shared-smtp/index.test.mjs || failed=1
+          python3 -B packages/shared-platform/sync.py --check || failed=1
+          node --test packages/shared-platform/security.test.mjs || failed=1
           python3 -B infra/docker/check-node-bases.py || failed=1
           exit "$failed"
 

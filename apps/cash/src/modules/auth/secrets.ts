@@ -1,13 +1,7 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import argon2 from "argon2";
-export const opaque = () => randomBytes(32).toString("hex");
-export const digest = (s: string) =>
-  createHash("sha256").update(s).digest("hex");
-export const tokenPattern = /^[0-9a-f]{64}$/;
-export const sameSecret = (a: string, b: string) =>
-  tokenPattern.test(a) &&
-  tokenPattern.test(b) &&
-  timingSafeEqual(Buffer.from(a), Buffer.from(b));
+import { createPasswordVerifier, digest, opaqueToken, sameSecret, tokenPattern } from "../../shared/platform-security.mjs";
+export { digest, sameSecret, tokenPattern };
+export const opaque = () => opaqueToken("hex");
 export const hashPassword = (s: string) =>
   argon2.hash(s, {
     type: argon2.argon2id,
@@ -15,11 +9,7 @@ export const hashPassword = (s: string) =>
     timeCost: 3,
     parallelism: 1,
   });
-let dummy: Promise<string> | undefined;
-export async function passwordMatches(hash: string | null, password: string) {
-  const target = hash ?? (await (dummy ??= hashPassword(opaque())));
-  return (await argon2.verify(target, password)) && hash !== null;
-}
+export const passwordMatches = createPasswordVerifier(hashPassword, argon2.verify);
 export const sessionCookies = {
   admin: "__Host-cash-admin-session",
   customer: "__Host-cash-customer-session",

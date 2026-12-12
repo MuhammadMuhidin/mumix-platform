@@ -30,6 +30,8 @@ jobs:
           python3 -B design-system/sync-brand.py --check
           python3 -B packages/shared-smtp/sync.py --check
           node --test packages/shared-smtp/index.test.mjs
+          python3 -B packages/shared-platform/sync.py --check
+          node --test packages/shared-platform/security.test.mjs
           python3 -B infra/docker/check-node-bases.py
           python3 -B infra/deploy/test-no-published-ports.py
           python3 -B infra/deploy/test-resources.py
