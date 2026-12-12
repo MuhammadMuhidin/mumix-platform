@@ -18,7 +18,7 @@ for (const width of [320, 390, 1280]) {
   test(`storefront uses Lora and DM Sans at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    for (const path of ['/', '/collections', '/cart', '/dashboard/login', '/admin/login']) {
+    for (const path of ['/', '/collections', '/cart']) {
       await page.goto(path);
       const heading = page.locator('.mumix-page h1').first();
       const brand = page.locator('.mumix-store-navigation .mumix-brand');
@@ -38,6 +38,11 @@ for (const width of [320, 390, 1280]) {
         if (width <= 390) expect(await title.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeLessThanOrEqual(22);
       }
     }
+    await page.goto('/login');
+    const loginHeading = page.locator('.mumix-auth-card h1');
+    await expect(loginHeading).toHaveText('Masuk ke akun');
+    await expect(loginHeading).toHaveCSS('font-family', /system-ui/i);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.goto('/demo/botanical');
     await expect(page.locator('.mumix-page, .mumix-store-navigation')).toHaveCount(0);
   });

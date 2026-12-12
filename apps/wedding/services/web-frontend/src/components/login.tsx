@@ -13,7 +13,7 @@ export async function Login({ role, passwordChanged, emailChanged, emailSetup, s
   if (session && !passwordChanged && !emailChanged && !emailSetup && !setupComplete) redirect(session.user.role === 'ADMIN' ? '/admin' : '/dashboard');
   return <>
     <Navigation current="login" />
-    <div className="mumix-auth-wrap"><section className="mumix-auth-card">
+    <main className="mumix-auth-wrap mumix-wedding-auth mumix-unified-login"><section className="mumix-auth-card">
       <div className="mumix-auth-heading"><span className="mumix-auth-icon"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg></span><p className="mumix-auth-eyebrow">MUMIX WEDDING</p><h1>Masuk ke akun</h1><p className="mumix-auth-description">Kelola undangan pernikahan Anda.</p></div>
       {setupComplete && <p role="status">Kata sandi berhasil diatur. Silakan masuk.</p>}
       {emailSetup && <p role="status">Email berhasil dikonfirmasi. Periksa email baru untuk mengatur kata sandi pertama.</p>}
@@ -25,6 +25,6 @@ export async function Login({ role, passwordChanged, emailChanged, emailSetup, s
         <Link className="mumix-auth-forgot" href="/dashboard/login/lupa-kata-sandi">Lupa kata sandi?</Link>
         <div hidden><label>Situs web<input name="website" tabIndex={-1} autoComplete="off"/></label></div>
       </ActionForm>
-    </section></div>
+    </section></main>
   </>;
 }

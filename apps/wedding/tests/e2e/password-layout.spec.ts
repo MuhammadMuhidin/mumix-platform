@@ -39,7 +39,7 @@ test('customer reset action uses the full mobile card and remains readable',asyn
  const email=process.env.E2E_ADMIN_EMAIL,password=process.env.E2E_ADMIN_PASSWORD;
  test.skip(!email||!password,'Disposable admin fixture required');
  await page.setViewportSize({width:360,height:800});
- await page.goto('/admin/login');await page.getByLabel('Email',{exact:true}).fill(email!);await page.getByLabel('Kata sandi',{exact:true}).fill(password!);await page.getByRole('button',{name:'Masuk',exact:true}).click();await expect(page).toHaveURL(/\/admin\/?$/);
+ await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill(email!);await page.getByLabel('Kata sandi',{exact:true}).fill(password!);await page.getByRole('button',{name:'Masuk',exact:true}).click();await expect(page).toHaveURL(/\/admin\/?$/);
  await page.goto('/admin?panel=pelanggan');
  const customerEmail='reset-layout-'+Date.now()+'@example.invalid';
  await page.getByLabel('Email pelanggan').fill(customerEmail);

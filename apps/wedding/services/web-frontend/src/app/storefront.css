@@ -1872,3 +1872,9 @@ html:has(.mumix-product-modal[open]) { overflow: hidden; overscroll-behavior: no
 
 .mumix-invitation-editor audio,
 .mumix-music-library audio { display: block; width: min(100%, 20rem); }
+
+/* Shared login card, with room for the fixed mobile navigation and short viewports. */
+body:has(> .mumix-unified-login){display:flex;flex-direction:column;min-height:100dvh;box-sizing:border-box}
+body:has(> .mumix-unified-login) > .mumix-store-navigation{flex:none}
+body > .mumix-unified-login.mumix-wedding-auth{flex:1 0 auto;min-height:0;width:100%;max-width:none;margin:0;padding:clamp(12px,3vw,32px);box-sizing:border-box}
+@media(max-width:55rem){body > .mumix-unified-login.mumix-wedding-auth{padding:12px}}

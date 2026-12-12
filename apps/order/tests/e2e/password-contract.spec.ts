@@ -235,3 +235,13 @@ test("konfirmasi email mempertahankan akses dan paket sampai pelanggan mengonfir
     await owner.context.close();
   }
 });
+
+test("unified login detects administrator from credentials", async ({ page }) => {
+  const { username, password } = adminFixture();
+  await page.goto("/login");
+  await expect(page.getByRole("link", {name:/Masuk admin|Masuk pelanggan/i})).toHaveCount(0);
+  await page.getByLabel("Email atau nama pengguna", {exact:true}).fill(username);
+  await page.getByLabel("Kata sandi", {exact:true}).fill(password);
+  await page.getByRole("button", {name:"Masuk", exact:true}).click();
+  await expect(page).toHaveURL(/\/admin(?:[/?]|$)/);
+});
