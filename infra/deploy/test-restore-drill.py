@@ -21,7 +21,7 @@ class DrillTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             drill.docker_args("order", "postgres:latest", "fixture")
         with self.assertRaises(ValueError):
-            drill.docker_args("wedding", "sha256:"+"a"*64, "fixture")
+            drill.docker_args("unknown", "sha256:"+"a"*64, "fixture")
 
     def test_native_histories(self):
         self.assertTrue(drill.history_matches("order", "a:b\nc:d", ["a:b","c:d"]))

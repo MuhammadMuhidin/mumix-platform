@@ -11,27 +11,18 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 BASELINES = {
     "landing": "f1f8d420fa46bc7018f338bd102253097f54ecce",
-    "wedding": "9958a5e890db5eb707d55345c11b1796cd5afc53",
     "cash": "390f8b5644083a755179c7b19cff07d22a7f812f",
 }
 ALLOWED = {
     "landing": {"Dockerfile", "README.md", "package-lock.json"},
-    "wedding": {
-        "infra/deploy/build-images.sh", "infra/deploy/build-images.test.sh",
-        "infra/deploy/database-access.sh", "infra/deploy/migrate.Dockerfile", "infra/deploy/vps.sh",
-        "infra/security/scan.sh", "infra/security/scan.test.sh",
-        *(f"services/{service}/Dockerfile" for service in
-          ("auth-service", "backend", "invitation-service", "media-service", "order-service", "web-frontend")),
-    },
     "cash": {"infra/ops.py", "tests/ops/drill.sh"},
 }
 PRODUCTION_VOLUMES = {
     "landing": set(),
-    "wedding": {"wedding_postgres-data", "wedding_auth-redis-data", "wedding_redis-data", "wedding_minio-data"},
     "cash": {"cash_postgres", "cash_objects", "cash_signatures"},
 }
-PRODUCTION_FRONTENDS = {"landing": "mumix-frontend", "wedding": "wedding-frontend", "cash": "cash-frontend"}
-MIGRATION_COUNTS = {"landing": 0, "wedding": 24, "cash": 10}
+PRODUCTION_FRONTENDS = {"landing": "mumix-frontend", "cash": "cash-frontend"}
+MIGRATION_COUNTS = {"landing": 0, "cash": 10}
 
 
 def require(condition, message):
@@ -79,10 +70,6 @@ def extract(tree, directory):
 def fixtures(product, directory):
     if product == "landing":
         return {"default": ["--env-file", os.devnull]}
-    if product == "wedding":
-        base = ["--env-file", str(directory / ".env.example")]
-        return {"default": base, "provision": base + ["--profile", "provision"]}
-
     # One synthetic ENV is used for both committed trees of each configuration mode.
     env_file = directory.parent / "cash-fixture.env"
     settings = {
@@ -121,7 +108,7 @@ def check_networks(production):
         require(attached == {"frontend"}, f"{product} unexpected service on shared proxy: {sorted(attached)}")
         require(config["services"]["frontend"]["container_name"] == PRODUCTION_FRONTENDS[product],
                 f"{product} unexpected ingress frontend name")
-    for left, right in (("landing", "wedding"), ("landing", "cash"), ("wedding", "cash")):
+    for left, right in (("landing", "cash"),):
         require(network_sets[left] & network_sets[right] == {"proxy"}, f"{left}/{right}: unexpected shared networks")
         require(not volume_sets[left] & volume_sets[right], f"{left}/{right}: unexpected shared volumes")
     print("Production Compose: only frontend services share proxy; all persistent volume names are disjoint")
@@ -147,7 +134,7 @@ def main():
                 after = compose(new, [str(new / ".env.example") if argument == str(old / ".env.example") else argument
                                       for argument in options])
                 require(before == after, f"{product} {variant}: effective Compose differs")
-                if variant == {"landing": "default", "wedding": "provision", "cash": "proxy"}[product]:
+                if variant == {"landing": "default", "cash": "proxy"}[product]:
                     production[product] = after
                 print(f"{product} {variant}: effective Compose identical after checkout path normalization")
     check_networks(production)

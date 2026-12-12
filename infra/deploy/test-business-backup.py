@@ -42,7 +42,7 @@ class BackupTests(unittest.TestCase):
 
     def test_unsupported_product(self):
         with self.assertRaises(ValueError):
-            backup.backup("wedding", {}, Path("/not-used"))
+            backup.backup("unknown", {}, Path("/not-used"))
 
 
 if __name__ == "__main__":

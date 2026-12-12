@@ -9,7 +9,7 @@ help:
 		'Penggunaan: make <target> PRODUCT=<landing|cash|order|booking> (all khusus update)' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
-		'  smtp-config  Siapkan Gmail SMTP dan empat kunci outbox (interaktif).' \
+		'  smtp-config  Siapkan Gmail SMTP dan tiga kunci outbox (interaktif).' \
 		'  smtp-verify  Verifikasi SMTP dari host atau container terpilih (PRODUCT=order|booking|cash).' \
 		'  runner-start  Siapkan runner CI; pilih satu produk atau all di GitHub Actions.' \
 		'  runner-stop   Penghentian darurat runner dan cleanup stack CI.' \

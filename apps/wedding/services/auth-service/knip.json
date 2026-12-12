@@ -1,5 +1,0 @@
-{
-  "entry": ["src/server.ts", "src/create-admin.ts"],
-  "project": ["src/**/*.ts", "prisma/**/*.prisma"],
-  "ignore": ["src/generated/prisma/**"]
-}
