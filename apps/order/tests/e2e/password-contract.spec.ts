@@ -130,6 +130,7 @@ test("owner email setup and admin reset preserve entitlement and revoke old sess
     const row = admin.getByRole("row").filter({ hasText: email });
     await row.getByRole("button", { name: "Detail akun" }).click();
     const account = admin.getByRole("dialog", { name: "Pengaturan akun " + owner.name });
+    await expect(account.getByRole("button", { name: "Perbarui status kata sandi" })).toHaveCount(0);
     await account.getByRole("button", { name: "Reset kata sandi", exact: true }).click();
     await expect(account.getByText(email, { exact: true }).last()).toBeVisible();
     await account.getByLabel("Saya mengonfirmasi tindakan ini.").check();

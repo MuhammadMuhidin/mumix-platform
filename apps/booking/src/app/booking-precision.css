@@ -430,3 +430,8 @@ body[data-mumix-product="booking"] .booking-consent-dialog>footer[data-approval=
 body[data-mumix-product="booking"] .booking-consent-dialog>footer[data-approval="true"] button:first-child{background:white;color:var(--booking-consent-accent,#7444bf);border:1px solid #e6e1ec}
 body[data-mumix-product="booking"] .booking-consent-dialog>footer[data-approval="true"] button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:360px){body[data-mumix-product="booking"] .booking-consent-dialog>header,body[data-mumix-product="booking"] .booking-consent-dialog>footer{padding:12px 14px}body[data-mumix-product="booking"] .booking-consent-dialog-content{padding-inline:14px}}
+
+/* Keep the close control aligned with long titles on narrow screens. */
+[data-dashboard-product="booking"] .booking-work-modal-body>header{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:12px}
+[data-dashboard-product="booking"] .booking-work-modal-body>header>h2{min-width:0;flex:1;margin:0;overflow-wrap:anywhere}
+[data-dashboard-product="booking"] .booking-work-modal-body>header>button{flex:none;width:auto;white-space:nowrap}

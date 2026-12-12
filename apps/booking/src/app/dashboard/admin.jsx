@@ -27,7 +27,7 @@ function SubscriptionSummary({tenant,plan,preview}){
   <div className="booking-subscription-total"><span>Total pembayaran</span><strong>{rupiah(plan.price)}</strong></div>
  </div>;
 }
-export default function Admin({panel}){const [data,setData]=useState(empty),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[edit,setEdit]=useState(null),[loading,setLoading]=useState(true),[loadFailed,setLoadFailed]=useState(false),[modal,setModal]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState(''),[accountFilter,setAccountFilter]=useState(''),[tenantId,setTenantId]=useState(''),[packageId,setPackageId]=useState(''),[recoveryTenantId,setRecoveryTenantId]=useState('');
+export default function Admin({panel}){const [data,setData]=useState(empty),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[edit,setEdit]=useState(null),[loading,setLoading]=useState(true),[loadFailed,setLoadFailed]=useState(false),[refreshFailed,setRefreshFailed]=useState(false),[modal,setModal]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState(''),[accountFilter,setAccountFilter]=useState(''),[tenantId,setTenantId]=useState(''),[packageId,setPackageId]=useState(''),[recoveryTenantId,setRecoveryTenantId]=useState('');
  const editForm=useRef(null),editTrigger=useRef(null),submitLock=useRef(false);
  const [resetConfirmation,setResetConfirmation]=useState(null),[activationConfirmation,setActivationConfirmation]=useState(null),[suspendConfirmation,setSuspendConfirmation]=useState(null),[packageConfirmation,setPackageConfirmation]=useState(null);
  useEffect(()=>{if(edit){editForm.current?.querySelector('input[name="name"]')?.focus();}},[edit]);
@@ -47,7 +47,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   }).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
   return ()=>controller.abort();
  },[]);
- useAdminRefresh(signal=>refresh(signal),{enabled:(panel==='pelanggan'||panel==='akun')&&!loading&&!busy&&!modal,polling:data.tenants.some(t=>t.pending)});
+ useAdminRefresh(signal=>refresh(signal),{enabled:(panel==='pelanggan'||panel==='akun')&&!loading&&!busy&&!modal,polling:data.tenants.some(t=>t.pending),interval:5000,onError:()=>setRefreshFailed(true),onSuccess:()=>setRefreshFailed(false)});
  async function submit(e,action){
   e.preventDefault();
   if(submitLock.current||busy||resetConfirmation||activationConfirmation||suspendConfirmation||packageConfirmation)return;
@@ -157,11 +157,11 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
  {modal==='suspend'&&suspendConfirmation&&<ConfirmDialog intent={suspendConfirmation.intent} busy={busy} error={message} onCancel={()=>{setSuspendConfirmation(null);setModal('');setMessage('');}} onConfirm={()=>execute(suspendConfirmation.form,'suspend',suspendConfirmation.x)}/>}
  {modal==='reset'&&resetConfirmation&&<ConfirmDialog intent={resetConfirmation.intent} busy={busy} error={message} onCancel={()=>{setResetConfirmation(null);setModal('');setMessage('');}} onConfirm={()=>execute(resetConfirmation.form,resetConfirmation.action,resetConfirmation.x)}/>}
  <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,e.nativeEvent.submitter.value)}>
-  <h2>Kata sandi pelanggan</h2>
+  <h2>Kata sandi pelanggan</h2>{refreshFailed&&<p role="alert">Status belum dapat diperbarui. Sistem akan mencoba lagi.</p>}
   <label>Pelanggan<select name="tenantId" required value={recoveryTenantId} disabled={busy} onChange={e=>setRecoveryTenantId(e.target.value)}><option value="">Pilih pelanggan</option>{tenantOptions}</select></label>
   {recoveryTenant&&<>
    <p>{recoveryTenant.hasEmail?'Email aktif':'Nama pengguna lama'} <strong>{recoveryTenant.username}</strong></p>
-   <p>Verifikasi email: {recoveryTenant.email_verified?'Terverifikasi':'Belum terverifikasi'}</p>
+   <p aria-live="polite">Verifikasi email: {recoveryTenant.email_verified?'Terverifikasi':'Belum terverifikasi'}</p>
    {recoveryTenant.emailChange&&<p>Perubahan email: {recoveryTenant.emailChange.label}{recoveryTenant.emailChange.status==='pending'&&<> · {recoveryTenant.emailChange.email} · {recoveryTenant.emailChange.smtpLabel}</>}</p>}
    <p aria-live="polite">Kata sandi: <strong>{recoveryTenant.passwordLabel}</strong></p>
     {recoveryTenant.delivery&&!['completed','expired'].includes(recoveryTenant.delivery.status)&&<p>Pengiriman email kata sandi: {recoveryTenant.delivery.smtpLabel}</p>}
