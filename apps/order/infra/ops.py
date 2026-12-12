@@ -9,9 +9,11 @@ import re
 import secrets
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
+import public_health
+import operator_state
 STATE = ROOT / ".state" / "order"
 ENV = ROOT / ".env"
 RELEASE = STATE / "release.json"
@@ -39,13 +41,7 @@ def run(*args, capture=False, stdin=None, env=None):
     return result.stdout.strip() if capture else None
 
 def atomic(path, content):
-    with tempfile.NamedTemporaryFile(dir=STATE, mode="w", delete=False) as f:
-        os.fchmod(f.fileno(), 0o600)
-        f.write(content)
-        f.flush()
-        os.fsync(f.fileno())
-        name = f.name
-    os.replace(name, path)
+    operator_state.write_text(path, content)
 
 def config(create=False):
     if not ENV.exists() and not ENV.is_symlink():
@@ -166,10 +162,7 @@ def verify(rev, record=None):
     compose(rev, "exec", "-T", "frontend", "/usr/bin/node", "-e",
             "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})")
     if os.environ.get("VERIFY_PUBLIC", "0") == "1":
-        for route in ("/api/health/ready", "/"):
-            status=run("curl", "--disable", "--proto", "=https", "--silent", "--show-error", "--max-time", "15", "--output", "/dev/null", "--write-out", "%{http_code}", ORIGIN + route, capture=True)
-            if status != "200":
-                fail("Verifikasi domain publik gagal: HTTP "+status)
+        public_health.verify("order")
 
 def initialize_roles(rev):
     # First deploy (and a retry after successful provisioning) must not rotate roles.
@@ -265,6 +258,19 @@ def main(action):
         if PENDING.exists() and (PENDING.is_symlink() or not PENDING.is_file() or PENDING.stat().st_mode & 0o077):
             fail("Pending release state tidak aman.")
         pending = json.loads(PENDING.read_text()) if PENDING.exists() else None
+        if action == "backup":
+            if not active or pending:
+                fail("Backup memerlukan rilis aktif tanpa rollout pending.")
+            verify(active["revision"], active)
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("business_backup", ROOT.parents[1] / "infra/deploy/business-backup.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            name = module.backup("order", active, STATE)
+            verify(active["revision"], active)
+            module.mark_verified(STATE, name)
+            print("Backup lokal Order:", name)
+            return
         if action == "resources":
             if not active or pending:
                 fail("Resources memerlukan rilis Order aktif tanpa rollout pending.")
@@ -388,6 +394,6 @@ def main(action):
 if __name__ == "__main__":
     try:
         main(sys.argv[1] if len(sys.argv)==2 else "")
-    except (subprocess.CalledProcessError,BlockingIOError,EOFError,ValueError,KeyError) as e:
+    except (subprocess.SubprocessError,OSError,EOFError,ValueError,KeyError) as e:
         # Do not echo command lines containing credentials.
         fail("Operasi Order gagal ("+type(e).__name__+"). Periksa status dan log; jangan hapus volume.")

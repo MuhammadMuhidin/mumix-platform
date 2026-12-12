@@ -64,6 +64,16 @@ jobs:
             bash -n "$script" || failed=1
           done
           python3 infra/deploy/test-operations.py || failed=1
+          python3 -B infra/deploy/test-doctor.py || failed=1
+          python3 -B infra/deploy/test-public-health.py || failed=1
+          python3 -B infra/deploy/test-operator-state.py || failed=1
+          python3 -B infra/deploy/test-platform-audit.py || failed=1
+          python3 -B infra/deploy/test-cleanup.py || failed=1
+          python3 -B infra/deploy/test-business-backup.py || failed=1
+          python3 -B infra/deploy/test-archive-verify.py || failed=1
+          python3 -B infra/deploy/test-restore-drill.py || failed=1
+          python3 -B infra/deploy/test-backup-export.py || failed=1
+          python3 -B infra/deploy/test-database-security.py || failed=1
           python3 infra/deploy/test-no-published-ports.py || failed=1
           python3 infra/deploy/test-make-contract.py || failed=1
           python3 infra/deploy/test-resources.py || failed=1
@@ -71,6 +81,8 @@ jobs:
           python3 -B infra/deploy/test-smtp-config.py || failed=1
           python3 -B packages/shared-smtp/sync.py --check || failed=1
           node --test packages/shared-smtp/index.test.mjs || failed=1
+          python3 -B packages/shared-platform/sync.py --check || failed=1
+          node --test packages/shared-platform/security.test.mjs || failed=1
           python3 -B infra/docker/check-node-bases.py || failed=1
           exit "$failed"
 
@@ -547,6 +559,27 @@ jobs:
             bash infra/deploy/database-access.sh provision "$service"
           done
           docker compose --profile provision run --rm --no-deps --pull never --name "$(docker compose config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["name"]+"-storage-init")')" -T storage-init
+          )
+
+          # 06 · Verify runtime grants fail closed on accidental migration-history access
+          printf '%s\n' '=== Verify Wedding runtime grant contract ==='
+          (
+          set -euo pipefail
+          for service in auth order invitation media; do
+            bash infra/deploy/database-access.sh verify-boundary "$service"
+          done
+          # The CI database was created by the isolated workflow above. Never run this against production.
+          docker compose exec -T postgres sh -ec '
+            PGPASSWORD="$MEDIA_DB_PASSWORD" psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$MEDIA_DB_USER" -d "$MEDIA_DB_NAME"
+          ' <<'SQL'
+          GRANT SELECT ON public._prisma_migrations TO media_runtime;
+          SQL
+          if bash infra/deploy/database-access.sh verify-boundary media; then
+            echo "::error::Wedding accepted migration-history access by runtime"; exit 1
+          fi
+          # Re-provision through the real allowlist contract and confirm the leak is gone.
+          bash infra/deploy/database-access.sh provision media
+          bash infra/deploy/database-access.sh verify-boundary media
           )
 
           # 06 · Verify PostgreSQL cross-domain denial

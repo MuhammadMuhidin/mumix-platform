@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-mode=${1:?init, migration-url, verify, verify-exact, snapshot or provision}
+mode=${1:?init, migration-url, verify, verify-exact, verify-boundary, snapshot or provision}
 service=${2:?service}
 case "$service" in auth|order|invitation|media) ;; *) exit 2 ;; esac
 # Only return the requested value; never print the resolved Compose configuration.
@@ -20,6 +20,45 @@ owner_psql() {
   ' sh "$@"
 }
 
+# Only the existing domain tables are granted to runtime. A new migration that
+# creates a table must explicitly extend this contract before deployment.
+case "$service" in
+ auth) allowed='User,customer_password_tokens,customer_password_outbox,customer_password_rate_limits,customer_email_change_notices,notification_outbox,notification_send_budget,notification_recipients,wedding_auth_sessions,wedding_auth_login_windows';;
+ order) allowed='Order,ThemeAvailability,notification_relay_outbox';;
+ invitation) allowed='Invitation,GuestWish,GuestRsvp,OrderStatusEvent,ThemePresentation,MusicTrack,notification_relay_outbox,wedding_guest_windows';;
+ media) allowed='MediaOrder,MediaAsset';;
+esac
+verify_boundary() {
+  local result
+  result=$(owner_psql -qAt -v allowed="$allowed" -f - <<'SQL'
+SELECT EXISTS (
+ SELECT 1 FROM pg_roles r
+ WHERE r.rolname=:'app_user' AND r.rolcanlogin
+   AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolinherit)
+   AND NOT EXISTS(SELECT 1 FROM pg_roles g WHERE g.oid<>r.oid AND pg_has_role(r.oid,g.oid,'MEMBER'))
+   AND NOT has_schema_privilege(r.oid,'public','CREATE')
+   AND NOT has_database_privilege(r.oid,current_database(),'CREATE,TEMP')
+   AND NOT EXISTS(
+      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f','S')
+        AND (c.relowner=r.oid OR (c.relkind<>'S' AND NOT c.relname=ANY(string_to_array(:'allowed',','))
+          AND (has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+               OR has_any_column_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,REFERENCES'))))
+   )
+   AND NOT EXISTS (
+      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+      WHERE n.nspname='public' AND c.relkind IN ('r','p')
+        AND c.relname=ANY(string_to_array(:'allowed',','))
+        AND has_table_privilege(r.oid,c.oid,'TRUNCATE,REFERENCES,TRIGGER')
+   )
+);
+SQL
+) || return 1
+  if [[ $result != t ]]; then
+    echo "Runtime role/grant boundary failed: $service. Inspect database-security; do not bypass." >&2
+    return 1
+  fi
+}
 verify_migrations() {
   local exists applied file name found=0
   exists=$(owner_psql -At -c "SELECT to_regclass('public._prisma_migrations') IS NOT NULL") || return 1
@@ -114,18 +153,49 @@ elif [[ "$mode" == verify-exact ]]; then
     echo "Histori atau checksum migrasi $service berbeda. Operasi dihentikan." >&2
     exit 1
   fi
+elif [[ "$mode" == verify-boundary ]]; then
+  verify_boundary
 elif [[ "$mode" == provision ]]; then
   verify_migrations
   echo "Provisioning runtime access for $service (database $db)."
-  owner_psql --single-transaction -f - <<'SQL'
+  {
+    cat <<'SQL'
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+SELECT format('REVOKE TEMP, CREATE ON DATABASE %I FROM PUBLIC, %I',current_database(), :'app_user') \gexec
+REVOKE ALL ON SCHEMA public FROM :"app_user";
 GRANT USAGE ON SCHEMA public TO :"app_user";
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO :"app_user";
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM :"app_user";
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM :"app_user";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM :"app_user";
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM :"app_user";
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO :"app_user";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO :"app_user";
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO :"app_user";
+SQL
+    case "$service" in
+      auth) cat <<'SQL'
+GRANT SELECT, INSERT, UPDATE, DELETE ON "User", customer_password_tokens, customer_password_outbox, customer_password_rate_limits, customer_email_change_notices, notification_outbox, notification_send_budget, wedding_auth_sessions, wedding_auth_login_windows TO :"app_user";
+GRANT EXECUTE ON FUNCTION wedding_auth_allow_login(text,text,text) TO :"app_user";
+GRANT SELECT ON notification_recipients TO :"app_user";
+SQL
+        ;;
+      order) cat <<'SQL'
+GRANT SELECT, INSERT, UPDATE, DELETE ON "Order", "ThemeAvailability", notification_relay_outbox TO :"app_user";
+SQL
+        ;;
+      invitation) cat <<'SQL'
+GRANT SELECT, INSERT, UPDATE, DELETE ON "Invitation", "GuestWish", "GuestRsvp", "OrderStatusEvent", "ThemePresentation", "MusicTrack", notification_relay_outbox, wedding_guest_windows TO :"app_user";
+GRANT EXECUTE ON FUNCTION wedding_guest_allow(text) TO :"app_user";
+SQL
+        ;;
+      media) cat <<'SQL'
+GRANT SELECT, INSERT, UPDATE, DELETE ON "MediaOrder", "MediaAsset" TO :"app_user";
+SQL
+        ;;
+    esac
+    cat <<'SQL'
 REVOKE ALL ON TABLE public._prisma_migrations FROM :"app_user";
 SQL
+  } | owner_psql --single-transaction -f -
+  verify_boundary
 else
   exit 2
 fi

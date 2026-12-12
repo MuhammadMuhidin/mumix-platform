@@ -1,13 +1,11 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { digest, opaqueToken } from '../../shared/platform-security.mjs';
 import type { PrismaClient } from '@/generated/prisma/client';
-
-const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 
 export function createPostgresSessionStore(prisma: PrismaClient, ttlSeconds: number, namespace = 'auth') {
   if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > 604800) throw new Error('Invalid session TTL');
   return {
     async create(userId: string, version: number) {
-      const sessionToken = randomBytes(32).toString('base64url');
+      const sessionToken = opaqueToken('base64url');
       await prisma.$executeRaw`
         INSERT INTO wedding_auth_sessions(namespace,token_hash,user_id,version,expires_at)
         VALUES (${namespace},${digest(sessionToken)},${userId}::uuid,${version}::integer,

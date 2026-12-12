@@ -3,7 +3,7 @@ import nodemailer from 'nodemailer';
 import argon2 from 'argon2';
 import {createRecovery,normalizeEmail} from '../shared/password-email/recovery.mjs';
 import {hashPassword} from './auth.mjs';
-import {tx,audit} from './db.mjs';
+import {tx,audit,tenantScope} from './db.mjs';
 
 const maximumEmailLength=150;
 export function customerEmail(value){
@@ -73,5 +73,5 @@ export const notificationWorker=createNotificationWorker({product:'booking',tran
   const kind=job.kind,tenant=job.scope_id,subject=job.subject_id;
   if(typeof kind!=='string'||!Object.hasOwn(checks,kind))return true;
   if(typeof tenant!=='string'||typeof subject!=='string')return false;
-  return tx(async client=>(await client.query(checks[kind],[tenant,subject])).rowCount>0);
+  return tx(async client=>{await tenantScope(client,tenant);return (await client.query(checks[kind],[tenant,subject])).rowCount>0;},{readOnly:true});
  },createTransport:nodemailer.createTransport});

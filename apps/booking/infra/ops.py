@@ -11,6 +11,9 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
+import public_health
+import operator_state
 STATE = ROOT / ".state" / "booking"
 KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE") for kind in ("CPUS","MEMORY"))
@@ -29,40 +32,13 @@ def private(path):
 def write(path, obj):
     temp = path.with_suffix(".tmp")
     require(not temp.exists() and not temp.is_symlink(), "File sementara lama; inspeksi operator diperlukan.")
-    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w") as stream:
-        json.dump(obj, stream)
-    os.replace(temp, path)
+    operator_state.write_text(path, json.dumps(obj))
 def clean():
     require(not output(["git","status","--porcelain","--untracked-files=normal","--",".","../../infra/deploy","../../Makefile"]), "Checkout Booking harus bersih.")
 def schema():
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT / "db/migrations").glob("*.sql"))}
 def verify_public():
-    url = "https://booking.mumix.biz.id/api/health"
-    # Match the public HTTPS transport used by the other Mumix products.
-    # Disable curlrc, require HTTPS and normal certificate verification,
-    # reject redirects/non-200 and retain the JSON readiness contract.
-    result = subprocess.run(
-        ["curl", "--disable", "--proto", "=https", "--silent", "--show-error",
-         "--max-time", "15", "--max-filesize", "1048576",
-         "--header", "Cache-Control: no-cache", "--write-out", "\n%{http_code}", url],
-        capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if result.returncode:
-        reason = {5: "resolusi proxy gagal", 6: "resolusi DNS gagal",
-                  7: "koneksi gagal", 28: "koneksi/respons timeout",
-                  35: "koneksi TLS gagal", 60: "verifikasi sertifikat TLS gagal"}.get(
-                      result.returncode, f"curl exit {result.returncode}")
-        require(False, f"Readiness Booking publik gagal: {reason}.")
-    body, separator, status = result.stdout.rpartition("\n")
-    require(separator and status == "200",
-            f"Readiness Booking publik gagal: HTTP {status if re.fullmatch(r'[0-9]{3}', status) else 'tidak valid'}.")
-    try:
-        payload = json.loads(body)
-    except ValueError:
-        payload = None
-    require(isinstance(payload, dict) and payload.get("ok") is True,
-            "Readiness Booking publik gagal: respons health tidak valid.")
-    print("Booking readiness publik OK")
+    public_health.verify("booking")
 
 def verify(public=False):
     if public:
@@ -269,7 +245,7 @@ def main():
     os.chdir(ROOT)
     require(len(sys.argv)==2,"Satu target diperlukan.")
     action=sys.argv[1]
-    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","reset-password","logs","images"},"Target tidak dikenal.")
+    require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","reset-password","logs","images","backup"},"Target tidak dikenal.")
     require(not any(k.startswith("COMPOSE_") for k in os.environ), "Hapus override COMPOSE_*.")
     revision=output(["git","rev-parse","HEAD"])
     require(os.environ.get("VERIFY_PUBLIC","0") in ("0","1"),"VERIFY_PUBLIC harus 0 atau 1.")
@@ -319,6 +295,18 @@ def main():
         prior=read_record(record)
         pending_path=STATE/"pending.json"
         pending=read_record(pending_path)
+        if action=="backup":
+            require(prior and not pending,"Backup memerlukan rilis aktif tanpa rollout pending.")
+            verify_release(prior)
+            import importlib.util
+            spec=importlib.util.spec_from_file_location("business_backup",ROOT.parents[1]/"infra/deploy/business-backup.py")
+            module=importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            name=module.backup("booking",prior,STATE)
+            verify_release(prior)
+            module.mark_verified(STATE,name)
+            print("Backup lokal Booking:",name)
+            return
         if action=="resources":
             require(prior and not pending,"Resources memerlukan rilis Booking aktif tanpa rollout pending.")
             verify_release(prior)
@@ -374,5 +362,5 @@ def main():
 if __name__=="__main__":
     try:
         main()
-    except (subprocess.CalledProcessError,OSError,EOFError,ValueError,KeyError) as e:
+    except (subprocess.SubprocessError,OSError,EOFError,ValueError,KeyError) as e:
         raise SystemExit("Operasi Booking gagal ("+type(e).__name__+"). Periksa status/log; jangan hapus volume.") from None

@@ -14,7 +14,9 @@ case "$action" in config|status|verify|build|deploy|update|resources|restart|rol
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 
-if [[ $action == update ]] && ! git diff --quiet HEAD -- "apps/$product" infra/deploy; then
+# The same input boundary applies to dirty-check and revision-skip decisions.
+shared_inputs=(packages design-system infra Makefile)
+if [[ $action == update ]] && ! git diff --quiet HEAD -- "apps/$product" "${shared_inputs[@]}"; then
   echo 'Update membutuhkan checkout rilis produk yang bersih.' >&2
   exit 1
 fi
@@ -26,7 +28,8 @@ if [[ $action == update && -n ${DEPLOYED_REVISION:-} ]]; then
     exit 2
   fi
   current_tree=$(git rev-parse --verify "HEAD:apps/$product")
-  if [[ $deployed_tree == "$current_tree" ]]; then
+  # Shared implementation changes must not be skipped by a product-only tree comparison.
+  if [[ $deployed_tree == "$current_tree" ]] && git diff --quiet "$DEPLOYED_REVISION" HEAD -- "${shared_inputs[@]}"; then
     printf '%s\n' "Tree $product sama dengan rilis aktif. Tidak ada operasi Docker."
     exit 0
   fi
@@ -98,27 +101,16 @@ if [[ $action == verify ]]; then
   case "$product" in
     landing)
       bash "$root/infra/deploy/landing.sh" verify
-      origin=https://www.mumix.biz.id health_path=/healthz
       ;;
     wedding)
       bash "$root/infra/deploy/wedding.sh" verify
-      origin=https://wedding.mumix.biz.id health_path=/health
       ;;
     cash)
       python3 infra/ops.py verify
-      origin=https://cash.mumix.biz.id health_path=/api/health/ready
       ;;
   esac
   if [[ ${VERIFY_PUBLIC:-0} == 1 ]]; then
-    for path in "$health_path" /; do
-      status=$(curl --disable --proto '=https' --silent --show-error --max-time 15 \
-        --header 'Cache-Control: no-cache' --output /dev/null --write-out '%{http_code}' "$origin$path")
-      if [[ $status != 200 ]]; then
-        echo "$origin$path mengembalikan HTTP $status, diharapkan 200." >&2
-        exit 1
-      fi
-      printf '%s HTTP 200\n' "$origin$path"
-    done
+    python3 -B "$root/infra/deploy/public_health.py" "$product"
   fi
   exit 0
 fi

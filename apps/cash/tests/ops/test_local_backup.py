@@ -1,5 +1,7 @@
 """Local backup mode, archive integrity and failure before migration."""
 import hashlib
+import io
+import tarfile
 import json
 import os
 from pathlib import Path
@@ -29,8 +31,12 @@ class LocalBackupTest(unittest.TestCase):
             destination = root/"backups"
             destination.mkdir(mode=0o700)
             (source/"database.dump").write_bytes(b"synthetic-db")
-            (source/"objects.tar").write_bytes(b"synthetic-objects")
-            manifest = dict(database=ops.digest(source/"database.dump"), objects=ops.digest(source/"objects.tar"), bucket="fixture")
+            with tarfile.open(source/"objects.tar", "w") as archive:
+                member = tarfile.TarInfo("inventory.json")
+                member.size = 2
+                archive.addfile(member, io.BytesIO(b"{}"))
+            manifest = dict(database=ops.digest(source/"database.dump"), objects=ops.digest(source/"objects.tar"),
+                            bucket="fixture", schema=[], ledger=None)
             (source/"manifest.json").write_text(json.dumps(manifest))
             previous = os.umask(0o077)
             try:

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createPasswordVerifier } from '../../shared/platform-security.mjs';
 import { hash, verify } from 'argon2';
 import { ApiError } from '@/shared/http';
 import type { createAuthRepo } from './auth.repo';
@@ -6,7 +6,7 @@ import type { createPostgresSessionStore } from './auth.postgres-session';
 
 type AuthRepo = ReturnType<typeof createAuthRepo>;
 type SessionStore = ReturnType<typeof createPostgresSessionStore>;
-let dummyPasswordHash: Promise<string> | undefined;
+const passwordMatches = createPasswordVerifier(hash, verify);
 
 function invalidCredentials() {
   return new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password');
@@ -18,8 +18,7 @@ export function createAuthUseCases(repo: AuthRepo, sessions: SessionStore) {
       if (honeypot) throw invalidCredentials();
 
       const user = await repo.findCredentials(email);
-      const passwordHash = user?.passwordHash ?? await (dummyPasswordHash ??= hash(randomBytes(32)));
-      const matches = await verify(passwordHash, password);
+      const matches = await passwordMatches(user?.passwordHash ?? null, password);
       if (!user || !matches || user.deletedAt !== null || user.passwordSetupPending || (user.mustChangePassword && (!user.temporaryPasswordExpiresAt || user.temporaryPasswordExpiresAt <= new Date()))) throw invalidCredentials();
 
       const { id, role, version } = user;

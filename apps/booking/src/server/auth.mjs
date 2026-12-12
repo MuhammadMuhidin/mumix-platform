@@ -1,11 +1,12 @@
-import {createHash,randomBytes} from 'node:crypto';
+import {createPasswordVerifier,digest,opaqueToken} from '../shared/platform-security.mjs';
 import argon2 from 'argon2';
 import {db,tx,tenantLock,HttpError,audit} from './db.mjs';
 export const sessionCookies={admin:'__Host-booking-admin-session',customer:'__Host-booking-customer-session'};
 export const sessionRoles={admin:['admin'],customer:['owner','staff']};
-export const digest=v=>createHash('sha256').update(v).digest('hex');
-export const token=()=>randomBytes(32).toString('base64url');
+export {digest};
+export const token=()=>opaqueToken('base64url');
 export const hashPassword=v=>argon2.hash(v,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});
+const passwordMatches=createPasswordVerifier(hashPassword,argon2.verify);
 export function checkOrigin(req){const expected=process.env.APP_ORIGIN;if(!expected||req.headers.get('origin')!==new URL(expected).origin)throw new HttpError(403,'Permintaan ditolak');}
 export function cookieOptions(){return {httpOnly:true,secure:true,sameSite:/** @type {const} */('lax'),path:'/',maxAge:28800};}
 export async function login(username,password,area='customer'){
@@ -15,8 +16,7 @@ export async function login(username,password,area='customer'){
  ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN login_attempts.window_start<now()-interval '15 minutes' THEN 1 ELSE login_attempts.attempts+1 END, window_start=CASE WHEN login_attempts.window_start<now()-interval '15 minutes' THEN now() ELSE login_attempts.window_start END RETURNING attempts`,[key]);
  if(throttle.rows[0].attempts>8)throw new HttpError(429,'Coba kembali nanti');
  const {rows}=await db().query('SELECT a.*,t.suspension FROM accounts a LEFT JOIN tenants t ON t.id=a.tenant_id WHERE username=$1',[username]);
- const a=rows[0];const hash=a?.password_hash??await hashPassword(token());
- const valid=await argon2.verify(hash,password);
+ const a=rows[0];const valid=await passwordMatches(a?.password_hash??null,password);
  const invalid=()=>new HttpError(401,'Email, nama pengguna, atau kata sandi salah');
  if(!valid||!a?.active||(a.role==='admin')!==(area==='admin')||a.password_setup_pending||a.suspension==='blocked'||(a.must_change_password&&(!a.temporary_password_expires_at||new Date(a.temporary_password_expires_at)<=new Date())))throw invalid();
  const raw=token();return tx(async c=>{if(a.tenant_id){const t=await tenantLock(c,a.tenant_id);if(t.suspension==='blocked')throw invalid();}const latest=(await c.query('SELECT id,username,active,password_hash,password_setup_pending,must_change_password,temporary_password_expires_at FROM accounts WHERE id=$1 FOR UPDATE',[a.id])).rows[0];if(!latest?.active||latest.password_setup_pending||latest.username!==username||latest.password_hash!==a.password_hash||(latest.must_change_password&&(!latest.temporary_password_expires_at||new Date(latest.temporary_password_expires_at)<=new Date())))throw invalid();await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(raw),a.id]);return {raw,role:a.role};});
