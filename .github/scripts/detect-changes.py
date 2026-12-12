@@ -3,11 +3,10 @@ import os
 import re
 import subprocess
 
-GATES = frozenset({"landing", "wedding", "cash", "order", "booking", "operations"})
+GATES = frozenset({"landing", "cash", "order", "booking", "operations"})
 MANUAL = {
     "all": GATES,
     "landing": {"landing"},
-    "wedding": {"wedding"},
     "cash": {"cash"},
     "order": {"order"},
     "booking": {"booking"},
@@ -64,18 +63,6 @@ def classify(paths):
             selected.add("cash")
             if (path.startswith(("apps/cash/infra/", "apps/cash/prisma/migrations/", "apps/cash/docker-compose"))
                     or path in {"apps/cash/Dockerfile", "apps/cash/.env.example"}):
-                selected.add("operations")
-        elif path.startswith("apps/wedding/"):
-            if path.startswith("apps/wedding/docs/") or path == "apps/wedding/AGENTS.md":
-                continue
-            selected.update({"wedding"})
-            filename = path.rsplit("/", 1)[-1]
-            if ((path.startswith("apps/wedding/services/") and filename.startswith("Dockerfile"))
-                    or path == "apps/wedding/infra/deploy/migrate.Dockerfile"):
-                if filename == "Dockerfile":
-                    selected.add("operations")
-            if (path.startswith("apps/wedding/infra/deploy/") or "/prisma/migrations/" in path
-                    or path in {"apps/wedding/docker-compose.yml", "apps/wedding/.env.example"}):
                 selected.add("operations")
         else:
             # Shared tooling and unclassified paths can affect every product.

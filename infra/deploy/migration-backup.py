@@ -19,7 +19,7 @@ import uuid
 import operator_state
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCTS = {"wedding": ("wedding_admin", 4), "order": ("postgres", 1),
+PRODUCTS = {"order": ("postgres", 1),
             "booking": ("postgres", 1)}
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 ID = re.compile(r"[0-9a-f]{32}")
@@ -166,7 +166,7 @@ def main():
     backup_id = args.pop(0) if action == "verify" else None
     if (not re.fullmatch(r"[a-f0-9]{64}", context) or len(args) != PRODUCTS[product][1]
             or len(set(args)) != len(args) or any(not NAME.fullmatch(db) for db in args)
-            or (product != "wedding" and args != [product])):
+            or args != [product]):
         raise BackupError("Parameter backup tidak valid.")
     root = directory(product)
     if action == "preflight":
