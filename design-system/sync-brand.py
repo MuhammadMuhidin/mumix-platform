@@ -81,14 +81,6 @@ for filename,relative in [("onboarding.css","onboarding.css"),("onboarding.jsx",
         else: path.write_bytes(source)
 print("MUMIX onboarding UI: Cash, Order, Booking")
 
-# Astro landing uses real image readiness rather than React route loading.
-source=(ROOT/"design-system/media-skeleton.css").read_bytes()
-path=ROOT/"apps/landing/src/styles/media-skeleton.css"
-if args.check:
-    if path.read_bytes()!=source: raise SystemExit("Landing media skeleton CSS drift")
-else: path.write_bytes(source)
-print("MUMIX skeleton UI: static landing media")
-
 source=(ROOT/"design-system/secure-password-field.jsx").read_bytes()
 for target in ["apps/booking/src/app/components/secure-password-field.jsx","apps/cash/src/app/components/secure-password-field.jsx","apps/order/src/app/components/secure-password-field.jsx"]:
     path=ROOT/target

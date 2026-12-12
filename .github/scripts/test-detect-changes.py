@@ -62,6 +62,31 @@ class ClassifyTests(unittest.TestCase):
             ci.select("workflow_dispatch", MAIN, "", "", "unknown")
 
 
+class ActiveProductInventoryTests(unittest.TestCase):
+    def test_active_products_and_retired_source_references(self):
+        root = SCRIPT.parents[2]
+        tracked = subprocess.check_output(
+            ["git", "-C", str(root), "ls-files", "-z"], text=True
+        ).split("\0")
+        products = {p.split("/")[1] for p in tracked if p.startswith("apps/")}
+        self.assertEqual(products, {"landing", "cash", "order", "booking"})
+        retired = "wed" + "ding"
+        self.assertFalse([p for p in tracked if retired in p.lower()])
+        result = subprocess.run(
+            ["git", "-C", str(root), "grep", "-I", "-i", "-n", "-e", retired, "--"],
+            text=True, capture_output=True
+        )
+        self.assertIn(result.returncode, (0, 1), result.stderr)
+        # The portal's negative regression assertion is the only permitted mention.
+        allowed = "  assert.doesNotMatch(html, /" + retired + "|undangan pernikahan|blossom\\.svg/i);"
+        remaining = []
+        for line in result.stdout.splitlines():
+            path, _, content = line.split(":", 2)
+            if path != "apps/landing/tests/portal.test.mjs" or content != allowed:
+                remaining.append(line)
+        self.assertFalse(remaining, "\n".join(remaining))
+
+
 class GitTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()

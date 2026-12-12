@@ -53,7 +53,7 @@ case "$stage" in
   typecheck) npm run typecheck ;;
   unit)
     case "$product" in
-      landing) node --test tests/copyright-year.test.mjs tests/media.test.mjs tests/navigation.test.mjs tests/scroll-reveal.test.mjs ;;
+      landing) node --test tests/copyright-year.test.mjs tests/navigation.test.mjs tests/scroll-reveal.test.mjs ;;
       order) npm run test:unit; python3 -B infra/test-ops.py ;;
       booking) python3 -B infra/test-ops.py; npm test ;;
       cash) make test-unit ;;

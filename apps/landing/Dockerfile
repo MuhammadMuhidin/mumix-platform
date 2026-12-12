@@ -31,7 +31,7 @@ RUN --mount=type=bind,target=/source \
     cp -R /source/astro.config.mjs /source/tsconfig.json /source/src /source/public /source/tests . && \
     chown -R node:node .
 USER node
-RUN node --test tests/media.test.mjs tests/navigation.test.mjs
+RUN node --test tests/navigation.test.mjs
 
 FROM unit AS build
 USER node

@@ -355,9 +355,9 @@ esac
         cash_runtime = (ROOT / "apps/cash/docker-compose.runtime.yml").read_text()
         self.assertIn("container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate", cash_runtime)
         containers.add("cash-migrate")
-        self.assertEqual(len(containers), 24)
-        self.assertEqual(len(networks), 13)
-        self.assertEqual(len(volumes), 10)
+        self.assertEqual(len(containers), 18)
+        self.assertEqual(len(networks), 9)
+        self.assertEqual(len(volumes), 7)
         self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in networks | volumes))
 
     def test_final_gate(self):
