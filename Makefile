@@ -6,7 +6,7 @@ help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
 		'' \
-		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking> (all untuk update, doctor dan audit)' \
+		'Penggunaan: make <target> PRODUCT=<landing|wedding|cash|order|booking> (all khusus update)' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
 		'  smtp-config  Siapkan Gmail SMTP dan empat kunci outbox (interaktif).' \
@@ -19,16 +19,6 @@ help:
 		'  update    Git pull main sekali, lalu update produk yang dipilih atau all.' \
 		'  resources Terapkan CPU/RAM dari .env pada container aktif tanpa build/migrasi.' \
 		'  resource-adjust  Hitung limit dari target persentase RAM/CPU aktual semua produk dan scanner; RESOURCE_ADJUST_DRY_RUN=1 untuk simulasi.' \
-		'  doctor    Diagnosis read-only, PRODUCT=all atau satu produk; VERIFY_PUBLIC=1 opsional.' \
-		'  monitor   Doctor strict + HTTPS; exit nonzero jika FAIL/WARN (external scheduler).' \
-		'  database-security  Audit role, RLS dan grants (read-only), PRODUCT=all atau satu produk.' \
-		'  release-status  Audit record rilis lokal, PRODUCT=all atau satu produk.' \
-		'  backup-status   Inventaris bukti backup lokal tanpa perubahan.' \
-		'  backup-verify   Periksa checksum arsip lokal yang didukung.' \
-		'  backup          Backup DB+objek, PRODUCT=cash|order|booking (maintenance window).' \
-		'  backup-export  Enkripsi arsip lokal ke filesystem terpisah (ARCHIVE, BACKUP_EXPORT_DIR, BACKUP_RECIPIENT).' \
-		'  restore-drill  PostgreSQL disposable Order/Booking; ARCHIVE, DRILL_IMAGE, DRILL_CONFIRM=1.' \
-		'  cleanup  Dry-run default; penghapusan tag frontend hanya PRODUCT=order|booking DRY_RUN=0.' \
 		'  status    Lihat status container produk.' \
 		'  verify    Periksa kesehatan layanan yang sudah berjalan.' \
 		'  restart   Restart layanan aplikasi dan periksa kesehatan.' \
@@ -103,34 +93,3 @@ runner-start runner-stop:
 .PHONY: smtp-config smtp-verify
 smtp-config smtp-verify:
 	@python3 infra/deploy/smtp-config.py $(@:smtp-%=%)
-
-.PHONY: doctor
-doctor:
-	@case "$${VERIFY_PUBLIC:-0}" in 0) python3 -B infra/deploy/doctor.py "$${PRODUCT:-}" ;; 1) python3 -B infra/deploy/doctor.py "$${PRODUCT:-}" --public ;; *) echo 'Gunakan VERIFY_PUBLIC=0 atau 1.' >&2; exit 2;; esac
-
-.PHONY: release-status backup-status backup-verify backup
-release-status backup-status backup-verify:
-	@python3 -B infra/deploy/platform-audit.py "$@" "$${PRODUCT:-}"
-
-backup:
-	@case "$${PRODUCT:-}" in cash) test "$${CASH_PROJECT:-cash}" = cash && test -z "$${CASH_STATE_ROOT:-}" && cd apps/cash && python3 -B infra/ops.py backup ;; order|booking) cd "apps/$$PRODUCT" && python3 -B infra/ops.py backup ;; *) echo 'Pilih PRODUCT=cash, order atau booking.' >&2; exit 2;; esac
-
-.PHONY: cleanup
-cleanup:
-	@case "$${DRY_RUN:-1}" in 1) python3 -B infra/deploy/cleanup.py "$${PRODUCT:-}" ;; 0) python3 -B infra/deploy/cleanup.py "$${PRODUCT:-}" --apply ;; *) echo 'Gunakan DRY_RUN=1 atau 0.' >&2; exit 2;; esac
-
-.PHONY: monitor
-monitor:
-	@python3 -B infra/deploy/doctor.py "$${PRODUCT:-}" --public --strict
-
-.PHONY: restore-drill
-restore-drill:
-	@DRILL_CONFIRM="$${DRILL_CONFIRM:-0}" python3 -B infra/deploy/restore-drill.py "$${PRODUCT:-}" --archive "$${ARCHIVE:-}" --image "$${DRILL_IMAGE:-}"
-
-.PHONY: backup-export
-backup-export:
-	@python3 -B infra/deploy/backup-export.py "$${PRODUCT:-}" --archive "$${ARCHIVE:-}" --destination "$${BACKUP_EXPORT_DIR:-}" --recipient "$${BACKUP_RECIPIENT:-}"
-
-.PHONY: database-security
-database-security:
-	@python3 -B infra/deploy/database-security.py "$${PRODUCT:-}"
