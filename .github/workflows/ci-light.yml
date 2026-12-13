@@ -6,7 +6,7 @@ on:
         description: Produk (all = berurutan dalam satu job ephemeral)
         type: choice
         required: true
-        options: [all, landing, wedding, order, booking, cash]
+        options: [all, landing, order, booking, cash]
 permissions:
   contents: read
 concurrency:
@@ -54,26 +54,23 @@ jobs:
       - name: All products (sequential)
         if: inputs.product == 'all'
         run: python3 -B infra/runner/ci-all.py
-      - name: Wedding (sequential services)
-        if: inputs.product == 'wedding'
-        run: bash infra/runner/ci-light.sh wedding-all "$PRODUCT"
       - name: Setup
-        if: inputs.product != 'all' && inputs.product != 'wedding'
+        if: inputs.product != 'all'
         run: bash infra/runner/ci-light.sh setup "$PRODUCT"
       - name: Lint
-        if: inputs.product != 'all' && inputs.product != 'wedding'
+        if: inputs.product != 'all'
         run: bash infra/runner/ci-light.sh lint "$PRODUCT"
       - name: Typecheck
-        if: inputs.product != 'all' && inputs.product != 'wedding'
+        if: inputs.product != 'all'
         run: bash infra/runner/ci-light.sh typecheck "$PRODUCT"
       - name: Unit Test
-        if: inputs.product != 'all' && inputs.product != 'wedding'
+        if: inputs.product != 'all'
         run: bash infra/runner/ci-light.sh unit "$PRODUCT"
       - name: Integration Test
-        if: inputs.product != 'all' && inputs.product != 'wedding' && inputs.product != 'landing'
+        if: inputs.product != 'all' && inputs.product != 'landing'
         run: bash infra/runner/ci-light.sh integration "$PRODUCT"
       - name: Security Audit
-        if: inputs.product != 'all' && inputs.product != 'wedding'
+        if: inputs.product != 'all'
         run: bash infra/runner/ci-light.sh security "$PRODUCT"
       - name: Cleanup
         if: always() && inputs.product != 'all'

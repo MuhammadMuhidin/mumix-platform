@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = (ROOT / ".github/workflows/ci.yml").read_text()
-GATES = ("landing", "wedding", "cash", "order", "booking", "operations")
+GATES = ("landing", "cash", "order", "booking", "operations")
 
 
 def job(name):
@@ -31,7 +31,7 @@ def ordered(source, *markers):
 class FlowTests(unittest.TestCase):
     def test_workflow_manual_selection(self):
         self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci-light.yml", "ci.yml"])
-        self.assertIn("options: [all, landing, wedding, cash, order, booking]", WORKFLOW)
+        self.assertIn("options: [all, landing, cash, order, booking]", WORKFLOW)
         self.assertNotRegex(WORKFLOW, r"(?m)^  (push|pull_request|schedule|workflow_call):")
         self.assertNotRegex(WORKFLOW, r"inputs\.(run_e2e|run_drill|package_release)")
 
@@ -47,7 +47,7 @@ class FlowTests(unittest.TestCase):
         self.assertIn("if: always()", source)
         self.assertNotRegex(source, r"(?im)^\s*(?:run: )?docker\s")
         self.assertIn("Not a release attestation", source)
-        self.assertIn("options: [all, landing, wedding, order, booking, cash]", source)
+        self.assertIn("options: [all, landing, order, booking, cash]", source)
         self.assertIn("run: python3 -B infra/runner/ci-all.py", source)
         self.assertIn("if: always() && inputs.product != 'all'", source)
         self.assertEqual(source.count("name: Shared Contracts"), 1)
@@ -64,7 +64,7 @@ class FlowTests(unittest.TestCase):
 
     def test_product_order(self):
         jobs = re.findall(r"(?m)^  ([a-z0-9_]+):$", WORKFLOW.split("\njobs:\n", 1)[1])
-        self.assertEqual(jobs, ["scope", "landing", "wedding", "cash", "order", "booking", "verification"])
+        self.assertEqual(jobs, ["scope", "landing", "cash", "order", "booking", "verification"])
         for name in GATES[:-1]:
             self.assertIn("needs: scope", job(name))
         self.assertIn("id: operations", job("scope"))
@@ -81,10 +81,6 @@ class FlowTests(unittest.TestCase):
             self.assertRegex(source, r"(?m)^      - name: 08 · Cleanup\n        if: always\(\)")
             self.assertNotIn("continue-on-error:", source)
         ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
-        ordered(job("wedding"), "01 · Setup — Check shell", "01 · Setup — Install locked service",
-                "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Create isolated CI configuration",
-                "05 · Prepare disposable runner build storage", "05 · Build production containers", "06 · Service integration", "06 · Apply independent",
-                "07 · Scan", "07 · Source security", "08 · Cleanup")
         ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
                 "04 · Unit", "05 · Production", "06 · Prepare", "06 · Integration",
                 "07 · Security", "08 · Cleanup")
@@ -130,62 +126,6 @@ class FlowTests(unittest.TestCase):
         ordered(source, "05 · Production build", "06 · Integration",
                 "07 · Source security", "07 · Scan tested runtime image", "08 · Cleanup")
         self.assertIn("scan-images.sh landing-frontend:local", source)
-
-    def test_wedding_storage_build_keeps_all_images_and_is_disposable(self):
-        source = job("wedding")
-        ordered(source, 'test "$RUNNER_ENVIRONMENT" = github-hosted',
-                'sudo rm -rf -- "$directory"', 'docker compose --parallel 2 build postgres redis-queue minio',
-                'docker compose --parallel 2 build frontend worker', 'docker builder prune --all --force',
-                "06 · Service integration")
-        self.assertNotIn("docker system prune", source)
-        self.assertNotIn('pnpm --dir "services/$service" build', source)
-        ordered(source, "daemon_cpus=", "export FRONTEND_CPUS=1 CORE_CPUS=1 BACKEND_CPUS=1 WORKER_CPUS=1",
-                'check-cpu-limits.py "$daemon_cpus"', "docker compose --parallel 2 build postgres")
-        self.assertNotIn("wedding-storage-cache", source)
-        self.assertIn('s["minio"]["image"] == s["storage-init"]["image"]', source)
-        self.assertIn('s["worker"]["build"]["target"] == "worker"', source)
-        self.assertIn("07 · Scan exact runtime and migration images", source)
-
-    def test_wedding_migration_image_runs_nonroot_with_offline_engine(self):
-        source = (ROOT / "apps/wedding/infra/deploy/migrate.Dockerfile").read_text()
-        ordered(source, "pnpm install --frozen-lockfile --ignore-scripts",
-                "install -m 0755", "COPY prisma ./prisma", "COPY --from=prepare /app /app",
-                "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine HOME=/tmp",
-                "USER 65532:65532", "RUN --network=none",
-                'test "$(id -u)" = 65532', "test ! -w /app/node_modules",
-                "test ! -w /usr/local/bin/prisma-schema-engine",
-                "./node_modules/.bin/prisma migrate diff", "ENTRYPOINT",
-                "./node_modules/.bin/prisma migrate deploy", "./node_modules/.bin/prisma migrate status")
-        self.assertEqual(re.findall(r"(?m)^USER\s+(\S+)", source)[-1], "65532:65532")
-        self.assertNotIn("chmod -R 777", source)
-        self.assertIn("--entrypoint /app/node_modules/.bin/prisma", job("wedding"))
-
-    def test_wedding_image_standard(self):
-        root = ROOT / "apps/wedding"
-        for service in ("auth", "order", "invitation", "media"):
-            directory = root / "services" / (service + "-service")
-            self.assertIn("'@prisma/config>effect': 3.22.5", (directory / "pnpm-workspace.yaml").read_text())
-            lock = (directory / "pnpm-lock.yaml").read_text()
-            self.assertIn("effect@3.22.5", lock)
-            self.assertNotIn("effect@3.20.0", lock)
-            self.assertIn("pnpm-workspace.yaml", (directory / "Dockerfile").read_text())
-        for service in ("auth-service", "order-service", "invitation-service", "web-frontend"):
-            source = (root / "services" / service / "Dockerfile").read_text()
-            self.assertIn("FROM cgr.dev/chainguard/glibc-dynamic@sha256:", source)
-            self.assertIn("USER 65532:65532", source)
-        for service in ("backend", "media-service"):
-            source = (root / "services" / service / "Dockerfile").read_text()
-            self.assertIn("ffmpeg-7", source)
-            self.assertIn("libx264", source)
-            self.assertIn("ffprobe", source)
-        self.assertIn("FROM postgres:16.16-alpine3.24@sha256:", (root / "infra/postgres/Dockerfile").read_text())
-        self.assertIn("FROM redis:7.4.12-alpine@sha256:", (root / "infra/redis/Dockerfile").read_text())
-        minio = (root / "infra/minio/Dockerfile").read_text().splitlines()
-        cash = (ROOT / "apps/cash/infra/minio.Dockerfile").read_text().splitlines()
-        booking = (ROOT / "apps/booking/infra/minio.Dockerfile").read_text().splitlines()
-        pins = [next(line for line in lines if line.startswith("FROM ")) for lines in (minio, cash, booking)]
-        self.assertEqual(len(set(pins)), 1)
-        self.assertFalse((root / "infra/minio/Dockerfile.mc").exists())
 
     def test_core_ci_has_no_extended_steps(self):
         for product in GATES[:-1]:
@@ -371,7 +311,6 @@ esac
             self.assertIn("name: shared_scanner", prod)
         self.assertNotIn("shared-scanner", job("landing"))
         self.assertIn("infra/scanner/probe.mjs", job("cash"))
-        self.assertIn("infra/scanner/probe.mjs", job("wedding"))
         for product in ("booking", "order"):
             self.assertIn("infra/scanner/probe.mjs", (ROOT / f"apps/{product}/infra/verify-release.sh").read_text())
 
@@ -379,9 +318,6 @@ esac
         expected = {
             "shared": ({"scanner"}, {"scanner", "scanner_updates"}, {"scanner_signatures"}),
             "landing": ({"frontend"}, {"proxy"}, set()),
-            "wedding": ({"frontend", "worker", "postgres", "redis-queue", "minio", "storage-init"},
-                        {"database", "queue", "media_storage", "smtp_egress", "proxy", "shared_scanner"},
-                        {"postgres_data", "redis_queue_data", "minio_data"}),
             "order": ({"frontend", "postgres", "minio", "postgres-init", "storage-init", "migrate"},
                       {"private", "front", "shared_scanner"}, {"postgres_data", "minio_data"}),
             "booking": ({"frontend", "postgres", "minio", "storage-init", "migrate"},
@@ -413,15 +349,15 @@ esac
                 self.assertIn("name: shared_scanner", overlay)
                 self.assertIn(f"aliases: [{project}-frontend]", overlay)
                 self.assertNotIn("local-scanner", overlay)
-            if project in {"wedding", "order", "booking", "cash"}:
+            if project in {"order", "booking", "cash"}:
                 self.assertIn("CLAMAV_HOST: shared-scanner", source)
                 self.assertIn('CLAMAV_PORT: "3310"', source)
         cash_runtime = (ROOT / "apps/cash/docker-compose.runtime.yml").read_text()
         self.assertIn("container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate", cash_runtime)
         containers.add("cash-migrate")
-        self.assertEqual(len(containers), 24)
-        self.assertEqual(len(networks), 13)
-        self.assertEqual(len(volumes), 10)
+        self.assertEqual(len(containers), 18)
+        self.assertEqual(len(networks), 9)
+        self.assertEqual(len(volumes), 7)
         self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in networks | volumes))
 
     def test_final_gate(self):

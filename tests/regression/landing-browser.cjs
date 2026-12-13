@@ -12,8 +12,8 @@ assert.notEqual(urls[0], urls[1]);
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const savedHeaders = ['content-type', 'location', 'content-security-policy', 'x-content-type-options', 'x-frame-options', 'referrer-policy', 'permissions-policy'];
 const routes = [
-  ['/', 200], ['/healthz', 200], ['/assets/wedding-illustration.svg', 200],
-  ['/assets/missing.svg', 404], ['/_astro/missing.css', 404], ['/demo/old?to=Nama%20Tamu', 308],
+  ['/', 200], ['/healthz', 200], ['/assets/favicon.svg', 200],
+  ['/assets/missing.svg', 404], ['/_astro/missing.css', 404], ['/missing-page', 404],
 ];
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--no-proxy-server','--disable-dev-shm-usage'] });
@@ -35,7 +35,7 @@ const routes = [
         assert.ok(fixture.reduce);
         assert.equal(fixture.unusableImages, 0);
         assert.equal(fixture.width, viewport.width);
-        assert.ok(fixture.hrefs.includes('https://wedding.mumix.biz.id/'));
+        for (const product of ['cash', 'order', 'booking']) assert.ok(fixture.hrefs.includes(`https://${product}.mumix.biz.id/`));
         assert.ok(fixture.hrefs.includes('https://cash.mumix.biz.id/'));
         assert.deepEqual(localFailures, []);
         const keys = [];
@@ -49,7 +49,6 @@ const routes = [
           const response = await context.request.get(origin + path, {maxRedirects:0});
           assert.equal(response.status(), expected);
           const headers = Object.fromEntries(savedHeaders.map((key) => [key, response.headers()[key] ?? null]));
-          if (expected === 308) assert.equal(headers.location, 'https://wedding.mumix.biz.id/demo/old?to=Nama%20Tamu');
           if (path === '/') {
             assert.match(headers['content-security-policy'], /default-src 'self'/);
             assert.equal(headers['x-frame-options'], 'DENY');

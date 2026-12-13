@@ -11,7 +11,7 @@ class OperatorStateTests(unittest.TestCase):
     def test_product_preflight_rejects_unsafe_state(self):
         with tempfile.TemporaryDirectory() as root:
             root = Path(root)
-            for product in ("wedding", "order", "booking", "cash"):
+            for product in ("order", "booking", "cash"):
                 with self.subTest(product=product):
                     parent = root / "apps" / product / ".state"
                     parent.mkdir(mode=0o700, parents=True)
@@ -20,7 +20,7 @@ class OperatorStateTests(unittest.TestCase):
                         operator_state.product_preflight(root, product, environ={})
                     self.assertEqual(parent.stat().st_mode & 0o777, 0o777)
                     parent.chmod(0o700)
-                    state = parent if product == "wedding" else parent / product
+                    state = parent / product
                     if state != parent:
                         state.mkdir(mode=0o700)
                     backup = state / ("backups" if product == "cash" else "migration-backups")

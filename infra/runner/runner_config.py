@@ -9,12 +9,10 @@ import sys
 DEFAULTS = {
     "RUNNER_CPU": "1.0", "RUNNER_MEMORY": "3072m",
     "POSTGRES_CPU": "0.5", "POSTGRES_MEMORY": "512m",
-    "REDIS_CPU": "0.1", "REDIS_MEMORY": "128m",
 }
 BOUNDS = {
     "RUNNER": ("0.5", "2.5", 3072, 6144),
     "POSTGRES": ("0.25", "1", 512, 1024),
-    "REDIS": ("0.1", "0.5", 128, 512),
 }
 PAT = re.compile(r"github_pat_[A-Za-z0-9_]{10,240}")
 ENV_PATH = Path(__file__).resolve().with_name(".env")

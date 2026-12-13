@@ -11,8 +11,8 @@ assert_idle(){
 load_resources(){
   local values
   values=$(python3 -B runner_config.py values) || return 1
-  read -r RUNNER_CPU RUNNER_MEMORY POSTGRES_CPU POSTGRES_MEMORY REDIS_CPU REDIS_MEMORY <<< "$values"
-  export RUNNER_CPU RUNNER_MEMORY POSTGRES_CPU POSTGRES_MEMORY REDIS_CPU REDIS_MEMORY
+  read -r RUNNER_CPU RUNNER_MEMORY POSTGRES_CPU POSTGRES_MEMORY <<< "$values"
+  export RUNNER_CPU RUNNER_MEMORY POSTGRES_CPU POSTGRES_MEMORY
   unset GITHUB_PAT
 }
 validate(){ "${dc[@]}" config --format json | python3 -B validate-compose.py; }
@@ -29,7 +29,7 @@ prepare_images(){
   desired=$(image_fingerprint) || return 1
   current=$(docker image inspect --format '{{index .Config.Labels "org.mumix.ci.context"}}' mumix-ci-runner:local 2>/dev/null) || current=''
   [[ "$current" == "$desired" ]] || rebuild=1
-  refs=$("${dc[@]}" config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; print(s["postgres"]["image"]); print(s["redis"]["image"])') || return 1
+  refs=$("${dc[@]}" config --format json | python3 -c 'import json,sys; s=json.load(sys.stdin)["services"]; print(s["postgres"]["image"])') || return 1
   while IFS= read -r ref; do
     if ! docker image inspect "$ref" >/dev/null 2>&1; then missing+=("$ref"); fi
   done <<< "$refs"
@@ -52,19 +52,18 @@ smoke(){
     --user 1001:1001 --cpus "$RUNNER_CPU" --memory "$RUNNER_MEMORY" --memory-swap "$RUNNER_MEMORY" --pids-limit 512 \
     --tmpfs /home/runner:rw,exec,nosuid,nodev,size=2560m,uid=1001,gid=1001,mode=0700 \
     --tmpfs /tmp:rw,exec,nosuid,nodev,size=256m,uid=1001,gid=1001,mode=1777 \
-    --entrypoint /bin/bash mumix-ci-runner:local -euc 'test "$(id -u)" = 1001; test ! -S /var/run/docker.sock; test "$(node --version)" = v24.22.3; test "$(pnpm --version)" = 11.25.0; psql --version; ffmpeg -version >/dev/null; ffprobe -version >/dev/null; cp -a --no-preserve=ownership /opt/runner-seed/. /home/runner/; cd /home/runner; ./bin/Runner.Listener --version'
+    --entrypoint /bin/bash mumix-ci-runner:local -euc 'test "$(id -u)" = 1001; test ! -S /var/run/docker.sock; test "$(node --version)" = v24.22.3; psql --version; cp -a --no-preserve=ownership /opt/runner-seed/. /home/runner/; cd /home/runner; ./bin/Runner.Listener --version'
 }
 fixture_start(){
   "${dc[@]}" down --remove-orphans || return 1
   "${dc[@]}" up -d --no-build --pull never runner || return 1
-  "${dc[@]}" up -d --no-build --pull never --wait --wait-timeout 120 postgres redis || return 1
+  "${dc[@]}" up -d --no-build --pull never --wait --wait-timeout 120 postgres || return 1
 }
 fixture_check(){
   "${dc[@]}" exec -T runner bash -euc '
     test "$(id -u)" = 1001
     test ! -S /var/run/docker.sock
     test "$(PGPASSWORD=mumix-ci-disposable-fixture psql -XAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -c "SHOW cluster_name")" = mumix-ci-disposable
-    node -e "const s=require(\"node:net\").connect(6379,\"127.0.0.1\"); s.setTimeout(3000); s.on(\"connect\",()=>s.write(\"PING\\r\\n\")); s.on(\"data\",b=>{if(b.toString().trim()!==\"+PONG\")process.exitCode=1;s.end()});s.on(\"timeout\",()=>s.destroy(new Error(\"redis timeout\")));"
   '
 }
 start(){

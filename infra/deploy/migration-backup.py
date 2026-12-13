@@ -19,7 +19,7 @@ import uuid
 import operator_state
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCTS = {"wedding": ("wedding_admin", 4), "order": ("postgres", 1),
+PRODUCTS = {"order": ("postgres", 1),
             "booking": ("postgres", 1)}
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 ID = re.compile(r"[0-9a-f]{32}")
@@ -58,17 +58,14 @@ def sync_dir(path):
 
 def directory(product):
     state = ROOT / "apps" / product / ".state"
-    if product == "wedding":
-        private_dir(state)
-    else:
-        # Existing Order may have a 0755 parent; the product state itself is 0700.
-        try:
-            if not operator_state.directory(state, private=False):
-                raise BackupError("Direktori induk .state tidak ditemukan.")
-        except ValueError as error:
-            raise BackupError(str(error)) from None
-        state = state / product
-        private_dir(state)
+    # Existing Order may have a 0755 parent; the product state itself is 0700.
+    try:
+        if not operator_state.directory(state, private=False):
+            raise BackupError("Direktori induk .state tidak ditemukan.")
+    except ValueError as error:
+        raise BackupError(str(error)) from None
+    state = state / product
+    private_dir(state)
     root = state / "migration-backups"
     private_dir(root)
     return root
@@ -166,7 +163,7 @@ def main():
     backup_id = args.pop(0) if action == "verify" else None
     if (not re.fullmatch(r"[a-f0-9]{64}", context) or len(args) != PRODUCTS[product][1]
             or len(set(args)) != len(args) or any(not NAME.fullmatch(db) for db in args)
-            or (product != "wedding" and args != [product])):
+            or args != [product]):
         raise BackupError("Parameter backup tidak valid.")
     root = directory(product)
     if action == "preflight":

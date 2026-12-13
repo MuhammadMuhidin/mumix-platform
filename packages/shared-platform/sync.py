@@ -4,7 +4,7 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[1]
-APPS = ("apps/booking", "apps/cash", "apps/order", "apps/wedding/services/auth-service")
+APPS = ("apps/booking", "apps/cash", "apps/order")
 FILES = ("security.mjs", "security.d.mts")
 HEADER = b"// Synced from packages/shared-platform. Run packages/shared-platform/sync.py.\n"
 

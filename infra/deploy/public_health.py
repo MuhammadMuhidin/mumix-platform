@@ -6,7 +6,6 @@ import subprocess
 
 HEALTH = {
     "landing": ("www", "/healthz", None),
-    "wedding": ("wedding", "/health", None),
     "order": ("order", "/api/health/ready", ("status", "ok")),
     "booking": ("booking", "/api/health", ("ok", True)),
     "cash": ("cash", "/api/health/ready", ("status", "ok")),

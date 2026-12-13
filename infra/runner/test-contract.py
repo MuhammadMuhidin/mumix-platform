@@ -16,7 +16,6 @@ def fixture():
     specs = {
         "runner": (1, 3072, 512, "1001:1001"),
         "postgres": (0.5, 512, 128, "70:70"),
-        "redis": (0.1, 128, 64, "999:1000"),
     }
     services = {}
     for name, (cpu, mib, pids, user) in specs.items():
@@ -36,11 +35,6 @@ def fixture():
         network_mode="service:runner", image="fixture@sha256:example",
         command=["postgres", "-c", "listen_addresses=127.0.0.1"],
         tmpfs=["/var/lib/postgresql/data:rw,nosuid,nodev,size=256m,uid=70,gid=70,mode=0700", "/var/run/postgresql:rw,nosuid,nodev,size=8m,uid=70,gid=70,mode=0770", "/tmp:rw,nosuid,nodev,size=16m,uid=70,gid=70,mode=1777"],
-    )
-    services["redis"].update(
-        network_mode="service:runner", image="fixture@sha256:example",
-        command=["redis-server", "--bind", "127.0.0.1"],
-        tmpfs=["/data:rw,nosuid,nodev,size=16m,uid=999,gid=1000,mode=0700"],
     )
     return {"name": "mumix-ci", "services": services, "networks": {"ci": {
         "name": "mumix-ci-net", "driver": "bridge", "enable_ipv6": False,
@@ -64,17 +58,17 @@ class Contract(unittest.TestCase):
             self.assertEqual(read_config(path)["RUNNER_MEMORY"], "3072m")
             path.write_text("GITHUB_PAT=" + fake_pat + "\nRUNNER_MEMORY=4096m\nRUNNER_CPU=1.5\n")
             cfg = read_config(path)
-            self.assertEqual(totals(cfg), (Decimal("2.1"), 4736))
+            self.assertEqual(totals(cfg), (Decimal("2.0"), 4608))
             out = StringIO()
             with redirect_stdout(out):
                 show(cfg)
             self.assertNotIn(fake_pat, out.getvalue())
-            self.assertIn("4736 MiB", out.getvalue())
+            self.assertIn("4608 MiB", out.getvalue())
             sample = Path(tmp) / "meminfo"
             sample.write_text("MemAvailable: 6000000 kB\n")
             check_host(cfg, sample, cpus=4)
             with self.assertRaises(ConfigError):
-                check_host(cfg, sample, cpus=3)
+                check_host(cfg, sample, cpus=2)
             sample.write_text("MemAvailable: 1000000 kB\n")
             with self.assertRaises(ConfigError):
                 check_host(cfg, sample, cpus=4)
@@ -88,7 +82,7 @@ class Contract(unittest.TestCase):
             validator.validate(candidate, cfg)
         for bad in (
             {"RUNNER_CPU": "NaN"}, {"RUNNER_CPU": "0"}, {"RUNNER_CPU": "2.5", "POSTGRES_CPU": "1"},
-            {"RUNNER_MEMORY": "99999m"}, {"RUNNER_MEMORY": "2048m"}, {"REDIS_MEMORY": "$(id)"},
+            {"RUNNER_MEMORY": "99999m"}, {"RUNNER_MEMORY": "2048m"}, {"POSTGRES_MEMORY": "$(id)"},
             {"POSTGRES_MEMORY": "512"}, {"POSTGRES_CPU": "0.1"},
         ):
             with self.subTest(bad=bad), self.assertRaises(ConfigError):
@@ -104,8 +98,8 @@ class Contract(unittest.TestCase):
             ("runner", "cpus", 2), ("runner", "pids_limit", 0),
             ("runner", "tmpfs", ["/home/runner:rw"]), ("runner", "sysctls", {}),
             ("postgres", "network_mode", "host"), ("postgres", "command", ["postgres"]),
-            ("redis", "image", "redis:latest"), ("redis", "ports", ["6379:6379"]),
-            ("redis", "restart", "always"),
+            ("postgres", "image", "postgres:latest"), ("postgres", "ports", ["5432:5432"]),
+            ("postgres", "restart", "always"),
         ]
         for service, field, value in mutations:
             with self.subTest(service=service, field=field):
@@ -194,10 +188,10 @@ class Contract(unittest.TestCase):
         # Fake Docker calls; no image pull/build or container start.
         for current, missing, consent, expected in (
             ("desired", "", "", []),
-            ("", "redis", "y", ["build", "pull redis"]),
+            ("", "postgres", "y", ["build", "pull postgres"]),
             ("old", "", "y", ["build"]),
             ("desired", "postgres", "y", ["pull postgres"]),
-            ("", "redis", "n", []),
+            ("", "postgres", "n", []),
         ):
             with self.subTest(current=current, missing=missing, consent=consent):
                 shell = r'''
@@ -213,7 +207,7 @@ docker(){
       [[ "$3" != "$MISSING" ]]
     fi
   elif [[ "$1" == compose && "$8" == config ]]; then
-    echo '{"services":{"postgres":{"image":"postgres"},"redis":{"image":"redis"}}}'
+    echo '{"services":{"postgres":{"image":"postgres"}}}'
   elif [[ "$1" == compose && "$8" == build ]]; then
     echo build >> "$LOG"
     CURRENT=desired
@@ -240,14 +234,13 @@ prepare_images
         spec.loader.exec_module(ci_all)
         expected = [
             (stage, product)
-            for product in ("landing", "wedding", "order", "booking", "cash")
+            for product in ("landing", "order", "booking", "cash")
             for stage in (
-                ("wedding-all", "cleanup-all") if product == "wedding" else
                 ("setup", "lint", "typecheck", "unit", "security", "cleanup-all") if product == "landing" else
                 ("setup", "lint", "typecheck", "unit", "integration", "security", "cleanup-all")
             )
         ]
-        for failure in (None, ("lint", "order"), ("cleanup-all", "wedding")):
+        for failure in (None, ("lint", "order"), ("cleanup-all", "booking")):
             with self.subTest(failure=failure):
                 calls, summaries = [], []
                 def execute(stage, product):
@@ -258,7 +251,7 @@ prepare_images
                 self.assertEqual(len(summaries), 1)
                 if failure is None:
                     self.assertEqual(calls, expected)
-                    self.assertEqual(list(summaries[0].values()), ["PASS"] * 5)
+                    self.assertEqual(list(summaries[0].values()), ["PASS"] * len(ci_all.PRODUCTS))
                 elif failure[0] == "lint":
                     self.assertEqual(calls, [call for call in expected if call not in
                         (("typecheck", "order"), ("unit", "order"), ("integration", "order"), ("security", "order"))])
@@ -266,7 +259,7 @@ prepare_images
                     self.assertEqual(summaries[0]["cash"], "PASS")
                 else:
                     self.assertEqual(calls, expected[:expected.index(failure) + 1])
-                    self.assertEqual(summaries[0]["wedding"], "FAIL (cleanup)")
+                    self.assertEqual(summaries[0]["booking"], "FAIL (cleanup)")
                     self.assertEqual(summaries[0]["cash"], "SKIPPED")
 
     def test_registration_token_host_only(self):
@@ -344,8 +337,6 @@ prepare_images
         repo = ROOT.parents[1]
         cases = {
             "apps/landing/docker-compose.yml": ("frontend",),
-            "apps/wedding/docker-compose.yml": ("frontend", "worker",
-                                                  "postgres", "redis-queue", "minio"),
             "apps/order/docker-compose.yml": ("frontend", "postgres", "minio"),
             "apps/booking/docker-compose.yml": ("frontend", "postgres", "minio"),
             "apps/cash/docker-compose.runtime.yml": ("frontend", "postgres", "minio"),

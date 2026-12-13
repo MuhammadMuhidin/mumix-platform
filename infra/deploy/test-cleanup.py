@@ -49,7 +49,7 @@ class CleanupTests(unittest.TestCase):
             cleanup.plan("booking", self.release, run)
 
     def test_unsupported_is_non_mutating(self):
-        self.assertEqual(cleanup.execute("wedding")["status"],"WARN")
+        self.assertEqual(cleanup.execute("unknown")["status"],"WARN")
 
 
 if __name__ == "__main__":

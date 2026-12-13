@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("archive_verify", Path(__file__).with_name("archive-verify.py"))
 archive_verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive_verify)
-PRODUCTS = ("landing", "wedding", "order", "booking", "cash")
-DB_COUNTS = {"wedding": 4, "order": 1, "booking": 1}
+PRODUCTS = ("landing", "order", "booking", "cash")
+DB_COUNTS = {"order": 1, "booking": 1}
 SHA = re.compile(r"[a-f0-9]{64}")
 REV = re.compile(r"[a-f0-9]{40}")
 ID = re.compile(r"[a-f0-9]{32}")
@@ -54,7 +54,7 @@ def state(root, product):
     info = parent.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
         raise ValueError("unsafe state")
-    path = parent if product == "wedding" else parent / product
+    path = parent / product
     checked(path, directory=True)
     return path
 
@@ -77,7 +77,7 @@ def release_fields(record, product=None):
 
 def release_status(root, product):
     row = {"product": product, "check": "release-record"}
-    if product in ("landing", "wedding"):
+    if product == "landing":
         return dict(row, status="WARN", reason="native release guard; no normalized record")
     try:
         folder = state(root, product)
@@ -107,7 +107,7 @@ def archive(folder, product, verify):
         raise ValueError("invalid migration context")
     if not isinstance(archives, dict) or len(archives) != DB_COUNTS[product]:
         raise ValueError("invalid archive count")
-    if product != "wedding" and set(archives) != {product}:
+    if set(archives) != {product}:
         raise ValueError("database identity mismatch")
     for db, expected in archives.items():
         if not NAME.fullmatch(db) or not isinstance(expected, str) or not SHA.fullmatch(expected):

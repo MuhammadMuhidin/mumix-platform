@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { normalizeEmail, senderName } from './index.mjs';
 import { marks } from './marks.mjs';
 
-const all = ['wedding', 'order', 'booking', 'cash'];
+const all = ['order', 'booking', 'cash'];
 const subscription = ['order', 'booking', 'cash'];
 
 function event(products, subject, body, priority = 10, daysBefore = null) {
@@ -23,11 +23,6 @@ export const NOTIFICATION_EVENTS = Object.freeze({
   'subscription.reminder-1': event(subscription, 'Pengingat masa aktif langganan', 'Masa aktif langganan Anda akan berakhir besok. Silakan periksa rincian langganan di akun Anda.', 20, 1),
   'subscription.expired': event(subscription, 'Langganan kedaluwarsa', 'Masa aktif langganan Anda telah berakhir. Hubungi layanan pelanggan Mumix untuk informasi perpanjangan.'),
   'subscription.revoked': event(['cash'], 'Langganan dicabut', 'Admin telah mencabut langganan Anda. Hubungi layanan pelanggan Mumix jika memerlukan bantuan.'),
-  'invitation.assigned': event(['wedding'], 'Undangan diberikan', 'Undangan telah diberikan kepada akun Anda. Silakan masuk untuk meninjau dan melengkapi undangan.'),
-  'invitation.published': event(['wedding'], 'Undangan dipublikasikan', 'Undangan Anda telah berhasil dipublikasikan. Tautan undangan tersedia di akun Anda.'),
-  'invitation.reminder-7': event(['wedding'], 'Pengingat masa aktif undangan', 'Masa aktif undangan Anda akan berakhir dalam 7 hari kalender. Silakan periksa undangan di akun Anda.', 20, 7),
-  'invitation.reminder-1': event(['wedding'], 'Pengingat masa aktif undangan', 'Masa aktif undangan Anda akan berakhir besok. Silakan periksa undangan di akun Anda.', 20, 1),
-  'invitation.expired': event(['wedding'], 'Undangan kedaluwarsa', 'Masa aktif undangan Anda telah berakhir. Hubungi layanan pelanggan Mumix jika memerlukan bantuan.'),
   'booking.created': event(['booking'], 'Reservasi baru', 'Ada reservasi baru dari halaman publik usaha Anda. Silakan periksa detailnya di dasbor.'),
   'booking.proof-ready': event(['booking'], 'Bukti pembayaran siap diperiksa', 'Bukti pembayaran reservasi telah tersedia untuk diperiksa. Silakan buka dasbor.'),
   'booking.reschedule-requested': event(['booking'], 'Permintaan perubahan jadwal', 'Ada permintaan perubahan jadwal reservasi. Silakan periksa permintaan tersebut di dasbor.'),

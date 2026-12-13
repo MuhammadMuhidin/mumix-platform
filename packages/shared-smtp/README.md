@@ -1,6 +1,6 @@
 # Pemulihan kata sandi melalui SMTP
 
-Wedding, Order, Booking, dan Cash menjalankan worker di backend masing-masing. Backend memanggil library ini untuk menerbitkan token, mengantrekan email, memproses reset dan melaporkan status. Adaptor produk memeriksa peran, status akun, origin dan CSRF, serta memakai transaksi dan hash kata sandi milik produk. Pengaturan SMTP dan verifikasi operator didokumentasikan di [panduan infrastruktur](../../infra/README.md).
+Order, Booking, dan Cash menjalankan worker di backend masing-masing. Backend memanggil library ini untuk menerbitkan token, mengantrekan email, memproses reset dan melaporkan status. Adaptor produk memeriksa peran, status akun, origin dan CSRF, serta memakai transaksi dan hash kata sandi milik produk. Pengaturan SMTP dan verifikasi operator didokumentasikan di [panduan infrastruktur](../../infra/README.md).
 
 - Token CSPRNG 256 bit disimpan sebagai hash SHA-256. Pengaturan awal berlaku 24 jam. Reset dan konfirmasi perubahan email berlaku 30 menit. Tautan membawa token dalam fragmen URL. Formulir menghapus fragmen dari alamat browser dan mengirim token melalui POST.
 - Penerbitan, pembatalan token sebelumnya, dan pengantrean email terjadi dalam satu transaksi. Konsumsi mengunci akun dan memakai token sekali. Konfirmasi email mempertahankan hash kata sandi serta mencabut sesi dan tautan kata sandi lama. Pengaturan dan reset memperbarui hash serta mencabut sesi dalam satu transaksi.
@@ -17,4 +17,4 @@ Jalankan `node --test packages/shared-smtp/index.test.mjs` untuk tes fondasi. Te
 
 ## Notifikasi sistem
 
-Lihat [kontrak notifikasi sistem](NOTIFICATIONS.md) untuk katalog event, outbox terpisah, pengingat, relay Wedding, kuota dan pengujian.
+Lihat [kontrak notifikasi sistem](NOTIFICATIONS.md) untuk katalog event, outbox terpisah, pengingat, kuota dan pengujian.
