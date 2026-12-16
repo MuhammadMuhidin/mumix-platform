@@ -8,7 +8,7 @@ export function reservationServiceError(v){
  if(c.depositKind!=='percent')return 'Uang muka menggunakan persentase.';
  if(c.settleBefore!=='checkin')return 'Pembayaran harus lunas sebelum check-in.';
  if(c.autoComplete!==true)return 'Reservasi selesai otomatis setelah check-in, lunas dan jadwal berakhir.';
- if(c.reschedule.confirmation!=='manual')return 'Perubahan jadwal harus dikonfirmasi operator.';
+ if(c.operatorOnlyReschedule!==true||c.reschedule.confirmation!=='manual')return 'Perubahan jadwal harus dikonfirmasi operator.';
  if(c.refundRules.length>1||c.refundRules.some(r=>r.minMinutes!==0)||c.noShowRefundPercent!=null)return 'Gunakan satu kebijakan pengembalian dana.';
  if(c.fields.length)return 'Data tambahan pengunjung tidak didukung.';
  return '';

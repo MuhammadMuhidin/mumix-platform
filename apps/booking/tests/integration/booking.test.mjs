@@ -27,6 +27,27 @@ async function fixture(kind='exclusive'){
  return {t,slug,s,range:{serviceId:s,start:start.toISOString(),end:end.toISOString(),participants:kind==='shared'?2:1,selected:{},sessionId}};
 }
 async function request(f,range=f.range){const v=await availability(f.slug,range);return {...range,quoteHash:v.quoteHash,consent:true,customerName:'Fixture',phone:'081234567890',answers:{},methodId:null,key:randomBytes(32).toString('hex')};}
+test('reservation catalog writes enforce the simple contract and retain legacy snapshots',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t),foreign=await fixture('shared');
+ const {catalogCommand}=await import('../../src/server/catalog.mjs');
+ const {changeOptions,changePreview}=await import('../../src/server/lifecycle.mjs');
+ const r=(await catalogCommand(owner.actor,{action:'resource',data:{name:'Studio baru',kind:'exclusive',capacity:1}})).id;
+ const v={name:'Layanan sederhana',confirmation:'auto',paymentMode:'onsite',durationMin:60,durationMax:60,durationStep:60,bufferBefore:0,bufferAfter:0,minParticipants:1,maxParticipants:1,price:10000,groups:[{key:'utama',selection:'manual',resources:[r]}],config:{...policy,settleBefore:'checkin',autoComplete:true,operatorOnlyReschedule:true,reschedule:{enabled:true,cutoffMinutes:0,maxChanges:1,confirmation:'manual'}}};
+ for(const data of [{...v,durationMax:120},{...v,config:{...v.config,operatorOnlyReschedule:false}},{...v,groups:[{key:'utama',selection:'auto',resources:[r]}]}]){
+  for(const preview of [true,false])await assert.rejects(()=>catalogCommand(owner.actor,{action:'service',data},preview),e=>e.status===400);
+ }
+ const foreignResource=(await q('SELECT id FROM resources WHERE tenant_id=$1',[foreign.t])).rows[0].id;
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'service',data:{...v,groups:[{key:'utama',selection:'manual',resources:[foreignResource]}]}}),e=>e.status===400);
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'resource',data:{name:'Bersama',kind:'shared',capacity:3}}),e=>e.status===400);
+ const old=await createBooking(f.slug,await request(f));
+ const id=(await catalogCommand(owner.actor,{action:'service',data:v})).id;
+ const range={...f.range,serviceId:id,selected:{utama:r}};
+ const b=await createBooking(f.slug,await request(f,range));
+ const doc=await status(b.token);assert.equal(doc.operatorOnlyReschedule,true);assert.equal(doc.settleBefore,'checkin');
+ assert.notEqual((await status(old.token)).operatorOnlyReschedule,true);
+ await assert.rejects(()=>changeOptions(b.token),e=>e.status===403);
+ await assert.rejects(()=>changePreview(b.token,'slots',[]),e=>e.status===403);
+});
 test('concurrent exclusive booking is serialized and replay is idempotent',async()=>{
  const f=await fixture(),x=await request(f),y=await request(f);
  const all=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(all.filter(v=>v.status==='fulfilled').length,1);

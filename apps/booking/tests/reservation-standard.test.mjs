@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {reservationServiceError,reservationResourceError} from '../src/domain/reservation-standard.mjs';
 
-const simple=()=>({durationMin:30,durationMax:30,durationStep:30,minParticipants:1,maxParticipants:1,groups:[{selection:'manual',resources:['a','b']}],config:{pricing:'session',perParticipant:false,rates:[],depositKind:'percent',settleBefore:'checkin',autoComplete:true,reschedule:{confirmation:'manual'},refundRules:[],noShowRefundPercent:null,fields:[]}});
+const simple=()=>({durationMin:30,durationMax:30,durationStep:30,minParticipants:1,maxParticipants:1,groups:[{selection:'manual',resources:['a','b']}],config:{pricing:'session',perParticipant:false,rates:[],depositKind:'percent',settleBefore:'checkin',autoComplete:true,operatorOnlyReschedule:true,reschedule:{confirmation:'manual'},refundRules:[],noShowRefundPercent:null,fields:[]}});
 test('one fixed exclusive allocation may be chosen from several resources',()=>{assert.equal(reservationServiceError(simple()),'');assert.equal(reservationResourceError({kind:'exclusive',capacity:1}),'');});
 for(const [name,mutate] of [
  ['flexible duration',v=>{v.durationMax=60;}],
@@ -16,9 +16,21 @@ for(const [name,mutate] of [
  ['fixed deposit',v=>{v.config.depositKind='fixed';}],
  ['late settlement',v=>{v.config.settleBefore='complete';}],
  ['manual completion mode',v=>{v.config.autoComplete=false;}],
+ ['public reschedule',v=>{v.config.operatorOnlyReschedule=false;}],
  ['automatic reschedule',v=>{v.config.reschedule.confirmation='auto';}],
  ['tiered refund',v=>{v.config.refundRules=[{minMinutes:30},{minMinutes:0}];}],
  ['no-show override',v=>{v.config.noShowRefundPercent=20;}],
  ['extra fields',v=>{v.config.fields=[{}];}],
 ])test('reject '+name,()=>{const v=simple();mutate(v);assert.notEqual(reservationServiceError(v),'');});
 test('reject shared resource and capacity greater than one',()=>{assert.notEqual(reservationResourceError({kind:'shared',capacity:5}),'');assert.notEqual(reservationResourceError({kind:'exclusive',capacity:2}),'');});
+
+import {cancellationActions} from '../src/domain/private-status.mjs';
+import {policyView,reservationTerms} from '../src/domain/reservation-policy.mjs';
+test('new policy allows changes through operator only; legacy guest requests remain valid',()=>{
+ const now=Date.now(),data={status:'confirmed',start:new Date(now+3600000).toISOString(),reschedule:{enabled:true,maxChanges:1,cutoffMinutes:0,confirmation:'manual'},operatorOnlyReschedule:true};
+ assert.equal(cancellationActions(data,{now}).canChange,false);
+ assert.equal(cancellationActions(data,{now,operator:true}).canChange,true);
+ assert.equal(cancellationActions({...data,operatorOnlyReschedule:undefined},{now}).canChange,true);
+ assert.equal(policyView(data).operatorOnlyReschedule,true);
+ assert.match(reservationTerms(data,0).find(x=>x[0]==='Ubah jadwal')[1],/Hubungi pengelola/);
+});

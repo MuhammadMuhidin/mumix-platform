@@ -14,7 +14,7 @@ export default function Changes({token,data,onSaved}){
  const result=submitted&&!data.cancellations?.some(c=>c.id===submitted.id)&&['held','proof_pending','approval_pending','correction','confirmed'].includes(data.status)?submitted:null;
  const effective=result?.status==='pending'?{...data,cancellations:[...(data.cancellations??[]),{id:result.id,state:'pending',reason:result.reason}]}:result?.status==='cancelled'?{...data,status:'cancelled'}:data;
  const {pending:activeRequest,canCancel,canChange}=cancellationActions(effective);
- const changeState=rescheduleAvailability(effective),changeReason=['limit','cutoff'].includes(changeState.reason)?rescheduleReasonLabels[changeState.reason]:null;
+ const changeState=rescheduleAvailability(effective),changeReason=effective.operatorOnlyReschedule&&changeState.available?'Hubungi pengelola untuk mengubah jadwal.':['limit','cutoff'].includes(changeState.reason)?rescheduleReasonLabels[changeState.reason]:null;
  const history=(effective.cancellations??[]).filter(c=>c.state!=='pending').slice().reverse();
  async function send(action,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,data:body})}),j=await r.json();if(!r.ok)throw Error(j.error);return j;}
  function cancel(e){e.preventDefault();if(!canCancel||lock.current||pending!==null)return;const reason=String(new FormData(e.currentTarget).get('reason')??'').trim();if(!reason){setFailed(true);setMessage('Tuliskan alasan pembatalan.');return;}setMessage('');setFailed(false);setPending(reason);}
