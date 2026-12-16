@@ -1,0 +1,13 @@
+services:
+  frontend:
+    # Production ingress is exclusively through the external proxy network.
+    ports: !reset []
+    networks:
+      private: {}
+      front: {}
+      proxy:
+        aliases: [laundry-frontend]
+networks:
+  proxy:
+    external: true
+    name: proxy

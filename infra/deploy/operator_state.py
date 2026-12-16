@@ -42,7 +42,7 @@ def product_preflight(root, product, *, environ=None):
     """Check existing paths before any build; native operators create missing state."""
     if product == "landing":
         return
-    if product not in ("order", "booking", "cash"):
+    if product not in ("order", "booking", "cash", "kos", "laundry", "absen"):
         raise ValueError("Produk state tidak dikenal.")
     environ = os.environ if environ is None else environ
     state = Path(root) / "apps" / product / ".state"
@@ -53,7 +53,7 @@ def product_preflight(root, product, *, environ=None):
             raise ValueError("Nama project Cash tidak valid.")
         if environ.get("CASH_STATE_ROOT"):
             state = Path(os.path.abspath(environ["CASH_STATE_ROOT"]))
-    if not directory(state, private=product not in ("order", "booking")):
+    if not directory(state, private=product not in ("order", "booking", "kos", "laundry", "absen")):
         return
     state = state / project
     if not directory(state):
@@ -142,7 +142,7 @@ def active_release(record, product):
     """Normalize legacy Booking's flat record and other nested records for readers."""
     if record is None:
         return None
-    current = record if product == "booking" else record.get("current")
+    current = record if product in ("booking", "kos", "laundry", "absen") else record.get("current")
     if not isinstance(current, dict) or not re.fullmatch(r"[a-f0-9]{40}", str(current.get("revision", ""))):
         raise ValueError("State rilis aktif tidak valid.")
     return current

@@ -8,6 +8,9 @@ HEALTH = {
     "landing": ("www", "/healthz", None),
     "order": ("order", "/api/health/ready", ("status", "ok")),
     "booking": ("booking", "/api/health/ready", ("ok", True)),
+    "kos": ("kos", "/api/health/ready", ("ok", True)),
+    "laundry": ("laundry", "/api/health/ready", ("ok", True)),
+    "absen": ("absen", "/api/health/ready", ("ok", True)),
     "cash": ("cash", "/api/health/ready", ("status", "ok")),
 }
 ERRORS = {5: "resolusi proxy gagal", 6: "resolusi DNS gagal",
