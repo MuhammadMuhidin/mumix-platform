@@ -85,6 +85,25 @@ class FreshContract(unittest.TestCase):
             self.assertEqual(paths["order"].stat().st_mode & 0o777, 0o600)
             self.assertEqual(fresh.missing_resources("order", operator_config.read(paths["order"])), [])
 
+    def test_partial_config_with_existing_state_is_not_modified(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = {p: root / (p + ".env") for p in fresh.PROJECTS}
+            original = b"FRONTEND_CPUS=\nPOSTGRES_PASSWORD=fixture\n"
+            paths["order"].write_bytes(original)
+            paths["order"].chmod(0o600)
+            state = root / "apps/order/.state/order"
+            state.mkdir(parents=True)
+            (state / "release.json").write_text("{}")
+            with patch.object(fresh, "ROOT", root), patch.object(fresh, "paths", return_value=paths), \
+                 patch.object(fresh, "docker", return_value=f"8 {15*1024**3}"), \
+                 patch.object(fresh, "has_resources", return_value=False), \
+                 patch.object(fresh, "command") as command:
+                with self.assertRaisesRegex(SystemExit, "Resource/state existing"):
+                    fresh.configure()
+                command.assert_not_called()
+            self.assertEqual(paths["order"].read_bytes(), original)
+
     def test_conflicting_or_invalid_existing_resource_rejected(self):
         for settings in ({"FRONTEND_CPUS": "1", "ORDER_APP_CPUS": "2"},
                          {"FRONTEND_CPUS": "not-a-number"}):

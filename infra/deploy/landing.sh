@@ -30,18 +30,19 @@ retain_active() {
 
 verify_page() {
   local page
-  page=$(docker compose exec -T frontend wget -qO- http://127.0.0.1:8080/)
+  page=$(docker compose exec -T frontend wget -qO- http://127.0.0.1:8080/) || return 1
   if [[ $page != *'class="mumix-unified-header"'* || $page != *'class="mumix-product-nav"'* ]]; then
     echo 'Landing aktif belum menyajikan header/navigasi kanonis.' >&2
     return 1
   fi
 }
 landing_revision() {
-  local revision
+  local revision dirty
   revision=$(git rev-parse HEAD) || return 1
   [[ $revision =~ ^[a-f0-9]{40}$ ]] || return 1
   # A dirty checkout must never get a trusted revision label.
-  [[ -z $(git status --porcelain --untracked-files=normal -- .) ]] || return 0
+  dirty=$(git status --porcelain --untracked-files=normal -- .) || return 1
+  [[ -z $dirty ]] || return 0
   printf '%s' "$revision"
 }
 same_revision() {
