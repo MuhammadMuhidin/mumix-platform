@@ -3,6 +3,7 @@ import {catalogImpact,enforceImpact} from './action-guard.mjs';
 import {tx,tenantScope,HttpError,audit} from './db.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {profile,service,resource,method,uuid,name,dateTime} from '../domain/config.mjs';
+import {reservationServiceError,reservationResourceError} from '../domain/reservation-standard.mjs';
 import {calendarRange} from '../domain/workspace-dates.mjs';
 import {profileValidationMessage} from '../domain/profile-form.mjs';
 import {expireHolds} from './engine.mjs';
@@ -41,7 +42,17 @@ export async function catalogCommand(a,cmd,preview=false){
   else if(action==='resource')guarded={action,data:validate(resource,cmd.data)};
   else if(action==='service')guarded={action,data:validate(service,cmd.data)};
   else if(action==='payment_method')guarded={action,data:validate(method,cmd.data)};
-  if(guarded){const impact=await catalogImpact(c,t,guarded);if(preview)return impact;enforceImpact(impact,cmd.confirmPreviousPayment===true);}
+  if(guarded){
+   if(action==='resource'){
+    const error=reservationResourceError(guarded.data);if(error)throw new HttpError(400,error);
+   }
+   if(action==='service'){
+    const error=reservationServiceError(guarded.data);if(error)throw new HttpError(400,error);
+    const ids=guarded.data.groups.flatMap(g=>g.resources);
+    const allowed=await c.query("SELECT id FROM resources WHERE tenant_id=$1 AND active AND kind='exclusive' AND id=ANY($2::uuid[])",[t.id,ids]);
+    if(allowed.rowCount!==ids.length)throw new HttpError(400,'Pilih sumber daya eksklusif aktif.');
+   }
+   const impact=await catalogImpact(c,t,guarded);if(preview)return impact;enforceImpact(impact,cmd.confirmPreviousPayment===true);}
   else if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
  if(action==='profile'){
   const v=validate(profile,cmd.data);
