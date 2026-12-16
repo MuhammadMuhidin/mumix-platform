@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 release=$(git rev-parse HEAD)
+source ../../infra/runner/ci-environment.sh
 failed=0
 if ! bash infra/build-dependencies.sh; then
-  if [[ ${GITHUB_ACTIONS:-} != true || ${RUNNER_ENVIRONMENT:-} != github-hosted ]]; then exit 1; fi
+  if ! ci_disposable; then exit 1; fi
   failed=1
 fi
 # Build only from a reviewed tree so the tag identifies its inputs.
@@ -17,12 +18,12 @@ for target in operator runtime; do
   component=$target
   [[ $target != runtime ]] || component=frontend
   image="cash-$component:$release"
-  if ! docker image inspect "$image" >/dev/null 2>&1; then
+  if [[ ${MUMIX_CI_REBUILD:-} == 1 ]] && ci_disposable || ! docker image inspect "$image" >/dev/null 2>&1; then
     if ! docker build "${options[@]}" --target "$target" --label "org.opencontainers.image.revision=$release" -t "$image" .; then
       printf 'Cash image build failed: %s\n' "$target" >&2
-      # Only disposable hosted CI may collect independent build failures.
+      # Only disposable CI may collect independent build failures.
       # Production remains fail-fast.
-      if [[ ${GITHUB_ACTIONS:-} != true || ${RUNNER_ENVIRONMENT:-} != github-hosted ]]; then exit 1; fi
+      if ! ci_disposable; then exit 1; fi
       failed=1
     fi
   fi

@@ -1,10 +1,7 @@
 name: Platform CI
 
 on:
-  # Temporarily disabled while GitHub Actions quota is exhausted.
-  # pull_request:
-  # push:
-  #   branches: [main]
+  # Trusted, manually reviewed revisions only on the dedicated WSL runner.
   workflow_dispatch:
     inputs:
       product:
@@ -18,13 +15,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: platform-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: mumix-v1-wsl-ci
+  cancel-in-progress: false
 
 jobs:
   scope:
     name: Preparation
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
     timeout-minutes: 15
     outputs:
       landing: ${{ steps.detect.outputs.landing }}
@@ -38,6 +35,11 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash infra/runner/wsl-ci.sh preflight
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.22.3" }
       - name: Validate change detection
         run: python3 -B .github/scripts/test-detect-changes.py
       - name: Validate ordered CI contract
@@ -62,6 +64,8 @@ jobs:
           for script in infra/deploy/*.sh; do
             bash -n "$script" || failed=1
           done
+          python3 -B design-system/sync-brand.py --check || failed=1
+          python3 -B infra/runner/test-contract.py || failed=1
           python3 infra/deploy/test-operations.py || failed=1
           python3 -B infra/deploy/test-doctor.py || failed=1
           python3 -B infra/deploy/test-public-health.py || failed=1
@@ -95,12 +99,15 @@ jobs:
     defaults:
       run:
         working-directory: apps/landing
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
         with:
           persist-credentials: false
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash ../../infra/runner/wsl-ci.sh preflight
       - name: 01 · Setup
         shell: bash
         run: |
@@ -196,7 +203,7 @@ jobs:
             docker inspect --format '{{json .State}}' "$cid"
           fi
       - name: 08 · Cleanup
-        if: always()
+        if: always() && steps.wsl.outputs.ready == 'true'
         shell: bash
         run: |
           # 08 · Cleanup isolated test resources
@@ -206,6 +213,10 @@ jobs:
           if docker network inspect proxy >/dev/null 2>&1; then docker network rm proxy; fi
           )
 
+      - name: Verify no CI resources remain
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash ../../infra/runner/wsl-ci.sh assert-clean
+
   cash:
     name: Cash
     needs: scope
@@ -213,7 +224,7 @@ jobs:
     defaults:
       run:
         working-directory: apps/cash
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
     timeout-minutes: 75
     env:
       NEXT_TELEMETRY_DISABLED: "1"
@@ -222,6 +233,9 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/cash/package-lock.json }
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash ../../infra/runner/wsl-ci.sh preflight
       - name: 01 · Setup
         shell: bash
         run: |
@@ -271,7 +285,7 @@ jobs:
           (
           failed=0
           npm run build || failed=1
-          make build || failed=1
+          MUMIX_CI_REBUILD=1 make build || failed=1
           exit "$failed"
           )
       - name: 06 · Integration Test
@@ -322,6 +336,10 @@ jobs:
           (
           make test-integration
           )
+
+          # 06 · Browser regression against the local built application
+          npx playwright install chromium
+          make test-e2e
       - name: 07 · Security Scan
         # Scan available images even when one build or integration check failed.
         # Missing required images still fail infra/security.sh; no errors are ignored.
@@ -338,7 +356,7 @@ jobs:
           exit "$failed"
           )
       - name: Simpan laporan pemindaian
-        if: always()
+        if: always() && steps.wsl.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: security
@@ -348,34 +366,43 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
       - name: 08 · Cleanup
-        if: always()
+        if: always() && steps.wsl.outputs.ready == 'true'
         shell: bash
         run: |
           # 08 · Cleanup isolated test resources
           printf '%s\n' '=== Cleanup isolated test resources ==='
           (
+          failed=0
           if [[ -f .local/stack.env ]]; then
-            bash infra/verify-runtime.sh cleanup
+            bash infra/verify-runtime.sh cleanup || failed=1
           fi
-          bash ../../infra/scanner/manage.sh cleanup-ci-dev
+          bash ../../infra/scanner/manage.sh cleanup-ci-dev || failed=1
+          exit "$failed"
           )
+
+      - name: Verify no CI resources remain
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash ../../infra/runner/wsl-ci.sh assert-clean
 
   order:
     name: Order
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.order == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
     timeout-minutes: 45
     defaults:
       run:
         working-directory: apps/order
     env:
-      CI_RUN_E2E: "false"
+      CI_RUN_E2E: "true"
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3" }
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash ../../infra/runner/wsl-ci.sh preflight
       - name: 01 · Setup
         shell: bash
         run: |
@@ -431,6 +458,7 @@ jobs:
           (
           bash infra/verify-release.sh --ci-phase integration
           )
+          bash infra/verify-release.sh --ci-phase e2e
       - name: 07 · Security Scan
         if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
         shell: bash
@@ -450,7 +478,7 @@ jobs:
 
           exit "$failed"
       - name: 08 · Cleanup
-        if: always()
+        if: always() && steps.wsl.outputs.ready == 'true'
         shell: bash
         run: |
           # 08 · Cleanup isolated test resources
@@ -459,23 +487,30 @@ jobs:
           bash infra/verify-release.sh --ci-phase cleanup
           )
 
+      - name: Verify no CI resources remain
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash ../../infra/runner/wsl-ci.sh assert-clean
+
   booking:
     name: Booking
     needs: scope
     if: ${{ !cancelled() && needs.scope.outputs.booking == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
     timeout-minutes: 90
     defaults:
       run:
         working-directory: apps/booking
     env:
-      CI_RUN_E2E: "false"
+      CI_RUN_E2E: "true"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with: { persist-credentials: false }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3", cache: npm, cache-dependency-path: apps/booking/package-lock.json }
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash ../../infra/runner/wsl-ci.sh preflight
       - name: 01 · Setup
         shell: bash
         run: |
@@ -530,6 +565,7 @@ jobs:
           (
           bash infra/verify-release.sh --ci-phase integration
           )
+          bash infra/verify-release.sh --ci-phase e2e
       - name: 07 · Security Scan
         shell: bash
         run: |
@@ -551,7 +587,7 @@ jobs:
           bash infra/verify-release.sh --ci-phase image
           )
       - name: 08 · Cleanup
-        if: always()
+        if: always() && steps.wsl.outputs.ready == 'true'
         shell: bash
         run: |
           # 08 · Cleanup isolated test resources
@@ -560,11 +596,15 @@ jobs:
           bash infra/verify-release.sh --ci-phase cleanup
           )
 
+      - name: Verify no CI resources remain
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash ../../infra/runner/wsl-ci.sh assert-clean
+
   verification:
     name: Final Verification
     needs: [scope, landing, cash, order, booking]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
     timeout-minutes: 5
     steps:
       - name: 09 · Require successful selected gates

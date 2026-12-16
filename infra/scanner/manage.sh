@@ -55,7 +55,8 @@ guard_resources() {
     [[ $(docker container inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$project-scanner") == "$project scanner" ]]
   fi
 }
-hosted_ci() { [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; }
+source ../runner/ci-environment.sh
+hosted_ci() { ci_disposable; }
 verify_scanner() {
   owned_network "${project}_scanner" true scanner
   owned_network "${project}_scanner_updates" false scanner_updates

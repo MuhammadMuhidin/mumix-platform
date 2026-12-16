@@ -39,7 +39,12 @@ class FlowTests(unittest.TestCase):
         source = (ROOT / ".github/workflows/ci-light.yml").read_text()
         self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
-        self.assertIn("runs-on: [mumix-ci-light]", source)
+        self.assertIn("runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]", source)
+        self.assertIn("group: mumix-v1-wsl-ci", source)
+        self.assertIn("group: mumix-v1-wsl-ci", WORKFLOW)
+        self.assertNotIn("runs-on: ubuntu-24.04", WORKFLOW)
+        self.assertIn("wsl-ci.sh preflight", source)
+        self.assertIn("wsl-ci.sh stop-light", source)
         self.assertIn("contents: read", source)
         self.assertIn("persist-credentials: false", source)
         self.assertIn("timeout-minutes: ${{ inputs.product == 'all' && 150 || 30 }}", source)
@@ -49,7 +54,7 @@ class FlowTests(unittest.TestCase):
         self.assertIn("Not a release attestation", source)
         self.assertIn("options: [all, landing, order, booking, cash]", source)
         self.assertIn("run: python3 -B infra/runner/ci-all.py", source)
-        self.assertIn("if: always() && inputs.product != 'all'", source)
+        self.assertIn("if: always() && steps.wsl.outputs.ready == 'true' && inputs.product != 'all'", source)
         self.assertEqual(source.count("name: Shared Contracts"), 1)
         ordered(source, "name: Preparation", "name: Shared Contracts",
                 "name: Setup", "name: Lint", "name: Typecheck", "name: Unit Test",
@@ -131,8 +136,8 @@ class FlowTests(unittest.TestCase):
         for product in GATES[:-1]:
             self.assertNotRegex(job(product), r"(?im)^      - name:.*(?:extended|E2E|Playwright|backup and restore drill)")
         for product in ("order", "booking"):
-            self.assertIn('CI_RUN_E2E: "false"', job(product))
-            self.assertNotIn("--ci-phase e2e", job(product))
+            self.assertIn('CI_RUN_E2E: "true"', job(product))
+            self.assertIn("--ci-phase e2e", job(product))
 
     def test_order_collects_tail_failures_without_passing_them(self):
         source = job("order")
@@ -269,7 +274,7 @@ esac
         build = (ROOT / "apps/cash/infra/build.sh").read_text()
         ordered(build, "for target in operator runtime", "if ! docker build",
                 "failed=1", 'exit "$failed"')
-        self.assertIn("RUNNER_ENVIRONMENT:-", build)
+        self.assertIn("ci_disposable", build)
         security = (ROOT / "apps/cash/infra/security.sh").read_text()
         ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
 

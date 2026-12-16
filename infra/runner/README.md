@@ -1,3 +1,15 @@
+# CI WSL (manual, dedicated runner)
+
+CI Light and Platform CI now target `[self-hosted, Linux, X64, mumix-v1-wsl]`. Assign the custom label to **one** non-root runner dedicated to this repository on a separate WSL environment with its own local Docker daemon. Do not share a daemon or runner with production or another project. Docker Desktop's shared daemon is not suitable if it contains other resources. The preflight rejects a remote endpoint, non-WSL kernel, containers, volumes or non-default networks; no automatic global cleanup or prune. Use only a trusted, reviewed ref and do not run untrusted PRs. A public repository with a persistent runner increases risk: prefer private repository and dedicated disposable VM/WSL with no production credentials, host mounts or access to production networks. Manual dispatch is not a security boundary.
+
+Prerequisites: WSL2 Linux x64, Git, Python 3, GNU make, curl, PostgreSQL client (psql), native npm build tools, Docker Engine with BuildKit and Compose, and Chromium system libraries (install Playwright dependencies once as administrator; CI does not run sudo). Node 24.22.3 is selected by the pinned setup-node action. Start runner in its registered directory using `./run.sh`. Do not run simultaneous runners sharing this Docker daemon. Both workflows use a common concurrency group.
+
+- Light: shared contracts, lint, typecheck, unit, PostgreSQL integration with disposable loopback fixture, dependency audits; no product builds, E2E, storage/scanner integration or image scans.
+- Full: all existing shared gates, production builds, integration and security/image scans, plus browser E2E for Cash, Order and Booking. Landing verifies built Nginx and rendered HTML; there is no additional browser suite. Manual acceptance and disaster-recovery drill remain separate from CI.
+- The workflows clean only their own test stack. If a cancellation or failed cleanup leaves resources, inspect and remove only the known CI fixtures before rerunning; the next preflight fails closed. Cached Docker images may remain; Cash rebuilds the selected revision and dependency images at the build phase. No volume resets or global pruning.
+
+The following legacy ephemeral runner documentation is retained for the existing isolated tooling; the active workflows select WSL instead.
+
 # CI runner (ephemeral, no build)
 
 **Do not register on a production host until the runtime smoke and independent isolation checks have passed.** Private repository and trusted manually reviewed revisions only. A repository runner can be selected by any workflow with a matching label, so manual dispatch is not a security boundary. Review every workflow and dependency before registration. Never register on public repositories or run untrusted PRs.

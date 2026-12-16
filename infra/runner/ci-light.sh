@@ -3,10 +3,18 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 root=$PWD
-[[ "${RUNNER_ENVIRONMENT:-}" == self-hosted && "${MUMIX_CI_RUNNER:-}" == 1 ]]
-[[ "$(id -u)" == 1001 && "$HOME" == /home/runner && ! -S /var/run/docker.sock ]]
+source "$root/infra/runner/ci-environment.sh"
+if [[ ${MUMIX_WSL_CI:-} == 1 ]]; then
+  ci_disposable
+  [[ "$root" == "$(realpath "${GITHUB_WORKSPACE:?}")" && -n ${RUNNER_TEMP:-} && $(id -u) != 0 ]]
+  npm_config_cache="$RUNNER_TEMP/mumix-v1-npm-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
+else
+  [[ "${RUNNER_ENVIRONMENT:-}" == self-hosted && "${MUMIX_CI_RUNNER:-}" == 1 ]]
+  [[ "$(id -u)" == 1001 && "$HOME" == /home/runner && ! -S /var/run/docker.sock ]]
+  npm_config_cache=/home/runner/.npm
+fi
 [[ "$(node --version)" == v24.22.3 ]]
-export CI=true NODE_OPTIONS=--max-old-space-size=1536 npm_config_cache=/home/runner/.npm
+export CI=true NODE_OPTIONS=--max-old-space-size=1536 npm_config_cache
 export NEXT_TELEMETRY_DISABLED=1
 # All app checks run sequentially and only on disposable ephemeral checkout.
 stage="${1:-}"
@@ -30,14 +38,15 @@ npm_install(){
   # Limit simultaneous downloads and V8 heap for install processes. The tmpfs
   # cache and node_modules both count against the runner's cgroup RAM.
   NODE_OPTIONS=--max-old-space-size=1024 npm ci --no-audit --no-fund --maxsockets=4 "$@"
-  rm -rf -- /home/runner/.npm
+  rm -rf -- "$npm_config_cache"
 }
 if [[ "$stage" == cleanup-all ]]; then
   # Extra cleanup is restricted to the disposable Actions checkout.
-  [[ "$root" == /home/runner/_work/* && "$root" == "${GITHUB_WORKSPACE:-}" ]]
+  if [[ ${MUMIX_WSL_CI:-} != 1 ]]; then [[ "$root" == /home/runner/_work/* && "$root" == "${GITHUB_WORKSPACE:-}" ]]; fi
   bash "$root/infra/runner/ci-light.sh" cleanup "$product"
   git -C "$root" clean -ffdx -- "apps/$product"
-  rm -rf -- /home/runner/.npm /home/runner/.cache
+  rm -rf -- "$npm_config_cache"
+  if [[ ${MUMIX_WSL_CI:-} != 1 ]]; then rm -rf -- /home/runner/.cache; fi
   case "$product" in
     order|booking|cash) bash "$root/infra/runner/integration.sh" "cleanup-$product" ;;
   esac
@@ -70,7 +79,8 @@ case "$stage" in
     if [[ "$product" == cash ]]; then npm audit --prefix infra/operator --audit-level=high; fi
     ;;
   cleanup)
-    rm -rf -- node_modules .next /home/runner/.npm /home/runner/.cache
+    rm -rf -- node_modules .next "$npm_config_cache"
+    if [[ ${MUMIX_WSL_CI:-} != 1 ]]; then rm -rf -- /home/runner/.cache; fi
     if [[ "$product" == landing ]]; then rm -rf -- tooling/node_modules; fi
     ;;
 esac
