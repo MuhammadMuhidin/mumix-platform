@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 product=${1:?product}
-case "$product" in landing|cash|order|booking) ;; *) exit 2 ;; esac
+case "$product" in landing|cash|order|booking|shared) ;; *) exit 2 ;; esac
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 chmod 755 "$tmp"
-git -C "$(git rev-parse --show-toplevel)" archive "HEAD:apps/$product" | tar -x -C "$tmp"
-[[ -s "$tmp/Dockerfile" ]] || { echo 'Product archive is empty or incomplete' >&2; exit 1; }
+if [[ $product == shared ]]; then
+  git -C "$(git rev-parse --show-toplevel)" archive HEAD packages design-system infra | tar -x -C "$tmp"
+  [[ -s "$tmp/infra/scanner/Dockerfile" && -s "$tmp/packages/shared-platform/security.mjs" ]] || exit 1
+else
+  git -C "$(git rev-parse --show-toplevel)" archive "HEAD:apps/$product" | tar -x -C "$tmp"
+  [[ -s "$tmp/Dockerfile" ]] || { echo 'Product archive is empty or incomplete' >&2; exit 1; }
+fi
 gitleaks=docker.io/zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 semgrep=docker.io/semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1
 trivy=docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
@@ -14,7 +19,7 @@ failed=0
 labels=()
 if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then labels=(--label "org.mumix.ci.product=$product"); fi
 # Cash already runs its existing Gitleaks and dependency audits with runtime tests.
-if [[ $product == landing || $product == order || $product == booking ]]; then
+if [[ $product != cash ]]; then
   docker run --rm "${labels[@]}" -v "$tmp:/src:ro" "$gitleaks" dir /src --redact --no-banner || failed=1
   docker run --rm "${labels[@]}" -v "$tmp:/src:ro" "$trivy" fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src || failed=1
 fi

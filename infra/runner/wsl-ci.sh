@@ -14,6 +14,15 @@ grep -qi microsoft /proc/sys/kernel/osrelease || die 'WSL kernel required.'
   die 'Dedicated local Docker socket required.'
 docker info >/dev/null
 docker compose version >/dev/null
+[[ $(git rev-parse HEAD) == "${GITHUB_SHA:?}" ]] || die "Unexpected checkout revision."
+daemon_id=$(docker info --format '{{.ID}}')
+[[ -n $daemon_id ]] || die "Missing local Docker daemon identity."
+case "${1:-}" in
+  prepare) ;;
+  *) if [[ ${MUMIX_CI_PARALLEL:-} == 1 || ${1:-} == finish ]]; then
+       [[ $daemon_id == "${MUMIX_CI_DAEMON_ID:?}" ]] || die "Runner must use the same dedicated daemon as Preparation."
+     fi ;;
+esac
 empty_daemon(){
   local containers volumes networks
   containers=$(docker ps -aq)
@@ -86,12 +95,27 @@ selected_products() {
   esac
 }
 case "${1:-}" in
-  prepare|finish)
+  prepare)
     empty_daemon
-    test "$(git rev-parse HEAD)" = "${GITHUB_SHA:?}"
+    printf 'daemon=%s\n' "$daemon_id" >> "${GITHUB_OUTPUT:?}"
+    ;;
+  finish)
+    empty_daemon
     ;;
   preflight)
     verify_clean
+    if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then
+      command -v ss >/dev/null
+      case "$PRODUCT" in
+        landing) ports=(3180) ;; order) ports=(3140 53311) ;;
+        booking) ports=(3151 53312) ;; cash) ports=(3000 55432 59000 53310) ;;
+        shared) ports=(53313) ;; *) die "Unknown product." ;;
+      esac
+      for port in "${ports[@]}"; do
+        listeners=$(ss -H -ltn "sport = :$port") || die "Cannot check reserved port $port."
+        [[ -z $listeners ]] || die "Reserved CI port $port is already in use."
+      done
+    fi
     for cmd in git python3 make curl; do command -v "$cmd" >/dev/null; done
     printf 'MUMIX_WSL_CI=1\n' >> "${GITHUB_ENV:?}"
     if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then parallel_environment >> "$GITHUB_ENV"; fi

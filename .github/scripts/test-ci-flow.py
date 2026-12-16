@@ -49,6 +49,8 @@ class FlowTests(unittest.TestCase):
         self.assertIn("needs: [preparation, landing, order, booking, cash, shared]", source)
         self.assertIn("infra/runner/final-gate.py", source)
         self.assertIn("wsl-ci.sh finish", source)
+        self.assertEqual(source.count("MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}"), 6)
+        self.assertIn("scan-source.sh shared", source)
         common = (ROOT / "infra/runner/ci-shared.sh").read_text()
         for command in ("design-system/sync-brand.py --check", "packages/shared-smtp/sync.py --check",
                         "node --test packages/shared-smtp/*.test.mjs", "infra/runner/test-contract.py"):
