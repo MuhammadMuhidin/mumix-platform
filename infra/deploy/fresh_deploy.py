@@ -10,7 +10,7 @@ import sys
 
 import operator_config
 import operator_state
-from resource_adjust import config_path, aliases, read_private
+from resource_adjust import config_path, aliases, read_private, atomic_write
 from resources import SERVICES, docker, size
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -121,10 +121,45 @@ def private_create(path, values):
         os.fsync(stream.fileno())
 
 
-def actual_limits(plan, configs, cpus, memory):
+def missing_resources(project, settings):
+    missing = []
+    for service in SERVICES[project]:
+        for kind in ("CPUS", "MEMORY"):
+            keys = aliases(project, service, kind)
+            options = {settings[k] for k in keys if settings.get(k)}
+            require(len(options) <= 1, f"[{project}] Resource {keys[0]} konflik; konfigurasi tidak diubah.")
+            if not options:
+                missing.append(keys)
+            else:
+                value = next(iter(options))
+                validator = operator_config.valid_cpu if kind == "CPUS" else operator_config.valid_memory
+                require(validator(value), f"[{project}] Resource {keys[0]} tidak valid; konfigurasi tidak diubah.")
+    return missing
+
+
+def fill_empty_fields(original, changes):
+    """Preserve all existing nonempty values and non-target bytes."""
+    lines = original.splitlines(keepends=True)
+    for key, value in changes.items():
+        prefix = key.encode() + b"="
+        found = False
+        for i, line in enumerate(lines):
+            if line.startswith(prefix):
+                require(line[len(prefix):].rstrip(b"\r\n") == b"", "Konfigurasi berubah; pengisian dibatalkan.")
+                lines[i] = prefix + value.encode() + line[len(prefix):]
+                found = True
+                break
+        if not found:
+            if lines and not lines[-1].endswith(b"\n"):
+                lines[-1] += b"\n"
+            lines.append(prefix + value.encode() + b"\n")
+    return b"".join(lines)
+
+
+def actual_limits(plan, configs, cpus, memory, *, prepared=None):
     total_cpu, total_ram = Decimal(0), 0
     for p, path in configs.items():
-        settings = operator_config.read(path) if exists(path) else plan[p]
+        settings = prepared[p] if prepared is not None and p in prepared else (operator_config.read(path) if exists(path) else plan[p])
         for service in SERVICES[p]:
             resolved = []
             for kind in ("CPUS", "MEMORY"):
@@ -153,14 +188,34 @@ def configure():
     for p in PROJECTS:
         if p in new:
             require(not has_resources(p), f"[{p}] Resource existing ditemukan tetapi .env hilang; pulihkan konfigurasi asli.")
-    plan = allocation(cpus, memory) if new else {}
-    actual_limits(plan, configs, cpus, memory)
-    if new.intersection(BUSINESS):
+    snapshots = {p: read_private(path) for p, path in configs.items() if p not in new}
+    prepared = {p: operator_config.read(configs[p]) for p in snapshots}
+    missing = {p: missing_resources(p, settings) for p, settings in prepared.items()}
+    changes = {p: {} for p in prepared}
+    plan = allocation(cpus, memory) if new or any(missing.values()) else {}
+    for p, groups in missing.items():
+        if groups:
+            # Only unfinished config, not a live installation with lost settings.
+            require(not has_resources(p), f"[{p}] Resource existing ditemukan; pulihkan konfigurasi asli.")
+        for keys in groups:
+            for key in [k for k in keys if k in prepared[p]] or [keys[0]]:
+                changes[p][key] = plan[p][keys[0]]
+    needs_number = set(new.intersection(BUSINESS))
+    if "order" in prepared and not prepared["order"].get("WHATSAPP_NUMBER"):
+        require(not has_resources("order"), "[order] Pulihkan nomor WhatsApp konfigurasi asli.")
+        needs_number.add("order")
+    if needs_number:
         require(sys.stdin.isatty(), "Konfigurasi awal memerlukan terminal interaktif untuk nomor WhatsApp.")
         number = input("Nomor WhatsApp penjualan untuk produk baru (format 628...): ").strip()
         require(re.fullmatch(r"[1-9][0-9]{7,14}", number), "Nomor WhatsApp tidak valid.")
-        for p in BUSINESS:
-            plan[p]["WHATSAPP_NUMBER"] = number
+        for p in needs_number:
+            if p in new:
+                plan[p]["WHATSAPP_NUMBER"] = number
+            else:
+                changes[p]["WHATSAPP_NUMBER"] = number
+    for p, fields in changes.items():
+        prepared[p].update(fields)
+    actual_limits(plan, configs, cpus, memory, prepared=prepared)
     if smtp("validate", quiet=True, check=False).returncode:
         smtp_files = [ROOT / ".env.smtp"] + [ROOT / f".env.smtp.{p}" for p in BUSINESS]
         require(not any(exists(p) for p in smtp_files) and not any(has_resources(p) for p in BUSINESS),
@@ -169,6 +224,13 @@ def configure():
         smtp("validate")
     if command("docker", "network", "inspect", "proxy", quiet=True, check=False).returncode:
         command("docker", "network", "create", "proxy")
+    # Recheck snapshots before writing; never overwrite secrets or existing limits.
+    for p, original in snapshots.items():
+        require(read_private(configs[p]) == original, f"[{p}] Konfigurasi berubah; ulangi config.")
+    for p, fields in changes.items():
+        if fields:
+            atomic_write(configs[p], snapshots[p], fill_empty_fields(snapshots[p], fields))
+            print(f"[{p}] Kolom konfigurasi kosong dilengkapi; secret tidak diubah.")
     for p in ("shared", "landing"):
         if p in new:
             private_create(configs[p], plan[p])

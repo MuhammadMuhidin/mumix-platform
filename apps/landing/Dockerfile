@@ -55,6 +55,8 @@ COPY --from=build --chmod=u=rwX,go=rX /app/dist/ /usr/share/nginx/html/
 USER nginx
 # Validate the real runtime configuration as the unprivileged user during Build.
 RUN nginx -t
+ARG MUMIX_REVISION=""
+LABEL org.opencontainers.image.revision=$MUMIX_REVISION
 EXPOSE 8080
 ENTRYPOINT ["nginx"]
 CMD ["-g", "daemon off;"]

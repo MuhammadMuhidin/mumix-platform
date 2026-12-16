@@ -124,3 +124,10 @@ Jangan mengubah volume, merotasi secret, menghapus history migrasi, melemahkan g
 - Pengujian browser, sesi, email, dan Full CI tetap belum dinyatakan lulus tanpa eksekusi.
 
 - Fresh config Cash dengan rencana bootstrap hanya menulis resource kanonis, seperti Order/Booking. File existing serta mode fixture legacy tetap didukung.
+
+## Checkpoint 14 — perbaikan regresi hasil audit
+
+- Cash update revisi yang sama tetap menjalankan recovery native untuk container yang hilang, tanpa mengabaikan image, schema, backup, atau volume guard. Deploy revisi yang sama masih verify-first.
+- Whole-platform config melengkapi hanya resource kosong pada konfigurasi instalasi belum berjalan; nilai terisi, alias, komentar dan secret dipertahankan. Konflik, resource tidak valid, atau konfigurasi resource hilang pada stack existing ditolak. Tidak merotasi secret.
+- Landing image baru diberi label revisi; deploy ulang dari checkout bersih dengan image/label/health/page yang cocok melewati build dan merekonsiliasi config. Image lama tanpa label atau revisi berbeda dibangun melalui jalur semula.
+- Test regresi ditambahkan; Full CI dan runtime tetap wajib.

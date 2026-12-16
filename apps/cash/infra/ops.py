@@ -609,6 +609,20 @@ def rollback():
         persist(dict(current=target, previous=last))
 
 
+def rollout(action, revision, require_schema_match=False):
+    decision = operator_state.rollout_decision(action, record.get("current"), None, revision)
+    # The native update reconciles stopped/missing containers from retained
+    # volumes, even at the same revision. Its image, schema and backup guards
+    # remain mandatory; build_release reuses already present revision images.
+    if action == "update" or decision == "rollout":
+        deploy(require_schema_match=require_schema_match, create_admin=action == "deploy")
+    else:
+        verify()
+        if project == "cash":
+            bootstrap_admin(record["current"])
+        print("Revisi aktif sudah terverifikasi.")
+
+
 def initialize_config():
     """Initialize only an empty project, never reconstruct lost operator state."""
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -690,14 +704,7 @@ if __name__ == "__main__":
             verify()
         elif action in ("deploy","update"):
             revision = output(["git", "rev-parse", "HEAD"])
-            decision = operator_state.rollout_decision(action, record.get("current"), None, revision)
-            if decision == "verify":
-                verify()
-                if action == "deploy" and project == "cash":
-                    bootstrap_admin(record["current"])
-                print("Revisi aktif sudah terverifikasi.")
-            else:
-                deploy(require_schema_match=schema_match == "1", create_admin=action == "deploy")
+            rollout(action, revision, require_schema_match=schema_match == "1")
         elif action == "rollback":
             rollback()
         elif action == "restart":
