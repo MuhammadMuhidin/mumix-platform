@@ -4,6 +4,12 @@ revision=$(git rev-parse HEAD)
 reports=.local/security
 mkdir -p "$reports"
 failed=0
+trivy_docker=()
+if [[ ${MUMIX_WSL_CI:-} == 1 ]]; then
+  source "../../infra/runner/ci-environment.sh"
+  ci_disposable || exit 2
+  trivy_docker=(--docker-host "unix:///run/user/$(id -u)/docker.sock")
+fi
 npm audit --audit-level=high --json >"$reports/dependencies.json" || failed=1
 npm audit --prefix infra/operator --audit-level=high --json >"$reports/operator-dependencies.json" || failed=1
 npm run lint || failed=1
@@ -41,7 +47,7 @@ for image in "${images[@]}"; do
     failed=1
   fi
   report="$reports/${name##*/}.json"
-  "$cache/trivy-0.76.2" image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+  "$cache/trivy-0.76.2" image "${trivy_docker[@]}" --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
       --format json --output "$report" "$image" || failed=1
   if [[ -s "$report" ]]; then
     # Keep the complete JSON artifact, and make the failure visible in the workflow log.

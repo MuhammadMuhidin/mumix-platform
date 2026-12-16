@@ -10,31 +10,26 @@ Each slot uses a separate unprivileged Linux account, rootless Docker daemon/soc
 
 Requires WSL2 x64 with systemd, cgroup v2, native Docker Engine CLI/Compose and rootless extras (not Docker Desktop), uidmap, slirp4netns, dbus-user-session, curl, Git, Python 3, GNU make, native npm tooling and GitHub runner/Chromium OS dependencies. Review the official Docker rootless setup (https://docs.docker.com/engine/security/rootless/) and resource delegation guidance (https://docs.docker.com/engine/security/rootless/tips/). In particular CPU, memory and PIDs must be delegated to user services. If required, configure systemd's user@.service Delegate=cpu cpuset io memory pids in a host-reviewed drop-in, reload systemd and restart the affected user sessions. Do not modify production services.
 
-On the dedicated WSL host, create four distinct accounts (do not add to docker/sudo groups):
-```bash
-for p in landing order booking cash; do
-  u="mumix-ci-$p"
-  id "$u" >/dev/null 2>&1 || sudo useradd -m -s /bin/bash "$u"
-  sudo chmod 700 "/home/$u"
-  sudo loginctl enable-linger "$u"
-done
+Use a dedicated WSL2 distribution; preserve existing configuration and set these entries in its /etc/wsl.conf, then restart **that distribution** from Windows:
+```ini
+[boot]
+systemd=true
+[automount]
+enabled=false
+[interop]
+enabled=false
+appendWindowsPath=false
 ```
-Check non-overlapping /etc/subuid and /etc/subgid ranges (at least 65536 each) before installing rootless Docker. For each account, open a login shell with `sudo -iu mumix-ci-landing` (repeat for order, booking, cash):
-```bash
-export XDG_RUNTIME_DIR="/run/user/$(id -u)"
-export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
-dockerd-rootless-setuptool.sh install --force
-docker context use rootless
-unset DOCKER_HOST DOCKER_CONTEXT
-docker info
-```
-The force option allows coexistence with an already-installed system daemon; it does not authorize its use by CI. Ensure the rootless socket and resource delegation checks pass. Use separate rootless daemon per account, not four listeners pointing to the same socket. Never disable or remove another daemon as part of CI setup.
+Install host prerequisites and Chromium dependencies before registration. All three browser suites currently pin Playwright 1.65.1; on a supported Debian/Ubuntu host with npm, an administrator can run `npx --yes playwright@1.65.1 install-deps chromium` after reviewing the package and commands. No sudo or OS installation happens in CI. WSL services alone do not keep an instance alive; keep a WSL client session open while runners must remain available.
 
-Clone the reviewed PR branch into each account (or transfer the reviewed provisioning script), then run the following in each account:
+From the normal WSL administrator account, authenticate GitHub CLI with repository administration access (`gh auth login` if needed); change repository visibility to private in GitHub before registering. Then use the reviewed branch:
 ```bash
-bash infra/runner/wsl-slot-register.sh landing
+bash infra/runner/wsl-pool.sh setup
+bash infra/runner/wsl-pool.sh status
 ```
-Replace landing with the matching slot. The script prompts for a short-lived registration token from GitHub Settings → Actions → Runners → New self-hosted runner. Do not paste it into chat or command history. It installs a pinned GitHub runner, registers labels, creates a user systemd service and enables it. It does not install host packages, modify other runners, or change the repository's visibility. Get all four slots online before running all. Existing LENOVO runner must be stopped/removed from this repository after any old CI finishes; the new label selectors never use it.
+The setup creates only the four dedicated accounts, checks non-overlapping subordinate IDs, installs scoped systemd delegation drop-ins, starts independent rootless daemons, verifies actual CPU/memory/PID limits using a pinned image, and registers one listener per slot. It requests short-lived registration tokens via the authenticated administrator's gh CLI, never passing the gh credential to slot accounts. Existing conflicting or incomplete installations stop for inspection; no automatic removal, broad systemd overrides or global cleanup. The installed host hook checks daemon ownership, empty state and reserved ports before each job's checkout. The workflow additionally rejects public-repository runs; this guard is defense in depth, not protection from untrusted workflows on a public repository.
+
+If setup reports a missing systemd controller on an existing account, review its workloads before restarting only that user service. Existing LENOVO runner must be stopped/removed from this repository after old CI finishes; the new label selectors do not use it. On successful setup verify the four names mumix-wsl-landing, mumix-wsl-order, mumix-wsl-booking, mumix-wsl-cash are online.
 
 Run Platform CI → all on the PR branch. Review each job and Final Verification. Failed job can be rerun with GitHub's Re-run failed jobs. If a job was interrupted, inspect only its daemon under the matching Linux account; do not prune global resources or remove volumes blindly. Preflight refuses residual containers, volumes or non-default networks, and checks rootless ownership and cgroup delegation. The workflow does not automatically repair unsafe state. Manual acceptance and disaster-recovery drill remain separate.
 

@@ -10,6 +10,8 @@ on:
         options: [all, landing, order, booking, cash]
 permissions:
   contents: read
+env:
+  MUMIX_CI_PRIVATE_REPO: ${{ github.event.repository.private && 'true' || 'false' }}
 concurrency:
   group: mumix-v1-wsl-ci
   cancel-in-progress: false

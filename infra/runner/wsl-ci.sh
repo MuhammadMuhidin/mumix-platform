@@ -6,6 +6,8 @@ source infra/runner/ci-environment.sh
 die(){ echo "::error::$*" >&2; exit 1; }
 [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == self-hosted &&
    ${GITHUB_EVENT_NAME:-} == workflow_dispatch ]] || die 'Manual self-hosted CI required.'
+[[ ${GITHUB_REPOSITORY:-} == MuhammadMuhidin/mumix-platform && ${MUMIX_CI_PRIVATE_REPO:-} == true ]] ||
+  die 'Dedicated self-hosted CI requires the private MUMIX repository.'
 grep -qi microsoft /proc/sys/kernel/osrelease || die 'WSL kernel required.'
 [[ $(id -u) != 0 && -n ${GITHUB_WORKSPACE:-} && -n ${RUNNER_TEMP:-} && "$PWD" == "$(realpath "$GITHUB_WORKSPACE")" ]] ||
   die 'Dedicated non-root Actions checkout required.'
@@ -38,7 +40,11 @@ selected_products() {
 case "${1:-}" in
   preflight)
     empty_daemon
-    for cmd in git python3 make curl; do command -v "$cmd" >/dev/null; done
+    bash infra/runner/wsl-slot-check.sh "$PRODUCT" empty
+    for cmd in git python3 make curl ss; do command -v "$cmd" >/dev/null; done
+    cache="$HOME/.cache/mumix-ci"
+    mkdir -p -m 700 "$cache" "$cache/npm" "$cache/trivy" "$cache/browsers" "$cache/xdg"
+    printf 'npm_config_cache=%s/npm\nTRIVY_CACHE_DIR=%s/trivy\nPLAYWRIGHT_BROWSERS_PATH=%s/browsers\nXDG_CACHE_HOME=%s/xdg\n' "$cache" "$cache" "$cache" "$cache" >> "$GITHUB_ENV"
     printf 'MUMIX_WSL_CI=1\n' >> "${GITHUB_ENV:?}"
     case "$PRODUCT" in
       landing|cash) scanner_port=53310 ;;
@@ -104,6 +110,6 @@ case "${1:-}" in
     empty_daemon
     exit "$failed"
     ;;
-  assert-clean) ci_disposable; empty_daemon ;;
+  assert-clean) ci_disposable; empty_daemon; bash infra/runner/wsl-slot-check.sh "$PRODUCT" empty ;;
   *) exit 2 ;;
 esac

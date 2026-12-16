@@ -35,6 +35,7 @@ class FlowTests(unittest.TestCase):
                          ["shared", "landing", "order", "booking", "cash", "verification"])
         self.assertIn("group: mumix-v1-wsl-ci", source)
         self.assertIn("contents: read", source)
+        self.assertIn("github.event.repository.private", source)
         self.assertNotIn("continue-on-error:", source)
         for product in GATES[:-1]:
             section = re.search(rf"(?ms)^  {product}:\n(.*?)(?=^  [a-z_]+:\n|\Z)", source).group(1)
@@ -358,6 +359,13 @@ esac
                     self.assertFalse(gate.verify(selection, altered)[1])
             with self.assertRaises(ValueError):
                 gate.verify(selection, {})
+
+    def test_rootless_image_scans_use_slot_socket(self):
+        for path in (".github/scripts/scan-images.sh", "apps/cash/infra/security.sh"):
+            source = (ROOT / path).read_text()
+            self.assertIn('--docker-host "unix:///run/user/$(id -u)/docker.sock"', source)
+            self.assertIn('image "${trivy_docker[@]}" --image-src docker', source)
+            self.assertIn("ci_disposable || exit 2", source)
 
     def test_shared_scanner_lifecycle(self):
         lifecycle = (ROOT / "infra/runner/wsl-ci.sh").read_text()
