@@ -50,12 +50,13 @@ class AdminBootstrapTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "terminal interaktif"):
             ops.admin_credentials()
 
+    @patch.object(ops.sys.stderr, "isatty", return_value=True)
     @patch.object(ops.sys.stdin, "isatty", return_value=True)
     @patch("builtins.input", return_value="fixture@example.invalid")
     @patch.object(ops.getpass, "getpass", return_value="synthetic-fixture-only")
-    def test_interactive_uses_hidden_password_prompt(self, password, email, tty):
+    def test_interactive_uses_hidden_password_prompt(self, password, email, tty, stderr_tty):
         self.assertEqual(ops.admin_credentials(), ("fixture@example.invalid", "synthetic-fixture-only"))
-        password.assert_called_once()
+        self.assertEqual(password.call_count, 2)
 
     @patch.object(ops, "dc")
     @patch.object(ops, "sql")

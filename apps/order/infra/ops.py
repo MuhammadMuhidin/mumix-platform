@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
 import public_health
 import operator_state
 import migration_rollout
+import admin_credentials as shared_admin
 STATE = ROOT / ".state" / "order"
 ENV = ROOT / ".env"
 RELEASE = STATE / "release.json"
@@ -82,7 +83,7 @@ def config(create=False):
 def compose(revision, *args, capture=False, stdin=None):
     if not SHA.fullmatch(revision):
         fail("Revisi image tidak valid.")
-    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k != "ORDER_REVISION"}
+    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k not in {"ORDER_REVISION", "ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_USERNAME"}}
     env["COMPOSE_PROJECT_NAME"] = "order"
     env["COMPOSE_REMOVE_ORPHANS"] = "false"
     env["ORDER_REVISION"] = revision
@@ -190,34 +191,18 @@ def initialize_roles(rev):
 def ensure_admin(rev):
     count = compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "order", "-c", "SELECT count(*) FROM accounts WHERE role='ADMIN'", capture=True)
     if count == "1":
+        os.environ.pop("ADMIN_PASSWORD", None)
         print("Admin Order sudah tersedia; tidak direset.")
         return
     if count != "0":
         fail("Status admin tidak valid.")
-    if not sys.stdin.isatty() and (not os.environ.get("ADMIN_USERNAME") or not os.environ.get("ADMIN_PASSWORD")):
-        fail("Bootstrap noninteraktif memerlukan ADMIN_USERNAME dan ADMIN_PASSWORD.")
-    username = os.environ.get("ADMIN_USERNAME") or input("Username admin Order: ")
-    password = os.environ.get("ADMIN_PASSWORD") or getpass.getpass("Kata sandi admin (minimal 15 karakter): ")
-    if not re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", username) or not 15 <= len(password) <= 128 or username == password:
-        fail("Kredensial admin tidak valid.")
+    username, password = shared_admin.read_bootstrap(
+        validate=lambda identity, secret: bool(re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", identity)) and identity != secret)
     compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "migrate", "scripts/admin.mjs", username, stdin=password)
 
 def reset_admin_password(rev):
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
-        raise SystemExit("Reset memerlukan terminal interaktif.")
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        try:
-            identity = input("Username Admin: ").strip().lower()
-            password = getpass.getpass("Password baru (minimal 15 karakter): ")
-            confirm = getpass.getpass("Ulangi password: ")
-        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
-            raise SystemExit("Reset dibatalkan.") from None
-    if not identity or not 15 <= len(password) <= 128 or password != confirm:
-        raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
-    if not re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", identity) or password == identity:
-        fail("Kredensial admin tidak valid.")
+    identity, password = shared_admin.read_reset(
+        validate=lambda identity, secret: bool(re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", identity)) and identity != secret)
     compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "--pull", "never",
             "migrate", "scripts/admin.mjs", identity, "reset-password", stdin=password)
 

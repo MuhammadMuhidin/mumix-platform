@@ -94,7 +94,7 @@ class BookingOps(unittest.TestCase):
             ask.assert_not_called()
             compose.assert_not_called()
     def test_initial_admin_stdin(self):
-        with patch.object(ops,"sql",return_value="0"),patch("builtins.input",return_value="fixture"),patch.object(ops.getpass,"getpass",return_value="synthetic-fixture"),patch.object(ops,"compose") as compose:
+        with patch.dict(os.environ, {}, clear=True),patch.object(ops.sys.stdin,"isatty",return_value=True),patch.object(ops.sys.stderr,"isatty",return_value=True),patch.object(ops,"sql",return_value="0"),patch("builtins.input",return_value="fixture@example.invalid"),patch.object(ops.getpass,"getpass",return_value="synthetic-fixture"),patch.object(ops,"compose") as compose:
             ops.admin("a"*40)
             self.assertEqual(compose.call_args.kwargs["input"],"synthetic-fixture\n")
             self.assertNotIn("synthetic-fixture",compose.call_args.args)

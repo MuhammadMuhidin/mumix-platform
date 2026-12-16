@@ -15,7 +15,6 @@ import sys
 import tarfile
 import tempfile
 import time
-import warnings
 import object_backup
 from state_paths import configuration_path, state_directory
 
@@ -23,6 +22,7 @@ SHARED_DEPLOY = Path(__file__).resolve().parents[3] / "infra/deploy"
 sys.path.insert(0, str(SHARED_DEPLOY))
 import operator_state
 import migration_rollout
+import admin_credentials as shared_admin
 _archive_spec = importlib.util.spec_from_file_location("archive_verify", SHARED_DEPLOY / "archive-verify.py")
 archive_verify = importlib.util.module_from_spec(_archive_spec)
 _archive_spec.loader.exec_module(archive_verify)
@@ -476,24 +476,9 @@ def build_release():
 
 
 def admin_credentials():
-    """Prompt only on an interactive terminal; never echo or persist credentials."""
-    email = os.environ.get("ADMIN_EMAIL", "")
-    password = os.environ.pop("ADMIN_PASSWORD", "")
-    if not email or not password:
-        require(sys.stdin.isatty(),
-                "Bootstrap admin Cash memerlukan terminal interaktif atau ADMIN_EMAIL dan ADMIN_PASSWORD.")
-        try:
-            if not email:
-                email = input("Email Admin: ").strip()
-            if not password:
-                with warnings.catch_warnings():
-                    warnings.simplefilter("error", getpass.GetPassWarning)
-                    password = getpass.getpass("Kata sandi Admin (minimal 15 karakter): ")
-        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
-            sys.exit("Bootstrap admin dibatalkan. Ulangi make deploy PRODUCT=cash atau make admin PRODUCT=cash.")
-    require(email and 15 <= len(password) <= 128,
-            "Email Admin dan kata sandi 15–128 karakter diperlukan.")
-    return email, password
+    """Use the common operator credential contract."""
+    return shared_admin.read_bootstrap(validate=lambda identity, secret: len(identity) <= 254,
+                                       allow_legacy_username=False)
 
 
 def bootstrap_admin(release):
@@ -516,19 +501,9 @@ def reset_admin_password(release):
     tag(release["revision"])
     image_id(env["OPERATOR_IMAGE"], release["revision"])
     require(history() == release["schema"], "Histori schema berbeda dari rilis sehat.")
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
-        raise SystemExit("Reset memerlukan terminal interaktif.")
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        try:
-            identity = input("Email Admin: ").strip().lower()
-            password = getpass.getpass("Password baru (minimal 15 karakter): ")
-            confirm = getpass.getpass("Ulangi password: ")
-        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
-            raise SystemExit("Reset dibatalkan.") from None
-    if not identity or not 15 <= len(password) <= 128 or password != confirm:
-        raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
+    identity, password = shared_admin.read_reset(
+        validate=lambda identity, secret: len(identity) <= 254,
+        allow_legacy_username=False)
     dc("run", "--rm", "-T", "--no-deps", "--pull", "never", "migrate", "node_modules/.bin/tsx",
        "scripts/admin.ts", "reset-password", identity, input=password, text=True)
 
