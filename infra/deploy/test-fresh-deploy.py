@@ -1,4 +1,7 @@
 from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
+import tempfile
 import os
 import unittest
 from unittest.mock import patch, call
@@ -34,6 +37,45 @@ class FreshContract(unittest.TestCase):
         self.assertEqual(values["POSTGRES_PASSWORD"], "unchanged")
         self.assertEqual(values["WHATSAPP_NUMBER"], "6281234567890")
         self.assertTrue(values["FRONTEND_MEMORY"])
+
+    def test_fresh_config_dispatch_and_preserve_existing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = {p: Path(tmp) / (p + ".env") for p in fresh.PROJECTS}
+            existing = paths["landing"]
+            existing.write_text("FRONTEND_CPUS=0.2\nFRONTEND_MEMORY=128m\n")
+            existing.chmod(0o600)
+            with patch.object(fresh, "paths", return_value=paths), \
+                 patch.object(fresh, "ROOT", Path(tmp)), \
+                 patch.object(fresh, "docker", return_value=str(4)+" "+str(15*1024**3)), \
+                 patch.object(fresh, "has_resources", return_value=False), \
+                 patch.object(fresh.sys.stdin, "isatty", return_value=True), \
+                 patch("builtins.input", return_value="6281234567890"), \
+                 patch.object(fresh, "smtp", return_value=SimpleNamespace(returncode=0)), \
+                 patch.object(fresh, "command", return_value=SimpleNamespace(returncode=0)), \
+                 patch.object(fresh, "scanner") as scanner, patch.object(fresh, "product") as product:
+                fresh.configure()
+            self.assertEqual(existing.read_text(), "FRONTEND_CPUS=0.2\nFRONTEND_MEMORY=128m\n")
+            self.assertEqual(paths["shared"].stat().st_mode & 0o777, 0o600)
+            scanner.assert_called_once_with("config")
+            self.assertEqual([c.args[:2] for c in product.call_args_list],
+                             [("config", p) for p in fresh.PRODUCTS])
+            for c in product.call_args_list[1:]:
+                self.assertEqual(c.args[2][c.args[1]]["WHATSAPP_NUMBER"], "6281234567890")
+
+    def test_deploy_sequence_and_resume(self):
+        rev = "a" * 40
+        with patch.object(fresh, "paths", return_value={p: None for p in fresh.PROJECTS}), \
+             patch.object(fresh, "exists", return_value=True), \
+             patch.object(fresh, "smtp"), patch.object(fresh, "command"), \
+             patch.object(fresh.subprocess, "check_output", return_value=rev), \
+             patch.object(fresh, "current_revision", side_effect=[rev, None, None]), \
+             patch.object(fresh, "scanner", return_value=SimpleNamespace(returncode=1)) as scanner, \
+             patch.object(fresh, "product") as product:
+            fresh.deploy()
+        self.assertEqual(scanner.call_args_list, [call("config"), call("verify", quiet=True, check=False), call("deploy")])
+        self.assertEqual(product.call_args_list, [call("config", p) for p in fresh.PRODUCTS] +
+                         [call("deploy", "landing"), call("verify", "order"), call("admin", "order"),
+                          call("deploy", "booking"), call("deploy", "cash")])
 
     def test_verify_all(self):
         with patch.object(fresh, "scanner") as scanner, patch.object(fresh, "smtp") as smtp, patch.object(fresh, "product") as product:
