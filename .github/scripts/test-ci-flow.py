@@ -30,9 +30,9 @@ class FlowTests(unittest.TestCase):
         source = WORKFLOW
         self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
-        self.assertIn("options: [all, landing, order, booking, cash, shared]", source)
+        self.assertIn("options: [all, landing, order, booking, cash, kos, laundry, absen, shared]", source)
         self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]),
-                         ["preparation", "landing", "order", "booking", "cash", "shared", "finish"])
+                         ["preparation", "landing", "order", "booking", "cash", "kos", "laundry", "absen", "shared", "finish"])
         self.assertIn("group: mumix-v1-wsl-ci", source)
         self.assertIn("contents: read", source)
         self.assertNotIn("continue-on-error:", source)
@@ -46,10 +46,10 @@ class FlowTests(unittest.TestCase):
                     *(f"full/{product}.sh {stage}" for stage in ("setup", "lint", "typecheck", "unit", "build", "integration", "e2e", "security", "cleanup")),
                     "wsl-ci.sh stop-full", "wsl-ci.sh assert-clean")
             self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", section)
-        self.assertIn("needs: [preparation, landing, order, booking, cash, shared]", source)
+        self.assertIn("needs: [preparation, landing, order, booking, cash, kos, laundry, absen, shared]", source)
         self.assertIn("infra/runner/final-gate.py", source)
         self.assertIn("wsl-ci.sh finish", source)
-        self.assertEqual(source.count("MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}"), 6)
+        self.assertEqual(source.count("MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}"), 9)
         self.assertIn("scan-source.sh shared", source)
         shared = re.search(r"(?ms)^  shared:\n(.*?)(?=^  finish:)", source).group(1)
         self.assertNotIn("inputs.product", shared)

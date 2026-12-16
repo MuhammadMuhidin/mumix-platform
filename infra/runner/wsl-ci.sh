@@ -42,6 +42,7 @@ product_clean(){
     order) pattern='^(order-dev([_-]|$)|order-test-|shared-ci-order([_-]|$))' ;;
     booking) pattern='^(booking-test-|shared-ci-booking([_-]|$))' ;;
     cash) pattern='^(cash-dev([_-]|$)|shared-ci-cash([_-]|$))' ;;
+    kos|laundry|absen) pattern="^($PRODUCT-test-|shared-ci-$PRODUCT([_-]|$))" ;;
     shared) pattern='^shared-ci-shared([_-]|$)' ;;
     *) die 'Invalid product namespace.' ;;
   esac
@@ -68,6 +69,7 @@ parallel_environment(){
     cash) port=53310 ;;
     order) port=53311 ;;
     booking) port=53312 ;;
+    kos) port=53314 ;; laundry) port=53315 ;; absen) port=53316 ;;
     shared) port=53313 ;;
     *) die 'Unknown CI product.' ;;
   esac
@@ -84,12 +86,12 @@ verify_clean(){
 fixture_prefix="mumix-v1-light-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 # Distinct PostgreSQL clusters prevent role, database and cleanup interference.
 fixture_port() {
-  case "$1" in order) echo 55441 ;; booking) echo 55442 ;; cash) echo 55443 ;; *) return 2 ;; esac
+  case "$1" in order) echo 55441 ;; booking) echo 55442 ;; cash) echo 55443 ;; kos) echo 55444 ;; laundry) echo 55445 ;; absen) echo 55446 ;; *) return 2 ;; esac
 }
 selected_products() {
   case "${PRODUCT:-}" in
-    all) printf '%s\n' order booking cash ;;
-    order|booking|cash|shared) printf '%s\n' "$PRODUCT" ;;
+    all) printf '%s\n' order booking cash kos laundry absen ;;
+    order|booking|cash|kos|laundry|absen|shared) printf '%s\n' "$PRODUCT" ;;
     landing) ;;
     *) return 2 ;;
   esac
@@ -109,6 +111,7 @@ case "${1:-}" in
       case "$PRODUCT" in
         landing) ports=(3180) ;; order) ports=(3140 53311) ;;
         booking) ports=(3151 53312) ;; cash) ports=(3000 55432 59000 53310) ;;
+        kos) ports=(3161 53314) ;; laundry) ports=(3171 53315) ;; absen) ports=(3181 53316) ;;
         shared) ports=(53313) ;; *) die "Unknown product." ;;
       esac
       for port in "${ports[@]}"; do
@@ -149,7 +152,7 @@ case "${1:-}" in
   stop-light)
     ci_disposable
     failed=0
-    for product in order booking cash; do
+    for product in order booking cash kos laundry absen; do
       fixture="$fixture_prefix-$product"
       if docker container inspect "$fixture" >/dev/null 2>&1; then
         [[ $(docker inspect --format '{{index .Config.Labels "org.mumix.ci.run"}}' "$fixture") == "$fixture" ]] || die 'Fixture ownership mismatch.'

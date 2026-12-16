@@ -120,14 +120,14 @@ class FreshContract(unittest.TestCase):
              patch.object(fresh, "exists", return_value=True), \
              patch.object(fresh, "smtp"), patch.object(fresh, "command"), \
              patch.object(fresh.subprocess, "check_output", return_value=rev), \
-             patch.object(fresh, "current_revision", side_effect=[rev, None, None]), \
+             patch.object(fresh, "current_revision", side_effect=[rev, None, None, None, None, None]), \
              patch.object(fresh, "scanner", return_value=SimpleNamespace(returncode=1)) as scanner, \
              patch.object(fresh, "product") as product:
             fresh.deploy()
         self.assertEqual(scanner.call_args_list, [call("config"), call("verify", quiet=True, check=False), call("deploy")])
         self.assertEqual(product.call_args_list, [call("config", p) for p in fresh.PRODUCTS] +
                          [call("deploy", "landing"), call("verify", "order"), call("admin", "order"),
-                          call("deploy", "booking"), call("deploy", "cash")])
+                          call("deploy", "booking"), call("deploy", "cash"), call("deploy", "kos"), call("deploy", "laundry"), call("deploy", "absen")])
 
     def test_verify_all(self):
         with patch.object(fresh, "scanner") as scanner, patch.object(fresh, "smtp") as smtp, patch.object(fresh, "product") as product:

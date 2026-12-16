@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 product=${1:?product}
-case "$product" in landing|cash|order|booking|shared) ;; *) exit 2 ;; esac
+case "$product" in landing|cash|order|booking|kos|laundry|absen|shared) ;; *) exit 2 ;; esac
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
 chmod 755 "$tmp"

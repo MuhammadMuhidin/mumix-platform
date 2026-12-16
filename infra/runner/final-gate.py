@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-PRODUCTS = ("landing", "order", "booking", "cash")
+PRODUCTS = ("landing", "order", "booking", "cash", "kos", "laundry", "absen")
 
 
 def verify(selection, results):
