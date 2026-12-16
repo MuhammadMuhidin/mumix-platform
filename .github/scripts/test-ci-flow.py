@@ -25,22 +25,21 @@ def ordered(source, *markers):
 
 
 class FlowTests(unittest.TestCase):
-    def test_workflows_use_same_parallel_coordinator(self):
-        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci-light.yml", "ci.yml"])
-        for mode, name in (("light", "ci-light.yml"), ("full", "ci.yml")):
-            source = (ROOT / ".github/workflows" / name).read_text()
-            self.assertIn("workflow_dispatch:", source)
-            self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
-            self.assertIn("options: [all, landing, order, booking, cash]", source)
-            self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\\njobs:\\n", 1)[1]), ["checks"])
-            self.assertIn("runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]", source)
-            self.assertIn("group: mumix-v1-wsl-ci", source)
-            self.assertIn("contents: read", source)
-            self.assertIn("persist-credentials: false", source)
-            self.assertNotIn("continue-on-error:", source)
-            ordered(source, "name: Preparation", "wsl-ci.sh preflight", "name: Shared Contracts",
-                    f"wsl-ci.sh start-{mode}", f"ci-all.py {mode}", f"wsl-ci.sh stop-{mode}", "wsl-ci.sh assert-clean")
-            self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", source)
+    def test_single_full_parallel_workflow(self):
+        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci.yml"])
+        source = WORKFLOW
+        self.assertIn("workflow_dispatch:", source)
+        self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
+        self.assertIn("options: [all, landing, order, booking, cash]", source)
+        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]), ["checks"])
+        self.assertIn("runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]", source)
+        self.assertIn("group: mumix-v1-wsl-ci", source)
+        self.assertIn("contents: read", source)
+        self.assertIn("persist-credentials: false", source)
+        self.assertNotIn("continue-on-error:", source)
+        ordered(source, "name: Preparation", "wsl-ci.sh preflight", "name: Shared Contracts",
+                "wsl-ci.sh start-full", "ci-all.py full", "wsl-ci.sh stop-full", "wsl-ci.sh assert-clean")
+        self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", source)
         common = (ROOT / "infra/runner/ci-shared.sh").read_text()
         for command in ("design-system/sync-brand.py --check", "packages/shared-smtp/sync.py --check",
                         "node --test packages/shared-smtp/*.test.mjs", "infra/runner/test-contract.py"):
@@ -49,7 +48,7 @@ class FlowTests(unittest.TestCase):
     def test_parallel_product_scripts_and_ordered_phases(self):
         for product in GATES[:-1]:
             source = job(product)
-            self.assertEqual(re.findall(r"(?m)^  (setup|lint|typecheck|unit|build|integration|security|cleanup)\\)$", source),
+            self.assertEqual(re.findall(r"(?m)^  (setup|lint|typecheck|unit|build|integration|security|cleanup)\)$", source),
                              ["setup", "lint", "typecheck", "unit", "build", "integration", "security", "cleanup"])
         ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
         ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
@@ -70,7 +69,7 @@ class FlowTests(unittest.TestCase):
                 "COPY --chmod=0644 nginx/default.conf /etc/nginx/conf.d/default.conf",
                 "COPY --from=build --chmod=u=rwX,go=rX /app/dist/",
                 "USER nginx", "RUN nginx -t", "EXPOSE 8080")
-        self.assertNotRegex(main, r"(?m)^\\s*user\\s")
+        self.assertNotRegex(main, r"(?m)^\s*user\s")
         self.assertIn("pid /tmp/nginx.pid;", main)
         for name in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"):
             self.assertIn(f"{name}_temp_path /tmp/", main)
@@ -99,6 +98,8 @@ class FlowTests(unittest.TestCase):
         ordered(source, "05 · Production build", "06 · Integration",
                 "07 · Source security", "07 · Scan tested runtime image", "08 · Cleanup")
         self.assertIn("scan-images.sh landing-frontend:local", source)
+        self.assertIn("npm audit --package-lock-only --audit-level=high", source)
+        self.assertIn("npm audit --prefix tooling --package-lock-only --audit-level=high", source)
 
     def test_full_ci_includes_browser_regression(self):
         for product in ("order", "booking"):

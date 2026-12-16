@@ -72,6 +72,10 @@ docker run --rm --network proxy "$probe" node -e '
 )
     ;;
   security)
+# 07 · Dependency audit
+npm audit --package-lock-only --audit-level=high
+npm audit --prefix tooling --package-lock-only --audit-level=high
+
 # 07 · Source security
 printf '%s\n' '=== Source security ==='
 (
