@@ -11,6 +11,7 @@ GROUPS = {
     "cash": "apps/cash/prisma/migrations",
     "order": "apps/order/prisma/migrations",
     "booking": "apps/booking/db/migrations",
+    **{p: f"apps/{p}/db/migrations" for p in ("kos", "laundry", "absen")},
 }
 
 
@@ -20,7 +21,7 @@ def git(root, *args):
 
 def paths_for(group, directory, paths):
     prefix = directory + "/"
-    pattern = (r"[0-9]+_[a-zA-Z0-9_-]+\.sql" if group == "booking"
+    pattern = (r"[0-9]+_[a-zA-Z0-9_-]+\.sql" if group in ("booking", "kos", "laundry", "absen")
                else r"[0-9]+_[a-zA-Z0-9_-]+/migration\.sql")
     result = []
     for path in paths:

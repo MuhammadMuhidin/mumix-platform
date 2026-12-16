@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 ACTIONS = ('config', 'status', 'verify', 'build', 'deploy', 'update', 'resources', 'restart', 'rollback')
-PRODUCTS = ('landing', 'cash', 'order', 'booking')
+PRODUCTS = ('landing', 'cash', 'order', 'booking', 'kos', 'laundry', 'absen')
 SMTP_PREFLIGHT = 'import sys\nassert sys.argv[1:] == ["validate"]\n'
 
 
@@ -38,6 +38,9 @@ class MakeContract(unittest.TestCase):
         shutil.copyfile(self.root / 'apps/cash/infra/ops.py', self.root / 'apps/order/infra/ops.py')
         (self.root / 'apps/booking/infra').mkdir(parents=True)
         shutil.copyfile(self.root / 'apps/cash/infra/ops.py', self.root / 'apps/booking/infra/ops.py')
+        for product in ('kos', 'laundry', 'absen'):
+            (self.root / f'apps/{product}/infra').mkdir(parents=True)
+            shutil.copyfile(self.root / 'apps/cash/infra/ops.py', self.root / f'apps/{product}/infra/ops.py')
         self.git('init', '-q', '-b', 'main')
         self.git('add', '.')
         self.git('commit', '-qm', 'fixture')
@@ -60,7 +63,7 @@ class MakeContract(unittest.TestCase):
             for action in ACTIONS:
                 with self.subTest(product=product, action=action):
                     script, forwarded, project = f'{product}.sh', action, product
-                    if product in ('order', 'booking'):
+                    if product in ('order', 'booking', 'kos', 'laundry', 'absen'):
                         project, script = '', 'ops.py'
                     if product == 'cash':
                         project, script = '', 'ops.py'
@@ -75,7 +78,7 @@ class MakeContract(unittest.TestCase):
                         self.assertEqual(result.stdout.strip(), expected)
 
     def test_unsafe_state_stops_dispatch_before_build(self):
-        for product in ('order', 'booking', 'cash'):
+        for product in ('order', 'booking', 'cash', 'kos', 'laundry', 'absen'):
             with self.subTest(product=product):
                 state = self.root / 'apps' / product / '.state'
                 state.mkdir(mode=0o700)
@@ -110,6 +113,9 @@ class MakeContract(unittest.TestCase):
             f'{self.root}/apps/order||ops.py|update',
             f'{self.root}/apps/booking||ops.py|update',
             f'{self.root}/apps/cash||ops.py|update',
+            f'{self.root}/apps/kos||ops.py|update',
+            f'{self.root}/apps/laundry||ops.py|update',
+            f'{self.root}/apps/absen||ops.py|update',
         ])
 
     def test_update_all_stops_after_failed_product(self):
@@ -198,7 +204,7 @@ class MakeContract(unittest.TestCase):
         self.assertIn('tidak memiliki akun admin', result.stderr)
 
     def test_reset_password_dispatch(self):
-        for product in ('cash', 'order', 'booking'):
+        for product in ('cash', 'order', 'booking', 'kos', 'laundry', 'absen'):
             with self.subTest(product=product):
                 result = self.make('reset-password', f'PRODUCT={product}')
                 self.assertEqual(result.returncode, 0, result.stderr)

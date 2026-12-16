@@ -34,6 +34,11 @@ class DrillTests(unittest.TestCase):
         args = drill.docker_args("cash", "sha256:" + "a" * 64, "fixture")
         self.assertEqual(tuple(args[-4:]), drill.ROLES["cash"])
         self.assertIn("ORDER BY migration_name", drill.QUERIES["cash"])
+        for p in ("kos", "laundry", "absen"):
+            args = drill.docker_args(p, "sha256:" + "a" * 64, "fixture")
+            self.assertEqual(tuple(args[-3:]), drill.ROLES[p])
+            self.assertTrue(drill.history_matches(p, '{"a":"b"}', {"a":"b"}))
+            self.assertFalse(drill.history_matches(p, '{"a":"c"}', {"a":"b"}))
 
 
 if __name__ == "__main__":

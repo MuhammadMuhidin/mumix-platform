@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = (ROOT / ".github/workflows/ci.yml").read_text()
-GATES = ("landing", "cash", "order", "booking", "operations")
+GATES = ("landing", "cash", "order", "booking", "kos", "laundry", "absen", "operations")
 
 
 def job(name):
@@ -66,7 +66,7 @@ class FlowTests(unittest.TestCase):
         ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
         ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
                 "04 · Unit", "05 · Production", "06 · Prepare", "06 · Integration", "07 · Security", "08 · Cleanup")
-        for name in ("order", "booking"):
+        for name in ("order", "booking", "kos", "laundry", "absen"):
             ordered(job(name), *(f"--ci-phase {phase}" for phase in
                 ("preflight", "install", "lint", "typecheck", "unit", "build", "integration",
                  "e2e", "dependency", "source", "image", "cleanup")))
@@ -115,7 +115,7 @@ class FlowTests(unittest.TestCase):
         self.assertIn("npm audit --prefix tooling --package-lock-only --audit-level=high", source)
 
     def test_full_ci_includes_browser_regression(self):
-        for product in ("order", "booking"):
+        for product in ("order", "booking", "kos", "laundry", "absen"):
             self.assertIn("CI_RUN_E2E=true", job(product))
             self.assertIn("--ci-phase e2e", job(product))
         self.assertIn("make test-e2e", job("cash"))
@@ -260,7 +260,7 @@ esac
         ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
 
     def test_postgres_17_security_candidate(self):
-        for product in ("cash", "booking"):
+        for product in ("cash", "booking", "kos", "laundry", "absen"):
             root = ROOT / "apps" / product
             source = (root / "infra/postgres.Dockerfile").read_text()
             ordered(source, "FROM postgres:17.12-alpine3.24@sha256:",
@@ -311,6 +311,8 @@ esac
             "cash": ({"frontend", "postgres", "minio", "storage-init"},
                      {"private", "front", "shared_scanner"}, {"postgres_data", "minio_data"}),
         }
+        for p in ("kos", "laundry", "absen"):
+            expected[p] = ({"frontend", "postgres", "migrate"}, {"private", "front"}, {"postgres_data"})
         def keys(source, section):
             match = re.search(r"(?m)^" + section + r":\n([\s\S]*?)(?=^\S|\Z)", source)
             return set(re.findall(r"(?m)^  ([a-z][a-z0-9_-]*):", match.group(1))) if match else set()
@@ -335,15 +337,19 @@ esac
                 self.assertIn("name: shared_scanner", overlay)
                 self.assertIn(f"aliases: [{project}-frontend]", overlay)
                 self.assertNotIn("local-scanner", overlay)
+            if project in {"kos", "laundry", "absen"}:
+                overlay = (directory / "docker-compose.prod.yml").read_text()
+                self.assertIn(f"aliases: [{project}-frontend]", overlay)
+                self.assertNotIn("shared_scanner", overlay + source)
             if project in {"order", "booking", "cash"}:
                 self.assertIn("CLAMAV_HOST: shared-scanner", source)
                 self.assertIn('CLAMAV_PORT: "3310"', source)
         cash_runtime = (ROOT / "apps/cash/docker-compose.runtime.yml").read_text()
         self.assertIn("container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate", cash_runtime)
         containers.add("cash-migrate")
-        self.assertEqual(len(containers), 18)
-        self.assertEqual(len(networks), 9)
-        self.assertEqual(len(volumes), 7)
+        self.assertEqual(len(containers), 27)
+        self.assertEqual(len(networks), 15)
+        self.assertEqual(len(volumes), 10)
         self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in networks | volumes))
 
     def test_final_gate_rejects_failed_cancelled_or_missing_jobs(self):

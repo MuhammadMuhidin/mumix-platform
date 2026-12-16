@@ -11,7 +11,7 @@ class OperatorStateTests(unittest.TestCase):
     def test_product_preflight_rejects_unsafe_state(self):
         with tempfile.TemporaryDirectory() as root:
             root = Path(root)
-            for product in ("order", "booking", "cash"):
+            for product in ("order", "booking", "cash", "kos", "laundry", "absen"):
                 with self.subTest(product=product):
                     parent = root / "apps" / product / ".state"
                     parent.mkdir(mode=0o700, parents=True)
@@ -115,7 +115,8 @@ class OperatorStateTests(unittest.TestCase):
             revision = "a" * 40
             operator_state.write_text(path, '{"revision":"' + revision + '"}')
             flat = operator_state.read_json(path)
-            self.assertEqual(operator_state.active_release(flat, "booking")["revision"], revision)
+            for product in ("booking", "kos", "laundry", "absen"):
+                self.assertEqual(operator_state.active_release(flat, product)["revision"], revision)
             for product in ("order", "cash"):
                 self.assertEqual(operator_state.active_release({"current": flat}, product)["revision"], revision)
             with self.assertRaises(ValueError):

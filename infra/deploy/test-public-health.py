@@ -11,20 +11,20 @@ class PublicHealthTests(unittest.TestCase):
         return subprocess.CompletedProcess([], code, stdout, "")
 
     def test_internal_probe_contract(self):
-        for product in ("order", "booking", "cash"):
+        for product in ("order", "booking", "cash", "kos", "laundry", "absen"):
             with self.subTest(product=product):
                 js = health.internal_probe(product)
                 for part in ("/api/health/ready", "r.status!==200", "await r.json()",
                              "redirect:'manual'", "AbortSignal.timeout(25000)"):
                     self.assertIn(part, js)
-                self.assertIn('p?.ok!==true' if product == "booking" else 'p?.status!=="ok"', js)
+                self.assertIn('p?.ok!==true' if product in ("booking", "kos", "laundry", "absen") else 'p?.status!=="ok"', js)
         with self.assertRaises(ValueError):
             health.internal_probe("landing")
 
     def test_all_products_and_homepage(self):
         for product, (domain, route, expected) in health.HEALTH.items():
             with self.subTest(product=product):
-                body = '{"ok":true}' if product == "booking" else '{"status":"ok"}'
+                body = '{"ok":true}' if product in ("booking", "kos", "laundry", "absen") else '{"status":"ok"}'
                 responses = [self.fixture(body + "\n200" if expected else "200"), self.fixture("200")]
                 with patch.object(health.subprocess, "run", side_effect=responses) as run:
                     health.verify(product)
@@ -41,7 +41,7 @@ class PublicHealthTests(unittest.TestCase):
             redirect = "{}\n302" if expected else "302"
             with self.subTest(product=product):
                 self.assertFalse(health.probe(product, run=lambda *a, **k: self.fixture(redirect))["ok"])
-        for product in ("order", "booking", "cash"):
+        for product in ("order", "booking", "cash", "kos", "laundry", "absen"):
             for body in ("<html>challenge</html>", "[]", "{}", '{"ok":1}', '{"status":"unavailable"}'):
                 with self.subTest(product=product, body=body):
                     self.assertFalse(health.probe(product, run=lambda *a, **k: self.fixture(body+"\n200"))["ok"])

@@ -19,10 +19,11 @@ archive_verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive_verify)
 ROLES = {"order": ("order_migrator", "order_control", "order_tenant"),
          "booking": ("booking_migrator", "booking_runtime"),
-         "cash": ("cash_migrator", "cash_control", "cash_tenant", "cash_public")}
+         "cash": ("cash_migrator", "cash_control", "cash_tenant", "cash_public"),
+          **{p: (p+"_migrator", p+"_control", p+"_tenant") for p in ("kos", "laundry", "absen")}}
 QUERIES = {
     "order": "SELECT migration_name||':'||checksum FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL UNION ALL SELECT 'FAILED:'||migration_name FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL ORDER BY 1",
-    "booking": "SELECT COALESCE(json_object_agg(name,sha),'{}'::json) FROM public.schema_migrations",
+    **{p: "SELECT COALESCE(json_object_agg(name,sha),'{}'::json) FROM public.schema_migrations" for p in ("booking", "kos", "laundry", "absen")},
     "cash": "SELECT CASE WHEN finished_at IS NULL THEN 'FAILED:'||migration_name ELSE checksum||'  prisma/migrations/'||migration_name||'/migration.sql' END FROM public._prisma_migrations WHERE rolled_back_at IS NULL ORDER BY migration_name",
 }
 IMAGE = re.compile(r"sha256:[a-f0-9]{64}")

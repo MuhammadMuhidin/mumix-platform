@@ -24,7 +24,7 @@ class MigrationContractTest(unittest.TestCase):
         self.git("config", "user.email", "ci@example.invalid")
         self.git("config", "user.name", "CI fixture")
         for group, directory in contract.GROUPS.items():
-            suffix = "0001_initial.sql" if group == "booking" else "0001_initial/migration.sql"
+            suffix = "0001_initial.sql" if group in ("booking", "kos", "laundry", "absen") else "0001_initial/migration.sql"
             self.write(directory + "/" + suffix, "SELECT 1;\n")
         self.manifest()
         self.commit()

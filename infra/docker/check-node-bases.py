@@ -33,7 +33,7 @@ def main():
             or sum(bool(re.fullmatch(wolfi_pattern, image)) for image in cash_images) != 1
             or sum(bool(re.fullmatch(runtime_pattern, image)) for image in cash_images) != 1):
         raise SystemExit("Cash requires pinned Node 24, Wolfi and glibc runtime bases.")
-    for product in ("order", "booking"):
+    for product in ("order", "booking", "kos", "laundry", "absen"):
         path = ROOT / f"apps/{product}/Dockerfile"
         images = {image for image in FROM.findall(path.read_text())
                   if "/" in image or image.startswith("node:")}

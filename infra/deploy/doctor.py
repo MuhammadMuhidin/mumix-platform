@@ -15,6 +15,7 @@ SERVICES = {
     "order": ("frontend", "postgres", "minio"),
     "booking": ("frontend", "postgres", "minio"),
     "cash": ("frontend", "postgres", "minio"),
+    **{p: ("frontend", "postgres") for p in ("kos", "laundry", "absen")},
 }
 FORMAT = ('{{json (index .Config.Labels "com.docker.compose.project")}}'
           '\t{{json (index .Config.Labels "com.docker.compose.service")}}'

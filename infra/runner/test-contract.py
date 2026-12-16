@@ -282,7 +282,7 @@ prepare_images
     def test_lightweight_fixture_isolation(self):
         runner = (ROOT / "wsl-ci.sh").read_text()
         integration = (ROOT / "integration.sh").read_text()
-        for product, port in (("order", 55441), ("booking", 55442), ("cash", 55443)):
+        for product, port in (("order", 55441), ("booking", 55442), ("cash", 55443), ("kos", 55444), ("laundry", 55445), ("absen", 55446)):
             self.assertIn(f"{product}) echo {port}", runner)
             self.assertIn(f"{product}) PGPORT={port}", integration)
         self.assertIn('cluster_name=mumix-ci-disposable-$product', runner)
@@ -366,6 +366,7 @@ prepare_images
             "apps/landing/docker-compose.yml": ("frontend",),
             "apps/order/docker-compose.yml": ("frontend", "postgres", "minio"),
             "apps/booking/docker-compose.yml": ("frontend", "postgres", "minio"),
+            **{f"apps/{p}/docker-compose.yml": ("frontend", "postgres") for p in ("kos", "laundry", "absen")},
             "apps/cash/docker-compose.runtime.yml": ("frontend", "postgres", "minio"),
             "infra/scanner/docker-compose.yml": ("scanner",),
         }
