@@ -192,3 +192,13 @@ for product in ("kos","laundry","absen"):
     for page in app.rglob("page.jsx"):
         if not (page.parent/"loading.jsx").is_file(): raise SystemExit("Missing page loading boundary: "+str(page.relative_to(ROOT)))
 print("MUMIX new product canonical UI: Kos, Laundry, Absen")
+
+# Canonical form and reference controls shared by the three new product workspaces.
+for product in ("kos","laundry","absen"):
+    path=ROOT/"apps"/product/"src/app/dashboard/operations-form.jsx"
+    source=(ROOT/"design-system/operations-form.jsx").read_bytes()
+    if args.check:
+        if not path.is_file() or path.read_bytes()!=source: raise SystemExit("Operational form drift: "+str(path.relative_to(ROOT)))
+    else:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(source)
