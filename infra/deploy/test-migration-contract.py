@@ -54,6 +54,20 @@ class MigrationContractTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             contract.check(self.root, self.base)
 
+    def test_new_product_initial_history_and_subsequent_immutability(self):
+        path = 'apps/kos/db/migrations/0001_initial.sql'
+        self.git('rm', path)
+        self.commit()
+        self.base = self.git('rev-parse', 'HEAD').strip()
+        self.write(path, 'SELECT 1;\n')
+        self.commit()
+        self.check()
+        self.base = self.git('rev-parse', 'HEAD').strip()
+        self.write(path, 'SELECT 2;\n')
+        self.commit()
+        with self.assertRaisesRegex(ValueError, 'existing migration changed'):
+            self.check()
+
     def test_unchanged(self):
         self.check()
 

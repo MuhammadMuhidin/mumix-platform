@@ -4,7 +4,7 @@ import pg from 'pg';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {saveProfile} from '../../src/server/profile.mjs';
 import {db,tenantTask} from '../../src/server/db.mjs';
-import {saveRoom} from '../../src/server/service.mjs';
+import {saveRoom,saveOccupant,createLease,generateRent,addCharge,receiveRent,recordDeposit,recordComplaint} from '../../src/server/service.mjs';
 const product='kos';
 if(process.env.PRODUCT_TEST_ONLY!=='1'||!new RegExp('^'+product+'_test_[a-f0-9]{12}$').test(new URL(process.env.MIGRATION_DATABASE_URL).pathname.slice(1)))throw Error('Disposable fixture required');
 const seed=new pg.Client({connectionString:process.env.MIGRATION_DATABASE_URL});await seed.connect();
@@ -13,3 +13,34 @@ async function owner(){const id=randomUUID(),account=randomUUID(),token=randomBy
 test('database denies cross-tenant access, preserves idempotency and blocks expired writes',async()=>{const a=await owner(),b=await owner();const input={key:randomUUID(),...{"name":"Fixture room","description":"","monthlyPrice":400000,"yearlyPrice":null,"active":true,"publicVisible":true}};const created=await saveRoom(a.token,input);assert.equal((await saveRoom(a.token,input)).id,created.id);await assert.rejects(saveRoom(a.token,{...input,name:'Changed'}),e=>e.status===409);assert.equal(await tenantTask(b.token,{},async c=>(await c.query('SELECT id FROM rooms WHERE id=$1',[created.id])).rowCount),0);await assert.rejects(db('control').query('SELECT * FROM rooms'),e=>e.code==='42501');await assert.rejects(saveRoom(b.token,{...input,key:randomUUID(),id:created.id}));await seed.query("UPDATE outlets SET subscription_end=now()-interval '1 second' WHERE id=$1",[a.id]);assert.equal(await tenantTask(a.token,{},async c=>(await c.query('SELECT id FROM rooms WHERE id=$1',[created.id])).rowCount),1);await assert.rejects(saveRoom(a.token,{...input,key:randomUUID()}),e=>e.status===403);});
 
 test('owner profile is scoped, validated and immutable after expiry',async()=>{const a=await owner(),b=await owner();const input={key:randomUUID(),name:'Profil baru',address:'Alamat contoh',contact:'628123456789',timezone:'Asia/Makassar'};assert.equal((await saveProfile(a.token,input)).id,a.id);assert.equal((await saveProfile(a.token,input)).id,a.id);const actual=await tenantTask(b.token,{},async c=>(await c.query('SELECT id,name FROM outlets ORDER BY id')).rows);assert.deepEqual(actual,[{id:b.id,name:'Fixture'}]);await assert.rejects(saveProfile(a.token,{...input,key:randomUUID(),contact:'invalid'}),e=>e.status===400);await seed.query("UPDATE outlets SET subscription_end=now()-interval '1 second' WHERE id=$1",[a.id]);await assert.rejects(saveProfile(a.token,{...input,key:randomUUID()}),e=>e.status===403);});
+
+import {privateStatus,publicRooms} from '../../src/server/portal.mjs';
+test('Kos monthly lease, automatic invoices, partial settlement, deposit and public availability',async()=>{
+ const a=await owner(),k=()=>randomUUID(),slug='fixture-'+a.id;
+ const room=await saveRoom(a.token,{key:k(),name:'A1',description:'Kamar',monthlyPrice:400000,yearlyPrice:4000000,active:true,publicVisible:true});
+ assert.ok((await publicRooms(slug,1,'fixture')).rooms.some(r=>r.id===room.id));
+ const first=await saveOccupant(a.token,{key:k(),name:'Penghuni',phone:'628123456789'});
+ const second=await saveOccupant(a.token,{key:k(),name:'Teman',phone:'628123456780'});
+ const {today}= (await seed.query("SELECT (clock_timestamp() AT TIME ZONE 'Asia/Jakarta')::date::text AS today")).rows[0];
+ const leaseInput={key:k(),roomId:room.id,occupantIds:[first.id,second.id],responsibleId:first.id,start:today,end:null,cycle:'monthly',deposit:100000};
+ const lease=await createLease(a.token,leaseInput);
+ assert.equal((await createLease(a.token,leaseInput)).id,lease.id);
+ await assert.rejects(createLease(a.token,{...leaseInput,key:k()}));
+ assert.ok(!(await publicRooms(slug,1,'fixture')).rooms.some(r=>r.id===room.id));
+ await db('control').query('SELECT issue_due_rent()');await db('control').query('SELECT issue_due_rent()');
+ await generateRent(a.token,{key:k(),leaseId:lease.id});
+ let doc=await privateStatus({token:lease.token},'fixture');
+ assert.equal(doc.invoices.length,1);const invoiceId=doc.invoices[0].id;
+ await addCharge(a.token,{key:k(),invoiceId,kind:'water',description:'Air',amount:25000});
+ await receiveRent(a.token,{key:k(),invoiceId,amount:100000,method:'cash'});
+ await assert.rejects(receiveRent(a.token,{key:k(),invoiceId,amount:325001,method:'cash'}));
+ await receiveRent(a.token,{key:k(),invoiceId,amount:325000,method:'bank'});
+ await recordDeposit(a.token,{key:k(),leaseId:lease.id,direction:'received',amount:100000,note:'Deposit'});
+ await recordDeposit(a.token,{key:k(),leaseId:lease.id,direction:'returned',amount:50000,note:'Pengembalian'});
+ await assert.rejects(recordDeposit(a.token,{key:k(),leaseId:lease.id,direction:'returned',amount:50001,note:'Melebihi saldo'}));
+ await recordComplaint(a.token,{key:k(),leaseId:lease.id,note:'Keluhan kamar'});
+ doc=await privateStatus({token:lease.token},'fixture');
+ assert.equal(Number(doc.invoices[0].paid),425000);
+ assert.equal(Number(doc.invoices[0].rent),400000);
+ await assert.rejects(saveProfile(a.token,{key:k(),name:'Fixture',address:'',contact:'',timezone:'Asia/Makassar'}));
+});
