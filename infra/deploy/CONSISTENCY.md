@@ -109,3 +109,9 @@ Jangan mengubah volume, merotasi secret, menghapus history migrasi, melemahkan g
 - Shared pagination controls digunakan oleh Order, daftar/laporan/manual reservation Booking, serta admin/workspace/invoice/public member Cash.
 - Tidak mengubah query, ukuran halaman, filter atau logika bisnis; navigasi batas halaman disabled dengan tampilan seragam.
 - Verifikasi browser masih wajib.
+
+## Checkpoint 12 — CLI dan urutan bootstrap
+
+- Hasil operasi per produk memiliki format `[product] action: berhasil/gagal` yang sama. Native detail dan exit code dipertahankan, tanpa mencetak secret.
+- Fresh deploy Cash menyelesaikan bootstrap admin setelah migrasi sebelum start frontend, seperti Order/Booking. Retry memakai marker existing dan admin idempoten; tidak merotasi kredensial.
+- Fixture generator Cash mencakup rencana resource otomatis; test konflik alias diperketat untuk ketiga produk.
