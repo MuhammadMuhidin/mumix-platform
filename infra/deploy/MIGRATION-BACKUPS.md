@@ -1,13 +1,13 @@
 # Backup sebelum migrasi
 
-Runbook ini berlaku untuk Kas (`cash`), Resto (`order`) dan Reservasi (`booking`); gunakan ID teknis existing pada perintah dan state backup.
+Runbook ini berlaku untuk Kas (`cash`), Resto (`order`) Reservasi (`booking`), Kos (`kos`), Laundry (`laundry`), dan Absen (`absen`); gunakan ID teknis existing pada perintah dan state backup.
 
 Gunakan `make update PRODUCT=booking`, `make update PRODUCT=order`,
 `make update PRODUCT=cash`, atau
 `make update PRODUCT=all`. Booking tidak lagi memakai
 `BOOKING_MIGRATION_BACKUP_APPROVAL` untuk perubahan schema.
 
-- Booking dan Order memakai prosedur yang sama. Operator memeriksa direktori
+- Booking, Order, Kos, Laundry, dan Absen memakai prosedur yang sama. Operator memeriksa direktori
   serta alat PostgreSQL sebelum menghentikan frontend. Untuk schema berbeda,
   operator membuat atau memverifikasi arsip sebelum menyimpan ID di pending
   rollout. Jika histori sudah berubah, retry memerlukan bukti backup awal.
@@ -15,13 +15,16 @@ Gunakan `make update PRODUCT=booking`, `make update PRODUCT=order`,
   frontend. Backup tetap mencakup database, objek, dan rekonsiliasi ledger.
 - Landing: tidak memiliki database.
 
-Backup baru tidak dibutuhkan untuk update Booking/Order dengan schema identik.
+Backup baru tidak dibutuhkan untuk update Booking/Order/Kos/Laundry/Absen dengan schema identik.
 Backup lokal dibuat privat, memakai format custom pg_dump, diverifikasi
 dengan pembacaan penuh pg_restore ke /dev/null, dan disimpan dengan manifest
 SHA-256. Lokasi:
 
 - apps/booking/.state/booking/migration-backups/
 - apps/order/.state/order/migration-backups/
+- apps/kos/.state/kos/migration-backups/
+- apps/laundry/.state/laundry/migration-backups/
+- apps/absen/.state/absen/migration-backups/
 
 Direktori 0700 dan file 0600, diabaikan Git. Jangan menghapus arsip yang masih
 dirujuk pending rollout. Tidak ada penghapusan otomatis; operator perlu

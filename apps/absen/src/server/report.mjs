@@ -3,7 +3,7 @@ import {z,parse} from './input.mjs';
 import {attendance} from '../domain/attendance.mjs';
 export async function report(raw,input){
  const x=parse(z.strictObject({from:z.iso.date(),to:z.iso.date(),kind:z.enum(["operations","absences"])}).refine(v=>Date.parse(v.to)>Date.parse(v.from)&&Date.parse(v.to)-Date.parse(v.from)<=366*86400000),input);
- return tenantTask(raw,{owner:x.kind==='finance'||x.kind==='deposits'},async(c,a)=>{
+ return tenantTask(raw,{owner:false},async(c,a)=>{
   const o=(await c.query("SELECT name,timezone,($2::date::timestamp AT TIME ZONE timezone) AS start,($3::date::timestamp AT TIME ZONE timezone) AS finish FROM outlets WHERE id=$1",[a.tenant_id,x.from,x.to])).rows[0];
   if(!o)throw new HttpError(404,'Tidak tersedia.');
   const date=v=>v?new Date(v).toLocaleString('id-ID',{timeZone:o.timezone,dateStyle:'medium',timeStyle:'short'}):'';

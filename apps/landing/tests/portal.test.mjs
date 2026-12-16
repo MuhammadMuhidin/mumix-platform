@@ -112,7 +112,7 @@ test('static landing loads the external copyright updater under its existing CSP
 
 test('retired product is absent from the rendered catalogue and assets', () => {
   assert.doesNotMatch(html, /wedding|undangan pernikahan|blossom\.svg/i);
-  assert.equal((html.match(/data-product-card=/g) ?? []).length, 3);
+  assert.equal((html.match(/data-product-card=/g) ?? []).length, 6);
 });
 
 

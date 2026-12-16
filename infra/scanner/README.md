@@ -2,7 +2,7 @@
 
 Nama publik: Kas (`cash`), Resto (`order`), Reservasi (`booking`). Produk baru yang menerima unggahan wajib mengikuti kontrak scanner yang sama.
 
-Satu ClamAV/FreshClam untuk Resto, Reservasi dan Kas. Landing tidak memakai scanner.
+Satu ClamAV/FreshClam untuk Resto, Reservasi dan Kas. Landing, Kos, Laundry, dan Absen tidak memakai scanner karena tidak menerima unggahan berkas pengguna. Dokumen produk baru dihasilkan dari database. Jika unggahan ditambahkan, kontrak scanner wajib diterapkan terlebih dahulu.
 Produksi: project `shared`, service `scanner`, container/DNS `shared-scanner`, image `shared-scanner:20261209-shared1`, network privat `shared_scanner`, network update `shared_scanner_updates`, volume `shared_scanner_signatures`. Tidak ada port host produksi, mount database aplikasi, Docker socket atau akses proxy. Hanya frontend Order/Booking/Cash bergabung pada network scanner; jangan sambungkan container lain. ClamD TCP tidak memiliki autentikasi/enkripsi, sehingga anggota network tetap harus dipercaya.
 
 ## Instalasi bersih

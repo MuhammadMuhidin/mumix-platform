@@ -11,7 +11,7 @@ RUN mkdir -p .next/standalone/node_modules/@fontsource/noto-sans/files && \
     cp node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff .next/standalone/node_modules/@fontsource/noto-sans/files/
 # Test actual PDF rendering against the production dependency tree, not the full dev node_modules.
 RUN mkdir -p .next/standalone/.pdf-smoke/src/server .next/standalone/.pdf-smoke/tests && \
-    cp src/server/pdf-document.mjs .next/standalone/.pdf-smoke/src/server/ && \
+    cp src/server/pdf-document.mjs src/server/xlsx.mjs .next/standalone/.pdf-smoke/src/server/ && \
     cp tests/pdf-document.test.mjs .next/standalone/.pdf-smoke/tests/ && \
     (cd .next/standalone && node --test .pdf-smoke/tests/pdf-document.test.mjs) && \
     rm -rf .next/standalone/.pdf-smoke
