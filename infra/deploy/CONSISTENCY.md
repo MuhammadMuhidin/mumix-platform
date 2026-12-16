@@ -36,6 +36,14 @@ make verify
 - Verify: scanner, semua produk, SMTP TLS/auth host; VERIFY_PUBLIC=1 menambah HTTPS publik. Limit awal adalah perkiraan kapasitas, bukan pengukuran runtime; gunakan resource-adjust setelah penggunaan aktual tersedia.
 - Gate shared CI mencakup test bootstrap dan dispatch. Full CI tetap wajib.
 
+## Checkpoint 4 — shared authentication policy
+
+- Sesi baru seluruh produk 12 jam, cookie Secure/HttpOnly/SameSite Strict, path /.
+- Argon2id untuk hash baru: 64 MiB, 3 iterasi, parallelism 1; verifikasi hash lama tetap mengikuti parameter encoded di hash.
+- Shared constants untuk masa sesi, cookie dan batas password; token existing tetap dalam format sebelumnya.
+- Tidak mengubah deadline sesi existing, identitas akun, schema, atau database.
+- Perlu E2E, uji login paralel dengan limit RAM, dan verifikasi kompatibilitas sebelum merge.
+
 ## Gate penyelesaian (belum seluruhnya diimplementasikan)
 
 | Area | Target | Bukti kelulusan |

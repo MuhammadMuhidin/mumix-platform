@@ -1,9 +1,16 @@
-// Shared authentication primitives. Token encodings and Argon2 costs remain
-// explicit in each product adapter to preserve existing sessions and hashes.
+// Shared authentication policy. Token encodings remain explicit per adapter
+// so existing sessions and password hashes remain readable.
 import { Buffer } from "node:buffer";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const tokenPattern = /^[0-9a-f]{64}$/;
+export const SESSION_SECONDS = 12 * 60 * 60;
+export const PASSWORD_MIN = 15;
+export const PASSWORD_MAX = 128;
+export const ARGON2_COST = Object.freeze({ memoryCost: 65536, timeCost: 3, parallelism: 1 });
+export const SESSION_COOKIE_OPTIONS = Object.freeze({
+  httpOnly: true, secure: true, sameSite: "strict", path: "/",
+});
 
 export function opaqueToken(encoding) {
   if (encoding !== "hex" && encoding !== "base64url") throw new TypeError("Unsupported token encoding");
