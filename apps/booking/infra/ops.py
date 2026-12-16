@@ -138,10 +138,7 @@ def reset_admin_password(rev):
 
 
 def read_record(path):
-    if path.exists() or path.is_symlink():
-        private(path)
-        return json.loads(path.read_text())
-    return None
+    return operator_state.read_json(path)
 
 def pending_compatible(pending,rev,action,expected):
     require(pending["action"]==action and pending["schema"]==expected,"Rollout pending berbeda aksi/schema. Pulihkan revisi pending; jangan hapus state.")

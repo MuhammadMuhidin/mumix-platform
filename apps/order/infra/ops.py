@@ -139,11 +139,7 @@ def image_id(rev):
     return run("docker", "image", "inspect", "--format", "{{.Id}}", "order-frontend:" + rev, capture=True)
 
 def state():
-    if not RELEASE.exists():
-        return {}
-    if RELEASE.is_symlink() or RELEASE.stat().st_mode & 0o077:
-        fail("Release state tidak aman.")
-    return json.loads(RELEASE.read_text())
+    return operator_state.read_json(RELEASE, missing={})
 
 def verify(rev, record=None):
     for service in ("postgres", "minio", "frontend"):
@@ -239,9 +235,7 @@ def main(action):
             compose(rev, "--profile", "provision", "config", "--quiet")
         old = state()
         active = old.get("current")
-        if PENDING.exists() and (PENDING.is_symlink() or not PENDING.is_file() or PENDING.stat().st_mode & 0o077):
-            fail("Pending release state tidak aman.")
-        pending = json.loads(PENDING.read_text()) if PENDING.exists() else None
+        pending = operator_state.read_json(PENDING)
         if action == "backup":
             if not active or pending:
                 fail("Backup memerlukan rilis aktif tanpa rollout pending.")

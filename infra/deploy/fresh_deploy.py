@@ -180,13 +180,8 @@ def configure():
 
 def current_revision(name):
     path = ROOT / "apps" / name / ".state" / name / "release.json"
-    if not exists(path):
-        return None
-    record = json.loads(read_private(path))
-    active = record if name == "booking" else record.get("current")
-    require(isinstance(active, dict) and re.fullmatch(r"[a-f0-9]{40}", active.get("revision", "")),
-            f"[{name}] State rilis tidak valid.")
-    return active["revision"]
+    active = operator_state.active_release(operator_state.read_json(path), name)
+    return active["revision"] if active else None
 
 
 def deploy():

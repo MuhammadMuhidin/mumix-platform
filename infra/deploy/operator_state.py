@@ -2,6 +2,7 @@
 
 Call under the existing product-specific exclusive lock. Do not share state paths.
 """
+import json
 import os
 from pathlib import Path
 import stat
@@ -59,6 +60,47 @@ def product_preflight(root, product, *, environ=None):
         directory(state / "migration-backups")
     else:
         directory(state / "backups")
+
+
+def read_json(path, *, missing=None):
+    """Read only private operator-owned regular JSON files; reject duplicate keys."""
+    path = Path(path)
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except FileNotFoundError:
+        return missing
+    except OSError:
+        raise ValueError("State operator tidak dapat dibaca dengan aman.") from None
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Key state duplikat.")
+            result[key] = value
+        return result
+
+    with os.fdopen(fd, "r", encoding="utf-8") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) != 0o600:
+            raise ValueError("State operator wajib file reguler milik operator 0600.")
+        try:
+            value = json.load(stream, object_pairs_hook=unique)
+        except (ValueError, UnicodeError):
+            raise ValueError("Format state operator tidak valid.") from None
+    if not isinstance(value, dict):
+        raise ValueError("State operator harus objek JSON.")
+    return value
+
+
+def active_release(record, product):
+    """Normalize legacy Booking's flat record and other nested records for readers."""
+    if record is None:
+        return None
+    current = record if product == "booking" else record.get("current")
+    if not isinstance(current, dict) or not re.fullmatch(r"[a-f0-9]{40}", str(current.get("revision", ""))):
+        raise ValueError("State rilis aktif tidak valid.")
+    return current
 
 
 def write_text(path, content):
