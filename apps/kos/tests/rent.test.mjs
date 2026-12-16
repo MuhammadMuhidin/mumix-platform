@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {periodDate,rentPeriods,overlaps,invoiceTotal,balance,applyPayment,depositBalance} from '../src/domain/rent.mjs';
+import {periodDate,rentPeriods,overlaps,invoiceTotal,balance,applyPayment,depositBalance,leaseOccupants} from '../src/domain/rent.mjs';
 test('monthly dates clamp without permanent day drift and yearly dates handle leap day',()=>{
  assert.equal(periodDate('2026-01-31','monthly',1),'2026-02-28');
  assert.equal(periodDate('2026-01-31','monthly',2),'2026-03-31');
@@ -30,4 +30,17 @@ test('invoice includes explicit charges; partial payments and deposits are separ
  assert.equal(depositBalance(200000,50000),150000);
  assert.throws(()=>depositBalance(200000,200001));
  assert.throws(()=>invoiceTotal(1,[{kind:'unknown',amount:1}]));
+});
+
+test('partial final period must be explicitly reviewed rather than billed at full rent',()=>{
+ const lease={start:'2026-01-31',end:'2026-03-15',cycle:'monthly',rent:500000};
+ assert.deepEqual(rentPeriods(lease,'2026-02-01'),[{period:0,dueOn:'2026-01-31',endsOn:'2026-02-28',amount:500000}]);
+ assert.throws(()=>rentPeriods(lease,'2026-02-28'),/PARTIAL_PERIOD_REQUIRES_REVIEW/);
+});
+test('one responsible person must be a unique member of the lease',()=>{
+ const first='11111111-1111-4111-8111-111111111111',second='22222222-2222-4222-8222-222222222222';
+ assert.deepEqual(leaseOccupants([second,first],first),{occupantIds:[first,second],responsibleId:first});
+ assert.throws(()=>leaseOccupants([first,first],first));
+ assert.throws(()=>leaseOccupants([first],second));
+ assert.throws(()=>leaseOccupants([],first));
 });

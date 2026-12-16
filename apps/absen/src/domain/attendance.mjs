@@ -40,3 +40,17 @@ export function verifyQr(secret,tenantId,token,now){
  if(slot!==Math.floor(now/SLOT)||String(slot)!==s)return false;
  return timingSafeEqual(Buffer.from(mac,'hex'),Buffer.from(signature(secret,tenantId,slot),'hex'));
 }
+
+// Call under the tenant/assignment lock after validating the session, QR and GPS.
+export function recordEvent(current,event,now){
+ if(!current||!['in','out'].includes(event)||!integer(now,0,8_640_000_000_000_000))fail('INVALID_ATTENDANCE');
+ const {window,checkIn,checkOut,approvedAbsence}=current;
+ if(approvedAbsence===true)fail('APPROVED_ABSENCE');
+ if(event==='in'){
+  if(checkIn!==null||checkOut!==null)fail('ALREADY_CHECKED_IN');
+  if(now>=window.end)fail('SHIFT_ENDED');
+  return {checkIn:now,checkOut:null,...attendance(window,now,null)};
+ }
+ if(checkIn===null||checkOut!==null)fail('INVALID_CHECKOUT');
+ return {checkIn,checkOut:now,...attendance(window,checkIn,now)};
+}

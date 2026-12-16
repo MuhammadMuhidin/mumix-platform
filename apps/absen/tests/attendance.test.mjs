@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {shiftWindow,attendance,verifyLocation,issueQr,verifyQr} from '../src/domain/attendance.mjs';
+import {shiftWindow,attendance,verifyLocation,issueQr,verifyQr,recordEvent} from '../src/domain/attendance.mjs';
 const now=Date.parse('2026-12-16T00:00:00Z'),secret=Buffer.alloc(32,7),tenant='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222';
 test('overnight shift uses local timezone and explicit next-day end',()=>{
  const w=shiftWindow('2026-12-16','Asia/Jakarta',1320,1800);
@@ -31,4 +31,17 @@ test('signed QR expires and cannot cross tenant or be forged',()=>{
  assert.equal(verifyQr(secret,tenant,qr.slice(0,-1)+(qr.endsWith('0')?'1':'0'),now),false);
  assert.equal(verifyQr(Buffer.alloc(32,8),tenant,qr,now),false);
  assert.throws(()=>issueQr(Buffer.alloc(8),tenant,now));
+});
+
+test('attendance event order and approved absence are enforced',()=>{
+ const window=shiftWindow('2026-12-16','Asia/Jakarta',480,960),empty={window,checkIn:null,checkOut:null,approvedAbsence:false};
+ const first=recordEvent(empty,'in',window.start);
+ assert.equal(first.checkIn,window.start);assert.equal(first.checkOut,null);
+ const last=recordEvent({...empty,...first},'out',window.end);
+ assert.equal(last.workedMinutes,480);
+ assert.throws(()=>recordEvent(empty,'out',window.start));
+ assert.throws(()=>recordEvent({...empty,...first},'in',window.start));
+ assert.throws(()=>recordEvent({...empty,...last},'out',window.end));
+ assert.throws(()=>recordEvent({...empty,approvedAbsence:true},'in',window.start));
+ assert.throws(()=>recordEvent(empty,'in',window.end));
 });

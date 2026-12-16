@@ -25,7 +25,8 @@ export function rentPeriods({start,end,cycle,rent},through){
   const dueOn=periodDate(start,cycle,i);
   if(dueOn>through||(end!==null&&dueOn>=end))return periods;
   const next=periodDate(start,cycle,i+1);
-  periods.push({period:i,dueOn,endsOn:end!==null&&end<next?end:next,amount:rent});
+  if(end!==null&&end<next)fail('PARTIAL_PERIOD_REQUIRES_REVIEW');
+  periods.push({period:i,dueOn,endsOn:next,amount:rent});
  }
  return fail('PERIOD_LIMIT');
 }
@@ -50,4 +51,11 @@ export function applyPayment(total,paid,amount){
 export function depositBalance(received,returned){
  if(!integer(received,0,MAX)||!integer(returned,0,received))fail('INVALID_DEPOSIT');
  return received-returned;
+}
+
+// IDs are resolved inside the authenticated tenant transaction, never accepted as proof of ownership.
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export function leaseOccupants(ids,responsibleId){
+ if(!Array.isArray(ids)||!ids.length||ids.length>100||ids.some(id=>typeof id!=='string'||!uuid.test(id))||new Set(ids).size!==ids.length||!ids.includes(responsibleId))fail('INVALID_OCCUPANTS');
+ return {occupantIds:[...ids].sort(),responsibleId};
 }
