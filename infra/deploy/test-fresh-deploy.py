@@ -62,6 +62,39 @@ class FreshContract(unittest.TestCase):
             for c in product.call_args_list[1:]:
                 self.assertEqual(c.args[2][c.args[1]]["WHATSAPP_NUMBER"], "6281234567890")
 
+    def test_complete_partial_config_without_overwriting_secrets_or_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = {p: Path(tmp) / (p + ".env") for p in fresh.PROJECTS}
+            original = b"# original\r\nPOSTGRES_PASSWORD=fixture\r\nORDER_APP_CPUS=0.2\r\nFRONTEND_MEMORY=\r\nWHATSAPP_NUMBER=\r\n"
+            paths["order"].write_bytes(original)
+            paths["order"].chmod(0o600)
+            with patch.object(fresh, "paths", return_value=paths), \
+                 patch.object(fresh, "ROOT", Path(tmp)), \
+                 patch.object(fresh, "docker", return_value=f"8 {15*1024**3}"), \
+                 patch.object(fresh, "has_resources", return_value=False), \
+                 patch.object(fresh.sys.stdin, "isatty", return_value=True), \
+                 patch("builtins.input", return_value="6281234567890"), \
+                 patch.object(fresh, "smtp", return_value=SimpleNamespace(returncode=0)), \
+                 patch.object(fresh, "command", return_value=SimpleNamespace(returncode=0)), \
+                 patch.object(fresh, "scanner"), patch.object(fresh, "product"):
+                fresh.configure()
+            updated = paths["order"].read_bytes()
+            self.assertIn(b"# original\r\nPOSTGRES_PASSWORD=fixture\r\nORDER_APP_CPUS=0.2\r\n", updated)
+            self.assertIn(b"WHATSAPP_NUMBER=6281234567890\r\n", updated)
+            self.assertNotIn(b"FRONTEND_MEMORY=\r\n", updated)
+            self.assertEqual(paths["order"].stat().st_mode & 0o777, 0o600)
+            self.assertEqual(fresh.missing_resources("order", operator_config.read(paths["order"])), [])
+
+    def test_conflicting_or_invalid_existing_resource_rejected(self):
+        for settings in ({"FRONTEND_CPUS": "1", "ORDER_APP_CPUS": "2"},
+                         {"FRONTEND_CPUS": "not-a-number"}):
+            with self.assertRaises(SystemExit):
+                fresh.missing_resources("order", settings)
+
+    def test_fill_empty_fields_rejects_nonempty_values(self):
+        with self.assertRaises(SystemExit):
+            fresh.fill_empty_fields(b"FRONTEND_CPUS=1\n", {"FRONTEND_CPUS": "2"})
+
     def test_deploy_sequence_and_resume(self):
         rev = "a" * 40
         with patch.object(fresh, "paths", return_value={p: None for p in fresh.PROJECTS}), \

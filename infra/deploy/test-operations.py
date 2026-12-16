@@ -54,6 +54,8 @@ elif args[0] == "compose":
         print("\n".join(config.get("running", ["postgres", "minio"])))
     elif "ps" in args and ("-aq" in args or "--quiet" in args):
         print(project + "-" + args[-1])
+    elif "wget" in args and "http://127.0.0.1:8080/" in args:
+        print('<header class="mumix-unified-header"><nav class="mumix-product-nav"></nav></header>')
     elif "api/health/ready" in " ".join(args):
         sys.exit(config.get("readiness_exit", 0))
     elif "_prisma_migrations" in " ".join(args):
@@ -73,6 +75,8 @@ elif args[0] == "inspect":
         print("/" + args[-1])
     elif args[-2] == "{{.Image}}":
         print(config["active_image"])
+    elif "org.opencontainers.image.revision" in args[-2]:
+        print(config.get("landing_revision", ""))
     elif args[-2] == "{{.Config.Image}}":
         print(config.get("prior_image", "fixture/" + args[-1].removeprefix(project + "-")))
     elif args[-2].startswith("{{.Name}} {{.State.Status}}"):
@@ -213,6 +217,17 @@ class OperationsTests(unittest.TestCase):
         self.assertNotIn("Tidak ada operasi Docker", result.stdout)
         self.assertIn("Shared scanner belum siap", result.stderr)
         self.assertEqual(self.calls(), [])
+
+    def test_landing_same_revision_deploy_does_not_rebuild(self):
+        root = self.release_checkout("landing")
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+        self.config.update(target_image=BEFORE, landing_revision=revision)
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("deploy", "landing", root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("build dilewati", result.stdout)
+        self.assertFalse(any("build" in args for _, args in self.calls()))
+        self.assertIn(["landing", ["compose", "up", "-d", "--wait", "--no-build", "--pull", "never", "frontend"]], self.calls())
 
     def test_landing_rollback_retains_active_image_and_touches_only_frontend(self):
         target = "landing-frontend:rollback-" + AFTER.removeprefix("sha256:")
