@@ -30,7 +30,7 @@ async function request(f,range=f.range){const v=await availability(f.slug,range)
 test('reservation catalog writes enforce the simple contract and retain legacy snapshots',async()=>{
  const f=await fixture(),owner=await accountFor(f.t),foreign=await fixture('shared');
  const {catalogCommand}=await import('../../src/server/catalog.mjs');
- const {changeOptions,changePreview}=await import('../../src/server/lifecycle.mjs');
+ const {changeOptions,changePreview,publicChange}=await import('../../src/server/lifecycle.mjs');
  const r=(await catalogCommand(owner.actor,{action:'resource',data:{name:'Studio baru',kind:'exclusive',capacity:1}})).id;
  const v={name:'Layanan sederhana',confirmation:'auto',paymentMode:'onsite',durationMin:60,durationMax:60,durationStep:60,bufferBefore:0,bufferAfter:0,minParticipants:1,maxParticipants:1,price:10000,groups:[{key:'utama',selection:'manual',resources:[r]}],config:{...policy,settleBefore:'checkin',autoComplete:true,operatorOnlyReschedule:true,reschedule:{enabled:true,cutoffMinutes:0,maxChanges:1,confirmation:'manual'}}};
  for(const data of [{...v,durationMax:120},{...v,config:{...v.config,operatorOnlyReschedule:false}},{...v,groups:[{key:'utama',selection:'auto',resources:[r]}]}]){
@@ -47,6 +47,7 @@ test('reservation catalog writes enforce the simple contract and retain legacy s
  assert.notEqual((await status(old.token)).operatorOnlyReschedule,true);
  await assert.rejects(()=>changeOptions(b.token),e=>e.status===403);
  await assert.rejects(()=>changePreview(b.token,'slots',[]),e=>e.status===403);
+ await assert.rejects(()=>publicChange(b.token,{start:new Date(Date.parse(range.start)+7200000).toISOString(),end:new Date(Date.parse(range.end)+7200000).toISOString(),selected:range.selected,sessionId:null,key:randomBytes(32).toString('hex')}),e=>e.status===403);
 });
 test('concurrent exclusive booking is serialized and replay is idempotent',async()=>{
  const f=await fixture(),x=await request(f),y=await request(f);

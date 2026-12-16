@@ -84,7 +84,7 @@ export default async function Admin({searchParams}:PageProps<"/admin">){
   const query:Query={availability:["available","archived"].includes(get("availability"))?get("availability"):undefined,q:get("q").trim().slice(0,254),account:accountFilters.find(x=>x===get("account")),status:subscriptionFilters.find(x=>x===get("status")),category:auditFilters.find(x=>x===get("category")),from:validDate(get("from")),to:validDate(get("to")),history:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(get("history"))?get("history"):undefined};
   return <CashAdminWorkspace current={tab}>
     <div className="cash-admin">
-      <div className="page-heading"><h1>{tabs[tab]}</h1><p>{({ringkasan:"Pantau perkembangan bisnis Mumix Cash.",pelanggan:"Kelola akun dan akses pelanggan.",paket:"Kelola paket yang tampil di beranda.",langganan:"Kelola masa aktif layanan pelanggan.",monitoring:"Telusuri perubahan administrasi platform.",pengaturan:"Informasi dan keamanan platform."})[tab]}</p></div>
+      <div className="page-heading"><h1>{tabs[tab]}</h1><p>{({ringkasan:"Pantau perkembangan bisnis Mumix Kas.",pelanggan:"Kelola akun dan akses pelanggan.",paket:"Kelola paket yang tampil di beranda.",langganan:"Kelola masa aktif layanan pelanggan.",monitoring:"Telusuri perubahan administrasi platform.",pengaturan:"Informasi dan keamanan platform."})[tab]}</p></div>
       <Suspense key={href(tab,{...query,page:String(page)})} fallback={<PageSkeleton variant={tab==="ringkasan"||tab==="paket"?"dashboard":tab==="pengaturan"?"form":"list"} compact/>}><AdminContent tab={tab} page={page} query={query}/></Suspense>
     </div>
   </CashAdminWorkspace>
@@ -103,7 +103,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
     return <div className="cash-admin-settings">
       <section><Icon name="langganan"/><div><h2>Pemesanan langganan</h2><p>WhatsApp: {config().WHATSAPP_NUMBER??"Belum dikonfigurasi"}</p><small>Hanya baca · diatur melalui konfigurasi server.</small></div></section>
       <section><Icon name="pengaturan"/><div><h2>Keamanan akun</h2><p>Ubah kata sandi administrator.</p><Link className="button secondary" href="/admin/change-password">Ubah kata sandi</Link></div></section>
-      <section><Icon name="ringkasan"/><div><h2>Informasi platform</h2><p>MUMIX Cash · Administrasi platform</p><small>Zona waktu: Asia/Jakarta (WIB)</small></div></section>
+      <section><Icon name="ringkasan"/><div><h2>Informasi platform</h2><p>MUMIX Kas · Administrasi platform</p><small>Zona waktu: Asia/Jakarta (WIB)</small></div></section>
     </div>
   }
   if(tab==="paket"){
