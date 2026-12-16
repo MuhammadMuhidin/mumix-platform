@@ -41,6 +41,7 @@ python3 -B .github/scripts/test-detect-changes.py
 python3 -B .github/scripts/test-ci-flow.py
 python3 -B .github/scripts/test-cash-runtime.py
 python3 -B infra/deploy/test-admin-credentials.py
+python3 -B infra/deploy/test-operator-config.py
 python3 -B infra/deploy/test-operations.py
 python3 -B infra/deploy/test-make-contract.py
 python3 -B infra/deploy/test-smtp-config.py

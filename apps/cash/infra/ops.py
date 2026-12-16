@@ -23,6 +23,7 @@ sys.path.insert(0, str(SHARED_DEPLOY))
 import operator_state
 import migration_rollout
 import admin_credentials as shared_admin
+import operator_config as shared_config
 _archive_spec = importlib.util.spec_from_file_location("archive_verify", SHARED_DEPLOY / "archive-verify.py")
 archive_verify = importlib.util.module_from_spec(_archive_spec)
 _archive_spec.loader.exec_module(archive_verify)
@@ -57,23 +58,8 @@ def digest(path):
 
 
 def config(path):
-    require(not path.is_symlink() and path.is_file() and path.stat().st_mode & 0o777 == 0o600,
-            f"Konfigurasi {path} harus file reguler privat (0600).")
-    settings = {}
-    for line in path.read_text().splitlines():
-        if not line or line.startswith("#"):
-            continue
-        name, sep, value = line.partition("=")
-        require(sep and re.fullmatch("[A-Z][A-Z0-9_]*", name) and name not in settings
-                and re.fullmatch(r"[A-Za-z0-9@:/._+-]*", value), "Format konfigurasi Cash tidak valid.")
-        settings[name] = value
-    for canonical, legacy in RESOURCE_ALIASES.items():
-        if canonical in settings:
-            if legacy in settings:
-                # Jika keduanya ada, gunakan nilai kanonis (legacy sudah diisi manual/test)
-                settings.pop(canonical)
-            else:
-                settings[legacy] = settings.pop(canonical)
+    settings = shared_config.read(path)
+    shared_config.normalize_resources(settings, RESOURCE_ALIASES)
     allowed = {
         "APP_PORT", "APP_ORIGIN", "STORAGE_BUCKET", "MINIO_ROOT_USER", "STORAGE_ACCESS_KEY",
         "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_MODE", "BACKUP_LOCAL_DIR", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
@@ -94,9 +80,8 @@ def config(path):
     require(re.fullmatch("[0-9]{1,5}", settings.get("APP_PORT", "")) and
             1024 <= int(settings["APP_PORT"]) <= 65535, "Port tidak valid.")
     for service in ("APP", "DB", "STORAGE"):
-        require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", settings.get(service+"_CPUS", ""))
-                and float(settings[service+"_CPUS"]) > 0 and
-                re.fullmatch("[1-9][0-9]*[mMgG]", settings.get(service+"_MEMORY", "")),
+        require(shared_config.valid_cpu(settings.get(service+"_CPUS", "")) and
+                shared_config.valid_memory(settings.get(service+"_MEMORY", "")),
                 "Isi anggaran CPU dan memori untuk " + service)
     require(re.fullmatch(r"(?:[1-9][0-9]{7,14})?", settings.get("WHATSAPP_NUMBER", "")), "Nomor WA salah.")
     # Accept old stack.env files without rewriting secrets; production uses the fixed Compose network.
@@ -613,6 +598,7 @@ def active_frontend():
 def verify():
     check_data_services_running()
     active_frontend()
+    require(history() == record["current"].get("schema"), "Histori migrasi berbeda dari rilis sehat.")
     check_readiness()
     print(project + " frontend siap (database dan penyimpanan).")
 

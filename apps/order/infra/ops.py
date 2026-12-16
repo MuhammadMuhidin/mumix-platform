@@ -16,6 +16,7 @@ import public_health
 import operator_state
 import migration_rollout
 import admin_credentials as shared_admin
+import operator_config as shared_config
 STATE = ROOT / ".state" / "order"
 ENV = ROOT / ".env"
 RELEASE = STATE / "release.json"
@@ -56,26 +57,13 @@ def config(create=False):
         names = {legacy: canonical for canonical, legacy in RESOURCE_ALIASES.items()}
         atomic(ENV, "".join(f"{names.get(k,k)}={v}\n" for k, v in values.items()))
         print("Konfigurasi dibuat:", ENV)
-    if ENV.is_symlink() or not ENV.is_file() or ENV.stat().st_mode & 0o077:
-        fail("Konfigurasi wajib regular file 0600.")
-    values = {}
-    for line in ENV.read_text().splitlines():
-        if not line or line.startswith("#"):
-            continue
-        key, sep, value = line.partition("=")
-        if not sep or key not in KEYS | set(RESOURCE_ALIASES) or key in values or not re.fullmatch(r"[a-zA-Z0-9:/._-]*", value):
-            fail("Konfigurasi Order tidak valid/duplikat.")
-        values[key] = value
-    for canonical, legacy in RESOURCE_ALIASES.items():
-        if canonical in values:
-            if legacy in values:
-                fail("Gunakan satu nama resource: " + canonical)
-            values[legacy] = values.pop(canonical)
+    values = shared_config.read(ENV)
+    shared_config.normalize_resources(values, RESOURCE_ALIASES)
     if set(values) != KEYS or any(not re.fullmatch(r"[a-f0-9]{64}", values[k]) for k in SECRET_KEYS) or len({values[k] for k in SECRET_KEYS}) != len(SECRET_KEYS):
         fail("Konfigurasi atau secret Order tidak lengkap.")
     if values["APP_ORIGIN"] != ORIGIN or not values["ORDER_PORT"].isdigit() or not 1024 <= int(values["ORDER_PORT"]) <= 65535 or values["TRUST_PROXY_IP"] not in ("yes", "no") or values["STORAGE_BUCKET"] != "order-menu":
         fail("Origin, port atau pengaturan storage Order tidak valid.")
-    missing = not re.fullmatch(r"[0-9]{8,15}", values["WHATSAPP_NUMBER"]) or any(not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", values[k]) or float(values[k]) <= 0 for k in RESOURCE_KEYS if k.endswith("CPUS")) or any(not re.fullmatch(r"[1-9][0-9]*[mg]", values[k]) for k in RESOURCE_KEYS if k.endswith("MEMORY"))
+    missing = not re.fullmatch(r"[0-9]{8,15}", values["WHATSAPP_NUMBER"]) or any(not shared_config.valid_cpu(values[k]) for k in RESOURCE_KEYS if k.endswith("CPUS")) or any(not shared_config.valid_memory(values[k]) for k in RESOURCE_KEYS if k.endswith("MEMORY"))
     if missing:
         fail("Isi WHATSAPP_NUMBER serta anggaran CPU/RAM di " + str(ENV) + "; ulangi config.")
     return values
@@ -235,7 +223,7 @@ def main(action):
     except (OSError, ValueError) as error:
         fail(f"Preflight state Order gagal: {error}. Jangan hapus state atau volume.")
     with (STATE / "operator.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        shared_config.lock_exclusive(lock)
         legacy = STATE / "stack.env"
         current = ROOT / ".env"
         if (legacy.exists() or legacy.is_symlink()) and (current.exists() or current.is_symlink()):
