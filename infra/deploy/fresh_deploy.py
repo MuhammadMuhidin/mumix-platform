@@ -100,6 +100,13 @@ def has_resources(project):
                or any(v.startswith(name + "_") for v in volumes) for name in names)
 
 
+def has_durable_state(project):
+    if project not in BUSINESS:
+        return False
+    directory = ROOT / "apps" / project / ".state" / project
+    return any(exists(directory / name) for name in ("release.json", "pending.json", "deployment-started", "last-backup.json"))
+
+
 def paths():
     return {p: config_path(ROOT, p) for p in PROJECTS}
 
@@ -187,7 +194,7 @@ def configure():
         require(not exists(ROOT / "apps/cash/.state/cash/stack.env"), "Pulihkan konfigurasi Cash legacy; jangan buat secret baru.")
     for p in PROJECTS:
         if p in new:
-            require(not has_resources(p), f"[{p}] Resource existing ditemukan tetapi .env hilang; pulihkan konfigurasi asli.")
+            require(not has_resources(p) and not has_durable_state(p), f"[{p}] Resource/state existing ditemukan tetapi .env hilang; pulihkan konfigurasi asli.")
     snapshots = {p: read_private(path) for p, path in configs.items() if p not in new}
     prepared = {p: operator_config.read(configs[p]) for p in snapshots}
     missing = {p: missing_resources(p, settings) for p, settings in prepared.items()}
@@ -196,14 +203,15 @@ def configure():
     for p, groups in missing.items():
         if groups:
             # Only unfinished config, not a live installation with lost settings.
-            require(not has_resources(p), f"[{p}] Resource existing ditemukan; pulihkan konfigurasi asli.")
+            require(not has_resources(p) and not has_durable_state(p), f"[{p}] Resource/state existing ditemukan; pulihkan konfigurasi asli.")
         for keys in groups:
             for key in [k for k in keys if k in prepared[p]] or [keys[0]]:
                 changes[p][key] = plan[p][keys[0]]
     needs_number = set(new.intersection(BUSINESS))
-    if "order" in prepared and not prepared["order"].get("WHATSAPP_NUMBER"):
-        require(not has_resources("order"), "[order] Pulihkan nomor WhatsApp konfigurasi asli.")
-        needs_number.add("order")
+    for p in BUSINESS:
+        if p in prepared and not prepared[p].get("WHATSAPP_NUMBER") and (p == "order" or missing[p]):
+            require(not has_resources(p) and not has_durable_state(p), f"[{p}] Pulihkan nomor WhatsApp konfigurasi asli.")
+            needs_number.add(p)
     if needs_number:
         require(sys.stdin.isatty(), "Konfigurasi awal memerlukan terminal interaktif untuk nomor WhatsApp.")
         number = input("Nomor WhatsApp penjualan untuk produk baru (format 628...): ").strip()

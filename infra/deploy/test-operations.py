@@ -229,6 +229,15 @@ class OperationsTests(unittest.TestCase):
         self.assertFalse(any("build" in args for _, args in self.calls()))
         self.assertIn(["landing", ["compose", "up", "-d", "--wait", "--no-build", "--pull", "never", "frontend"]], self.calls())
 
+    def test_landing_different_revision_uses_normal_build(self):
+        root = self.release_checkout("landing")
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+        self.config.update(target_image=BEFORE, landing_revision="0" * 40)
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("deploy", "landing", root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(["landing", ["compose", "build", "--build-arg", "MUMIX_REVISION=" + revision, "frontend"]], self.calls())
+
     def test_landing_rollback_retains_active_image_and_touches_only_frontend(self):
         target = "landing-frontend:rollback-" + AFTER.removeprefix("sha256:")
         result = self.run_make("rollback", "landing", ROLLBACK_IMAGE=target)
