@@ -9,9 +9,7 @@ die(){ echo "::error::$*" >&2; exit 1; }
 grep -qi microsoft /proc/sys/kernel/osrelease || die 'WSL kernel required.'
 [[ $(id -u) != 0 && -n ${GITHUB_WORKSPACE:-} && -n ${RUNNER_TEMP:-} && "$PWD" == "$(realpath "$GITHUB_WORKSPACE")" ]] ||
   die 'Dedicated non-root Actions checkout required.'
-[[ -z ${DOCKER_HOST:-} && -z ${DOCKER_CONTEXT:-} ]] || die 'Remote/overridden Docker endpoint rejected.'
-[[ $(docker context inspect --format '{{.Endpoints.docker.Host}}') == unix:///var/run/docker.sock ]] ||
-  die 'Dedicated local Docker socket required.'
+bash infra/runner/wsl-slot-check.sh "${PRODUCT:?}"
 docker info >/dev/null
 docker compose version >/dev/null
 empty_daemon(){
@@ -42,6 +40,12 @@ case "${1:-}" in
     empty_daemon
     for cmd in git python3 make curl; do command -v "$cmd" >/dev/null; done
     printf 'MUMIX_WSL_CI=1\n' >> "${GITHUB_ENV:?}"
+    case "$PRODUCT" in
+      landing|cash) scanner_port=53310 ;;
+      order) scanner_port=53311 ;;
+      booking) scanner_port=53312 ;;
+    esac
+    printf 'SHARED_SCANNER_DEV_PORT=%s\n' "$scanner_port" >> "$GITHUB_ENV"
     printf 'ready=true\n' >> "${GITHUB_OUTPUT:?}"
     ;;
   start-light)

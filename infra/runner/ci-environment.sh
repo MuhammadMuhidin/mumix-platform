@@ -5,5 +5,7 @@ ci_disposable() {
   if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then return 0; fi
   [[ ${RUNNER_ENVIRONMENT:-} == self-hosted && ${GITHUB_EVENT_NAME:-} == workflow_dispatch && ${MUMIX_WSL_CI:-} == 1 ]] &&
     grep -qi microsoft /proc/sys/kernel/osrelease &&
-    [[ -z ${DOCKER_HOST:-} && -z ${DOCKER_CONTEXT:-} ]]
+    [[ -z ${DOCKER_HOST:-} && -z ${DOCKER_CONTEXT:-} ]] &&
+    [[ ${PRODUCT:-} =~ ^(landing|order|booking|cash)$ && $(id -un) == "mumix-ci-$PRODUCT" ]] &&
+    [[ $(docker context inspect --format '{{.Endpoints.docker.Host}}') == "unix:///run/user/$(id -u)/docker.sock" ]]
 }

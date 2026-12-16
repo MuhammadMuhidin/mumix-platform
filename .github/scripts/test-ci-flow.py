@@ -31,15 +31,23 @@ class FlowTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
         self.assertIn("options: [all, landing, order, booking, cash]", source)
-        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]), ["checks"])
-        self.assertIn("runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]", source)
+        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]),
+                         ["shared", "landing", "order", "booking", "cash", "verification"])
         self.assertIn("group: mumix-v1-wsl-ci", source)
         self.assertIn("contents: read", source)
-        self.assertIn("persist-credentials: false", source)
         self.assertNotIn("continue-on-error:", source)
-        ordered(source, "name: Preparation", "wsl-ci.sh preflight", "name: Shared Contracts",
-                "wsl-ci.sh start-full", "ci-all.py full", "wsl-ci.sh stop-full", "wsl-ci.sh assert-clean")
-        self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", source)
+        for product in GATES[:-1]:
+            section = re.search(rf"(?ms)^  {product}:\n(.*?)(?=^  [a-z_]+:\n|\Z)", source).group(1)
+            self.assertIn("needs: shared", section)
+            self.assertIn(f"mumix-v1-wsl-{product}]", section)
+            self.assertIn(f"inputs.product == '{product}'", section)
+            self.assertIn("persist-credentials: false", section)
+            ordered(section, "wsl-ci.sh preflight", "wsl-ci.sh start-full",
+                    *(f"full/{product}.sh {stage}" for stage in ("setup", "lint", "typecheck", "unit", "build", "integration", "security", "cleanup")),
+                    "wsl-ci.sh stop-full", "wsl-ci.sh assert-clean")
+            self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", section)
+        self.assertIn("needs: [shared, landing, order, booking, cash]", source)
+        self.assertIn("infra/runner/final-gate.py", source)
         common = (ROOT / "infra/runner/ci-shared.sh").read_text()
         for command in ("design-system/sync-brand.py --check", "packages/shared-smtp/sync.py --check",
                         "node --test packages/shared-smtp/*.test.mjs", "infra/runner/test-contract.py"):
@@ -237,8 +245,7 @@ esac
                 "up -d --no-deps --no-build --wait", "ReadonlyRootfs", "/api/health/live", "/api/health/ready")
         self.assertIn("bash infra/verify-runtime.sh cleanup", job("cash"))
         self.assertNotIn("apk add --no-cache nodejs-24 npm openssl ", operator)
-        coordinator = (ROOT / "infra/runner/ci-all.py").read_text()
-        self.assertIn('product == "cash" and stage in ("build", "integration")', coordinator)
+        self.assertIn("steps.build.outcome == 'success' || steps.build.outcome == 'failure'", WORKFLOW)
         build = (ROOT / "apps/cash/infra/build.sh").read_text()
         ordered(build, "for target in operator runtime", "if ! docker build",
                 "failed=1", 'exit "$failed"')
@@ -332,6 +339,25 @@ esac
         self.assertEqual(len(networks), 9)
         self.assertEqual(len(volumes), 7)
         self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in networks | volumes))
+
+    def test_final_gate_rejects_incomplete_or_failed_results(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("gate", ROOT / "infra/runner/final-gate.py")
+        gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gate)
+        for selection in ("all", *gate.PRODUCTS):
+            results = {"shared": {"result": "success"}, **{
+                p: {"result": "success" if selection in ("all", p) else "skipped"}
+                for p in gate.PRODUCTS}}
+            self.assertTrue(gate.verify(selection, results)[1])
+            for name, result in results.items():
+                for bad in ("failure", "cancelled", "skipped", "success"):
+                    if bad == result["result"]:
+                        continue
+                    altered = dict(results, **{name: {"result": bad}})
+                    self.assertFalse(gate.verify(selection, altered)[1])
+            with self.assertRaises(ValueError):
+                gate.verify(selection, {})
 
     def test_shared_scanner_lifecycle(self):
         lifecycle = (ROOT / "infra/runner/wsl-ci.sh").read_text()

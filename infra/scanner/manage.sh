@@ -59,6 +59,16 @@ guard_resources() {
 }
 source ../runner/ci-environment.sh
 hosted_ci() { ci_disposable; }
+if [[ $project == shared-dev && ${MUMIX_WSL_CI:-} == 1 ]]; then
+  ci_disposable
+  case "$PRODUCT" in
+    order) expected_port=53311 ;;
+    booking) expected_port=53312 ;;
+    cash|landing) expected_port=53310 ;;
+    *) exit 2 ;;
+  esac
+  [[ ${SHARED_SCANNER_DEV_PORT:-} == "$expected_port" ]] || { echo 'Wrong CI scanner port' >&2; exit 1; }
+fi
 verify_scanner() {
   owned_network "${project}_scanner" true scanner
   owned_network "${project}_scanner_updates" false scanner_updates
@@ -72,7 +82,7 @@ verify_scanner() {
   [[ $(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$cid") == "$project scanner" ]]
   printf '%s\n' 'Shared scanner siap.'
 }
-# Full CI owns one scanner for all product workers. Workers cannot mutate it.
+# Each Full CI job owns its own scanner. Its product phases cannot mutate it.
 if [[ ${MUMIX_FULL_WORKER:-} == 1 && $action =~ ^(build|start-dev|cleanup-ci-dev)$ ]]; then
   ci_disposable
   case "$action" in
