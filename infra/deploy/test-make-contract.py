@@ -24,6 +24,7 @@ class MakeContract(unittest.TestCase):
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, dest)
         (self.root / 'infra/deploy/smtp-config.py').write_text(SMTP_PREFLIGHT)
+        (self.root / 'infra/deploy/fresh_deploy.py').write_text('import sys\nprint("platform|" + sys.argv[1])\n')
         for path in ('infra/deploy/landing.sh', 'apps/cash/infra/build.sh'):
             dest = self.root / path
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -147,8 +148,16 @@ class MakeContract(unittest.TestCase):
             self.assertEqual(result.returncode, 0)
             for action in ACTIONS:
                 self.assertIn(action, result.stdout)
-        for args in (('deploy',), ('deploy', 'PRODUCT=unknown')):
+        for args in (('deploy', 'PRODUCT=unknown'),):
             self.assertNotEqual(self.make(*args).returncode, 0)
+
+    def test_default_installation_dispatches_platform(self):
+        for action in ("config", "deploy", "verify"):
+            for selector in ((), ("PRODUCT=all",)):
+                with self.subTest(action=action, selector=selector):
+                    result = self.make(action, *selector)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), "platform|" + action)
 
     def test_help_describes_all_operator_targets(self):
         result = self.make('help')

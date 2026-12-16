@@ -65,7 +65,7 @@ def verify(public=False):
 def image(revision):
     return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"booking-frontend:{revision}"])
 def compose(*args, rev=None, **kw):
-    e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES and k not in {"ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_USERNAME"}}
+    e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES and k not in {"ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_USERNAME", "MUMIX_BOOTSTRAP_PLAN"}}
     e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking", WHATSAPP_NUMBER=settings.get("WHATSAPP_NUMBER",""))
     e.pop("MUMIX_SMTP_DIRECTORY", None)
     if args[:1] == ("up",) and "frontend" in args and e.get("MUMIX_SMTP_PRODUCTION_DIRECTORY") == str(ROOT.parents[1]):
@@ -259,15 +259,20 @@ def main():
         cfg=legacy if legacy.exists() or legacy.is_symlink() else current
         if action in ("config","deploy") and not cfg.exists() and not cfg.is_symlink():
             # Refuse to invent new secrets for any existing Booking stack.
+            require(not any((STATE / name).exists() or (STATE / name).is_symlink() for name in ("release.json", "pending.json")), "State Booking existing: pulihkan konfigurasi asli.")
             for command in (["docker","ps","-aq"],["docker","volume","ls","-q"]):
                 require(not output(command+["--filter","label=com.docker.compose.project=booking"]), "Stack existing: pulihkan konfigurasi asli.")
+            initial = {k: secrets.token_hex(32) for k in KEYS}
+            initial.update(APP_ORIGIN="https://booking.mumix.biz.id", APP_PORT="3150", WHATSAPP_NUMBER="")
+            initial.update(dict.fromkeys(BUDGETS, ""))
+            shared_config.fill_bootstrap("booking", initial, RESOURCE_ALIASES)
+            names = {legacy: canonical for canonical, legacy in RESOURCE_ALIASES.items()}
             fd=os.open(cfg,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,"w") as f:
-                for k in KEYS: f.write(k+"="+secrets.token_hex(32)+"\n")
-                f.write("APP_ORIGIN=https://booking.mumix.biz.id\nAPP_PORT=3150\nWHATSAPP_NUMBER=\n")
-                names={legacy:canonical for canonical,legacy in RESOURCE_ALIASES.items()}
-                for k in BUDGETS: f.write(names.get(k,k)+"=\n")
-            raise SystemExit("Isi anggaran CPU/RAM di "+str(cfg)+" lalu ulangi config.")
+                for k, value in initial.items():
+                    f.write(names.get(k,k)+"="+value+"\n")
+            if not os.environ.get("MUMIX_BOOTSTRAP_PLAN"):
+                raise SystemExit("Isi anggaran CPU/RAM di "+str(cfg)+" lalu ulangi config.")
         settings = shared_config.read(cfg)
         shared_config.normalize_resources(settings, RESOURCE_ALIASES)
         require(set(settings)-{"WHATSAPP_NUMBER","TRUST_PROXY_IP"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")

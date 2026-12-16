@@ -20,6 +20,22 @@ Satu repositori, satu kontrak lintas produk. Order, Booking dan Cash tetap memil
 - Cash verify menolak checksum migrasi berbeda dari rilis sehat.
 - Validasi secret, key wajib, port, WA, konfigurasi backup dan role tetap pada adapter sesuai kebutuhan produk; generator/lifecycle penuh masih terbuka.
 
+## Checkpoint 3 — fresh deploy seluruh platform
+
+```sh
+make config
+make deploy
+make verify
+```
+
+- Tanpa PRODUCT atau PRODUCT=all: seluruh produk dan shared scanner. PRODUCT tertentu tetap mendukung operasi existing.
+- Config membaca kapasitas Docker, menghitung limit awal (target maksimum 65% RAM dan 80% CPU; minimum scanner 3 GiB, MinIO 256 MiB), membuat .env produksi privat melalui generator existing dan menyiapkan network proxy jika belum ada.
+- Masukkan WA untuk produk baru dan Gmail App Password bila SMTP benar-benar baru; admin email/password dimasukkan saat bootstrap deploy. Tidak ada password admin yang disimpan ke .env.
+- Existing .env dan secret tidak ditimpa. Konfigurasi legacy/invalid harus dipulihkan; resource existing tanpa konfigurasi menghentikan operasi. NPM, DNS dan TLS publik tetap menjadi prasyarat eksternal.
+- Deploy validasi semua konfigurasi sebelum build, scanner dahulu lalu Landing, Order, Booking, Cash; rilis bisnis sehat dengan revisi sama dapat dilanjutkan dengan bootstrap admin yang idempoten. Revisi existing berbeda menggunakan update.
+- Verify: scanner, semua produk, SMTP TLS/auth host; VERIFY_PUBLIC=1 menambah HTTPS publik. Limit awal adalah perkiraan kapasitas, bukan pengukuran runtime; gunakan resource-adjust setelah penggunaan aktual tersedia.
+- Gate shared CI mencakup test bootstrap dan dispatch. Full CI tetap wajib.
+
 ## Gate penyelesaian (belum seluruhnya diimplementasikan)
 
 | Area | Target | Bukti kelulusan |

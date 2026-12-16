@@ -6,7 +6,7 @@ help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
 		'' \
-		'Penggunaan: make <target> PRODUCT=<landing|cash|order|booking> (all khusus update)' \
+		'Penggunaan: make <target> PRODUCT=<landing|cash|order|booking> (config/deploy/verify tanpa PRODUCT = semua produk)' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
 		'  smtp-config  Siapkan Gmail SMTP dan tiga kunci outbox (interaktif).' \
@@ -28,7 +28,12 @@ help:
 		'  logs      Lihat 100 baris log terakhir per service.' \
 		'  images    Lihat daftar tag dan ID image lokal produk.' \
 		'' \
-		'Instalasi awal (contoh Order):' \
+		'Instalasi awal seluruh platform:' \
+		'  make config' \
+		'  make deploy' \
+		'  make verify' \
+		'' \
+		'Operasi satu produk (contoh Order):' \
 		'  make config PRODUCT=order' \
 		'  make deploy PRODUCT=order' \
 		'  make status PRODUCT=order' \
@@ -48,7 +53,7 @@ help:
 		'' \
 		'Catatan:' \
 		'  - Build terpisah opsional; deploy/update membangun image jika diperlukan.' \
-		'  - Cash: isi anggaran CPU/RAM dan konfigurasi operator di apps/cash/.env, lalu ulangi config.' \
+		'  - Config seluruh platform mengisi secret dan resource awal otomatis; masukkan WA dan Gmail App Password bila belum tersedia.' \
 		'  - Cash: network proxy tetap di Compose produksi; pastikan NPM terhubung.' \
 		'  - Cash, Order dan Booking: bootstrap admin saat deploy; target admin untuk cadangan.' \
 		'  - Migrasi beda schema: backup otomatis sebelum migrasi; kegagalan menghentikan update.' \
@@ -60,8 +65,15 @@ help:
 		'  - Shared scanner: make scanner-config; make scanner-deploy; make scanner-resources; make scanner-verify; make scanner-status.' \
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
-config status verify build deploy resources restart rollback admin reset-password logs images:
-	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
+config deploy verify:
+	@if [ -z "${PRODUCT:-}" ] || [ "${PRODUCT:-}" = all ]; then \
+		python3 -B infra/deploy/fresh_deploy.py "$@"; \
+	else \
+		bash infra/deploy/product.sh "${PRODUCT:-}" "$@"; \
+	fi
+
+status build resources restart rollback admin reset-password logs images:
+	@bash infra/deploy/product.sh "${PRODUCT:-}" "$@"
 
 update:
 	@case "$${PRODUCT:-}" in landing|cash|order|booking|all) ;; *) echo 'Pilih PRODUCT=landing, PRODUCT=cash, PRODUCT=order, PRODUCT=booking, atau PRODUCT=all.' >&2; exit 2;; esac

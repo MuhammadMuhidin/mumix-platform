@@ -652,6 +652,8 @@ def initialize_config():
         generator_env = dict(env)
         if os.environ.get("CASH_STATE_ROOT"):
             generator_env["CASH_STATE_ROOT"] = str(directory.parent)
+        if project == "cash" and os.environ.get("MUMIX_BOOTSTRAP_PLAN"):
+            generator_env["MUMIX_BOOTSTRAP_PLAN"] = os.environ["MUMIX_BOOTSTRAP_PLAN"]
         run(["python3", "infra/configure.py", project], env=generator_env)
         print("Konfigurasi awal dibuat. Isi CPU/memori dan konfigurasi operator, lalu ulangi perintah.")
 

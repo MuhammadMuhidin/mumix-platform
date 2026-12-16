@@ -4,6 +4,7 @@ import re
 import secrets
 import sys
 from state_paths import configuration_path, state_directory
+import operator_config
 
 project = sys.argv[1] if len(sys.argv) == 2 else "cash"
 if not re.fullmatch(r"cash(?:-(?:drill|restore)-[a-z0-9-]+)?", project):
@@ -32,6 +33,12 @@ for canonical, legacy_name in canonical_to_legacy.items():
     for measure in ("CPUS", "MEMORY"):
         settings[f"{canonical}_{measure}"] = ""
         settings[f"{legacy_name}_{measure}"] = ""
+if project == "cash":
+    operator_config.fill_bootstrap("cash", settings, {
+        f"{canonical}_{kind}": f"{legacy}_{kind}"
+        for canonical, legacy in canonical_to_legacy.items()
+        for kind in ("CPUS", "MEMORY")
+    })
 with path.open("x") as stream:
     stream.writelines(f"{key}={value}\n" for key, value in settings.items())
 print(path)

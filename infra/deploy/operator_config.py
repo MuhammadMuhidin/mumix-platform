@@ -1,5 +1,7 @@
 """Shared fail-closed production configuration primitives."""
 import fcntl
+import json
+import os
 import math
 import re
 
@@ -46,3 +48,32 @@ def lock_exclusive(lock):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         raise SystemExit("Operasi lain masih berjalan.") from None
+
+
+
+def fill_bootstrap(product, values, aliases):
+    """Fill a NEW native config only; never modify existing credentials."""
+    raw = os.environ.get("MUMIX_BOOTSTRAP_PLAN")
+    if not raw:
+        return
+    try:
+        plan = json.loads(raw)
+        selected = plan[product]
+        required = set(aliases) | {"WHATSAPP_NUMBER"}
+        if not isinstance(selected, dict) or set(selected) != required:
+            raise ValueError("keys")
+        for key in aliases:
+            validator = valid_cpu if key.endswith("_CPUS") else valid_memory
+            if not isinstance(selected[key], str) or not validator(selected[key]):
+                raise ValueError("resource")
+        number = selected["WHATSAPP_NUMBER"]
+        if not isinstance(number, str) or not re.fullmatch(r"[1-9][0-9]{7,14}", number):
+            raise ValueError("WA")
+    except (ValueError, KeyError, TypeError):
+        raise SystemExit("Rencana bootstrap tidak valid.") from None
+    for canonical, legacy in aliases.items():
+        if legacy in values:
+            values[legacy] = selected[canonical]
+        if canonical in values:
+            values[canonical] = selected[canonical]
+    values["WHATSAPP_NUMBER"] = number
