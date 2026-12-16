@@ -55,7 +55,7 @@ export async function manageCustomer(raw,input){
   if(!x.enabled){
    await c.query('SELECT id FROM accounts WHERE tenant_id=$1 ORDER BY id FOR UPDATE',[o.id]);
    await c.query('DELETE FROM sessions WHERE account_id IN (SELECT id FROM accounts WHERE tenant_id=$1)',[o.id]);
-   const users=(await c.query("SELECT id FROM accounts WHERE tenant_id=$1 AND role='OWNER'",[o.id])).rows;
+   const users=(await c.query("SELECT id FROM accounts WHERE tenant_id=$1 AND role<>'ADMIN'",[o.id])).rows;
    for(const u of users){await passwordRecovery.revoke(c,u.id);await passwordRecovery.cancelEmailChange(c,u.id);}
   }
   await event(c,a,'OUTLET_STATUS_CHANGED',o.id);return {id:o.id};

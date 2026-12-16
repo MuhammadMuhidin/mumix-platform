@@ -209,3 +209,10 @@ for product in ("kos","laundry","absen"):
     if args.check:
         if not path.is_file() or path.read_bytes()!=source: raise SystemExit("Operational workspace drift: "+str(path.relative_to(ROOT)))
     else: path.write_bytes(source)
+
+for product in ("kos","laundry","absen"):
+    path=ROOT/"apps"/product/"src/app/dashboard/business-profile.jsx"
+    source=(ROOT/"design-system/business-profile.jsx").read_bytes()
+    if args.check:
+        if not path.is_file() or path.read_bytes()!=source: raise SystemExit("Business profile drift: "+str(path.relative_to(ROOT)))
+    else: path.write_bytes(source)

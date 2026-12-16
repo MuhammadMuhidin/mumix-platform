@@ -23,3 +23,5 @@ Gunakan `make update PRODUCT=laundry` untuk rilis berikutnya, bukan deploy ulang
 ## Pengujian
 
 Full CI WSL memilih `laundry` atau `all`: setup, lint, typecheck, unit, build, integration PostgreSQL, E2E, security scan dan cleanup. Gate lokal: `bash apps/laundry/infra/verify-release.sh`. Hanya revisi yang telah lulus semua gate dan acceptance manual boleh dirilis. Implementasi di PR belum merupakan bukti lulus CI, restore drill atau production deployment.
+
+Pemilik dapat mengubah nama usaha, alamat, kontak WhatsApp, dan zona waktu melalui Profil usaha. Zona waktu dikunci setelah histori operasional terbentuk; slug tetap ditetapkan saat provisioning. Mutasi profil mengikuti status langganan dan audit.
