@@ -24,6 +24,7 @@ COPY prisma ./prisma
 RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 COPY scripts/admin.mjs ./scripts/admin.mjs
+COPY src/shared/platform-security.mjs ./src/shared/platform-security.mjs
 # Install the platform-matched Prisma engine before entering the isolated DB network.
 RUN node_modules/.bin/prisma --version \
     && engine="$(find node_modules/@prisma/engines -type f -name 'schema-engine-*openssl-3.0.x' -print -quit)" \

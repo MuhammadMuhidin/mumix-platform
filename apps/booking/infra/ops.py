@@ -47,16 +47,7 @@ def verify(public=False):
     if public:
         return verify_public()
     # Probe from the existing container; no host port is needed, including during upgrade.
-    probe = (
-        "fetch('http://127.0.0.1:3000/api/health', "
-        "{redirect:'manual',signal:AbortSignal.timeout(25000)})"
-        ".then(async r=>{if(r.status!==200){console.error('Booking readiness HTTP '+r.status);"
-        "process.exitCode=1;return;}const p=await r.json();"
-        "if(p?.ok!==true){console.error('Booking readiness: respons health tidak valid');"
-        "process.exitCode=1;}})"
-        ".catch(()=>{console.error('Booking readiness: koneksi atau respons health gagal');"
-        "process.exitCode=1;})"
-    )
+    probe = public_health.internal_probe("booking")
     try:
         compose("exec", "-T", "frontend", "/usr/local/bin/node", "-e", probe)
     except subprocess.CalledProcessError:

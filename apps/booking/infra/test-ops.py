@@ -21,7 +21,7 @@ class BookingOps(unittest.TestCase):
             ops.verify()
             args = compose.call_args.args
             self.assertEqual(args[:5], ("exec", "-T", "frontend", "/usr/local/bin/node", "-e"))
-            for contract in ("http://127.0.0.1:3000/api/health", "r.status!==200",
+            for contract in ("http://127.0.0.1:3000/api/health/ready", "r.status!==200",
                              "p?.ok!==true", "redirect:'manual'", "AbortSignal.timeout(25000)"):
                 self.assertIn(contract, args[5])
 
@@ -37,7 +37,7 @@ class BookingOps(unittest.TestCase):
             args = run.call_args_list[0].args[0]
             self.assertEqual(run.call_args_list[1].args[0][-1], "https://booking.mumix.biz.id/")
             self.assertEqual(args[:4], ["curl", "--disable", "--proto", "=https"])
-            self.assertEqual(args[-1], "https://booking.mumix.biz.id/api/health")
+            self.assertEqual(args[-1], "https://booking.mumix.biz.id/api/health/ready")
             for flag in ("--insecure", "-k", "--location", "-L", "--user-agent", "-A"):
                 self.assertNotIn(flag, args)
             compose.assert_not_called()

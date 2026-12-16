@@ -10,6 +10,17 @@ class PublicHealthTests(unittest.TestCase):
     def fixture(self, stdout, code=0):
         return subprocess.CompletedProcess([], code, stdout, "")
 
+    def test_internal_probe_contract(self):
+        for product in ("order", "booking", "cash"):
+            with self.subTest(product=product):
+                js = health.internal_probe(product)
+                for part in ("/api/health/ready", "r.status!==200", "await r.json()",
+                             "redirect:'manual'", "AbortSignal.timeout(25000)"):
+                    self.assertIn(part, js)
+                self.assertIn('p?.ok!==true' if product == "booking" else 'p?.status!=="ok"', js)
+        with self.assertRaises(ValueError):
+            health.internal_probe("landing")
+
     def test_all_products_and_homepage(self):
         for product, (domain, route, expected) in health.HEALTH.items():
             with self.subTest(product=product):

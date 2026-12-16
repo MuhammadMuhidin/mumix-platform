@@ -21,6 +21,7 @@ from state_paths import configuration_path, state_directory
 SHARED_DEPLOY = Path(__file__).resolve().parents[3] / "infra/deploy"
 sys.path.insert(0, str(SHARED_DEPLOY))
 import operator_state
+import public_health
 import migration_rollout
 import admin_credentials as shared_admin
 import operator_config as shared_config
@@ -557,8 +558,7 @@ def check_data_services_running():
 
 def check_readiness():
     result = dc("exec", "-T", "frontend", "node", "-e",
-                "fetch('http://127.0.0.1:3000/api/health/ready', {signal: AbortSignal.timeout(10000)})"
-                ".then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))", check=False)
+                public_health.internal_probe("cash"), check=False)
     require(result.returncode == 0, "Cash belum siap. Periksa frontend, database dan penyimpanan.")
 
 
