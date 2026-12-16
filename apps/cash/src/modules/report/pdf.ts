@@ -65,18 +65,18 @@ export async function renderPdf(report: ReportDocument): Promise<Uint8Array<Arra
   const footer = () => {
     rule(bottom + 9);
     font(false, 8, muted);
-    draw(["MUMIX CASH"], margin, bottom + 15, width);
+    draw(["MUMIX KAS"], margin, bottom + 15, width);
     draw(["Halaman " + page], margin, bottom + 15, width, true);
   };
   const newPage = () => {
     footer(); pdf.addPage(); page++; y = margin;
     font(true, 10, accent);
-    draw(["MUMIX CASH  /  Dokumen keuangan"], margin, y, width);
+    draw(["MUMIX KAS  /  Dokumen keuangan"], margin, y, width);
     y += 23; rule(y); y += 13;
   };
   pdf.rect(margin, y, 28, 3).fill(accent);
   y += 14;
-  font(true, 10, accent); draw(["MUMIX CASH"], margin, y, width); y += 21;
+  font(true, 10, accent); draw(["MUMIX KAS"], margin, y, width); y += 21;
   font(true, 23, ink);
   const title = wrap(report.title, width);
   draw(title, margin, y, width); y += title.length * lineHeight() + 9;

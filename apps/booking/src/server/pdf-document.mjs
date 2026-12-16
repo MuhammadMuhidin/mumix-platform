@@ -70,7 +70,7 @@ export function wrapPdfText(value,width,measureWidth){
 }
 export async function renderBookingPdf(doc){
  const receipt=Boolean(doc.documentKind),margin=42;
- const p=new PDFDocument({size:'A4',layout:receipt?'portrait':'landscape',margin,bufferPages:true,font:path.join(fonts,'noto-sans-latin-400-normal.woff'),info:{Title:printable(doc.title),Author:printable(doc.tenant),Creator:'Mumix Booking'}});
+ const p=new PDFDocument({size:'A4',layout:receipt?'portrait':'landscape',margin,bufferPages:true,font:path.join(fonts,'noto-sans-latin-400-normal.woff'),info:{Title:printable(doc.title),Author:printable(doc.tenant),Creator:'Mumix Reservasi'}});
  p.registerFont('regular',path.join(fonts,'noto-sans-latin-400-normal.woff'));
  p.registerFont('bold',path.join(fonts,'noto-sans-latin-700-normal.woff'));
  const bytes=new Promise((resolve,reject)=>{const chunks=[];p.on('data',x=>chunks.push(x));p.on('error',reject);p.on('end',()=>resolve(Buffer.concat(chunks)));});
@@ -210,7 +210,7 @@ export async function renderBookingPdf(doc){
  const pages=p.bufferedPageRange();
  for(let i=pages.start;i<pages.start+pages.count;i++){
   p.switchToPage(i);const footer=p.page.height-margin-18;
-  rule(footer-8);write('MUMIX BOOKING  ·  Diterbitkan '+printed,margin,footer,width()-90,8,false,muted);
+  rule(footer-8);write('MUMIX RESERVASI  ·  Diterbitkan '+printed,margin,footer,width()-90,8,false,muted);
   write((i-pages.start+1)+' / '+pages.count,margin+width()-82,footer,82,8,false,muted,'right');
  }
  p.end();return bytes;

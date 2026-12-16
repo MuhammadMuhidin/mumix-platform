@@ -69,7 +69,7 @@ test('system notification can use existing SMTP transport without sending real m
   const message = renderSystemNotification('cash', 'cash.proof-ready', { to: 'customer@example.test', key });
   assert.deepEqual(await mailer.send(message), { status: 'accepted' });
   assert.equal(sent.messageId, message.messageId);
-  assert.equal(sent.from.name, 'Mumix Cash');
+  assert.equal(sent.from.name, 'Mumix Kas');
 });
 
 test('notification identity rejects all ASCII controls without changing valid Unicode identities', () => {
