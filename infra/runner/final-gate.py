@@ -7,7 +7,7 @@ PRODUCTS = ("landing", "order", "booking", "cash")
 
 
 def verify(selection, results):
-    if selection not in (*PRODUCTS, "all") or set(results) != {"preparation", "shared", *PRODUCTS}:
+    if selection not in (*PRODUCTS, "all", "shared") or set(results) != {"preparation", "shared", *PRODUCTS}:
         raise ValueError("Invalid or incomplete CI result set")
     expected = {"preparation": "success", "shared": "success", **{
         p: "success" if selection in ("all", p) else "skipped" for p in PRODUCTS

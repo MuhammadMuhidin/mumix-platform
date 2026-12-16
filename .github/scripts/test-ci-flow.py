@@ -30,7 +30,7 @@ class FlowTests(unittest.TestCase):
         source = WORKFLOW
         self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
-        self.assertIn("options: [all, landing, order, booking, cash]", source)
+        self.assertIn("options: [all, landing, order, booking, cash, shared]", source)
         self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]),
                          ["preparation", "landing", "order", "booking", "cash", "shared", "finish"])
         self.assertIn("group: mumix-v1-wsl-ci", source)
@@ -51,6 +51,8 @@ class FlowTests(unittest.TestCase):
         self.assertIn("wsl-ci.sh finish", source)
         self.assertEqual(source.count("MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}"), 6)
         self.assertIn("scan-source.sh shared", source)
+        shared = re.search(r"(?ms)^  shared:\n(.*?)(?=^  finish:)", source).group(1)
+        self.assertNotIn("inputs.product", shared)
         common = (ROOT / "infra/runner/ci-shared.sh").read_text()
         for command in ("design-system/sync-brand.py --check", "packages/shared-smtp/sync.py --check",
                         "node --test packages/shared-smtp/*.test.mjs", "infra/runner/test-contract.py"):
@@ -349,7 +351,7 @@ esac
         spec = importlib.util.spec_from_file_location("gate", ROOT / "infra/runner/final-gate.py")
         gate = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(gate)
-        for selection in ("all", *gate.PRODUCTS):
+        for selection in ("all", "shared", *gate.PRODUCTS):
             results = {"preparation": {"result": "success"}, "shared": {"result": "success"}, **{
                 p: {"result": "success" if selection in ("all", p) else "skipped"} for p in gate.PRODUCTS}}
             self.assertTrue(gate.verify(selection, results)[1])

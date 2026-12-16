@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       product:
-        description: Full CI (all = all products and shared platform)
+        description: Full CI (shared = shared platform only; all = every gate)
         type: choice
         required: true
         default: all
-        options: [all, landing, order, booking, cash]
+        options: [all, landing, order, booking, cash, shared]
 permissions:
   contents: read
 concurrency:
