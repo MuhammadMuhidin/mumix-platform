@@ -9,7 +9,7 @@ Monorepo aplikasi independen, dengan kode, konfigurasi, lockfile, schema/migrasi
 | Resto (`order`) | https://order.mumix.biz.id | [Next.js, Prisma, PostgreSQL, MinIO](apps/order/README.md) · [AGENTS](apps/order/AGENTS.md) |
 | Reservasi (`booking`) | https://booking.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/booking/README.md) · [AGENTS](apps/booking/AGENTS.md) |
 
-Nama publik baru tidak mengubah identifier CLI, domain aktif, volume, atau project Compose. Portofolio target juga mencakup MUMIX Kos, MUMIX Laundry dan MUMIX Absen; ketiganya belum terdaftar sebagai produk yang dapat dioperasikan. Katalog publik, registry deployment dan CI harus mengikuti produk yang benar-benar tersedia.
+Nama publik baru tidak mengubah identifier CLI, domain aktif, volume, atau project Compose. Portofolio target juga mencakup MUMIX Kos, MUMIX Laundry dan MUMIX Absen ([kontrak bisnis disetujui](PRODUCTS.md)); ketiganya belum terdaftar sebagai produk yang dapat dioperasikan. Katalog publik, registry deployment dan CI harus mengikuti produk yang benar-benar tersedia.
 
 Setiap produk memiliki build context, deployment, data, sesi dan credential terpisah; hanya ingress memakai network bersama. [Aturan engineering](AGENTS.md), [operasi/Compose/image](infra/README.md), [design system](design-system/README.md).
 

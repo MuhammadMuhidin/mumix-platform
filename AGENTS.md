@@ -6,6 +6,7 @@
 - Identitas publik produk: Kas, Resto, Reservasi, Kos, Laundry dan Absen. Nama publik tidak mengubah ID teknis, domain aktif atau state operator tanpa migrasi yang disetujui. Katalog publik hanya memuat produk yang benar-benar tersedia; jangan membuat CTA atau klaim kapabilitas untuk produk belum terimplementasi.
 - Jaga isolasi data, database, sesi, credential, network, volume, state operator dan identitas Compose per produk. Jangan mengubah logic, UI, API atau skema di luar scope yang disetujui.
 - Operasi server harus menunjuk produk eksplisit. Dilarang deploy/merge tanpa persetujuan, prune global, menghapus volume, atau mengubah migrasi database yang telah diterapkan.
+- Implementasi Kos, Laundry dan Absen wajib mengikuti [40 keputusan bisnis yang disetujui](PRODUCTS.md).
 - Standardisasi kontrak lintas produk sebelum menambah implementasi: satu sumber kebenaran untuk perilaku yang sama, adapter hanya untuk perbedaan domain yang nyata. Jangan membuat solusi case-by-case, placeholder, status sukses palsu, atau kapabilitas separuh jadi yang dianggap production-ready.
 - Kas (`apps/cash`) menjadi acuan kontrak keamanan database untuk semua produk yang memiliki database; implementasikan isolasi tenant dan batas role sesuai domain, dengan pengujian PostgreSQL nyata. Tidak ada bypass runtime untuk mengejar konsistensi semu.
 - Pertahankan antarmuka Makefile dan workflow operasional existing. Jangan menambah target, dependency, service, atau konfigurasi operator baru tanpa kebutuhan yang terverifikasi dan persetujuan eksplisit.
