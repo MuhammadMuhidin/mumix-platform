@@ -55,11 +55,11 @@ def config(create=False):
             fail("State Order sudah ada; pulihkan konfigurasi asli, jangan buat secret baru.")
         values = DEFAULTS | {k: secrets.token_hex(32) for k in SECRET_KEYS}
         shared_config.fill_bootstrap("order", values, RESOURCE_ALIASES)
-        names = {legacy: canonical for canonical, legacy in RESOURCE_ALIASES.items()}
+        names = {legacy: canonical for canonical, legacy in RESOURCE_ALIASES.items()} | {"ORDER_PORT": "APP_PORT"}
         atomic(ENV, "".join(f"{names.get(k,k)}={v}\n" for k, v in values.items()))
         print("Konfigurasi dibuat:", ENV)
     values = shared_config.read(ENV)
-    shared_config.normalize_resources(values, RESOURCE_ALIASES)
+    shared_config.normalize_resources(values, RESOURCE_ALIASES | {"APP_PORT": "ORDER_PORT"})
     if set(values) != KEYS or any(not re.fullmatch(r"[a-f0-9]{64}", values[k]) for k in SECRET_KEYS) or len({values[k] for k in SECRET_KEYS}) != len(SECRET_KEYS):
         fail("Konfigurasi atau secret Order tidak lengkap.")
     if values["APP_ORIGIN"] != ORIGIN or not values["ORDER_PORT"].isdigit() or not 1024 <= int(values["ORDER_PORT"]) <= 65535 or values["TRUST_PROXY_IP"] not in ("yes", "no") or values["STORAGE_BUCKET"] != "order-menu":
@@ -72,7 +72,7 @@ def config(create=False):
 def compose(revision, *args, capture=False, stdin=None):
     if not SHA.fullmatch(revision):
         fail("Revisi image tidak valid.")
-    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k not in {"ORDER_REVISION", "ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_USERNAME", "MUMIX_BOOTSTRAP_PLAN"}}
+    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) | {"APP_PORT"} and not k.startswith("COMPOSE_") and k not in {"ORDER_REVISION", "ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_USERNAME", "MUMIX_BOOTSTRAP_PLAN"}}
     env["COMPOSE_PROJECT_NAME"] = "order"
     env["COMPOSE_REMOVE_ORPHANS"] = "false"
     env["ORDER_REVISION"] = revision
@@ -204,7 +204,7 @@ def validate_initial_resume(action, rev, active, pending):
 
 def main(action):
     global ENV
-    if any(k in os.environ for k in KEYS | set(RESOURCE_ALIASES) | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE","ORDER_POSTGRES_IMAGE","ORDER_MINIO_IMAGE"}):
+    if any(k in os.environ for k in KEYS | set(RESOURCE_ALIASES) | {"APP_PORT"} | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE","ORDER_POSTGRES_IMAGE","ORDER_MINIO_IMAGE"}):
         fail("Gunakan .env produk (atau stack.env lama), bukan override environment.")
     if os.environ.get("COMPOSE_PROJECT_NAME", "order") != "order":
         fail("Project harus order.")

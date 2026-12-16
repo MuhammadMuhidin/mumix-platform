@@ -7,8 +7,8 @@ import re
 
 
 def read(path):
-    if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o777 != 0o600:
-        raise SystemExit(f"Konfigurasi wajib file reguler privat 0600: {path}")
+    if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o777 != 0o600 or path.stat().st_uid != os.geteuid():
+        raise SystemExit(f"Konfigurasi wajib file reguler milik operator 0600: {path}")
     settings = {}
     for line in path.read_text().splitlines():
         if not line or line.startswith("#"):

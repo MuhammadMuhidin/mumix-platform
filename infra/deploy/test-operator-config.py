@@ -36,6 +36,15 @@ class ConfigContract(unittest.TestCase):
         with self.assertRaises(SystemExit):
             config.normalize_resources({"FRONTEND_CPUS": "1", "APP_CPUS": "2"}, aliases)
 
+    def test_legacy_port_alias(self):
+        for values in ({"APP_PORT": "3140"}, {"ORDER_PORT": "3140"},
+                       {"APP_PORT": "3140", "ORDER_PORT": "3140"}):
+            config.normalize_resources(values, {"APP_PORT": "ORDER_PORT"})
+            self.assertEqual(values, {"ORDER_PORT": "3140"})
+        with self.assertRaises(SystemExit):
+            config.normalize_resources({"APP_PORT": "3140", "ORDER_PORT": "3150"},
+                                       {"APP_PORT": "ORDER_PORT"})
+
     def test_resource_budget(self):
         for value in ("0.5", "1", "12.25"):
             self.assertTrue(config.valid_cpu(value))

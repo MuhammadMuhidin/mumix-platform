@@ -79,15 +79,27 @@ make verify
 - Shared isolated PostgreSQL restore-drill now accepts Cash with its migration checksum order and role names, in addition to Order/Booking. This is not a full object-store/application restore; Cash's existing end-to-end drill stays mandatory.
 - New tests cover publication/corruption for each product. No production backup or restore has been executed.
 
-## Gate penyelesaian (belum seluruhnya diimplementasikan)
+## Scope final — operasional dan pengalaman pengguna
 
-| Area | Target | Bukti kelulusan |
-| --- | --- | --- |
-| Configuration | Parser/permission/alias/resource/secret dan legacy handling bersama | Fixture instalasi baru + konfigurasi lama seluruh produk |
-| Deployment | Lifecycle, lock, release state, recovery, idempotensi, rollback, output seragam | Full CI dan upgrade/restore drill |
-| Auth | Email sebagai identitas, password, session, reset, activation, TOTP, rate limits | Migrasi akun legacy teruji tanpa kehilangan akses; E2E lintas produk |
-| Infrastructure | Compose, role PostgreSQL/RLS, storage, health, backup/restore | Contract test dan recovery drill |
-| UI/UX | Design system, login, dashboard, admin, modal, pagination, responsive | Browser contract mobile/desktop |
-| Engineering | API/error/input/migration/dependency/CI convention | Gate lint/unit/integration/E2E/security yang berlaku |
+Sesuai arahan pengguna, target bukan penyatuan arsitektur. Jangan memperluas scope ke migrasi role database, TOTP, API, framework, perubahan bisnis atau penyatuan backend.
 
-Jangan mengubah volume, merotasi secret, menghapus history migrasi, melemahkan gate atau mengubah data produksi demi kesamaan penamaan. Perbedaan bisnis dan kebutuhan keamanan terdokumentasi sebagai adapter, bukan duplikasi core. Jangan menandai standardisasi selesai sampai seluruh gate terbukti.
+| Area | Kriteria penerimaan |
+| --- | --- |
+| Konfigurasi | Fresh config otomatis mengisi secret dan resource; nama parameter umum kanonis, alias lama kompatibel; tanpa rotasi secret |
+| Deployment | make config/deploy/verify seluruh platform, bootstrap admin, kesehatan dan retry aman |
+| CLI | Prompt, konfirmasi password, hasil sukses/error mudah dipahami |
+| Maintenance | Perintah existing dan perilaku aman tetap tersedia |
+| Auth | Login/logout, masa sesi, penggantian password dan status email konsisten |
+| UI | Header, judul, tombol, form, modal, pagination, spacing dan responsivitas konsisten |
+| Validasi | Unit, fresh deploy, maintenance, browser mobile/desktop dan Full CI lulus |
+
+Checkpoint terdahulu tetap tercatat; perubahan internal yang tidak relevan perlu review, bukan perluasan kontrak. Tidak perlu menyeragamkan skema internal yang berbeda untuk memenuhi kontrak pengalaman pengguna.
+
+## Checkpoint 10 — konfigurasi kanonis dan perbaikan fresh config
+
+- APP_PORT menjadi nama kanonis pada konfigurasi Order baru. ORDER_PORT lama tetap didukung dan konflik nilai ditolak.
+- Generator Cash menemukan modul konfigurasi bersama saat dijalankan sebagai script.
+- Validasi pemilik file konfigurasi dan perlakuan alias resource konsisten, termasuk resource-adjust.
+- Secret khusus produk tidak diseragamkan paksa; tidak ada perubahan ke file .env existing.
+
+Jangan mengubah volume, merotasi secret, menghapus history migrasi, melemahkan gate atau mengubah data produksi. Jangan menandai selesai sebelum pengujian terverifikasi.

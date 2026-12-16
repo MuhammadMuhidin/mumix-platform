@@ -3,7 +3,9 @@ import os
 import re
 import secrets
 import sys
+from pathlib import Path
 from state_paths import configuration_path, state_directory
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "infra/deploy"))
 import operator_config
 
 project = sys.argv[1] if len(sys.argv) == 2 else "cash"
