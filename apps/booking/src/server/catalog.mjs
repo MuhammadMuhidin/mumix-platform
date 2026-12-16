@@ -48,6 +48,7 @@ export async function catalogCommand(a,cmd,preview=false){
    }
    if(action==='service'){
     const error=reservationServiceError(guarded.data);if(error)throw new HttpError(400,error);
+    guarded.data=validate(service,{...guarded.data,config:withBusinessReservationPolicy(guarded.data.config,t.config.reservationPolicy)});
     const ids=guarded.data.groups.flatMap(g=>g.resources);
     const allowed=await c.query("SELECT id FROM resources WHERE tenant_id=$1 AND active AND kind='exclusive' AND id=ANY($2::uuid[])",[t.id,ids]);
     if(allowed.rowCount!==ids.length)throw new HttpError(400,'Pilih sumber daya eksklusif aktif.');
@@ -78,7 +79,7 @@ export async function catalogCommand(a,cmd,preview=false){
   if(v.id){await noActive(c,t.id,'resource',v.id);if((await c.query('SELECT 1 FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id WHERE sr.tenant_id=$1 AND sr.resource_id=$2 AND ss.active AND sr.ends_at>now()',[t.id,v.id])).rowCount)throw new HttpError(409,'Sesi aktif');}
   const q=v.id?await c.query('UPDATE resources SET name=$3,kind=$4,capacity=$5 WHERE tenant_id=$1 AND id=$2 RETURNING id',[t.id,v.id,v.name,v.kind,v.capacity]):await c.query('INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,$2,$3,$4) RETURNING id',[t.id,v.name,v.kind,v.capacity]);if(!q.rowCount)throw new HttpError(404,'Data tidak ditemukan');entity=q.rows[0].id;
  }else if(action==='service'){
-  const v=validate(service,{...guarded.data,config:withBusinessReservationPolicy(guarded.data.config,t.config.reservationPolicy)});
+  const v=guarded.data;
   if(v.id){await noActive(c,t.id,'service',v.id);if((await c.query('SELECT 1 FROM service_sessions WHERE tenant_id=$1 AND service_id=$2 AND active AND ends_at>now()',[t.id,v.id])).rowCount)throw new HttpError(409,'Sesi aktif');}
   const ids=v.groups.flatMap(g=>g.resources);
   const resources=(await c.query('SELECT id,kind FROM resources WHERE tenant_id=$1 AND active AND id=ANY($2::uuid[])',[t.id,ids])).rows;

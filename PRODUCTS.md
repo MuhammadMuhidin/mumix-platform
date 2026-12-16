@@ -71,3 +71,18 @@ Penerimaan: pemilik mengatur lokasi dan jadwal kerja, karyawan login hanya menga
 Domain target: `kos.mumix.biz.id`, `laundry.mumix.biz.id`, `absen.mumix.biz.id`. Tidak ada perubahan DNS dalam implementasi kode. Admin platform tidak mengakses rincian bisnis pelanggan. Pengelola dan staf/karyawan mengikuti role server dan isolasi tenant, bukan sekadar pembatasan UI. Gunakan autentikasi, sesi 12 jam, Argon2id, pemulihan email, langganan, komponen UI dan prosedur operasional existing; database dan credential terpisah. Terapkan RLS dengan role database terbatas, composite tenant FK, audit append-only, validasi server, rate limit dan transaksi bersaing. Unggahan bila tersedia wajib melalui scanner dan penyimpanan privat. Jangan menambah dependency atau layanan tanpa kebutuhan terverifikasi. Semua produk menjalani gate lint/typecheck/unit/build/integration PostgreSQL nyata/Playwright/security/cleanup; tidak boleh ada placeholder atau pengurangan testing. Fresh deploy mengikuti make config/deploy/verify. Landing hanya memuat tautan aktif ketika produk benar-benar tersedia. Full CI WSL dijalankan pengguna setelah implementasi lengkap.
 
 Aturan teknis yang digunakan modul domain: Laundry memakai gram bulat untuk kiloan, jumlah barang bulat untuk satuan, pembulatan half-up per baris ke rupiah dan estimasi dari layanan terlama; Kos memakai tanggal kalender jangkar (akhir bulan disesuaikan tanpa menggeser periode berikutnya), batas akhir eksklusif, dan menolak penerbitan otomatis periode terakhir yang terpotong sampai nominalnya ditinjau (tidak ada prorata otomatis yang disepakati); Absen memakai QR HMAC berganti setiap 30 detik, GPS maksimal 30 detik menurut timestamp klien yang tidak menjadi bukti keaslian, radius 10–1000 meter, dan jarak ditambah ketidakpastian akurasi harus berada di dalam radius. Pembulatan keterlambatan ke atas, durasi kerja/lembur ke bawah per menit. Aturan ini diterapkan di domain, server dan migrasi produk; pengujian runtime serta penerimaan akhir belum terverifikasi; aturan teknis turunan lain harus dicatat, diuji, dan tidak memperluas scope bisnis. Tidak ada marketplace, payment gateway, payroll, POS generik, HRIS penuh, atau integrasi perangkat khusus.
+
+## Matriks pemeriksaan penerimaan
+
+| Keputusan | Bukti implementasi yang harus diuji |
+| --- | --- |
+| L1–L7, L9–L10 | Domain tarif/snapshot/status, service dan migrasi Laundry, status privat, PDF, komplain; fixture integrasi tenant dan lifecycle. |
+| L8 | Tidak ada alur antar-jemput dalam cakupan produk. |
+| K1–K11 | Domain periode, kontrak penghuni, penerbitan tagihan, biaya, pembayaran dan deposit, public/private projection, keluhan, role; fixture integrasi lifecycle. |
+| K12 | Tidak ada pembukuan pengeluaran dalam cakupan produk. |
+| A1–A3, A5–A10 | Lokasi, QR/GPS, shift, absensi dan pengajuan/keputusan/koreksi, audit dan RLS karyawan; fixture integrasi lifecycle. |
+| A4, A11–A12 | Tidak ada selfie atau payroll; UI web harus diverifikasi responsif melalui E2E dan acceptance manual. |
+| S1–S4 | Admin, paket, aktivasi, siklus akun, pembatasan langganan dan akses histori; uji lintas role/tenant dan expiry. |
+| S5–S6 | PDF/XLSX, domain dan Compose independen; uji ekspor, readiness dan HTTPS setelah deployment terotorisasi. |
+
+Matriks ini merupakan indeks review source, bukan hasil kelulusan 40/40. Tes yang ditambahkan masih harus dijalankan terhadap revisi rilis yang sama; jangan menyatakan acceptance selesai dari keberadaan file atau pemeriksaan statis saja.
