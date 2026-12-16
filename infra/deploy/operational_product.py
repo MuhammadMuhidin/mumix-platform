@@ -334,7 +334,7 @@ def main():
         elif action=="status":
             compose("ps",rev=prior["revision"] if prior else revision)
         elif action=="images":
-            for repo in ("booking-frontend","booking-operator"):
+            for repo in (PRODUCT+"-frontend",PRODUCT+"-operator"):
                 run(["docker","image","ls",repo])
         elif action=="logs":
             compose("logs","--tail","100",rev=prior["revision"] if prior else revision)

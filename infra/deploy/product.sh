@@ -7,7 +7,8 @@ case "$product" in
   cash) project=cash ;;
   order) project=order ;;
   booking) project=booking ;;
-  *) echo 'Pilih PRODUCT=landing, PRODUCT=cash, PRODUCT=order, atau PRODUCT=booking.' >&2; exit 2 ;;
+  kos|laundry|absen) project=$product ;;
+  *) echo 'Pilih PRODUCT=landing, PRODUCT=cash, PRODUCT=order, PRODUCT=booking, PRODUCT=kos, PRODUCT=laundry, atau PRODUCT=absen.' >&2; exit 2 ;;
 esac
 case "$action" in config|status|verify|build|deploy|update|resources|restart|rollback|admin|reset-password|logs|images) ;; *) exit 2 ;; esac
 # Preserve native stdout (including structured status/logs). The consistent
@@ -54,7 +55,7 @@ fi
 
 # Shared scanner is deployed independently; never start/replace it from a product rollout.
 if [[ $action == deploy || $action == update ]]; then
-  if [[ $product != landing && ( $product != cash || ${CASH_PROJECT:-cash} == cash ) ]]; then
+  if [[ ( $product == order || $product == booking || ( $product == cash && ${CASH_PROJECT:-cash} == cash ) ) ]]; then
     bash "$root/infra/scanner/manage.sh" verify >/dev/null || {
       echo 'Shared scanner belum siap. Jalankan make scanner-deploy dan make scanner-verify dahulu.' >&2
       exit 1
@@ -75,7 +76,7 @@ if [[ $product != landing && ( $product != cash || ${CASH_PROJECT:-cash} == cash
 fi
 
 cd "$root/apps/$product"
-if [[ $product == order || $product == booking ]]; then python3 infra/ops.py "$action"; exit 0; fi
+if [[ $product == order || $product == booking || $product == kos || $product == laundry || $product == absen ]]; then python3 infra/ops.py "$action"; exit 0; fi
 if [[ $product != cash ]]; then
   if [[ $action == resources ]]; then
     for key in FRONTEND_CPUS FRONTEND_MEMORY WORKER_CPUS WORKER_MEMORY POSTGRES_CPUS POSTGRES_MEMORY REDIS_QUEUE_CPUS REDIS_QUEUE_MEMORY MINIO_CPUS MINIO_MEMORY; do

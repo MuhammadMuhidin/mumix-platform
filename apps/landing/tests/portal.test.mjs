@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
-test('portal provides active links to all three products', () => {
+test('portal provides active links to all six products', () => {
   assert.match(html, /<title>Mumix —/);
   assert.doesNotMatch(html, />Buka Kas /);
-  assert.equal((html.match(/href="https:\/\/(cash|order|booking)\.mumix\.biz\.id\/"/g) ?? []).length, 3);
+  assert.equal((html.match(/href="https:\/\/(cash|order|booking|kos|laundry|absen)\.mumix\.biz\.id\/"/g) ?? []).length, 6);
   assert.match(html, /<svg\b[^>]*class="preview-svg cash-preview"/);
   assert.match(html, />Catat arus kas<\/text>[\s\S]*>Pilih dan bayar tagihan<\/text>[\s\S]*>Saldo bertambah<\/text>[\s\S]*>Buat laporan<\/text>[\s\S]*>Publikasikan laporan<\/text>/);
   assert.match(html, />Rp4\.250\.000<\/text>/);
@@ -57,7 +57,7 @@ test('Resto and Reservasi have active links and workflow artwork',()=>{for(const
 test('all product cards use their canonical brand accent and one direct CTA', () => {
   const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
   const brand = readFileSync(new URL('../src/styles/brand.css', import.meta.url), 'utf8');
-  for (const product of ['cash', 'order', 'booking']) {
+  for (const product of ['cash', 'order', 'booking', 'kos', 'laundry', 'absen']) {
     const canonical = brand.match(new RegExp('data-product="' + product + '"\\]\\{--mumix-brand-accent:(#[0-9a-f]{6})'))?.[1];
     assert.ok(canonical, product);
     assert.ok(css.includes('[data-product-card="' + product + '"], .hero-tile-' + product + ' { --portal-accent: ' + canonical + ';'), product);

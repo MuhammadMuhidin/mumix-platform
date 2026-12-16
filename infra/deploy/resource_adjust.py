@@ -13,7 +13,7 @@ from decimal import Decimal, ROUND_CEILING
 from resources import SERVICES, docker, healthy, identity, inspect, require, size
 
 ROOT = Path(__file__).resolve().parents[2]
-PROJECTS = ("shared", "landing", "order", "booking", "cash")
+PROJECTS = ("shared", "landing", "order", "booking", "cash", "kos", "laundry", "absen")
 MIB = 1024**2
 STEP = 64 * MIB
 

@@ -14,7 +14,7 @@ from resource_adjust import config_path, aliases, read_private, atomic_write
 from resources import SERVICES, docker, size
 
 ROOT = Path(__file__).resolve().parents[2]
-PRODUCTS = ("landing", "order", "booking", "cash")
+PRODUCTS = ("landing", "order", "booking", "cash", "kos", "laundry", "absen")
 BUSINESS = PRODUCTS[1:]
 PROJECTS = ("shared",) + PRODUCTS
 MIB = 1024**2
@@ -36,7 +36,7 @@ def allocation(cpus, memory):
     ram_budget = memory * 65 // 100 // MIB
     cpu_budget = cpus * Decimal("0.8")
     require(sum(ram.values()) <= ram_budget and sum(cpu.values()) <= cpu_budget,
-            "Kapasitas Docker belum cukup untuk limit minimum seluruh MUMIX; diperlukan sekitar 8.3 GiB RAM dan 4 vCPU. Tidak ada secret yang diubah.")
+            "Kapasitas Docker belum cukup untuk limit minimum seluruh MUMIX; diperlukan sekitar 11 GiB RAM dan 6 vCPU. Tidak ada secret yang diubah.")
     for _ in range(64):
         changed = False
         for k in items:
@@ -226,7 +226,8 @@ def configure():
     actual_limits(plan, configs, cpus, memory, prepared=prepared)
     if smtp("validate", quiet=True, check=False).returncode:
         smtp_files = [ROOT / ".env.smtp"] + [ROOT / f".env.smtp.{p}" for p in BUSINESS]
-        require(not any(exists(p) for p in smtp_files) and not any(has_resources(p) for p in BUSINESS),
+        require(not any(exists(p) for p in smtp_files) and not any(has_resources(p) for p in BUSINESS) or
+                exists(ROOT / ".env.smtp") and all(exists(ROOT / f".env.smtp.{p}") for p in ("cash", "order", "booking")) and all(exists(ROOT / f".env.smtp.{p}") or (not has_resources(p) and not has_durable_state(p)) for p in ("kos", "laundry", "absen")),
                 "SMTP/outbox existing tidak lengkap. Pulihkan secret asli sebelum melanjutkan.")
         smtp("config")
         smtp("validate")

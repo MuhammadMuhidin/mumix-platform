@@ -12,13 +12,13 @@ import operator_config
 
 class FreshContract(unittest.TestCase):
     def test_capacity(self):
-        plan = fresh.allocation(Decimal("4"), 15 * 1024**3)
+        plan = fresh.allocation(Decimal("8"), 15 * 1024**3)
         self.assertEqual(set(plan), set(fresh.PROJECTS))
         cpu = sum(Decimal(v) for p in plan.values() for k, v in p.items() if k.endswith("CPUS"))
         ram = sum(fresh.size(v) for p in plan.values() for k, v in p.items() if k.endswith("MEMORY"))
-        self.assertLessEqual(cpu, Decimal("3.2"))
+        self.assertLessEqual(cpu, Decimal("6.4"))
         self.assertLessEqual(ram, 15 * 1024**3 * 65 // 100)
-        for p in fresh.BUSINESS:
+        for p in ("cash", "order", "booking"):
             self.assertGreaterEqual(fresh.size(plan[p]["MINIO_MEMORY"]), 256 * fresh.MIB)
 
     def test_insufficient_capacity(self):
@@ -27,7 +27,7 @@ class FreshContract(unittest.TestCase):
 
     def test_bootstrap_values(self):
         import json
-        plan = fresh.allocation(Decimal("4"), 15 * 1024**3)
+        plan = fresh.allocation(Decimal("8"), 15 * 1024**3)
         for p in fresh.BUSINESS:
             plan[p]["WHATSAPP_NUMBER"] = "6281234567890"
         mapping = {k: k for k in plan["order"] if k != "WHATSAPP_NUMBER"}
@@ -46,7 +46,7 @@ class FreshContract(unittest.TestCase):
             existing.chmod(0o600)
             with patch.object(fresh, "paths", return_value=paths), \
                  patch.object(fresh, "ROOT", Path(tmp)), \
-                 patch.object(fresh, "docker", return_value=str(4)+" "+str(15*1024**3)), \
+                 patch.object(fresh, "docker", return_value=str(8)+" "+str(15*1024**3)), \
                  patch.object(fresh, "has_resources", return_value=False), \
                  patch.object(fresh.sys.stdin, "isatty", return_value=True), \
                  patch("builtins.input", return_value="6281234567890"), \

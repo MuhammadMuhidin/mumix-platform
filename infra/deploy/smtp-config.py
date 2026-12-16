@@ -23,6 +23,9 @@ RUNTIMES = {
     "order": ("order-frontend", "/usr/bin/node"),
     "booking": ("booking-frontend", "/usr/local/bin/node"),
     "cash": ("cash-frontend", "/usr/local/bin/node"),
+    "kos": ("kos-frontend", "/usr/local/bin/node"),
+    "laundry": ("laundry-frontend", "/usr/local/bin/node"),
+    "absen": ("absen-frontend", "/usr/local/bin/node"),
 }
 FIXED = {
     "SMTP_HOST": "smtp.gmail.com",
@@ -72,9 +75,9 @@ def write_private(path, values):
 def outbox_files():
     return [ROOT / f".env.smtp.{product}" for product in RUNTIMES]
 
-def validate_outbox_keys():
+def validate_outbox_keys(files=None):
     keys = {}
-    for path in outbox_files():
+    for path in outbox_files() if files is None else files:
         values = read_private(path)
         key = values.get("SMTP_OUTBOX_KEY", "")
         if set(values) != {"SMTP_OUTBOX_KEY"} or not re.fullmatch(r"[a-f0-9]{64}", key) or key in keys.values():
@@ -91,8 +94,16 @@ def configure():
         existing = load() if os.path.lexists(CONFIG) else None
         files = outbox_files()
         has_keys = any(os.path.lexists(path) for path in files)
+        missing = [path for path in files if not os.path.lexists(path)]
         if has_keys:
-            validate_outbox_keys()
+            validate_outbox_keys([path for path in files if path not in missing])
+            for path in missing:
+                product = path.suffix[1:]
+                if product not in ("kos", "laundry", "absen"):
+                    raise ValueError("restore existing outbox key")
+                state = ROOT / "apps" / product / ".state" / product
+                if any(os.path.lexists(state / name) for name in ("release.json", "pending.json")) or subprocess.check_output(["docker", "ps", "-aq", "--filter", "label=com.docker.compose.project="+product]).strip() or subprocess.check_output(["docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project="+product]).strip():
+                    raise ValueError("restore existing outbox key")
         elif existing is not None and input("Belum ada file kunci outbox. Inisialisasi untuk instalasi baru? [y/N] ").strip().lower() != "y":
             print("Konfigurasi dipertahankan. Pulihkan kunci yang ada sebelum rollout.")
             return
@@ -103,10 +114,10 @@ def configure():
             if not re.fullmatch(r"[A-Za-z0-9]{16}", password):
                 raise ValueError("invalid App Password")
             write_private(CONFIG, {**FIXED, "SMTP_PASSWORD": password})
-        if not has_keys:
+        if missing:
             created = []
             try:
-                for path in files:
+                for path in missing:
                     write_private(path, {"SMTP_OUTBOX_KEY": secrets.token_hex(32)})
                     created.append(path)
             except (OSError, KeyboardInterrupt):

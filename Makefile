@@ -6,11 +6,11 @@ help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
 		'' \
-		'Penggunaan: make <target> PRODUCT=<landing|cash|order|booking> (config/deploy/verify tanpa PRODUCT = semua produk)' \
+		'Penggunaan: make <target> PRODUCT=<landing|cash|order|booking|kos|laundry|absen> (config/deploy/verify tanpa PRODUCT = semua produk)' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
-		'  smtp-config  Siapkan Gmail SMTP dan tiga kunci outbox (interaktif).' \
-		'  smtp-verify  Verifikasi SMTP dari host atau container terpilih (PRODUCT=order|booking|cash).' \
+		'  smtp-config  Siapkan Gmail SMTP dan enam kunci outbox (interaktif).' \
+		'  smtp-verify  Verifikasi SMTP dari host atau container terpilih (PRODUCT=order|booking|cash|kos|laundry|absen).' \
 		'  runner-start  Siapkan runner CI; pilih satu produk atau all di GitHub Actions.' \
 		'  runner-stop   Penghentian darurat runner dan cleanup stack CI.' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
@@ -76,12 +76,12 @@ status build resources restart rollback admin reset-password logs images:
 	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
 
 update:
-	@case "$${PRODUCT:-}" in landing|cash|order|booking|all) ;; *) echo 'Pilih PRODUCT=landing, PRODUCT=cash, PRODUCT=order, PRODUCT=booking, atau PRODUCT=all.' >&2; exit 2;; esac
+	@case "$${PRODUCT:-}" in landing|cash|order|booking|kos|laundry|absen|all) ;; *) echo 'Pilih PRODUCT=landing, PRODUCT=cash, PRODUCT=order, PRODUCT=booking, PRODUCT=kos, PRODUCT=laundry, PRODUCT=absen, atau PRODUCT=all.' >&2; exit 2;; esac
 	@test "$$(git branch --show-current)" = main || { echo 'Update produksi wajib pada branch main.' >&2; exit 1; }
 	@git diff --quiet && git diff --cached --quiet || { echo 'Update membutuhkan checkout Git yang bersih.' >&2; exit 1; }
 	@git pull --ff-only origin main
 	@if [ "$${PRODUCT:-}" = all ]; then \
-		for p in landing order booking cash; do \
+		for p in landing order booking cash kos laundry absen; do \
 			printf '[%s] Update\n' "$$p"; \
 			PRODUCT="$$p" bash infra/deploy/product.sh "$$p" update || exit $$?; \
 		done; \
