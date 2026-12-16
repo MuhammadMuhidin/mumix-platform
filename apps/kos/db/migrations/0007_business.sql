@@ -25,12 +25,12 @@ CREATE POLICY tenant_accounts ON accounts FOR SELECT TO kos_tenant USING(busines
 DROP POLICY tenant_subscription ON subscriptions;
 CREATE POLICY tenant_subscription ON subscriptions FOR SELECT TO kos_tenant USING(business_scope(tenant_id,false,true));
 CREATE OR REPLACE FUNCTION lock_operational_outlet(p_tenant uuid) RETURNS boolean
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 BEGIN
  IF NOT business_scope(p_tenant,true,false) THEN RETURN false; END IF;
  PERFORM 1 FROM outlets WHERE id=p_tenant AND enabled AND subscription_end>clock_timestamp() FOR UPDATE;
  RETURN FOUND;
-END $;
+END $$;
 CREATE TABLE business_audit (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),
  actor_id uuid NOT NULL,action text NOT NULL CHECK(length(action) BETWEEN 1 AND 100),
