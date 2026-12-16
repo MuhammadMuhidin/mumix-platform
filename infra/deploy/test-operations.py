@@ -266,7 +266,8 @@ class OperationsTests(unittest.TestCase):
                          [["restart", "--no-deps", "frontend"]])
 
     def test_cash_verify_requires_storage_and_frontend_readiness(self):
-        self.cash_state({"revision": "a" * 40, "image": BEFORE})
+        self.cash_state({"revision": "a" * 40, "image": BEFORE, "schema": ["fixture-checksum"]})
+        self.config["cash_history"] = ["fixture-checksum"]
         self.config["running"] = ["postgres"]
         self.scenario.write_text(json.dumps(self.config))
         result = self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture))
@@ -279,6 +280,14 @@ class OperationsTests(unittest.TestCase):
         self.config["readiness_exit"] = 0
         self.scenario.write_text(json.dumps(self.config))
         self.assertEqual(self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture)).returncode, 0)
+
+    def test_cash_verify_rejects_schema_drift(self):
+        self.cash_state({"revision": "a" * 40, "image": BEFORE, "schema": ["fixture-checksum"]})
+        self.config["cash_history"] = ["different-checksum"]
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Histori migrasi berbeda", result.stderr)
 
     def test_cash_schema_preserving_update_rejects_drift_then_only_updates_frontend(self):
         root = self.release_checkout("cash")

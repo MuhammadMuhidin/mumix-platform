@@ -16,6 +16,7 @@ import public_health
 import operator_state
 import migration_rollout
 import admin_credentials as shared_admin
+import operator_config as shared_config
 STATE = ROOT / ".state" / "booking"
 KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE") for kind in ("CPUS","MEMORY"))
@@ -250,7 +251,7 @@ def main():
     except (OSError, ValueError) as error:
         raise SystemExit(f"Preflight state Booking gagal: {error}. Jangan hapus state atau volume.") from None
     with (STATE/"operator.lock").open("a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX)
+        shared_config.lock_exclusive(lock)
         legacy=STATE/"stack.env"
         current=ROOT/".env"
         require(not ((legacy.exists() or legacy.is_symlink()) and (current.exists() or current.is_symlink())),
@@ -267,17 +268,8 @@ def main():
                 names={legacy:canonical for canonical,legacy in RESOURCE_ALIASES.items()}
                 for k in BUDGETS: f.write(names.get(k,k)+"=\n")
             raise SystemExit("Isi anggaran CPU/RAM di "+str(cfg)+" lalu ulangi config.")
-        private(cfg)
-        settings={}
-        for line in cfg.read_text().splitlines():
-            if not line or line.startswith("#"): continue
-            k,sep,v=line.partition("=")
-            require(sep and k not in settings and re.fullmatch(r"[A-Za-z0-9:/._-]*",v),"Format konfigurasi salah.")
-            settings[k]=v
-        for canonical,legacy in RESOURCE_ALIASES.items():
-            if canonical in settings:
-                require(legacy not in settings,"Gunakan satu nama resource: "+canonical)
-                settings[legacy]=settings.pop(canonical)
+        settings = shared_config.read(cfg)
+        shared_config.normalize_resources(settings, RESOURCE_ALIASES)
         require(set(settings)-{"WHATSAPP_NUMBER","TRUST_PROXY_IP"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
         require(not settings.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",settings["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
         require(settings.get("TRUST_PROXY_IP","no") in {"yes","no"},"TRUST_PROXY_IP harus yes atau no.")
@@ -285,7 +277,7 @@ def main():
         require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")
         require(settings["APP_PORT"].isdigit() and 1024<=int(settings["APP_PORT"])<=65535,"Port tidak valid.")
         for k in BUDGETS:
-            require(bool(re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?)",settings[k])) and float(settings[k])>0 if k.endswith("CPUS") else bool(re.fullmatch(r"[1-9][0-9]*[mMgG]",settings[k])),"Isi anggaran "+k)
+            require(shared_config.valid_cpu(settings[k]) if k.endswith("CPUS") else shared_config.valid_memory(settings[k]),"Isi anggaran "+k)
         record=STATE/"release.json"
         prior=read_record(record)
         pending_path=STATE/"pending.json"

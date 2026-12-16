@@ -11,6 +11,15 @@ Satu repositori, satu kontrak lintas produk. Order, Booking dan Cash tetap memil
 - Password dikirim melalui stdin, tidak melalui argv atau Compose environment.
 - Test shared dan test adapter wajib lulus sebelum merge.
 
+## Checkpoint 2 — primitive konfigurasi dan verifikasi (diimplementasikan)
+
+- Parser .env privat 0600, nama/format key dan deteksi duplikasi bersama.
+- Normalisasi alias CPU/RAM: nilai berbeda yang sama-sama terisi ditolak; placeholder kosong lama Cash tetap kompatibel.
+- Validator CPU/RAM bersama, termasuk satuan m/M/g/G.
+- Lock fail-fast Order dan Booking; Cash sudah fail-fast pada operasi mutasi. Filename lock existing dipertahankan.
+- Cash verify menolak checksum migrasi berbeda dari rilis sehat.
+- Validasi secret, key wajib, port, WA, konfigurasi backup dan role tetap pada adapter sesuai kebutuhan produk; generator/lifecycle penuh masih terbuka.
+
 ## Gate penyelesaian (belum seluruhnya diimplementasikan)
 
 | Area | Target | Bukti kelulusan |
