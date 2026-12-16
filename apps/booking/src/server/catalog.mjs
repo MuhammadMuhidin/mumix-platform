@@ -2,8 +2,8 @@ import {z} from 'zod';
 import {catalogImpact,enforceImpact} from './action-guard.mjs';
 import {tx,tenantScope,HttpError,audit} from './db.mjs';
 import {tenantWrite} from './tenant.mjs';
-import {profile,service,resource,method,uuid,name,dateTime} from '../domain/config.mjs';
-import {reservationServiceError,reservationResourceError} from '../domain/reservation-standard.mjs';
+import {profile,service,resource,method,uuid,name,dateTime,businessReservationPolicy} from '../domain/config.mjs';
+import {reservationServiceError,reservationResourceError,businessPolicyFields,withBusinessReservationPolicy} from '../domain/reservation-standard.mjs';
 import {calendarRange} from '../domain/workspace-dates.mjs';
 import {profileValidationMessage} from '../domain/profile-form.mjs';
 import {expireHolds} from './engine.mjs';
@@ -58,6 +58,8 @@ export async function catalogCommand(a,cmd,preview=false){
   const v=validate(profile,cmd.data);
   if(t.published_at&&t.slug!==v.slug)throw new HttpError(409,'Slug terkunci');
   const {slug,name,timezone,...config}=v;
+  // Business policy has a dedicated audited command; profile saves cannot overwrite it.
+  delete config.reservationPolicy;if(t.config.reservationPolicy)config.reservationPolicy=t.config.reservationPolicy;
   if(t.timezone!==timezone||JSON.stringify(t.config.schedule)!==JSON.stringify(config.schedule)){
    // catalogImpact checks future allocation conflicts under the same lock.
    const future=(await c.query('SELECT DISTINCT ss.id,s.name,sr.starts_at,sr.ends_at FROM service_sessions ss JOIN session_resources sr ON sr.tenant_id=ss.tenant_id AND sr.session_id=ss.id JOIN services s ON s.tenant_id=ss.tenant_id AND s.id=ss.service_id WHERE ss.tenant_id=$1 AND ss.active AND ss.ends_at>now() ORDER BY sr.starts_at',[t.id])).rows;
@@ -65,12 +67,18 @@ export async function catalogCommand(a,cmd,preview=false){
    if(invalid)throw new HttpError(409,'Jam operasional baru berbenturan dengan sesi '+invalid.name+' ('+formatScheduleConflict(invalid.starts_at,invalid.ends_at,timezone)+'). Nonaktifkan sesi tersebut terlebih dahulu melalui Blok jadwal & sesi.');
   }
   await c.query('UPDATE tenants SET slug=$2,name=$3,timezone=$4,config=$5 WHERE id=$1',[t.id,slug,name,timezone,JSON.stringify(config)]);
+ }else if(action==='reservation_policy'){
+  const v=validate(businessReservationPolicy,cmd.data);
+  await c.query("UPDATE tenants SET config=jsonb_set(config,'{reservationPolicy}',$2::jsonb,true) WHERE id=$1",[t.id,JSON.stringify(v)]);
+  // Legacy services and all existing booking snapshots stay unchanged.
+  await c.query("UPDATE services SET config=config || $2::jsonb WHERE tenant_id=$1 AND config->>'operatorOnlyReschedule'='true'",[t.id,JSON.stringify(businessPolicyFields(v))]);
+  entity=t.id;
  }else if(action==='resource'){
   const v=validate(resource,cmd.data);
   if(v.id){await noActive(c,t.id,'resource',v.id);if((await c.query('SELECT 1 FROM session_resources sr JOIN service_sessions ss ON ss.tenant_id=sr.tenant_id AND ss.id=sr.session_id WHERE sr.tenant_id=$1 AND sr.resource_id=$2 AND ss.active AND sr.ends_at>now()',[t.id,v.id])).rowCount)throw new HttpError(409,'Sesi aktif');}
   const q=v.id?await c.query('UPDATE resources SET name=$3,kind=$4,capacity=$5 WHERE tenant_id=$1 AND id=$2 RETURNING id',[t.id,v.id,v.name,v.kind,v.capacity]):await c.query('INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,$2,$3,$4) RETURNING id',[t.id,v.name,v.kind,v.capacity]);if(!q.rowCount)throw new HttpError(404,'Data tidak ditemukan');entity=q.rows[0].id;
  }else if(action==='service'){
-  const v=validate(service,cmd.data);
+  const v=validate(service,{...guarded.data,config:withBusinessReservationPolicy(guarded.data.config,t.config.reservationPolicy)});
   if(v.id){await noActive(c,t.id,'service',v.id);if((await c.query('SELECT 1 FROM service_sessions WHERE tenant_id=$1 AND service_id=$2 AND active AND ends_at>now()',[t.id,v.id])).rowCount)throw new HttpError(409,'Sesi aktif');}
   const ids=v.groups.flatMap(g=>g.resources);
   const resources=(await c.query('SELECT id,kind FROM resources WHERE tenant_id=$1 AND active AND id=ANY($2::uuid[])',[t.id,ids])).rows;

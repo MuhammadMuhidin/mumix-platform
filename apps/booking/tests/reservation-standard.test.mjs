@@ -34,3 +34,18 @@ test('new policy allows changes through operator only; legacy guest requests rem
  assert.equal(policyView(data).operatorOnlyReschedule,true);
  assert.match(reservationTerms(data,0).find(x=>x[0]==='Ubah jadwal')[1],/Hubungi pengelola/);
 });
+
+import {businessPolicyFields,withBusinessReservationPolicy} from '../src/domain/reservation-standard.mjs';
+import {businessReservationPolicy} from '../src/domain/config.mjs';
+test('business policy is canonical and does not mutate snapshots or pricing',()=>{
+ const original={...simple().config,depositValue:30,refundRules:[{minMinutes:60,percent:20}]};
+ const policy={cancellationEnabled:true,refundPercent:75,rescheduleEnabled:true,cutoffMinutes:60,maxChanges:2};
+ assert.ok(businessReservationPolicy.safeParse(policy).success);
+ const result=withBusinessReservationPolicy(original,policy);
+ assert.deepEqual(result.refundRules,[{minMinutes:0,percent:75}]);
+ assert.equal(result.depositValue,30);assert.equal(result.reschedule.confirmation,'manual');
+ assert.equal(original.refundRules[0].percent,20);
+ assert.equal(businessPolicyFields().reschedule.enabled,false);
+ assert.equal(businessReservationPolicy.safeParse({...policy,cancellationEnabled:false}).success,false);
+ assert.equal(businessReservationPolicy.safeParse({...policy,maxChanges:0}).success,false);
+});

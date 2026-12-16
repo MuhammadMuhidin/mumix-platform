@@ -16,3 +16,11 @@ export function reservationServiceError(v){
 export function reservationResourceError(v){
  return v.kind!=='exclusive'||v.capacity!==1?'Gunakan sumber daya eksklusif.':'';
 }
+
+export const defaultBusinessReservationPolicy=Object.freeze({cancellationEnabled:false,refundPercent:0,rescheduleEnabled:false,cutoffMinutes:0,maxChanges:0});
+export function businessPolicyFields(value=defaultBusinessReservationPolicy){
+ return {cancellationEnabled:value.cancellationEnabled,refundEnabled:value.cancellationEnabled&&value.refundPercent>0,refundRules:value.cancellationEnabled&&value.refundPercent>0?[{minMinutes:0,percent:value.refundPercent}]:[],noShowRefundPercent:null,operatorOnlyReschedule:true,reschedule:{enabled:value.rescheduleEnabled,cutoffMinutes:value.cutoffMinutes,maxChanges:value.maxChanges,confirmation:'manual'}};
+}
+export function withBusinessReservationPolicy(config,value){
+ return {...config,...businessPolicyFields(value)};
+}
