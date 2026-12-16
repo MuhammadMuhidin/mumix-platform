@@ -112,7 +112,10 @@ class FlowTests(unittest.TestCase):
         self.assertIn("listen 8080;", server)
         self.assertIn("http://127.0.0.1:8080/healthz", compose)
         self.assertIn("http://127.0.0.1:8080/", deploy)
-        self.assertIn("http://landing-frontend:8080/demo/old", job("landing"))
+        runtime = job("landing")
+        self.assertIn("http://landing-frontend:8080/missing-page", runtime)
+        self.assertIn('redirect:"manual"', runtime)
+        self.assertIn('r.status !== 404 || r.headers.has("location")', runtime)
         ordered(job("landing"), "Show Landing runtime diagnostics on failure", "08 · Cleanup")
 
     def test_landing_runtime_security_patch_contract(self):
