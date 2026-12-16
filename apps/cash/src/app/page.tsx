@@ -25,14 +25,14 @@ const features = [
   ],
 ];
 const packageDetails = {
-  product: "Mumix Cash",
+  product: "Mumix Kas",
   features: ["Pencatatan kas masuk dan keluar, saldo dan riwayat koreksi", "Tagihan iuran per periode dan pemantauan tunggakan", "Pengiriman bukti transfer mandiri dan verifikasi bendahara", "Portal anggota dengan pengaturan visibilitas", "Laporan periode dan unduhan PDF atau CSV"],
   scope: "Satu kas bersama",
   expiry: "Portal publik ditutup; bendahara masih dapat membaca kas dan mengunduh laporan selama akun dapat diakses.",
 };
 const faq = [
   [
-    "Siapa yang dapat menggunakan MUMIX CASH?",
+    "Siapa yang dapat menggunakan MUMIX KAS?",
     "Bendahara yang mengelola satu kas bersama, seperti kas komunitas, perkumpulan, atau organisasi.",
   ],
   [
@@ -124,7 +124,7 @@ export default async function Home() {
                 const reference = p.referencePrice !== null ? formatMoney(p.referencePrice) : null;
                 const savings = p.savings > 0 ? String(p.savings) : null;
                 const href = wa ? `https://wa.me/${wa}?text=${encodeURIComponent([
-                  "Halo MUMIX, saya ingin memesan paket Mumix Cash.",
+                  "Halo MUMIX, saya ingin memesan paket Mumix Kas.",
                   "Paket: " + p.name, "Durasi: " + p.days + " hari", "Harga: " + price,
                   ...(reference ? ["Harga pembanding paket bulanan: " + reference, "Hemat: " + savings + "%"] : []),
                 ].join("\n"))}` : null;

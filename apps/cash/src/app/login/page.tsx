@@ -11,7 +11,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
   const dashboard = await sessionDashboard(area);
   if (dashboard && !query.password && !query.email) redirect(dashboard);
   return (
-    <LoginShell product="MUMIX CASH" description="Kelola kas bersama melalui ruang kerja Anda." password={query.password} email={query.email}>
+    <LoginShell product="MUMIX KAS" description="Kelola kas bersama melalui ruang kerja Anda." password={query.password} email={query.email}>
         <ActionForm
             path="/api/auth/login"
             label="Masuk"

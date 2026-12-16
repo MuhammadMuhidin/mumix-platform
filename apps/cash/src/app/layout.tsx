@@ -9,7 +9,7 @@ import "./brand.css";
 import './dashboard.css';
 import "./subscription.css";
 export const metadata: Metadata = {
-  title: "MUMIX CASH",
+  title: "MUMIX KAS",
   description: "Pengelolaan kas bersama",
 };
 export const dynamic = "force-dynamic";

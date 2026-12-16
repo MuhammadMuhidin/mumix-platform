@@ -7,5 +7,5 @@ export default async function Login({searchParams}){
  const query=await searchParams;
  const area=query.area==='admin'?'admin':'customer';
  if(!query.password&&!query.email&&await currentSession(area))redirect(area==='admin'?'/dashboard?area=admin':'/dashboard');
- return <LoginShell product="MUMIX BOOKING" description="Kelola reservasi dan jadwal usaha Anda." password={query.password} email={query.email}><LoginForm/></LoginShell>;
+ return <LoginShell product="MUMIX RESERVASI" description="Kelola reservasi dan jadwal usaha Anda." password={query.password} email={query.email}><LoginForm/></LoginShell>;
 }
