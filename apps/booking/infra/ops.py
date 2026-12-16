@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
 import public_health
 import operator_state
 import migration_rollout
+import admin_credentials as shared_admin
 STATE = ROOT / ".state" / "booking"
 KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE") for kind in ("CPUS","MEMORY"))
@@ -63,7 +64,7 @@ def verify(public=False):
 def image(revision):
     return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"booking-frontend:{revision}"])
 def compose(*args, rev=None, **kw):
-    e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES}
+    e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES and k not in {"ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_USERNAME"}}
     e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking", WHATSAPP_NUMBER=settings.get("WHATSAPP_NUMBER",""))
     e.pop("MUMIX_SMTP_DIRECTORY", None)
     if args[:1] == ("up",) and "frontend" in args and e.get("MUMIX_SMTP_PRODUCTION_DIRECTORY") == str(ROOT.parents[1]):
@@ -130,29 +131,16 @@ def admin(rev=None):
     count=sql("SELECT count(*) FROM public.accounts WHERE role='admin'",rev)
     require(count in ("0","1"),"Jumlah admin tidak valid; investigasi akun existing.")
     if count=="1":
+        os.environ.pop("ADMIN_PASSWORD", None)
         print("Admin Booking sudah tersedia; tidak direset.")
         return
-    username = input("Username admin Booking: ").strip()
-    require(0<len(username)<=150,"Username tidak valid.")
-    password = getpass.getpass("Password admin (min 15): ")
-    require(15<=len(password)<=128 and password==getpass.getpass("Ulangi password: "), "Password tidak valid.")
+    username, password = shared_admin.read_bootstrap(
+        validate=lambda identity, secret: len(identity) <= 150)
     compose("--profile","provision","run","--rm","-T","--no-deps","migrate","scripts/admin.mjs",username,input=password+"\n",text=True,rev=rev)
 
 def reset_admin_password(rev):
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
-        raise SystemExit("Reset memerlukan terminal interaktif.")
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        try:
-            identity = input("Username Admin: ").strip().lower()
-            password = getpass.getpass("Password baru (minimal 15 karakter): ")
-            confirm = getpass.getpass("Ulangi password: ")
-        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
-            raise SystemExit("Reset dibatalkan.") from None
-    if not identity or not 15 <= len(password) <= 128 or password != confirm:
-        raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
-    require(len(identity)<=150, "Username tidak valid.")
+    identity, password = shared_admin.read_reset(
+        validate=lambda identity, secret: len(identity) <= 150)
     compose("--profile","provision","run","--rm","-T","--no-deps","--pull","never","migrate",
             "scripts/admin.mjs",identity,"reset-password",input=password+"\n",text=True,rev=rev)
 
