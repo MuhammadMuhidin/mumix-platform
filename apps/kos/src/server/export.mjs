@@ -1,0 +1,4 @@
+import {workbook} from './xlsx.mjs';
+import {renderProductPdf,documentFilename} from './pdf-document.mjs';
+import {HttpError} from './db.mjs';
+export async function exportResponse(doc,format){if(!['pdf','xlsx'].includes(format))throw new HttpError(400,'Format tidak didukung.');if(format==='pdf'&&doc.rows.length>300)throw new HttpError(422,'PDF maksimal 300 baris; perkecil periode atau gunakan Excel.');const bytes=format==='pdf'?await renderProductPdf(doc):workbook([[doc.tenant],[doc.title],['Periode',doc.from,doc.to,doc.timezone],...doc.summary,[],doc.columns,...doc.rows].map(row=>row.map(v=>v??'')));return new Response(new Uint8Array(bytes),{headers:{'Content-Type':format==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="'+documentFilename(doc)+'.'+format+'"','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});}
