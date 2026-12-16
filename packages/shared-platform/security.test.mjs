@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPasswordVerifier, digest, opaqueToken, sameSecret } from "./security.mjs";
+import { createPasswordVerifier, digest, opaqueToken, sameSecret, SESSION_SECONDS, PASSWORD_MIN, PASSWORD_MAX, ARGON2_COST, SESSION_COOKIE_OPTIONS } from "./security.mjs";
 
 test("existing token encodings preserve 256 bits of entropy", () => {
   for (const encoding of ["hex", "base64url"]) {
@@ -46,4 +46,14 @@ test("failed dummy creation retries without swallowing verification errors", asy
   assert.equal(await matches(null, "password"), false);
   assert.equal(attempts, 2);
   await assert.rejects(matches("invalid", "password"), /verify failure/);
+});
+
+test("common session and password policy is explicit and immutable", () => {
+  assert.equal(SESSION_SECONDS, 43200);
+  assert.equal(PASSWORD_MIN, 15);
+  assert.equal(PASSWORD_MAX, 128);
+  assert.deepEqual(ARGON2_COST, { memoryCost: 65536, timeCost: 3, parallelism: 1 });
+  assert.deepEqual(SESSION_COOKIE_OPTIONS, { httpOnly: true, secure: true, sameSite: "strict", path: "/" });
+  assert.equal(Object.isFrozen(ARGON2_COST), true);
+  assert.equal(Object.isFrozen(SESSION_COOKIE_OPTIONS), true);
 });

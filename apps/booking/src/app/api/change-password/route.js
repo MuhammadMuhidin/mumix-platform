@@ -1,6 +1,6 @@
 // @ts-nocheck
 import {handler,json,reply} from '../../../server/http.mjs';
-import {changePassword,checkOrigin,session,sessionCookies,cookieOptions} from '../../../server/auth.mjs';
+import {changePassword,checkOrigin,session,sessionCookies,cookieOptions,SESSION_SECONDS} from '../../../server/auth.mjs';
 import {limit} from '../../../server/rate.mjs';
 import {HttpError} from '../../../server/db.mjs';
 export const POST=handler(async req=>{
@@ -9,5 +9,5 @@ export const POST=handler(async req=>{
  const input=await json(req);
  if(!input||typeof input!=='object'||Object.keys(input).length!==3||typeof input.current!=='string'||typeof input.password!=='string'||input.password!==input.confirmation)throw new HttpError(400,'Konfirmasi kata sandi tidak cocok atau data tidak valid');
  const raw=await changePassword(req.cookies.get(name)?.value,admin,input.current,input.password);
- const res=reply({ok:true,passwordChanged:!raw});res.cookies.set(name,raw??'',{...cookieOptions(),maxAge:raw?28800:0});return res;
+ const res=reply({ok:true,passwordChanged:!raw});res.cookies.set(name,raw??'',{...cookieOptions(),maxAge:raw?SESSION_SECONDS:0});return res;
 });
