@@ -219,8 +219,7 @@ def main(action):
         operator_state.directory(STATE / "migration-backups")
     except (OSError, ValueError) as error:
         fail(f"Preflight state Order gagal: {error}. Jangan hapus state atau volume.")
-    with (STATE / "operator.lock").open("a") as lock:
-        shared_config.lock_exclusive(lock)
+    with operator_state.exclusive_lock(STATE / "operator.lock"):
         legacy = STATE / "stack.env"
         current = ROOT / ".env"
         if (legacy.exists() or legacy.is_symlink()) and (current.exists() or current.is_symlink()):
@@ -274,16 +273,14 @@ def main(action):
         if action in ("build","deploy","update"):
             if run("git","status","--porcelain","--untracked-files=normal","--",".",capture=True):
                 fail("Checkout Order harus bersih.")
-            if active and not pending and active["revision"] == rev:
+            decision = (operator_state.rollout_decision(action, active, pending, rev)
+                        if action != "build" else "verify" if active and not pending and active["revision"] == rev else "rollout")
+            if decision == "verify":
                 verify(rev,active)
                 if image_id(rev) != active["image"]:
                     fail("Tag image aktif berbeda dari release.")
                 print("Revisi aktif sudah terverifikasi.")
                 return
-            if action == "deploy" and active:
-                fail("Order sudah memiliki release; gunakan update.")
-            if action == "update" and not active:
-                fail("Tidak ada release aktif; gunakan deploy.")
             if resume == "1" and (not pending or active):
                 fail("Tidak ada initial deploy pending yang dapat dipulihkan.")
             if pending and pending["revision"] != rev:
@@ -352,6 +349,8 @@ def main(action):
             verify(rev, active)
             reset_admin_password(rev)
         elif action == "admin":
+            operator_state.require_admin_release(active, pending, current_revision())
+            verify(rev, active)
             ensure_admin(rev)
         elif action == "restart":
             if pending:

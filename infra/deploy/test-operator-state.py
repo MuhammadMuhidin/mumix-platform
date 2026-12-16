@@ -74,6 +74,39 @@ class OperatorStateTests(unittest.TestCase):
                         link.unlink()
             self.assertFalse((root / "missing").exists())
 
+    def test_exclusive_lock_rejects_contention_and_symlink(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "operator.lock"
+            with operator_state.exclusive_lock(path):
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                with self.assertRaisesRegex(SystemExit, "Operasi lain"):
+                    with operator_state.exclusive_lock(path):
+                        self.fail("lock was not exclusive")
+            with operator_state.exclusive_lock(path):
+                pass
+            path.unlink()
+            path.symlink_to(Path(root) / "missing")
+            with self.assertRaises(SystemExit):
+                with operator_state.exclusive_lock(path):
+                    self.fail("symlink lock accepted")
+
+    def test_rollout_and_admin_policy(self):
+        current = {"revision": "a" * 40}
+        rev = current["revision"]
+        self.assertEqual(operator_state.rollout_decision("deploy", None, None, rev), "rollout")
+        self.assertEqual(operator_state.rollout_decision("deploy", current, None, rev), "verify")
+        self.assertEqual(operator_state.rollout_decision("update", current, None, rev), "verify")
+        self.assertEqual(operator_state.rollout_decision("update", current, {"revision": rev}, rev), "rollout")
+        self.assertEqual(operator_state.rollout_decision("update", current, None, "b" * 40), "rollout")
+        with self.assertRaises(SystemExit):
+            operator_state.rollout_decision("deploy", current, None, "b" * 40)
+        with self.assertRaises(SystemExit):
+            operator_state.rollout_decision("update", None, None, rev)
+        operator_state.require_admin_release(current, None, rev)
+        for release, pending, revision in ((None, None, rev), (current, {"revision": rev}, rev), (current, None, "b" * 40)):
+            with self.assertRaises(SystemExit):
+                operator_state.require_admin_release(release, pending, revision)
+
     def test_private_json_reader_and_legacy_normalization(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "release.json"

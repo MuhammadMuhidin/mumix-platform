@@ -175,12 +175,12 @@ def resume_active_frontend(prior, pending, pending_path):
 def rollout(action, prior, pending, record_path, pending_path):
     clean()
     expected=schema()
-    require((action=="deploy" and prior is None) or (action=="update" and prior is not None),"Gunakan deploy untuk instalasi baru dan update untuk existing.")
+    decision = operator_state.rollout_decision(action, prior, pending, revision)
     if pending:
         pending_compatible(pending,revision,action,expected)
     if prior and not pending:
         verify_release(prior)
-        if prior["revision"]==revision:
+        if decision == "verify":
             print("Revisi Booking sudah aktif dan sehat.")
             return
     volume_names = set(output(["docker", "volume", "ls", "--format", "{{.Name}}"]).splitlines())
@@ -238,8 +238,7 @@ def main():
         operator_state.directory(STATE / "migration-backups")
     except (OSError, ValueError) as error:
         raise SystemExit(f"Preflight state Booking gagal: {error}. Jangan hapus state atau volume.") from None
-    with (STATE/"operator.lock").open("a") as lock:
-        shared_config.lock_exclusive(lock)
+    with operator_state.exclusive_lock(STATE / "operator.lock"):
         legacy=STATE/"stack.env"
         current=ROOT/".env"
         require(not ((legacy.exists() or legacy.is_symlink()) and (current.exists() or current.is_symlink())),
@@ -331,7 +330,8 @@ def main():
             verify_release(prior)
             reset_admin_password(prior["revision"])
         elif action=="admin":
-            require(not pending and prior and prior["revision"]==revision,"Gunakan checkout rilis aktif untuk bootstrap admin.")
+            operator_state.require_admin_release(prior, pending, revision)
+            verify_release(prior)
             admin(prior["revision"])
         elif action=="status":
             compose("ps",rev=prior["revision"] if prior else revision)
