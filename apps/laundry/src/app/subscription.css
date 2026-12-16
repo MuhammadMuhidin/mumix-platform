@@ -1,0 +1,33 @@
+/* Canonical: design-system/subscription.css. Synced into independent product build contexts. */
+.mumix-subscription-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;align-items:stretch;min-width:0}
+.mumix-subscription-grid .mumix-subscription-card{display:flex;flex-direction:column;gap:9px;min-width:0;margin:0;padding:clamp(16px,2.5vw,26px);background:#fff;color:#12333a;border:1px solid #e3ded3;border-radius:20px;box-shadow:0 10px 30px #12333a0a;box-sizing:border-box;font:400 .94rem/1.5 system-ui,sans-serif}
+.mumix-subscription-grid .mumix-subscription-featured{border:2px solid var(--mumix-product-accent);background:linear-gradient(150deg,var(--mumix-product-soft),#fff)}
+.mumix-subscription-card :is(p,h2,h3){margin:0;overflow-wrap:anywhere}
+.mumix-subscription-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.mumix-subscription-card .mumix-subscription-heading h3{font:750 1.1rem/1.3 system-ui,sans-serif;color:#12333a}
+.mumix-subscription-highlight,.mumix-subscription-saving{display:inline-block;border-radius:999px;padding:4px 9px;font:750 .73rem/1.35 system-ui,sans-serif}
+.mumix-subscription-highlight{color:var(--mumix-product-accent);background:var(--mumix-product-soft)}
+.mumix-subscription-saving{color:#215d3f;background:#e4f1e7}
+.mumix-subscription-reference{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#526469;font-weight:600}
+.mumix-subscription-reference del{text-decoration-thickness:1.5px}
+.mumix-subscription-card .mumix-subscription-price{color:#12333a;font:800 clamp(1.8rem,3vw,2.5rem)/1.12 system-ui,sans-serif;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.mumix-subscription-card .mumix-subscription-meta{color:#526469;font-size:.85rem}
+.mumix-subscription-card .mumix-subscription-description{white-space:pre-line;color:#486368}
+.mumix-subscription-actions{display:grid;gap:8px;margin-top:auto;padding-top:8px}
+.mumix-subscription-card :is(.mumix-subscription-cta,.mumix-subscription-details){display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;max-width:100%;padding:10px 12px;margin:0;box-sizing:border-box;border-radius:11px;font:700 .88rem/1.4 system-ui,sans-serif;text-decoration:none;box-shadow:none;cursor:pointer}
+.mumix-subscription-card .mumix-subscription-cta{background:var(--mumix-product-accent);border:1px solid var(--mumix-product-accent);color:#fff}
+.mumix-subscription-card .mumix-subscription-cta:hover:not(:disabled){background:var(--mumix-product-dark);border-color:var(--mumix-product-dark);color:#fff;text-decoration:none}
+.mumix-subscription-card .mumix-subscription-cta:disabled{background:#e7ebed;border-color:#dce3e6;color:#526469;cursor:not-allowed;opacity:1}
+.mumix-subscription-card .mumix-subscription-details{background:var(--mumix-product-soft);color:var(--mumix-product-accent);border:1px solid var(--mumix-product-tint);text-align:left;justify-content:space-between}
+.mumix-subscription-details span:nth-child(2){flex:1}
+.mumix-subscription-card :is(a,button):focus-visible{outline:2px solid var(--mumix-product-accent);outline-offset:3px}
+.mumix-subscription-card .mumix-subscription-dialog{position:fixed;inset:0;margin:auto;width:min(92vw,560px);max-width:92vw;max-height:85dvh;overflow:auto;border:1px solid #dce5df;border-radius:20px;padding:0;background:#fff;color:#12333a;box-shadow:0 20px 80px #12333a40;box-sizing:border-box}
+.mumix-subscription-dialog::backdrop{background:#12333a99}
+.mumix-subscription-dialog-inner{display:grid;gap:14px;padding:clamp(16px,4vw,26px)}
+.mumix-subscription-dialog ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.mumix-subscription-dialog li{display:flex;gap:10px;font-size:.9rem}
+.mumix-subscription-dialog li span{color:var(--mumix-product-accent);font-weight:750}
+.mumix-subscription-dialog dl{margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px;font-size:.85rem}
+.mumix-subscription-dialog dt{color:#486368}
+.mumix-subscription-dialog dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+@media(max-width:760px){.mumix-subscription-grid{grid-template-columns:minmax(0,1fr);gap:10px}.mumix-subscription-grid .mumix-subscription-card{padding:16px}}

@@ -1,0 +1,43 @@
+/* Shared storefront reference; isolated from product-specific loading styles. */
+.mumix-landing-skeleton {
+  box-sizing: border-box;
+  width: min(68rem, calc(100% - 2rem));
+  margin: 2rem auto 4rem;
+  padding-block: clamp(2rem, 7vw, 5rem);
+  min-width: 0;
+}
+.mumix-landing-skeleton * { box-sizing: border-box; }
+.mumix-landing-skeleton-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+/* Cash, Order and Booking already have a main wrapper. Avoid double padding. */
+body[data-mumix-product] > main:has(> .mumix-landing-skeleton) {
+  width: 100%; max-width: none; padding: 0; margin: 0;
+}
+.mumix-landing-skeleton-block {
+  border-radius: .55rem;
+  background: #e6ebe5;
+  animation: mumix-landing-skeleton-pulse 1.35s ease-in-out infinite alternate;
+}
+.mumix-landing-skeleton-heading { width: min(75%, 22rem); height: clamp(2rem, 6vw, 3.5rem); }
+.mumix-landing-skeleton-line { width: 88%; height: .95rem; }
+.mumix-landing-skeleton-short { width: 48%; }
+.mumix-landing-skeleton-image { aspect-ratio: 16 / 9; }
+.mumix-landing-skeleton-card {
+  display: grid; align-content: start; gap: .75rem;
+  border: 1px solid #e6ebe5; border-radius: .85rem; padding: 1rem; min-width: 0;
+}
+.mumix-landing-skeleton-grid, .mumix-landing-skeleton-content {
+  display: grid; gap: 1rem; align-content: start; min-width: 0;
+}
+.mumix-landing-skeleton-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@keyframes mumix-landing-skeleton-pulse { to { opacity: .55; } }
+@media (max-width: 44rem) {
+  .mumix-landing-skeleton { margin-top: 1.25rem; }
+  .mumix-landing-skeleton-grid { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-landing-skeleton-block { animation: none; }
+}
+@media print { .mumix-landing-skeleton { display: none !important; } }
