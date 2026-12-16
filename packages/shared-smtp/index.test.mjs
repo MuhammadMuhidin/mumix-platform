@@ -109,7 +109,7 @@ test('Prisma query bindings preserve repeated and out-of-order parameters separa
 });
 
 test('email change notice uses old address and contains no credential or recovery link', () => {
-  for (const product of ['order', 'booking', 'cash']) {
+  for (const product of ['order', 'booking', 'cash', 'kos', 'laundry', 'absen']) {
     const message = renderEmailChangeNotice(product, { to: 'old@example.test', messageId: '<notice@example.test>' });
     assert.equal(message.to, 'old@example.test');
     assert.match(message.subject, /Permintaan perubahan email akun/);

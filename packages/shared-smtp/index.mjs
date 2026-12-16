@@ -2,7 +2,7 @@ import { Buffer } from 'node:buffer';
 import { randomBytes, createHash, createCipheriv, createDecipheriv } from 'node:crypto';
 
 export const TOKEN_TTL = Object.freeze({ setup: 86_400, reset: 1_800, 'email-change': 1_800 });
-const names = Object.freeze({ order: 'Mumix Resto', booking: 'Mumix Reservasi', cash: 'Mumix Kas' });
+const names = Object.freeze({ order: 'Mumix Resto', booking: 'Mumix Reservasi', cash: 'Mumix Kas', kos: 'Mumix Kos', laundry: 'Mumix Laundry', absen: 'Mumix Absen' });
 const tokenPattern = /^[a-f0-9]{64}$/;
 const emailPattern = /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?\.[a-zA-Z]{2,63}$/;
 
