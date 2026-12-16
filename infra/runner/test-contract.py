@@ -279,6 +279,31 @@ prepare_images
             if failure == ("integration", "order"):
                 self.assertNotIn("security", calls["order"])
 
+    def test_wsl_full_slot_isolation(self):
+        source = (ROOT / "wsl-slot-check.sh").read_text()
+        for marker in ("mumix-ci-$slot", "/run/user/$uid/docker.sock", "name=rootless",
+                       "systemd 2", "cgroup.controllers", "$HOME/.local/share/docker"):
+            self.assertIn(marker, source)
+        lifecycle = (ROOT / "wsl-ci.sh").read_text()
+        self.assertIn('wsl-slot-check.sh', lifecycle)
+        self.assertIn('MUMIX_CI_PRIVATE_REPO', lifecycle)
+        self.assertIn('wsl-slot-check.sh "$PRODUCT" empty', lifecycle)
+        pool = (ROOT / "wsl-pool.sh").read_text()
+        self.assertIn("user@$uid.service.d", pool)
+        self.assertIn("memory.max", pool)
+        self.assertIn("pids.max", pool)
+        self.assertIn("cpu.max", pool)
+        self.assertIn("registration-token", pool)
+        self.assertIn("verify_registry", pool)
+        self.assertIn("total == 1 && ready == 1", pool)
+        self.assertIn("containers=$(docker ps -aq) || die", source)
+        self.assertIn("clean-workspace)", lifecycle)
+        self.assertIn("ACTIONS_RUNNER_HOOK_JOB_STARTED", (ROOT / "wsl-slot-register.sh").read_text())
+        for port in (53310, 53311, 53312):
+            self.assertIn(f"scanner_port={port}", lifecycle)
+        overlay = (ROOT.parents[1] / "infra/scanner/docker-compose.dev.yml").read_text()
+        self.assertIn("127.0.0.1:${SHARED_SCANNER_DEV_PORT:-53310}:3310", overlay)
+
     def test_lightweight_fixture_isolation(self):
         runner = (ROOT / "wsl-ci.sh").read_text()
         integration = (ROOT / "integration.sh").read_text()

@@ -1,13 +1,39 @@
-# CI WSL (manual, dedicated runner)
+# Full CI on WSL — four independent runner slots
 
-The single Full Platform CI workflow targets `[self-hosted, Linux, X64, mumix-v1-wsl]`. Assign the custom label to one non-root runner dedicated to this repository on a separate WSL environment with its own local Docker daemon. Full CI uses one job and four parallel product workers for all; no extra runner slots are needed. Do not share a daemon or runner with production or another project. Docker Desktop's shared daemon is not suitable if it contains other resources. The preflight rejects a remote endpoint, non-WSL kernel, containers, volumes or non-default networks; no automatic global cleanup or prune. Use only a trusted, reviewed ref and do not run untrusted PRs. A public repository with a persistent runner increases risk: prefer private repository and dedicated disposable VM/WSL with no production credentials, host mounts or access to production networks. Manual dispatch is not a security boundary.
+Only one GitHub workflow is active. Shared Contracts runs on the Landing slot; Landing, Order, Booking and Cash then run as independent jobs with their own stage logs and outcomes. Final Verification requires the shared job and every selected product to succeed; unselected products must be skipped. Rerun failed jobs without rebuilding successful products. Runs are manually dispatched and serialized across this repository.
 
-Prerequisites: WSL2 Linux x64, Git, Python 3, GNU make, curl, PostgreSQL client (psql), native npm build tools, Docker Engine with BuildKit and Compose, and Chromium system libraries (install Playwright dependencies once as administrator; CI does not run sudo). Node 24.22.3 is selected by the pinned setup-node action. Start runner in its registered directory using `./run.sh`. Do not run simultaneous runners sharing this Docker daemon. The workflow serializes runs on the dedicated daemon; workers within a run are parallel.
+Each slot uses a separate unprivileged Linux account, rootless Docker daemon/socket/data root, checkout, runner service and private caches. The common scanner image/contract is rebuilt and started within each product daemon, never shared between independent jobs. The host ports are reserved as follows: Order app 3140, scanner 53311; Booking app 3151, scanner 53312; Cash app 3000, DB 55432, S3 59000, scanner 53310. Landing uses no published port. All published ports bind loopback; they are not a security boundary between users of the same WSL host.
 
-- Full (only active workflow): four parallel workers use independent product stacks and caches; one centrally owned shared-dev scanner is built and started before the workers and cleaned after they finish. All existing shared gates, production builds, integration and security/image scans, plus browser E2E for Cash, Order and Booking. Landing verifies built Nginx and rendered HTML; there is no additional browser suite. Manual acceptance and disaster-recovery drill remain separate from CI.
-- The workflow cleans only their own test stack. If a cancellation or failed cleanup leaves resources, inspect and remove only the known CI fixtures before rerunning; the next preflight fails closed. Cached Docker images may remain; Cash rebuilds the selected revision and dependency images at the build phase. No volume resets or global pruning.
+**Do not run on a production host or a shared Docker Desktop daemon.** A self-hosted runner on a public repo is risky; make the repository private before using this design, run only reviewed revisions, keep the WSL environment dedicated to CI without production credentials, mounts or network access. Rootless isolation reduces privilege but does not equal a separate VM. Disable Windows interop/automount on a dedicated CI distribution and verify private network reachability separately. Do not run untrusted PRs. CI never changes host firewall, Docker services or account permissions.
 
-The following legacy ephemeral runner documentation is retained for local isolated tooling only. CI Light is no longer a GitHub Actions workflow.
+## Provision once
+
+Requires WSL2 x64 with systemd, cgroup v2, native Docker Engine CLI/Compose and rootless extras (not Docker Desktop), uidmap, slirp4netns, dbus-user-session, curl, Git, Python 3, GNU make, native npm tooling and GitHub runner/Chromium OS dependencies. Review the official Docker rootless setup (https://docs.docker.com/engine/security/rootless/) and resource delegation guidance (https://docs.docker.com/engine/security/rootless/tips/). In particular CPU, memory and PIDs must be delegated to user services. If required, configure systemd's user@.service Delegate=cpu cpuset io memory pids in a host-reviewed drop-in, reload systemd and restart the affected user sessions. Do not modify production services.
+
+Use a dedicated WSL2 distribution; preserve existing configuration and set these entries in its /etc/wsl.conf, then restart **that distribution** from Windows:
+```ini
+[boot]
+systemd=true
+[automount]
+enabled=false
+[interop]
+enabled=false
+appendWindowsPath=false
+```
+Install host prerequisites and Chromium dependencies before registration. All three browser suites currently pin Playwright 1.65.1; on a supported Debian/Ubuntu host with npm, an administrator can run `npx --yes playwright@1.65.1 install-deps chromium` after reviewing the package and commands. No sudo or OS installation happens in CI. WSL services alone do not keep an instance alive; keep a WSL client session open while runners must remain available.
+
+From the normal WSL administrator account, authenticate GitHub CLI with repository administration access (`gh auth login` if needed); change repository visibility to private in GitHub before registering. Then use the reviewed branch:
+```bash
+bash infra/runner/wsl-pool.sh setup
+bash infra/runner/wsl-pool.sh status
+```
+The setup creates only the four dedicated accounts, checks non-overlapping subordinate IDs, installs scoped systemd delegation drop-ins, starts independent rootless daemons, verifies actual CPU/memory/PID limits using a pinned image, and registers one listener per slot. It requests short-lived registration tokens via the authenticated administrator's gh CLI, never passing the gh credential to slot accounts. Existing conflicting or incomplete installations stop for inspection; no automatic removal, broad systemd overrides or global cleanup. The installed host hook checks daemon ownership, empty state and reserved ports before each job's checkout. The workflow additionally rejects public-repository runs; this guard is defense in depth, not protection from untrusted workflows on a public repository.
+
+If setup reports a missing systemd controller on an existing account, review its workloads before restarting only that user service. Existing LENOVO runner must be stopped/removed from this repository after old CI finishes; the new label selectors do not use it. Setup and status fail unless the four names mumix-wsl-landing, mumix-wsl-order, mumix-wsl-booking, mumix-wsl-cash each have exactly one matching online label. After artifact upload and successful resource cleanup, disposable product checkout state is removed; if cleanup fails, preserve it for recovery.
+
+Run Platform CI → all on the PR branch. Review each job and Final Verification. Failed job can be rerun with GitHub's Re-run failed jobs. If a job was interrupted, inspect only its daemon under the matching Linux account; do not prune global resources or remove volumes blindly. Preflight refuses residual containers, volumes or non-default networks, and checks rootless ownership and cgroup delegation. The workflow does not automatically repair unsafe state. Manual acceptance and disaster-recovery drill remain separate.
+
+The following legacy tooling remains local-only and is not a registered workflow.
 
 # CI runner (ephemeral, no build)
 
