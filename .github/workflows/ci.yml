@@ -92,6 +92,8 @@ jobs:
           python3 -B infra/docker/check-node-bases.py || failed=1
           exit "$failed"
 
+  # Independent product jobs: no cross-product dependencies. GitHub schedules
+  # them concurrently when isolated WSL runner slots are available.
   landing:
     name: Landing
     needs: scope

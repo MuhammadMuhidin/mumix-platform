@@ -7,7 +7,7 @@ source "$root/infra/runner/ci-environment.sh"
 if [[ ${MUMIX_WSL_CI:-} == 1 ]]; then
   ci_disposable
   [[ "$root" == "$(realpath "${GITHUB_WORKSPACE:?}")" && -n ${RUNNER_TEMP:-} && $(id -u) != 0 ]]
-  npm_config_cache="$RUNNER_TEMP/mumix-v1-npm-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
+  npm_config_cache="$RUNNER_TEMP/mumix-v1-npm-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}-${2:?}"
 else
   [[ "${RUNNER_ENVIRONMENT:-}" == self-hosted && "${MUMIX_CI_RUNNER:-}" == 1 ]]
   [[ "$(id -u)" == 1001 && "$HOME" == /home/runner && ! -S /var/run/docker.sock ]]
@@ -16,7 +16,7 @@ fi
 [[ "$(node --version)" == v24.22.3 ]]
 export CI=true NODE_OPTIONS=--max-old-space-size=1536 npm_config_cache
 export NEXT_TELEMETRY_DISABLED=1
-# All app checks run sequentially in the dedicated Actions checkout.
+# Each product retains ordered stages; WSL products run independently.
 stage="${1:-}"
 product="${2:-}"
 case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup|cleanup-all) ;; *) exit 2;; esac

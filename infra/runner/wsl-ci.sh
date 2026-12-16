@@ -24,7 +24,19 @@ empty_daemon(){
     case "$network" in bridge|host|none|'') ;; *) die "Non-CI network exists: $network";; esac
   done <<< "$networks"
 }
-fixture="mumix-v1-light-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
+fixture_prefix="mumix-v1-light-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
+# Distinct PostgreSQL clusters prevent role, database and cleanup interference.
+fixture_port() {
+  case "$1" in order) echo 55441 ;; booking) echo 55442 ;; cash) echo 55443 ;; *) return 2 ;; esac
+}
+selected_products() {
+  case "${PRODUCT:-}" in
+    all) printf '%s\n' order booking cash ;;
+    order|booking|cash) printf '%s\n' "$PRODUCT" ;;
+    landing) ;;
+    *) return 2 ;;
+  esac
+}
 case "${1:-}" in
   preflight)
     empty_daemon
@@ -35,26 +47,40 @@ case "${1:-}" in
   start-light)
     ci_disposable
     command -v psql >/dev/null
-    docker run -d --rm --name "$fixture" --label "org.mumix.ci.run=$fixture" \
-      --memory=768m --cpus=1 --pids-limit=128 --security-opt=no-new-privileges \
-      --tmpfs /var/lib/postgresql/data:rw,nosuid,nodev,size=512m \
-      -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD=mumix-ci-disposable-fixture \
-      postgres:17.12-alpine3.24@sha256:077a1443ef005d4b796aff69027438245e61d5eebc7901c1dd8cbad43b88438f \
-      postgres -c cluster_name=mumix-ci-disposable -c shared_buffers=64MB -c max_connections=40 >/dev/null
-    export PGPASSWORD=mumix-ci-disposable-fixture
-    for ((i=0;i<90;i++)); do
-      if [[ $(psql -XAt -h 127.0.0.1 -U postgres -d postgres -c 'SHOW cluster_name' 2>/dev/null || :) == mumix-ci-disposable ]]; then exit 0; fi
-      sleep 2
+    selected=$(selected_products)
+    for product in $selected; do
+      fixture="$fixture_prefix-$product"
+      port=$(fixture_port "$product")
+      docker run -d --rm --name "$fixture" --label "org.mumix.ci.run=$fixture" \
+        --memory=768m --cpus=2 --pids-limit=128 --security-opt=no-new-privileges \
+        --tmpfs /var/lib/postgresql/data:rw,nosuid,nodev,size=512m \
+        -p "127.0.0.1:$port:5432" -e POSTGRES_PASSWORD=mumix-ci-disposable-fixture \
+        postgres:17.12-alpine3.24@sha256:077a1443ef005d4b796aff69027438245e61d5eebc7901c1dd8cbad43b88438f \
+        postgres -c "cluster_name=mumix-ci-disposable-$product" -c shared_buffers=64MB -c max_connections=40 >/dev/null
     done
-    die 'Lightweight PostgreSQL fixture failed readiness.'
+    export PGPASSWORD=mumix-ci-disposable-fixture PGCONNECT_TIMEOUT=3
+    for product in $selected; do
+      port=$(fixture_port "$product")
+      ready=0
+      for ((i=0;i<90;i++)); do
+        if [[ $(psql -XAt -h 127.0.0.1 -p "$port" -U postgres -d postgres -c 'SHOW cluster_name' 2>/dev/null || :) == "mumix-ci-disposable-$product" ]]; then ready=1; break; fi
+        sleep 2
+      done
+      [[ $ready == 1 ]] || die "Lightweight PostgreSQL fixture failed readiness: $product"
+    done
     ;;
   stop-light)
     ci_disposable
-    if docker container inspect "$fixture" >/dev/null 2>&1; then
-      [[ $(docker inspect --format '{{index .Config.Labels "org.mumix.ci.run"}}' "$fixture") == "$fixture" ]] || die 'Fixture ownership mismatch.'
-      docker rm -f "$fixture" >/dev/null
-    fi
+    failed=0
+    for product in order booking cash; do
+      fixture="$fixture_prefix-$product"
+      if docker container inspect "$fixture" >/dev/null 2>&1; then
+        [[ $(docker inspect --format '{{index .Config.Labels "org.mumix.ci.run"}}' "$fixture") == "$fixture" ]] || die 'Fixture ownership mismatch.'
+        docker rm -f "$fixture" >/dev/null || failed=1
+      fi
+    done
     empty_daemon
+    exit "$failed"
     ;;
   assert-clean) ci_disposable; empty_daemon ;;
   *) exit 2 ;;

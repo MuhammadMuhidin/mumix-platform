@@ -1,4 +1,5 @@
-"""Sequential all-product lightweight CI; reuse existing guarded stages."""
+"""Parallel lightweight WSL checks; each product retains ordered stages."""
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import subprocess
@@ -17,26 +18,34 @@ def stages(product):
             *(("integration",) if product != "landing" else ()), "security")
 
 
-def run_all(execute, report):
-    results = dict.fromkeys(PRODUCTS, "SKIPPED")
-    for product in PRODUCTS:
-        print(f"::group::{product.upper()} lightweight CI", flush=True)
-        failed = None
-        try:
-            for stage in stages(product):
-                print(f"=== {product}: {STAGE_NAMES[stage]} ===", flush=True)
-                if execute(stage, product):
-                    failed = stage
-                    break
-        finally:
-            print(f"=== {product}: Cleanup ===", flush=True)
-            clean = execute("cleanup-all", product)
-            print("::endgroup::", flush=True)
-        if clean:
-            results[product] = "FAIL (cleanup)"
-            print("::error::Cleanup failed; remaining products skipped.", flush=True)
-            break
-        results[product] = f"FAIL ({failed})" if failed else "PASS"
+def run_product(product, execute):
+    failed = None
+    try:
+        for stage in stages(product):
+            print(f"=== {product}: {STAGE_NAMES[stage]} ===", flush=True)
+            if execute(stage, product):
+                failed = stage
+                break
+    finally:
+        print(f"=== {product}: Cleanup ===", flush=True)
+        clean = execute("cleanup-all", product)
+    if clean:
+        return "FAIL (cleanup)"
+    return f"FAIL ({failed})" if failed else "PASS"
+
+
+def run_all(execute, report, *, parallel=True):
+    # Independent products run together on WSL; the legacy low-memory
+    # ephemeral runner remains sequential when explicitly used.
+    results = {}
+    with ThreadPoolExecutor(max_workers=len(PRODUCTS) if parallel else 1) as pool:
+        futures = {product: pool.submit(run_product, product, execute) for product in PRODUCTS}
+        for product, future in futures.items():
+            try:
+                results[product] = future.result()
+            except Exception as exc:
+                print(f"::error::{product}: {exc}", flush=True)
+                results[product] = "FAIL (worker)"
     report(results)
     return 0 if all(value == "PASS" for value in results.values()) else 1
 
@@ -61,4 +70,4 @@ def report(results):
 
 
 if __name__ == "__main__":
-    raise SystemExit(run_all(execute, report))
+    raise SystemExit(run_all(execute, report, parallel=os.environ.get("MUMIX_WSL_CI") == "1"))

@@ -128,6 +128,8 @@ class OperationsTests(unittest.TestCase):
         shutil.copy(ROOT / "Makefile", root)
         shutil.copytree(ROOT / "infra/deploy", root / "infra/deploy")
         shutil.copytree(ROOT / "infra/scanner", root / "infra/scanner")
+        (root / "infra/runner").mkdir()
+        shutil.copy(ROOT / "infra/runner/ci-environment.sh", root / "infra/runner/ci-environment.sh")
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         subprocess.run(["git", "add", "."], cwd=root, check=True)
         subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.test",

@@ -5,7 +5,7 @@ cleanup_fixture(){ :; }
 if [[ "${MUMIX_CI_LOOPBACK_FIXTURE:-}" == 1 ]]; then
   [[ "${CI:-}" == true && "${MUMIX_CI_FIXTURE_PASSWORD:-}" == mumix-ci-disposable-fixture ]]
   export PGPASSWORD="$MUMIX_CI_FIXTURE_PASSWORD"
-  [[ "$(psql -XAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -c 'SHOW cluster_name')" == mumix-ci-disposable ]]
+  [[ "$(psql -XAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -c 'SHOW cluster_name')" == "${MUMIX_CI_FIXTURE_CLUSTER:-mumix-ci-disposable}" ]]
   psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -c 'CREATE DATABASE order_test'
   psql_test() { psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d order_test "$@"; }
 else

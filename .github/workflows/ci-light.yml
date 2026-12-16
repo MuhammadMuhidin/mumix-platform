@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       product:
-        description: Produk (all = berurutan dalam satu job WSL)
+        description: Produk (all = paralel dalam satu job WSL)
         type: choice
         required: true
         options: [all, landing, order, booking, cash]
@@ -16,7 +16,7 @@ jobs:
   source-checks:
     name: Lightweight checks (${{ inputs.product }})
     runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
-    timeout-minutes: ${{ inputs.product == 'all' && 150 || 30 }}
+    timeout-minutes: 60
     env:
       PRODUCT: ${{ inputs.product }}
     steps:
@@ -65,7 +65,7 @@ jobs:
         if: inputs.product != 'landing'
         id: fixture
         run: bash infra/runner/wsl-ci.sh start-light
-      - name: All products (sequential)
+      - name: All products (parallel)
         if: inputs.product == 'all'
         run: python3 -B infra/runner/ci-all.py
       - name: Setup

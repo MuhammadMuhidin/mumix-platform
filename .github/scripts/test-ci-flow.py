@@ -47,7 +47,8 @@ class FlowTests(unittest.TestCase):
         self.assertIn("wsl-ci.sh stop-light", source)
         self.assertIn("contents: read", source)
         self.assertIn("persist-credentials: false", source)
-        self.assertIn("timeout-minutes: ${{ inputs.product == 'all' && 150 || 30 }}", source)
+        self.assertIn("timeout-minutes: 60", source)
+        self.assertIn("All products (parallel)", source)
         self.assertNotIn("continue-on-error:", source)
         self.assertIn("if: always()", source)
         self.assertNotRegex(source, r"(?im)^\s*(?:run: )?docker\s")
@@ -67,11 +68,12 @@ class FlowTests(unittest.TestCase):
             self.assertEqual(source.count(command), 1)
         self.assertIn('cleanup-all "$PRODUCT"', source)
 
-    def test_product_order(self):
+    def test_parallel_product_jobs_and_ordered_phases(self):
         jobs = re.findall(r"(?m)^  ([a-z0-9_]+):$", WORKFLOW.split("\njobs:\n", 1)[1])
         self.assertEqual(jobs, ["scope", "landing", "cash", "order", "booking", "verification"])
         for name in GATES[:-1]:
             self.assertIn("needs: scope", job(name))
+            self.assertIn("runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]", job(name))
         self.assertIn("id: operations", job("scope"))
         self.assertNotIn("continue-on-error:", job("scope"))
         for name in GATES[:-1]:
