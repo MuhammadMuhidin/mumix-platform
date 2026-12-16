@@ -54,6 +54,7 @@ def config(create=False):
         if RELEASE.exists() or PENDING.exists() or run("docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project=order", capture=True) or run("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=order", capture=True):
             fail("State Order sudah ada; pulihkan konfigurasi asli, jangan buat secret baru.")
         values = DEFAULTS | {k: secrets.token_hex(32) for k in SECRET_KEYS}
+        shared_config.fill_bootstrap("order", values, RESOURCE_ALIASES)
         names = {legacy: canonical for canonical, legacy in RESOURCE_ALIASES.items()}
         atomic(ENV, "".join(f"{names.get(k,k)}={v}\n" for k, v in values.items()))
         print("Konfigurasi dibuat:", ENV)
@@ -71,7 +72,7 @@ def config(create=False):
 def compose(revision, *args, capture=False, stdin=None):
     if not SHA.fullmatch(revision):
         fail("Revisi image tidak valid.")
-    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k not in {"ORDER_REVISION", "ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_USERNAME"}}
+    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k not in {"ORDER_REVISION", "ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_USERNAME", "MUMIX_BOOTSTRAP_PLAN"}}
     env["COMPOSE_PROJECT_NAME"] = "order"
     env["COMPOSE_REMOVE_ORPHANS"] = "false"
     env["ORDER_REVISION"] = revision
