@@ -165,7 +165,7 @@ case "${1:-}" in
   start-full)
     ci_disposable
     selected=$(selected_products)
-    if [[ -n "$selected" ]]; then
+    if [[ -n "$selected" && ! "$PRODUCT" =~ ^(kos|laundry|absen)$ ]]; then
       bash infra/scanner/manage.sh build
       bash infra/scanner/manage.sh start-dev
     fi
@@ -174,7 +174,7 @@ case "${1:-}" in
     ci_disposable
     selected=$(selected_products)
     failed=0
-    if [[ -n "$selected" ]]; then
+    if [[ -n "$selected" && ! "$PRODUCT" =~ ^(kos|laundry|absen)$ ]]; then
       bash infra/scanner/manage.sh cleanup-ci-dev || failed=1
     fi
     verify_clean

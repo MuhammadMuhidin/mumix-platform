@@ -8,8 +8,11 @@ Monorepo aplikasi independen, dengan kode, konfigurasi, lockfile, schema/migrasi
 | Kas (`cash`) | https://cash.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/cash/README.md) · [AGENTS](apps/cash/AGENTS.md) |
 | Resto (`order`) | https://order.mumix.biz.id | [Next.js, Prisma, PostgreSQL, MinIO](apps/order/README.md) · [AGENTS](apps/order/AGENTS.md) |
 | Reservasi (`booking`) | https://booking.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/booking/README.md) · [AGENTS](apps/booking/AGENTS.md) |
+| Kos (`kos`) | https://kos.mumix.biz.id (target) | [Next.js, PostgreSQL](apps/kos/README.md) · [AGENTS](apps/kos/AGENTS.md) |
+| Laundry (`laundry`) | https://laundry.mumix.biz.id (target) | [Next.js, PostgreSQL](apps/laundry/README.md) · [AGENTS](apps/laundry/AGENTS.md) |
+| Absen (`absen`) | https://absen.mumix.biz.id (target) | [Next.js, PostgreSQL](apps/absen/README.md) · [AGENTS](apps/absen/AGENTS.md) |
 
-Nama publik baru tidak mengubah identifier CLI, domain aktif, volume, atau project Compose. Portofolio target juga mencakup MUMIX Kos, MUMIX Laundry dan MUMIX Absen ([kontrak bisnis disetujui](PRODUCTS.md)); ketiganya belum terdaftar sebagai produk yang dapat dioperasikan. Katalog publik, registry deployment dan CI harus mengikuti produk yang benar-benar tersedia.
+Nama publik baru tidak mengubah identifier CLI, domain aktif, volume, atau project Compose. Kos, Laundry dan Absen mengikuti [40 keputusan bisnis](PRODUCTS.md) dan ditambahkan ke registry deployment serta CI. Rilis publik ketiganya menunggu hasil Full CI, acceptance, restore drill, dan verifikasi HTTPS; perubahan kode bukan bukti deployment.
 
 Setiap produk memiliki build context, deployment, data, sesi dan credential terpisah; hanya ingress memakai network bersama. [Aturan engineering](AGENTS.md), [operasi/Compose/image](infra/README.md), [design system](design-system/README.md).
 
@@ -27,7 +30,7 @@ Ganti PRODUCT dengan satu produk eksplisit. Target lain: build, resources, resta
 
 ## Pengembangan dan rilis
 
-Gunakan lockfile dan tes tiap produk. Platform CI (`.github/workflows/ci.yml`) adalah satu-satunya workflow aktif, dijalankan manual pada runner WSL khusus dengan pilihan produk, `shared` (hanya Shared Platform), atau `all` (default). Preparation diikuti empat job produk dan Shared Platform paralel, lalu Finish. Gunakan runner WSL dengan label yang sama, direktori terpisah dan Docker khusus CI. Setiap worker menjalankan Setup → Lint → Typecheck → Unit Test → Build → Integration Test (termasuk Playwright E2E untuk keempat produk) → Security Scan → Cleanup; Final Verification memastikan tidak ada resource CI tersisa. Security Scan mencakup source, dependensi dan image sesuai produk; HIGH/CRITICAL tetap memblokir verifikasi. CI Light tidak lagi tersedia sebagai workflow. Manual acceptance dan latihan backup/restore tetap terpisah. Gunakan image dari revisi yang lulus CI dan lakukan backup sebelum perubahan produksi. Booking juga punya gate lokal `apps/booking/infra/verify-release.sh`. Hasil tes hanya berlaku untuk revisi yang diuji; bukan bukti deploy atau production readiness.
+Gunakan lockfile dan tes tiap produk. Platform CI (`.github/workflows/ci.yml`) adalah satu-satunya workflow aktif, dijalankan manual pada runner WSL khusus dengan pilihan produk, `shared` (hanya Shared Platform), atau `all` (default). Preparation diikuti tujuh job produk dan Shared Platform paralel, lalu Finish. Gunakan runner WSL dengan label yang sama, direktori terpisah dan Docker khusus CI. Setiap worker menjalankan Setup → Lint → Typecheck → Unit Test → Build → Integration Test (termasuk Playwright E2E untuk ketujuh produk) → Security Scan → Cleanup; Final Verification memastikan tidak ada resource CI tersisa. Security Scan mencakup source, dependensi dan image sesuai produk; HIGH/CRITICAL tetap memblokir verifikasi. CI Light tidak lagi tersedia sebagai workflow. Manual acceptance dan latihan backup/restore tetap terpisah. Gunakan image dari revisi yang lulus CI dan lakukan backup sebelum perubahan produksi. Reservasi dan tiga produk baru juga punya gate lokal, misalnya `apps/booking/infra/verify-release.sh`. Hasil tes hanya berlaku untuk revisi yang diuji; bukan bukti deploy atau production readiness.
 
 ## Siklus kata sandi akun
 

@@ -7,11 +7,12 @@ import {identity,sessionCookies} from '../../server/auth.mjs';
 import {overview} from '../../server/admin.mjs';
 import {profile,readModel} from '../../server/read.mjs';
 import Workspace from './workspace';
+import Reports from './reports';
 import {AdminPanel} from './operations-workspace';
 import {PasswordForm,Logout} from './operations-form';
 export const dynamic='force-dynamic';
 export const metadata={robots:{index:false,follow:false}};
-const names={"orders":"Cucian","customers":"Pelanggan","services":"Layanan","complaints":"Komplain","operators":"Staf"};
+const names={"reports":"Laporan","orders":"Cucian","customers":"Pelanggan","services":"Layanan","complaints":"Komplain","operators":"Staf"};
 export default async function Page({searchParams}){
  const q=await searchParams,area=q.area==='admin'?'admin':'customer',jar=await cookies(),raw=jar.get(sessionCookies[area])?.value,actor=await identity(raw,area);if(!actor)redirect('/login');
  const base=area==='admin'?'/dashboard?area=admin':'/dashboard';
@@ -21,6 +22,6 @@ export default async function Page({searchParams}){
  let navigation,content,who;
  if(password){navigation=<nav><Link href={base}>Dashboard</Link></nav>;content=<PasswordForm area={area} requiredChange={actor.must_change_password} relogin={actor.role==='OWNER'}/>;}
  else if(area==='admin'){const query=typeof q.q==='string'?q.q.slice(0,100):'',data=await overview(raw,{q:query,page});navigation=<nav><Link href={base} aria-current="page">Administrasi</Link></nav>;content=<div className="workspace"><h1>Administrasi</h1><AdminPanel data={data} query={query} page={page}/></div>;}
- else {const p=await profile(raw),outlet=p.outlet;who=outlet.name;const allowed=Object.keys(names).filter(v=>actor.role==='OWNER'||!["operators"].includes(v));const view=typeof q.view==='string'&&allowed.includes(q.view)?q.view:'orders';const data=await readModel(raw,{view,page});navigation=<nav aria-label="Menu usaha">{allowed.map(v=><Link key={v} href={'/dashboard?view='+v} aria-current={v===view?'page':undefined}>{names[v]}</Link>)}</nav>;content=<div className="workspace"><div className="work-grid"><p className="muted">{outlet.name}</p><h1>{names[view]}</h1>{!actor.entitled&&<p role="status">Langganan tidak aktif. Histori tetap dapat dilihat; perubahan data dibatasi.</p>}</div><Workspace key={view+'-'+page} view={view} rows={data.rows} actor={actor} outlet={outlet}/><PaginationControls page={page} previousHref={page>1?'/dashboard?view='+view+'&page='+(page-1):undefined} nextHref={data.hasNext?'/dashboard?view='+view+'&page='+(page+1):undefined}/></div>;}
+ else {const p=await profile(raw),outlet=p.outlet;who=outlet.name;const allowed=Object.keys(names).filter(v=>actor.role==='OWNER'||!["operators"].includes(v));const view=typeof q.view==='string'&&allowed.includes(q.view)?q.view:'orders';const data=view==='reports'?null:await readModel(raw,{view,page});navigation=<nav aria-label="Menu usaha">{allowed.map(v=><Link key={v} href={'/dashboard?view='+v} aria-current={v===view?'page':undefined}>{names[v]}</Link>)}</nav>;content=<div className="workspace"><div className="work-grid"><p className="muted">{outlet.name}</p><h1>{names[view]}</h1>{!actor.entitled&&<p role="status">Langganan tidak aktif. Histori tetap dapat dilihat; perubahan data dibatasi.</p>}</div>{view==='reports'?<Reports owner={actor.role==='OWNER'}/>:<><Workspace key={view+'-'+page} view={view} rows={data.rows} actor={actor} outlet={outlet}/><PaginationControls page={page} previousHref={page>1?'/dashboard?view='+view+'&page='+(page-1):undefined} nextHref={data?.hasNext?'/dashboard?view='+view+'&page='+(page+1):undefined}/></>}</div>;}
  return <DashboardShell product="Laundry" role={role} identity={who} navigation={navigation} account={<><Link href={base+(area==='admin'?'&':'?')+'view=account'}>Ganti kata sandi</Link><Logout area={area}/></>}>{content}</DashboardShell>;
 }

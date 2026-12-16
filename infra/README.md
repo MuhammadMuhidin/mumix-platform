@@ -1,6 +1,6 @@
 # Infrastruktur MUMIX
 
-Pemetaan nama publik ke ID operasional: Kas = `cash`, Resto = `order`, Reservasi = `booking`. Nama lama yang muncul pada perintah, nama role, service, volume, job dan path adalah identitas teknis, bukan merek publik. Jangan mengganti identifier dengan nama publik saat menjalankan runbook.
+Pemetaan nama publik ke ID operasional: Kas = `cash`, Resto = `order`, Reservasi = `booking`, Kos = `kos`, Laundry = `laundry`, Absen = `absen`. Nama lama yang muncul pada perintah, nama role, service, volume, job dan path adalah identitas teknis, bukan merek publik. Jangan mengganti identifier dengan nama publik saat menjalankan runbook.
 
 Panduan lintas produk; konfigurasi, Makefile, Compose dan Dockerfile terkini tetap otoritatif. Untuk detail spesifik lihat README produk.
 
@@ -12,6 +12,7 @@ Arsitektur yang disetujui: modular monolith per produk. Shared SMTP dan Design S
 | --- | --- |
 | Landing | frontend |
 | Order, Booking, Cash | frontend, postgres, minio per produk |
+| Kos, Laundry, Absen | frontend, postgres per produk; dokumen dihasilkan on-demand |
 | Shared | scanner |
 
 Total 11 container reguler. Profil provisioning dijalankan saat dibutuhkan.
@@ -25,7 +26,7 @@ Arsip sebelum migrasi mengikuti [runbook backup](deploy/MIGRATION-BACKUPS.md).
 
 ## Operasi produk dari root monorepo
 
-Jalankan `make <operasi> PRODUCT=<landing|cash|order|booking>` dari root checkout rilis yang direview. CLI menargetkan satu produk per perintah. `config` menginisialisasi konfigurasi privat bila instalasi kosong dan memvalidasi konfigurasi, `status` menampilkan service, `verify` memeriksa layanan existing (tambahkan `VERIFY_PUBLIC=1` untuk HTTP 200 pada health dan root domain publik), dan `build` membentuk image dari context produk. `deploy` dan `update` menjalankan validasi, build bila diperlukan, rollout, dan verifikasi internal; `restart` dan `rollback` memverifikasi layanan setelah operasi. Untuk pemeriksaan HTTPS publik, jalankan `make verify PRODUCT=<produk> VERIFY_PUBLIC=1` secara terpisah.
+Jalankan `make <operasi> PRODUCT=<landing|cash|order|booking|kos|laundry|absen>` dari root checkout rilis yang direview. CLI menargetkan satu produk per perintah. `config` menginisialisasi konfigurasi privat bila instalasi kosong dan memvalidasi konfigurasi, `status` menampilkan service, `verify` memeriksa layanan existing (tambahkan `VERIFY_PUBLIC=1` untuk HTTP 200 pada health dan root domain publik), dan `build` membentuk image dari context produk. `deploy` dan `update` menjalankan validasi, build bila diperlukan, rollout, dan verifikasi internal; `restart` dan `rollback` memverifikasi layanan setelah operasi. Untuk pemeriksaan HTTPS publik, jalankan `make verify PRODUCT=<produk> VERIFY_PUBLIC=1` secara terpisah.
 
 | Operasi | Landing | Cash |
 | --- | --- | --- |
@@ -45,7 +46,7 @@ make status PRODUCT=cash
 make verify PRODUCT=cash VERIFY_PUBLIC=1
 ```
 
-Ganti `cash` dengan produk yang sesuai; untuk Order/Booking ikuti README masing-masing. Build terpisah bersifat opsional; Landing memakai cache Compose, Cash pasangan image sesuai SHA. Untuk Cash dengan artefak image terverifikasi, gunakan `CASH_BUILD=0` agar rollout tidak build di VPS. Cash tetap membutuhkan anggaran CPU/memori dan konfigurasi operator di `apps/cash/.env` (0600), sedangkan state rilis otomatis dibuat di `apps/cash/.state/cash` (0700), tanpa sudo; config pertama membuat file privat dan berhenti sampai nilai wajib diisi. Ingress produksi Cash ditetapkan di Compose ke network `proxy`, tanpa parameter env baru. Pastikan NPM terhubung ke network `proxy`; konfigurasi existing tidak ditimpa. Config tidak menjalankan container. Cash, Order dan Booking melakukan bootstrap admin saat deploy; Cash meminta kredensial hanya jika admin belum ada. Target admin tetap tersedia sebagai cadangan. Update dari root memakai revisi yang sudah dipilih operator.
+Ganti `cash` dengan produk yang sesuai; untuk Order/Booking ikuti README masing-masing. Build terpisah bersifat opsional; Landing memakai cache Compose, Cash pasangan image sesuai SHA. Untuk Cash dengan artefak image terverifikasi, gunakan `CASH_BUILD=0` agar rollout tidak build di VPS. Cash tetap membutuhkan anggaran CPU/memori dan konfigurasi operator di `apps/cash/.env` (0600), sedangkan state rilis otomatis dibuat di `apps/cash/.state/cash` (0700), tanpa sudo; config pertama membuat file privat dan berhenti sampai nilai wajib diisi. Ingress produksi Cash ditetapkan di Compose ke network `proxy`, tanpa parameter env baru. Pastikan NPM terhubung ke network `proxy`; konfigurasi existing tidak ditimpa. Config tidak menjalankan container. Kas, Resto, Reservasi, Kos, Laundry dan Absen melakukan bootstrap admin saat deploy; Cash meminta kredensial hanya jika admin belum ada. Target admin tetap tersedia sebagai cadangan. Update dari root memakai revisi yang sudah dipilih operator.
 
 ### Sebelum rollout dan rollback
 
@@ -64,7 +65,7 @@ Perubahan production memerlukan persetujuan pemilik. Jangan memakai fresh deploy
 
 ### Resource runtime
 
-`make resources PRODUCT=<landing|cash|order|booking>` reads the effective production Compose CPU/memory values from the product configuration, locks its existing operator, and applies changed positive limits to existing running containers with available Docker healthchecks healthy, plus native application readiness checks for Cash, Order and Booking. It does not build, migrate, recreate, restart, or change volumes. `make help` lists the command. Set `<SERVICE>_CPUS` and `<SERVICE>_MEMORY` (e.g. `FRONTEND_CPUS=1.5`, `FRONTEND_MEMORY=768m`) in `apps/<product>/.env` (0600); Landing may copy its resource-only template. Order/Booking accept their existing private stack.env if .env is absent; never create a new secret file for an existing stack. Move the original file only when no operator is running and no .env exists. Legacy keys are accepted; use the new names for new configurations. Removing an active limit by clearing its variable is rejected by resources; use a reviewed rollout instead.
+`make resources PRODUCT=<landing|cash|order|booking|kos|laundry|absen>` reads the effective production Compose CPU/memory values from the product configuration, locks its existing operator, and applies changed positive limits to existing running containers with available Docker healthchecks healthy, plus native application readiness checks for Cash, Order and Booking. It does not build, migrate, recreate, restart, or change volumes. `make help` lists the command. Set `<SERVICE>_CPUS` and `<SERVICE>_MEMORY` (e.g. `FRONTEND_CPUS=1.5`, `FRONTEND_MEMORY=768m`) in `apps/<product>/.env` (0600); Landing may copy its resource-only template. Order/Booking accept their existing private stack.env if .env is absent; never create a new secret file for an existing stack. Move the original file only when no operator is running and no .env exists. Legacy keys are accepted; use the new names for new configurations. Removing an active limit by clearing its variable is rejected by resources; use a reviewed rollout instead.
 
 CPU/memory must fit daemon capacity individually; the sum of ceilings is not a reservation. Keep headroom for the OS and other products. A memory decrease below reported current usage is rejected; a decrease may still cause OOM, so schedule a quiet period. If a finite memory+swap limit exists, the previous swap allowance is retained. Changes are not transactional across containers: a Docker error stops the operation, reports partial application, and can be retried after inspection. Check `make verify PRODUCT=<product>` and `docker stats --no-stream` after changing limits. The command does not alter release records or Compose identity. Revert values in .env and rerun to restore positive previous limits. The next Compose rollout may recreate services to reconcile configuration labels.
 
@@ -170,3 +171,7 @@ Verifikasi domain publik melalui jalur existing `make verify PRODUCT=<produk> VE
 Penyimpanan record rilis dan marker backup Cash/Order/Booking memakai publikasi atomik yang sama (`operator_state.py`), file privat 0600, fsync file dan direktori, menolak symlink/target tidak privat. Format record dan lock per produk tetap independen. Arsip lokal dan restore Cash menggunakan verifier checksum DB/objek yang sama dengan Order/Booking dan memvalidasi bucket serta manifest Cash; arsip Cash legacy tetap diterima. Pengiriman offsite Cash memvalidasi staged object inventory sebelum enkripsi; dump PostgreSQL dibaca penuh, bukan sekadar TOC. Ini tidak menggantikan restore drill aktual.
 
 Shared Platform Core: token acak 256-bit, SHA-256 digest, pembanding secret berformat hex, dan jalur verifikasi kata sandi akun tidak dikenal berasal dari `packages/shared-platform/security.mjs` dan dipakai ketiga produk database melalui salinan build-context terverifikasi CI. Encoding token, cookie, database, sesi, serta parameter Argon2 existing tidak diubah; penyamaan parameter hashing memerlukan uji beban dan persetujuan kapasitas, bukan perubahan resource diam-diam. Landing tidak mempunyai auth. Shared auth lifecycle dan otorisasi database tetap memerlukan pengujian runtime tersendiri.
+
+### Produk baru
+
+Operator baru menggunakan implementasi bersama `operational_product.py`. SMTP dan kunci existing tidak diganti. Kapasitas bootstrap otomatis seluruh portofolio memerlukan sekitar 11 GiB RAM dan 6 vCPU. Verifikasi Full CI, restore drill dan HTTPS sebelum mempublikasikan tautan produk baru.

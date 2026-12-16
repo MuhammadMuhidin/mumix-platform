@@ -1,6 +1,6 @@
 # Kontrak standardisasi MUMIX Platform
 
-Kas (`cash`), Resto (`order`) dan Reservasi (`booking`) adalah produk existing. Kos, Laundry dan Absen wajib mengikuti kontrak yang sama; jangan mendaftarkan produk yang belum lengkap sebagai target operator atau CI.
+Kas (`cash`), Resto (`order`) dan Reservasi (`booking`) adalah produk existing. Kos, Laundry dan Absen ditambahkan pada registry operator dan CI dengan kontrak yang sama. Registrasi tidak berarti lulus CI atau siap produksi.
 
 Satu repositori, satu kontrak lintas produk. Resto, Reservasi dan Kas tetap memiliki database serta fitur bisnis terisolasi. Landing mengikuti kontrak operasional yang relevan tanpa akun/database.
 
@@ -34,7 +34,7 @@ make verify
 - Config membaca kapasitas Docker, menghitung limit awal (target maksimum 65% RAM dan 80% CPU; minimum scanner 3 GiB, MinIO 256 MiB), membuat .env produksi privat melalui generator existing dan menyiapkan network proxy jika belum ada.
 - Masukkan WA untuk produk baru dan Gmail App Password bila SMTP benar-benar baru; admin email/password dimasukkan saat bootstrap deploy. Tidak ada password admin yang disimpan ke .env.
 - Existing .env dan secret tidak ditimpa. Konfigurasi legacy/invalid harus dipulihkan; resource existing tanpa konfigurasi menghentikan operasi. NPM, DNS dan TLS publik tetap menjadi prasyarat eksternal.
-- Deploy validasi semua konfigurasi sebelum build, scanner dahulu lalu Landing, Order, Booking, Cash; rilis bisnis sehat dengan revisi sama dapat dilanjutkan dengan bootstrap admin yang idempoten. Revisi existing berbeda menggunakan update.
+- Deploy validasi semua konfigurasi sebelum build, scanner dahulu lalu Landing, Order, Booking, Cash, Kos, Laundry, Absen; rilis bisnis sehat dengan revisi sama dapat dilanjutkan dengan bootstrap admin yang idempoten. Revisi existing berbeda menggunakan update.
 - Verify: scanner, semua produk, SMTP TLS/auth host; VERIFY_PUBLIC=1 menambah HTTPS publik. Limit awal adalah perkiraan kapasitas, bukan pengukuran runtime; gunakan resource-adjust setelah penggunaan aktual tersedia.
 - Gate shared CI mencakup test bootstrap dan dispatch. Full CI tetap wajib.
 

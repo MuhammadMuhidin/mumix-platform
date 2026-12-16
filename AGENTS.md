@@ -1,6 +1,6 @@
 # MUMIX Platform — aturan engineering
 
-- Baca kode, konfigurasi dan aturan produk yang terdampak sebelum bekerja. Pertahankan direktori, lockfile, build context dan tes masing-masing produk di `apps/landing`, `apps/cash`, `apps/order`, `apps/booking`, dan produk lain yang terdaftar.
+- Baca kode, konfigurasi dan aturan produk yang terdampak sebelum bekerja. Pertahankan direktori, lockfile, build context dan tes masing-masing produk di `apps/landing`, `apps/cash`, `apps/order`, `apps/booking`, `apps/kos`, `apps/laundry`, `apps/absen`.
 - Kode, skema, migrasi database dan tes terkini adalah sumber fakta implementasi. Dokumen menjelaskan keadaan aktual, perintah yang tersedia, kontrak bisnis/security yang berlaku, serta batas yang belum diverifikasi. Jika kontrak berbeda dengan kode, laporkan; jangan diam-diam mengubah aturan bisnis atau keamanan.
 - Hindari laporan fase, changelog manual, riwayat migrasi repository, rencana spekulatif dan duplikasi dokumentasi. Riwayat kerja berada di Git/PR; hasil verifikasi melekat pada revisi yang diuji. Pertahankan atribusi, keputusan keamanan, acceptance criteria dan runbook yang masih diperlukan.
 - Identitas publik produk: Kas, Resto, Reservasi, Kos, Laundry dan Absen. Nama publik tidak mengubah ID teknis, domain aktif atau state operator tanpa migrasi yang disetujui. Katalog publik hanya memuat produk yang benar-benar tersedia; jangan membuat CTA atau klaim kapabilitas untuk produk belum terimplementasi.

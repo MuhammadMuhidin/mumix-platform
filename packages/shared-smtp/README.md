@@ -1,6 +1,6 @@
 # Pemulihan kata sandi melalui SMTP
 
-Identitas pengirim publik: Mumix Kas, Mumix Resto, Mumix Reservasi. Kunci routing library tetap `cash`, `order`, `booking`. Produk baru wajib menggunakan library dan proses sinkronisasi canonical, bukan implementasi SMTP baru.
+Identitas pengirim publik: Mumix Kas, Mumix Resto, Mumix Reservasi, Mumix Kos, Mumix Laundry, Mumix Absen. Kunci routing library tetap `cash`, `order`, `booking`, `kos`, `laundry`, `absen`. Produk baru wajib menggunakan library dan proses sinkronisasi canonical, bukan implementasi SMTP baru.
 
 Resto, Reservasi, dan Kas menjalankan worker di backend masing-masing. Backend memanggil library ini untuk menerbitkan token, mengantrekan email, memproses reset dan melaporkan status. Adaptor produk memeriksa peran, status akun, origin dan CSRF, serta memakai transaksi dan hash kata sandi milik produk. Pengaturan SMTP dan verifikasi operator didokumentasikan di [panduan infrastruktur](../../infra/README.md).
 
