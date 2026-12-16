@@ -66,14 +66,14 @@ help:
 		'  - Jangan hapus volume atau mengganti secret existing.'
 
 config deploy verify:
-	@if [ -z "${PRODUCT:-}" ] || [ "${PRODUCT:-}" = all ]; then \
+	@if [ -z "$${PRODUCT:-}" ] || [ "$${PRODUCT:-}" = all ]; then \
 		python3 -B infra/deploy/fresh_deploy.py "$@"; \
 	else \
-		bash infra/deploy/product.sh "${PRODUCT:-}" "$@"; \
+		bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"; \
 	fi
 
 status build resources restart rollback admin reset-password logs images:
-	@bash infra/deploy/product.sh "${PRODUCT:-}" "$@"
+	@bash infra/deploy/product.sh "$${PRODUCT:-}" "$@"
 
 update:
 	@case "$${PRODUCT:-}" in landing|cash|order|booking|all) ;; *) echo 'Pilih PRODUCT=landing, PRODUCT=cash, PRODUCT=order, PRODUCT=booking, atau PRODUCT=all.' >&2; exit 2;; esac
