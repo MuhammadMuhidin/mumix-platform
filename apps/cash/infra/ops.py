@@ -704,7 +704,10 @@ if __name__ == "__main__":
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
                 sys.exit("Operasi lain masih berjalan.")
-        record = json.loads(record_path.read_text()) if record_path.exists() else {}
+        try:
+            record = operator_state.read_json(record_path, missing={})
+        except ValueError as exc:
+            sys.exit(str(exc))
         tag(record.get("current", {}).get("revision") or output(["git","rev-parse","HEAD"]))
         if action == "resources":
             require(record.get("current"), "Resources memerlukan rilis Cash aktif.")

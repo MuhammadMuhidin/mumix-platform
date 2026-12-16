@@ -74,6 +74,32 @@ class OperatorStateTests(unittest.TestCase):
                         link.unlink()
             self.assertFalse((root / "missing").exists())
 
+    def test_private_json_reader_and_legacy_normalization(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "release.json"
+            self.assertIsNone(operator_state.read_json(path))
+            self.assertEqual(operator_state.read_json(path, missing={}), {})
+            revision = "a" * 40
+            operator_state.write_text(path, '{"revision":"' + revision + '"}')
+            flat = operator_state.read_json(path)
+            self.assertEqual(operator_state.active_release(flat, "booking")["revision"], revision)
+            for product in ("order", "cash"):
+                self.assertEqual(operator_state.active_release({"current": flat}, product)["revision"], revision)
+            with self.assertRaises(ValueError):
+                operator_state.active_release({}, "cash")
+            path.chmod(0o644)
+            with self.assertRaises(ValueError):
+                operator_state.read_json(path)
+            path.chmod(0o600)
+            for invalid in ('{"a":1,"a":2}', "[]", "{"):
+                operator_state.write_text(path, invalid)
+                with self.assertRaises(ValueError):
+                    operator_state.read_json(path)
+            path.unlink()
+            path.symlink_to(Path(root) / "missing")
+            with self.assertRaises(ValueError):
+                operator_state.read_json(path)
+
     def test_private_atomic_replacement(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "release.json"

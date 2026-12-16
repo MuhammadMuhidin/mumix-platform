@@ -59,6 +59,12 @@ make verify
 - Label pending login seragam; adapter form dan routing existing dipertahankan, termasuk label username legacy.
 - Perlu build/typecheck/E2E mobile dan desktop; tidak mengklaim semua tampilan atau form bisnis sudah identik.
 
+## Checkpoint 7 — safe state reader
+
+- Pembacaan JSON release/pending lintas produk memakai satu primitive: file reguler 0600 milik operator, tanpa symlink, duplicate key atau JSON rusak.
+- Fresh deploy membaca canonical active release view tanpa mengubah format state native; legacy Booking tetap didukung.
+- Atomic write existing tetap dipertahankan. Lifecycle dan migrasi format state penuh masih terbuka.
+
 ## Gate penyelesaian (belum seluruhnya diimplementasikan)
 
 | Area | Target | Bukti kelulusan |
