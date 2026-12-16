@@ -1,4 +1,5 @@
 'use client';
+import PaginationControls from "../components/pagination-controls";
 import {useEffect,useState} from 'react';
 import {formatSubscriptionDate} from '../../domain/subscription-preview.mjs';
 import PageSkeleton from '../components/page-skeleton';
@@ -32,7 +33,7 @@ export default function SubscriptionHistory({tenant}){
      <div><dt>Referensi</dt><dd>{item.reference}</dd></div>
     </dl>
    </article>)}</div>}
-   {result&&(page>1||result.hasMore)&&<div className="booking-subscription-pagination"><button className="booking-work-secondary" type="button" disabled={page===1} onClick={()=>navigate(page-1)}>Sebelumnya</button><span>Halaman {page}</span><button className="booking-work-secondary" type="button" disabled={!result.hasMore} onClick={()=>navigate(page+1)}>Berikutnya</button></div>}
+   {result&&(page>1||result.hasMore)&&<PaginationControls page={page} onPrevious={page>1?()=>navigate(page-1):undefined} onNext={result.hasMore?()=>navigate(page+1):undefined}/>}
   </>}
  </section>;
 }

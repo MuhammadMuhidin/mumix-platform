@@ -1,4 +1,5 @@
 "use client";
+import EmailVerificationStatus from "../components/email-verification-status";
 import type {EmailChangeStatus} from "@/shared/password-email/recovery.mjs";
 import {useActionState,useId,useRef,useState,type ReactNode,type FormEvent} from "react";
 import Link from "next/link";
@@ -11,7 +12,7 @@ export function AdminModal({title,label,children,primary=false,resetOnClose=fals
  const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),id=useId(),[open,setOpen]=useState(false);
  const saving=()=>!!dialog.current?.querySelector(".order-admin-account-flow[aria-busy=true]");
  function close(){if(!saving())dialog.current?.close();}
- return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{label}</button><dialog ref={dialog} className="order-admin-dialog" data-account-refresh={resetOnClose?true:undefined} aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}} onCancel={e=>{if(saving())e.preventDefault();}} onClick={e=>{if(e.target===e.currentTarget)close();}}><div className="order-admin-dialog-inner"><div className="order-admin-dialog-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={close}>Tutup</button></div><div className="order-admin-dialog-body">{(!resetOnClose||open)&&children}</div></div></dialog></>;
+ return <><button ref={trigger} type="button" className={primary?"":"secondary"} onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{label}</button><dialog ref={dialog} className="order-admin-dialog mumix-modal" data-account-refresh={resetOnClose?true:undefined} aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}} onCancel={e=>{if(saving())e.preventDefault();}} onClick={e=>{if(e.target===e.currentTarget)close();}}><div className="order-admin-dialog-inner"><div className="order-admin-dialog-heading mumix-modal-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={close}>Tutup</button></div><div className="order-admin-dialog-body mumix-modal-body">{(!resetOnClose||open)&&children}</div></div></dialog></>;
 }
 export function Toast({message,error=false}:{message:string;error?:boolean}){
  const [visible,setVisible]=useState(true);
@@ -97,7 +98,7 @@ export function AccountFields({enabled,tenantId,owner}:{enabled:boolean;tenantId
     </fieldset>
    </form>
    {owner&&<div className="stack">
-    <p aria-live="polite">Verifikasi email: {owner.emailVerified?"Terverifikasi":"Belum terverifikasi"}</p>
+    <EmailVerificationStatus verified={owner.emailVerified}/>
     {owner.emailChange&&<p>Perubahan email: {owner.emailChange.label}{owner.emailChange.status==="pending"&&<> · {owner.emailChange.email} · {owner.emailChange.smtpLabel}</>}</p>}
     {enabled&&owner.active&&owner.emailChange&&(owner.emailChange.status==="pending"||owner.emailChange.status==="expired")&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("resend_email")}>{recoveryLabels.resend_email}</button>}
     {enabled&&owner.active&&owner.emailChange?.status==="pending"&&<button type="button" className="secondary" disabled={pending} onClick={()=>choose("cancel_email")}>{recoveryLabels.cancel_email}</button>}

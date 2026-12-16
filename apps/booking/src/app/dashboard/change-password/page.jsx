@@ -1,4 +1,5 @@
 // @ts-nocheck
+import PasswordChangeCard from "../../components/password-change-card";
 import Link from 'next/link';
 import BookingWorkspace from '../workspace';
 import {redirect} from 'next/navigation';
@@ -10,6 +11,6 @@ export default async function ChangePasswordPage({searchParams}){
  const suffix=area==='admin'?'?area=admin':'';
  const actor=await currentSession(area);
  if(!actor)redirect('/login'+suffix);
- const card=<div className="mumix-auth-wrap"><section className="mumix-auth-card"><div className="mumix-auth-heading"><h1>Ganti kata sandi</h1><p>{actor.must_change_password?'Buat kata sandi baru untuk melanjutkan.':'Sesi lain akan berakhir setelah disimpan.'} Gunakan minimal 15 karakter.</p></div><PasswordForm area={area} requiredChange={actor.must_change_password}/>{actor.must_change_password?<Logout area={area}/>:<Link className="mumix-auth-cancel" href={'/dashboard'+suffix}>Batal</Link>}</section></div>;
+ const card=<PasswordChangeCard requiredChange={actor.must_change_password} relogin={actor.role==="owner"}><PasswordForm area={area} requiredChange={actor.must_change_password}/>{actor.must_change_password?<Logout area={area}/>:<Link className="mumix-auth-cancel" href={'/dashboard'+suffix}>Batal</Link>}</PasswordChangeCard>;
  return actor.must_change_password?card:<BookingWorkspace actor={actor}>{card}</BookingWorkspace>;
 }

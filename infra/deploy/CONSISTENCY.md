@@ -115,3 +115,10 @@ Jangan mengubah volume, merotasi secret, menghapus history migrasi, melemahkan g
 - Hasil operasi per produk memiliki format `[product] action: berhasil/gagal` yang sama. Native detail dan exit code dipertahankan, tanpa mencetak secret.
 - Fresh deploy Cash menyelesaikan bootstrap admin setelah migrasi sebelum start frontend, seperti Order/Booking. Retry memakai marker existing dan admin idempoten; tidak merotasi kredensial.
 - Fixture generator Cash mencakup rencana resource otomatis; test konflik alias diperketat untuk ketiga produk.
+
+## Checkpoint 13 — auth dan UI dalam scope
+
+- Shared password-change card, status email dari read-model aktual, pending logout, dan pesan login ulang untuk pemilik pelanggan.
+- Audit source: ketiga produk mencabut sesi lama saat password diubah; pemilik pelanggan harus masuk kembali. Admin menerbitkan sesi baru untuk perangkat saat ini; kasir/staf operasional mempertahankan perilaku existing. Logout mencabut sesi area terkait saja. Tidak mengubah kebijakan akun/database.
+- Standard modal, judul halaman, kontrol form dan spacing diperkuat melalui CSS kanonis; modal bisnis khusus tidak dipaksa berukuran sama. Pagination riwayat langganan Booking juga memakai komponen bersama.
+- Pengujian browser, sesi, email, dan Full CI tetap belum dinyatakan lulus tanpa eksekusi.

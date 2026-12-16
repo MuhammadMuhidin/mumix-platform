@@ -1,5 +1,6 @@
 // @ts-nocheck
 'use client';
+import EmailVerificationStatus from "../components/email-verification-status";
 import {friendlyError,mutationError,responseJson} from '../../domain/visible-polling.mjs';
 import PageSkeleton from '../components/page-skeleton';
 import SubscriptionHistory from './subscription-history';
@@ -161,7 +162,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   <label>Pelanggan<select name="tenantId" required value={recoveryTenantId} disabled={busy} onChange={e=>setRecoveryTenantId(e.target.value)}><option value="">Pilih pelanggan</option>{tenantOptions}</select></label>
   {recoveryTenant&&<>
    <p>{recoveryTenant.hasEmail?'Email aktif':'Nama pengguna lama'} <strong>{recoveryTenant.username}</strong></p>
-   <p aria-live="polite">Verifikasi email: {recoveryTenant.email_verified?'Terverifikasi':'Belum terverifikasi'}</p>
+   <EmailVerificationStatus verified={recoveryTenant.email_verified}/>
    {recoveryTenant.emailChange&&<p>Perubahan email: {recoveryTenant.emailChange.label}{recoveryTenant.emailChange.status==='pending'&&<> · {recoveryTenant.emailChange.email} · {recoveryTenant.emailChange.smtpLabel}</>}</p>}
    <p aria-live="polite">Kata sandi: <strong>{recoveryTenant.passwordLabel}</strong></p>
     {recoveryTenant.delivery&&!['completed','expired'].includes(recoveryTenant.delivery.status)&&<p>Pengiriman email kata sandi: {recoveryTenant.delivery.smtpLabel}</p>}

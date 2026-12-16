@@ -34,3 +34,6 @@ Canonical `scroll-reveal.mjs` and `scroll-reveal.css` use a one-shot Intersectio
 
 ### Pagination
 `pagination-controls.jsx` dan `pagination.css` menetapkan label, geometri, disabled state, dan responsive wrapping untuk navigasi hasil. Adapter produk tetap menentukan jumlah halaman, count, filter dan cara mengambil data. Salinan diperiksa `sync-brand.py --check`.
+
+### Account forms and standard dialogs
+Shared password change card and email status present the same messages, while backend session behavior stays product-specific. Standard modal heading, page title and control geometry are defined in dashboard.css; specialized business dialogs keep their existing dimensions and semantics.
