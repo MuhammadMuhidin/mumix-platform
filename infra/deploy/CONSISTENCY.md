@@ -72,6 +72,13 @@ make verify
 - Bootstrap admin on an existing release requires the active checkout and verified readiness. Cash has no native pending record; matching active image/schema is required.
 - Existing rollback and migration recovery mechanisms remain adapter-specific. No data migration or restore claim.
 
+## Checkpoint 9 — common local archive publication and restore probe
+
+- Local backup publication for all three products shares a private destination-side staging, archive and object checksum verification, durable no-overwrite publication and final checksum.
+- Cash preserves its financial manifest and optional offsite backup; Order/Booking preserve their existing revision and schema metadata.
+- Shared isolated PostgreSQL restore-drill now accepts Cash with its migration checksum order and role names, in addition to Order/Booking. This is not a full object-store/application restore; Cash's existing end-to-end drill stays mandatory.
+- New tests cover publication/corruption for each product. No production backup or restore has been executed.
+
 ## Gate penyelesaian (belum seluruhnya diimplementasikan)
 
 | Area | Target | Bukti kelulusan |

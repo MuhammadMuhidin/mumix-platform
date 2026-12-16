@@ -34,6 +34,7 @@ python3 -B infra/deploy/test-platform-audit.py
 python3 -B infra/deploy/test-cleanup.py
 python3 -B infra/deploy/test-business-backup.py
 python3 -B infra/deploy/test-archive-verify.py
+python3 -B infra/deploy/test-archive-publish.py
 python3 -B infra/deploy/test-restore-drill.py
 python3 -B infra/deploy/test-backup-export.py
 python3 -B infra/deploy/test-database-security.py

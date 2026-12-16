@@ -17,6 +17,7 @@ import time
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import operator_state
+import archive_publish
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,29 +72,7 @@ def publish(work, destination, product, release):
                 "schema": release["schema"], "bucket": BUCKETS[product],
                 "database": digest(work / "database.dump"), "objects": digest(work / "objects.tar")}
     (work / "manifest.json").write_text(json.dumps(manifest, sort_keys=True))
-    archive = work / "backup.tar"
-    with tarfile.open(archive, "w") as stream:
-        for name in ("database.dump", "objects.tar", "manifest.json"):
-            stream.add(work / name, arcname=name, recursive=False)
-    archive.chmod(0o600)
-    with archive.open("rb") as stream:
-        os.fsync(stream.fileno())
-    # Read back the complete archive payload before publishing.
-    with tarfile.open(archive, "r:") as stream:
-        if stream.getnames() != ["database.dump", "objects.tar", "manifest.json"]:
-            raise ValueError("invalid archive contents")
-        for name, key in (("database.dump", "database"), ("objects.tar", "objects")):
-            with stream.extractfile(name) as payload:
-                if hashlib.file_digest(payload, "sha256").hexdigest() != manifest[key]:
-                    raise ValueError("archive payload mismatch")
-        if json.load(stream.extractfile("manifest.json")) != manifest:
-            raise ValueError("archive manifest mismatch")
-    archive_verify.verify_archive(archive, product)
-    checksum = digest(archive)
-    name = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ-") + checksum + ".tar"
-    os.link(archive, destination / name)
-    syncdir(destination)
-    return name
+    return archive_publish.publish(work, destination, product)
 
 
 def backup(product, release, state):
