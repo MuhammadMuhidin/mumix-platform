@@ -3,7 +3,6 @@ import {useEffect,useRef,useState} from 'react';
 import {ActionForm,Table,Edit,dateTime,request} from './operations-form';
 import {Box,Operators,t,n,ref,pick,yn,text} from './operations-workspace';
 import QR from '../components/qr';
-import {attendance} from '../../domain/attendance.mjs';
 const minutes=v=>Number(v.slice(0,2))*60+Number(v.slice(3)),hhmm=v=>String(Math.floor(v%1440/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0');
 const fields=r=>[t('name','Nama shift',{max:100,default:r?.name}),t('start','Jam masuk',{type:'time',default:r?hhmm(r.start_minute):'08:00'}),t('end','Jam pulang',{type:'time',default:r?hhmm(r.end_minute):'17:00'}),yn('nextDay','Pulang hari berikutnya',Boolean(r&&r.end_minute>=1440)),yn('active','Aktif',r?.active??true)];
 const shift=x=>({name:x.name,startMinute:minutes(x.start),endMinute:minutes(x.end)+(x.nextDay?1440:0),active:x.active,...(x.id?{id:x.id}:{})});
@@ -15,7 +14,7 @@ function CheckForm({assignmentId,event}){
  async function submit(e){e.preventDefault();if(pending.current)return;pending.current=true;setBusy(true);setError('');setMessage('');try{if(!fixRef.current||fixRef.current.qr!==token||Date.now()-fixRef.current.fix.capturedAt>25000){const position=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:0,timeout:12000}));fixRef.current={qr:token,fix:{lat:position.coords.latitude,lon:position.coords.longitude,accuracy:position.coords.accuracy,capturedAt:Math.floor(position.timestamp)}};key.current=crypto.randomUUID();}await request('/api/operator',{action:'check',input:{key:key.current,assignmentId,event,qr:token,fix:fixRef.current.fix}});setMessage('Kehadiran tercatat.');location.reload();}catch(e){setError(e.message||'Lokasi atau QR belum dapat diverifikasi.');}finally{setBusy(false);pending.current=false;}}
  return <form className="work-grid" onSubmit={submit}><button type="button" className="secondary" onClick={()=>{setError('');setScan(v=>!v);}}>{scan?'Tutup kamera':'Pindai QR'}</button>{scan&&<video ref={video} playsInline muted style={{maxWidth:'100%'}}/>}<label>Kode QR<input required value={token} maxLength={100} onChange={e=>setToken(e.target.value)}/></label><button disabled={busy}>{busy?'Memverifikasi lokasi…':event==='in'?'Absen masuk':'Absen pulang'}</button>{message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}</form>;
 }
-function metrics(r){if(!r.check_in)return null;return attendance({start:+new Date(r.starts_at),end:+new Date(r.ends_at)},+new Date(r.check_in),r.check_out?+new Date(r.check_out):null);}
+const metrics=r=>r.metrics;
 export default function Workspace({view,rows,actor,outlet}){
  const owner=actor.role==='OWNER',active=actor.entitled,fmt=v=>dateTime(v,outlet.timezone);
  if(view==='operators')return <Operators rows={rows} entitled={active} title="Karyawan"/>;

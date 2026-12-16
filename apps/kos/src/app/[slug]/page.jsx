@@ -1,0 +1,7 @@
+import {headers} from 'next/headers';
+import {notFound} from 'next/navigation';
+import {isIP} from 'node:net';
+import {publicRooms} from '../../server/portal.mjs';
+import PaginationControls from '../components/pagination-controls';
+export const dynamic='force-dynamic';
+export default async function Page({params,searchParams}){const {slug}=await params,q=await searchParams,page=Math.min(100000,Math.max(1,Number.isSafeInteger(Number(q.page))?Number(q.page):1)),h=await headers(),ip=h.get('x-real-ip');let d;try{d=await publicRooms(slug,page,process.env.TRUST_PROXY_IP==='yes'&&ip&&isIP(ip)?ip:'untrusted');}catch(e){if(e.status===404||e.status===400)notFound();throw e;}return <div className="landing"><section className="work-grid"><h1>{d.business}</h1><p>{d.address}</p><p>Kontak: {d.contact||'Belum tersedia'}</p></section><h2>Kamar tersedia saat ini</h2><p className="muted">Informasi ketersediaan bukan konfirmasi pemesanan.</p>{d.rooms.length?<div className="landing-features">{d.rooms.map(r=><article key={r.id}><h3>{r.name}</h3><p>{r.description}</p><p>Rp {Number(r.monthlyPrice).toLocaleString('id-ID')} / bulan</p>{r.yearlyPrice&&<p>Rp {Number(r.yearlyPrice).toLocaleString('id-ID')} / tahun</p>}</article>)}</div>:<p>Belum ada kamar tersedia.</p>}<PaginationControls page={page} previousHref={page>1?'?page='+(page-1):undefined} nextHref={d.hasNext?'?page='+(page+1):undefined}/></div>;}
