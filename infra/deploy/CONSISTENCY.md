@@ -65,6 +65,13 @@ make verify
 - Fresh deploy membaca canonical active release view tanpa mengubah format state native; legacy Booking tetap didukung.
 - Atomic write existing tetap dipertahankan. Lifecycle dan migrasi format state penuh masih terbuka.
 
+## Checkpoint 8 — lifecycle guards
+
+- Common fail-fast rollout decision, including no-op verification for same revision and rejection of deploy over a different active release.
+- One symlink-safe exclusive lock primitive for native business operators, preserving existing lock filenames. Cash verify/status/logs now use the same lock rather than racing writes.
+- Bootstrap admin on an existing release requires the active checkout and verified readiness. Cash has no native pending record; matching active image/schema is required.
+- Existing rollback and migration recovery mechanisms remain adapter-specific. No data migration or restore claim.
+
 ## Gate penyelesaian (belum seluruhnya diimplementasikan)
 
 | Area | Target | Bukti kelulusan |

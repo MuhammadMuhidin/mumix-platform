@@ -2,6 +2,8 @@
 
 Call under the existing product-specific exclusive lock. Do not share state paths.
 """
+from contextlib import contextmanager
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -60,6 +62,49 @@ def product_preflight(root, product, *, environ=None):
         directory(state / "migration-backups")
     else:
         directory(state / "backups")
+
+
+@contextmanager
+def exclusive_lock(path):
+    """Serialize native operations on the existing lock inode; never follow symlinks."""
+    try:
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    except OSError:
+        raise SystemExit("File lock operator tidak aman atau tidak dapat dibuka.") from None
+    try:
+        info = os.fstat(fd)
+        # Older operators may have created an idle 0644 lock; no data is stored in it.
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+            raise SystemExit("File lock operator wajib reguler, milik operator, tanpa izin tulis grup/publik.")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("Operasi lain masih berjalan.") from None
+        yield
+    finally:
+        os.close(fd)
+
+
+def rollout_decision(action, current, pending, revision):
+    """Common install/update decision; adapters own backup and recovery."""
+    if action not in ("deploy", "update"):
+        raise ValueError("Aksi rollout tidak valid.")
+    if not current:
+        if action != "deploy":
+            raise SystemExit("Belum ada rilis aktif; gunakan deploy.")
+        return "rollout"
+    if action == "deploy" and current.get("revision") != revision:
+        raise SystemExit("Rilis existing berbeda revisi; gunakan update.")
+    if pending:
+        if action == "deploy":
+            raise SystemExit("Rollout belum selesai; lanjutkan update atau prosedur pemulihan.")
+        return "rollout"
+    return "verify" if current.get("revision") == revision else "rollout"
+
+
+def require_admin_release(current, pending, revision):
+    if not current or pending or current.get("revision") != revision:
+        raise SystemExit("Gunakan checkout rilis aktif; rollout tidak boleh pending.")
 
 
 def read_json(path, *, missing=None):

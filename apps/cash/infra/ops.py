@@ -1,5 +1,4 @@
 """Operasi pada satu project Compose. Jalankan dari root checkout rilis."""
-from contextlib import nullcontext
 import datetime
 import fcntl
 import getpass
@@ -630,11 +629,7 @@ def rollback():
 def initialize_config():
     """Initialize only an empty project, never reconstruct lost operator state."""
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with (directory / "ops.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            sys.exit("Operasi lain masih berjalan.")
+    with operator_state.exclusive_lock(directory / "ops.lock"):
         if config_path.exists() or config_path.is_symlink():
             return
         legacy = directory / "stack.env"
@@ -697,13 +692,7 @@ if __name__ == "__main__":
         dc("--profile", "operator", "config", "--quiet")
         validate_production_ingress()
         sys.exit(0)
-    lock_file = nullcontext() if action == "verify" else (directory/"ops.lock").open("a")
-    with lock_file as lock:
-        if action not in ("status", "logs", "verify"):
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                sys.exit("Operasi lain masih berjalan.")
+    with operator_state.exclusive_lock(directory / "ops.lock"):
         try:
             record = operator_state.read_json(record_path, missing={})
         except ValueError as exc:
@@ -717,9 +706,15 @@ if __name__ == "__main__":
                 input=model, text=True, env=env)
             verify()
         elif action in ("deploy","update"):
-            if action == "update":
-                require(record.get("current"), "Update memerlukan rilis Cash existing; gunakan deploy untuk instalasi awal.")
-            deploy(require_schema_match=schema_match == "1", create_admin=action == "deploy")
+            revision = output(["git", "rev-parse", "HEAD"])
+            decision = operator_state.rollout_decision(action, record.get("current"), None, revision)
+            if decision == "verify":
+                verify()
+                if action == "deploy" and project == "cash":
+                    bootstrap_admin(record["current"])
+                print("Revisi aktif sudah terverifikasi.")
+            else:
+                deploy(require_schema_match=schema_match == "1", create_admin=action == "deploy")
         elif action == "rollback":
             rollback()
         elif action == "restart":
@@ -734,6 +729,8 @@ if __name__ == "__main__":
             verify()
             reset_admin_password(record["current"])
         elif action == "admin":
+            require(project == "cash", "Bootstrap admin hanya untuk project produksi.")
+            operator_state.require_admin_release(record.get("current"), None, output(["git", "rev-parse", "HEAD"]))
             verify()
             bootstrap_admin(record["current"])
         elif action == "logs":
