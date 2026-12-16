@@ -4,7 +4,7 @@ import {confirmationView} from './confirmation-view.mjs';
 export function Modal({title,children,onClose,busy=false,hideClose=false,className=''}){
  const dialog=useRef(null),id=useId();
  useEffect(()=>{const d=dialog.current,previous=document.activeElement;d.showModal();return()=>{if(d.open)d.close();if(previous instanceof HTMLElement&&previous.isConnected)previous.focus();};},[]);
- return <dialog ref={dialog} className={'booking-work-modal '+className} data-hide-close={hideClose} aria-labelledby={id} onCancel={e=>{e.preventDefault();if(!busy)onClose();}}><div className="booking-work-modal-body"><header><h2 id={id}>{title}</h2>{!hideClose&&<button type="button" className="booking-work-secondary" disabled={busy} onClick={onClose}>Tutup</button>}</header>{children}</div></dialog>;
+ return <dialog ref={dialog} className={'booking-work-modal '+(!hideClose&&!className?'mumix-modal ':'')+className} data-hide-close={hideClose} aria-labelledby={id} onCancel={e=>{e.preventDefault();if(!busy)onClose();}}><div className="booking-work-modal-body"><header className={!hideClose&&!className?"mumix-modal-heading":undefined}><h2 id={id}>{title}</h2>{!hideClose&&<button type="button" className="booking-work-secondary" disabled={busy} onClick={onClose}>Tutup</button>}</header>{children}</div></dialog>;
 }
 export function Empty({children}){return <div className="booking-work-empty"><span aria-hidden="true"><WorkIcon name="calendar"/></span><p>{children}</p></div>;}
 export function Notice({message,success=false,onDismiss}){

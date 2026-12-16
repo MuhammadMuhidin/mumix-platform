@@ -1,3 +1,4 @@
+import EmailVerificationStatus from "../components/email-verification-status";
 import PaginationControls from "../components/pagination-controls";
 import Link from "next/link";
 import { ActionForm } from "../forms";
@@ -150,7 +151,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
             <Link className="button secondary" href={href(tab,{...query,history:c.id})}>Riwayat</Link>
             {["ACTIVE","EXPIRED"].includes(c.entitlement)&&<AdminModal label="Kelola akses" title="Cabut langganan" secondary><p>{c.email}</p><ActionForm path="/api/admin/subscriptions" label="Cabut langganan" fixed={{customerId:c.id,action:"REVOKE"}} danger confirmText="Akses kas dan portal publik pelanggan akan ditutup." successMessage="Langganan berhasil dicabut."/></AdminModal>}</>:<AdminModal label="Lihat detail pelanggan" title={c.email} secondary accountRefresh>
               <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Langganan</dt><dd><Status value={c.entitlement}/></dd></div><div><dt>Paket</dt><dd>{c.planName??"—"}</dd></div><div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div></dl>
-              <p aria-live="polite">Verifikasi email: {c.emailVerified?"Terverifikasi":"Belum terverifikasi"}</p>
+              <EmailVerificationStatus verified={c.emailVerified}/>
               {c.emailChange&&<p>Perubahan email: {emailChangeStatusLabels[c.emailChange.status]}{c.emailChange.status==="pending"&&<> · {c.emailChange.email} · {deliveryStatusLabels[c.emailChange.smtpStatus]}</>}</p>}
               <p aria-live="polite">Kata sandi: {passwordStatusLabel(c.delivery, c.setupPending, c.passwordUpdated)}</p>
                {c.delivery && !['completed', 'expired'].includes(c.delivery.status) && <p>Pengiriman email kata sandi: {deliveryStatusLabels[c.delivery.smtpStatus]}</p>}
