@@ -1,5 +1,7 @@
 # Infrastruktur MUMIX
 
+Pemetaan nama publik ke ID operasional: Kas = `cash`, Resto = `order`, Reservasi = `booking`. Nama lama yang muncul pada perintah, nama role, service, volume, job dan path adalah identitas teknis, bukan merek publik. Jangan mengganti identifier dengan nama publik saat menjalankan runbook.
+
 Panduan lintas produk; konfigurasi, Makefile, Compose dan Dockerfile terkini tetap otoritatif. Untuk detail spesifik lihat README produk.
 
 ## Standar arsitektur platform

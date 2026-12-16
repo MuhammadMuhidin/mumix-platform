@@ -1,6 +1,8 @@
 # Kontrak standardisasi MUMIX Platform
 
-Satu repositori, satu kontrak lintas produk. Order, Booking dan Cash tetap memiliki database serta fitur bisnis terisolasi. Landing mengikuti kontrak operasional yang relevan tanpa akun/database.
+Kas (`cash`), Resto (`order`) dan Reservasi (`booking`) adalah produk existing. Kos, Laundry dan Absen wajib mengikuti kontrak yang sama; jangan mendaftarkan produk yang belum lengkap sebagai target operator atau CI.
+
+Satu repositori, satu kontrak lintas produk. Resto, Reservasi dan Kas tetap memiliki database serta fitur bisnis terisolasi. Landing mengikuti kontrak operasional yang relevan tanpa akun/database.
 
 ## Checkpoint 1 — input admin (diimplementasikan)
 

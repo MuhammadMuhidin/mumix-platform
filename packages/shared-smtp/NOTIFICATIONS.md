@@ -1,5 +1,7 @@
 # System notifications
 
+Nama publik produk existing: Kas (`cash`), Resto (`order`), Reservasi (`booking`). ID routing dan event existing tidak berubah hanya karena rebranding.
+
 Implementation for the 16 approved event types. The existing password recovery library, token outbox and worker are preserved. Notification jobs have their own persistent outbox in each product, and SMTP transport, Indonesian templates and branding reuse the shared package.
 
 | Product | Event types |

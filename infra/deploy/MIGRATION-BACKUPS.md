@@ -1,5 +1,7 @@
 # Backup sebelum migrasi
 
+Runbook ini berlaku untuk Kas (`cash`), Resto (`order`) dan Reservasi (`booking`); gunakan ID teknis existing pada perintah dan state backup.
+
 Gunakan `make update PRODUCT=booking`, `make update PRODUCT=order`,
 `make update PRODUCT=cash`, atau
 `make update PRODUCT=all`. Booking tidak lagi memakai
