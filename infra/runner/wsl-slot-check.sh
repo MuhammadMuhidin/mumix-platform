@@ -29,7 +29,9 @@ docker compose version >/dev/null
 case "${2:-}" in
   '') ;;
   empty)
-    [[ -z "$(docker ps -aq)" && -z "$(docker volume ls -q)" ]] || die 'Residual containers or volumes; inspect this slot before rerunning.'
+    containers=$(docker ps -aq) || die "Cannot enumerate containers."
+    volumes=$(docker volume ls -q) || die "Cannot enumerate volumes."
+    [[ -z "$containers" && -z "$volumes" ]] || die 'Residual containers or volumes; inspect this slot before rerunning.'
     networks=$(docker network ls --format '{{.Name}}')
     while IFS= read -r network; do
       case "$network" in bridge|host|none|'') ;; *) die "Residual network: $network";; esac

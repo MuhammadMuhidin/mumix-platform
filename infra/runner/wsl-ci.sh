@@ -111,5 +111,13 @@ case "${1:-}" in
     exit "$failed"
     ;;
   assert-clean) ci_disposable; empty_daemon; bash infra/runner/wsl-slot-check.sh "$PRODUCT" empty ;;
+  clean-workspace)
+    ci_disposable
+    empty_daemon
+    bash infra/runner/wsl-slot-check.sh "$PRODUCT" empty
+    # Only this Actions checkout, after the daemon is clean. Never remove
+    # diagnostic state while live resources still require it for recovery.
+    git clean -ffdx -- "apps/$PRODUCT"
+    ;;
   *) exit 2 ;;
 esac

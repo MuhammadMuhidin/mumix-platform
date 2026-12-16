@@ -294,6 +294,10 @@ prepare_images
         self.assertIn("pids.max", pool)
         self.assertIn("cpu.max", pool)
         self.assertIn("registration-token", pool)
+        self.assertIn("verify_registry", pool)
+        self.assertIn("total == 1 && ready == 1", pool)
+        self.assertIn("containers=$(docker ps -aq) || die", source)
+        self.assertIn("clean-workspace)", lifecycle)
         self.assertIn("ACTIONS_RUNNER_HOOK_JOB_STARTED", (ROOT / "wsl-slot-register.sh").read_text())
         for port in (53310, 53311, 53312):
             self.assertIn(f"scanner_port={port}", lifecycle)

@@ -15,9 +15,22 @@ for cmd in gh sudo python3 systemctl loginctl docker ss; do command -v "$cmd" >/
 registry(){
   gh api --paginate "repos/$repo/actions/runners?per_page=100" --jq '.runners[] | [.name,.status,(.busy|tostring),(.labels|map(.name)|join(","))] | @tsv'
 }
+verify_registry(){
+  local rows=$1 slot
+  for slot in "${slots[@]}"; do
+    printf '%s\n' "$rows" | awk -F '\t' -v name="mumix-wsl-$slot" -v label="mumix-v1-wsl-$slot" '
+      $1 == name || index("," $4 ",", "," label ",") {
+        total++
+        if ($1 == name && $2 == "online" && index("," $4 ",", "," label ",")) ready++
+      }
+      END { exit !(total == 1 && ready == 1) }
+    ' || return 1
+  done
+}
 if [[ $mode == status ]]; then
-  printf 'NAME\tSTATUS\tBUSY\tLABELS\n'
-  registry
+  rows=$(registry)
+  printf 'NAME\tSTATUS\tBUSY\tLABELS\n%s\n' "$rows"
+  verify_registry "$rows" || die 'Expected four unique online runner slots.'
   exit
 fi
 [[ -t 0 && -t 1 ]] || die 'Interactive terminal required.'
@@ -148,6 +161,15 @@ for slot in "${slots[@]}"; do
       as_slot "$user" "$uid" bash "$tmp/wsl-slot-register.sh" "$slot" --token-stdin
   fi
 done
-printf 'NAME\tSTATUS\tBUSY\tLABELS\n'
-registry
-printf '%s\n' 'Verify all four slots show online in GitHub before running Full CI. Keep this WSL instance alive.'
+# Allow listeners time to connect; never report setup success with missing/offline slots.
+for ((attempt=1;attempt<=30;attempt++)); do
+  rows=$(registry)
+  if verify_registry "$rows"; then
+    printf 'NAME\tSTATUS\tBUSY\tLABELS\n%s\n' "$rows"
+    printf '%s\n' 'All four dedicated runner slots are online. Keep this WSL instance alive.'
+    exit 0
+  fi
+  sleep 2
+done
+printf 'NAME\tSTATUS\tBUSY\tLABELS\n%s\n' "$rows"
+die 'Not all four runner slots are online; inspect user services and rerun setup/status.'

@@ -95,6 +95,9 @@ jobs:
       - name: Verify clean daemon
         if: always() && steps.wsl.outputs.ready == 'true'
         run: bash infra/runner/wsl-ci.sh assert-clean
+      - name: Remove disposable checkout state
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh clean-workspace
   order:
     name: Order
     needs: shared
@@ -148,6 +151,9 @@ jobs:
       - name: Verify clean daemon
         if: always() && steps.wsl.outputs.ready == 'true'
         run: bash infra/runner/wsl-ci.sh assert-clean
+      - name: Remove disposable checkout state
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh clean-workspace
   booking:
     name: Booking
     needs: shared
@@ -201,6 +207,9 @@ jobs:
       - name: Verify clean daemon
         if: always() && steps.wsl.outputs.ready == 'true'
         run: bash infra/runner/wsl-ci.sh assert-clean
+      - name: Remove disposable checkout state
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh clean-workspace
   cash:
     name: Cash
     needs: shared
@@ -265,6 +274,9 @@ jobs:
       - name: Verify clean daemon
         if: always() && steps.wsl.outputs.ready == 'true'
         run: bash infra/runner/wsl-ci.sh assert-clean
+      - name: Remove disposable checkout state
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh clean-workspace
   verification:
     name: Final Verification
     needs: [shared, landing, order, booking, cash]
