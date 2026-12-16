@@ -71,3 +71,5 @@ export async function recordComplaint(raw,input){
   await audit(c,a,'complaint_recorded',cid,{orderId:x.orderId});return {id:cid};
  }));
 }
+
+export async function privateLink(raw,input){const x=parse(z.strictObject({id}),input);return tenantTask(raw,{},async(c,a)=>{await one(c,'SELECT id FROM laundry_orders WHERE tenant_id=$1 AND id=$2',[a.tenant_id,x.id]);return {id:x.id,token:privateToken('laundry',x.id)};});}

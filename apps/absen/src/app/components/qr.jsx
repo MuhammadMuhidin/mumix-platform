@@ -1,0 +1,2 @@
+import {qrMatrix} from '../../domain/qr.mjs';
+export default function QR({value,label='QR Code'}){let mat;try{mat=qrMatrix(value);}catch{return <p>QR tidak tersedia; gunakan kode atau tautan.</p>;}return <svg role="img" aria-label={label} viewBox="0 0 45 45" width="180" height="180" shapeRendering="crispEdges" style={{background:'#fff',padding:4}}><rect width="45" height="45" fill="white"/><path d={mat.flatMap((row,y)=>row.map((b,x)=>b?'M'+(x+4)+' '+(y+4)+'h1v1h-1z':'')).join('')} fill="black"/></svg>;}
