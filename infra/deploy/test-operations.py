@@ -128,6 +128,8 @@ class OperationsTests(unittest.TestCase):
         shutil.copy(ROOT / "Makefile", root)
         shutil.copytree(ROOT / "infra/deploy", root / "infra/deploy")
         shutil.copytree(ROOT / "infra/scanner", root / "infra/scanner")
+        (root / "infra/runner").mkdir()
+        shutil.copy(ROOT / "infra/runner/ci-environment.sh", root / "infra/runner/ci-environment.sh")
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
         subprocess.run(["git", "add", "."], cwd=root, check=True)
         subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.test",
@@ -237,7 +239,9 @@ class OperationsTests(unittest.TestCase):
             settings = settings.replace(f"{service}_MEMORY=\n", f"{service}_MEMORY=256m\n")
         config.write_text(settings)
         release = state / "release.json"
+        # Match the production operator state contract regardless of runner umask.
         release.write_text(json.dumps({"current": current}))
+        release.chmod(0o600)
         return release
 
     def test_cash_restart_requires_live_image_matching_release(self):

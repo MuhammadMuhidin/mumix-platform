@@ -15,11 +15,7 @@ GATES = ("landing", "cash", "order", "booking", "operations")
 
 
 def job(name):
-    match = re.search(rf"^  {name}:\n(.*?)(?=^  [a-z_]+:\n|\Z)", WORKFLOW, re.M | re.S)
-    # Inputs also have two-space keys; CI job names are unique in this file.
-    if not match:
-        raise AssertionError(f"Missing job {name}")
-    return match.group(1)
+    return (ROOT / "infra/runner/full" / (name + ".sh")).read_text()
 
 
 def ordered(source, *markers):
@@ -29,65 +25,38 @@ def ordered(source, *markers):
 
 
 class FlowTests(unittest.TestCase):
-    def test_workflow_manual_selection(self):
-        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci-light.yml", "ci.yml"])
-        self.assertIn("options: [all, landing, cash, order, booking]", WORKFLOW)
-        self.assertNotRegex(WORKFLOW, r"(?m)^  (push|pull_request|schedule|workflow_call):")
-        self.assertNotRegex(WORKFLOW, r"inputs\.(run_e2e|run_drill|package_release)")
-
-    def test_lightweight_workflow_remains_manual_and_isolated(self):
-        source = (ROOT / ".github/workflows/ci-light.yml").read_text()
+    def test_single_full_parallel_workflow(self):
+        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci.yml"])
+        source = WORKFLOW
         self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
-        self.assertIn("runs-on: [mumix-ci-light]", source)
+        self.assertIn("options: [all, landing, order, booking, cash]", source)
+        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]), ["checks"])
+        self.assertIn("runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]", source)
+        self.assertIn("group: mumix-v1-wsl-ci", source)
         self.assertIn("contents: read", source)
         self.assertIn("persist-credentials: false", source)
-        self.assertIn("timeout-minutes: ${{ inputs.product == 'all' && 150 || 30 }}", source)
         self.assertNotIn("continue-on-error:", source)
-        self.assertIn("if: always()", source)
-        self.assertNotRegex(source, r"(?im)^\s*(?:run: )?docker\s")
-        self.assertIn("Not a release attestation", source)
-        self.assertIn("options: [all, landing, order, booking, cash]", source)
-        self.assertIn("run: python3 -B infra/runner/ci-all.py", source)
-        self.assertIn("if: always() && inputs.product != 'all'", source)
-        self.assertEqual(source.count("name: Shared Contracts"), 1)
-        ordered(source, "name: Preparation", "name: Shared Contracts",
-                "name: Setup", "name: Lint", "name: Typecheck", "name: Unit Test",
-                "name: Integration Test", "name: Security Audit",
-                "name: Cleanup", "name: Final Verification")
-        for command in ("design-system/sync-brand.py --check",
-                        "packages/shared-smtp/sync.py --check",
-                        "node --test packages/shared-smtp/*.test.mjs",
-                        "infra/runner/test-contract.py"):
-            self.assertEqual(source.count(command), 1)
-        self.assertIn('cleanup-all "$PRODUCT"', source)
+        ordered(source, "name: Preparation", "wsl-ci.sh preflight", "name: Shared Contracts",
+                "wsl-ci.sh start-full", "ci-all.py full", "wsl-ci.sh stop-full", "wsl-ci.sh assert-clean")
+        self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", source)
+        common = (ROOT / "infra/runner/ci-shared.sh").read_text()
+        for command in ("design-system/sync-brand.py --check", "packages/shared-smtp/sync.py --check",
+                        "node --test packages/shared-smtp/*.test.mjs", "infra/runner/test-contract.py"):
+            self.assertEqual(common.count(command), 1)
 
-    def test_product_order(self):
-        jobs = re.findall(r"(?m)^  ([a-z0-9_]+):$", WORKFLOW.split("\njobs:\n", 1)[1])
-        self.assertEqual(jobs, ["scope", "landing", "cash", "order", "booking", "verification"])
-        for name in GATES[:-1]:
-            self.assertIn("needs: scope", job(name))
-        self.assertIn("id: operations", job("scope"))
-        self.assertNotIn("continue-on-error:", job("scope"))
-        for name in GATES[:-1]:
-            self.assertIn("!cancelled() && needs.scope.outputs." + name, job(name))
-        stages = ("Setup", "Lint", "Typecheck", "Unit Test", "Build",
-                  "Integration Test", "Security Scan", "Cleanup")
-        expected = [f"{index:02d} · {name}" for index, name in enumerate(stages, 1)]
+    def test_parallel_product_scripts_and_ordered_phases(self):
         for product in GATES[:-1]:
             source = job(product)
-            self.assertEqual(re.findall(r"(?m)^      - name: (0[1-8] · .+)$", source),
-                             expected, product)
-            self.assertRegex(source, r"(?m)^      - name: 08 · Cleanup\n        if: always\(\)")
-            self.assertNotIn("continue-on-error:", source)
+            self.assertEqual(re.findall(r"(?m)^  (setup|lint|typecheck|unit|build|integration|security|cleanup)\)$", source),
+                             ["setup", "lint", "typecheck", "unit", "build", "integration", "security", "cleanup"])
         ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
         ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
-                "04 · Unit", "05 · Production", "06 · Prepare", "06 · Integration",
-                "07 · Security", "08 · Cleanup")
+                "04 · Unit", "05 · Production", "06 · Prepare", "06 · Integration", "07 · Security", "08 · Cleanup")
         for name in ("order", "booking"):
             ordered(job(name), *(f"--ci-phase {phase}" for phase in
                 ("preflight", "install", "lint", "typecheck", "unit", "build", "integration",
-                 "dependency", "source", "image", "cleanup")))
+                 "e2e", "dependency", "source", "image", "cleanup")))
 
     def test_landing_runtime_port_and_unprivileged_nginx_contract(self):
         landing = ROOT / "apps/landing"
@@ -100,15 +69,18 @@ class FlowTests(unittest.TestCase):
                 "COPY --chmod=0644 nginx/default.conf /etc/nginx/conf.d/default.conf",
                 "COPY --from=build --chmod=u=rwX,go=rX /app/dist/",
                 "USER nginx", "RUN nginx -t", "EXPOSE 8080")
-        self.assertNotRegex(main, r"(?m)^\\s*user\\s")
+        self.assertNotRegex(main, r"(?m)^\s*user\s")
         self.assertIn("pid /tmp/nginx.pid;", main)
         for name in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"):
             self.assertIn(f"{name}_temp_path /tmp/", main)
         self.assertIn("listen 8080;", server)
         self.assertIn("http://127.0.0.1:8080/healthz", compose)
         self.assertIn("http://127.0.0.1:8080/", deploy)
-        self.assertIn("http://landing-frontend:8080/demo/old", job("landing"))
-        ordered(job("landing"), "Show Landing runtime diagnostics on failure", "08 · Cleanup")
+        runtime = job("landing")
+        self.assertIn("http://landing-frontend:8080/missing-page", runtime)
+        self.assertIn('redirect:"manual"', runtime)
+        self.assertIn('r.status !== 404 || r.headers.has("location")', runtime)
+        self.assertIn("docker compose logs --no-color --tail=100 frontend", job("landing"))
 
     def test_landing_runtime_security_patch_contract(self):
         dockerfile = (ROOT / "apps/landing/Dockerfile").read_text()
@@ -126,17 +98,17 @@ class FlowTests(unittest.TestCase):
         ordered(source, "05 · Production build", "06 · Integration",
                 "07 · Source security", "07 · Scan tested runtime image", "08 · Cleanup")
         self.assertIn("scan-images.sh landing-frontend:local", source)
+        self.assertIn("npm audit --package-lock-only --audit-level=high", source)
+        self.assertIn("npm audit --prefix tooling --package-lock-only --audit-level=high", source)
 
-    def test_core_ci_has_no_extended_steps(self):
-        for product in GATES[:-1]:
-            self.assertNotRegex(job(product), r"(?im)^      - name:.*(?:extended|E2E|Playwright|backup and restore drill)")
+    def test_full_ci_includes_browser_regression(self):
         for product in ("order", "booking"):
-            self.assertIn('CI_RUN_E2E: "false"', job(product))
-            self.assertNotIn("--ci-phase e2e", job(product))
+            self.assertIn("CI_RUN_E2E=true", job(product))
+            self.assertIn("--ci-phase e2e", job(product))
+        self.assertIn("make test-e2e", job("cash"))
 
     def test_order_collects_tail_failures_without_passing_them(self):
         source = job("order")
-        self.assertEqual(source.count("!cancelled() && steps.integration.outcome == 'success'"), 1)
         for phase in ("dependency", "source", "image"):
             self.assertIn(f"--ci-phase {phase} || failed=1", source)
         self.assertIn('exit "$failed"', source)
@@ -265,11 +237,12 @@ esac
                 "up -d --no-deps --no-build --wait", "ReadonlyRootfs", "/api/health/live", "/api/health/ready")
         self.assertIn("bash infra/verify-runtime.sh cleanup", job("cash"))
         self.assertNotIn("apk add --no-cache nodejs-24 npm openssl ", operator)
-        self.assertIn("!cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure')", job("cash"))
+        coordinator = (ROOT / "infra/runner/ci-all.py").read_text()
+        self.assertIn('product == "cash" and stage in ("build", "integration")', coordinator)
         build = (ROOT / "apps/cash/infra/build.sh").read_text()
         ordered(build, "for target in operator runtime", "if ! docker build",
                 "failed=1", 'exit "$failed"')
-        self.assertIn("RUNNER_ENVIRONMENT:-", build)
+        self.assertIn("ci_disposable", build)
         security = (ROOT / "apps/cash/infra/security.sh").read_text()
         ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
 
@@ -360,29 +333,14 @@ esac
         self.assertEqual(len(volumes), 7)
         self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in networks | volumes))
 
-    def test_final_gate(self):
-        gate = job("verification")
-        program = textwrap.dedent(gate.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0])
-        for product in (*GATES, "all"):
-            selected = {p: str(product in (p, "all")).lower() for p in GATES}
-            selected["operations_result"] = "success" if selected["operations"] == "true" else "skipped"
-            required = {p: selected[p] == "true" for p in GATES[:-1]}
-            results = {k: {"result": "success" if enabled else "skipped"} for k, enabled in required.items()}
-            results["scope"] = {"result": "success", "outputs": selected}
-            with tempfile.TemporaryDirectory() as directory:
-                env = dict(os.environ, GITHUB_STEP_SUMMARY=str(Path(directory) / "summary"))
-                def run(data):
-                    return subprocess.run([sys.executable, "-c", program],
-                        env=dict(env, JOB_RESULTS=json.dumps(data)), capture_output=True).returncode
-                self.assertEqual(run(results), 0, product)
-                self.assertNotEqual(run(dict(results, scope={'result': 'failure', 'outputs': selected})), 0)
-                wrong = dict(selected, operations_result='failure')
-                self.assertNotEqual(run(dict(results, scope={'result': 'success', 'outputs': wrong})), 0)
-                for key, enabled in required.items():
-                    if enabled:
-                        for state in ("failure", "skipped", "cancelled"):
-                            altered = dict(results, **{key: {"result": state}})
-                            self.assertNotEqual(run(altered), 0, (product, key, state))
+    def test_shared_scanner_lifecycle(self):
+        lifecycle = (ROOT / "infra/runner/wsl-ci.sh").read_text()
+        ordered(lifecycle, "start-full)", "manage.sh build", "manage.sh start-dev",
+                "stop-full)", "manage.sh cleanup-ci-dev", "empty_daemon")
+        scanner = (ROOT / "infra/scanner/manage.sh").read_text()
+        self.assertIn("MUMIX_FULL_WORKER", scanner)
+        self.assertIn("start-dev) guard_resources; verify_scanner", scanner)
+        self.assertIn("cleanup-ci-dev) :", scanner)
 
 
 if __name__ == "__main__":

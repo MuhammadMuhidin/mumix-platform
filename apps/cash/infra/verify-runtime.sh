@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-[[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || {
-  echo 'Cash runtime verification requires a disposable GitHub-hosted runner.' >&2; exit 2;
+source ../../infra/runner/ci-environment.sh
+ci_disposable || {
+  echo 'Cash runtime verification requires a disposable CI runner.' >&2; exit 2;
 }
 [[ -f .local/stack.env && ! -L .local/stack.env ]]
 revision=$(git rev-parse HEAD)

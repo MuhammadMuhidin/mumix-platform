@@ -54,7 +54,7 @@ curl --fail --silent --show-error --max-time 45 "http://localhost:3140/login" | 
 bash infra/local.sh exec -T frontend node --input-type=module < ../../infra/scanner/probe.mjs
 }
 phase_e2e() {
-npx playwright install --with-deps chromium
+if [[ ${MUMIX_WSL_CI:-} == 1 ]]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
 bash tests/e2e/run.sh
 }
 phase_dependency() {
@@ -73,7 +73,7 @@ phase_cleanup() {
 if [[ -f $phase_root/owned ]]; then
   bash infra/local.sh --profile provision down --volumes --remove-orphans
 fi
-if [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+if ci_disposable; then
   bash ../../infra/scanner/manage.sh cleanup-ci-dev
 fi
 }

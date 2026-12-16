@@ -228,39 +228,66 @@ prepare_images
                     self.assertEqual(result.returncode == 0, consent != "n", result.stdout + result.stderr)
                     self.assertEqual(log.read_text().splitlines() if log.exists() else [], expected)
 
-    def test_all_products_sequential_and_fail_closed(self):
+    def test_all_products_parallel_and_fail_closed(self):
+        from threading import Barrier, Lock
         spec = importlib.util.spec_from_file_location("ci_all", ROOT / "ci-all.py")
         ci_all = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(ci_all)
-        expected = [
-            (stage, product)
-            for product in ("landing", "order", "booking", "cash")
-            for stage in (
-                ("setup", "lint", "typecheck", "unit", "security", "cleanup-all") if product == "landing" else
-                ("setup", "lint", "typecheck", "unit", "integration", "security", "cleanup-all")
-            )
-        ]
         for failure in (None, ("lint", "order"), ("cleanup-all", "booking")):
             with self.subTest(failure=failure):
-                calls, summaries = [], []
+                calls, summaries = {product: [] for product in ci_all.PRODUCTS}, []
+                ready, lock = Barrier(len(ci_all.PRODUCTS), timeout=5), Lock()
                 def execute(stage, product):
-                    calls.append((stage, product))
+                    if stage == "setup":
+                        ready.wait()
+                    with lock:
+                        calls[product].append(stage)
                     return int((stage, product) == failure)
                 result = ci_all.run_all(execute, summaries.append)
                 self.assertEqual(result, int(failure is not None))
                 self.assertEqual(len(summaries), 1)
-                if failure is None:
-                    self.assertEqual(calls, expected)
-                    self.assertEqual(list(summaries[0].values()), ["PASS"] * len(ci_all.PRODUCTS))
-                elif failure[0] == "lint":
-                    self.assertEqual(calls, [call for call in expected if call not in
-                        (("typecheck", "order"), ("unit", "order"), ("integration", "order"), ("security", "order"))])
-                    self.assertEqual(summaries[0]["order"], "FAIL (lint)")
-                    self.assertEqual(summaries[0]["cash"], "PASS")
-                else:
-                    self.assertEqual(calls, expected[:expected.index(failure) + 1])
-                    self.assertEqual(summaries[0]["booking"], "FAIL (cleanup)")
-                    self.assertEqual(summaries[0]["cash"], "SKIPPED")
+                for product in ci_all.PRODUCTS:
+                    expected = [*ci_all.stages(product), "cleanup-all"]
+                    if failure == ("lint", product):
+                        expected = ["setup", "lint", "cleanup-all"]
+                    self.assertEqual(calls[product], expected)
+                    status = f"FAIL ({failure[0].removesuffix('-all')})" if failure and failure[1] == product else "PASS"
+                    self.assertEqual(summaries[0][product], status)
+
+    def test_full_workers_parallel_and_cleanup(self):
+        from threading import Barrier
+        spec = importlib.util.spec_from_file_location("ci_all", ROOT / "ci-all.py")
+        ci_all = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ci_all)
+        for failure in (None, ("build", "cash"), ("integration", "order"), ("cleanup", "booking")):
+            calls = {p: [] for p in ci_all.PRODUCTS}
+            reports = []
+            barrier = Barrier(len(ci_all.PRODUCTS), timeout=5)
+            def execute(stage, product):
+                if stage == "setup":
+                    barrier.wait()
+                calls[product].append(stage)
+                return int((stage, product) == failure)
+            result = ci_all.run_all(execute, reports.append, mode="full")
+            self.assertEqual(result, int(failure is not None))
+            self.assertEqual(len(reports), 1)
+            for product in ci_all.PRODUCTS:
+                self.assertEqual(calls[product][-1], "cleanup")
+                self.assertEqual(reports[0][product].startswith("FAIL"), bool(failure and failure[1] == product))
+            if failure == ("build", "cash"):
+                self.assertEqual(calls["cash"][-3:], ["build", "security", "cleanup"])
+            if failure == ("integration", "order"):
+                self.assertNotIn("security", calls["order"])
+
+    def test_lightweight_fixture_isolation(self):
+        runner = (ROOT / "wsl-ci.sh").read_text()
+        integration = (ROOT / "integration.sh").read_text()
+        for product, port in (("order", 55441), ("booking", 55442), ("cash", 55443)):
+            self.assertIn(f"{product}) echo {port}", runner)
+            self.assertIn(f"{product}) PGPORT={port}", integration)
+        self.assertIn('cluster_name=mumix-ci-disposable-$product', runner)
+        self.assertIn('mumix-v1-npm-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}-${2:?}',
+                      (ROOT / "ci-light.sh").read_text())
 
     def test_registration_token_host_only(self):
         import io

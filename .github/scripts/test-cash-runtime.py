@@ -54,6 +54,9 @@ class RuntimeTests(unittest.TestCase):
         scanner.mkdir(parents=True)
         for filename in ("manage.sh", "docker-compose.yml"):
             shutil.copyfile(ROOT / "infra/scanner" / filename, scanner / filename)
+        runner = workspace / "infra/runner"
+        runner.mkdir(parents=True)
+        shutil.copyfile(ROOT / "infra/runner/ci-environment.sh", runner / "ci-environment.sh")
         http = workspace / "infra/http"
         http.mkdir(parents=True)
         shutil.copyfile(ROOT / "infra/http/assert-page.py", http / "assert-page.py")

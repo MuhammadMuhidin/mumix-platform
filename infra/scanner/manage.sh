@@ -14,8 +14,10 @@ esac
 # Serialize scanner mutations in this checkout without creating a host lock file.
 case "$action" in
   config|resources|deploy|start-ci|start-dev|cleanup-ci|cleanup-ci-dev)
-    exec 9<.
-    flock -n 9 || { echo 'Operasi scanner lain sedang berjalan.' >&2; exit 1; }
+    if [[ ${MUMIX_FULL_WORKER:-} != 1 || ! $action =~ ^(start-dev|cleanup-ci-dev)$ ]]; then
+      exec 9<.
+      flock -n 9 || { echo 'Operasi scanner lain sedang berjalan.' >&2; exit 1; }
+    fi
     ;;
 esac
 env_file=/dev/null
@@ -55,7 +57,8 @@ guard_resources() {
     [[ $(docker container inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$project-scanner") == "$project scanner" ]]
   fi
 }
-hosted_ci() { [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; }
+source ../runner/ci-environment.sh
+hosted_ci() { ci_disposable; }
 verify_scanner() {
   owned_network "${project}_scanner" true scanner
   owned_network "${project}_scanner_updates" false scanner_updates
@@ -69,6 +72,16 @@ verify_scanner() {
   [[ $(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$cid") == "$project scanner" ]]
   printf '%s\n' 'Shared scanner siap.'
 }
+# Full CI owns one scanner for all product workers. Workers cannot mutate it.
+if [[ ${MUMIX_FULL_WORKER:-} == 1 && $action =~ ^(build|start-dev|cleanup-ci-dev)$ ]]; then
+  ci_disposable
+  case "$action" in
+    build) docker image inspect shared-scanner:20261209-shared1 >/dev/null ;;
+    start-dev) guard_resources; verify_scanner ;;
+    cleanup-ci-dev) : ;;
+  esac
+  exit
+fi
 case "$action" in
   config)
     "${compose[@]}" config --format json | python3 ../deploy/no-published-ports.py

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Sourced by product verification scripts; CI uses private, revision-bound phase state.
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../infra/runner/ci-environment.sh"
 PRODUCT_PHASES=(preflight install lint typecheck unit build integration e2e dependency source image)
 phase_run() {
   printf '\n=== %s ===\n' "$1"
@@ -32,8 +33,8 @@ run_product_phases() {
     return
   fi
   [[ $# == 2 && $1 == --ci-phase ]] || { echo 'Invalid verification argument' >&2; return 2; }
-  [[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted && -n ${RUNNER_TEMP:-} ]] || {
-    echo 'Individual phases require a disposable GitHub-hosted runner' >&2
+  { ci_disposable && [[ -n ${RUNNER_TEMP:-} ]]; } || {
+    echo 'Individual phases require a disposable CI runner' >&2
     return 2
   }
   # Manual release/local verification retains E2E; routine CI has no browser phase.
