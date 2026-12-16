@@ -44,6 +44,14 @@ make verify
 - Tidak mengubah deadline sesi existing, identitas akun, schema, atau database.
 - Perlu E2E, uji login paralel dengan limit RAM, dan verifikasi kompatibilitas sebelum merge.
 
+## Checkpoint 5 — shared readiness contract
+
+- Endpoint kanonis bisnis /api/health/ready; Booking /api/health tetap kompatibel.
+- Internal dan public probe menolak redirect, selain HTTP 200, JSON salah, serta timeout.
+- Internal probe berbagi generator JavaScript dan public probe yang sudah ada; payload Booking lama tetap diterima melalui adapter agar update dari rilis existing tidak rusak.
+- Operator image Order menyertakan shared security module yang dibutuhkan bootstrap admin.
+- Validasi role/database/storage tiap produk tetap dipertahankan; probe bukan pengganti gate RLS.
+
 ## Gate penyelesaian (belum seluruhnya diimplementasikan)
 
 | Area | Target | Bukti kelulusan |

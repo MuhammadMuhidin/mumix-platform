@@ -157,7 +157,7 @@ def verify(rev, record=None):
         if database_schema(rev) != record["schema"]:
             fail("Histori migrasi berbeda dari release.")
     compose(rev, "exec", "-T", "frontend", "/usr/bin/node", "-e",
-            "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})")
+            public_health.internal_probe("order"))
     if os.environ.get("VERIFY_PUBLIC", "0") == "1":
         public_health.verify("order")
 
