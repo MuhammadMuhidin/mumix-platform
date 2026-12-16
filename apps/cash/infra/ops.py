@@ -20,6 +20,7 @@ from state_paths import configuration_path, state_directory
 SHARED_DEPLOY = Path(__file__).resolve().parents[3] / "infra/deploy"
 sys.path.insert(0, str(SHARED_DEPLOY))
 import operator_state
+import archive_publish
 import public_health
 import migration_rollout
 import admin_credentials as shared_admin
@@ -250,28 +251,10 @@ def archive_name(checksum, extension):
 
 
 def publish_local_backup(path, destination):
-    # Build privately on the destination filesystem, then publish only after
-    # reading every payload back and validating the manifest.
-    with tempfile.TemporaryDirectory(dir=destination) as temporary:
-        temp = Path(temporary)
-        archive_path = temp/"backup.tar"
-        with tarfile.open(archive_path, "w") as archive:
-            for name in ("database.dump", "objects.tar", "manifest.json"):
-                archive.add(path/name, arcname=name, recursive=False)
-        with archive_path.open("rb") as stream:
-            os.fsync(stream.fileno())
-        verify_cash_archive(archive_path)
-        checksum = digest(archive_path)
-        name = archive_name(checksum, ".tar")
-        # Atomic no-overwrite publication, with file and directory durability.
-        os.link(archive_path, destination/name)
-        fd = os.open(destination, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-        require(digest(destination/name) == checksum, "Checksum backup lokal berbeda.")
-    return name
+    try:
+        return archive_publish.publish(path, destination, "cash", expected_bucket=env["STORAGE_BUCKET"])
+    except (OSError, ValueError, KeyError, TypeError, EOFError, tarfile.TarError):
+        raise SystemExit("Arsip Cash tidak valid; publikasi dihentikan.") from None
 
 
 def backup(resume=True):

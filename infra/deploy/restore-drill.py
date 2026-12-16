@@ -18,10 +18,12 @@ spec = importlib.util.spec_from_file_location("archive_verify", Path(__file__).w
 archive_verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive_verify)
 ROLES = {"order": ("order_migrator", "order_control", "order_tenant"),
-         "booking": ("booking_migrator", "booking_runtime")}
+         "booking": ("booking_migrator", "booking_runtime"),
+         "cash": ("cash_migrator", "cash_control", "cash_tenant", "cash_public")}
 QUERIES = {
     "order": "SELECT migration_name||':'||checksum FROM public._prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL UNION ALL SELECT 'FAILED:'||migration_name FROM public._prisma_migrations WHERE finished_at IS NULL AND rolled_back_at IS NULL ORDER BY 1",
     "booking": "SELECT COALESCE(json_object_agg(name,sha),'{}'::json) FROM public.schema_migrations",
+    "cash": "SELECT CASE WHEN finished_at IS NULL THEN 'FAILED:'||migration_name ELSE checksum||'  prisma/migrations/'||migration_name||'/migration.sql' END FROM public._prisma_migrations WHERE rolled_back_at IS NULL ORDER BY migration_name",
 }
 IMAGE = re.compile(r"sha256:[a-f0-9]{64}")
 ARCHIVE = re.compile(r"[0-9]{8}T[0-9]{6}(?:[0-9]{6})?Z-([a-f0-9]{64})\.tar")
@@ -72,7 +74,7 @@ def docker_args(product, image, name):
 
 
 def history_matches(product, output, expected):
-    return (output.splitlines() if product == "order" else json.loads(output)) == expected
+    return (output.splitlines() if product in ("order", "cash") else json.loads(output)) == expected
 
 
 def cleanup(name):
