@@ -75,6 +75,9 @@ class ConfigureProxyTest(unittest.TestCase):
         for key, value in values.items():
             self.assertEqual(settings[key], value)
         self.assertEqual(settings["WHATSAPP_NUMBER"], "6281234567890")
+        for legacy in ("APP", "DB", "STORAGE"):
+            for kind in ("CPUS", "MEMORY"):
+                self.assertNotIn(f"{legacy}_{kind}", settings)
         original = path.read_bytes()
         self.assertNotEqual(self.generate("cash", check=False).returncode, 0)
         self.assertEqual(path.read_bytes(), original)

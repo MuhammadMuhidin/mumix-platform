@@ -24,8 +24,8 @@ settings.update(MINIO_ROOT_USER="root-"+secrets.token_hex(8), STORAGE_ACCESS_KEY
                 STORAGE_BUCKET="cash-private", APP_PORT="3130",
                 APP_ORIGIN="https://cash.mumix.biz.id" if project == "cash" else "http://localhost:3130",
                 WHATSAPP_NUMBER="", BACKUP_MODE="local", BACKUP_LOCAL_DIR="", BACKUP_REMOTE="", BACKUP_RECIPIENT="", BACKUP_SSH_CONFIG="", STAGING_DIR="")
-# Tulis kedua nama (kanonis FRONTEND/POSTGRES/MINIO dan legacy APP/DB/STORAGE)
-# agar kompatibel dengan docker-compose (prefer kanonis, fallback legacy) dan test fixture.
+# Instalasi tiga-perintah memakai nama resource kanonis saja. Tanpa rencana
+# bootstrap, pertahankan placeholder legacy untuk workflow fixture lama.
 canonical_to_legacy = {
     "FRONTEND": "APP",
     "POSTGRES": "DB",
@@ -41,6 +41,10 @@ if project == "cash":
         for canonical, legacy in canonical_to_legacy.items()
         for kind in ("CPUS", "MEMORY")
     })
+    if os.environ.get("MUMIX_BOOTSTRAP_PLAN"):
+        for legacy in canonical_to_legacy.values():
+            for kind in ("CPUS", "MEMORY"):
+                settings.pop(f"{legacy}_{kind}")
 with path.open("x") as stream:
     stream.writelines(f"{key}={value}\n" for key, value in settings.items())
 print(path)
