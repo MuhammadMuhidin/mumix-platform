@@ -31,15 +31,24 @@ class FlowTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
         self.assertIn("options: [all, landing, order, booking, cash]", source)
-        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]), ["checks"])
-        self.assertIn("runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]", source)
+        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]),
+                         ["preparation", "landing", "order", "booking", "cash", "shared", "finish"])
         self.assertIn("group: mumix-v1-wsl-ci", source)
         self.assertIn("contents: read", source)
-        self.assertIn("persist-credentials: false", source)
         self.assertNotIn("continue-on-error:", source)
-        ordered(source, "name: Preparation", "wsl-ci.sh preflight", "name: Shared Contracts",
-                "wsl-ci.sh start-full", "ci-all.py full", "wsl-ci.sh stop-full", "wsl-ci.sh assert-clean")
-        self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", source)
+        for product in GATES[:-1]:
+            section = re.search(rf"(?ms)^  {product}:\n(.*?)(?=^  [a-z_]+:\n|\Z)", source).group(1)
+            self.assertIn("needs: preparation", section)
+            self.assertIn("runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]", section)
+            self.assertIn(f"inputs.product == '{product}'", section)
+            self.assertIn("persist-credentials: false", section)
+            ordered(section, "wsl-ci.sh preflight", "wsl-ci.sh start-full",
+                    *(f"full/{product}.sh {stage}" for stage in ("setup", "lint", "typecheck", "unit", "build", "integration", "e2e", "security", "cleanup")),
+                    "wsl-ci.sh stop-full", "wsl-ci.sh assert-clean")
+            self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", section)
+        self.assertIn("needs: [preparation, landing, order, booking, cash, shared]", source)
+        self.assertIn("infra/runner/final-gate.py", source)
+        self.assertIn("wsl-ci.sh finish", source)
         common = (ROOT / "infra/runner/ci-shared.sh").read_text()
         for command in ("design-system/sync-brand.py --check", "packages/shared-smtp/sync.py --check",
                         "node --test packages/shared-smtp/*.test.mjs", "infra/runner/test-contract.py"):
@@ -48,8 +57,8 @@ class FlowTests(unittest.TestCase):
     def test_parallel_product_scripts_and_ordered_phases(self):
         for product in GATES[:-1]:
             source = job(product)
-            self.assertEqual(re.findall(r"(?m)^  (setup|lint|typecheck|unit|build|integration|security|cleanup)\)$", source),
-                             ["setup", "lint", "typecheck", "unit", "build", "integration", "security", "cleanup"])
+            self.assertEqual(re.findall(r"(?m)^  (setup|lint|typecheck|unit|build|integration|e2e|security|cleanup)\)$", source),
+                             ["setup", "lint", "typecheck", "unit", "build", "integration", "e2e", "security", "cleanup"])
         ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
         ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
                 "04 · Unit", "05 · Production", "06 · Prepare", "06 · Integration", "07 · Security", "08 · Cleanup")
@@ -106,6 +115,7 @@ class FlowTests(unittest.TestCase):
             self.assertIn("CI_RUN_E2E=true", job(product))
             self.assertIn("--ci-phase e2e", job(product))
         self.assertIn("make test-e2e", job("cash"))
+        self.assertIn("node landing.mjs", job("landing"))
 
     def test_order_collects_tail_failures_without_passing_them(self):
         source = job("order")
@@ -237,8 +247,7 @@ esac
                 "up -d --no-deps --no-build --wait", "ReadonlyRootfs", "/api/health/live", "/api/health/ready")
         self.assertIn("bash infra/verify-runtime.sh cleanup", job("cash"))
         self.assertNotIn("apk add --no-cache nodejs-24 npm openssl ", operator)
-        coordinator = (ROOT / "infra/runner/ci-all.py").read_text()
-        self.assertIn('product == "cash" and stage in ("build", "integration")', coordinator)
+        self.assertIn("steps.build.outcome == 'success' || steps.build.outcome == 'failure'", WORKFLOW)
         build = (ROOT / "apps/cash/infra/build.sh").read_text()
         ordered(build, "for target in operator runtime", "if ! docker build",
                 "failed=1", 'exit "$failed"')
@@ -333,10 +342,26 @@ esac
         self.assertEqual(len(volumes), 7)
         self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in networks | volumes))
 
+    def test_final_gate_rejects_failed_cancelled_or_missing_jobs(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("gate", ROOT / "infra/runner/final-gate.py")
+        gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gate)
+        for selection in ("all", *gate.PRODUCTS):
+            results = {"preparation": {"result": "success"}, "shared": {"result": "success"}, **{
+                p: {"result": "success" if selection in ("all", p) else "skipped"} for p in gate.PRODUCTS}}
+            self.assertTrue(gate.verify(selection, results)[1])
+            for name, state in results.items():
+                for bad in ("failure", "cancelled", "skipped", "success"):
+                    if bad != state["result"]:
+                        self.assertFalse(gate.verify(selection, dict(results, **{name: {"result": bad}}))[1])
+            with self.assertRaises(ValueError):
+                gate.verify(selection, {})
+
     def test_shared_scanner_lifecycle(self):
         lifecycle = (ROOT / "infra/runner/wsl-ci.sh").read_text()
         ordered(lifecycle, "start-full)", "manage.sh build", "manage.sh start-dev",
-                "stop-full)", "manage.sh cleanup-ci-dev", "empty_daemon")
+                "stop-full)", "manage.sh cleanup-ci-dev", "verify_clean")
         scanner = (ROOT / "infra/scanner/manage.sh").read_text()
         self.assertIn("MUMIX_FULL_WORKER", scanner)
         self.assertIn("start-dev) guard_resources; verify_scanner", scanner)

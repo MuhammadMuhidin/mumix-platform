@@ -18,7 +18,7 @@ load_booking() {
   while IFS='=' read -r key _; do unset "$key"; done <"$envfile"
   while IFS= read -r key; do unset "$key"; done < <(compgen -A variable COMPOSE_ || true)
 }
-dc(){ COMPOSE_PROJECT_NAME="$project" SHARED_SCANNER_NETWORK=shared-dev_scanner MUMIX_SMTP_DIRECTORY="$phase_root" docker compose --env-file "$envfile" -p "$project" -f docker-compose.yml "$@"; }
+dc(){ COMPOSE_PROJECT_NAME="$project" SHARED_SCANNER_NETWORK="${MUMIX_CI_SCANNER_NETWORK:-shared-dev_scanner}" MUMIX_SMTP_DIRECTORY="$phase_root" docker compose --env-file "$envfile" -p "$project" -f docker-compose.yml "$@"; }
 phase_preflight() {
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]] || { echo 'Node 24 required'; exit 2; }
 [[ -z "$(git status --porcelain -- . ../../infra/deploy ../../Makefile)" ]] || { echo 'Clean checkout required'; exit 2; }
@@ -124,7 +124,7 @@ load_booking
 image_list=$(dc --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 4 ]]
-bash ../../.github/scripts/scan-images.sh "${images[@]}" shared-scanner:20261209-shared1
+bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261209-shared1}"
 dc --profile provision down --volumes --remove-orphans
 rm -f "$phase_root/owned"
 # Only successful gates produce an attestation for the exact checkout.

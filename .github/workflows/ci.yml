@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       product:
-        description: Produk (all = empat worker paralel pada satu WSL)
+        description: Full CI (all = all products and shared platform)
         type: choice
         required: true
         default: all
@@ -14,14 +14,30 @@ concurrency:
   group: mumix-v1-wsl-ci
   cancel-in-progress: false
 jobs:
-  checks:
-    name: Full CI (${{ inputs.product }})
+  preparation:
+    name: Preparation
     runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
-    timeout-minutes: 150
-    env:
-      PRODUCT: ${{ inputs.product }}
+    timeout-minutes: 10
     steps:
-      - name: Preparation
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify dedicated WSL daemon and revision
+        run: bash infra/runner/wsl-ci.sh prepare
+  landing:
+    name: Landing
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'landing' }}
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    timeout-minutes: 60
+    env:
+      PRODUCT: landing
+      MUMIX_CI_PARALLEL: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
         with:
           persist-credentials: false
@@ -29,27 +45,281 @@ jobs:
       - name: WSL isolation preflight
         id: wsl
         run: bash infra/runner/wsl-ci.sh preflight
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+      - name: Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3" }
-      - name: Shared Contracts
-        run: bash infra/runner/ci-shared.sh
-      - name: Start shared fixtures
+      - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
-      - name: Products (parallel)
-        run: python3 -B infra/runner/ci-all.py full
+      - name: 01 · Setup
+        id: setup
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh setup
+      - name: 02 · Lint
+        id: lint
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh lint
+      - name: 03 · Typecheck
+        id: typecheck
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh typecheck
+      - name: 04 · Unit Test
+        id: unit
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh unit
+      - name: 05 · Build
+        id: build
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh build
+      - name: 06 · Integration Test
+        id: integration
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh integration
+      - name: 07 · Playwright E2E
+        id: e2e
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh e2e
+      - name: 08 · Security Scan
+        id: security
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh security
+      - name: Runtime diagnostics
+        if: failure() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh diagnostics
+      - name: 09 · Cleanup product
+        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh cleanup
+      - name: Cleanup product fixtures
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh stop-full
+      - name: Verify product clean
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh assert-clean
+  order:
+    name: Order
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'order' }}
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    timeout-minutes: 120
+    env:
+      PRODUCT: order
+      MUMIX_CI_PARALLEL: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash infra/runner/wsl-ci.sh preflight
+      - name: Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.22.3" }
+      - name: Start product fixtures
+        run: bash infra/runner/wsl-ci.sh start-full
+      - name: 01 · Setup
+        id: setup
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh setup
+      - name: 02 · Lint
+        id: lint
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh lint
+      - name: 03 · Typecheck
+        id: typecheck
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh typecheck
+      - name: 04 · Unit Test
+        id: unit
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh unit
+      - name: 05 · Build
+        id: build
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh build
+      - name: 06 · Integration Test
+        id: integration
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh integration
+      - name: 07 · Playwright E2E
+        id: e2e
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh e2e
+      - name: 08 · Security Scan
+        id: security
+        if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh security
+      - name: 09 · Cleanup product
+        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh cleanup
+      - name: Cleanup product fixtures
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh stop-full
+      - name: Verify product clean
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh assert-clean
+  booking:
+    name: Booking
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'booking' }}
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    timeout-minutes: 120
+    env:
+      PRODUCT: booking
+      MUMIX_CI_PARALLEL: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash infra/runner/wsl-ci.sh preflight
+      - name: Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.22.3" }
+      - name: Start product fixtures
+        run: bash infra/runner/wsl-ci.sh start-full
+      - name: 01 · Setup
+        id: setup
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh setup
+      - name: 02 · Lint
+        id: lint
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh lint
+      - name: 03 · Typecheck
+        id: typecheck
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh typecheck
+      - name: 04 · Unit Test
+        id: unit
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh unit
+      - name: 05 · Build
+        id: build
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh build
+      - name: 06 · Integration Test
+        id: integration
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh integration
+      - name: 07 · Playwright E2E
+        id: e2e
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh e2e
+      - name: 08 · Security Scan
+        id: security
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh security
+      - name: 09 · Cleanup product
+        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh cleanup
+      - name: Cleanup product fixtures
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh stop-full
+      - name: Verify product clean
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh assert-clean
+  cash:
+    name: Cash
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'cash' }}
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    timeout-minutes: 120
+    env:
+      PRODUCT: cash
+      MUMIX_CI_PARALLEL: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash infra/runner/wsl-ci.sh preflight
+      - name: Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.22.3" }
+      - name: Start product fixtures
+        run: bash infra/runner/wsl-ci.sh start-full
+      - name: 01 · Setup
+        id: setup
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh setup
+      - name: 02 · Lint
+        id: lint
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh lint
+      - name: 03 · Typecheck
+        id: typecheck
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh typecheck
+      - name: 04 · Unit Test
+        id: unit
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh unit
+      - name: 05 · Build
+        id: build
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh build
+      - name: 06 · Integration Test
+        id: integration
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh integration
+      - name: 07 · Playwright E2E
+        id: e2e
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh e2e
+      - name: 08 · Security Scan
+        id: security
+        if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh security
       - name: Save security reports
         if: always() && steps.wsl.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: security
+          name: cash-security-${{ github.run_attempt }}
           path: |
             apps/cash/.local/security/*.json
             apps/cash/.local/security/image-identities.txt
           include-hidden-files: true
           if-no-files-found: warn
+      - name: 09 · Cleanup product
+        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh cleanup
+      - name: Cleanup product fixtures
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh stop-full
+      - name: Verify product clean
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh assert-clean
+  shared:
+    name: Shared Platform
+    needs: preparation
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    timeout-minutes: 60
+    env:
+      PRODUCT: shared
+      MUMIX_CI_PARALLEL: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash infra/runner/wsl-ci.sh preflight
+      - name: Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.22.3" }
+      - name: Shared contracts and operations tests
+        run: bash infra/runner/ci-shared.sh
+      - name: Build and start shared scanner
+        run: bash infra/runner/wsl-ci.sh start-full
+      - name: Shared scanner integration
+        run: CLAMAV_HOST=127.0.0.1 CLAMAV_PORT="$MUMIX_CI_SCANNER_PORT" node infra/scanner/probe.mjs
+      - name: Shared scanner image security
+        run: bash .github/scripts/scan-images.sh "$MUMIX_CI_SCANNER_IMAGE"
       - name: Cleanup shared fixtures
         if: always() && steps.wsl.outputs.ready == 'true'
         run: bash infra/runner/wsl-ci.sh stop-full
-      - name: Final Verification
+      - name: Verify shared resources clean
         if: always() && steps.wsl.outputs.ready == 'true'
         run: bash infra/runner/wsl-ci.sh assert-clean
+  finish:
+    name: Finish
+    needs: [preparation, landing, order, booking, cash, shared]
+    if: always()
+    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    timeout-minutes: 10
+    env:
+      PRODUCT: ${{ inputs.product }}
+      JOB_RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify all selected gates
+        run: python3 -B infra/runner/final-gate.py
+      - name: Verify dedicated daemon is clean
+        if: always()
+        run: bash infra/runner/wsl-ci.sh finish

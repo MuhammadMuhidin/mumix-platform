@@ -24,6 +24,54 @@ empty_daemon(){
     case "$network" in bridge|host|none|'') ;; *) die "Non-CI network exists: $network";; esac
   done <<< "$networks"
 }
+# A shared daemon is dedicated to CI. Preparation/Finish check its global
+# state; product jobs may only inspect or remove their own resource namespace.
+product_clean(){
+  local kind names pattern labelled
+  case "$PRODUCT" in
+    landing) pattern='^(landing([_-]|$)|proxy$)' ;;
+    order) pattern='^(order-dev([_-]|$)|order-test-|shared-ci-order([_-]|$))' ;;
+    booking) pattern='^(booking-test-|shared-ci-booking([_-]|$))' ;;
+    cash) pattern='^(cash-dev([_-]|$)|shared-ci-cash([_-]|$))' ;;
+    shared) pattern='^shared-ci-shared([_-]|$)' ;;
+    *) die 'Invalid product namespace.' ;;
+  esac
+  for kind in container volume network; do
+    case "$kind" in
+      container)
+        names=$(docker ps -a --format '{{.Names}}') || die 'Cannot enumerate containers.'
+        labelled=$(docker ps -aq --filter "label=org.mumix.ci.product=$PRODUCT") || die 'Cannot inspect labelled containers.'
+        [[ -z $labelled ]] || die "Residual $PRODUCT labelled containers."
+        ;;
+      volume|network)
+        names=$(docker "$kind" ls --format '{{.Name}}') || die "Cannot enumerate $kind."
+        ;;
+    esac
+    if grep -Eq "$pattern" <<< "$names"; then
+      die "Residual $PRODUCT $kind resources. Inspect only this product."
+    fi
+  done
+}
+parallel_environment(){
+  local port cache
+  case "$PRODUCT" in
+    landing) port=0 ;;
+    cash) port=53310 ;;
+    order) port=53311 ;;
+    booking) port=53312 ;;
+    shared) port=53313 ;;
+    *) die 'Unknown CI product.' ;;
+  esac
+  cache="$HOME/.cache/mumix-ci/$PRODUCT"
+  mkdir -p "$cache/npm" "$cache/trivy" "$cache/browsers" "$cache/xdg"
+  printf 'MUMIX_CI_SCANNER_NETWORK=shared-ci-%s_scanner\n' "$PRODUCT"
+  printf 'MUMIX_CI_SCANNER_IMAGE=shared-scanner:20261209-shared1-ci-%s\n' "$PRODUCT"
+  printf 'MUMIX_CI_SCANNER_PORT=%s\n' "$port"
+  printf 'npm_config_cache=%s/npm\nTRIVY_CACHE_DIR=%s/trivy\nPLAYWRIGHT_BROWSERS_PATH=%s/browsers\nXDG_CACHE_HOME=%s/xdg\n' "$cache" "$cache" "$cache" "$cache"
+}
+verify_clean(){
+  if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then product_clean; else empty_daemon; fi
+}
 fixture_prefix="mumix-v1-light-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 # Distinct PostgreSQL clusters prevent role, database and cleanup interference.
 fixture_port() {
@@ -32,16 +80,21 @@ fixture_port() {
 selected_products() {
   case "${PRODUCT:-}" in
     all) printf '%s\n' order booking cash ;;
-    order|booking|cash) printf '%s\n' "$PRODUCT" ;;
+    order|booking|cash|shared) printf '%s\n' "$PRODUCT" ;;
     landing) ;;
     *) return 2 ;;
   esac
 }
 case "${1:-}" in
-  preflight)
+  prepare|finish)
     empty_daemon
+    test "$(git rev-parse HEAD)" = "${GITHUB_SHA:?}"
+    ;;
+  preflight)
+    verify_clean
     for cmd in git python3 make curl; do command -v "$cmd" >/dev/null; done
     printf 'MUMIX_WSL_CI=1\n' >> "${GITHUB_ENV:?}"
+    if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then parallel_environment >> "$GITHUB_ENV"; fi
     printf 'ready=true\n' >> "${GITHUB_OUTPUT:?}"
     ;;
   start-light)
@@ -97,9 +150,9 @@ case "${1:-}" in
     if [[ -n "$selected" ]]; then
       bash infra/scanner/manage.sh cleanup-ci-dev || failed=1
     fi
-    empty_daemon
+    verify_clean
     exit "$failed"
     ;;
-  assert-clean) ci_disposable; empty_daemon ;;
+  assert-clean) ci_disposable; verify_clean ;;
   *) exit 2 ;;
 esac

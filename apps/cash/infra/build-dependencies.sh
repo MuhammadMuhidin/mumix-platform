@@ -15,7 +15,7 @@ for pair in 'postgres cash-postgres:17.12-alpine-20261209' 'minio cash-minio:cha
     fi
   fi
 done
-if [[ ${MUMIX_CI_REBUILD:-} == 1 ]] && ci_disposable || ! docker image inspect shared-scanner:20261209-shared1 >/dev/null 2>&1; then
+if [[ ${MUMIX_CI_REBUILD:-} == 1 ]] && ci_disposable || ! docker image inspect "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261209-shared1}" >/dev/null 2>&1; then
   if ! bash ../../infra/scanner/manage.sh build; then
     if ! ci_disposable; then exit 1; fi
     failed=1
