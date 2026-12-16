@@ -132,12 +132,13 @@ class FlowTests(unittest.TestCase):
                 "07 · Source security", "07 · Scan tested runtime image", "08 · Cleanup")
         self.assertIn("scan-images.sh landing-frontend:local", source)
 
-    def test_core_ci_has_no_extended_steps(self):
+    def test_full_ci_includes_browser_regression(self):
         for product in GATES[:-1]:
             self.assertNotRegex(job(product), r"(?im)^      - name:.*(?:extended|E2E|Playwright|backup and restore drill)")
         for product in ("order", "booking"):
             self.assertIn('CI_RUN_E2E: "true"', job(product))
             self.assertIn("--ci-phase e2e", job(product))
+        self.assertIn("make test-e2e", job("cash"))
 
     def test_order_collects_tail_failures_without_passing_them(self):
         source = job("order")

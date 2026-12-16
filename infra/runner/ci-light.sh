@@ -16,7 +16,7 @@ fi
 [[ "$(node --version)" == v24.22.3 ]]
 export CI=true NODE_OPTIONS=--max-old-space-size=1536 npm_config_cache
 export NEXT_TELEMETRY_DISABLED=1
-# All app checks run sequentially and only on disposable ephemeral checkout.
+# All app checks run sequentially in the dedicated Actions checkout.
 stage="${1:-}"
 product="${2:-}"
 case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup|cleanup-all) ;; *) exit 2;; esac
