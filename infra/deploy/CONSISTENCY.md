@@ -122,3 +122,5 @@ Jangan mengubah volume, merotasi secret, menghapus history migrasi, melemahkan g
 - Audit source: ketiga produk mencabut sesi lama saat password diubah; pemilik pelanggan harus masuk kembali. Admin menerbitkan sesi baru untuk perangkat saat ini; kasir/staf operasional mempertahankan perilaku existing. Logout mencabut sesi area terkait saja. Tidak mengubah kebijakan akun/database.
 - Standard modal, judul halaman, kontrol form dan spacing diperkuat melalui CSS kanonis; modal bisnis khusus tidak dipaksa berukuran sama. Pagination riwayat langganan Booking juga memakai komponen bersama.
 - Pengujian browser, sesi, email, dan Full CI tetap belum dinyatakan lulus tanpa eksekusi.
+
+- Fresh config Cash dengan rencana bootstrap hanya menulis resource kanonis, seperti Order/Booking. File existing serta mode fixture legacy tetap didukung.

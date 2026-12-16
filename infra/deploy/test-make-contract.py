@@ -167,6 +167,12 @@ class MakeContract(unittest.TestCase):
         for option in ('VERIFY_PUBLIC=1', 'ROLLBACK_IMAGE=', 'CASH_BUILD=0'):
             self.assertIn(option, result.stdout)
 
+    def test_common_result_format_preserves_stdout(self):
+        result = self.make("config", "PRODUCT=order")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("[order] config: berhasil.", result.stderr)
+        self.assertTrue(result.stdout.strip().endswith("|ops.py|config"))
+
     def test_child_failure_propagates(self):
         (self.root / 'infra/deploy/landing.sh').write_text('exit 7\n')
         self.assertNotEqual(self.make('deploy', 'PRODUCT=landing').returncode, 0)
