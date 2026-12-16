@@ -17,6 +17,20 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public AS $$
 $$;
 REVOKE ALL ON FUNCTION business_actor(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION business_actor(uuid,uuid) TO absen_tenant;
+-- The new products use session-derived RLS for control-plane read projections as well.
+DROP POLICY tenant_outlet ON outlets;
+CREATE POLICY tenant_outlet ON outlets FOR SELECT TO absen_tenant USING(business_scope(id,false,false));
+DROP POLICY tenant_accounts ON accounts;
+CREATE POLICY tenant_accounts ON accounts FOR SELECT TO absen_tenant USING(business_scope(tenant_id,false,false,id));
+DROP POLICY tenant_subscription ON subscriptions;
+CREATE POLICY tenant_subscription ON subscriptions FOR SELECT TO absen_tenant USING(business_scope(tenant_id,false,true));
+CREATE OR REPLACE FUNCTION lock_operational_outlet(p_tenant uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $
+BEGIN
+ IF NOT business_scope(p_tenant,true,false) THEN RETURN false; END IF;
+ PERFORM 1 FROM outlets WHERE id=p_tenant AND enabled AND subscription_end>clock_timestamp() FOR UPDATE;
+ RETURN FOUND;
+END $;
 CREATE TABLE business_audit (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),
  actor_id uuid NOT NULL,action text NOT NULL CHECK(length(action) BETWEEN 1 AND 100),
@@ -93,15 +107,18 @@ CREATE TABLE correction_decisions (
  CHECK(previous_out IS NULL OR (previous_in IS NOT NULL AND previous_out>=previous_in))
 );
 CREATE FUNCTION guard_attendance_event() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-DECLARE a shift_assignments%ROWTYPE; entered timestamptz;
+DECLARE a shift_assignments%ROWTYPE; entered timestamptz; corrected_out timestamptz; corrected boolean;
 BEGIN
  SELECT * INTO STRICT a FROM shift_assignments WHERE tenant_id=NEW.tenant_id AND id=NEW.assignment_id FOR UPDATE;
  IF EXISTS(SELECT 1 FROM absence_requests r JOIN absence_decisions d ON d.tenant_id=r.tenant_id AND d.request_id=r.id WHERE r.tenant_id=NEW.tenant_id AND r.assignment_id=NEW.assignment_id AND d.approved) THEN RAISE EXCEPTION 'Approved absence' USING ERRCODE='23514'; END IF;
  -- Timestamp is authoritative on the database server, not the browser.
  NEW.occurred_at:=clock_timestamp();
+ SELECT r.proposed_in,r.proposed_out INTO entered,corrected_out FROM attendance_corrections r JOIN correction_decisions d ON d.tenant_id=r.tenant_id AND d.request_id=r.id WHERE r.tenant_id=NEW.tenant_id AND r.assignment_id=NEW.assignment_id AND d.approved ORDER BY d.created_at DESC,d.id DESC LIMIT 1;
+ corrected:=FOUND;
+ IF corrected AND (NEW.kind='in' OR corrected_out IS NOT NULL) THEN RAISE EXCEPTION 'Attendance already corrected' USING ERRCODE='23514'; END IF;
  IF NEW.kind='in' AND NEW.occurred_at>=a.ends_at THEN RAISE EXCEPTION 'Shift ended' USING ERRCODE='23514'; END IF;
  IF NEW.kind='out' THEN
-  SELECT occurred_at INTO entered FROM attendance_events WHERE tenant_id=NEW.tenant_id AND assignment_id=NEW.assignment_id AND kind='in';
+  IF NOT corrected THEN SELECT occurred_at INTO entered FROM attendance_events WHERE tenant_id=NEW.tenant_id AND assignment_id=NEW.assignment_id AND kind='in'; END IF;
   IF entered IS NULL OR entered>NEW.occurred_at THEN RAISE EXCEPTION 'Invalid checkout' USING ERRCODE='23514'; END IF;
  END IF;
  RETURN NEW;
@@ -191,3 +208,28 @@ GRANT SELECT ON correction_decisions TO absen_tenant;
 CREATE POLICY tenant_insert ON correction_decisions FOR INSERT TO absen_tenant WITH CHECK(business_scope(tenant_id,true,true) AND business_actor(tenant_id,actor_id));
 GRANT INSERT ON correction_decisions TO absen_tenant;
 
+
+CREATE FUNCTION guard_absence_decision() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE assignment uuid;
+BEGIN
+ SELECT assignment_id INTO STRICT assignment FROM absence_requests WHERE tenant_id=NEW.tenant_id AND id=NEW.request_id;
+ PERFORM 1 FROM shift_assignments WHERE tenant_id=NEW.tenant_id AND id=assignment FOR UPDATE;
+ IF NEW.approved AND (EXISTS(SELECT 1 FROM attendance_events WHERE tenant_id=NEW.tenant_id AND assignment_id=assignment)
+ OR EXISTS(SELECT 1 FROM attendance_corrections r JOIN correction_decisions d ON d.tenant_id=r.tenant_id AND d.request_id=r.id WHERE r.tenant_id=NEW.tenant_id AND r.assignment_id=assignment AND d.approved)
+ OR EXISTS(SELECT 1 FROM absence_requests r JOIN absence_decisions d ON d.tenant_id=r.tenant_id AND d.request_id=r.id WHERE r.tenant_id=NEW.tenant_id AND r.assignment_id=assignment AND d.approved)) THEN RAISE EXCEPTION 'Attendance already resolved' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER absence_decision_guard BEFORE INSERT ON absence_decisions FOR EACH ROW EXECUTE FUNCTION guard_absence_decision();
+CREATE FUNCTION guard_correction_decision() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE r attendance_corrections%ROWTYPE;
+BEGIN
+ SELECT * INTO STRICT r FROM attendance_corrections WHERE tenant_id=NEW.tenant_id AND id=NEW.request_id;
+ PERFORM 1 FROM shift_assignments WHERE tenant_id=NEW.tenant_id AND id=r.assignment_id FOR UPDATE;
+ IF NEW.approved AND (r.proposed_in>clock_timestamp() OR r.proposed_out>clock_timestamp() OR EXISTS(SELECT 1 FROM absence_requests ar JOIN absence_decisions d ON d.tenant_id=ar.tenant_id AND d.request_id=ar.id WHERE ar.tenant_id=NEW.tenant_id AND ar.assignment_id=r.assignment_id AND d.approved)) THEN RAISE EXCEPTION 'Invalid attendance correction' USING ERRCODE='23514'; END IF;
+ SELECT cr.proposed_in,cr.proposed_out INTO NEW.previous_in,NEW.previous_out FROM attendance_corrections cr JOIN correction_decisions cd ON cd.tenant_id=cr.tenant_id AND cd.request_id=cr.id WHERE cr.tenant_id=NEW.tenant_id AND cr.assignment_id=r.assignment_id AND cd.approved ORDER BY cd.created_at DESC,cd.id DESC LIMIT 1;
+ IF NOT FOUND THEN SELECT min(occurred_at) FILTER(WHERE kind='in'),min(occurred_at) FILTER(WHERE kind='out') INTO NEW.previous_in,NEW.previous_out FROM attendance_events WHERE tenant_id=NEW.tenant_id AND assignment_id=r.assignment_id; END IF;
+ NEW.created_at:=clock_timestamp();
+ RETURN NEW;
+END $$;
+CREATE TRIGGER correction_decision_guard BEFORE INSERT ON correction_decisions FOR EACH ROW EXECUTE FUNCTION guard_correction_decision();
+REVOKE ALL ON FUNCTION guard_absence_decision(),guard_correction_decision() FROM PUBLIC;

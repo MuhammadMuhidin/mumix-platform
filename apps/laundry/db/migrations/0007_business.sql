@@ -17,6 +17,20 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public AS $$
 $$;
 REVOKE ALL ON FUNCTION business_actor(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION business_actor(uuid,uuid) TO laundry_tenant;
+-- The new products use session-derived RLS for control-plane read projections as well.
+DROP POLICY tenant_outlet ON outlets;
+CREATE POLICY tenant_outlet ON outlets FOR SELECT TO laundry_tenant USING(business_scope(id,false,false));
+DROP POLICY tenant_accounts ON accounts;
+CREATE POLICY tenant_accounts ON accounts FOR SELECT TO laundry_tenant USING(business_scope(tenant_id,false,false));
+DROP POLICY tenant_subscription ON subscriptions;
+CREATE POLICY tenant_subscription ON subscriptions FOR SELECT TO laundry_tenant USING(business_scope(tenant_id,false,true));
+CREATE OR REPLACE FUNCTION lock_operational_outlet(p_tenant uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $
+BEGIN
+ IF NOT business_scope(p_tenant,true,false) THEN RETURN false; END IF;
+ PERFORM 1 FROM outlets WHERE id=p_tenant AND enabled AND subscription_end>clock_timestamp() FOR UPDATE;
+ RETURN FOUND;
+END $;
 CREATE TABLE business_audit (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),
  actor_id uuid NOT NULL,action text NOT NULL CHECK(length(action) BETWEEN 1 AND 100),
@@ -58,36 +72,36 @@ CREATE TABLE laundry_orders (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),customer_id uuid NOT NULL,created_by uuid NOT NULL,
  status text NOT NULL DEFAULT 'received' CHECK(status IN ('received','processing','ready','collected')),
  token_hash text NOT NULL UNIQUE CHECK(token_hash ~ '^[0-9a-f]{64}$'),total bigint NOT NULL CHECK(total BETWEEN 0 AND 1000000000000),
- received_at timestamptz NOT NULL DEFAULT now(),due_at timestamptz NOT NULL, note text NOT NULL DEFAULT '' CHECK(length(note)<=500),
+ created_xid xid8 NOT NULL DEFAULT pg_current_xact_id(),received_at timestamptz NOT NULL DEFAULT now(),due_at timestamptz NOT NULL, note text NOT NULL DEFAULT '' CHECK(length(note)<=500),
  UNIQUE(tenant_id,id),FOREIGN KEY(tenant_id,customer_id) REFERENCES laundry_customers(tenant_id,id),
  FOREIGN KEY(tenant_id,created_by) REFERENCES accounts(tenant_id,id),CHECK(due_at>received_at)
 );
 CREATE TABLE laundry_lines (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),laundry_id uuid NOT NULL,service_id uuid NOT NULL,
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),order_id uuid NOT NULL,service_id uuid NOT NULL,
  service_name text NOT NULL CHECK(length(service_name) BETWEEN 1 AND 150),unit text NOT NULL CHECK(unit IN ('kg','piece')),
  quantity int NOT NULL,unit_price bigint NOT NULL CHECK(unit_price BETWEEN 0 AND 1000000000000),
  duration_minutes int NOT NULL CHECK(duration_minutes BETWEEN 1 AND 43200),amount bigint NOT NULL CHECK(amount BETWEEN 0 AND 1000000000000),
- FOREIGN KEY(tenant_id,laundry_id) REFERENCES laundry_orders(tenant_id,id),FOREIGN KEY(tenant_id,service_id) REFERENCES laundry_services(tenant_id,id),
+ FOREIGN KEY(tenant_id,order_id) REFERENCES laundry_orders(tenant_id,id),FOREIGN KEY(tenant_id,service_id) REFERENCES laundry_services(tenant_id,id),
  CHECK(quantity BETWEEN 1 AND CASE WHEN unit='kg' THEN 1000000 ELSE 1000 END),
  CHECK(amount=CASE WHEN unit='kg' THEN (unit_price*quantity+500)/1000 ELSE unit_price*quantity END)
 );
 CREATE TABLE laundry_payments (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),laundry_id uuid NOT NULL,actor_id uuid NOT NULL,
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),order_id uuid NOT NULL,actor_id uuid NOT NULL,
  amount bigint NOT NULL CHECK(amount BETWEEN 1 AND 1000000000000),method text NOT NULL CHECK(method IN ('cash','bank','qris')),
  reference text NOT NULL DEFAULT '' CHECK(length(reference)<=150),received_at timestamptz NOT NULL DEFAULT now(),
- FOREIGN KEY(tenant_id,laundry_id) REFERENCES laundry_orders(tenant_id,id),FOREIGN KEY(tenant_id,actor_id) REFERENCES accounts(tenant_id,id)
+ FOREIGN KEY(tenant_id,order_id) REFERENCES laundry_orders(tenant_id,id),FOREIGN KEY(tenant_id,actor_id) REFERENCES accounts(tenant_id,id)
 );
-CREATE INDEX laundry_payments_order ON laundry_payments(tenant_id,laundry_id);
+CREATE INDEX laundry_payments_order ON laundry_payments(tenant_id,order_id);
 CREATE TABLE laundry_complaints (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),laundry_id uuid NOT NULL,actor_id uuid NOT NULL,
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),order_id uuid NOT NULL,actor_id uuid NOT NULL,
  note text NOT NULL CHECK(length(btrim(note)) BETWEEN 1 AND 500),created_at timestamptz NOT NULL DEFAULT now(),
- FOREIGN KEY(tenant_id,laundry_id) REFERENCES laundry_orders(tenant_id,id),FOREIGN KEY(tenant_id,actor_id) REFERENCES accounts(tenant_id,id)
+ FOREIGN KEY(tenant_id,order_id) REFERENCES laundry_orders(tenant_id,id),FOREIGN KEY(tenant_id,actor_id) REFERENCES accounts(tenant_id,id)
 );
 CREATE FUNCTION guard_laundry_payment() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE o laundry_orders%ROWTYPE; paid numeric;
 BEGIN
- SELECT * INTO STRICT o FROM laundry_orders WHERE tenant_id=NEW.tenant_id AND id=NEW.laundry_id FOR UPDATE;
- SELECT coalesce(sum(amount),0) INTO paid FROM laundry_payments WHERE tenant_id=NEW.tenant_id AND laundry_id=NEW.laundry_id;
+ SELECT * INTO STRICT o FROM laundry_orders WHERE tenant_id=NEW.tenant_id AND id=NEW.order_id FOR UPDATE;
+ SELECT coalesce(sum(amount),0) INTO paid FROM laundry_payments WHERE tenant_id=NEW.tenant_id AND order_id=NEW.order_id;
  IF o.status='collected' OR paid+NEW.amount>o.total THEN RAISE EXCEPTION 'Invalid payment' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
@@ -95,7 +109,7 @@ CREATE TRIGGER laundry_payment_guard BEFORE INSERT ON laundry_payments FOR EACH 
 CREATE FUNCTION guard_laundry_status() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 BEGIN
  IF NOT ((OLD.status='received' AND NEW.status='processing') OR (OLD.status='processing' AND NEW.status='ready') OR (OLD.status='ready' AND NEW.status='collected')) THEN RAISE EXCEPTION 'Invalid status transition' USING ERRCODE='23514'; END IF;
- IF NEW.status='collected' AND NEW.total<>(SELECT coalesce(sum(amount),0) FROM laundry_payments WHERE tenant_id=NEW.tenant_id AND laundry_id=NEW.id) THEN RAISE EXCEPTION 'Unpaid order' USING ERRCODE='23514'; END IF;
+ IF NEW.status='collected' AND NEW.total<>(SELECT coalesce(sum(amount),0) FROM laundry_payments WHERE tenant_id=NEW.tenant_id AND order_id=NEW.id) THEN RAISE EXCEPTION 'Unpaid order' USING ERRCODE='23514'; END IF;
  RETURN NEW;
 END $$;
 CREATE TRIGGER laundry_status_guard BEFORE UPDATE OF status ON laundry_orders FOR EACH ROW EXECUTE FUNCTION guard_laundry_status();
@@ -103,9 +117,9 @@ CREATE TRIGGER laundry_status_guard BEFORE UPDATE OF status ON laundry_orders FO
 CREATE FUNCTION verify_laundry_total() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 DECLARE oid uuid; o laundry_orders%ROWTYPE; n bigint; total_amount numeric; max_duration int;
 BEGIN
- oid:=CASE WHEN TG_TABLE_NAME='laundry_orders' THEN NEW.id ELSE NEW.laundry_id END;
+ IF TG_TABLE_NAME='laundry_orders' THEN oid:=NEW.id; ELSE oid:=NEW.order_id; END IF;
  SELECT * INTO STRICT o FROM laundry_orders WHERE tenant_id=NEW.tenant_id AND id=oid;
- SELECT count(*),coalesce(sum(amount),0),max(duration_minutes) INTO n,total_amount,max_duration FROM laundry_lines WHERE tenant_id=o.tenant_id AND laundry_id=o.id;
+ SELECT count(*),coalesce(sum(amount),0),max(duration_minutes) INTO n,total_amount,max_duration FROM laundry_lines WHERE tenant_id=o.tenant_id AND order_id=o.id;
  IF n<1 OR n>100 OR total_amount<>o.total OR o.due_at<>o.received_at+max_duration*interval '1 minute' THEN RAISE EXCEPTION 'Invalid order snapshot' USING ERRCODE='23514'; END IF;
  RETURN NULL;
 END $$;
@@ -170,3 +184,24 @@ GRANT INSERT ON laundry_complaints TO laundry_tenant;
 
 CREATE POLICY tenant_status_update ON laundry_orders FOR UPDATE TO laundry_tenant USING(business_scope(tenant_id,true,false)) WITH CHECK(business_scope(tenant_id,true,false));
 GRANT UPDATE(status) ON laundry_orders TO laundry_tenant;
+
+CREATE FUNCTION guard_laundry_initial_order() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
+BEGIN
+ IF NEW.status<>'received' THEN RAISE EXCEPTION 'Invalid initial status' USING ERRCODE='23514'; END IF;
+ NEW.created_xid:=pg_current_xact_id();
+ RETURN NEW;
+END $$;
+CREATE TRIGGER laundry_initial_guard BEFORE INSERT ON laundry_orders FOR EACH ROW EXECUTE FUNCTION guard_laundry_initial_order();
+CREATE FUNCTION guard_laundry_line() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE s laundry_services%ROWTYPE; o laundry_orders%ROWTYPE;
+BEGIN
+ SELECT * INTO STRICT o FROM laundry_orders WHERE tenant_id=NEW.tenant_id AND id=NEW.order_id FOR UPDATE;
+ SELECT * INTO STRICT s FROM laundry_services WHERE tenant_id=NEW.tenant_id AND id=NEW.service_id;
+ IF o.created_xid<>pg_current_xact_id() OR o.status<>'received' OR NOT s.active OR
+ (NEW.service_name,NEW.unit,NEW.unit_price,NEW.duration_minutes) IS DISTINCT FROM (s.name,s.unit,s.price,s.duration_minutes) THEN
+  RAISE EXCEPTION 'Invalid line snapshot' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER laundry_line_guard BEFORE INSERT ON laundry_lines FOR EACH ROW EXECUTE FUNCTION guard_laundry_line();
+REVOKE ALL ON FUNCTION guard_laundry_initial_order(),guard_laundry_line() FROM PUBLIC;

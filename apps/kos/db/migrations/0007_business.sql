@@ -17,6 +17,20 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path=pg_catalog,public AS $$
 $$;
 REVOKE ALL ON FUNCTION business_actor(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION business_actor(uuid,uuid) TO kos_tenant;
+-- The new products use session-derived RLS for control-plane read projections as well.
+DROP POLICY tenant_outlet ON outlets;
+CREATE POLICY tenant_outlet ON outlets FOR SELECT TO kos_tenant USING(business_scope(id,false,false));
+DROP POLICY tenant_accounts ON accounts;
+CREATE POLICY tenant_accounts ON accounts FOR SELECT TO kos_tenant USING(business_scope(tenant_id,false,false));
+DROP POLICY tenant_subscription ON subscriptions;
+CREATE POLICY tenant_subscription ON subscriptions FOR SELECT TO kos_tenant USING(business_scope(tenant_id,false,true));
+CREATE OR REPLACE FUNCTION lock_operational_outlet(p_tenant uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $
+BEGIN
+ IF NOT business_scope(p_tenant,true,false) THEN RETURN false; END IF;
+ PERFORM 1 FROM outlets WHERE id=p_tenant AND enabled AND subscription_end>clock_timestamp() FOR UPDATE;
+ RETURN FOUND;
+END $;
 CREATE TABLE business_audit (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),
  actor_id uuid NOT NULL,action text NOT NULL CHECK(length(action) BETWEEN 1 AND 100),
@@ -71,7 +85,7 @@ ALTER TABLE leases ADD CONSTRAINT lease_responsible_member FOREIGN KEY(tenant_id
 CREATE TABLE rent_invoices (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid NOT NULL REFERENCES outlets(id),lease_id uuid NOT NULL,
  period int NOT NULL CHECK(period BETWEEN 0 AND 1200),due_on date NOT NULL,ends_on date NOT NULL CHECK(ends_on>due_on),
- rent bigint NOT NULL CHECK(rent BETWEEN 0 AND 1000000000000),created_at timestamptz NOT NULL DEFAULT now(),
+ rent bigint NOT NULL CHECK(rent BETWEEN 0 AND 1000000000000),review_note text CHECK(length(btrim(review_note)) BETWEEN 1 AND 500),created_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE(tenant_id,id),UNIQUE(tenant_id,lease_id,period),FOREIGN KEY(tenant_id,lease_id) REFERENCES leases(tenant_id,id)
 );
 CREATE TABLE rent_charges (
@@ -100,6 +114,7 @@ CREATE TABLE room_complaints (
 CREATE FUNCTION guard_lease_overlap() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
 BEGIN
  PERFORM 1 FROM rooms WHERE tenant_id=NEW.tenant_id AND id=NEW.room_id FOR UPDATE;
+ IF TG_OP='INSERT' AND NOT EXISTS(SELECT 1 FROM rooms WHERE tenant_id=NEW.tenant_id AND id=NEW.room_id AND active) THEN RAISE EXCEPTION 'Inactive room' USING ERRCODE='23514'; END IF;
  IF EXISTS(SELECT 1 FROM leases l WHERE l.tenant_id=NEW.tenant_id AND l.room_id=NEW.room_id AND l.id<>NEW.id
  AND daterange(l.starts_on,l.ends_on,'[)') && daterange(NEW.starts_on,NEW.ends_on,'[)')) THEN RAISE EXCEPTION 'Overlapping lease' USING ERRCODE='23514'; END IF;
  RETURN NEW;
@@ -211,3 +226,21 @@ GRANT SELECT ON room_complaints TO kos_tenant;
 CREATE POLICY tenant_insert ON room_complaints FOR INSERT TO kos_tenant WITH CHECK(business_scope(tenant_id,true,false) AND business_actor(tenant_id,actor_id));
 GRANT INSERT ON room_complaints TO kos_tenant;
 
+
+CREATE FUNCTION guard_rent_invoice() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $$
+DECLARE l leases%ROWTYPE; months int; expected_start date; expected_end date;
+BEGIN
+ SELECT * INTO STRICT l FROM leases WHERE tenant_id=NEW.tenant_id AND id=NEW.lease_id FOR UPDATE;
+ months:=CASE WHEN l.cycle='monthly' THEN 1 ELSE 12 END;
+ expected_start:=(l.starts_on+make_interval(months=>NEW.period*months))::date;
+ expected_end:=(l.starts_on+make_interval(months=>(NEW.period+1)*months))::date;
+ IF NEW.due_on<>expected_start OR (l.ends_on IS NOT NULL AND expected_start>=l.ends_on) THEN RAISE EXCEPTION 'Invalid rent period' USING ERRCODE='23514'; END IF;
+ IF l.ends_on IS NOT NULL AND l.ends_on<expected_end THEN
+  IF NEW.ends_on<>l.ends_on OR NEW.review_note IS NULL OR NEW.rent>l.rent THEN RAISE EXCEPTION 'Partial period needs review' USING ERRCODE='23514'; END IF;
+ ELSIF NEW.ends_on<>expected_end OR NEW.rent<>l.rent OR NEW.review_note IS NOT NULL THEN
+  RAISE EXCEPTION 'Invalid rent snapshot' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER rent_invoice_guard BEFORE INSERT ON rent_invoices FOR EACH ROW EXECUTE FUNCTION guard_rent_invoice();
+REVOKE ALL ON FUNCTION guard_rent_invoice() FROM PUBLIC;

@@ -4,7 +4,8 @@ from pathlib import Path
 
 SOURCE = Path(__file__).resolve().parent
 ROOT = SOURCE.parents[1]
-APPS = ("apps/booking", "apps/cash", "apps/order")
+APPS = ("apps/booking", "apps/cash", "apps/order", "apps/kos", "apps/laundry", "apps/absen")
+NEW_PRODUCTS = ("apps/kos", "apps/laundry", "apps/absen")
 FILES = ("security.mjs", "security.d.mts")
 HEADER = b"// Synced from packages/shared-platform. Run packages/shared-platform/sync.py.\n"
 
@@ -15,7 +16,7 @@ def main():
     args = parser.parse_args()
     drift = []
     for app in APPS:
-        for name in FILES:
+        for name in FILES + (("tenant-db.mjs",) if app in NEW_PRODUCTS else ()):
             target = ROOT / app / "src/shared" / ("platform-" + name)
             content = HEADER + (SOURCE / name).read_bytes()
             if target.is_file() and target.read_bytes() == content:
