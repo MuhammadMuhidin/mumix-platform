@@ -1,3 +1,4 @@
+import PaginationControls from "../components/pagination-controls";
 import Link from "next/link";
 import { ActionForm } from "../forms";
 import {CashAdminWorkspace,tabs,Icon,type Tab} from "./workspace";
@@ -45,11 +46,7 @@ function validDate(s:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||s.startsWith("00
 function Status({value,label}:{value:string;label?:string}){return <span className="cash-admin-status" data-status={value}>{label??states[value]??value}</span>}
 function Empty({children}:{children:ReactNode}){return <div className="cash-admin-empty"><Icon name="paket"/><p>{children}</p></div>}
 function Pagination({tab,query,page,hasNext,count}:{tab:Tab;query:Query;page:number;hasNext:boolean;count:number}){
-  return <nav className="cash-admin-pagination" aria-label="Halaman hasil">
-    <span>Menampilkan {count} data · Halaman {page}</span><div className="actions">
-      {page>1&&<Link className="button secondary" href={href(tab,{...query,page:String(page-1)})}>Sebelumnya</Link>}
-      {hasNext&&<Link className="button secondary" href={href(tab,{...query,page:String(page+1)})}>Berikutnya</Link>}
-    </div></nav>
+  return <PaginationControls page={page} countText={"Menampilkan "+count+" data"} previousHref={page>1?href(tab,{...query,page:String(page-1)}):undefined} nextHref={hasNext?href(tab,{...query,page:String(page+1)}):undefined}/>
 }
 function Metric({label,value,link,icon}:{label:string;value:number;link:string;icon:string}){
   return <Link className="cash-admin-metric" href={link} data-status={icon}><Icon name={icon}/><span>{label}</span><strong>{value}</strong></Link>

@@ -1,4 +1,5 @@
 "use client";
+import PaginationControls from "../components/pagination-controls";
 import { useState, type FormEvent } from "react";
 import { SelfServiceProof } from "./self-service";
 import { submitJson } from "@/app/submit";
@@ -39,7 +40,7 @@ export function MemberDirectory({slug, selfService=false}: {slug:string;selfServ
         <small>Periode: {displayPeriod(row.period)}</small><span className="cash-customer-status" data-status={row.status}>{labels[row.status]}</span>
         {row.status==="PAID"&&<a className="button secondary cash-public-card-action" href={"/api/public/"+slug+"/receipt?invoice="+row.id}>Unduh kuitansi PDF</a>}
         {selfService&&["UNPAID","OVERDUE"].includes(row.status)&&<button type="button" className="cash-public-card-action" onClick={()=>setSelected(row)}>Kirim bukti</button>}</li>)}</ul>
-      {(page>1||hasNext)&&<nav className="cash-public-pagination" aria-label="Halaman tagihan"><button type="button" className="secondary" disabled={busy||page<=1} onClick={()=>void load(page-1)}>Sebelumnya</button><span>Halaman {page}</span><button type="button" className="secondary" disabled={busy||!hasNext} onClick={()=>void load(page+1)}>Berikutnya</button></nav>}
+      {(page>1||hasNext)&&<PaginationControls label="Halaman tagihan" page={page} disabled={busy} onPrevious={page>1?()=>void load(page-1):undefined} onNext={hasNext?()=>void load(page+1):undefined}/>}
     </section>}
   </>;
 }

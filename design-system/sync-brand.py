@@ -89,7 +89,7 @@ for target in ["apps/booking/src/app/components/secure-password-field.jsx","apps
     else: path.write_bytes(source)
 print("MUMIX password fields: Cash, Order, Booking")
 
-for filename in ("password-recovery.jsx", "password-recovery.css", "login-shell.jsx"):
+for filename in ("password-recovery.jsx", "password-recovery.css", "login-shell.jsx", "pagination-controls.jsx", "pagination.css"):
     source=(ROOT/"design-system"/filename).read_bytes()
     for directory in ["apps/booking/src/app/components","apps/cash/src/app/components","apps/order/src/app/components"]:
         path=ROOT/directory/filename

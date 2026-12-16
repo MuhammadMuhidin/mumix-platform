@@ -1,4 +1,5 @@
 'use client';
+import PaginationControls from "../components/pagination-controls";
 import {friendlyError} from '../../domain/visible-polling.mjs';
 import PageSkeleton from '../components/page-skeleton';
 import {Notice,Stats,Empty,Tabs,Modal,WorkIcon} from './work-ui';
@@ -27,7 +28,7 @@ function ReportRows({doc,page,onPage}){
   <div className="booking-report-data-heading"><h3>Detail laporan</h3><small>{start+1}–{start+rows.length} dari {preview.length} baris pratinjau</small></div>
   <div className="booking-report-table" role="region" aria-label="Tabel detail laporan, gulir untuk melihat seluruh kolom" tabIndex={0}><table><thead><tr>{doc.columns.map((x,i)=><th scope="col" key={i}>{x}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={start+i}>{doc.columns.map((_,j)=><td key={j}>{value(r[j])}</td>)}</tr>)}</tbody></table></div>
   <div className="booking-report-mobile">{rows.map((r,i)=><article key={start+i} className="booking-report-row"><h4>Data {start+i+1}</h4><dl>{doc.columns.map((column,j)=><div key={j}><dt>{column}</dt><dd>{value(r[j])}</dd></div>)}</dl></article>)}</div>
-  {pages>1&&<div className="booking-report-pagination"><button type="button" className="booking-work-secondary" disabled={safePage===0} onClick={()=>onPage(safePage-1)}>Sebelumnya</button><span>Halaman {safePage+1} / {pages}</span><button type="button" className="booking-work-secondary" disabled={safePage+1>=pages} onClick={()=>onPage(safePage+1)}>Berikutnya</button></div>}
+  {pages>1&&<PaginationControls page={safePage+1} pages={pages} onPrevious={safePage>0?()=>onPage(safePage-1):undefined} onNext={safePage+1<pages?()=>onPage(safePage+1):undefined}/>}
  </div>;
 }
 function reportFilter(c,zone){const offset=offsets[zone],from=new Date(c.from+'T00:00:00'+offset),to=new Date(Date.parse(c.to+'T00:00:00'+offset)+86400000);
