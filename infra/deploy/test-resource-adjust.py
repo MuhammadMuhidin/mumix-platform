@@ -47,11 +47,12 @@ class ResourceAdjust(unittest.TestCase):
         values = {"frontend": (Decimal("0.5"), 192 * adjust.MIB)}
         self.assertEqual(adjust.rewrite(data, "order", values),
                          b"# private\r\nSECRET=fixture\r\nORDER_APP_CPUS=0.5\r\nFRONTEND_MEMORY=192m\r\n")
-        cash = b"FRONTEND_CPUS=1\nAPP_CPUS=2\nFRONTEND_MEMORY=128m\nAPP_MEMORY=256m\n"
+        cash = b"FRONTEND_CPUS=1\nAPP_CPUS=1\nFRONTEND_MEMORY=128m\nAPP_MEMORY=128m\n"
         self.assertEqual(adjust.rewrite(cash, "cash", values),
                          b"FRONTEND_CPUS=0.5\nAPP_CPUS=0.5\nFRONTEND_MEMORY=192m\nAPP_MEMORY=192m\n")
-        with self.assertRaises(ValueError):
-            adjust.rewrite(b"FRONTEND_CPUS=1\nORDER_APP_CPUS=2\n", "order", values)
+        for product, alias in (("order", "ORDER_APP_CPUS"), ("booking", "APP_CPUS"), ("cash", "APP_CPUS")):
+            with self.assertRaises(ValueError):
+                adjust.rewrite(("FRONTEND_CPUS=1\n"+alias+"=2\n").encode(), product, values)
         with self.assertRaises(ValueError):
             adjust.rewrite(b"APP_CPUS=1\nAPP_CPUS=2\n", "cash", values)
 

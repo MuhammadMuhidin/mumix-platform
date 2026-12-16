@@ -516,18 +516,18 @@ def deploy(require_schema_match=False, create_admin=False):
             dc("stop", "-t", "45", "frontend")
             dc("run", "--rm", "-T", "--no-deps", "migrate")
             require(history() == expected, "Histori setelah migrasi berbeda.")
-    start_app()
-    check_data_services_running()
-    check_readiness()
     services = {service: dc("config", "--images", service, text=True, stdout=subprocess.PIPE).stdout.strip()
                 for service in ("postgres", "minio")}
     release = dict(revision=revision, image=ident, schema=expected, services=services)
-    if record.get("current") != release:
-        persist(dict(current=release, previous=record.get("current")))
-    # Persist the healthy application release even if credential entry fails.
-    # A retry checks the actual database and can finish bootstrap without resetting data.
+    # Match Order and Booking: initial admin is ready after migration,
+    # before frontend startup and publication of the healthy release.
     if create_admin and project == "cash":
         bootstrap_admin(release)
+    start_app()
+    check_data_services_running()
+    check_readiness()
+    if record.get("current") != release:
+        persist(dict(current=release, previous=record.get("current")))
     print(json.dumps(dict(event="release_ready", revision=revision)))
 
 
