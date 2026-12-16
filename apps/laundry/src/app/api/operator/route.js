@@ -1,0 +1,6 @@
+import {actionRoute,handler,raw,reply} from '../../../server/http.mjs';
+import {saveService,saveCustomer,createOrder,changeStatus,receivePayment,recordComplaint} from '../../../server/service.mjs';
+import {readModel,profile} from '../../../server/read.mjs';
+export const dynamic='force-dynamic';
+export const POST=actionRoute({saveService,saveCustomer,createOrder,changeStatus,receivePayment,recordComplaint});
+export const GET=handler(async req=>{const view=req.nextUrl.searchParams.get('view');return reply(view?await readModel(raw(req),{view,page:Number(req.nextUrl.searchParams.get('page')??1)}):await profile(raw(req)));});
