@@ -1,5 +1,5 @@
 # Mumix
-Portal utama dan katalog aplikasi Mumix di https://www.mumix.biz.id/. Brand publik: Mumix, tanpa label Store. Cash, Order dan Booking tersedia melalui tautan langsung ke masing-masing aplikasi.
+Portal utama dan katalog aplikasi Mumix di https://www.mumix.biz.id/. Brand publik: Mumix, tanpa label Store. Kas, Resto dan Reservasi memakai tautan langsung ke domain teknis existing `cash`, `order`, `booking`. Kos, Laundry dan Absen adalah portofolio target; tambahkan kartu dan CTA hanya saat implementasi serta endpoint masing-masing siap diverifikasi.
 
 ## Stack
 Astro static output, Tailwind CSS, CSS motion dengan reduced-motion, Nginx Alpine, Docker Compose. Node hanya digunakan pada build; tidak ada backend/database/Redis pada runtime. Artwork produk menggunakan SVG lokal.

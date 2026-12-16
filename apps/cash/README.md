@@ -1,4 +1,4 @@
-# MUMIX CASH
+# MUMIX KAS
 
 **Kesiapan produksi:** verifikasi seluruh gate pada revisi rilis; audit 28 November 2026 adalah bukti historis (NO-GO), bukan status saat ini. Lihat [bukti audit pada revisi terdokumentasi](https://github.com/MuhammadMuhidin/mumix-platform/blob/9d1aaa603ebd12165e6b038c41374710428f7012/apps/cash/docs/production-readiness-report.md). Verifikasi ulang AC-01–AC-20, scan image, pemulihan dan persetujuan pemilik sebelum menyatakan siap produksi.
 
@@ -332,7 +332,7 @@ Pencarian privat dashboard memakai POST dengan CSRF dan cookie terenkripsi, teri
 
 ## UI/UX
 
-Brand MUMIX CASH, bahasa Indonesia, mobile-first, desktop nyaman. Desain original generik untuk bendahara, tidak membawa identitas Amarta. Jangan memunculkan data nyata sebagai demo, harga fiktif atau klaim fitur belum tersedia. Gunakan konfigurasi admin untuk paket dan WA CTA. Tampilan minimal, fokus ke angka, status, aksi yang jelas, accessible.
+Brand MUMIX KAS, bahasa Indonesia, mobile-first, desktop nyaman. Desain original generik untuk bendahara, tidak membawa identitas Amarta. Jangan memunculkan data nyata sebagai demo, harga fiktif atau klaim fitur belum tersedia. Gunakan konfigurasi admin untuk paket dan WA CTA. Tampilan minimal, fokus ke angka, status, aksi yang jelas, accessible.
 
 ### Halaman
 - Landing: value proposition transparansi, fitur inti, paket aktif dari DB (urut harga total naik), deskripsi publik yang dapat diubah admin (maksimal 200 karakter; jika kosong atau hanya spasi, deskripsi tidak ditampilkan), harga pembanding dicoret dan hemat terhadap paket 30 hari jika tersedia, ekuivalen bulanan untuk periode standar, detail fitur dan CTA bersama design-system, cara pesan WA, FAQ, login. Tidak ada signup mandiri atau checkout otomatis.
@@ -348,7 +348,7 @@ Slug live preview, server availability check tidak dianggap reservasi, validasi 
 ### Aksesibilitas
 Target WCAG 2.2 AA untuk alur inti: semantic headings, label input, focus visible, keyboard, screen-reader status/error, contrast, touch target, reduced motion. Warna bukan satu-satunya penanda status. Format IDR dan tanggal lokal konsisten, angka negatif jelas. Uji viewport 390x844 dan 1440x900, slow network dan error; tidak ada visual claim sebelum screenshot/inspection.
 
-## Runbook VPS Mumix Cash
+## Runbook VPS Mumix Kas
 
 ### Persiapan dan batas akses
 
@@ -362,7 +362,7 @@ Gunakan Linux dengan Docker Engine, BuildKit, Compose v2.24.4 atau lebih baru, P
 
 ### Nginx Proxy Manager
 
-Produksi Cash memakai network eksternal `proxy` secara tetap, seperti Landing, Order dan Booking. Pastikan NPM terhubung ke network tersebut. `docker-compose.prod.yml` mendefinisikan ingress frontend; wrapper menggabungkan base, runtime, dan produksi. Drill dan restore menggunakan base dan runtime saja, sedangkan dev memakai konfigurasi dev. `.env` baru tidak memerlukan PROXY_NETWORK. Nilai lama kosong atau proxy masih diterima tanpa menimpa file; network khusus lama harus dipindahkan ke proxy secara eksplisit. Di NPM gunakan scheme http, host cash-frontend, port internal 3000, TLS dan Force SSL. Database, MinIO dan scanner tidak bergabung dengan ingress. Port loopback dipertahankan hanya untuk development, CI, drill dan restore terisolasi. `APP_PORT` tetap diterima agar konfigurasi lama tidak perlu ditulis ulang. Vhost Caddy lama yang memakai loopback host tidak berlaku untuk produksi.
+Produksi Kas (`cash`) memakai network eksternal `proxy` secara tetap, seperti Landing, Resto dan Reservasi. Pastikan NPM terhubung ke network tersebut. `docker-compose.prod.yml` mendefinisikan ingress frontend; wrapper menggabungkan base, runtime, dan produksi. Drill dan restore menggunakan base dan runtime saja, sedangkan dev memakai konfigurasi dev. `.env` baru tidak memerlukan PROXY_NETWORK. Nilai lama kosong atau proxy masih diterima tanpa menimpa file; network khusus lama harus dipindahkan ke proxy secara eksplisit. Di NPM gunakan scheme http, host cash-frontend, port internal 3000, TLS dan Force SSL. Database, MinIO dan scanner tidak bergabung dengan ingress. Port loopback dipertahankan hanya untuk development, CI, drill dan restore terisolasi. `APP_PORT` tetap diterima agar konfigurasi lama tidak perlu ditulis ulang. Vhost Caddy lama yang memakai loopback host tidak berlaku untuk produksi.
 
 ### Peralihan nama project (instalasi kosong)
 

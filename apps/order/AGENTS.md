@@ -1,4 +1,4 @@
-# Mumix Order — aturan engineering
+# Mumix Resto — aturan engineering
 Satu produk SaaS, satu pelanggan = satu outlet = satu langganan. Ikuti AGENTS root. UI Indonesia, identifier Inggris. Modular monolith Next.js/TypeScript, PostgreSQL, Prisma dan MinIO dengan pin dan lockfile produk. Jangan menambah service tanpa kebutuhan. Data, sesi, credential, volume, network, deployment terisolasi dari produk lain.
 - Admin MUMIX hanya akun, paket, langganan; tidak berwenang membaca atau memutasi pesanan, menu, penjualan. OWNER mengelola outlet; CASHIER individual dapat mengelola ketersediaan, order dan pembayaran, melihat riwayat sendiri; pengunjung anonim.
 - Deny by default: role, tenant, subscription, object guard pada server, RLS dan foreign key tenant sebagai defense in depth. Slug immutable, unik, reserved names, tidak dipakai ulang. QR token acak, dapat dirotasi; bukan bukti kehadiran fisik. Tidak ada katalog tanpa QR valid.

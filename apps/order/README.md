@@ -1,4 +1,4 @@
-# Mumix Order
+# Mumix Resto
 Aplikasi pemesanan QR meja, pembayaran di kasir dan laporan outlet. [Kontrak bisnis](#kontrak-bisnis). Aturan engineering: [AGENTS.md](AGENTS.md).
 ## Fitur utama
 - Admin: paket tanpa harga/deskripsi bawaan, harga normal opsional, satu paket unggulan aktif, aktivasi pelanggan, perpanjangan, reset password, suspend outlet.

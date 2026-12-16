@@ -5,9 +5,11 @@ Monorepo aplikasi independen, dengan kode, konfigurasi, lockfile, schema/migrasi
 | Produk | Domain | Stack dan dokumentasi |
 | --- | --- | --- |
 | Landing | https://www.mumix.biz.id | [Astro static, Nginx](apps/landing/README.md) |
-| Cash | https://cash.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/cash/README.md) · [AGENTS](apps/cash/AGENTS.md) |
-| Order | https://order.mumix.biz.id | [Next.js, Prisma, PostgreSQL, MinIO](apps/order/README.md) · [AGENTS](apps/order/AGENTS.md) |
-| Booking | https://booking.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/booking/README.md) · [AGENTS](apps/booking/AGENTS.md) |
+| Kas (`cash`) | https://cash.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/cash/README.md) · [AGENTS](apps/cash/AGENTS.md) |
+| Resto (`order`) | https://order.mumix.biz.id | [Next.js, Prisma, PostgreSQL, MinIO](apps/order/README.md) · [AGENTS](apps/order/AGENTS.md) |
+| Reservasi (`booking`) | https://booking.mumix.biz.id | [Next.js, PostgreSQL, MinIO, ClamAV](apps/booking/README.md) · [AGENTS](apps/booking/AGENTS.md) |
+
+Nama publik baru tidak mengubah identifier CLI, domain aktif, volume, atau project Compose. Portofolio target juga mencakup MUMIX Kos, MUMIX Laundry dan MUMIX Absen; ketiganya belum terdaftar sebagai produk yang dapat dioperasikan. Katalog publik, registry deployment dan CI harus mengikuti produk yang benar-benar tersedia.
 
 Setiap produk memiliki build context, deployment, data, sesi dan credential terpisah; hanya ingress memakai network bersama. [Aturan engineering](AGENTS.md), [operasi/Compose/image](infra/README.md), [design system](design-system/README.md).
 
@@ -29,7 +31,7 @@ Gunakan lockfile dan tes tiap produk. Platform CI (`.github/workflows/ci.yml`) a
 
 ## Siklus kata sandi akun
 
-Admin dan pelanggan memakai cookie sesi terpisah per produk. Order, Booking dan Cash menggunakan `/login` dengan role ditentukan dari kredensial. Staf dan kasir masuk melalui area pelanggan dengan role dan batas akses operasional yang sama. Cookie lama diabaikan. Pengguna dari rilis sebelumnya perlu masuk kembali. Cookie baru memakai prefiks `__Host-`, Secure, HttpOnly, Path=/, dan SameSite sesuai produk. Produksi memakai HTTPS dan fixture browser memakai loopback.
+Admin dan pelanggan memakai cookie sesi terpisah per produk. Resto, Reservasi dan Kas menggunakan `/login` dengan role ditentukan dari kredensial. Staf dan kasir masuk melalui area pelanggan dengan role dan batas akses operasional yang sama. Cookie lama diabaikan. Pengguna dari rilis sebelumnya perlu masuk kembali. Cookie baru memakai prefiks `__Host-`, Secure, HttpOnly, Path=/, dan SameSite sesuai produk. Produksi memakai HTTPS dan fixture browser memakai loopback.
 
 | Tindakan pelanggan | Tautan email | Hasil |
 | --- | --- | --- |
@@ -38,7 +40,7 @@ Admin dan pelanggan memakai cookie sesi terpisah per produk. Order, Booking dan 
 | Reset oleh pelanggan atau admin | 30 menit | Kata sandi lama berlaku hingga penggantinya tersimpan. Sistem mencabut sesi pelanggan dan meminta pelanggan masuk kembali. |
 | Ganti kata sandi di menu Akun | — | Sistem memvalidasi kata sandi saat ini, mencabut seluruh sesi pelanggan dan tautan pemulihan, lalu meminta login ulang. |
 
-Admin dapat mengirim ulang atau membatalkan konfirmasi. Sistem mengirim pemberitahuan keamanan ke alamat lama jika identitas saat ini berupa email. Pelanggan legacy Order dan Booking masih dapat memakai nama pengguna selama perubahan menunggu konfirmasi. Akun yang masih menunggu pengaturan pertama menerima tautan pengaturan baru setelah perubahan email dikonfirmasi. Akun tanpa bukti verifikasi yang tercatat tampil sebagai **Belum terverifikasi**. Status **Diterima server email** menandakan penerimaan SMTP. Status akun, pengiriman, verifikasi email, kata sandi, perubahan email dan langganan dicatat terpisah.
+Admin dapat mengirim ulang atau membatalkan konfirmasi. Sistem mengirim pemberitahuan keamanan ke alamat lama jika identitas saat ini berupa email. Pelanggan legacy Resto dan Reservasi masih dapat memakai nama pengguna selama perubahan menunggu konfirmasi. Akun yang masih menunggu pengaturan pertama menerima tautan pengaturan baru setelah perubahan email dikonfirmasi. Akun tanpa bukti verifikasi yang tercatat tampil sebagai **Belum terverifikasi**. Status **Diterima server email** menandakan penerimaan SMTP. Status akun, pengiriman, verifikasi email, kata sandi, perubahan email dan langganan dicatat terpisah.
 
 Terapkan migrasi aditif `confirm_customer_email` sebelum versi baru menerima trafik. Migrasi menambah metadata dan memperluas tabel token. Hash kata sandi, ID akun, tenant, data bisnis dan langganan tetap utuh. Hentikan versi lama sebelum versi baru menangani perubahan akun. Untuk pemulihan setelah migrasi, gunakan perbaikan maju. Restore ke snapshot sebelum migrasi memerlukan rekonsiliasi perubahan akun dan bisnis yang terjadi setelah snapshot.
 
@@ -46,4 +48,4 @@ Staf dan kasir tetap menggunakan kredensial operasional masing-masing. Pemulihan
 
 ### Shared scanner
 
-Order, Booking dan Cash menggunakan satu ClamAV produksi. Jalankan `make scanner-deploy` dan `make scanner-verify` sebelum rollout. Landing tidak memakai scanner. Lihat [panduan operasi dan cutover](infra/scanner/README.md). CI manual tetap memiliki delapan tahap per produk; tiap runner menggunakan scanner disposable dengan image yang sama dan pengujian file bersih/EICAR.
+Resto, Reservasi dan Kas menggunakan satu ClamAV produksi. Jalankan `make scanner-deploy` dan `make scanner-verify` sebelum rollout. Landing tidak memakai scanner. Lihat [panduan operasi dan cutover](infra/scanner/README.md). CI manual tetap memiliki delapan tahap per produk; tiap runner menggunakan scanner disposable dengan image yang sama dan pengujian file bersih/EICAR.

@@ -1,3 +1,3 @@
-# MUMIX Booking
+# MUMIX Reservasi
 
 Baca [kontrak, arsitektur, keamanan dan operasi](README.md) sebelum perubahan. UI Indonesia, identifier Inggris; scope apps/booking dan integrasi eksplisit. Satu tenant/cabang, empat kelas pengguna, tanpa impersonation. Tenant dan nominal ditentukan server; semua mutasi bersaing lock baris tenant dalam transaksi, ledger/audit append-only. Ikuti AGENTS root; jangan deploy/merge tanpa izin, global prune, bocorkan credential, pakai fixture produksi atau edit migrasi lama. Jalankan locked install, lint, build, unit, PostgreSQL integration/concurrency, E2E, scanner dan release gate; laporkan gap aktual.
