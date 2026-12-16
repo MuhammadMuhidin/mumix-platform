@@ -52,6 +52,13 @@ make verify
 - Operator image Order menyertakan shared security module yang dibutuhkan bootstrap admin.
 - Validasi role/database/storage tiap produk tetap dipertahankan; probe bukan pengganti gate RLS.
 
+## Checkpoint 6 — shared login presentation
+
+- Satu komponen login-shell untuk struktur kartu, heading, ikon, deskripsi dan status email/password.
+- Salinan tersinkron di ketiga produk dan diperiksa gate design system.
+- Label pending login seragam; adapter form dan routing existing dipertahankan, termasuk label username legacy.
+- Perlu build/typecheck/E2E mobile dan desktop; tidak mengklaim semua tampilan atau form bisnis sudah identik.
+
 ## Gate penyelesaian (belum seluruhnya diimplementasikan)
 
 | Area | Target | Bukti kelulusan |

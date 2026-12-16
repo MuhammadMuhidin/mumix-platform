@@ -28,3 +28,6 @@ The Astro landing serves complete HTML; do not obscure its copy, navigation or i
 
 ### Public home scroll reveal
 Canonical `scroll-reveal.mjs` and `scroll-reveal.css` use a one-shot IntersectionObserver fade-up (550ms, 22px). Opt in with `data-reveal` or `data-reveal-group` on an existing card container; grouped children use an 80ms stagger. The synced React adapter and Astro external module keep existing markup structure and independent Docker contexts. Content remains visible without JavaScript, observer support, or with reduced motion; already-visible content is never hidden. No changes to wording, layout, hero illustration motion, or business logic. Run `python3 design-system/sync-brand.py --check` to detect drift.
+
+### Login
+`login-shell.jsx` adalah sumber kanonis struktur kartu, heading, ikon, serta pesan status login. Adapter produk mempertahankan endpoint, validasi identitas lama, dan routing. Pending login memakai label `Memproses…`. `sync-brand.py --check` menolak drift salinan.
