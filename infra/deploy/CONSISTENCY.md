@@ -103,3 +103,9 @@ Checkpoint terdahulu tetap tercatat; perubahan internal yang tidak relevan perlu
 - Secret khusus produk tidak diseragamkan paksa; tidak ada perubahan ke file .env existing.
 
 Jangan mengubah volume, merotasi secret, menghapus history migrasi, melemahkan gate atau mengubah data produksi. Jangan menandai selesai sebelum pengujian terverifikasi.
+
+## Checkpoint 11 — pagination
+
+- Shared pagination controls digunakan oleh Order, daftar/laporan/manual reservation Booking, serta admin/workspace/invoice/public member Cash.
+- Tidak mengubah query, ukuran halaman, filter atau logika bisnis; navigasi batas halaman disabled dengan tampilan seragam.
+- Verifikasi browser masih wajib.

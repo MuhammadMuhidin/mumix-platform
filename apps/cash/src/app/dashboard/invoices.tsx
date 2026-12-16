@@ -1,3 +1,4 @@
+import PaginationControls from "../components/pagination-controls";
 import Link from "next/link";
 import {formatMoney, type listInput} from "@/modules/finance/input";
 import type {ListRow} from "@/modules/finance/queries";
@@ -51,7 +52,7 @@ export function InvoiceWorkspace({rows,writable,today,totals,months,query,hasNex
         </article>;
       })}
     </div>}
-    {(query.page>1||hasNext)&&<nav className="cash-nav" aria-label="Halaman hasil">{query.page>1&&<Link href={href(query.filter,query.page-1)}>Sebelumnya</Link>}<span>Halaman {query.page}</span>{hasNext&&<Link href={href(query.filter,query.page+1)}>Berikutnya</Link>}</nav>}
+    {(query.page>1||hasNext)&&<PaginationControls page={query.page} previousHref={query.page>1?href(query.filter,query.page-1):undefined} nextHref={hasNext?href(query.filter,query.page+1):undefined}/>}
     {months.length>0&&<details className="cash-invoice-year"><summary>Rekap tagihan tahunan · {months[0].period.slice(0,4)}</summary><p>Rekap seluruh kas, tidak mengikuti pencarian atau status tagihan.</p><div className="table-wrap"><table><thead><tr><th>Bulan</th><th>Tagihan</th><th>Nominal</th><th>Menunggak per {today}</th></tr></thead><tbody>{months.map(m=><tr key={m.period}><th scope="row">{m.period}</th><td>{m.count}</td><td>{formatMoney(m.amount)}</td><td>{formatMoney(m.overdue)}</td></tr>)}</tbody></table></div></details>}
   </div>;
 }

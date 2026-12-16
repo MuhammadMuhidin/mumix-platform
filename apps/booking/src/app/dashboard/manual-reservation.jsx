@@ -1,3 +1,4 @@
+import PaginationControls from "../components/pagination-controls";
 // @ts-nocheck
 'use client';
 import {useEffect,useMemo,useRef,useState} from 'react';
@@ -79,7 +80,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
      <fieldset><legend>{shared?'Sesi terjadwal':'Pilihan jam'}</legend>{resourceMissing?<p className="booking-manual-hint">Pilih sumber daya yang diwajibkan terlebih dahulu.</p>:!candidates.length?<p className="booking-manual-hint">Tidak ada pilihan jadwal untuk tanggal dan ketentuan ini.</p>:<>
      <div className="booking-manual-slots" aria-busy={checking}>{pageSlots.map((c,i)=>{const q=current?.data?.[i];return <button key={c.key} type="button" className="booking-manual-choice" data-session={shared?'true':undefined} aria-pressed={!!q?.available&&slot?.key===c.key&&JSON.stringify(slot.range)===JSON.stringify(c.range)} disabled={!q?.available} onClick={()=>selectSlot(c,q)} title={q&&!q.available?bookingError(q.error):undefined}><strong>{shared?<><span>{clock(c.range.start,tenant.timezone)}</span><span>– {clock(c.range.end,tenant.timezone)}</span></>:clock(c.range.start,tenant.timezone)}</strong><small>{checking?'Memeriksa…':q?.available?'Tersedia':q?'Tidak tersedia':'Belum diperiksa'}</small></button>;})}</div>
      {current?.error&&<div role="alert" className="booking-manual-error">{current.error} <button type="button" className="booking-work-secondary" onClick={()=>{setChecks(null);setRetry(x=>x+1);}}>Coba lagi</button></div>}
-     {pages>1&&<div className="booking-manual-page"><button type="button" className="booking-work-secondary" disabled={!shownPage} onClick={()=>setPage(shownPage-1)}>Sebelumnya</button><small>{shownPage+1} / {pages}</small><button type="button" className="booking-work-secondary" disabled={shownPage>=pages-1} onClick={()=>setPage(shownPage+1)}>Berikutnya</button></div>}
+     {pages>1&&<PaginationControls page={shownPage+1} pages={pages} onPrevious={shownPage>0?()=>setPage(shownPage-1):undefined} onNext={shownPage<pages-1?()=>setPage(shownPage+1):undefined}/>}
      {slot&&<p role="status" className="booking-manual-selected"><WorkIcon name="check"/> Dipilih: {clock(slot.range.start,tenant.timezone)} – {clock(slot.range.end,tenant.timezone)} · {money(slot.quote.total)}</p>}
      </>}</fieldset>
      </>}

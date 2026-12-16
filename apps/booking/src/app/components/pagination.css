@@ -1,0 +1,9 @@
+/* Shared pagination; keep product accent and existing data boundaries. */
+body[data-mumix-product] .mumix-pagination{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 16px;width:100%;min-width:0;margin:12px 0 0;padding:0;border:0;background:none;box-shadow:none;color:inherit}
+body[data-mumix-product] .mumix-pagination-info{font:500 .875rem/1.45 system-ui,sans-serif;overflow-wrap:anywhere;min-width:0}
+body[data-mumix-product] .mumix-pagination-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0;max-width:100%}
+body[data-mumix-product] .mumix-pagination .mumix-pagination-control{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:0;width:auto;max-width:100%;padding:8px 12px;margin:0;border:1px solid #dce3e9;border-radius:9px;background:#fff;color:var(--mumix-product-accent,#253746);box-shadow:none;font:600 .875rem/1.35 system-ui,sans-serif;text-align:center;text-decoration:none;white-space:normal;overflow-wrap:anywhere}
+body[data-mumix-product] .mumix-pagination .mumix-pagination-control:disabled{color:#66727d;background:#f5f7fa;cursor:not-allowed;opacity:.75}
+body[data-mumix-product] .mumix-pagination .mumix-pagination-control:not(:disabled):hover{border-color:var(--mumix-product-accent,#253746);background:#f5f7fa}
+body[data-mumix-product] .mumix-pagination .mumix-pagination-control:focus-visible{outline:2px solid var(--mumix-product-accent,#253746);outline-offset:2px}
+@media(max-width:360px){body[data-mumix-product] .mumix-pagination-actions{width:100%}body[data-mumix-product] .mumix-pagination .mumix-pagination-control{flex:1 1 0}}

@@ -1,3 +1,4 @@
+import PaginationControls from "../../components/pagination-controls";
 import {QuickTransactions} from "../overview";
 import {customerExperience} from "@/modules/finance/customer-experience";
 import {snapshotLabel} from "@/modules/report/labels";
@@ -239,11 +240,7 @@ export default async function FinancePage(
           )}
         </article>
       ))}</div>
-      {(query.page>1||hasNext)&&<nav className="cash-nav" aria-label="Halaman hasil">
-        {query.page > 1 && <Link href={href(query.page - 1)}>Sebelumnya</Link>}
-        <span>Halaman {query.page}</span>
-        {hasNext && <Link href={href(query.page + 1)}>Berikutnya</Link>}
-      </nav>}
+      {(query.page>1||hasNext)&&<PaginationControls page={query.page} previousHref={query.page>1?href(query.page-1):undefined} nextHref={hasNext?href(query.page+1):undefined}/>}
       </CashWorkspace>
     </FinanceAttemptScope>
   );

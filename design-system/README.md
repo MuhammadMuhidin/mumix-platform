@@ -31,3 +31,6 @@ Canonical `scroll-reveal.mjs` and `scroll-reveal.css` use a one-shot Intersectio
 
 ### Login
 `login-shell.jsx` adalah sumber kanonis struktur kartu, heading, ikon, serta pesan status login. Adapter produk mempertahankan endpoint, validasi identitas lama, dan routing. Pending login memakai label `Memproses…`. `sync-brand.py --check` menolak drift salinan.
+
+### Pagination
+`pagination-controls.jsx` dan `pagination.css` menetapkan label, geometri, disabled state, dan responsive wrapping untuk navigasi hasil. Adapter produk tetap menentukan jumlah halaman, count, filter dan cara mengambil data. Salinan diperiksa `sync-brand.py --check`.
