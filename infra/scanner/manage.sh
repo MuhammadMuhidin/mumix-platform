@@ -3,6 +3,7 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 while IFS= read -r key; do unset "$key"; done < <(compgen -A variable COMPOSE_ || true)
 action=${1:-}
+source ../runner/ci-environment.sh
 project=shared
 files=(--file docker-compose.yml)
 case "$action" in
@@ -11,6 +12,18 @@ case "$action" in
     files+=(--file docker-compose.dev.yml)
     ;;
 esac
+# Each CI job owns its scanner namespace and image; production keeps its original configuration.
+if [[ ${MUMIX_CI_PARALLEL:-} == 1 && $action =~ ^(build|start-dev|cleanup-ci-dev|status-dev|logs-dev)$ ]]; then
+  ci_disposable
+  case "${PRODUCT:-}" in
+    order) port=53311 ;; booking) port=53312 ;; cash) port=53310 ;; shared) port=53313 ;; *) exit 2 ;;
+  esac
+  project="shared-ci-$PRODUCT"
+  [[ ${MUMIX_CI_SCANNER_IMAGE:-} == "shared-scanner:20261209-shared1-ci-$PRODUCT" &&
+     ${MUMIX_CI_SCANNER_NETWORK:-} == "${project}_scanner" &&
+     ${MUMIX_CI_SCANNER_PORT:-} == "$port" ]] || exit 2
+  files=(--file docker-compose.yml --file docker-compose.ci.yml)
+fi
 # Serialize scanner mutations in this checkout without creating a host lock file.
 case "$action" in
   config|resources|deploy|start-ci|start-dev|cleanup-ci|cleanup-ci-dev)
@@ -59,16 +72,6 @@ guard_resources() {
 }
 source ../runner/ci-environment.sh
 hosted_ci() { ci_disposable; }
-if [[ $project == shared-dev && ${MUMIX_WSL_CI:-} == 1 ]]; then
-  ci_disposable
-  case "$PRODUCT" in
-    order) expected_port=53311 ;;
-    booking) expected_port=53312 ;;
-    cash|landing) expected_port=53310 ;;
-    *) exit 2 ;;
-  esac
-  [[ ${SHARED_SCANNER_DEV_PORT:-} == "$expected_port" ]] || { echo 'Wrong CI scanner port' >&2; exit 1; }
-fi
 verify_scanner() {
   owned_network "${project}_scanner" true scanner
   owned_network "${project}_scanner_updates" false scanner_updates
@@ -82,11 +85,11 @@ verify_scanner() {
   [[ $(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$cid") == "$project scanner" ]]
   printf '%s\n' 'Shared scanner siap.'
 }
-# Each Full CI job owns its own scanner. Its product phases cannot mutate it.
+# Full CI owns one scanner for all product workers. Workers cannot mutate it.
 if [[ ${MUMIX_FULL_WORKER:-} == 1 && $action =~ ^(build|start-dev|cleanup-ci-dev)$ ]]; then
   ci_disposable
   case "$action" in
-    build) docker image inspect shared-scanner:20261209-shared1 >/dev/null ;;
+    build) docker image inspect "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261209-shared1}" >/dev/null ;;
     start-dev) guard_resources; verify_scanner ;;
     cleanup-ci-dev) : ;;
   esac

@@ -5,6 +5,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../apps/landing"
 source ../../infra/runner/ci-environment.sh
 ci_disposable
 export NEXT_TELEMETRY_DISABLED=1 CI_RUN_E2E=true
+export COMPOSE_FILE=docker-compose.yml:../../infra/runner/full/landing.compose.yml
 case "${1:-}" in
   setup)
 # 01 · Setup — Preflight
@@ -61,7 +62,7 @@ docker compose exec -T frontend nginx -t
 # Use the same digest-pinned Node base as Landing's build, not a floating probe image.
 probe=$(awk '$1=="FROM" && $2 ~ /^node:24-alpine@sha256:/ {print $2}' Dockerfile)
 test -n "$probe"
-docker run --rm --network proxy "$probe" node -e '
+docker run --rm --label org.mumix.ci.product=landing --network proxy "$probe" node -e '
   const url = "http://landing-frontend:8080/missing-page";
   fetch(url, {redirect:"manual", signal:AbortSignal.timeout(10000)}).then(r => {
     if (r.status !== 404 || r.headers.has("location")) {
@@ -70,6 +71,17 @@ docker run --rm --network proxy "$probe" node -e '
   }).catch(error => { console.error(error); process.exitCode = 1; });
 '
 )
+    ;;
+  e2e)
+# Playwright desktop/mobile against the actual built Nginx image.
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+cp ../../infra/runner/browser/{package.json,package-lock.json,landing.mjs} "$work/"
+cd "$work"
+npm ci
+npm audit --audit-level=high
+npx --no-install playwright install chromium
+node landing.mjs
     ;;
   security)
 # 07 · Dependency audit

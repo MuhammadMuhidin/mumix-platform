@@ -99,7 +99,9 @@ printf '%s\n' '=== Integration and security regression tests ==='
 make test-integration
 )
 
-# 06 · Browser regression against the local built application
+    ;;
+  e2e)
+# Browser regression against the local built application
 npx playwright install chromium
 make test-e2e
     ;;

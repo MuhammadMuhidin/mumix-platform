@@ -53,6 +53,8 @@ printf '%s\n' '=== Database and service integration ==='
 (
 bash infra/verify-release.sh --ci-phase integration
 )
+    ;;
+  e2e)
 bash infra/verify-release.sh --ci-phase e2e
     ;;
   security)

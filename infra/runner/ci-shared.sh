@@ -1,7 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
-for script in infra/deploy/*.sh infra/runner/*.sh infra/runner/full/*.sh; do bash -n "$script"; done
+# Shared contract tests contain mocked hosted/local environments. Do not leak
+# live WSL scanner settings into those fixtures.
+unset MUMIX_CI_PARALLEL MUMIX_CI_SCANNER_NETWORK MUMIX_CI_SCANNER_IMAGE MUMIX_CI_SCANNER_PORT MUMIX_CI_DAEMON_ID MUMIX_FULL_WORKER
+while IFS= read -r -d '' script; do
+  case "$script" in *.sh) bash -n "$script" ;; *.mjs) node --check "$script" ;; esac
+done < <(git ls-files -z -- infra packages design-system .github/scripts)
+python3 -B - <<'PY'
+import ast, subprocess
+from pathlib import Path
+for raw in subprocess.check_output(["git", "ls-files", "-z", "--", "infra", "packages", "design-system", ".github/scripts"]).split(b"\0"):
+    if raw.endswith(b".py"):
+        path = Path(raw.decode())
+        ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+PY
 python3 -B design-system/sync-brand.py --check
 python3 -B packages/shared-smtp/sync.py --check
 node --test packages/shared-smtp/*.test.mjs

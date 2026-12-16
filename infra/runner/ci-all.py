@@ -11,7 +11,7 @@ PRODUCTS = ("landing", "order", "booking", "cash")
 
 def stages(product, mode="light"):
     if mode == "full":
-        return ("setup", "lint", "typecheck", "unit", "build", "integration", "security")
+        return ("setup", "lint", "typecheck", "unit", "build", "integration", "e2e", "security")
     return ("setup", "lint", "typecheck", "unit",
             *(("integration",) if product != "landing" else ()), "security")
 
@@ -24,7 +24,7 @@ def run_product(product, execute, mode="light"):
             if execute(stage, product):
                 failed.append(stage)
                 # Cash scans available images even after a failed build/integration.
-                if mode == "full" and product == "cash" and stage in ("build", "integration"):
+                if mode == "full" and product == "cash" and stage in ("build", "integration", "e2e"):
                     if execute("security", product):
                         failed.append("security")
                 if mode == "full" and product == "landing":
