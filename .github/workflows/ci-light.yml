@@ -3,9 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       product:
-        description: Produk (all = paralel dalam satu job WSL)
+        description: Produk (all = empat worker paralel pada satu WSL)
         type: choice
         required: true
+        default: all
         options: [all, landing, order, booking, cash]
 permissions:
   contents: read
@@ -13,8 +14,8 @@ concurrency:
   group: mumix-v1-wsl-ci
   cancel-in-progress: false
 jobs:
-  source-checks:
-    name: Lightweight checks (${{ inputs.product }})
+  checks:
+    name: Light CI (${{ inputs.product }})
     runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
     timeout-minutes: 60
     env:
@@ -31,67 +32,14 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.22.3" }
       - name: Shared Contracts
-        run: |
-          python3 -B design-system/sync-brand.py --check
-          python3 -B packages/shared-smtp/sync.py --check
-          node --test packages/shared-smtp/*.test.mjs
-          python3 -B packages/shared-platform/sync.py --check
-          node --test packages/shared-platform/security.test.mjs
-          python3 -B infra/docker/check-node-bases.py
-          python3 -B infra/deploy/test-no-published-ports.py
-          python3 -B infra/deploy/test-resources.py
-          python3 -B infra/deploy/test-resource-adjust.py
-          python3 -B infra/deploy/test-migration-backup.py
-          python3 -B infra/deploy/check-migrations.py --base refs/remotes/origin/main
-          python3 -B infra/deploy/test-migration-contract.py
-          python3 -B infra/deploy/test-doctor.py
-          python3 -B infra/deploy/test-public-health.py
-          python3 -B infra/deploy/test-operator-state.py
-          python3 -B infra/deploy/test-platform-audit.py
-          python3 -B infra/deploy/test-cleanup.py
-          python3 -B infra/deploy/test-business-backup.py
-          python3 -B infra/deploy/test-archive-verify.py
-          python3 -B infra/deploy/test-restore-drill.py
-          python3 -B infra/deploy/test-backup-export.py
-          python3 -B infra/deploy/test-database-security.py
-          python3 -B .github/scripts/test-detect-changes.py
-          python3 -B .github/scripts/test-ci-flow.py
-          python3 -B .github/scripts/test-cash-runtime.py
-          python3 -B infra/deploy/test-operations.py
-          python3 -B infra/deploy/test-make-contract.py
-          python3 -B infra/deploy/test-smtp-config.py
-          python3 -B infra/runner/test-contract.py
-      - name: Start disposable database
-        if: inputs.product != 'landing'
-        id: fixture
+        run: bash infra/runner/ci-shared.sh
+      - name: Start shared fixtures
         run: bash infra/runner/wsl-ci.sh start-light
-      - name: All products (parallel)
-        if: inputs.product == 'all'
-        run: python3 -B infra/runner/ci-all.py
-      - name: Setup
-        if: inputs.product != 'all'
-        run: bash infra/runner/ci-light.sh setup "$PRODUCT"
-      - name: Lint
-        if: inputs.product != 'all'
-        run: bash infra/runner/ci-light.sh lint "$PRODUCT"
-      - name: Typecheck
-        if: inputs.product != 'all'
-        run: bash infra/runner/ci-light.sh typecheck "$PRODUCT"
-      - name: Unit Test
-        if: inputs.product != 'all'
-        run: bash infra/runner/ci-light.sh unit "$PRODUCT"
-      - name: Integration Test
-        if: inputs.product != 'all' && inputs.product != 'landing'
-        run: bash infra/runner/ci-light.sh integration "$PRODUCT"
-      - name: Security Audit
-        if: inputs.product != 'all'
-        run: bash infra/runner/ci-light.sh security "$PRODUCT"
-      - name: Cleanup
-        if: always() && steps.wsl.outputs.ready == 'true' && inputs.product != 'all' && (inputs.product == 'landing' || steps.fixture.outcome == 'success')
-        run: bash infra/runner/ci-light.sh cleanup-all "$PRODUCT"
-      - name: Cleanup disposable database
+      - name: Products (parallel)
+        run: python3 -B infra/runner/ci-all.py light
+      - name: Cleanup shared fixtures
         if: always() && steps.wsl.outputs.ready == 'true'
         run: bash infra/runner/wsl-ci.sh stop-light
       - name: Final Verification
-        run: |
-          printf '%s\n' '### Lightweight gate passed' 'Not a release attestation. Production build, full runtime integration (including Cash storage/scanner), E2E and image scanning not executed.' >> "$GITHUB_STEP_SUMMARY"
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh assert-clean

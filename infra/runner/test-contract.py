@@ -254,6 +254,31 @@ prepare_images
                     status = f"FAIL ({failure[0].removesuffix('-all')})" if failure and failure[1] == product else "PASS"
                     self.assertEqual(summaries[0][product], status)
 
+    def test_full_workers_parallel_and_cleanup(self):
+        from threading import Barrier
+        spec = importlib.util.spec_from_file_location("ci_all", ROOT / "ci-all.py")
+        ci_all = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ci_all)
+        for failure in (None, ("build", "cash"), ("integration", "order"), ("cleanup", "booking")):
+            calls = {p: [] for p in ci_all.PRODUCTS}
+            reports = []
+            barrier = Barrier(len(ci_all.PRODUCTS), timeout=5)
+            def execute(stage, product):
+                if stage == "setup":
+                    barrier.wait()
+                calls[product].append(stage)
+                return int((stage, product) == failure)
+            result = ci_all.run_all(execute, reports.append, mode="full")
+            self.assertEqual(result, int(failure is not None))
+            self.assertEqual(len(reports), 1)
+            for product in ci_all.PRODUCTS:
+                self.assertEqual(calls[product][-1], "cleanup")
+                self.assertEqual(reports[0][product].startswith("FAIL"), bool(failure and failure[1] == product))
+            if failure == ("build", "cash"):
+                self.assertEqual(calls["cash"][-3:], ["build", "security", "cleanup"])
+            if failure == ("integration", "order"):
+                self.assertNotIn("security", calls["order"])
+
     def test_lightweight_fixture_isolation(self):
         runner = (ROOT / "wsl-ci.sh").read_text()
         integration = (ROOT / "integration.sh").read_text()

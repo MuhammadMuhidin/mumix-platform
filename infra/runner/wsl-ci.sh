@@ -82,6 +82,24 @@ case "${1:-}" in
     empty_daemon
     exit "$failed"
     ;;
+  start-full)
+    ci_disposable
+    selected=$(selected_products)
+    if [[ -n "$selected" ]]; then
+      bash infra/scanner/manage.sh build
+      bash infra/scanner/manage.sh start-dev
+    fi
+    ;;
+  stop-full)
+    ci_disposable
+    selected=$(selected_products)
+    failed=0
+    if [[ -n "$selected" ]]; then
+      bash infra/scanner/manage.sh cleanup-ci-dev || failed=1
+    fi
+    empty_daemon
+    exit "$failed"
+    ;;
   assert-clean) ci_disposable; empty_daemon ;;
   *) exit 2 ;;
 esac
