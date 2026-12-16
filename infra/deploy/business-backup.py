@@ -4,6 +4,7 @@ Called only by their native operator while it holds the exclusive lock.
 Writers are quiesced during capture. No restore or deletion is performed.
 """
 import hashlib
+import io
 import importlib.util
 import json
 import os
@@ -28,7 +29,7 @@ spec.loader.exec_module(objects)
 verify_spec = importlib.util.spec_from_file_location("archive_verify", Path(__file__).with_name("archive-verify.py"))
 archive_verify = importlib.util.module_from_spec(verify_spec)
 verify_spec.loader.exec_module(archive_verify)
-BUCKETS = {"order": "order-menu", "booking": "booking-private"}
+BUCKETS = {"order": "order-menu", "booking": "booking-private", **{p: None for p in ("kos", "laundry", "absen")}}
 
 
 def run(args, **kw):
@@ -82,12 +83,14 @@ def backup(product, release, state):
     destination = state / "backups"
     destination.mkdir(mode=0o700, exist_ok=True)
     private_dir(destination)
-    frontend, postgres, minio = (identity(product, s) for s in ("frontend", "postgres", "minio"))
+    frontend, postgres = (identity(product, s) for s in ("frontend", "postgres"))
+    minio = identity(product, "minio") if BUCKETS[product] else None
     expected_image = release["image"].split()[0]
     if output("docker", "inspect", "--format", "{{.Image}}", frontend) != expected_image:
         raise ValueError("active frontend image mismatch")
     # Confirm required tools before downtime. MinIO credentials stay inside the container.
-    run(["docker", "exec", minio, "mc", "--version"], stdout=subprocess.DEVNULL, timeout=30)
+    if minio:
+        run(["docker", "exec", minio, "mc", "--version"], stdout=subprocess.DEVNULL, timeout=30)
     run(["docker", "exec", postgres, "pg_dump", "--version"], stdout=subprocess.DEVNULL, timeout=30)
     old_umask = os.umask(0o077)
     try:
@@ -112,7 +115,14 @@ def backup(product, release, state):
                     if "stdin" in kw:
                         cmd.append("-i")
                     return run([*cmd, minio, *args[3:]], **kw)
-                objects.dump(dc, BUCKETS[product], work / "objects.tar")
+                if minio:
+                    objects.dump(dc, BUCKETS[product], work / "objects.tar")
+                else:
+                    # Keep the shared archive envelope with an explicitly empty inventory.
+                    with tarfile.open(work / "objects.tar", "w") as archive:
+                        item = tarfile.TarInfo("inventory.json")
+                        item.size = 2
+                        archive.addfile(item, io.BytesIO(b"{}"))
                 if output("docker", "inspect", "--format", "{{.State.Running}}", frontend) != "false":
                     raise ValueError("writer restarted during backup")
             finally:

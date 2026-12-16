@@ -40,7 +40,7 @@ def encryption_args(recipient, source, target):
 
 
 def export(product, source, destination, recipient):
-    if product not in ("cash", "order", "booking"):
+    if product not in ("cash", "order", "booking", "kos", "laundry", "absen"):
         raise ValueError("unsupported product")
     src = private(source)
     dest = private(destination, directory=True)
@@ -86,7 +86,7 @@ def export(product, source, destination, recipient):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("product", choices=("cash","order","booking"))
+    parser.add_argument("product", choices=("cash","order","booking","kos","laundry","absen"))
     parser.add_argument("--archive", required=True, type=Path)
     parser.add_argument("--destination", required=True, type=Path)
     parser.add_argument("--recipient", required=True)

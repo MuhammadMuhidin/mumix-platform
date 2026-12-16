@@ -8,7 +8,7 @@ import json
 import re
 import subprocess
 
-PRODUCTS = ("landing", "order", "booking", "cash")
+PRODUCTS = ("landing", "order", "booking", "cash", "kos", "laundry", "absen")
 CONTRACTS = {
     "order": ("order_migrator", ("order_control", "order_tenant"),
               "outlets accounts outlet_settings opening_hours categories menu_items menu_options dining_tables payment_methods daily_sequences orders order_lines audit_events catalog_usage photo_cleanup subscriptions".split()),
@@ -17,6 +17,14 @@ CONTRACTS = {
     "cash": ("cash_migrator", ("cash_control", "cash_tenant", "cash_public"),
              "profiles slug_registry tenant_audit_events members memberships categories ledger_entries contribution_types contribution_rates invoices finance_requests receipts payments payment_allocations proof_tokens payment_proofs public_entries proof_invoice_items invoice_bookings".split()),
 }
+BUSINESS_TABLES = {
+    "kos": "rooms occupants leases lease_occupants rent_invoices rent_charges rent_payments deposit_entries room_complaints",
+    "laundry": "laundry_services laundry_customers laundry_orders laundry_lines laundry_payments laundry_complaints",
+    "absen": "attendance_sites employees shifts shift_assignments attendance_events absence_requests absence_decisions attendance_corrections correction_decisions",
+}
+for product, tables in BUSINESS_TABLES.items():
+    CONTRACTS[product] = (product+"_migrator", (product+"_control", product+"_tenant"),
+                          ("outlets accounts plans subscriptions sessions rate_windows platform_audit business_audit business_requests "+tables).split())
 CONTAINER = re.compile(r"[a-f0-9]{64}")
 # Fixed, catalog-only query. Never return policy expressions (which could contain literals).
 SQL = """
@@ -96,6 +104,9 @@ def evaluate(product, domain, data, owner, runtime, tables):
         if product=="cash":
             add("control-public:"+table, bool(row and not {"cash_control","cash_public"} & set(row["direct_grants"])),
                 "no direct control/public table grant")
+        if product in BUSINESS_TABLES and table in ("business_audit","business_requests",*BUSINESS_TABLES[product].split()):
+            add("control:"+table, bool(row and product+"_control" not in row["direct_grants"]),
+                "no direct control business table grant")
         if product=="order" and table not in ("outlets","accounts","subscriptions"):
             add("control:"+table, bool(row and "order_control" not in row["direct_grants"]),
                 "no direct control business table grant")

@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
 import public_health
 import operator_state
 import migration_rollout
+import importlib.util
 import admin_credentials as shared_admin
 import operator_config as shared_config
 STATE = ROOT / ".state" / PRODUCT
@@ -281,8 +282,13 @@ def main():
         if action=="backup":
             require(prior and not pending,"Backup memerlukan rilis aktif tanpa rollout pending.")
             verify_release(prior)
-            migration_rollout.database_backup(PRODUCT, prior["schema"], prior["schema"])
+            spec=importlib.util.spec_from_file_location("business_backup",Path(__file__).with_name("business-backup.py"))
+            backup=importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(backup)
+            name=backup.backup(PRODUCT,prior,STATE)
             verify_release(prior)
+            backup.mark_verified(STATE,name)
+            print("Backup terverifikasi:",name)
             return
         if action=="resources":
             require(prior and not pending,"Resources memerlukan rilis produk aktif tanpa rollout pending.")

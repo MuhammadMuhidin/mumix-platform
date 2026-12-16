@@ -28,6 +28,16 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual({x["check"] for x in result["checks"] if x["status"]=="FAIL"},
                          {"rls:members","control-public:members"})
 
+    def test_new_product_control_cannot_access_business_tables(self):
+        for product in audit.BUSINESS_TABLES:
+            owner, runtime, _ = audit.CONTRACTS[product]
+            table = audit.BUSINESS_TABLES[product].split()[0]
+            fixture = {"roles":[{"name":r,"login":True,"unsafe":False,"schema_create":r==owner,"memberships":[]} for r in (owner,*runtime)],
+                       "tables":[{"name":table,"owner":owner,"enabled":True,"forced":True,"policies":2,"direct_grants":[owner,runtime[1]]}]}
+            self.assertEqual(audit.evaluate(product,"single",fixture,owner,runtime,[table])["status"],"PASS")
+            fixture["tables"][0]["direct_grants"].append(runtime[0])
+            self.assertEqual(audit.evaluate(product,"single",fixture,owner,runtime,[table])["status"],"FAIL")
+
     def test_wrong_container_identity(self):
         with self.assertRaises(ValueError):
             audit.container_id("cash",lambda args:"a"*64+" order postgres true")
