@@ -1,4 +1,4 @@
-# Production ingress: same external network as Landing and Wedding.
+# Production ingress: same external network as the other MUMIX products.
 # Load after docker-compose.yml and docker-compose.runtime.yml.
 services:
   frontend:

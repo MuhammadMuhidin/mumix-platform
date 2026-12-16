@@ -40,6 +40,16 @@ test('notification SMTP happens outside transactions; claims and stable ID are r
   assert.match(claimSql,/priority=0/);
 });
 
+test('all active products seed future subscription reminders',async()=>{
+  for(const product of ['order','booking','cash']){
+    const f=fixture({product,available:false});
+    assert.equal(await f.worker.deliverNext(f.mailer),false);
+    const seed=f.calls.filter(sql=>sql.startsWith('SELECT schedule_subscription_notifications'));
+    assert.equal(seed.length,1,product);
+    assert.match(seed[0],/subscription_state='active'/);
+  }
+});
+
 test('temporary SMTP failure is retried with bounded delays; permanent and exhausted failures stop',async()=>{
   for(const [attempts,error,status,delay] of [
     [1,{responseCode:451},'queued',60000],

@@ -29,9 +29,7 @@ export function createNotificationWorker(options) {
       const [budget] = await query(tx,"SELECT attempts AS used FROM notification_send_budget WHERE day=(now() AT TIME ZONE 'Asia/Jakarta')::date",[]);
       // Seed only future reminders for currently active subscriptions; never replay
       // historical activation or expired notices when the feature is first deployed.
-      if (product !== 'wedding') {
-        await query(tx,"SELECT schedule_subscription_notifications(r.tenant_id,r.deadline)::text FROM notification_recipients r WHERE r.subscription_state='active' AND r.enabled AND r.deadline>now() AND NOT EXISTS(SELECT 1 FROM notification_outbox o WHERE o.scope='tenant' AND o.scope_id=r.tenant_id AND o.kind='subscription.expired' AND o.deadline=r.deadline) ORDER BY r.tenant_id LIMIT 50",[]);
-      }
+      await query(tx,"SELECT schedule_subscription_notifications(r.tenant_id,r.deadline)::text FROM notification_recipients r WHERE r.subscription_state='active' AND r.enabled AND r.deadline>now() AND NOT EXISTS(SELECT 1 FROM notification_outbox o WHERE o.scope='tenant' AND o.scope_id=r.tenant_id AND o.kind='subscription.expired' AND o.deadline=r.deadline) ORDER BY r.tenant_id LIMIT 50",[]);
       const used=Number(budget?.used??0);
       if (used >= 60) return null;
       const [job] = await query(tx, "WITH candidate AS (SELECT key FROM notification_outbox WHERE " +
