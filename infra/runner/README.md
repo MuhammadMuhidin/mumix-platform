@@ -6,6 +6,11 @@ Use the existing native WSL2 Linux x64 runner user and its dedicated local Docke
 ```bash
 bash infra/runner/wsl-add-listeners.sh setup
 bash infra/runner/wsl-add-listeners.sh status
+bash infra/runner/wsl-add-listeners.sh start
+bash infra/runner/wsl-add-listeners.sh stop
+bash infra/runner/wsl-add-listeners.sh restart
+bash infra/runner/wsl-add-listeners.sh enable
+bash infra/runner/wsl-add-listeners.sh disable
 ```
 The helper prompts for the short-lived GitHub runner registration token from Settings → Actions → Runners → New self-hosted runner. It does not touch the original LENOVO runner, install system packages, change Docker configuration or store the token. A pre-existing or partial installation is not overwritten. WSL must remain running; user systemd services alone do not guarantee Windows keeps a WSL instance alive. Only run trusted revisions, preferably in a private repository, on a dedicated WSL environment without production credentials or network access. Shared Docker is not a security boundary between jobs; no untrusted PR execution.
 
@@ -88,3 +93,7 @@ References: https://docs.github.com/en/actions/reference/runners/self-hosted-run
 Every dispatch checks canonical design-system copies and source-only platform contracts (Node base pin consistency, ingress policy, resource/scanner configuration and adjustment, CI change detection). SMTP sync and transport/notification contracts and the mocked runner contracts run in the same Shared Contracts gate once, including a landing-only selection. These checks need neither Docker daemon access nor additional sidecars. Full scanner runtime, Docker Compose-dependent verification, product builds, E2E and image scanning remain outside CI Light.
 
 Logical stage order: Preparation → Shared Contracts → Setup → Lint → Typecheck → Unit Test → Integration Test → Security Audit → Cleanup → Final Verification. All mode keeps one sequential group per product rather than installing every dependency tree at once. Cash database security tests run while their fixture is available. Landing output-dependent tests remain excluded. Single-product and all-product modes use the same guarded cleanup-all path. The runner image rebuilds once because the build context has changed. Remove any obsolete REDIS_CPU and REDIS_MEMORY overrides from the private runner .env before starting. The application stacks are not changed by runner startup.
+
+### Manual WSL listener lifecycle
+
+New setup starts LENOVO-2 through LENOVO-5 without enabling autostart. Existing installations retain their settings; run `bash infra/runner/wsl-add-listeners.sh disable` to stop and disable autostart. `start`, `stop`, and `restart` do not change autostart; `enable` enables and starts, `disable` disables and stops. Wait for all jobs to finish before stopping or restarting. LENOVO is unaffected. User systemd must be available.
