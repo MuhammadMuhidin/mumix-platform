@@ -1,0 +1,6 @@
+# Only combined with the order-dev stack by tests/e2e/run.sh.
+services:
+  frontend:
+    environment:
+      CONTROL_DATABASE_URL: postgresql://order_control:${CONTROL_PASSWORD:?}@order-dev-postgres:5432/order_lifecycle
+      TENANT_DATABASE_URL: postgresql://order_tenant:${TENANT_PASSWORD:?}@order-dev-postgres:5432/order_lifecycle

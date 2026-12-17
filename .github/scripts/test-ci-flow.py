@@ -278,6 +278,12 @@ esac
         self.assertIn("REVOKE ALL ON DATABASE %I FROM PUBLIC", init)
         self.assertNotIn("booking_runtime:", booking)
         order = (ROOT / "apps/order/tests/e2e/run.sh").read_text()
+        ordered(order, 'stop frontend', 'CREATE DATABASE order_lifecycle TEMPLATE "order"',
+                'REVOKE ALL ON DATABASE order_lifecycle FROM PUBLIC',
+                'export ORDER_TEST_DATABASE=order\n', 'test-results/admin-and-ui',
+                'tests/e2e/lifecycle.compose.yml', 'export ORDER_TEST_DATABASE=order_lifecycle',
+                'test-results/lifecycle', 'up -d --no-build --no-deps --wait frontend')
+        self.assertNotIn("customer_password_rate_limits", order)
         self.assertNotRegex(order, r"(?i)(DELETE FROM|TRUNCATE)\s+accounts")
         ordered(order, 'ORDER_TEST_ADMIN_FILE', 'ci-admin-[0-9a-f]{12}', 'admin_args=(reset-password)',
                 'scripts/admin.mjs "$E2E_ADMIN_USERNAME" "${admin_args[@]}"')

@@ -89,9 +89,11 @@ export async function activatePassword(page: Page, username: string, temporary: 
 export function queuedPasswordToken(email: string, purpose: LinkPurpose) {
   const key = process.env.ORDER_TEST_SMTP_OUTBOX_KEY;
   if (!key || !/^[a-f0-9]{64}$/.test(key)) throw new Error("Disposable Order outbox fixture required");
+  const database = process.env.ORDER_TEST_DATABASE ?? "order";
+  if (database !== "order" && database !== "order_lifecycle") throw new Error("Unexpected Order fixture");
   const row = execFileSync("bash", [
     "infra/local.sh", "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
-    "-U", "postgres", "-d", "order", "-v", "email=" + email, "-v", "purpose=" + purpose,
+    "-U", "postgres", "-d", database, "-v", "email=" + email, "-v", "purpose=" + purpose,
   ], {
     encoding: "utf8",
     input: `SELECT row_to_json(r) FROM (
