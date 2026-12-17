@@ -3,7 +3,7 @@ set -euo pipefail
 umask 077
 test "$(id -u)" = 1001
 test ! -S /var/run/docker.sock
-test "$(node --version)" = v24.22.3
+test "$(node --version)" = v24.24.0
 # The writable root, registration data, checkout and dependencies live on bounded tmpfs.
 cp -a --no-preserve=ownership /opt/runner-seed/. /home/runner/
 cd /home/runner

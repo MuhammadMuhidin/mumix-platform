@@ -39,6 +39,17 @@ def main():
                   if "/" in image or image.startswith("node:")}
         if single_pin(path, "bookworm-slim") != bookworm or images != cash_images:
             raise SystemExit(f"{product} must use the same pinned build, operator and runtime bases as Cash.")
+    minio = re.compile(r"docker\.io/chainguard/minio:latest@sha256:[0-9a-f]{64}")
+    order = (ROOT / "apps/order/docker-compose.yml").read_text()
+    pins = minio.findall(order)
+    if len(pins) != 1:
+        raise SystemExit("Order requires one pinned MinIO default.")
+    for product in ("cash", "order", "booking"):
+        context = ROOT / "apps" / product
+        if "'nodejs-24>=24.24.0-r0'" not in (context / "Dockerfile").read_text():
+            raise SystemExit(f"{product} must enforce the patched Wolfi Node 24 floor.")
+        if product != "order" and FROM.findall((context / "infra/minio.Dockerfile").read_text()) != pins:
+            raise SystemExit(f"{product} must use the same pinned MinIO as Order.")
     print("Pinned Node bases verified for Landing, Cash, Order and Booking.")
 
 

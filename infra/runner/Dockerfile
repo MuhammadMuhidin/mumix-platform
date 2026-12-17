@@ -1,12 +1,12 @@
 # Build only when missing or the runner build context changes, never during a workflow.
 # Use the same pinned Node base as the products; GHCR is not required.
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 USER root
 # Debian 12 dependencies for the official GitHub runner (.NET and bundled Node).
 # https://github.com/actions/runner/releases/tag/v2.338.2
 RUN set -eux; \
     test "$(dpkg --print-architecture)" = amd64; \
-    test "$(node --version)" = v24.22.3; \
+    test "$(node --version)" = v24.24.0; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
       ca-certificates curl git python3 make g++ pkg-config postgresql-client \
@@ -35,7 +35,7 @@ ENV HOME=/home/runner RUNNER_TOOL_CACHE=/home/runner/_tool CI=true MUMIX_CI_RUNN
 # Verify the actual extracted listener as non-root during the image build.
 RUN --network=none set -eu; \
     test "$(id -u)" = 1001; \
-    test "$(node --version)" = v24.22.3; \
+    test "$(node --version)" = v24.24.0; \
     cd /opt/runner-seed; \
     test "$(./bin/Runner.Listener --version)" = 2.338.2; \
     rm -rf -- _diag

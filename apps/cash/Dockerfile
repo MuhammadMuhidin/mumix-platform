@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS base
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 FROM base AS dependencies
@@ -13,7 +13,7 @@ FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabb
 USER root
 # Prisma needs the OpenSSL 3 shared-library ABI, not the OpenSSL CLI.
 # The unversioned openssl package now resolves to OpenSSL 4 (CI 213).
-RUN apk add --no-cache nodejs-24 npm libssl3 libcrypto3 libstdc++ \
+RUN apk add --no-cache 'nodejs-24>=24.24.0-r0' npm libssl3 libcrypto3 libstdc++ \
     && node --version | grep -E '^v24\.' \
     && test -s /usr/lib/libssl.so.3 \
     && test -s /usr/lib/libcrypto.so.3 \

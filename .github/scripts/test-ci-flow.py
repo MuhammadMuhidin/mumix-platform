@@ -236,7 +236,7 @@ esac
     def test_cash_operator_engine_is_prepared_before_nonroot_runtime(self):
         source = (ROOT / "apps/cash/Dockerfile").read_text()
         operator = source.split(" AS operator", 1)[1].split("FROM base AS build", 1)[0]
-        ordered(operator, "apk add --no-cache nodejs-24 npm libssl3 libcrypto3",
+        ordered(operator, "apk add --no-cache 'nodejs-24>=24.24.0-r0' npm libssl3 libcrypto3",
                 "test -s /usr/lib/libssl.so.3", "test -s /usr/lib/libcrypto.so.3",
                 "npm ci", "schema-engine-*openssl-3.0.x",
                 "mkdir -p /usr/local/bin /tmp", "chmod 1777 /tmp", "install -m 0755",
@@ -250,7 +250,7 @@ esac
         ordered(runtime, "docker-compose.runtime.yml", "migrate status", "--pull never migrate\n",
                 "up -d --no-deps --no-build --wait", "ReadonlyRootfs", "/api/health/live", "/api/health/ready")
         self.assertIn("bash infra/verify-runtime.sh cleanup", job("cash"))
-        self.assertNotIn("apk add --no-cache nodejs-24 npm openssl ", operator)
+        self.assertNotRegex(operator, r"apk add [^\n]*\sopenssl\s")
         self.assertIn("steps.build.outcome == 'success' || steps.build.outcome == 'failure'", WORKFLOW)
         build = (ROOT / "apps/cash/infra/build.sh").read_text()
         ordered(build, "for target in operator runtime", "if ! docker build",
