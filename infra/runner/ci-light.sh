@@ -20,7 +20,7 @@ export NEXT_TELEMETRY_DISABLED=1
 stage="${1:-}"
 product="${2:-}"
 case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup|cleanup-all) ;; *) exit 2;; esac
-case "$product" in landing|order|booking|cash) ;; *) exit 2;; esac
+case "$product" in landing|order|booking|cash|kos|laundry|absen) ;; *) exit 2;; esac
 source "$root/infra/runner/memory.sh"
 oom_before=$(memory_oom_kills)
 memory_snapshot "$product/$stage start"
@@ -48,7 +48,7 @@ if [[ "$stage" == cleanup-all ]]; then
   rm -rf -- "$npm_config_cache"
   if [[ ${MUMIX_WSL_CI:-} != 1 ]]; then rm -rf -- /home/runner/.cache; fi
   case "$product" in
-    order|booking|cash) bash "$root/infra/runner/integration.sh" "cleanup-$product" ;;
+    order|booking|cash|kos|laundry|absen) bash "$root/infra/runner/integration.sh" "cleanup-$product" ;;
   esac
   exit 0
 fi
@@ -65,11 +65,12 @@ case "$stage" in
       landing) node --test tests/copyright-year.test.mjs tests/navigation.test.mjs tests/scroll-reveal.test.mjs ;;
       order) npm run test:unit; python3 -B infra/test-ops.py ;;
       booking) python3 -B infra/test-ops.py; npm test ;;
+      kos|laundry|absen) npm test ;;
       cash) make test-unit ;;
     esac ;;
   integration)
     case "$product" in
-      order|booking|cash) bash "$root/infra/runner/integration.sh" "$product" ;;
+      order|booking|cash|kos|laundry|absen) bash "$root/infra/runner/integration.sh" "$product" ;;
       landing) echo "::notice::Landing built-output integration requires a build." ;;
     esac
     ;;

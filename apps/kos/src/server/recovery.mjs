@@ -11,7 +11,7 @@ export function customerEmail(value){
  if(email.length>120)throw new Error('INVALID_EMAIL');
  return email;
 }
-async function recoveryAccount(c,{accountId,email,tenantId},ownerOnly=false){
+async function recoveryAccount(c,{accountId=undefined,email=undefined,tenantId=undefined},ownerOnly=false){
  if(!accountId&&!email&&!tenantId||email&&email.length>120)return null;
  const where=accountId?'id=$1':tenantId?'tenant_id=$1':'username=$1';
  const scope=ownerOnly||tenantId?"role='OWNER'":"role<>'ADMIN'";

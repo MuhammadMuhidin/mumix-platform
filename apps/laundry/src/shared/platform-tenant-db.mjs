@@ -34,7 +34,7 @@ export function createTenantDatabase({Pool,digest,tokenPattern,env=process.env})
    return work(c,a);
   });
  }
- async function tenantTask(raw,{write=false,owner=false,roles},work){
+ async function tenantTask(raw,{write=false,owner=false,roles=undefined},work){
   return tx('tenant',async c=>{
    const a=await principal(c,raw);
    const valid=x=>x&&x.role!=='ADMIN'&&x.tenant_id&&!x.must_change_password&&(!owner||x.role==='OWNER')&&(!roles||roles.includes(x.role))&&(!write||x.entitled===true);

@@ -28,7 +28,7 @@ function TermsDialog({service,tenant,quote,preview,refresh,onQuote,onClose,onAcc
   <footer data-approval={Boolean(onAccept)}><button type="button" onClick={onClose}>Tutup</button>{onAccept&&<button type="button" disabled={state.loading||Boolean(state.error)||!q} onClick={onAccept}>Setuju</button>}</footer>
  </dialog>;
 }
-export default function ReservationConsent({checked,disabled,onChange,service,tenant,quote,preview=false,internal=false,accent,refresh,onQuote}){
+export default function ReservationConsent({checked,disabled,onChange,service,tenant,quote,preview=false,internal=false,accent=undefined,refresh,onQuote}){
  const [open,setOpen]=useState(false),id=useId();
  return <div className="booking-reservation-consent"><input id={id} type="checkbox" required checked={checked} disabled={disabled} onChange={e=>{if(internal||!e.target.checked)onChange(e.target.checked);else setOpen(true);}} aria-label={internal?'Pengunjung menyetujui syarat dan ketentuan':'Saya menyetujui syarat dan ketentuan'}/><span>{internal?<><label htmlFor={id}>Pengunjung menyetujui</label>{' '}<button type="button" className="booking-consent-link" disabled={disabled} onClick={()=>setOpen(true)}>syarat dan ketentuan</button>.</>:<label htmlFor={id}>Saya menyetujui syarat dan ketentuan.</label>}</span>{open&&<TermsDialog service={service} tenant={tenant} quote={quote} preview={preview} accent={accent} refresh={refresh} onQuote={onQuote} onClose={()=>setOpen(false)} onAccept={internal?undefined:()=>{onChange(true);setOpen(false);}}/>}</div>;
 }

@@ -142,7 +142,7 @@ class OperationsTests(unittest.TestCase):
         (root / ".env.smtp").write_text((ROOT / ".env.smtp.example").read_text().replace(
             "SMTP_PASSWORD=\n", "SMTP_PASSWORD=fixture000000000\n"))
         (root / ".env.smtp").chmod(0o600)
-        for index, name in enumerate(("order", "booking", "cash"), start=1):
+        for index, name in enumerate(("order", "booking", "cash", "kos", "laundry", "absen"), start=1):
             key_file = root / f".env.smtp.{name}"
             key_file.write_text(f"SMTP_OUTBOX_KEY={index:064x}\n")
             key_file.chmod(0o600)
