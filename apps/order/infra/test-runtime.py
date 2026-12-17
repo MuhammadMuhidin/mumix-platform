@@ -5,6 +5,7 @@ The adapter never invokes main(), writes production release state, or uses .env.
 """
 import os
 import secrets
+from pathlib import Path
 from unittest.mock import patch
 import ops
 
@@ -57,6 +58,11 @@ def main():
              patch.object(ops.getpass, "getpass", return_value=new_password):
             ops.reset_admin_password(revision)
         ops.verify(revision, record)
+    # Only the generated identity crosses phases. The browser fixture resets
+    # its password through the operator without deleting the audited account.
+    if "ORDER_TEST_ADMIN_FILE" in os.environ:
+        with Path(os.environ["ORDER_TEST_ADMIN_FILE"]).open("x", encoding="ascii") as fixture:
+            fixture.write(username + "\n")
     print("Order production operator bootstrap, reset and release verification passed.")
 
 

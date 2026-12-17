@@ -13,8 +13,15 @@ export E2E_ADMIN_USERNAME
 export E2E_ADMIN_PASSWORD
 E2E_ADMIN_USERNAME="e2e-admin-$(node -e 'console.log(require("node:crypto").randomBytes(6).toString("hex"))')"
 E2E_ADMIN_PASSWORD="$(node -e 'console.log(require("node:crypto").randomBytes(24).toString("hex"))')"
+admin_args=()
+if [[ -n ${ORDER_TEST_ADMIN_FILE:-} ]]; then
+  [[ -f $ORDER_TEST_ADMIN_FILE && ! -L $ORDER_TEST_ADMIN_FILE ]]
+  E2E_ADMIN_USERNAME=$(cat "$ORDER_TEST_ADMIN_FILE")
+  [[ $E2E_ADMIN_USERNAME =~ ^ci-admin-[0-9a-f]{12}$ ]] || exit 2
+  admin_args=(reset-password)
+fi
 printf '%s' "$E2E_ADMIN_PASSWORD" |
-  bash infra/local.sh --profile provision run --rm -T migrate scripts/admin.mjs "$E2E_ADMIN_USERNAME"
+  bash infra/local.sh --profile provision run --rm -T migrate scripts/admin.mjs "$E2E_ADMIN_USERNAME" "${admin_args[@]}"
 ORDER_TEST_SMTP_OUTBOX_KEY=$(sed -n 's/^SMTP_OUTBOX_KEY=//p' .local/.env.smtp.order)
 [[ $ORDER_TEST_SMTP_OUTBOX_KEY =~ ^[a-f0-9]{64}$ ]]
 export ORDER_TEST_SMTP_OUTBOX_KEY

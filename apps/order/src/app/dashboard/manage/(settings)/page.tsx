@@ -1,12 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
 import {Icon,type IconName} from "@/app/components/icons";
-import {OwnerModal,OperationalToggle,ConfirmForm,CashierForm,FeePreview,OwnerToast} from "../owner-ui";
+import {OwnerModal,OperationalToggle,ConfirmForm,CashierForm,FeePreview,OwnerToast} from "../../owner-ui";
 import {redirect} from "next/navigation";
 import {requirePage,sessionToken} from "@/shared/page-auth";
 import {management} from "@/modules/catalog/service";
 import {config} from "@/shared/config";
-import {manageAction} from "./actions";
+import {manageAction} from "../actions";
 import SubmitButton from "@/app/components/submit-button";
 import ScheduleEditor from "@/app/components/schedule-editor";
 import {fromHours} from "@/modules/tenant/schedule-draft";

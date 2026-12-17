@@ -1,5 +1,5 @@
 # Match the verified Cash and Booking Node 24 build/runtime split.
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS base
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 FROM base AS dependencies
@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=04
 # Match Cash's public Wolfi Node 24 operator and explicit OpenSSL 3 ABI.
 FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
 USER root
-RUN apk add --no-cache nodejs-24 npm libssl3 libcrypto3 libstdc++ \
+RUN apk add --no-cache 'nodejs-24>=24.24.0-r0' npm libssl3 libcrypto3 libstdc++ \
     && node --version | grep -E '^v24\.' \
     && test -x /usr/bin/node \
     && test -s /usr/lib/libssl.so.3 \

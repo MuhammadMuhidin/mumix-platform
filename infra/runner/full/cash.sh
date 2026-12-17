@@ -10,7 +10,7 @@ case "${1:-}" in
 # 01 · Setup — Preflight
 printf '%s\n' '=== Setup — Preflight ==='
 (
-test "$(node --version)" = v24.22.3
+test "$(node --version)" = v24.24.0
 docker info >/dev/null
 docker compose version
 )

@@ -1,14 +1,11 @@
 import Link from "next/link";
-import {notFound,redirect} from "next/navigation";
-import {requirePage,sessionToken} from "@/shared/page-auth";
-import {orderDetail} from "@/modules/payment/service";
+import {requireOrder} from "../detail";
 import Print from "@/app/components/print";
 import {ReceiptLine,ReceiptPair} from "@/app/components/receipt-document";
 const rupiah=(n:bigint)=>"Rp"+n.toLocaleString("id-ID");
 export default async function PrintOrder({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{kind?:string}>}){
- const actor=await requirePage();if(actor.role==="ADMIN")redirect("/admin");
  const {id}=await params,{kind}=await searchParams;
- const d=await orderDetail(await sessionToken("customer"),id).catch(()=>null);if(!d||d.order.status!=="PAID")notFound();
+ const d=await requireOrder(id,"print");
  const o=d.order,kitchen=kind==="kitchen";
  return <>
   <div className="no-print summary order-receipt-actions"><Link href={"/dashboard/orders/"+id}>← Pesanan</Link><Print/></div>

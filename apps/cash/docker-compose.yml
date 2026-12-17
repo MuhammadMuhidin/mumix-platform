@@ -1,9 +1,9 @@
 name: cash
-x-minio: &minio cash-minio:chainguard-20261208
+x-minio: &minio cash-minio:chainguard-20261217
 services:
   postgres:
     container_name: ${COMPOSE_PROJECT_NAME:-cash}-postgres
-    image: cash-postgres:17.12-alpine-20261209
+    image: cash-postgres:17.12-alpine-20261217
     pull_policy: never
     # The image embeds the reviewed init script, independent of host checkout permissions.
     # Keep database errors observable without logging SQL text or row contents.

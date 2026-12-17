@@ -51,7 +51,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -112,7 +112,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -171,7 +171,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -229,7 +229,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -470,7 +470,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Shared contracts and operations tests
         run: bash infra/runner/ci-shared.sh
       - name: Build and start shared scanner

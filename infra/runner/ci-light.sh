@@ -13,7 +13,7 @@ else
   [[ "$(id -u)" == 1001 && "$HOME" == /home/runner && ! -S /var/run/docker.sock ]]
   npm_config_cache=/home/runner/.npm
 fi
-[[ "$(node --version)" == v24.22.3 ]]
+[[ "$(node --version)" == v24.24.0 ]]
 export CI=true NODE_OPTIONS=--max-old-space-size=1536 npm_config_cache
 export NEXT_TELEMETRY_DISABLED=1
 # Each product retains ordered stages; WSL products run independently.

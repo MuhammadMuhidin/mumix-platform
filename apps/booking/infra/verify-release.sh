@@ -142,7 +142,7 @@ load_booking
 image_list=$(dc --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 4 ]]
-bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261209-shared1}"
+bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261217-shared1}"
 dc --profile provision down --volumes --remove-orphans
 rm -f "$phase_root/owned"
 # Only successful gates produce an attestation for the exact checkout.

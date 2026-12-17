@@ -9,7 +9,7 @@ grep -qi microsoft /proc/sys/kernel/osrelease || die 'Run in WSL.'
 home="$HOME/mumix-v1-runners"
 service="$HOME/.config/systemd/user/mumix-v1-listener@.service"
 mode=${1:-status}
-case "$mode" in setup|status) ;; *) die 'Usage: wsl-add-listeners.sh setup|status';; esac
+case "$mode" in setup|status|start|stop|restart|enable|disable) ;; *) die 'Usage: wsl-add-listeners.sh setup|status|start|stop|restart|enable|disable';; esac
 command -v systemctl >/dev/null
 systemctl --user show-environment >/dev/null || die 'Start the user systemd session first.'
 if [[ $mode == status ]]; then
@@ -19,6 +19,19 @@ if [[ $mode == status ]]; then
     systemctl --user is-active "mumix-v1-listener@$slot.service" || failed=1
   done
   exit "$failed"
+fi
+if [[ $mode != setup ]]; then
+  [[ -f $service ]] || die 'Run setup first.'
+  units=()
+  for slot in 2 3 4 5; do
+    units+=("mumix-v1-listener@$slot.service")
+  done
+  case "$mode" in
+    start|stop|restart) systemctl --user "$mode" "${units[@]}" ;;
+    enable) systemctl --user enable --now "${units[@]}" ;;
+    disable) systemctl --user disable --now "${units[@]}" ;;
+  esac
+  exit
 fi
 [[ -t 0 && -t 1 ]] || die 'Interactive terminal required.'
 [[ -z ${DOCKER_HOST:-}${DOCKER_CONTEXT:-}${DOCKER_CONFIG:-} ]] || die 'Use the existing local Docker context.'
@@ -69,7 +82,7 @@ WantedBy=default.target
 UNIT
 systemctl --user daemon-reload
 for slot in 2 3 4 5; do
-  systemctl --user enable --now "mumix-v1-listener@$slot.service"
+  systemctl --user start "mumix-v1-listener@$slot.service"
   systemctl --user is-active "mumix-v1-listener@$slot.service"
 done
 printf '%s\n' 'Confirm LENOVO and the four new listeners are online in GitHub Settings > Actions > Runners.'

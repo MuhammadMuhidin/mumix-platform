@@ -1,7 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 
 export async function dashboardLink(page: Page, label: string) {
-  if(label==="Tagihan dan tunggakan"&&await page.getByRole("navigation",{name:"Bagian iuran"}).isVisible()){await page.getByRole("navigation",{name:"Bagian iuran"}).getByRole("link",{name:"Tagihan",exact:true}).click();return;}
+  if (label === "Tagihan dan tunggakan") {
+    const nav = page.getByRole("navigation", { name: "Bagian iuran" });
+    await expect(nav).toBeVisible();
+    await nav.getByRole("link", { name: "Tagihan", exact: true }).click();
+    return;
+  }
   const trigger = page.getByRole("button", { name: "Buka menu", exact: true });
   const mobile = await page.evaluate(() => matchMedia("(max-width:44rem)").matches);
   const name = label==="Cashflow"?"Arus Kas":label==="Iuran"&&await page.locator(".cash-customer-nav").count()?"Iuran & tagihan":label==="Verifikasi"?"Verifikasi bukti":label;

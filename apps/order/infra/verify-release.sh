@@ -46,7 +46,7 @@ bash tests/integration/run.sh
 touch "$phase_root/owned"
 make start-dev
 # Exercise production operator functions against the owned disposable stack.
-python3 -B infra/test-runtime.py
+ORDER_TEST_ADMIN_FILE="$phase_root/admin-username" python3 -B infra/test-runtime.py
 curl --fail --silent --show-error http://localhost:3140/api/health/ready
 # Assert rendered pages, not only health endpoints.
 curl --fail --silent --show-error --max-time 45 "http://localhost:3140/" | python3 -B ../../infra/http/assert-page.py footer
@@ -55,7 +55,7 @@ bash infra/local.sh exec -T frontend node --input-type=module < ../../infra/scan
 }
 phase_e2e() {
 if [[ ${MUMIX_WSL_CI:-} == 1 ]]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
-bash tests/e2e/run.sh
+ORDER_TEST_ADMIN_FILE="$phase_root/admin-username" bash tests/e2e/run.sh
 }
 phase_dependency() {
 npm audit --audit-level=high
@@ -67,7 +67,7 @@ phase_image() {
 image_list=$(bash infra/local.sh --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 4 ]] || { printf 'Unexpected image count: %s\n' "${#images[@]}"; exit 1; }
-bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261209-shared1}"
+bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261217-shared1}"
 }
 phase_cleanup() {
 if [[ -f $phase_root/owned ]]; then

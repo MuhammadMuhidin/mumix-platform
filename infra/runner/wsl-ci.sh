@@ -76,7 +76,7 @@ parallel_environment(){
   cache="$HOME/.cache/mumix-ci/$PRODUCT"
   mkdir -p "$cache/npm" "$cache/trivy" "$cache/browsers" "$cache/xdg"
   printf 'MUMIX_CI_SCANNER_NETWORK=shared-ci-%s_scanner\n' "$PRODUCT"
-  printf 'MUMIX_CI_SCANNER_IMAGE=shared-scanner:20261209-shared1-ci-%s\n' "$PRODUCT"
+  printf 'MUMIX_CI_SCANNER_IMAGE=shared-scanner:20261217-shared1-ci-%s\n' "$PRODUCT"
   printf 'MUMIX_CI_SCANNER_PORT=%s\n' "$port"
   printf 'npm_config_cache=%s/npm\nTRIVY_CACHE_DIR=%s/trivy\nPLAYWRIGHT_BROWSERS_PATH=%s/browsers\nXDG_CACHE_HOME=%s/xdg\n' "$cache" "$cache" "$cache" "$cache"
 }

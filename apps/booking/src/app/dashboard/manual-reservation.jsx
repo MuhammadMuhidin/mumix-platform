@@ -27,6 +27,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
  const current=checks?.key===checkKey&&checks.retry===retry?checks:null;
  const checking=Boolean(checkKey&&!current);
  const month=calendarMonth||selection?.date?.slice(0,7)||bounds?.first.slice(0,7)||'';
+ const accent=/^#[0-9a-fA-F]{6}$/.test(tenant?.accent||'')?tenant.accent:'#7856b8';
  const dateReady=!!s&&!!selection&&!participantError(selection.participants,s)&&(shared||!groups.some(([k,choices])=>choices[0].selection==='manual'&&!selection.selected[k]));
  const dates=useAvailabilityPreview('/api/operator','dates',dateReady?{serviceId:s.id,month,duration:selection.duration,participants:selection.participants,selected:shared?{}:selection.selected}:null,dateReady&&step===1&&catalog?.accepting,retry);
  useEffect(()=>{if(step!==1)return;const refresh=()=>{if(!document.hidden){setRetry(x=>x+1);setChecks(null);}};const id=setInterval(refresh,60000);document.addEventListener('visibilitychange',refresh);return()=>{clearInterval(id);document.removeEventListener('visibilitychange',refresh);};},[step]);
@@ -89,7 +90,7 @@ export default function ManualReservation({initialDate,onClose,onCreated}){
      <p className="booking-manual-hint">{slot.quote.upfront>0?'Reservasi dikonfirmasi setelah pembayaran diterima.':(slot.quote.confirmation??s.confirmation)==='manual'?'Reservasi menunggu persetujuan operator.':'Reservasi dikonfirmasi otomatis.'} {slot.quote.total===0?'Gratis.':(slot.quote.paymentMode??s.paymentMode)==='onsite'?'Bayar di tempat.':(slot.quote.paymentMode??s.paymentMode)==='deposit'?'Pembayaran uang muka.':'Bayar penuh di muka.'}</p>
      {slot.quote.upfront>0&&<fieldset><legend>Metode pembayaran</legend><div className="booking-manual-options">{catalog.methods.map(m=><button type="button" key={m.id} disabled={busy||uncertain} className="booking-manual-choice" aria-pressed={visitor.methodId===m.id} onClick={()=>editVisitor({methodId:m.id})}>{m.label}</button>)}</div>{!catalog.methods.length&&<p role="alert">Belum ada metode pembayaran aktif.</p>}</fieldset>}
      
-     <ReservationConsent checked={visitor.consent} disabled={busy||uncertain||!slot} onChange={checked=>{setDirty(true);setVisitor(v=>({...v,consent:checked}));}} service={s} tenant={tenant} quote={slot.quote} internal refresh={signal=>request('quote',slot.range,signal)} onQuote={q=>{if(q.quoteHash!==slot.quote.quoteHash){setVisitor(v=>({...v,consent:false}));attempt.current=null;setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setSlot(old=>({...old,quote:q}));}}/>
+     <ReservationConsent checked={visitor.consent} disabled={busy||uncertain||!slot} onChange={checked=>{setDirty(true);setVisitor(v=>({...v,consent:checked}));}} service={s} tenant={tenant} quote={slot.quote} internal accent={accent} refresh={signal=>request('quote',slot.range,signal)} onQuote={q=>{if(q.quoteHash!==slot.quote.quoteHash){setVisitor(v=>({...v,consent:false}));attempt.current=null;setMsg('Harga atau ketentuan diperbarui. Periksa kembali reservasi.');}setSlot(old=>({...old,quote:q}));}}/>
     </>}
     {msg&&<p role="alert" className="booking-manual-error">{msg}</p>}
     </fieldset>

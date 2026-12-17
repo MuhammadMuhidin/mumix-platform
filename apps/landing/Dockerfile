@@ -1,4 +1,4 @@
-FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS dependencies
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS dependencies
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,id=mumix-landing-npm,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
@@ -43,9 +43,9 @@ USER root
 RUN --mount=type=secret,id=build_ca,mode=0444 \
     if [ -f /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi; \
     apk add --no-cache --upgrade \
-    'busybox>=1.37.0-r32' \
-    'busybox-binsh>=1.37.0-r32' \
-    'ssl_client>=1.37.0-r32' \
+    'busybox>=1.37.0-r33' \
+    'busybox-binsh>=1.37.0-r33' \
+    'ssl_client>=1.37.0-r33' \
     'libcrypto3>=3.5.10-r0' \
     'libssl3>=3.5.10-r0' \
     'libxml2>=2.13.9-r5'

@@ -1,8 +1,6 @@
 import Link from "next/link";
-import {notFound,redirect} from "next/navigation";
-import {requirePage,sessionToken} from "@/shared/page-auth";
-import {orderDetail} from "@/modules/payment/service";
-import {checkoutAction} from "../actions";
+import {requireOrder} from "../detail";
+import {checkoutAction} from "../../actions";
 import RecoveryForm from "@/app/components/recovery-form";
 import SubmitButton from "@/app/components/submit-button";
 import {Icon} from "@/app/components/icons";
@@ -10,9 +8,8 @@ import CheckoutForm from "@/app/components/checkout-form";
 const amount=(n:bigint)=>"Rp"+n.toLocaleString("id-ID");
 function Hidden({id,action}:{id:string;action:string}){return <><input type="hidden" name="orderId" value={id}/><input type="hidden" name="action" value={action}/></>;}
 export default async function Detail({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{error?:string;success?:string}>}){
- const actor=await requirePage();if(actor.role==="ADMIN")redirect("/admin");
  const {id}=await params;
- const d=await orderDetail(await sessionToken("customer"),id).catch(()=>null);if(!d)notFound();
+ const d=await requireOrder(id,"detail");
  const {order:o,methods,own}=d;
  const result=await searchParams;
  const pending=o.status==="PENDING",started=Boolean(o.payment_started_at),reserved=Boolean(o.lock_owner&&o.lock_expires_at&&o.lock_expires_at>new Date());

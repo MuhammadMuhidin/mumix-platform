@@ -52,7 +52,7 @@ services:
   postgres:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-postgres
-    image: booking-postgres:17.12-alpine-20261209
+    image: booking-postgres:17.12-alpine-20261217
     build: {context: ./infra, dockerfile: postgres.Dockerfile}
     pull_policy: never
     restart: unless-stopped
@@ -79,7 +79,7 @@ services:
   minio:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-minio
-    image: booking-minio:chainguard-20261209
+    image: booking-minio:chainguard-20261217
     build: {context: ./infra, dockerfile: minio.Dockerfile}
     pull_policy: never
     command: ["server","/data"]
@@ -99,7 +99,7 @@ services:
   storage-init:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-booking}-storage-init
-    image: booking-minio:chainguard-20261209
+    image: booking-minio:chainguard-20261217
     pull_policy: never
     profiles: [provision]
     entrypoint: ["/bin/sh","/init/setup.sh"]

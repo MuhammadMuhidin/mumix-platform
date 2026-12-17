@@ -100,9 +100,9 @@ class FlowTests(unittest.TestCase):
         runtime = dockerfile.split("FROM nginx:stable-alpine@", 1)[1]
         ordered(runtime, "USER root", "RUN --mount=type=secret,id=build_ca",
                 "SSL_CERT_FILE=/run/secrets/build_ca", "apk add --no-cache --upgrade",
-                "'busybox>=1.37.0-r32'",
-                "'busybox-binsh>=1.37.0-r32'",
-                "'ssl_client>=1.37.0-r32'",
+                "'busybox>=1.37.0-r33'",
+                "'busybox-binsh>=1.37.0-r33'",
+                "'ssl_client>=1.37.0-r33'",
                 "'libcrypto3>=3.5.10-r0'",
                 "'libssl3>=3.5.10-r0'",
                 "'libxml2>=2.13.9-r5'",
@@ -236,7 +236,7 @@ esac
     def test_cash_operator_engine_is_prepared_before_nonroot_runtime(self):
         source = (ROOT / "apps/cash/Dockerfile").read_text()
         operator = source.split(" AS operator", 1)[1].split("FROM base AS build", 1)[0]
-        ordered(operator, "apk add --no-cache nodejs-24 npm libssl3 libcrypto3",
+        ordered(operator, "apk add --no-cache 'nodejs-24>=24.24.0-r0' npm libssl3 libcrypto3",
                 "test -s /usr/lib/libssl.so.3", "test -s /usr/lib/libcrypto.so.3",
                 "npm ci", "schema-engine-*openssl-3.0.x",
                 "mkdir -p /usr/local/bin /tmp", "chmod 1777 /tmp", "install -m 0755",
@@ -250,7 +250,7 @@ esac
         ordered(runtime, "docker-compose.runtime.yml", "migrate status", "--pull never migrate\n",
                 "up -d --no-deps --no-build --wait", "ReadonlyRootfs", "/api/health/live", "/api/health/ready")
         self.assertIn("bash infra/verify-runtime.sh cleanup", job("cash"))
-        self.assertNotIn("apk add --no-cache nodejs-24 npm openssl ", operator)
+        self.assertNotRegex(operator, r"apk add [^\n]*\sopenssl\s")
         self.assertIn("steps.build.outcome == 'success' || steps.build.outcome == 'failure'", WORKFLOW)
         build = (ROOT / "apps/cash/infra/build.sh").read_text()
         ordered(build, "for target in operator runtime", "if ! docker build",
@@ -259,23 +259,41 @@ esac
         security = (ROOT / "apps/cash/infra/security.sh").read_text()
         ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
 
+    def test_browser_bootstrap_preserves_audited_accounts(self):
+        booking = (ROOT / "apps/booking/infra/verify-release.sh").read_text()
+        ordered(booking, 'CREATE DATABASE :"fixture" TEMPLATE :"source"',
+                'REVOKE ALL ON DATABASE :"fixture" FROM PUBLIC',
+                'booking_runtime:$runtime_password@$project-postgres:5432/$integration_db',
+                '-e BOOKING_TEST_DATABASE_URL migrate --test', 'scripts/admin.mjs fixture-admin')
+        order = (ROOT / "apps/order/tests/e2e/run.sh").read_text()
+        self.assertNotRegex(order, r"(?i)(DELETE FROM|TRUNCATE)\s+accounts")
+        ordered(order, 'ORDER_TEST_ADMIN_FILE', 'ci-admin-[0-9a-f]{12}', 'admin_args=(reset-password)',
+                'scripts/admin.mjs "$E2E_ADMIN_USERNAME" "${admin_args[@]}"')
+        self.assertEqual((ROOT / "apps/order/infra/verify-release.sh").read_text().count(
+            'ORDER_TEST_ADMIN_FILE="$phase_root/admin-username"'), 2)
+
     def test_postgres_17_security_candidate(self):
         for product in ("cash", "booking", "kos", "laundry", "absen"):
             root = ROOT / "apps" / product
             source = (root / "infra/postgres.Dockerfile").read_text()
             ordered(source, "FROM postgres:17.12-alpine3.24@sha256:",
-                    "apk upgrade --no-cache", "rm -f /usr/local/bin/gosu",
+                    "apk add --no-cache --upgrade",
+                    "'busybox>=1.37.0-r33'",
+                    "'busybox-binsh>=1.37.0-r33'",
+                    "'ssl_client>=1.37.0-r33'",
+                    "'krb5-libs>=1.22.4-r0'",
+                    "rm -f /usr/local/bin/gosu",
                     "COPY --chmod=0555 init-db.sh /docker-entrypoint-initdb.d/01-roles.sh",
                     "USER 70:70", "RUN --network=none", "postgres (PostgreSQL) 17.12")
-            self.assertIn("17.12-alpine-20261209", (root / "docker-compose.yml").read_text())
-        self.assertIn("17.12-alpine-20261209", (ROOT / "apps/cash/infra/build-dependencies.sh").read_text())
+            self.assertIn("17.12-alpine-20261217", (root / "docker-compose.yml").read_text())
+        self.assertIn("17.12-alpine-20261217", (ROOT / "apps/cash/infra/build-dependencies.sh").read_text())
         self.assertIn("grep -Ex '170012'", job("cash"))
 
     def test_shared_scanner_contract(self):
         root = ROOT / "infra/scanner"
         scanner = (root / "docker-compose.yml").read_text()
         self.assertIn("name: shared", scanner)
-        self.assertIn("image: shared-scanner:20261209-shared1", scanner)
+        self.assertIn("image: shared-scanner:20261217-shared1", scanner)
         self.assertIn("scanner_updates:", scanner)
         self.assertIn("scanner_signatures:", scanner)
         self.assertIn("internal: true", scanner)

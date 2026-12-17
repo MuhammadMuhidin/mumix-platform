@@ -1,4 +1,3 @@
-// @ts-nocheck
 import PDFDocument from 'pdfkit';
 import path from 'node:path';
 const ink='#182333',muted='#526071',accent='#6542a6',line='#dce1e7',soft='#f5f3f9';
@@ -79,6 +78,7 @@ export async function renderBookingPdf(doc){
  function style(size=10,bold=false,color=ink){p.font(bold?'bold':'regular').fontSize(size).fillColor(color);}
  function textWidth(text,size=8,bold=false){style(size,bold);return p.widthOfString(text);}
  function measure(text,w,size=10,bold=false){style(size,bold);return p.heightOfString(text||'—',{width:w,lineGap:2});}
+ /** @param {'left'|'right'|'center'|'justify'} [align] */
  function write(text,x,top,w,size=10,bold=false,color=ink,align='left'){style(size,bold,color);p.text(text||'—',x,top,{width:w,lineGap:2,align});}
  function rule(top){p.moveTo(margin,top).lineTo(margin+width(),top).lineWidth(.6).strokeColor(line).stroke();}
  function header(continued=false){

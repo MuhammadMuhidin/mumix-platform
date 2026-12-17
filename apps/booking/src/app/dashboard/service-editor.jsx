@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {service as schema} from '../../domain/config.mjs';
