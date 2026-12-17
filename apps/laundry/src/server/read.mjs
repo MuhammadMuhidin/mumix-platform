@@ -5,7 +5,7 @@ export async function readModel(raw,input){
  const x=parse(z.strictObject({view:z.string().max(40),page:z.number().int().min(1).max(100000).default(1)}),input);
  if(!Object.hasOwn(q,x.view))throw new HttpError(404,'Tidak tersedia.');
  return tenantTask(raw,{},async(c,a)=>{
-  
+
   if(x.view==='operators'&&a.role!=='OWNER')throw new HttpError(403,'Akses ditolak.');
   const r=await c.query(q[x.view]+' LIMIT 26 OFFSET $2',[a.tenant_id,(x.page-1)*25]);
   return {rows:r.rows.slice(0,25),hasNext:r.rows.length>25,page:x.page,entitled:a.entitled,role:a.role};

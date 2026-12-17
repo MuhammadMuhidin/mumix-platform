@@ -13,6 +13,6 @@ export async function privateStatus(raw,ip){
  const hash=digest(x.token);await portalLimit(ip,hash);
  const r=(await db('control').query('SELECT laundry_public_status($1) AS doc',[hash])).rows[0]?.doc;
  if(!r)throw new HttpError(404,'Tidak tersedia.');
- 
+
  return r;
 }
