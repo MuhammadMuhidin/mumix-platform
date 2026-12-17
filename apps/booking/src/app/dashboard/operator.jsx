@@ -1,5 +1,5 @@
-import PaginationControls from "../components/pagination-controls";
 // @ts-nocheck
+import PaginationControls from "../components/pagination-controls";
 'use client';
 import PageSkeleton from '../components/page-skeleton';
 import {Modal,Empty,Notice,Stats,Tabs,Status,WorkIcon,Confirmation} from './work-ui';
@@ -19,6 +19,7 @@ import {visiblePolling,beginRead,cancelRead,currentRead,finishRead,activeRead,re
 import Link from 'next/link';
 const money=n=>Number(n).toLocaleString('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
 const offset={'Asia/Jakarta':'+07:00','Asia/Pontianak':'+07:00','Asia/Makassar':'+08:00','Asia/Jayapura':'+09:00'};
+/** @returns {React.ReactElement} */
 export default function Operator(){
  const router=useRouter();
  const [catalog,setCatalog]=useState(null),[listReady,setListReady]=useState(false),[items,setItems]=useState([]),[more,setMore]=useState(false),[detail,setDetail]=useState(null),[view,setView]=useState('list'),[manualOpen,setManualOpen]=useState(false),[day,setDay]=useState(''),[span,setSpan]=useState(1),[search,setSearch]=useState(''),[status,setStatus]=useState(''),[paymentStatus,setPaymentStatus]=useState(''),[serviceId,setServiceId]=useState(''),[resourceId,setResourceId]=useState(''),[page,setPage]=useState(0),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[scanOpen,setScanOpen]=useState(false),[summary,setSummary]=useState(null),[tasks,setTasks]=useState([]),[now,setNow]=useState(()=>Date.now());
@@ -145,4 +146,3 @@ export default function Operator(){
 
  {detail.refunds.length>0&&<div className="booking-refund-panel"><h3>Pengembalian dana</h3>{detail.refunds.map(o=><div key={o.id} className="booking-refund-card" data-state={o.state}><div className="booking-refund-head"><strong>{money(o.amount)}</strong><span className="booking-cancel-status" data-state={o.state==='paid'?'approved':'pending'}>{o.state==='paid'?'Sudah dikembalikan':'Belum dikembalikan'}</span></div><p>{o.reason}</p>{o.state==='due'&&<><p>Kembalikan dana langsung kepada pengunjung.</p>{detail.refundDestination&&<details><summary>Rekening yang pernah disimpan</summary><p>{detail.refundDestination.bank} · {detail.refundDestination.accountNumber} · {detail.refundDestination.accountName}</p></details>}<button type="button" disabled={busy} onClick={()=>refund(o)}>Tandai sudah dikembalikan</button></>}</div>)}</div>}
  </section></Modal>}</>;
-}
