@@ -55,10 +55,18 @@ test('Booking pricing grid fits four desktop cards and keeps responsive rows ali
   });
   for(const [width,columns] of [[1440,4],[1024,2],[390,1]]){
     await page.setViewportSize({width,height:900});
-    const rows=await page.locator('#paket .mumix-subscription-card').evaluateAll(cards=>cards.map(card=>{
+    // Chromium can acknowledge a resize before the responsive grid has reflowed.
+    const grid=page.locator('#paket .mumix-subscription-grid');
+    await expect(grid.locator(':scope > .mumix-subscription-card')).toHaveCount(4);
+    await expect.poll(()=>grid.evaluate(element=>
+      getComputedStyle(element).gridTemplateColumns.split(' ').filter(track=>parseFloat(track)>0).length
+    ),{message:'Visible pricing columns at '+width+'px'}).toBe(columns);
+    await page.evaluate(()=>document.fonts.ready.then(()=>true));
+    const rows=await grid.locator(':scope > .mumix-subscription-card').evaluateAll(cards=>cards.map(card=>{
       const box=card.getBoundingClientRect(),button=card.querySelector('.mumix-subscription-cta').getBoundingClientRect();
       return {top:Math.round(box.top),bottom:Math.round(box.bottom),button:Math.round(button.bottom)};
     }));
+    expect(rows).toHaveLength(4);
     expect(new Set(rows.map(row=>row.top)).size).toBe(4/columns);
     for(let i=0;i<rows.length;i+=columns){
       const row=rows.slice(i,i+columns);
