@@ -36,6 +36,10 @@ class FlowTests(unittest.TestCase):
         self.assertIn("group: mumix-v1-wsl-ci", source)
         self.assertIn("contents: read", source)
         self.assertNotIn("continue-on-error:", source)
+        self.assertEqual(re.findall(r"(?m)^    runs-on: (.+)$", source), ["self-hosted"] * 10)
+        for job in (*GATES[:-1], "shared"):
+            job_body = re.search(rf"(?ms)^  {job}:\n(.*?)(?=^  [a-z_]+:\n|\Z)", source).group(1)
+            self.assertEqual(re.findall(r'node-version: "([^"]+)"', job_body), ["24.24.0"], job)
         for product in GATES[:-1]:
             section = re.search(rf"(?ms)^  {product}:\n(.*?)(?=^  [a-z_]+:\n|\Z)", source).group(1)
             self.assertIn("needs: preparation", section)
