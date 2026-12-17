@@ -5,7 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import AxeBuilder from "@axe-core/playwright";
 import { label, uid } from "../synthetic";
-import { openCustomer, post } from "./customer";
+import { openCustomer, post, submitMemberProof } from "./customer";
 
 const sizes = [
   { name: "mobile", width: 390, height: 844 },
@@ -340,10 +340,7 @@ for (const size of sizes) {
             .png()
             .toBuffer(),
         });
-      await visitor.getByRole("button", { name: "Kirim bukti" }).click();
-      await expect(visitor.locator("output")).toContainText(
-        "Menunggu verifikasi",
-      );
+      await submitMemberProof(visitor, slug);
 
       await dashboardLink(page, "Verifikasi");
       await expect(

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 import { label, uid } from "../synthetic";
-import { openCustomer, post } from "./customer";
+import { openCustomer, post, submitMemberProof } from "./customer";
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
   test(`anggota mengirim bukti tanpa kode unggah dan memperoleh kuitansi (${viewport.width})`, async ({ page, request, browser }) => {
@@ -42,8 +42,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
         buffer: await sharp({ create: { width: 8, height: 8, channels: 3, background: "white" } }).png().toBuffer(),
       });
       expect(await visitor.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await visitor.getByRole("button", { name: "Kirim bukti", exact: true }).click();
-      await expect(visitor.locator("output")).toContainText("Menunggu verifikasi");
+      await submitMemberProof(visitor, slug);
       expect((await (await page.request.get("/api/customer/summary")).json()).balance).toBe("0");
       const [proof] = (await (await page.request.get("/api/customer/finance?view=proofs")).json()).rows;
       await send({ action: "APPROVE_PROOF", id: proof.id, date: today });

@@ -2,7 +2,7 @@ import { dashboardLink } from "./dashboard-navigation";
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
 import { label, uid } from "../synthetic";
-import { openCustomer, post } from "./customer";
+import { openCustomer, post, submitMemberProof } from "./customer";
 
 test("bendahara menerbitkan tagihan pengganti dengan tarif yang dikonfirmasi", async ({ page, request }) => {
   await openCustomer(request, page.request);
@@ -136,10 +136,7 @@ test("bendahara melunasi beberapa periode, membalik pembayaran dan memverifikasi
         .png()
         .toBuffer(),
     });
-    await visitor.getByRole("button", { name: "Kirim bukti" }).click();
-    await expect(visitor.locator("output")).toContainText(
-      "Menunggu verifikasi",
-    );
+    await submitMemberProof(visitor, slug);
   } finally {
     await visitor.close();
   }
