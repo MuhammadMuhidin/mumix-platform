@@ -335,7 +335,7 @@ export function createRecovery(options) {
     let tokenHash;
     try { tokenHash = hashToken(token); } catch { return 'invalid'; }
 
-    return transaction(async tx => {
+    const candidate = await transaction(async tx => {
       const [tokenRow] = await query(tx, `
         SELECT id, account_id, purpose, (expires_at <= clock_timestamp()) AS expired
         FROM customer_password_tokens WHERE token_hash = $1 AND purpose <> 'email-change' AND consumed_at IS NULL AND revoked_at IS NULL`, [tokenHash]);
@@ -345,17 +345,29 @@ export function createRecovery(options) {
       const account = await findAccount(tx, { accountId: id });
       if (!account || tokenRow.purpose !== (account.setupPending ? 'setup' : 'reset')) return 'invalid';
       if (!(await throttle(tx, 'consume-account', id, 10, 900))) return 'rate_limited';
+      return { account, tokenRow };
+    });
+    if (typeof candidate === 'string') return candidate;
+
+    // Argon2 must not hold a connection or account lock. Only a valid,
+    // rate-limited token gets here. Recheck the locked snapshot before use.
+    const { account: previous, tokenRow } = candidate;
+    if (passwordAllowed && !await passwordAllowed(previous, password)) return 'invalid_password';
+    const passwordHash = await hashPassword(password);
+    return transaction(async tx => {
+      const account = await findAccount(tx, { accountId: previous.id });
+      if (!account || account.id !== previous.id || account.email !== previous.email ||
+          account.setupPending !== previous.setupPending || account.passwordHash !== previous.passwordHash) return 'invalid';
       const [usable] = await query(tx, `
         SELECT id, (expires_at <= clock_timestamp()) AS expired FROM customer_password_tokens
         WHERE id = $1::uuid AND consumed_at IS NULL AND revoked_at IS NULL`, [tokenRow.id]);
       if (!usable) return 'invalid';
       if (usable.expired) return 'expired';
-      if (passwordAllowed && !await passwordAllowed(account, password)) return 'invalid_password';
-      const passwordHash = await hashPassword(password);
       const [consumed] = await query(tx, `
         UPDATE customer_password_tokens SET consumed_at = clock_timestamp()
-        WHERE id = $1::uuid AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > clock_timestamp()
-        RETURNING id`, [tokenRow.id]);
+        WHERE id = $1::uuid AND account_id = $2::uuid AND token_hash = $3 AND purpose = $4
+          AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at > clock_timestamp()
+        RETURNING id`, [tokenRow.id, account.id, tokenHash, tokenRow.purpose]);
       if (!consumed) return 'expired';
       await updatePassword(tx, account, passwordHash, tokenRow.purpose);
       await query(tx, `
