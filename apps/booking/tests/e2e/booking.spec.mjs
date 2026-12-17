@@ -537,8 +537,13 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
  await owner.getByRole('dialog').getByRole('button',{name:'Publikasikan',exact:true}).click();
  await expect(owner.getByText('Pengunjung dapat membuat reservasi.',{exact:true})).toBeVisible();
  const visitor=await context.newPage();
+ visitor.setDefaultTimeout(10000);
  await visitor.setViewportSize({width:390,height:844});
  await visitor.goto('/setup-'+suffix);
+ const facility=visitor.getByRole('combobox',{name:'Pilihan utama'});
+ await expect(facility).toHaveAttribute('required','');
+ await facility.selectOption({label:'Studio'});
+ await expect(facility.locator('option:checked')).toHaveText('Studio');
  const days=visitor.locator('.booking-availability-days');
  await expect(days).toHaveAttribute('aria-busy','false');
  if(await days.locator('button:enabled').count()===0){
