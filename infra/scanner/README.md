@@ -1,7 +1,7 @@
 # Shared scanner
 
 Satu ClamAV/FreshClam untuk Order, Booking dan Cash. Landing tidak memakai scanner.
-Produksi: project `shared`, service `scanner`, container/DNS `shared-scanner`, image `shared-scanner:20261209-shared1`, network privat `shared_scanner`, network update `shared_scanner_updates`, volume `shared_scanner_signatures`. Tidak ada port host produksi, mount database aplikasi, Docker socket atau akses proxy. Hanya frontend Order/Booking/Cash bergabung pada network scanner; jangan sambungkan container lain. ClamD TCP tidak memiliki autentikasi/enkripsi, sehingga anggota network tetap harus dipercaya.
+Produksi: project `shared`, service `scanner`, container/DNS `shared-scanner`, image `shared-scanner:20261217-shared1`, network privat `shared_scanner`, network update `shared_scanner_updates`, volume `shared_scanner_signatures`. Tidak ada port host produksi, mount database aplikasi, Docker socket atau akses proxy. Hanya frontend Order/Booking/Cash bergabung pada network scanner; jangan sambungkan container lain. ClamD TCP tidak memiliki autentikasi/enkripsi, sehingga anggota network tetap harus dipercaya.
 
 ## Instalasi bersih
 1. Pastikan backup data/konfigurasi terverifikasi apabila sebelumnya ada instalasi. Jangan menghapus volume aplikasi lain, proxy, atau NPM. Nama lama tidak dimigrasikan otomatis; guard menolak storage lama yang terdeteksi. Gunakan project yang bersih hanya setelah operator menyiapkan reset yang disetujui.

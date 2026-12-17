@@ -259,6 +259,19 @@ esac
         security = (ROOT / "apps/cash/infra/security.sh").read_text()
         ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
 
+    def test_browser_bootstrap_preserves_audited_accounts(self):
+        booking = (ROOT / "apps/booking/infra/verify-release.sh").read_text()
+        ordered(booking, 'CREATE DATABASE :"fixture" TEMPLATE :"source"',
+                'REVOKE ALL ON DATABASE :"fixture" FROM PUBLIC',
+                'booking_runtime:$runtime_password@$project-postgres:5432/$integration_db',
+                '-e BOOKING_TEST_DATABASE_URL migrate --test', 'scripts/admin.mjs fixture-admin')
+        order = (ROOT / "apps/order/tests/e2e/run.sh").read_text()
+        self.assertNotRegex(order, r"(?i)(DELETE FROM|TRUNCATE)\s+accounts")
+        ordered(order, 'ORDER_TEST_ADMIN_FILE', 'ci-admin-[0-9a-f]{12}', 'admin_args=(reset-password)',
+                'scripts/admin.mjs "$E2E_ADMIN_USERNAME" "${admin_args[@]}"')
+        self.assertEqual((ROOT / "apps/order/infra/verify-release.sh").read_text().count(
+            'ORDER_TEST_ADMIN_FILE="$phase_root/admin-username"'), 2)
+
     def test_postgres_17_security_candidate(self):
         for product in ("cash", "booking"):
             root = ROOT / "apps" / product
@@ -272,15 +285,15 @@ esac
                     "rm -f /usr/local/bin/gosu",
                     "COPY --chmod=0555 init-db.sh /docker-entrypoint-initdb.d/01-roles.sh",
                     "USER 70:70", "RUN --network=none", "postgres (PostgreSQL) 17.12")
-            self.assertIn("17.12-alpine-20261209", (root / "docker-compose.yml").read_text())
-        self.assertIn("17.12-alpine-20261209", (ROOT / "apps/cash/infra/build-dependencies.sh").read_text())
+            self.assertIn("17.12-alpine-20261217", (root / "docker-compose.yml").read_text())
+        self.assertIn("17.12-alpine-20261217", (ROOT / "apps/cash/infra/build-dependencies.sh").read_text())
         self.assertIn("grep -Ex '170012'", job("cash"))
 
     def test_shared_scanner_contract(self):
         root = ROOT / "infra/scanner"
         scanner = (root / "docker-compose.yml").read_text()
         self.assertIn("name: shared", scanner)
-        self.assertIn("image: shared-scanner:20261209-shared1", scanner)
+        self.assertIn("image: shared-scanner:20261217-shared1", scanner)
         self.assertIn("scanner_updates:", scanner)
         self.assertIn("scanner_signatures:", scanner)
         self.assertIn("internal: true", scanner)

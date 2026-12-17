@@ -19,7 +19,7 @@ if [[ ${MUMIX_CI_PARALLEL:-} == 1 && $action =~ ^(build|start-dev|cleanup-ci-dev
     order) port=53311 ;; booking) port=53312 ;; cash) port=53310 ;; shared) port=53313 ;; *) exit 2 ;;
   esac
   project="shared-ci-$PRODUCT"
-  [[ ${MUMIX_CI_SCANNER_IMAGE:-} == "shared-scanner:20261209-shared1-ci-$PRODUCT" &&
+  [[ ${MUMIX_CI_SCANNER_IMAGE:-} == "shared-scanner:20261217-shared1-ci-$PRODUCT" &&
      ${MUMIX_CI_SCANNER_NETWORK:-} == "${project}_scanner" &&
      ${MUMIX_CI_SCANNER_PORT:-} == "$port" ]] || exit 2
   files=(--file docker-compose.yml --file docker-compose.ci.yml)
@@ -89,7 +89,7 @@ verify_scanner() {
 if [[ ${MUMIX_FULL_WORKER:-} == 1 && $action =~ ^(build|start-dev|cleanup-ci-dev)$ ]]; then
   ci_disposable
   case "$action" in
-    build) docker image inspect "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261209-shared1}" >/dev/null ;;
+    build) docker image inspect "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261217-shared1}" >/dev/null ;;
     start-dev) guard_resources; verify_scanner ;;
     cleanup-ci-dev) : ;;
   esac

@@ -2,7 +2,7 @@ name: shared
 services:
   scanner:
     container_name: ${COMPOSE_PROJECT_NAME:-shared}-scanner
-    image: shared-scanner:20261209-shared1
+    image: shared-scanner:20261217-shared1
     build: .
     restart: unless-stopped
     cpus: ${SHARED_SCANNER_CPUS:-1.5}

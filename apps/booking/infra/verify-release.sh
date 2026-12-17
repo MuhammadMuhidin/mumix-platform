@@ -85,8 +85,21 @@ dc --profile provision run --rm -T --no-deps storage-init
 dc --profile provision run --rm -T --no-deps migrate
 # Running again must preserve the migration history and succeed.
 dc --profile provision run --rm -T --no-deps migrate
+# Integration tests issue sessions, change passwords and create administrators.
+# Exercise the same migrated schema without contaminating the browser bootstrap.
+local integration_db="${db}_integration" runtime_password
+dc exec -T postgres psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 \
+  -v source="$db" -v fixture="$integration_db" <<'SQL'
+CREATE DATABASE :"fixture" TEMPLATE :"source";
+REVOKE ALL ON DATABASE :"fixture" FROM PUBLIC;
+GRANT CONNECT ON DATABASE :"fixture" TO booking_migrator,booking_runtime;
+SQL
 runtime_password=$(sed -n 's/^RUNTIME_PASSWORD=//p' "$envfile")
-dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@$project-postgres:5432/$db" migrate --test --test-concurrency=1 'tests/integration/*.test.mjs'
+[[ $runtime_password =~ ^[a-f0-9]{64}$ ]]
+(
+  export BOOKING_TEST_DATABASE_URL="postgresql://booking_runtime:$runtime_password@$project-postgres:5432/$integration_db"
+  dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e BOOKING_TEST_DATABASE_URL migrate --test --test-concurrency=1 'tests/integration/*.test.mjs'
+)
 # Bootstrap only the disposable test stack; password stays on stdin.
 fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 if [[ $CI_RUN_E2E == true ]]; then printf '%s\n' "$fixture_password" > "$phase_root/admin-password"; fi
@@ -124,7 +137,7 @@ load_booking
 image_list=$(dc --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 4 ]]
-bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261209-shared1}"
+bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261217-shared1}"
 dc --profile provision down --volumes --remove-orphans
 rm -f "$phase_root/owned"
 # Only successful gates produce an attestation for the exact checkout.
