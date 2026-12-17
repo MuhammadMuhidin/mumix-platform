@@ -216,3 +216,10 @@ for product in ("kos","laundry","absen"):
     if args.check:
         if not path.is_file() or path.read_bytes()!=source: raise SystemExit("Business profile drift: "+str(path.relative_to(ROOT)))
     else: path.write_bytes(source)
+
+for product in ("kos","laundry","absen"):
+    path=ROOT/"apps"/product/"tests/e2e/account.spec.mjs"
+    source=(ROOT/"design-system/operations-account.spec.mjs").read_bytes()
+    if args.check:
+        if not path.is_file() or path.read_bytes()!=source: raise SystemExit("Operational browser test drift: "+str(path.relative_to(ROOT)))
+    else: path.write_bytes(source)

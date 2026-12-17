@@ -34,3 +34,94 @@ for(const width of [1280,390]){
   expect(errors).toEqual([]);
  });
 }
+
+import {execFileSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {openToken} from '../../src/shared/password-email/index.mjs';
+
+const product=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8')).name.replace(/^mumix-/,'');
+const domain={
+ kos:{menu:'Kamar',title:'Tambah kamar',fields:{'Nama kamar':'Kamar Melati','Tarif bulanan (Rp)':'400000'}},
+ laundry:{menu:'Layanan',title:'Tambah layanan',fields:{'Nama layanan':'Cuci kering','Tarif per kg / satuan (Rp)':'8000','Durasi layanan (menit)':'90'}},
+ absen:{menu:'Shift',title:'Tambah shift',fields:{'Nama shift':'Pagi','Jam masuk':'08:00','Jam pulang':'17:00'}},
+}[product];
+
+function setupToken(email){
+ const {PRODUCT_TEST_ONLY,PRODUCT_TEST_PROJECT:project,PRODUCT_TEST_DB:db,PRODUCT_TEST_SMTP_OUTBOX_KEY:key}=process.env;
+ if(!domain||PRODUCT_TEST_ONLY!=='1'||!new RegExp('^'+product+'-test-[a-f0-9]{12}$').test(project??'')||
+    db!==product+'_test_'+project.slice(-12)||!/^([a-f0-9]{64})$/.test(key??''))throw Error('Disposable product fixture required');
+ const row=execFileSync('docker',['exec','-i',project+'-postgres','psql','-XAt','-v','ON_ERROR_STOP=1',
+  '-U','postgres','-d',db,'-v','email='+email],{encoding:'utf8',input:`
+   SELECT row_to_json(r) FROM (
+    SELECT o.id,o.payload,t.account_id,t.expires_at FROM customer_password_outbox o
+    JOIN customer_password_tokens t ON t.id=o.id JOIN accounts a ON a.id=t.account_id
+    WHERE a.username=:'email' AND t.purpose='setup' AND o.status='queued'
+    ORDER BY t.issued_at DESC LIMIT 1
+   ) r;`}).trim();
+ if(!row)throw Error('Setup email was not queued');
+ const {id,payload,account_id,expires_at}=JSON.parse(row);
+ return openToken(payload,key,{product,purpose:'setup',jobId:id,accountId:account_id,email,expiresAt:new Date(expires_at)});
+}
+
+test('admin enrollment, owner setup, subscription, business data and exports',async({page,browser})=>{
+ test.setTimeout(60000);
+ const suffix=randomUUID().slice(0,8),email='owner-'+suffix+'@example.test',password=randomUUID();
+ const login=async(target,username,secret)=>{
+  await target.goto('/login');
+  await target.locator('input[name=username]').fill(username);
+  await target.locator('input[name=password]').fill(secret);
+  await target.getByRole('button',{name:'Masuk',exact:true}).click();
+ };
+ await login(page,'fixture-admin@example.invalid',process.env.PRODUCT_TEST_ADMIN_PASSWORD);
+ await expect(page).toHaveURL(/dashboard\?area=admin$/);
+ const plan='Aktivasi '+suffix;
+ await page.locator('summary',{hasText:'Tambah paket'}).click();
+ const planForm=page.locator('form').filter({has:page.getByRole('button',{name:'Tambah paket',exact:true})});
+ await planForm.getByLabel('Nama paket').fill(plan);
+ await planForm.getByLabel('Durasi (hari)').fill('30');
+ await planForm.getByLabel('Harga jual (Rp)').fill('30000');
+ await planForm.getByRole('button',{name:'Tambah paket'}).click();
+ await expect(page.getByRole('cell',{name:plan,exact:true})).toBeVisible();
+ await page.locator('summary',{hasText:'Tambah pelanggan'}).click();
+ await page.getByLabel('Nama usaha',{exact:true}).fill('Usaha '+suffix);
+ await page.getByLabel('Slug',{exact:true}).fill('usaha-'+suffix);
+ await page.getByLabel('Email pemilik',{exact:true}).fill(email);
+ await page.getByRole('button',{name:'Buat pelanggan dan kirim email'}).click();
+ const row=page.getByRole('row').filter({hasText:email});
+ await expect(row).toContainText('Belum aktif');
+ const owner=await browser.newPage({baseURL:process.env.PRODUCT_TEST_ORIGIN});
+ try{
+  const token=setupToken(email);
+  await owner.goto('/login/pengaturan-kata-sandi?tujuan=setup#'+token);
+  await expect(owner).toHaveURL(/tujuan=setup$/);
+  await owner.getByLabel('Kata sandi baru',{exact:true}).fill(password);
+  await owner.getByLabel('Ulangi kata sandi',{exact:true}).fill(password);
+  await owner.getByRole('button',{name:'Simpan kata sandi'}).click();
+  await expect(owner).toHaveURL(/login\?password=setup$/);
+  await login(owner,email,password);
+  await expect(owner).toHaveURL(/dashboard$/);
+  await expect(owner.getByText(/Langganan tidak aktif/)).toBeVisible();
+  await owner.getByRole('link',{name:domain.menu,exact:true}).click();
+  await expect(owner.getByRole('heading',{name:domain.menu,exact:true})).toBeVisible();
+  await expect(owner.getByRole('heading',{name:domain.title})).toHaveCount(0);
+  await row.locator('summary',{hasText:'Kelola langganan'}).click();
+  const select=row.locator('select[name=planId]');
+  await select.selectOption(await select.locator('option',{hasText:plan}).getAttribute('value'));
+  await row.getByRole('button',{name:'Aktifkan',exact:true}).click();
+  await expect(row.getByRole('button',{name:'Perpanjang',exact:true})).toBeVisible();
+  await owner.reload();
+  const panel=owner.locator('section').filter({has:owner.getByRole('heading',{name:domain.title,exact:true})});
+  for(const [label,value] of Object.entries(domain.fields))await panel.getByLabel(label,{exact:true}).fill(value);
+  await panel.getByRole('button',{name:'Simpan',exact:true}).click();
+  await expect(owner.getByRole('cell',{name:Object.values(domain.fields)[0],exact:true})).toBeVisible();
+  await owner.getByRole('link',{name:'Laporan',exact:true}).click();
+  await owner.locator('input[name=from]').fill('2026-01-01');
+  await owner.locator('input[name=to]').fill('2026-01-02');
+  for(const [label,magic] of [['PDF','%PDF-'],['Excel','PK']]){
+   const download=owner.waitForEvent('download',{timeout:15000});
+   await owner.getByRole('button',{name:'Unduh '+label}).click();
+   const file=await download;
+   expect(readFileSync(await file.path()).subarray(0,magic.length).toString()).toBe(magic);
+  }
+ }finally{await owner.close();}
+});
