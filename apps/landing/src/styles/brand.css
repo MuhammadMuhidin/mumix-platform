@@ -184,11 +184,11 @@ footer.mumix-ecosystem-footer .mumix-footer-copyright a {
 body:has(footer.mumix-ecosystem-footer){min-height:100svh;display:flex;flex-direction:column}
 body:has(footer.mumix-ecosystem-footer)>footer.mumix-ecosystem-footer{margin-top:auto;margin-bottom:0}
 
-.mumix-unified-header[data-product="kos"]{--mumix-brand-accent:#b45309}
-body[data-mumix-product="kos"]{--mumix-product-accent:#b45309;--mumix-product-dark:#78350f;--mumix-product-soft:#fff7ed;--mumix-product-tint:#fed7aa}
+.mumix-unified-header[data-product="kos"]{--mumix-brand-accent:#a14a08}
+body[data-mumix-product="kos"]{--mumix-product-accent:#a14a08;--mumix-product-dark:#78350f;--mumix-product-soft:#fff7ed;--mumix-product-tint:#fed7aa}
 
-.mumix-unified-header[data-product="laundry"]{--mumix-brand-accent:#0891b2}
-body[data-mumix-product="laundry"]{--mumix-product-accent:#0891b2;--mumix-product-dark:#155e75;--mumix-product-soft:#ecfeff;--mumix-product-tint:#a5f3fc}
+.mumix-unified-header[data-product="laundry"]{--mumix-brand-accent:#0e7490}
+body[data-mumix-product="laundry"]{--mumix-product-accent:#0e7490;--mumix-product-dark:#155e75;--mumix-product-soft:#ecfeff;--mumix-product-tint:#a5f3fc}
 
 .mumix-unified-header[data-product="absen"]{--mumix-brand-accent:#be185d}
 body[data-mumix-product="absen"]{--mumix-product-accent:#be185d;--mumix-product-dark:#831843;--mumix-product-soft:#fdf2f8;--mumix-product-tint:#fbcfe8}

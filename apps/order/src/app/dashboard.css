@@ -98,8 +98,8 @@ body[data-mumix-product] .mumix-shared-dashboard dialog.mumix-modal .mumix-modal
 body[data-mumix-product] .mumix-shared-dashboard dialog.mumix-modal :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),select,textarea){box-sizing:border-box;min-width:0;max-width:100%;border-radius:9px;font-size:16px}
 body[data-mumix-product] .mumix-shared-dashboard dialog.mumix-modal :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),select){min-height:44px}
 
-.mumix-shared-dashboard[data-dashboard-product="kos"]{--dashboard-accent:#b45309}
+.mumix-shared-dashboard[data-dashboard-product="kos"]{--dashboard-accent:#a14a08}
 
-.mumix-shared-dashboard[data-dashboard-product="laundry"]{--dashboard-accent:#0891b2}
+.mumix-shared-dashboard[data-dashboard-product="laundry"]{--dashboard-accent:#0e7490}
 
 .mumix-shared-dashboard[data-dashboard-product="absen"]{--dashboard-accent:#be185d}

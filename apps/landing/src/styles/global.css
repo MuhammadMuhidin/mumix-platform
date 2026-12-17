@@ -322,8 +322,8 @@ html { scroll-padding-top: 100px; }
 .products > .featured:first-of-type { margin-top: 0; }
 @media (max-width: 560px) { .hero-tile-booking { width: calc((100% - .5rem) / 2); } }
 
-[data-product-card="kos"], .hero-tile-kos { --portal-accent: #b45309; --portal-soft: #fff7ed; --portal-tint: #fed7aa; }
-[data-product-card="laundry"], .hero-tile-laundry { --portal-accent: #0891b2; --portal-soft: #ecfeff; --portal-tint: #a5f3fc; }
+[data-product-card="kos"], .hero-tile-kos { --portal-accent: #a14a08; --portal-soft: #fff7ed; --portal-tint: #fed7aa; }
+[data-product-card="laundry"], .hero-tile-laundry { --portal-accent: #0e7490; --portal-soft: #ecfeff; --portal-tint: #a5f3fc; }
 [data-product-card="absen"], .hero-tile-absen { --portal-accent: #be185d; --portal-soft: #fdf2f8; --portal-tint: #fbcfe8; }
 .catalog-flow { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: .75rem; width: min(100%, 20rem); }
 .catalog-flow li { background: white; border-radius: 12px; padding: 1rem; color: var(--portal-accent); font-weight: 600; }
