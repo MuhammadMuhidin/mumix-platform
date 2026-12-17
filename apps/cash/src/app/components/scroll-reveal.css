@@ -4,7 +4,8 @@
     opacity: 0;
     translate: 0 22px;
   }
-  /* Pointer focus must not move the button between pointerdown and pointerup. */
+  /* Pointer focus must not move the control between pointerdown and pointerup. */
+  details.will-reveal,
   .mumix-subscription-card.will-reveal { translate: none; }
   .will-reveal.is-revealed {
     opacity: 1;

@@ -154,9 +154,12 @@ for (const size of sizes) {
       await expect(
         visitor.getByRole("link", { name: "Lewati ke konten" }),
       ).toBeFocused();
-      await visitor
-        .locator("summary", { hasText: "Bagaimana cara mendapatkan akun?" })
-        .click();
+      const faq = visitor.locator("details", {
+        hasText: "Bagaimana cara mendapatkan akun?",
+      });
+      await expect(faq).toHaveCSS("translate", "none");
+      await faq.locator("summary").click();
+      await expect(faq).toHaveJSProperty("open", true);
       await expect(
         visitor.getByText("Pilih paket yang tersedia", { exact: false }),
       ).toBeVisible();
