@@ -115,7 +115,7 @@ Untuk Cash ikuti [runbook operator](../apps/cash/README.md) dan gunakan state si
 | Build Landing | `node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f` |
 | Runtime Landing | `nginx:stable-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849` |
 
-Operator Wolfi menyalin Node dan npm dari image Bookworm terpin dan memeriksa versi Node sebelum instalasi. Paket OpenSSL 3 dan libstdc++ tetap berasal dari Wolfi. Docker dapat memakai layer yang sama untuk digest Node Bookworm pada platform yang sama. Setiap Dockerfile menyimpan pin agar produk tetap dapat dibangun dari context masing-masing. Cache package tetap terpisah per produk. Instalasi memakai `npm ci` pada setiap produk. Simpan lockfile per produk atau per service sesuai baseline.
+Operator Wolfi menyalin Node dari image Bookworm terpin dan memeriksa versinya sebelum instalasi. BuildKit memasang npm dari digest yang sama secara baca-saja khusus saat instalasi. Image operator akhir harus bebas dari npm. Paket OpenSSL 3 dan libstdc++ tetap berasal dari Wolfi. Docker dapat memakai layer yang sama untuk digest Node Bookworm pada platform yang sama. Setiap Dockerfile menyimpan pin agar produk tetap dapat dibangun dari context masing-masing. Cache package tetap terpisah per produk. Instalasi memakai `npm ci` pada setiap produk. Simpan lockfile per produk atau per service sesuai baseline.
 
 Landing memakai Node Alpine (musl) saat build dan Nginx saat runtime. Cash memakai runtime Chainguard `glibc-dynamic` dengan user `65532:65532`. PostgreSQL, MinIO dan ClamAV mengikuti baseline produk. Layer base dan cache build menyimpan artefak build. State runtime berada di service dan volume masing-masing.
 

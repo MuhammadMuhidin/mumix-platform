@@ -14,19 +14,19 @@ USER root
 # Prisma needs the OpenSSL 3 shared-library ABI, not the OpenSSL CLI.
 # The unversioned openssl package now resolves to OpenSSL 4 (CI 213).
 COPY --from=base /usr/local/bin/node /usr/bin/node
-COPY --from=base /usr/local/lib/node_modules/npm /usr/lib/node_modules/npm
 RUN apk add --no-cache libssl3 libcrypto3 libstdc++ \
-    && ln -s /usr/lib/node_modules/npm/bin/npm-cli.js /usr/bin/npm \
     && test "$(node --version)" = v24.24.0 \
-    && npm --version \
     && test -s /usr/lib/libssl.so.3 \
     && test -s /usr/lib/libcrypto.so.3 \
     && apk info -v | grep -E '^(openssl-3\.[0-9]+-lib(ssl|crypto)|libssl3|libcrypto3)-'
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY infra/operator/package*.json ./
-RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
-    if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
+# Mount the installer read-only for this layer. Operators only execute Node.
+RUN --mount=type=bind,from=base,source=/usr/local/lib/node_modules/npm,target=/opt/npm \
+    --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=0444 \
+    if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; node /opt/npm/bin/npm-cli.js ci
+RUN --network=none test ! -e /opt/npm/bin/npm-cli.js && ! command -v npm
 RUN --mount=type=bind,target=/source \
     cp -R /source/prisma /source/prisma.config.ts /app/ && mkdir -p infra scripts src/modules/auth src/shared && \
     cp /source/infra/migrations.sha256 infra/ && cp /source/scripts/admin.ts scripts/ && \

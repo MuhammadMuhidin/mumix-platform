@@ -20,18 +20,18 @@ RUN mkdir -p .next/standalone/.pdf-smoke/src/server .next/standalone/.pdf-smoke/
 FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
 USER root
 COPY --from=base /usr/local/bin/node /usr/bin/node
-COPY --from=base /usr/local/lib/node_modules/npm /usr/lib/node_modules/npm
 RUN apk add --no-cache libssl3 libcrypto3 libstdc++ \
-    && ln -s /usr/lib/node_modules/npm/bin/npm-cli.js /usr/bin/npm \
     && test "$(node --version)" = v24.24.0 \
-    && npm --version \
     && test -s /usr/lib/libssl.so.3 \
     && mkdir -p /tmp && chmod 1777 /tmp
 WORKDIR /app
 ARG BOOKING_REVISION
 LABEL org.opencontainers.image.revision=$BOOKING_REVISION
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
+# Mount the installer read-only for this layer. Operators only execute Node.
+RUN --mount=type=bind,from=base,source=/usr/local/lib/node_modules/npm,target=/opt/npm \
+    --mount=type=cache,target=/root/.npm node /opt/npm/bin/npm-cli.js ci
+RUN --network=none test ! -e /opt/npm/bin/npm-cli.js && ! command -v npm
 COPY db db
 COPY scripts scripts
 COPY src src

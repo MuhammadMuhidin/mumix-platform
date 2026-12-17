@@ -241,11 +241,12 @@ esac
         source = (ROOT / "apps/cash/Dockerfile").read_text()
         operator = source.split(" AS operator", 1)[1].split("FROM base AS build", 1)[0]
         ordered(operator, "COPY --from=base /usr/local/bin/node /usr/bin/node",
-                "COPY --from=base /usr/local/lib/node_modules/npm /usr/lib/node_modules/npm",
                 "apk add --no-cache libssl3 libcrypto3 libstdc++",
-                'test "$(node --version)" = v24.24.0', "npm --version",
+                'test "$(node --version)" = v24.24.0',
                 "test -s /usr/lib/libssl.so.3", "test -s /usr/lib/libcrypto.so.3",
-                "npm ci", "schema-engine-*openssl-3.0.x",
+                "--mount=type=bind,from=base,source=/usr/local/lib/node_modules/npm,target=/opt/npm",
+                "node /opt/npm/bin/npm-cli.js ci",
+                "test ! -e /opt/npm/bin/npm-cli.js && ! command -v npm", "schema-engine-*openssl-3.0.x",
                 "mkdir -p /usr/local/bin /tmp", "chmod 1777 /tmp", "install -m 0755",
                 "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine",
                 "USER 65532:65532", "RUN --network=none test -w /tmp",

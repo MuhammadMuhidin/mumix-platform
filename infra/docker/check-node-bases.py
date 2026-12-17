@@ -50,11 +50,11 @@ def main():
         operator = source.partition(" AS operator\n")[2].partition("\nFROM ")[0]
         required = (
             "COPY --from=base /usr/local/bin/node /usr/bin/node",
-            "COPY --from=base /usr/local/lib/node_modules/npm /usr/lib/node_modules/npm",
             "apk add --no-cache libssl3 libcrypto3 libstdc++",
             'test "$(node --version)" = v24.24.0',
-            "npm --version",
-            "npm ci",
+            "--mount=type=bind,from=base,source=/usr/local/lib/node_modules/npm,target=/opt/npm",
+            "node /opt/npm/bin/npm-cli.js ci",
+            "test ! -e /opt/npm/bin/npm-cli.js && ! command -v npm",
         )
         if (f"FROM {bookworm} AS base\n" not in source
                 or any(item not in operator for item in required)
