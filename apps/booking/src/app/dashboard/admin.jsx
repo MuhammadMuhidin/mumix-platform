@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 import EmailVerificationStatus from "../components/email-verification-status";
 import {friendlyError,mutationError,responseJson} from '../../domain/visible-polling.mjs';
@@ -52,10 +51,13 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
  async function submit(e,action){
   e.preventDefault();
   if(submitLock.current||busy||resetConfirmation||activationConfirmation||suspendConfirmation||packageConfirmation)return;
-  const form=e.currentTarget,x=Object.fromEntries(new FormData(form));
-  if('price'in x)x.price=Number(x.price);
-  if('durationDays'in x)x.durationDays=Number(x.durationDays);
-  if(action==='create_package'||action==='update_package'){x.regularPrice=x.regularPrice.trim()===''?null:Number(x.regularPrice);x.featured=form.elements.featured.checked;}
+  const form=e.currentTarget;
+  const fields=Object.fromEntries(new FormData(form));
+  const x=Object.assign(fields,{
+   ...('price' in fields?{price:Number(fields.price)}:{}),
+   ...('durationDays' in fields?{durationDays:Number(fields.durationDays)}:{})
+  });
+  if(action==='create_package'||action==='update_package'){Object.assign(x,{regularPrice:String(x.regularPrice??'').trim()===''?null:Number(x.regularPrice),featured:form.elements.featured.checked});}
   if(action==='update_package'){x.id=edit.id;x.active=form.elements.active.checked;if(edit.active&&!x.active){setMessage('');setPackageConfirmation({form,x});return;}}
   if(Object.hasOwn(recoveryLabels,action)){
    const tenant=data.tenants.find(t=>t.id===x.tenantId);
@@ -69,7 +71,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   }
   if(action==='activate'){
    const tenant=data.tenants.find(t=>t.id===x.tenantId),plan=data.packages.find(p=>p.id===x.packageId&&p.active);
-   x.reference=x.reference.trim();
+   x.reference=String(x.reference??'').trim();
    if(!tenant||!plan||!x.reference){setMessage('Pilih pelanggan, paket aktif, dan isi referensi pembayaran.');return;}
    setMessage('');setActivationConfirmation({form,x:{...x,...(tenant.expires_at?{expectedEnd:new Date(tenant.expires_at).toISOString()}: {})},action:tenant.expires_at?'renew':'activate',tenant,plan,preview:subscriptionPreview(tenant.expires_at,plan.duration_days,Date.now(),tenant.subscription_count)});setModal('activate');return;
   }
@@ -157,7 +159,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
 {panel==='akun'&&<>
  {modal==='suspend'&&suspendConfirmation&&<ConfirmDialog intent={suspendConfirmation.intent} busy={busy} error={message} onCancel={()=>{setSuspendConfirmation(null);setModal('');setMessage('');}} onConfirm={()=>execute(suspendConfirmation.form,'suspend',suspendConfirmation.x)}/>}
  {modal==='reset'&&resetConfirmation&&<ConfirmDialog intent={resetConfirmation.intent} busy={busy} error={message} onCancel={()=>{setResetConfirmation(null);setModal('');setMessage('');}} onConfirm={()=>execute(resetConfirmation.form,resetConfirmation.action,resetConfirmation.x)}/>}
- <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,e.nativeEvent.submitter.value)}>
+ <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>{e.preventDefault();const button=e.nativeEvent.submitter;if(button instanceof HTMLButtonElement)submit(e,button.value);}}>
   <h2>Kata sandi pelanggan</h2>{refreshFailed&&<p role="alert">Status belum dapat diperbarui. Sistem akan mencoba lagi.</p>}
   <label>Pelanggan<select name="tenantId" required value={recoveryTenantId} disabled={busy} onChange={e=>setRecoveryTenantId(e.target.value)}><option value="">Pilih pelanggan</option>{tenantOptions}</select></label>
   {recoveryTenant&&<>
@@ -181,7 +183,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
     <button disabled={busy}>{recoveryTenant.hasEmail?'Ubah email pelanggan':'Tetapkan email pelanggan'}</button>
    </form>}
  {recoveryTenant?.active&&recoveryTenant.suspension!=='blocked'&&['pending','expired'].includes(recoveryTenant.emailChange?.status)&&
-   <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>submit(e,e.nativeEvent.submitter.value)}>
+   <form className="booking-work-panel booking-precision-account-form" onSubmit={e=>{e.preventDefault();const button=e.nativeEvent.submitter;if(button instanceof HTMLButtonElement)submit(e,button.value);}}>
     <input type="hidden" name="tenantId" value={recoveryTenant.id}/>
     <p>Email baru <strong>{recoveryTenant.emailChange.email}</strong></p>
     <button value="resend_owner_email" disabled={busy}>Kirim ulang konfirmasi email</button>

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import PasswordChangeCard from "../../components/password-change-card";
 import Link from 'next/link';
 import BookingWorkspace from '../workspace';
@@ -12,5 +11,5 @@ export default async function ChangePasswordPage({searchParams}){
  const actor=await currentSession(area);
  if(!actor)redirect('/login'+suffix);
  const card=<PasswordChangeCard requiredChange={actor.must_change_password} relogin={actor.role==="owner"}><PasswordForm area={area} requiredChange={actor.must_change_password}/>{actor.must_change_password?<Logout area={area}/>:<Link className="mumix-auth-cancel" href={'/dashboard'+suffix}>Batal</Link>}</PasswordChangeCard>;
- return actor.must_change_password?card:<BookingWorkspace actor={actor}>{card}</BookingWorkspace>;
+ return actor.must_change_password?card:<BookingWorkspace actor={actor} current="akun">{card}</BookingWorkspace>;
 }

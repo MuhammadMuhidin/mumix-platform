@@ -39,7 +39,7 @@ export function friendlyError(error,fallback='Permintaan belum dapat diproses. S
 export function mutationError(error){return error?.status&&error.status<500?friendlyError(error):'Hasil tindakan belum dapat dipastikan. Periksa status terbaru sebelum mengulangi tindakan.';}
 export async function responseJson(response){
  let data;
- try{data=await response.json();}catch{const error=new Error('Respons layanan tidak dapat dibaca.');error.status=response.ok?502:response.status;throw error;}
- if(!response.ok){const error=new Error(data?.error||'Permintaan gagal.');error.status=response.status;throw error;}
+ try{data=await response.json();}catch{throw Object.assign(new Error('Respons layanan tidak dapat dibaca.'),{status:response.ok?502:response.status});}
+ if(!response.ok){throw Object.assign(new Error(data?.error||'Permintaan gagal.'),{status:response.status});}
  return data;
 }

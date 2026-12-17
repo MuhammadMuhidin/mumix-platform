@@ -58,7 +58,7 @@
 .booking-private-feedback:empty{display:none}
 .booking-private-status :is(button,a,summary):focus-visible{outline:2px solid var(--private-accent);outline-offset:3px}
 @media(max-width:44rem){.booking-private-grid{grid-template-columns:minmax(0,1fr)}.booking-private-column{display:contents}.booking-private-card:has(.booking-private-total){grid-row:2}.booking-private-card:has(.booking-private-documents),.booking-private-card:has(.booking-private-muted){grid-row:auto}.booking-private-changes{order:2}.booking-private-security{align-items:stretch;flex-direction:column}.booking-private-security button{width:100%}}
-@media(max-width:360px){.booking-private-heading{align-items:stretch;flex-direction:column}.booking-private-details>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:360px){.booking-private-heading{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}.booking-private-details>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 
 @media(max-width:44rem){.booking-private-grid>.booking-private-column:first-child>.booking-private-card:first-child{order:0}.booking-private-card:has(.booking-private-total){grid-row:auto;order:1}.booking-private-checkin{order:2}.booking-private-grid>.booking-private-column:first-child>.booking-private-card:last-child{order:3}.booking-private-changes{order:4}}
 

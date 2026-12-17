@@ -1,5 +1,5 @@
-// @ts-nocheck
 export const profileDefaults={description:'',address:'',contact:'',maps:'',accent:'#14544b',schedule:[],leadMin:30,leadMax:43200,holdMinutes:15,retryMinutes:15,maxRetries:2,lateMinutes:15,earlyMinutes:15,verificationMinutes:60,approvalMinutes:60};
+/** @type {Array<[string,string,number,number]>} */
 export const profileNumbers=[
  ['leadMin','Minimal waktu sebelum reservasi (menit)',0,10080],
  ['leadMax','Maksimal waktu sebelum reservasi (menit)',1,525600],
@@ -50,6 +50,7 @@ export function leadTimeMinutes(key,value,unit){
 }
 export function leadTimeDescription(minutes){
  if(!Number.isSafeInteger(minutes)||minutes<0)return null;
+ /** @type {Array<[number,string]>} */
  const parts=[[Math.floor(minutes/1440),'hari'],[Math.floor(minutes%1440/60),'jam'],[minutes%60,'menit']];
  return parts.filter(([n])=>n>0).map(([n,label])=>n+' '+label).join(' ')||'0 menit';
 }
