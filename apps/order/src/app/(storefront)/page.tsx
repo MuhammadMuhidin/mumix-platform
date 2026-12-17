@@ -1,10 +1,10 @@
-import { ScrollReveal } from './components/scroll-reveal.jsx';
-import EcosystemFooter from './components/ecosystem-footer';
-import SubscriptionCard from './components/subscription-card';
+import { ScrollReveal } from '../components/scroll-reveal.jsx';
+import EcosystemFooter from '../components/ecosystem-footer';
+import SubscriptionCard from '../components/subscription-card';
 const packageDetails={product:"Mumix Resto",features:["Menu digital: kategori, foto, variasi dan tambahan","QR unik per meja; pengunjung tidak perlu akun","Jadwal operasional, jeda penerimaan dan ketersediaan menu","Pengelolaan meja, akun pemilik dan kasir","Konfirmasi pesanan dan pembayaran tunai/nontunai manual","Struk dan tiket dapur 58/80 mm melalui browser","Pengaturan pajak dan biaya layanan","Laporan transaksi lunas, menu terlaris, metode pembayaran, kasir dan jam ramai","Ekspor laporan Excel"],scope:"Satu outlet",expiry:"Operasional berhenti; pemilik tetap dapat membaca dan mengekspor riwayat."};
 import {db} from "@/shared/db";
 import {monthlyEquivalent,savingsTenths} from "@/modules/subscription/plan-pricing";
-import {Icon,type IconName} from "./components/icons";
+import {Icon,type IconName} from "../components/icons";
 export const dynamic="force-dynamic";
 const rupiah=(v:bigint)=>"Rp"+v.toLocaleString("id-ID");
 const features:{icon:IconName;title:string;description:string}[]=[

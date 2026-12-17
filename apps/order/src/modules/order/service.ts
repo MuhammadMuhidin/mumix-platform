@@ -8,7 +8,8 @@ import {calculateTotals,type FeePolicy} from "./pricing";
 import {findSnapshot} from "./snapshot";
 import {orderInput,type OrderInput,type Catalog} from "./input";
 import {Prisma} from "@/generated/prisma/client";
-const missing=()=>new Error("Pesanan atau meja tidak tersedia.");
+export class OrderNotFound extends Error {}
+const missing=()=>new OrderNotFound("Pesanan atau meja tidak tersedia.");
 type TableScope={tenant_id:string;table_id:string};
 async function resolve(tx:Tx,slug:string,token:string){
  if(!validSlug(slug)||!tokenPattern.test(token))throw missing();
