@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {tenantQuery,tx,HttpError,audit} from './db.mjs';
+import {tenantQuery,publicTx as tx,HttpError,audit} from './db.mjs';
 import {privateBooking} from './public.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {expireHolds} from './engine.mjs';
@@ -34,8 +34,8 @@ export async function uploadProof(raw,req){
  // Do not hold a database lock during untrusted upload or object IO.
  if(initial.prior){if(initial.prior.content_sha!==prepared.sha)throw new HttpError(409,'Permintaan berbeda');return {id:initial.prior.id};}const objectKey=await putImage(initial.tenant,prepared);
  return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});const prior=await checkProof(c,t,b,amount,uploadKey,prepared.sha);if(prior)return {id:prior.id};
- const p=(await c.query("INSERT INTO payment_proofs(tenant_id,booking_id,object_key,amount,status,content_sha,upload_key) VALUES($1,$2,$3,$4,'pending',$5,$6) RETURNING id",[t.id,b.id,objectKey,amount,prepared.sha,uploadKey])).rows[0];
- await c.query("UPDATE bookings SET status='proof_pending',hold_until=NULL,updated_at=now() WHERE tenant_id=$1 AND id=$2",[t.id,b.id]);await c.query("SELECT enqueue_system_notification('booking.proof-ready','tenant',$1,$2)",[t.id,p.id]);await audit(c,t.id,null,'proof_submitted',b.id);return p;
+ const p=(await c.query("INSERT INTO pending_proofs(tenant_id,booking_id,object_key,amount,status,content_sha,upload_key) VALUES($1,$2,$3,$4,'pending',$5,$6) RETURNING id",[t.id,b.id,objectKey,amount,prepared.sha,uploadKey])).rows[0];
+ await c.query("SELECT booking_api.mark_proof($1,$2)",[t.id,b.id]);await c.query("SELECT booking_api.notify('booking.proof-ready',$1,$2)",[t.id,p.id]);await audit(c,t.id,null,'proof_submitted',b.id);return p;
  });
 }
 export async function uploadEvidence(a,id,req){

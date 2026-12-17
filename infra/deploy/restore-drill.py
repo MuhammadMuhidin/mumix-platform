@@ -18,7 +18,7 @@ spec = importlib.util.spec_from_file_location("archive_verify", Path(__file__).w
 archive_verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive_verify)
 ROLES = {"order": ("order_migrator", "order_control", "order_tenant"),
-         "booking": ("booking_migrator", "booking_runtime"),
+         "booking": ("booking_migrator", "booking_control", "booking_tenant", "booking_public", "booking_runtime"),
          "cash": ("cash_migrator", "cash_control", "cash_tenant", "cash_public"),
           **{p: (p+"_migrator", p+"_control", p+"_tenant") for p in ("kos", "laundry", "absen")}}
 QUERIES = {

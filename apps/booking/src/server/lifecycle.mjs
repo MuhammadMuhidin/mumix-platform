@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {tx,HttpError,audit} from './db.mjs';
+import {publicTx as tx,HttpError,audit} from './db.mjs';
 import {tenantWrite,assertAccess} from './tenant.mjs';
 import {privateBooking,publicCatalog} from './public.mjs';
 import {loadBooking,balances} from './payments.mjs';
@@ -47,26 +47,30 @@ export async function publicCancel(raw,input){
  if(existing)return {id:existing.id,status:'pending',reason:existing.reason};
  if(!cancellationAllowed(b.snapshot.policy))throw new HttpError(409,'Reservasi tidak dapat dibatalkan oleh pengunjung');
  const bal=await balances(c,t.id,b.id);
- if(bal.received===0&&!await pendingProof(c,t.id,b.id))return endBooking(c,t,b,null,'cancelled',why);
- const row=(await c.query("INSERT INTO cancellation_requests(tenant_id,booking_id,reason,state) VALUES($1,$2,$3,'pending') RETURNING id",[t.id,b.id,why])).rows[0];
- await c.query("SELECT enqueue_system_notification('booking.cancellation-requested','tenant',$1,$2)",[t.id,row.id]);await audit(c,t.id,null,'cancellation_requested',b.id,{reason:why});return {id:row.id,status:'pending',reason:why};
+ if(bal.received===0&&!await pendingProof(c,t.id,b.id)){
+  await c.query('SELECT booking_api.cancel_unpaid($1,$2)',[t.id,b.id]);
+  await audit(c,t.id,null,'cancelled',b.id,{reason:why,business:false,refundAmount:0});
+  return {id:b.id,status:'cancelled',refundAmount:0};
+ }
+ const row=(await c.query("INSERT INTO pending_cancellations(tenant_id,booking_id,reason,state) VALUES($1,$2,$3,'pending') RETURNING id",[t.id,b.id,why])).rows[0];
+ await c.query("SELECT booking_api.notify('booking.cancellation-requested',$1,$2)",[t.id,row.id]);await audit(c,t.id,null,'cancellation_requested',b.id,{reason:why});return {id:row.id,status:'pending',reason:why};
  });
-}
-export async function expireChanges(c,tenantId){
- const q=await c.query("UPDATE reschedules SET state='expired',resolved_at=now() WHERE tenant_id=$1 AND state='pending' AND hold_until<=now() RETURNING id,booking_id",[tenantId]);
- for(const x of q.rows){await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND reschedule_id=$2',[tenantId,x.id]);await audit(c,tenantId,null,'reschedule_expired',x.booking_id);}
 }
 async function swap(c,t,b,row,actor,receipt=null){
  const snap=row.snapshot;
- await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND booking_id=$2 AND reschedule_id IS NULL',[t.id,b.id]);
- await c.query('UPDATE allocations SET reschedule_id=NULL WHERE tenant_id=$1 AND booking_id=$2 AND reschedule_id=$3 AND active',[t.id,b.id,row.id]);
- await c.query('UPDATE bookings SET starts_at=$3,ends_at=$4,total=$5,upfront=$6,snapshot=$7,updated_at=now() WHERE tenant_id=$1 AND id=$2',[t.id,b.id,row.starts_at,row.ends_at,row.total,snap.upfront,JSON.stringify({...b.snapshot,allocations:snap.allocations})]);
- await c.query("UPDATE reschedules SET state='approved',resolved_at=now(),operator_id=$3,receipt_id=$4 WHERE tenant_id=$1 AND id=$2",[t.id,row.id,actor,receipt]);
  const bal=await balances(c,t.id,b.id);
  // A lower price returns at most the overpayment, using the original refund policy.
  const over=Math.max(0,bal.net-Number(row.total));
  const allowed=refundAmount(refundRulesFor(b.snapshot.policy),+b.starts_at,Date.now(),bal.net,bal.refundDue);
- if(Number(row.total)<Number(b.total))await addRefund(c,t,b,Math.min(over,allowed),'Selisih perubahan jadwal');
+ const refund=Number(row.total)<Number(b.total)?Math.min(over,allowed):0;
+ if(!actor)await c.query('SELECT booking_api.accept_legacy_change($1,$2,$3,$4)',[t.id,b.id,row.id,refund]);
+ else{
+ await c.query('UPDATE allocations SET active=false WHERE tenant_id=$1 AND booking_id=$2 AND reschedule_id IS NULL',[t.id,b.id]);
+ await c.query('UPDATE allocations SET reschedule_id=NULL WHERE tenant_id=$1 AND booking_id=$2 AND reschedule_id=$3 AND active',[t.id,b.id,row.id]);
+ await c.query('UPDATE bookings SET starts_at=$3,ends_at=$4,total=$5,upfront=$6,snapshot=$7,updated_at=now() WHERE tenant_id=$1 AND id=$2',[t.id,b.id,row.starts_at,row.ends_at,row.total,snap.upfront,JSON.stringify({...b.snapshot,allocations:snap.allocations})]);
+ await c.query("UPDATE reschedules SET state='approved',resolved_at=now(),operator_id=$3,receipt_id=$4 WHERE tenant_id=$1 AND id=$2",[t.id,row.id,actor,receipt]);
+  await addRefund(c,t,b,refund,'Selisih perubahan jadwal');
+ }
  await audit(c,t.id,actor,'reschedule_approved',b.id,{previousStart:b.starts_at,previousEnd:b.ends_at,previousTotal:b.total,rescheduleId:row.id});
  return {id:row.id,status:'approved'};
 }
@@ -78,7 +82,8 @@ async function assertChangeEligible(c,t,b,now=Date.now()){
  return state;
 }
 async function requestChange(c,t,b,x,actor){
- assertAccess(t,'reschedule');await expireChanges(c,t.id);
+ assertAccess(t,'reschedule');await expireHolds(c,t.id);
+ if(!actor)await c.query("SELECT set_config('booking.request_key',$1,true)",[x.key]);
  const fp=digest(JSON.stringify(x)),old=(await c.query("SELECT request_hash,result FROM idempotency WHERE tenant_id=$1 AND action=$2 AND key=$3",[t.id,'reschedule:'+b.id,x.key])).rows[0];if(old){if(old.request_hash!==fp)throw new HttpError(409,'Permintaan berbeda');return old.result;}
  const policy=b.snapshot.policy.reschedule,now=Date.now();
  await assertChangeEligible(c,t,b,now);
@@ -88,17 +93,17 @@ async function requestChange(c,t,b,x,actor){
  const extra=b.snapshot.flowVersion===2&&b.snapshot.paymentMode!=='prepaid'?0:Math.max(0,p.time.total-Number(b.total)),hold=new Date(Math.min(now+b.snapshot.holdMinutes*60000,+b.starts_at,p.time.start));
  if(+hold<=now)throw new HttpError(409,'Jadwal tidak tersedia');
  const snap={allocations:p.allocations,upfront:b.snapshot.flowVersion===2&&b.snapshot.paymentMode!=='prepaid'?Math.min(Number(b.upfront),p.time.total):p.time.upfront,extra,previousStart:b.starts_at,previousEnd:b.ends_at,previousTotal:Number(b.total)};
- const row=(await c.query("INSERT INTO reschedules(tenant_id,booking_id,starts_at,ends_at,total,hold_until,state,snapshot) VALUES($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING *",[t.id,b.id,x.start,x.end,p.time.total,hold,JSON.stringify(snap)])).rows[0];
+ const row=(await c.query(`INSERT INTO ${actor?'reschedules':'pending_changes'}(tenant_id,booking_id,starts_at,ends_at,total,hold_until,state,snapshot) VALUES($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING *`,[t.id,b.id,x.start,x.end,p.time.total,hold,JSON.stringify(snap)])).rows[0];
  for(const p2 of p.allocations)await c.query('INSERT INTO allocations(tenant_id,booking_id,resource_id,session_id,reschedule_id,starts_at,ends_at,quantity) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[t.id,b.id,p2.resourceId,p2.sessionId,row.id,new Date(p.time.from),new Date(p.time.to),p2.quantity]);
  const result=policy.confirmation==='auto'&&extra===0?await swap(c,t,b,row,actor):{id:row.id,status:'pending',extra,holdUntil:hold.toISOString()};
  await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,'reschedule:'+b.id,x.key,fp,JSON.stringify(result)]);
- if(!actor&&result.status==='pending')await c.query("SELECT enqueue_system_notification('booking.reschedule-requested','tenant',$1,$2)",[t.id,row.id]);
+ if(!actor&&result.status==='pending')await c.query("SELECT booking_api.notify('booking.reschedule-requested',$1,$2)",[t.id,row.id]);
  await audit(c,t.id,actor,'reschedule_requested',b.id,{rescheduleId:row.id});return result;
 }
 function assertPublicChange(b){if(b.snapshot.policy.operatorOnlyReschedule===true)throw new HttpError(403,'Hubungi pengelola untuk mengubah jadwal.');}
 export async function publicChange(raw,input){const x=parse(change,input);return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertPublicChange(b);return requestChange(c,t,b,x,null);});}
 async function changePreviewLocked(c,t,b,action,input){
- assertAccess(t,'reschedule');await expireChanges(c,t.id);await assertChangeEligible(c,t,b);
+ assertAccess(t,'reschedule');await expireHolds(c,t.id);await assertChangeEligible(c,t,b);
  if(action==='slots')return changeSlotsLocked(c,t,b,input);
  if(action!=='dates')throw new HttpError(400,'Aksi tidak didukung');
  const x=parse(z.object({month:z.string(),duration:z.number().int(),selected:z.record(z.string(),uuid)}).strict(),input);
@@ -109,7 +114,7 @@ export async function operatorChangePreview(a,id,action,input){
  parse(uuid,id);
  return tenantWrite(a,'reschedule',['owner','staff'],async(c,t)=>changePreviewLocked(c,t,await loadBooking(c,t,id),action,input));
 }
-export async function changeOptions(raw){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertPublicChange(b);assertAccess(t,'reschedule');await expireChanges(c,t.id);await assertChangeEligible(c,t,b);const cat=await publicCatalog(null,{tenant_id:t.id},c);const service=cat.services.find(s=>s.id===b.service_id);if(!service)throw new HttpError(409,'Layanan tidak tersedia untuk perubahan jadwal');return {tenant:cat.tenant,service,participants:b.participants,current:{start:b.starts_at,end:b.ends_at}};});}
+export async function changeOptions(raw){return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});assertPublicChange(b);assertAccess(t,'reschedule');await expireHolds(c,t.id);await assertChangeEligible(c,t,b);const cat=await publicCatalog(null,{tenant_id:t.id},c);const service=cat.services.find(s=>s.id===b.service_id);if(!service)throw new HttpError(409,'Layanan tidak tersedia untuk perubahan jadwal');return {tenant:cat.tenant,service,participants:b.participants,current:{start:b.starts_at,end:b.ends_at}};});}
 
 const operator=z.discriminatedUnion('action',[
  z.object({action:z.literal('cancel'),bookingId:uuid,reason,business:z.boolean()}),
@@ -125,7 +130,7 @@ const operator=z.discriminatedUnion('action',[
 export async function lifecycleCommand(a,input){
  const x=parse(operator,input);
  return tenantWrite(a,'settle',['owner','staff'],async(c,t)=>{
- await expireChanges(c,t.id);const b=await loadBooking(c,t,x.bookingId);
+ await expireHolds(c,t.id);const b=await loadBooking(c,t,x.bookingId);
  if(x.action==='reconcile_unfulfilled'){
  if(b.status==='cancelled')return {id:b.id,status:b.status};
  if(!['held','correction','proof_pending','approval_pending'].includes(b.status)||(+b.starts_at>Date.now()&&(!b.hold_until||+b.hold_until>Date.now())))throw new HttpError(409,'Rekonsiliasi hanya tersedia setelah tenggat atau jadwal terlewati');

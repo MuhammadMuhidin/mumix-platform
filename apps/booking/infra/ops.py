@@ -18,7 +18,9 @@ import migration_rollout
 import admin_credentials as shared_admin
 import operator_config as shared_config
 STATE = ROOT / ".state" / "booking"
-KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
+ROLE_KEYS = ("CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD")
+CUTOVER = "0018_role_separation.sql"
+KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", *ROLE_KEYS, "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE") for kind in ("CPUS","MEMORY"))
 RESOURCE_ALIASES = {f"{name}_{kind}": f"{old}_{kind}" for name, old in
                     (("FRONTEND","APP"),("POSTGRES","DB"),("MINIO","STORAGE"))
@@ -197,7 +199,7 @@ def rollout(action, prior, pending, record_path, pending_path):
     if pending and pending.get("migration_backup"):
         pending_record["migration_backup"] = pending["migration_backup"]
     write(pending_path,pending_record)
-    compose("up","-d","--no-build","--wait","postgres","minio")
+    compose("up","-d","--no-build","--no-recreate","--wait","postgres","minio")
     applied=applied_schema()
     check_prefix(applied,expected)
     if prior:
@@ -211,15 +213,46 @@ def rollout(action, prior, pending, record_path, pending_path):
             lambda latest: resume_active_frontend(prior, latest, pending_path))
     else:
         compose("stop", "frontend")
+    if prior and CUTOVER in expected and CUTOVER not in applied:
+        provision_upgrade()
     compose("--profile","provision","run","--rm","-T","--no-deps","storage-init")
     compose("--profile","provision","run","--rm","-T","--no-deps","migrate")
     require(applied_schema()==expected,"Histori migrasi tidak sama dengan checkout.")
+    compose("--profile","provision","run","--rm","-T","--no-deps","migrate","scripts/verify-roles.mjs")
+    compose("exec","-T","postgres","psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","booking",
+            input=(ROOT/"infra/retire-runtime.sql").read_text(), text=True)
     admin(revision)
     current={"revision":revision,"schema":expected,"image":runtime}
     start(current)
     write(record_path,{**current,"previous":{k:prior[k] for k in ("revision","schema","image")} if prior else None})
     pending_path.unlink()
     print("Booking release ready:",revision)
+
+def extend_legacy_config(path, values, prior, pending):
+    if "RUNTIME_PASSWORD" not in values or all(k in values for k in ROLE_KEYS):
+        return
+    require(not any(k in values for k in ROLE_KEYS) and not pending and
+            (not prior or CUTOVER not in prior["schema"]),
+            "Kredensial role Booking tidak lengkap. Pulihkan konfigurasi asli.")
+    legacy = [values.get(k, "") for k in KEYS if k not in ROLE_KEYS] + [values["RUNTIME_PASSWORD"]]
+    require(all(re.fullmatch("[a-f0-9]{64}", v) for v in legacy) and len(set(legacy)) == len(legacy),
+            "Secret lama Booking tidak valid.")
+    additions = {k: secrets.token_hex(32) for k in ROLE_KEYS}
+    require(len(set(legacy + list(additions.values()))) == len(legacy) + len(ROLE_KEYS),
+            "Kredensial Booking tidak unik.")
+    original = path.read_text()
+    operator_state.write_text(path, original + ("" if original.endswith("\n") else "\n") +
+                              "".join(k+"="+v+"\n" for k,v in additions.items()))
+    values.update(additions)
+
+
+def provision_upgrade():
+    # The old engine must stay in place. Transfer new credentials on stdin
+    # after verification of the pre-migration archive, never in argv or logs.
+    exports = "".join("export "+k+"="+settings[k]+"\n" for k in ROLE_KEYS)
+    script = (ROOT / "infra/init-db.sh").read_text()
+    compose("exec", "-T", "postgres", "sh", "-s", input=exports+script, text=True, capture_output=True)
+
 
 def main():
     global revision,settings
@@ -261,11 +294,14 @@ def main():
             if not os.environ.get("MUMIX_BOOTSTRAP_PLAN"):
                 raise SystemExit("Isi anggaran CPU/RAM di "+str(cfg)+" lalu ulangi config.")
         settings = shared_config.read(cfg)
+        if action in ("config","deploy","update"):
+            extend_legacy_config(cfg,settings,read_record(STATE/"release.json"),read_record(STATE/"pending.json"))
         shared_config.normalize_resources(settings, RESOURCE_ALIASES)
-        require(set(settings)-{"WHATSAPP_NUMBER","TRUST_PROXY_IP"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+        require(set(settings)-{"WHATSAPP_NUMBER","TRUST_PROXY_IP","RUNTIME_PASSWORD"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
         require(not settings.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",settings["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
         require(settings.get("TRUST_PROXY_IP","no") in {"yes","no"},"TRUST_PROXY_IP harus yes atau no.")
-        require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in KEYS) and len({settings[k] for k in KEYS})==len(KEYS),"Secret harus unik dan hex 32 byte.")
+        credentials = KEYS + (("RUNTIME_PASSWORD",) if "RUNTIME_PASSWORD" in settings else ())
+        require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in credentials) and len({settings[k] for k in credentials})==len(credentials),"Secret harus unik dan hex 32 byte.")
         require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")
         require(settings["APP_PORT"].isdigit() and 1024<=int(settings["APP_PORT"])<=65535,"Port tidak valid.")
         for k in BUDGETS:

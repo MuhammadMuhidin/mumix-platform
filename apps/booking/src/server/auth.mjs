@@ -1,6 +1,6 @@
 import {createPasswordVerifier,digest,opaqueToken,ARGON2_COST,SESSION_COOKIE_OPTIONS,SESSION_SECONDS,PASSWORD_MIN,PASSWORD_MAX} from '../shared/platform-security.mjs';
 import argon2 from 'argon2';
-import {db,tx,tenantLock,HttpError,audit} from './db.mjs';
+import {db,controlTx as tx,tenantLock,HttpError,audit} from './db.mjs';
 export const sessionCookies={admin:'__Host-booking-admin-session',customer:'__Host-booking-customer-session'};
 export const sessionRoles={admin:['admin'],customer:['owner','staff']};
 export {digest,SESSION_SECONDS};

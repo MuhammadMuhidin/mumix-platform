@@ -1,7 +1,6 @@
 import {z} from 'zod';
 import {adminImpact,enforceImpact} from './action-guard.mjs';
-import {expireHolds} from './engine.mjs';
-import {tx,db,tenantLock,HttpError,audit} from './db.mjs';
+import {controlTx as tx,db,tenantLock,HttpError,audit} from './db.mjs';
 import {randomBytes} from 'node:crypto';
 import {hashPassword} from './auth.mjs';
 import {customerEmail,isCustomerEmail,passwordRecovery} from './recovery.mjs';
@@ -95,7 +94,7 @@ export async function adminCommand(actor,input,preview=false){
   return {...tenant,email:x.username};
  }
  const t=await tenantLock(c,x.tenantId);
- if(x.action==='suspend'){await expireHolds(c,t.id);const impact=await adminImpact(c,x,t);if(preview)return impact;enforceImpact(impact);}
+ if(x.action==='suspend'){const impact=await adminImpact(c,x,t);if(preview)return impact;enforceImpact(impact);}
  else if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
  if(x.action==='activate'||x.action==='renew'){
   const p=(await c.query('SELECT id,name,description,price,duration_days FROM packages WHERE id=$1 AND active FOR SHARE',[x.packageId])).rows[0];if(!p)throw new HttpError(404,'Paket tidak aktif');

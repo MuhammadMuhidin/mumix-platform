@@ -51,12 +51,17 @@ case "${1:-}" in
     cd apps/booking
     db=booking_test_mumix_ci
     new_db "$db"
-    export MIGRATOR_PASSWORD="$(password)" RUNTIME_PASSWORD="$(password)"
-    # Use the existing role/grant contract, not superuser for runtime tests.
+    export MIGRATOR_PASSWORD="$(password)" CONTROL_PASSWORD="$(password)" TENANT_PASSWORD="$(password)" PUBLIC_PASSWORD="$(password)"
     POSTGRES_DB="$db" POSTGRES_USER=postgres PGHOST=127.0.0.1 sh infra/init-db.sh
-    MIGRATION_DATABASE_URL="postgresql://booking_migrator:$MIGRATOR_PASSWORD@127.0.0.1:$PGPORT/$db" npm run db:migrate
-    MIGRATION_DATABASE_URL="postgresql://booking_migrator:$MIGRATOR_PASSWORD@127.0.0.1:$PGPORT/$db" npm run db:migrate
-    BOOKING_TEST_ONLY=1 BOOKING_TEST_DATABASE_URL="postgresql://booking_runtime:$RUNTIME_PASSWORD@127.0.0.1:$PGPORT/$db" npm run test:integration
+    export MIGRATION_DATABASE_URL="postgresql://booking_migrator:$MIGRATOR_PASSWORD@127.0.0.1:$PGPORT/$db"
+    export CONTROL_DATABASE_URL="postgresql://booking_control:$CONTROL_PASSWORD@127.0.0.1:$PGPORT/$db"
+    export TENANT_DATABASE_URL="postgresql://booking_tenant:$TENANT_PASSWORD@127.0.0.1:$PGPORT/$db"
+    export PUBLIC_DATABASE_URL="postgresql://booking_public:$PUBLIC_PASSWORD@127.0.0.1:$PGPORT/$db"
+    npm run db:migrate
+    npm run db:migrate
+    node scripts/verify-roles.mjs
+    psql_admin -d "$db" <infra/retire-runtime.sql
+    BOOKING_TEST_ONLY=1 npm run test:integration
     ;;
   cash)
     cd apps/cash

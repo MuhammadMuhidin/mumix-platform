@@ -6,7 +6,7 @@ import pg from 'pg';
 import { createMailer, hashToken, openToken } from '../../src/shared/password-email/index.mjs';
 import { createRecovery } from '../../src/shared/password-email/recovery.mjs';
 
-const url = process.env.BOOKING_TEST_DATABASE_URL;
+const url = process.env.CONTROL_DATABASE_URL;
 if (process.env.BOOKING_TEST_ONLY !== '1' || !url || !/^booking_test_[a-z0-9_]+$/.test(new URL(url).pathname.slice(1))) {
   throw new Error('Disposable booking_test_* database required');
 }

@@ -12,7 +12,7 @@ PRODUCTS = ("landing", "order", "booking", "cash", "kos", "laundry", "absen")
 CONTRACTS = {
     "order": ("order_migrator", ("order_control", "order_tenant"),
               "outlets accounts outlet_settings opening_hours categories menu_items menu_options dining_tables payment_methods daily_sequences orders order_lines audit_events catalog_usage photo_cleanup subscriptions".split()),
-    "booking": ("booking_migrator", ("booking_runtime",),
+    "booking": ("booking_migrator", ("booking_control", "booking_tenant", "booking_public"),
                 "services resources service_resources service_sessions session_resources blocks payment_methods bookings reschedules allocations payment_proofs operator_evidence ledger refund_obligations cancellation_requests idempotency media_assets".split()),
     "cash": ("cash_migrator", ("cash_control", "cash_tenant", "cash_public"),
              "profiles slug_registry tenant_audit_events members memberships categories ledger_entries contribution_types contribution_rates invoices finance_requests receipts payments payment_allocations proof_tokens payment_proofs public_entries proof_invoice_items invoice_bookings".split()),
@@ -37,9 +37,19 @@ SELECT json_build_object(
   'memberships', (SELECT coalesce(json_agg(g.rolname),'[]'::json) FROM pg_roles g
                    WHERE g.oid<>r.oid AND pg_has_role(r.oid,g.oid,'MEMBER'))
   )), '[]'::json) FROM pg_roles r WHERE r.rolname=ANY(string_to_array(:'roles',','))),
+ 'legacy_disabled',NOT EXISTS(SELECT FROM pg_roles r WHERE rolname='booking_runtime' AND
+    (rolcanlogin OR has_database_privilege(r.oid,current_database(),'CONNECT') OR has_schema_privilege(r.oid,'public','USAGE'))),
+ 'unsafe_definers',(SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON p.pronamespace=n.oid
+    WHERE n.nspname IN ('public','booking_api') AND p.prosecdef AND
+     (pg_get_userbyid(p.proowner) <> 'booking_migrator'
+      OR NOT coalesce(p.proconfig && ARRAY['search_path=pg_catalog, public, pg_temp','search_path=pg_catalog, public'],false)
+      OR EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl WHERE acl.grantee=0))),
  'tables', (SELECT coalesce(json_agg(json_build_object(
   'name',c.relname,'owner',pg_get_userbyid(c.relowner),
   'enabled',c.relrowsecurity,'forced',c.relforcerowsecurity,
+  'tenant_policy',EXISTS(SELECT FROM pg_policy p JOIN pg_roles r ON p.polroles=ARRAY[r.oid]
+     WHERE p.polrelid=c.oid AND p.polname='booking_tenant_scope' AND r.rolname='booking_tenant'
+      AND p.polqual IS NOT NULL AND p.polwithcheck IS NOT NULL),
   'policies',(SELECT count(*) FROM pg_policy p WHERE p.polrelid=c.oid),
   'direct_grants',(SELECT coalesce(json_agg(r.rolname),'[]'::json) FROM pg_roles r
     WHERE r.rolname=ANY(string_to_array(:'roles',','))
@@ -101,6 +111,12 @@ def evaluate(product, domain, data, owner, runtime, tables):
         add("rls:"+table, bool(owner and row.get("owner")==owner and row.get("enabled") is True
                                and row.get("forced") is True and row.get("policies",0)>0),
             "expected owner, ENABLE/FORCE RLS and policy present")
+        if product=="booking":
+            grants=set(row.get("direct_grants",[]))
+            add("control-public:"+table, bool(row and row.get("tenant_policy") is True
+                                               and "booking_tenant" in grants
+                                               and not {"booking_control","booking_public"} & grants),
+                "tenant-only business table grant and scoped policy")
         if product=="cash":
             add("control-public:"+table, bool(row and not {"cash_control","cash_public"} & set(row["direct_grants"])),
                 "no direct control/public table grant")
@@ -111,7 +127,11 @@ def evaluate(product, domain, data, owner, runtime, tables):
             add("control:"+table, bool(row and "order_control" not in row["direct_grants"]),
                 "no direct control business table grant")
     if product == "booking":
-        add("role-separation",False,"independent control/tenant/public boundaries not yet established")
+        add("role-separation",set(runtime)=={"booking_control","booking_tenant","booking_public"}
+            and set(runtime).issubset(roles) and data.get("legacy_disabled") is True,
+            "independent runtime identities, legacy login and grants retired")
+        add("definer-boundary",data.get("unsafe_definers")==0,
+            "trusted function owner, fixed search path and no PUBLIC execution")
     return {"product":product,"domain":domain,"status":"FAIL" if any(c["status"]=="FAIL" for c in checks) else "PASS",
             "checks":checks,"scope":"catalog and direct grants only; runtime behavior requires integration tests"}
 

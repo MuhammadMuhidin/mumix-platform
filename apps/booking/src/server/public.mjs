@@ -1,4 +1,4 @@
-import {tx,tenantLock,tenantScope,HttpError} from './db.mjs';
+import {tx,publicTx,tenantLock,tenantScope,HttpError} from './db.mjs';
 import {digest} from './auth.mjs';
 import {expireHolds} from './engine.mjs';
 import {assertAccess} from './tenant.mjs';
@@ -6,7 +6,7 @@ import {access} from '../domain/state.mjs';
 import {policyView,ledgerDocumentKind} from '../domain/reservation-policy.mjs';
 import {bookingToken} from './booking-token.mjs';
 export async function publicCatalog(slug,a=null,connection=null){
- if(!connection)return tx(c=>publicCatalog(slug,a,c),{readOnly:true});
+ if(!connection)return (a?tx:publicTx)(c=>publicCatalog(slug,a,c),{readOnly:true,slug});
  const result=await connection.query(a?'SELECT * FROM tenants WHERE id=$1':"SELECT * FROM tenants WHERE slug=$1 AND publication<>'draft' AND suspension<>'blocked'",[a?a.tenant_id:slug]);
  const t=result.rows[0];if(!t||t.suspension==='blocked')throw new HttpError(404,'Usaha tidak ditemukan');
  await tenantScope(connection,t.id);
@@ -25,16 +25,17 @@ export async function publicCatalog(slug,a=null,connection=null){
 export async function privateBooking(c,raw,{lock=false}={}){
  if(typeof raw!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(raw))throw new HttpError(404,'Reservasi tidak ditemukan');
  const hash=digest(raw);
+ await c.query("SELECT set_config('booking.digest',$1,true)",[hash]);
  const found=(await c.query('SELECT tenant_id,id FROM public.resolve_private_booking($1)',[hash])).rows[0];
  if(!found)throw new HttpError(404,'Reservasi tidak ditemukan');
  await tenantScope(c,found.tenant_id);
  const t=lock?await tenantLock(c,found.tenant_id):(await c.query('SELECT * FROM tenants WHERE id=$1',[found.tenant_id])).rows[0];
  assertAccess(t,'read');if(lock)await expireHolds(c,t.id);
- const b=(await c.query('SELECT * FROM bookings WHERE tenant_id=$1 AND id=$2 AND private_token_hash=$3'+(lock?' FOR UPDATE':''),[t.id,found.id,hash])).rows[0];
+ const b=(await c.query('SELECT * FROM bookings WHERE tenant_id=$1 AND id=$2 AND private_token_hash=$3',[t.id,found.id,hash])).rows[0];
  if(!b)throw new HttpError(404,'Reservasi tidak ditemukan');return {t,b};
 }
 export async function status(raw){
- return tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});
+ return publicTx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});
  const [l,p,refunds,changes,cancellations]=await Promise.all([
  c.query("SELECT id,kind,amount,method,created_at,(kind='receipt' AND evidence_id IS NOT NULL) AS additional FROM ledger WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at,id",[t.id,b.id]),
  c.query('SELECT id,amount,status,reason,created_at FROM payment_proofs WHERE tenant_id=$1 AND booking_id=$2 ORDER BY created_at,id',[t.id,b.id]),

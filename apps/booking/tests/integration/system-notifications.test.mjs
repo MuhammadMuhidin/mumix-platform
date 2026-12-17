@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 
-const url=process.env.BOOKING_TEST_DATABASE_URL;
+const url=process.env.CONTROL_DATABASE_URL;
 if(process.env.BOOKING_TEST_ONLY!=='1'||!url||!/^booking_test_[a-z0-9_]+$/.test(new URL(url).pathname.slice(1)))throw new Error('Disposable booking test database required');
 
 test('runtime grants, transactional outbox and renewal cancellation',async()=>{

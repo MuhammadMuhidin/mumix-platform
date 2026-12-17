@@ -3,7 +3,7 @@ import nodemailer from 'nodemailer';
 import argon2 from 'argon2';
 import {createRecovery,normalizeEmail} from '../shared/password-email/recovery.mjs';
 import {hashPassword} from './auth.mjs';
-import {tx,audit,tenantScope} from './db.mjs';
+import {tx,controlTx,audit,tenantScope} from './db.mjs';
 
 const maximumEmailLength=150;
 export function customerEmail(value){
@@ -38,7 +38,7 @@ export const passwordRecovery=createRecovery({
  product:'booking',
  origin:()=>process.env.APP_ORIGIN,
  passwordPath:'/login/pengaturan-kata-sandi',
- transaction:tx,
+ transaction:controlTx,
  async query(client,sql,values){return (await client.query(sql,values)).rows;},
  findAccount:recoveryOwner,
  async passwordAllowed(account,password){return !account.passwordHash||!await argon2.verify(account.passwordHash,password);},
@@ -62,7 +62,7 @@ export const passwordRecovery=createRecovery({
  createTransport:nodemailer.createTransport,
 });
 
-export const notificationWorker=createNotificationWorker({product:'booking',transaction:tx,async query(client,sql,values){return (await client.query(sql,values)).rows;},
+export const notificationWorker=createNotificationWorker({product:'booking',transaction:controlTx,async query(client,sql,values){return (await client.query(sql,values)).rows;},
  async validateJob(job){
   const checks={
    'booking.created':"SELECT 1 FROM bookings WHERE tenant_id=$1 AND id=$2 AND source='public' AND status IN ('held','proof_pending','approval_pending','correction','confirmed','checked_in')",
