@@ -1,10 +1,10 @@
-import { ScrollReveal } from './components/scroll-reveal.jsx';
-import EcosystemFooter from './components/ecosystem-footer';
+import { ScrollReveal } from '../components/scroll-reveal.jsx';
+import EcosystemFooter from '../components/ecosystem-footer';
 import { publicPlans } from "@/modules/transparency/service";
 import { formatMoney } from "@/modules/finance/input";
 import { config } from "@/shared/config";
-import SubscriptionCard from "./components/subscription-card";
-import { presentPlans } from "./plan-presentation";
+import SubscriptionCard from "../components/subscription-card";
+import { presentPlans } from "../plan-presentation";
 
 const features = [
   [
@@ -37,7 +37,7 @@ const faq = [
   ],
   [
     "Bagaimana cara mendapatkan akun?",
-    "Pilih paket yang tersedia dan hubungi admin melalui WhatsApp. Setelah pembayaran langganan diperiksa, admin mengirim kode sekali pakai untuk menetapkan kata sandi.",
+    "Pilih paket yang tersedia dan hubungi admin melalui WhatsApp. Setelah pembayaran langganan diperiksa, Anda akan menerima tautan sekali pakai melalui email untuk menetapkan kata sandi.",
   ],
   [
     "Apakah anggota perlu membuat akun?",

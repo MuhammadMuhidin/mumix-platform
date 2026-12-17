@@ -209,8 +209,6 @@ for (const size of sizes) {
       );
       try {
         await page.getByRole("button", { name: "Simpan identitas" }).click();
-        await expect(page.getByRole("dialog",{name:/identitas kas/}).getByRole("status")).toContainText("tersimpan");
-        await page.getByRole("dialog",{name:/identitas kas/}).getByRole("button",{name:"Tutup"}).click();
         await expect(
           page.getByRole("button", { name: "Memproses…" }),
         ).toBeDisabled();
@@ -218,6 +216,9 @@ for (const size of sizes) {
       } finally {
         continueSave();
       }
+      const identity = page.getByRole("dialog",{name:/identitas kas/});
+      await expect(identity.locator("output")).toHaveText("Identitas kas tersimpan.");
+      await identity.getByRole("button",{name:"Tutup"}).click();
       await expect(
         page.getByRole("button", { name: "Publikasikan portal" }),
       ).toBeVisible();
@@ -236,7 +237,7 @@ for (const size of sizes) {
       await page.getByLabel("Cari", { exact: true }).fill("Tidak ditemukan");
       await page.getByRole("button", { name: "Terapkan", exact: true }).click();
       await expect(
-        page.getByText("Belum ada data yang sesuai dengan filter ini."),
+        page.locator(".cash-customer-empty").getByText("Belum ada data",{exact:true}),
       ).toBeVisible();
       await page.goto("/dashboard/ledger");
       await capture(page, "customer-cashflow", "Cashflow");

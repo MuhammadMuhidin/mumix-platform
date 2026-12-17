@@ -3,7 +3,8 @@ import { expect, type Page } from "@playwright/test";
 export async function dashboardLink(page: Page, label: string) {
   if(label==="Tagihan dan tunggakan"&&await page.getByRole("navigation",{name:"Bagian iuran"}).isVisible()){await page.getByRole("navigation",{name:"Bagian iuran"}).getByRole("link",{name:"Tagihan",exact:true}).click();return;}
   const trigger = page.getByRole("button", { name: "Buka menu", exact: true });
-  const mobile = await trigger.isVisible();
+  const mobile = await page.evaluate(() => matchMedia("(max-width:44rem)").matches);
+  const name = label==="Cashflow"?"Arus Kas":label==="Iuran"&&await page.locator(".cash-customer-nav").count()?"Iuran & tagihan":label==="Verifikasi"?"Verifikasi bukti":label;
   if (mobile) {
     await trigger.click();
     const drawer = page.getByRole("dialog", { name: "Menu utama" });
@@ -11,10 +12,10 @@ export async function dashboardLink(page: Page, label: string) {
     await expect(drawer).toHaveCSS("border-radius", "0px");
     await expect.poll(async () => Math.abs((await drawer.boundingBox())?.x ?? 999)).toBeLessThan(1);
     await expect.poll(async () => Math.abs((await drawer.boundingBox())?.y ?? 999)).toBeLessThan(1);
-    await drawer.getByRole("link", { name: label==="Cashflow"?"Arus Kas":label==="Iuran"&&await page.locator(".cash-customer-nav").count()?"Iuran & tagihan":label==="Verifikasi"?"Verifikasi bukti":label, exact: true }).click();
+    await drawer.getByRole("link", { name, exact: true }).click();
     await expect(drawer).toBeHidden();
   } else {
     await expect(page.locator(".mumix-dashboard-side nav").first()).toHaveCSS("display", "flex");
-    await page.locator(".mumix-dashboard-side").getByRole("link", { name: label, exact: true }).click();
+    await page.locator(".mumix-dashboard-side").getByRole("link", { name, exact: true }).click();
   }
 }

@@ -34,9 +34,9 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 ### Alur pertama
 
 1. Masuk di `/login`. Di **Paket Langganan** pada `/admin`, buat paket dengan durasi dan harga yang ditetapkan operator.
-2. Buat pelanggan. Aplikasi membuat akun dan satu tenant dalam transaksi yang sama. Kirim kata sandi sementara (berlaku 24 jam) melalui kanal privat yang telah diverifikasi.
+2. Buat pelanggan. Aplikasi membuat akun dan satu tenant dalam transaksi yang sama. Aplikasi mengantrekan email berisi tautan sekali pakai untuk menetapkan kata sandi.
 3. Buka tab **Langganan**, pilih pelanggan dan paket, dan aktifkan setelah pembayaran langganan diverifikasi.
-4. Pelanggan masuk di `/login` menggunakan email dan kata sandi sementara, lalu wajib membuat kata sandi baru tanpa memasukkan ulang kata sandi sementara. Di **Transparansi**, simpan nama dan slug, periksa pratinjau, lalu konfirmasi publikasi.
+4. Pelanggan menetapkan kata sandi melalui tautan email, lalu masuk di `/login`. Di **Transparansi**, simpan nama dan slug, periksa pratinjau, lalu konfirmasi publikasi.
 5. Uji `/member/[slug]` dari sesi anonim. Arsip, suspensi, pencabutan, atau akhir masa aktif segera menutup portal.
 
 ### Mencatat kas dan menagih iuran
@@ -141,7 +141,7 @@ Runtime Next.js standalone memproses antrean dengan role `cash_control`, tanpa a
 Jalankan `make reset-password PRODUCT=cash` sesuai [runbook pemulihan admin](../../infra/README.md#pemulihan-admin).
 Reset lokal dan produksi langsung membatalkan kode lama dan mencatat audit operator. Form dan endpoint aktivasi lama telah dihentikan.
 
-Sebelum memperbarui instalasi lama, operator harus memeriksa akun aktif tanpa hash kata sandi melalui koneksi migrator privat (`SELECT role, count(*) FROM accounts WHERE status='ACTIVE' AND password_hash IS NULL GROUP BY role;`). Jika ada, terbitkan ulang kata sandi sementara pelanggan melalui admin atau reset kata sandi admin melalui operator. Jangan menampilkan kode lama atau menghapus akun. Akun tertangguh yang belum memiliki kata sandi memerlukan reset setelah dipulihkan. Tidak diperlukan migrasi schema; histori audit dan tabel lama tetap dipertahankan.
+Sebelum memperbarui instalasi lama, operator harus memeriksa akun aktif tanpa hash kata sandi melalui koneksi migrator privat (`SELECT role, count(*) FROM accounts WHERE status='ACTIVE' AND password_hash IS NULL GROUP BY role;`). Jika ada, kirim ulang tautan penetapan kata sandi pelanggan melalui admin atau reset kata sandi admin melalui operator. Jangan menampilkan kode lama atau menghapus akun. Akun tertangguh yang belum memiliki kata sandi memerlukan reset setelah dipulihkan. Tidak diperlukan migrasi schema; histori audit dan tabel lama tetap dipertahankan.
 
 ## Proses bisnis dan batas produk
 
@@ -156,7 +156,7 @@ Hanya ADMIN dan CUSTOMER adalah role akun. Anggota merupakan record bisnis, buka
 
 ### BP-02 Onboarding dan langganan
 Landing -> pilih paket -> pesan WhatsApp admin (nomor konfigurasi) -> verifikasi pembayaran langganan manual -> ADMIN buat akun dan tenant secara atomik, beri akses onboarding aman -> CUSTOMER login -> atur kas -> publikasikan portal.
-Tidak ada self-registration. Tidak kirim password permanen melalui chat; gunakan kata sandi sementara yang dibuat server, paksa ganti password, revoke session ketika reset. Bootstrap ADMIN melalui mekanisme one-time terkontrol, tanpa default password.
+Tidak ada self-registration. Gunakan tautan email untuk penetapan dan reset kata sandi pelanggan. Reset mencabut sesi. Bootstrap ADMIN melalui mekanisme one-time terkontrol, tanpa default password.
 
 Akun: ACTIVE/SUSPENDED; tenant portal: DRAFT/PUBLISHED/ARCHIVED; entitlement: PENDING/ACTIVE/EXPIRED/REVOKED (efektif berdasarkan waktu server). Pisahkan state ini; jangan campur masa aktif dengan slug. Paket/masa aktif ditentukan admin, tanpa harga hardcoded. Catat event aktivasi, perpanjangan, pencabutan dan aktor. Pembayaran langganan MUMIX tidak boleh masuk ledger kas pelanggan.
 - Draft: CUSTOMER aktif boleh konfigurasi dan mencatat transaksi; portal tidak publik.

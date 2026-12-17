@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { memberPortal } from "@/app/portal/server";
+import { currentReport, memberPortal } from "@/app/portal/server";
 import { ReportFilters, ReportView } from "@/app/report-view";
 import { publicDocument } from "@/modules/report/document";
 import { reportQuery, resolvePeriod } from "@/modules/report/period";
@@ -12,7 +12,7 @@ export default async function PublicReport({
   searchParams,
 }: PageProps<"/member/[slug]/laporan">) {
   const { slug } = await params;
-  const active = await memberPortal(slug, {});
+  const active = await currentReport(slug);
   if (!active.period) notFound();
   const query = reportQuery(await searchParams);
   const href = `/member/${slug}/laporan`;

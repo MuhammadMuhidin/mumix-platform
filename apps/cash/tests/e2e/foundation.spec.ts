@@ -48,7 +48,10 @@ async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard
   await page.locator(".mumix-dashboard-brand").click();
   await expect(page).toHaveURL(new URL("/", process.env.APP_ORIGIN!).href);
   if (destination === "/admin") {
-    await page.getByRole("link", { name: "Masuk", exact: true }).click();
+    const adminDashboard = page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link", { name: "Dashboard", exact: true });
+    await expect(adminDashboard).toHaveAttribute("href", destination);
+    await adminDashboard.click();
+    await expect(page).toHaveURL(/\/admin$/);
     await expect(page.getByRole("link", { name: "Masuk admin", exact: true })).toHaveCount(0);
     await page.goto("/login?area=admin");
     await expect(page).toHaveURL(/\/admin$/);
