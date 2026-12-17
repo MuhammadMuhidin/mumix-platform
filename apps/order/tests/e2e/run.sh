@@ -13,6 +13,8 @@ export E2E_ADMIN_USERNAME
 export E2E_ADMIN_PASSWORD
 E2E_ADMIN_USERNAME="e2e-admin-$(node -e 'console.log(require("node:crypto").randomBytes(6).toString("hex"))')"
 E2E_ADMIN_PASSWORD="$(node -e 'console.log(require("node:crypto").randomBytes(24).toString("hex"))')"
+# Remove any existing admin from integration phase
+bash infra/local.sh exec -T postgres psql -qXAt -v ON_ERROR_STOP=1 -U postgres -d order -c "DELETE FROM accounts WHERE role='ADMIN';"
 printf '%s' "$E2E_ADMIN_PASSWORD" |
   bash infra/local.sh --profile provision run --rm -T migrate scripts/admin.mjs "$E2E_ADMIN_USERNAME"
 ORDER_TEST_SMTP_OUTBOX_KEY=$(sed -n 's/^SMTP_OUTBOX_KEY=//p' .local/.env.smtp.order)

@@ -264,7 +264,12 @@ esac
             root = ROOT / "apps" / product
             source = (root / "infra/postgres.Dockerfile").read_text()
             ordered(source, "FROM postgres:17.12-alpine3.24@sha256:",
-                    "apk upgrade --no-cache", "rm -f /usr/local/bin/gosu",
+                    "apk add --no-cache --upgrade",
+                    "'busybox>=1.37.0-r33'",
+                    "'busybox-binsh>=1.37.0-r33'",
+                    "'ssl_client>=1.37.0-r33'",
+                    "'krb5-libs>=1.22.4-r0'",
+                    "rm -f /usr/local/bin/gosu",
                     "COPY --chmod=0555 init-db.sh /docker-entrypoint-initdb.d/01-roles.sh",
                     "USER 70:70", "RUN --network=none", "postgres (PostgreSQL) 17.12")
             self.assertIn("17.12-alpine-20261209", (root / "docker-compose.yml").read_text())
