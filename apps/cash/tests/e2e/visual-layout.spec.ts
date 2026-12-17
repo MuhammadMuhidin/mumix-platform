@@ -19,11 +19,14 @@ for (const viewport of [
       await expect(page.getByRole("heading", { name: "Masuk ke akun" })).toBeVisible();
       await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
       await expect(page.getByLabel("Kode sekali pakai")).not.toBeVisible();
-      await page.getByText("Gunakan kode aktivasi lama",{exact:true}).click();
-      await expect(page.getByLabel("Kode sekali pakai")).toBeVisible();
-      await page.getByText("Gunakan kode aktivasi lama",{exact:true}).click();
+      await expect(page.getByText("Gunakan kode aktivasi lama",{exact:true})).toHaveCount(0);
+      await expect(page.getByLabel("Kata sandi", { exact: true })).toHaveAttribute("autocomplete", "current-password");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: testInfo.outputPath("login.png"), fullPage: true, animations: "disabled" });
+      await page.getByRole("link", {name: "Lupa kata sandi?"}).click();
+      await expect(page.getByRole("heading", {name: "Lupa kata sandi"})).toBeVisible();
+      await expect(page.getByRole("button", {name: "Kirim tautan reset"})).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });
   });
 }

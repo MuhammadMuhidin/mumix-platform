@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { SelfServiceProof } from "@/app/portal/self-service";
-import { memberPortal } from "@/app/portal/server";
+import { currentPortal } from "@/app/portal/server";
 
 export const metadata = { robots: { index: false, follow: false } };
 export default async function ProofPage({
   params,
 }: PageProps<"/member/[slug]/bukti">) {
   const { slug } = await params;
-  const portal = await memberPortal(slug);
+  const portal = await currentPortal(slug);
   if (!portal.proof) notFound();
   return (
     <div className="portal">
