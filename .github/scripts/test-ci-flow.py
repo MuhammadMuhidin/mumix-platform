@@ -240,7 +240,10 @@ esac
     def test_cash_operator_engine_is_prepared_before_nonroot_runtime(self):
         source = (ROOT / "apps/cash/Dockerfile").read_text()
         operator = source.split(" AS operator", 1)[1].split("FROM base AS build", 1)[0]
-        ordered(operator, "apk add --no-cache 'nodejs-24>=24.24.0-r0' npm libssl3 libcrypto3",
+        ordered(operator, "COPY --from=base /usr/local/bin/node /usr/bin/node",
+                "COPY --from=base /usr/local/lib/node_modules/npm /usr/lib/node_modules/npm",
+                "apk add --no-cache libssl3 libcrypto3 libstdc++",
+                'test "$(node --version)" = v24.24.0', "npm --version",
                 "test -s /usr/lib/libssl.so.3", "test -s /usr/lib/libcrypto.so.3",
                 "npm ci", "schema-engine-*openssl-3.0.x",
                 "mkdir -p /usr/local/bin /tmp", "chmod 1777 /tmp", "install -m 0755",

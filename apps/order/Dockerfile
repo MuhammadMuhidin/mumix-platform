@@ -11,8 +11,12 @@ RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=04
 # Match Cash's public Wolfi Node 24 operator and explicit OpenSSL 3 ABI.
 FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
 USER root
-RUN apk add --no-cache 'nodejs-24>=24.24.0-r0' npm libssl3 libcrypto3 libstdc++ \
-    && node --version | grep -E '^v24\.' \
+COPY --from=base /usr/local/bin/node /usr/bin/node
+COPY --from=base /usr/local/lib/node_modules/npm /usr/lib/node_modules/npm
+RUN apk add --no-cache libssl3 libcrypto3 libstdc++ \
+    && ln -s /usr/lib/node_modules/npm/bin/npm-cli.js /usr/bin/npm \
+    && test "$(node --version)" = v24.24.0 \
+    && npm --version \
     && test -x /usr/bin/node \
     && test -s /usr/lib/libssl.so.3 \
     && test -s /usr/lib/libcrypto.so.3 \

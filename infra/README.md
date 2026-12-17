@@ -111,11 +111,11 @@ Untuk Cash ikuti [runbook operator](../apps/cash/README.md) dan gunakan state si
 | Penggunaan | Image dan digest |
 | --- | --- |
 | MinIO Order, Booking dan Cash | `docker.io/chainguard/minio:latest@sha256:3614fc2e165a6ac257b6481a0ce244522e3caeff331dae97ce80620cf1720486` |
-| Node 24.24.0 untuk build dan runtime Order, Booking dan Cash | `node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8` |
+| Node 24.24.0 untuk build, operator dan runtime enam produk | `node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8` |
 | Build Landing | `node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f` |
 | Runtime Landing | `nginx:stable-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849` |
 
-Docker dapat memakai layer yang sama untuk digest Node Bookworm pada platform yang sama. Setiap Dockerfile menyimpan pin agar produk tetap dapat dibangun dari context masing-masing. Cache package tetap terpisah per produk. Instalasi memakai `npm ci` pada setiap produk. Simpan lockfile per produk atau per service sesuai baseline.
+Operator Wolfi menyalin Node dan npm dari image Bookworm terpin dan memeriksa versi Node sebelum instalasi. Paket OpenSSL 3 dan libstdc++ tetap berasal dari Wolfi. Docker dapat memakai layer yang sama untuk digest Node Bookworm pada platform yang sama. Setiap Dockerfile menyimpan pin agar produk tetap dapat dibangun dari context masing-masing. Cache package tetap terpisah per produk. Instalasi memakai `npm ci` pada setiap produk. Simpan lockfile per produk atau per service sesuai baseline.
 
 Landing memakai Node Alpine (musl) saat build dan Nginx saat runtime. Cash memakai runtime Chainguard `glibc-dynamic` dengan user `65532:65532`. PostgreSQL, MinIO dan ClamAV mengikuti baseline produk. Layer base dan cache build menyimpan artefak build. State runtime berada di service dan volume masing-masing.
 

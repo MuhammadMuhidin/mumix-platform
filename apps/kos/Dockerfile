@@ -1,4 +1,5 @@
-FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS deps
+FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS base
+FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci
@@ -15,11 +16,15 @@ RUN mkdir -p .next/standalone/.pdf-smoke/src/server .next/standalone/.pdf-smoke/
     cp tests/pdf-document.test.mjs .next/standalone/.pdf-smoke/tests/ && \
     (cd .next/standalone && node --test .pdf-smoke/tests/pdf-document.test.mjs) && \
     rm -rf .next/standalone/.pdf-smoke
-# Match the verified Cash Wolfi Node 24 and OpenSSL 3 ABI, not Debian npm.
+# Keep the Wolfi OpenSSL 3 ABI and the same pinned Node toolchain as the build.
 FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
 USER root
-RUN apk add --no-cache 'nodejs-24>=24.24.0-r0' npm libssl3 libcrypto3 libstdc++ \
-    && node --version | grep -E '^v24\.' \
+COPY --from=base /usr/local/bin/node /usr/bin/node
+COPY --from=base /usr/local/lib/node_modules/npm /usr/lib/node_modules/npm
+RUN apk add --no-cache libssl3 libcrypto3 libstdc++ \
+    && ln -s /usr/lib/node_modules/npm/bin/npm-cli.js /usr/bin/npm \
+    && test "$(node --version)" = v24.24.0 \
+    && npm --version \
     && test -s /usr/lib/libssl.so.3 \
     && mkdir -p /tmp && chmod 1777 /tmp
 WORKDIR /app
