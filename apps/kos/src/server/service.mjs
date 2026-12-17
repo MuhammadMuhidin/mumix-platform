@@ -47,13 +47,12 @@ export async function endLease(raw,input){
  return tenantTask(raw,{write:true},(c,a)=>once(c,a,'end_lease',x.key,x,async()=>{
   const l=await lease(c,a,x.leaseId);
   if(x.end<=l.start)throw new HttpError(400,'Periode sewa tidak valid.');
-  if((await c.query('SELECT 1 FROM rent_invoices WHERE tenant_id=$1 AND lease_id=$2 AND ends_on>$3 LIMIT 1',[a.tenant_id,l.id,x.end])).rowCount)throw new HttpError(409,'Tinjau tagihan yang sudah diterbitkan.');
+  if((await c.query('SELECT 1 FROM rent_invoices WHERE tenant_id=$1 AND lease_id=$2 AND (ends_on>$3 OR (review_note IS NOT NULL AND ends_on<>$3)) LIMIT 1',[a.tenant_id,l.id,x.end])).rowCount)throw new HttpError(409,'Tanggal bertentangan dengan tagihan terbit. Untuk sewa lanjutan setelah tagihan akhir, buat sewa baru.');
   await c.query('UPDATE leases SET ends_on=$3 WHERE tenant_id=$1 AND id=$2',[a.tenant_id,l.id,x.end]);
   await audit(c,a,'lease_ended',l.id,{end:x.end});return {id:l.id,end:x.end};
  }));
 }
-// This function generates all due periods idempotently. Worker scheduling and manual review UI
-// must be integrated before activation; it is also callable from an authorized operator action.
+// Manual issuance and issue_due_rent share the lease/period uniqueness constraint.
 export async function generateRent(raw,input){
  const x=parse(z.strictObject({key:id,leaseId:id}),input);
  return tenantTask(raw,{write:true},(c,a)=>once(c,a,'generate_rent',x.key,x,async()=>{

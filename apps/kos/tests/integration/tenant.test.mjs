@@ -4,7 +4,7 @@ import pg from 'pg';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {saveProfile} from '../../src/server/profile.mjs';
 import {db,runtimeRoleReady,tenantTask} from '../../src/server/db.mjs';
-import {saveRoom,saveOccupant,createLease,generateRent,addCharge,receiveRent,recordDeposit,recordComplaint} from '../../src/server/service.mjs';
+import {saveRoom,saveOccupant,createLease,endLease,reviewFinalPeriod,generateRent,addCharge,receiveRent,recordDeposit,recordComplaint} from '../../src/server/service.mjs';
 const product='kos';
 if(process.env.PRODUCT_TEST_ONLY!=='1'||!new RegExp('^'+product+'_test_[a-f0-9]{12}$').test(new URL(process.env.MIGRATION_DATABASE_URL).pathname.slice(1)))throw Error('Disposable fixture required');
 const seed=new pg.Client({connectionString:process.env.MIGRATION_DATABASE_URL});await seed.connect();
@@ -77,4 +77,26 @@ test('readiness detects a direct control grant even with RLS enabled',async()=>{
  try{assert.equal(await runtimeRoleReady(),false);}
  finally{await seed.query('REVOKE SELECT ON business_audit FROM '+product+'_control');}
  assert.equal(await runtimeRoleReady(),true);
+});
+
+test('yearly leap-day rent and a reviewed partial period cannot be rewritten by extending the lease',async()=>{
+ const a=await owner(),k=()=>randomUUID();
+ const room=await saveRoom(a.token,{key:k(),name:'Tahunan',description:'Kamar',monthlyPrice:500000,yearlyPrice:5000000,active:true,publicVisible:true});
+ const person=await saveOccupant(a.token,{key:k(),name:'Penyewa',phone:'628123456789'});
+ const lease=await createLease(a.token,{key:k(),roomId:room.id,occupantIds:[person.id],responsibleId:person.id,start:'2020-02-29',end:'2021-04-01',cycle:'yearly',deposit:0});
+ await Promise.all([db('control').query('SELECT issue_due_rent()'),generateRent(a.token,{key:k(),leaseId:lease.id})]);
+ const review={key:k(),leaseId:lease.id,period:1,rent:400000,note:'Periode akhir'};
+ await assert.rejects(reviewFinalPeriod(a.token,{...review,rent:5000001}),e=>e.status===409);
+ const [first,replay]=await Promise.all([reviewFinalPeriod(a.token,review),reviewFinalPeriod(a.token,review)]);
+ assert.deepEqual(first,replay);
+ for(const end of ['2021-03-31','2021-04-02']){
+  await assert.rejects(endLease(a.token,{key:k(),leaseId:lease.id,end}),e=>e.status===409);
+  await assert.rejects(seed.query('UPDATE leases SET ends_on=$2 WHERE id=$1',[lease.id,end]),e=>e.code==='23514');
+ }
+ await db('control').query('SELECT issue_due_rent()');
+ const rows=(await seed.query('SELECT period,due_on::text,ends_on::text,rent::text FROM rent_invoices WHERE lease_id=$1 ORDER BY period',[lease.id])).rows;
+ assert.deepEqual(rows,[
+  {period:0,due_on:'2020-02-29',ends_on:'2021-02-28',rent:'5000000'},
+  {period:1,due_on:'2021-02-28',ends_on:'2021-04-01',rent:'400000'}
+ ]);
 });
