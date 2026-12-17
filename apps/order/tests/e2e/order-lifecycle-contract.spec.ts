@@ -681,7 +681,10 @@ test(title, async ({ browser, page: admin }) => {
       await expect(outsider.getByText(/Langganan berakhir dalam 7 hari/)).toBeVisible();
       await outsider.goto("/dashboard/orders");
       await expect(outsider.getByText("Belum ada pesanan menunggu pembayaran.")).toBeVisible();
-      expect((await outsider.request.get(detail)).status()).toBe(404);
+      for (const path of [detail, detail + "/edit", detail + "/print"]) {
+        expect((await outsider.request.get(path)).status(), path).toBe(404);
+      }
+      expect((await guest.request.get("/receipt/" + randomBytes(32).toString("hex"))).status()).toBe(404);
       expect((await outsider.request.post("/api/orders", { headers: { origin }, data: edit })).status()).toBe(409);
       expect((await outsider.request.get(photoPath)).status()).toBe(404);
       expect((await outsider.request.delete(photoPath, { headers: { origin } })).ok()).toBe(false);

@@ -1,5 +1,4 @@
-import {notFound} from "next/navigation";
-import {publicReceipt} from "@/modules/order/service";
+import {requireReceipt} from "./receipt";
 import Refresh from "@/app/components/refresh";
 import Print from "@/app/components/print";
 import {Icon} from "@/app/components/icons";
@@ -8,8 +7,7 @@ const rupiah=(n:bigint)=>"Rp"+n.toLocaleString("id-ID");
 export const dynamic="force-dynamic";
 export default async function Receipt({params}:{params:Promise<{token:string}>}){
  const {token}=await params;
- const o=await publicReceipt(token).catch(()=>null);
- if(!o)notFound();
+ const o=await requireReceipt(token);
  const paid=o.status==="PAID";
  const status=paid?"Lunas":o.status==="PENDING"?"Menunggu pembayaran":o.status==="EXPIRED"?"Kedaluwarsa":"Dibatalkan";
  return <div className="digital-receipt">

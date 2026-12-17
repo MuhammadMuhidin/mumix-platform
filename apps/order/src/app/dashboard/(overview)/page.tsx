@@ -1,11 +1,11 @@
-import Onboarding from "../components/onboarding";
+import Onboarding from "../../components/onboarding";
 import {orderOnboarding} from "@/modules/catalog/onboarding";
 import {redirect} from "next/navigation";
 import Link from "next/link";
 import {requirePage,sessionToken} from "@/shared/page-auth";
 import {tenantTask} from "@/modules/auth/guards";
 import {ownerOverview} from "@/modules/report/owner-overview";
-import {Icon,type IconName} from "../components/icons";
+import {Icon,type IconName} from "../../components/icons";
 export default async function Dashboard(){
  const actor=await requirePage();
  if(actor.role==="ADMIN")redirect("/admin");
