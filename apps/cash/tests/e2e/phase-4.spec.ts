@@ -1,3 +1,4 @@
+import { sessionCookies } from "../../src/modules/auth/secrets";
 import { dashboardLink } from "./dashboard-navigation";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
@@ -275,10 +276,13 @@ for (const size of sizes) {
         .getByRole("dialog")
         .getByRole("button", { name: "Konfirmasi", exact: true })
         .click();
+      await expect(page.getByText("Alamat /member/" + slug + " telah dikunci.")).toBeVisible();
+      await page.getByRole("button", { name: "Edit identitas kas" }).click();
       await expect(page.getByLabel("Slug portal")).toHaveAttribute(
         "readonly",
         "",
       );
+      await page.keyboard.press("Escape");
       await expect(page.getByLabel("Alamat publik")).toHaveValue(
         process.env.APP_ORIGIN + "/member/" + slug,
       );
@@ -398,9 +402,18 @@ for (const size of sizes) {
         test.info().outputPath("laporan-publik.pdf"),
         publicPdfBytes,
       );
-      expect(
-        (await request.get("/api/customer/export?format=csv")).status(),
-      ).toBe(403);
+      const exportUrl = "/api/customer/export?format=csv";
+      // An admin session alone supplies no customer cookie. Replaying the
+      // valid admin token in the customer namespace must also be rejected.
+      expect((await request.get(exportUrl)).status()).toBe(401);
+      const adminCookie = (await request.storageState()).cookies.find(
+        ({ name }) => name === sessionCookies.admin,
+      );
+      expect(adminCookie).toBeDefined();
+      const replay = await request.get(exportUrl, {
+        headers: { Cookie: sessionCookies.customer + "=" + adminCookie!.value },
+      });
+      expect(replay.status()).toBe(403);
 
       for (const [key, title, screen] of [
         ["members", "Anggota", "anggota"],
@@ -425,7 +438,7 @@ for (const size of sizes) {
       const adminPage = await admins.newPage();
       try {
         await adminPage.goto("/admin");
-        await capture(adminPage, "admin-ringkasan", "Administrasi");
+        await capture(adminPage, "admin-ringkasan", "Ringkasan");
         for (const [key, title] of [
           ["pelanggan", "Pelanggan"],
           ["paket", "Paket Langganan"],
