@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import pg from 'pg';
 import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import {saveProfile} from '../../src/server/profile.mjs';
-import {db,tenantTask} from '../../src/server/db.mjs';
+import {db,runtimeRoleReady,tenantTask} from '../../src/server/db.mjs';
 import {saveService,saveCustomer,createOrder,changeStatus,receivePayment,recordComplaint,privateLink} from '../../src/server/service.mjs';
 const product='laundry';
 if(process.env.PRODUCT_TEST_ONLY!=='1'||!new RegExp('^'+product+'_test_[a-f0-9]{12}$').test(new URL(process.env.MIGRATION_DATABASE_URL).pathname.slice(1)))throw Error('Disposable fixture required');
@@ -64,4 +64,12 @@ test('pooled connections discard context on rollback and cannot switch roles or 
   for(const role of ['control','migrator'])await assert.rejects(connections[0].query('SET ROLE '+product+'_'+role),e=>e.code==='42501');
   for(const sql of ['DELETE FROM business_audit','UPDATE business_audit SET action=action','TRUNCATE business_audit'])await assert.rejects(connections[0].query(sql),e=>e.code==='42501');
  }finally{for(const c of connections)c.release();}
+});
+
+test('readiness detects a direct control grant even with RLS enabled',async()=>{
+ assert.equal(await runtimeRoleReady(),true);
+ await seed.query('GRANT SELECT ON business_audit TO '+product+'_control');
+ try{assert.equal(await runtimeRoleReady(),false);}
+ finally{await seed.query('REVOKE SELECT ON business_audit FROM '+product+'_control');}
+ assert.equal(await runtimeRoleReady(),true);
 });

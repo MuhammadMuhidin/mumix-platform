@@ -57,3 +57,19 @@ test("common session and password policy is explicit and immutable", () => {
   assert.equal(Object.isFrozen(ARGON2_COST), true);
   assert.equal(Object.isFrozen(SESSION_COOKIE_OPTIONS), true);
 });
+
+test("runtime pools reject cross-wired, privileged and reused identities before connecting", async () => {
+  const { createTenantDatabase } = await import("./tenant-db.mjs");
+  const env = {
+    CONTROL_DATABASE_URL: "postgresql://kos_control:one@fixture/test",
+    TENANT_DATABASE_URL: "postgresql://kos_tenant:two@fixture/test",
+  };
+  for (const tenant of [
+    "kos_migrator:two@fixture/test", "kos_control:two@fixture/test",
+    "kos_tenant:%6fne@fixture/test", "kos_tenant:two@fixture/other",
+    "kos_tenant:two@fixture/test?user=kos_control", "absen_tenant:two@fixture/test",
+  ]) {
+    const {db} = createTenantDatabase({product:"kos",env:{...env,TENANT_DATABASE_URL:"postgresql://"+tenant}});
+    for (const role of ["control","tenant"]) assert.throws(() => db(role), /identity|isolated/);
+  }
+});

@@ -5,14 +5,47 @@ export class HttpError extends Error {
  constructor(status,message){super(message);this.status=status;}
 }
 const denied=()=>new HttpError(403,'Akses ditolak.');
-export function createTenantDatabase({Pool,digest,tokenPattern,env=process.env}){
+export function createTenantDatabase({product,Pool,digest,tokenPattern,env=process.env}){
  const pools=new Map();
+ function runtimeUrl(boundary){
+  let url;
+  try{url=new URL(env[boundary.toUpperCase()+'_DATABASE_URL']);}
+  catch{throw new Error('Invalid runtime database URL');}
+  if(!['kos','laundry','absen'].includes(product)||url.protocol!=='postgresql:'||!url.hostname||
+     url.username!==product+'_'+boundary||!url.password||url.pathname.length<2||url.search||url.hash){
+   throw new Error('Invalid runtime database identity');
+  }
+  return url;
+ }
+ async function runtimeRoleReady(){
+  for(const boundary of ['control','tenant']){
+   const {rows:[row]}=await db(boundary).query(`SELECT current_user=$1
+    AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication
+      OR EXISTS(SELECT FROM pg_auth_members WHERE member=r.oid OR roleid=r.oid)
+      OR has_schema_privilege('public','CREATE')
+      OR has_database_privilege(current_database(),'CREATE,TEMP'))
+    AND (SELECT count(*) FROM pg_class c WHERE c.relnamespace='public'::regnamespace
+      AND c.relname IN ('business_audit','business_requests')
+      AND c.relowner=$2::regrole AND c.relrowsecurity AND c.relforcerowsecurity
+      AND EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=c.oid AND p.polname='tenant_insert'
+        AND p.polwithcheck IS NOT NULL AND p.polroles=ARRAY[$3::text::regrole::oid])
+      AND NOT has_table_privilege(c.oid,'DELETE,TRUNCATE,TRIGGER')
+      AND CASE WHEN current_user=$3::text THEN has_table_privilege(c.oid,'SELECT') AND has_table_privilege(c.oid,'INSERT')
+        ELSE NOT has_any_column_privilege(c.oid,'SELECT,INSERT,UPDATE,REFERENCES') END)=2
+    AND NOT has_any_column_privilege('public.business_audit','UPDATE')
+    AS safe FROM pg_roles r WHERE rolname=current_user`,[product+'_'+boundary,product+'_migrator',product+'_tenant']);
+   if(row?.safe!==true)return false;
+  }
+  return true;
+ }
  function db(boundary){
   if(!['control','tenant'].includes(boundary))throw new TypeError('Unknown database boundary');
-  const key=boundary==='control'?'CONTROL_DATABASE_URL':'TENANT_DATABASE_URL',url=env[key];
-  if(typeof url!=='string'||!url.startsWith('postgresql://'))throw new Error(key+' required');
-  if(env.CONTROL_DATABASE_URL===env.TENANT_DATABASE_URL)throw new Error('Database credentials must be isolated');
-  if(!pools.has(boundary))pools.set(boundary,new Pool({connectionString:url,max:6,connectionTimeoutMillis:5000,statement_timeout:8000}));
+  if(!pools.has(boundary)){
+   const control=runtimeUrl('control'),tenant=runtimeUrl('tenant');
+   if(control.host!==tenant.host||control.pathname!==tenant.pathname||
+      decodeURIComponent(control.password)===decodeURIComponent(tenant.password))throw new Error('Database credentials must be isolated on one database');
+   pools.set(boundary,new Pool({connectionString:boundary==='control'?control.href:tenant.href,max:6,connectionTimeoutMillis:5000,statement_timeout:8000}));
+  }
   return pools.get(boundary);
  }
  async function tx(boundary,work,{readOnly=false}={}){
@@ -65,5 +98,5 @@ export function createTenantDatabase({Pool,digest,tokenPattern,env=process.env})
  async function audit(c,a,action,id,detail={}){
   await c.query('INSERT INTO business_audit(tenant_id,actor_id,action,object_id,detail) VALUES($1,$2,$3,$4,$5)',[a.tenant_id,a.account_id,action,id,JSON.stringify(detail)]);
  }
- return {db,tx,principal,adminTask,tenantTask,once,audit};
+ return {db,runtimeRoleReady,tx,principal,adminTask,tenantTask,once,audit};
 }
