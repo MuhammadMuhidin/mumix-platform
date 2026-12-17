@@ -34,9 +34,9 @@ Bootstrap dikunci di database dan menolak admin kedua. Untuk memulihkan kredensi
 ### Alur pertama
 
 1. Masuk di `/login`. Di **Paket Langganan** pada `/admin`, buat paket dengan durasi dan harga yang ditetapkan operator.
-2. Buat pelanggan. Aplikasi membuat akun dan satu tenant dalam transaksi yang sama. Kirim kata sandi sementara (berlaku 24 jam) melalui kanal privat yang telah diverifikasi.
+2. Buat pelanggan. Aplikasi membuat akun dan satu tenant dalam transaksi yang sama. Aplikasi mengantrekan email berisi tautan sekali pakai untuk menetapkan kata sandi.
 3. Buka tab **Langganan**, pilih pelanggan dan paket, dan aktifkan setelah pembayaran langganan diverifikasi.
-4. Pelanggan masuk di `/login` menggunakan email dan kata sandi sementara, lalu wajib membuat kata sandi baru tanpa memasukkan ulang kata sandi sementara. Di **Transparansi**, simpan nama dan slug, periksa pratinjau, lalu konfirmasi publikasi.
+4. Pelanggan menetapkan kata sandi melalui tautan email, lalu masuk di `/login`. Di **Transparansi**, simpan nama dan slug, periksa pratinjau, lalu konfirmasi publikasi.
 5. Uji `/member/[slug]` dari sesi anonim. Arsip, suspensi, pencabutan, atau akhir masa aktif segera menutup portal.
 
 ### Mencatat kas dan menagih iuran
@@ -141,7 +141,7 @@ Runtime Next.js standalone memproses antrean dengan role `cash_control`, tanpa a
 Jalankan `make reset-password PRODUCT=cash` sesuai [runbook pemulihan admin](../../infra/README.md#pemulihan-admin).
 Reset lokal dan produksi langsung membatalkan kode lama dan mencatat audit operator. Form dan endpoint aktivasi lama telah dihentikan.
 
-Sebelum memperbarui instalasi lama, operator harus memeriksa akun aktif tanpa hash kata sandi melalui koneksi migrator privat (`SELECT role, count(*) FROM accounts WHERE status='ACTIVE' AND password_hash IS NULL GROUP BY role;`). Jika ada, terbitkan ulang kata sandi sementara pelanggan melalui admin atau reset kata sandi admin melalui operator. Jangan menampilkan kode lama atau menghapus akun. Akun tertangguh yang belum memiliki kata sandi memerlukan reset setelah dipulihkan. Tidak diperlukan migrasi schema; histori audit dan tabel lama tetap dipertahankan.
+Sebelum memperbarui instalasi lama, operator harus memeriksa akun aktif tanpa hash kata sandi melalui koneksi migrator privat (`SELECT role, count(*) FROM accounts WHERE status='ACTIVE' AND password_hash IS NULL GROUP BY role;`). Jika ada, kirim ulang tautan penetapan kata sandi pelanggan melalui admin atau reset kata sandi admin melalui operator. Jangan menampilkan kode lama atau menghapus akun. Akun tertangguh yang belum memiliki kata sandi memerlukan reset setelah dipulihkan. Tidak diperlukan migrasi schema; histori audit dan tabel lama tetap dipertahankan.
 
 ## Proses bisnis dan batas produk
 
@@ -156,7 +156,7 @@ Hanya ADMIN dan CUSTOMER adalah role akun. Anggota merupakan record bisnis, buka
 
 ### BP-02 Onboarding dan langganan
 Landing -> pilih paket -> pesan WhatsApp admin (nomor konfigurasi) -> verifikasi pembayaran langganan manual -> ADMIN buat akun dan tenant secara atomik, beri akses onboarding aman -> CUSTOMER login -> atur kas -> publikasikan portal.
-Tidak ada self-registration. Tidak kirim password permanen melalui chat; gunakan kata sandi sementara yang dibuat server, paksa ganti password, revoke session ketika reset. Bootstrap ADMIN melalui mekanisme one-time terkontrol, tanpa default password.
+Tidak ada self-registration. Gunakan tautan email untuk penetapan dan reset kata sandi pelanggan. Reset mencabut sesi. Bootstrap ADMIN melalui mekanisme one-time terkontrol, tanpa default password.
 
 Akun: ACTIVE/SUSPENDED; tenant portal: DRAFT/PUBLISHED/ARCHIVED; entitlement: PENDING/ACTIVE/EXPIRED/REVOKED (efektif berdasarkan waktu server). Pisahkan state ini; jangan campur masa aktif dengan slug. Paket/masa aktif ditentukan admin, tanpa harga hardcoded. Catat event aktivasi, perpanjangan, pencabutan dan aktor. Pembayaran langganan MUMIX tidak boleh masuk ledger kas pelanggan.
 - Draft: CUSTOMER aktif boleh konfigurasi dan mencatat transaksi; portal tidak publik.
@@ -242,7 +242,7 @@ Tenant data ID immutable. Query, object paths, background work, cache keys dan e
 ### Infrastruktur dan operasional
 - Reverse proxy TLS; hanya app/proxy yang diekspos. Postgres, MinIO admin/API pada network privat; signed upload/download melalui aplikasi atau endpoint terbatas yang tervalidasi. Non-root app, read-only FS bila memungkinkan, health check tanpa data/secret.
 - Pisahkan DB migrator dan runtime roles, env/secrets dev/staging/prod, database/storage per environment, persistent named volumes terisolasi dengan project name jelas. Tidak ada host-wide prune/reset. Gunakan resource limits yang cocok VPS, bukan angka hardcoded.
-- Gate CI (manual selama trigger PR/push dinonaktifkan): install frozen lockfile, lint/typecheck, unit/integration, build, security scan (E2E lokal terpisah). Least privilege workflows; pin actions, jangan expose secret pada PR fork. Deploy eksplisit setelah review, concurrency lock, image immutable tag/digest, migration terkontrol, health check dan rollback yang mempertimbangkan kompatibilitas schema.
+- Gate CI (manual selama trigger PR/push dinonaktifkan): install frozen lockfile, lint/typecheck, unit/integration, build, Playwright E2E dan security scan. Least privilege workflows; pin actions, jangan expose secret pada PR fork. Deploy eksplisit setelah review, concurrency lock, image immutable tag/digest, migration terkontrol, health check dan rollback yang mempertimbangkan kompatibilitas schema.
 - Makefile produk menyediakan dev/test/build/deploy/update/backup/restore; operasi produksi mengikuti runbook. Bootstrap/admin reset command harus aman. Backup DB dan objek privat lokal sebagai default sebelum migrasi, off-site GPG/SFTP opsional; gunakan media terenkripsi dan restore drill pada environment terpisah. Backup lokal tidak melindungi kehilangan VPS. RPO/RTO disetujui sebelum launch; jangan klaim backup valid hanya dari exit code.
 - Structured logs request ID, latensi, error rate, storage/database health, tanpa PII/secret. Audit domain berbeda dari log operasional. Alert untuk error, disk, failed login, backup failure. Jangan tambah worker/Redis sampai beban atau kebutuhan reliabilitas membuktikan perlu; job sederhana dapat memakai PostgreSQL dengan lock/idempotency.
 
@@ -399,7 +399,7 @@ Jika stack.env lama ikut dipindahkan, gunakan isinya untuk memulihkan apps/cash/
 
 ### Rilis dan update
 
-Platform CI menguji aplikasi dan image produksi dengan fixture sintetis; trigger PR/push sementara nonaktif. Browser E2E (`make test-e2e`) dan drill (`bash tests/ops/drill.sh`) hanya dijalankan pada stack lokal disposable, bukan GitHub Actions. Tidak ada paket rilis otomatis. Pada host build, `make build` menghasilkan pasangan `cash-frontend:<SHA>` dan `cash-operator:<SHA>` serta image dependency. Catat ID image yang diuji, siapkan backup terverifikasi, dan jangan deploy kandidat engine ke volume produksi lama. Simpan paket rilis sebelumnya dan backup key di lokasi terpisah.
+Platform CI menguji aplikasi dan image produksi dengan fixture sintetis; trigger PR/push sementara nonaktif. Playwright E2E berjalan pada stack disposable di Full CI WSL dan lokal (`make test-e2e`). Drill pemulihan (`bash tests/ops/drill.sh`) dijalankan terpisah. Tidak ada paket rilis otomatis. Pada host build, `make build` menghasilkan pasangan `cash-frontend:<SHA>` dan `cash-operator:<SHA>` serta image dependency. Catat ID image yang diuji, siapkan backup terverifikasi, dan jangan deploy kandidat engine ke volume produksi lama. Simpan paket rilis sebelumnya dan backup key di lokasi terpisah.
 
 Jalankan `make deploy` pada instalasi kosong dan `make update` dari checkout SHA tujuan saat memperbarui. Keduanya membangun image yang belum tersedia (atau gunakan `CASH_BUILD=0` untuk mewajibkan artefak terverifikasi), memakai lock nonblocking per project, memverifikasi label image, checksum SQL, urutan histori Prisma dan hasil readiness. Wrapper hanya memperbarui penunjuk rilis sesudah frontend sehat. Pada deploy project produksi cash, setelah readiness berhasil, operator diminta email dan password 15–128 karakter hanya jika belum ada admin. Jika bootstrap gagal atau dibatalkan, rilis sehat tetap tercatat; ulangi deploy atau jalankan make admin PRODUCT=cash. Update, restart, rollback, drill dan restore tidak menjalankan bootstrap otomatis. Dev memakai `npm ci && make dev`. Untuk regresi, pasang Chromium Playwright dan jalankan `make test` pada stack dev sintetis. `make security` memasang Trivy 0.76.2 terverifikasi untuk Linux x86-64, mengaudit kedua lockfile, menjalankan aturan ESLint untuk sink berbahaya dan Gitleaks, lalu memindai lima image. Exit nonzero memblokir paket.
 
