@@ -10,9 +10,13 @@ try {
     const response = await page.goto('http://127.0.0.1:3180/', { waitUntil: 'networkidle' });
     assert.equal(response.status(), 200);
     assert.match(await page.title(), /Mumix/);
-    for (const product of ['cash', 'order', 'booking']) {
+    const products = {cash:'Kas', order:'Resto', booking:'Reservasi', kos:'Kos', laundry:'Laundry', absen:'Absen'};
+    assert.equal(await page.locator('[data-product-card]').count(), Object.keys(products).length);
+    for (const [product,name] of Object.entries(products)) {
       const card = page.locator('[data-product-card="' + product + '"]');
       assert.equal(await card.count(), 1, product);
+      assert.equal(await card.locator('h3').textContent(), 'Mumix '+name);
+      assert.ok(await card.locator('a').isVisible(), product);
       assert.equal(await card.locator('a').getAttribute('href'), 'https://' + product + '.mumix.biz.id/');
     }
     assert.equal(await page.locator('footer').count(), 1);

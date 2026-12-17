@@ -75,7 +75,7 @@ async function assertPublicPlan(page: Page, name: string) {
   const dialog = page.getByRole("dialog", { name: "Detail yang didapat" });
   for (const close of ["button", "escape"]) {
     await details.click();
-    await expect(dialog.getByRole("heading", { name: "Fitur Mumix Order" })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Fitur Mumix Resto" })).toBeVisible();
     await expect(dialog.getByRole("button")).toHaveCount(1);
     if (close === "button") await dialog.getByRole("button", { name: "Tutup", exact: true }).click();
     else await page.keyboard.press("Escape");
@@ -89,7 +89,7 @@ async function assertPublicPlan(page: Page, name: string) {
     const url = new URL(href!);
     expect(url.hostname).toBe("wa.me");
     const message = url.searchParams.get("text");
-    for (const value of ["Mumix Order", "Paket: ", "Harga: Rp50.000", "Harga normal: Rp60.000", "Hemat: 16,7%"]) expect(message).toContain(value);
+    for (const value of ["Mumix Resto", "Paket: ", "Harga: Rp50.000", "Harga normal: Rp60.000", "Hemat: 16,7%"]) expect(message).toContain(value);
     expect(message).toMatch(/Durasi: \d+ hari/);
   } else {
     await expect(card.getByRole("button", { name: "Pilih paket" })).toBeDisabled();
