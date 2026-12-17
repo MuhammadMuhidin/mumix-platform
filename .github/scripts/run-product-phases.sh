@@ -2,6 +2,28 @@
 # Sourced by product verification scripts; CI uses private, revision-bound phase state.
 source "$(dirname -- "${BASH_SOURCE[0]}")/../../infra/runner/ci-environment.sh"
 PRODUCT_PHASES=(preflight install lint typecheck unit build integration e2e dependency source image)
+# Use pass-through environment variables so docker compose arguments never
+# contain generated passwords. Limit exports to the disposable test process.
+run_tenant_integration() (
+  local key control tenant secret
+  case "$phase_product" in
+    kos|laundry) key=PRIVATE_TOKEN_SECRET ;;
+    absen) key=ATTENDANCE_QR_SECRET ;;
+    *) return 1 ;;
+  esac
+  [[ $project =~ ^${phase_product}-test-[a-f0-9]{12}$ && $db == "${phase_product}_test_${project##*-}" ]] || return 1
+  control=$(sed -n 's/^CONTROL_PASSWORD=//p' "$envfile")
+  tenant=$(sed -n 's/^TENANT_PASSWORD=//p' "$envfile")
+  secret=$(sed -n "s/^${key}=//p" "$envfile")
+  [[ $control =~ ^[0-9a-f]{64}$ && $tenant =~ ^[0-9a-f]{64}$ && $secret =~ ^[0-9a-f]{64}$ ]] || return 1
+  [[ $control != "$tenant" && $secret != "$control" && $secret != "$tenant" ]] || return 1
+  export CONTROL_DATABASE_URL="postgresql://${phase_product}_control:$control@$project-postgres:5432/$db"
+  export TENANT_DATABASE_URL="postgresql://${phase_product}_tenant:$tenant@$project-postgres:5432/$db"
+  export "$key=$secret"
+  dc --profile provision run --rm -T --no-deps -e PRODUCT_TEST_ONLY=1 \
+    -e CONTROL_DATABASE_URL -e TENANT_DATABASE_URL -e "$key" \
+    migrate --test --test-concurrency=1 'tests/integration/*.test.mjs'
+)
 phase_run() {
   printf '\n=== %s ===\n' "$1"
   "phase_$1"

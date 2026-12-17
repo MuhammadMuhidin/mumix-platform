@@ -1,7 +1,9 @@
 #!/bin/sh
 set -eu
-psql -X -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
- -v migrator="$MIGRATOR_PASSWORD" -v control="$CONTROL_PASSWORD" -v tenant="$TENANT_PASSWORD" <<'SQL'
+psql -X --single-transaction -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname "$POSTGRES_DB" --file - <<'SQL'
+\getenv migrator MIGRATOR_PASSWORD
+\getenv control CONTROL_PASSWORD
+\getenv tenant TENANT_PASSWORD
 CREATE ROLE order_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'migrator';
 CREATE ROLE order_control LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'control';
 CREATE ROLE order_tenant LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'tenant';

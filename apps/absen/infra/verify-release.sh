@@ -79,10 +79,7 @@ dc exec -T postgres sh -s -- "$project-postgres" "$db" absen_migrator MIGRATOR_P
 dc --profile provision run --rm -T --no-deps migrate
 # Running again must preserve the migration history and succeed.
 dc --profile provision run --rm -T --no-deps migrate
-control_password=$(sed -n 's/^CONTROL_PASSWORD=//p' "$envfile")
-tenant_password=$(sed -n 's/^TENANT_PASSWORD=//p' "$envfile")
-fixture_secret=$(sed -n 's/^ATTENDANCE_QR_SECRET=//p' "$envfile")
-dc --profile provision run --rm -T --no-deps -e PRODUCT_TEST_ONLY=1 -e "CONTROL_DATABASE_URL=postgresql://absen_control:$control_password@$project-postgres:5432/$db" -e "TENANT_DATABASE_URL=postgresql://absen_tenant:$tenant_password@$project-postgres:5432/$db" -e "ATTENDANCE_QR_SECRET=$fixture_secret" migrate --test --test-concurrency=1 'tests/integration/*.test.mjs'
+run_tenant_integration
 # Bootstrap only the disposable test stack; password stays on stdin.
 fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 if [[ $CI_RUN_E2E == true ]]; then printf '%s\n' "$fixture_password" > "$phase_root/admin-password"; fi
