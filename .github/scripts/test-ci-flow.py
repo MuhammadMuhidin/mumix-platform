@@ -261,10 +261,18 @@ esac
 
     def test_browser_bootstrap_preserves_audited_accounts(self):
         booking = (ROOT / "apps/booking/infra/verify-release.sh").read_text()
-        ordered(booking, 'CREATE DATABASE :"fixture" TEMPLATE :"source"',
-                'REVOKE ALL ON DATABASE :"fixture" FROM PUBLIC',
-                'booking_runtime:$runtime_password@$project-postgres:5432/$integration_db',
-                '-e BOOKING_TEST_DATABASE_URL migrate --test', 'scripts/admin.mjs fixture-admin')
+        ordered(booking, 'migrate scripts/verify-roles.mjs', 'infra/retire-runtime.sql',
+                'legacy="${db}_legacy"', 'upgrade="${db}_upgrade"',
+                'migrate tests/upgrade.mjs', 'pg_dump -U postgres -Fc "$legacy"',
+                'createdb -U postgres "$upgrade"', 'pg_restore --exit-on-error --single-transaction',
+                'POSTGRES_DB="$upgrade" postgres sh <infra/init-db.sh', 'for attempt in 1 2',
+                'BOOKING_DB_NAME="$upgrade"', 'migrate scripts/verify-roles.mjs',
+                'infra/retire-runtime.sql', 'Preserved tenant',
+                'BOOKING_DB_NAME="$upgrade" dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 migrate --test',
+                'scripts/admin.mjs fixture-admin')
+        init = (ROOT / "apps/booking/infra/init-db.sh").read_text()
+        self.assertIn("REVOKE ALL ON DATABASE %I FROM PUBLIC", init)
+        self.assertNotIn("booking_runtime:", booking)
         order = (ROOT / "apps/order/tests/e2e/run.sh").read_text()
         self.assertNotRegex(order, r"(?i)(DELETE FROM|TRUNCATE)\s+accounts")
         ordered(order, 'ORDER_TEST_ADMIN_FILE', 'ci-admin-[0-9a-f]{12}', 'admin_args=(reset-password)',
