@@ -18,7 +18,7 @@ jobs:
     name: Preparation
     outputs:
       daemon: ${{ steps.prepare.outputs.daemon }}
-    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    runs-on: self-hosted
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -33,7 +33,7 @@ jobs:
     name: Landing
     needs: preparation
     if: ${{ inputs.product == 'all' || inputs.product == 'landing' }}
-    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    runs-on: self-hosted
     timeout-minutes: 60
     env:
       PRODUCT: landing
@@ -94,7 +94,7 @@ jobs:
     name: Order
     needs: preparation
     if: ${{ inputs.product == 'all' || inputs.product == 'order' }}
-    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    runs-on: self-hosted
     timeout-minutes: 120
     env:
       PRODUCT: order
@@ -153,7 +153,7 @@ jobs:
     name: Booking
     needs: preparation
     if: ${{ inputs.product == 'all' || inputs.product == 'booking' }}
-    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    runs-on: self-hosted
     timeout-minutes: 120
     env:
       PRODUCT: booking
@@ -211,7 +211,7 @@ jobs:
     name: Cash
     needs: preparation
     if: ${{ inputs.product == 'all' || inputs.product == 'cash' }}
-    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    runs-on: self-hosted
     timeout-minutes: 120
     env:
       PRODUCT: cash
@@ -280,7 +280,7 @@ jobs:
     name: Kos
     needs: preparation
     if: ${{ inputs.product == 'all' || inputs.product == 'kos' }}
-    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    runs-on: self-hosted
     timeout-minutes: 120
     env:
       PRODUCT: kos
@@ -298,7 +298,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -338,7 +338,7 @@ jobs:
     name: Laundry
     needs: preparation
     if: ${{ inputs.product == 'all' || inputs.product == 'laundry' }}
-    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    runs-on: self-hosted
     timeout-minutes: 120
     env:
       PRODUCT: laundry
@@ -356,7 +356,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -396,7 +396,7 @@ jobs:
     name: Absen
     needs: preparation
     if: ${{ inputs.product == 'all' || inputs.product == 'absen' }}
-    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    runs-on: self-hosted
     timeout-minutes: 120
     env:
       PRODUCT: absen
@@ -414,7 +414,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -453,7 +453,7 @@ jobs:
   shared:
     name: Shared Platform
     needs: preparation
-    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    runs-on: self-hosted
     timeout-minutes: 60
     env:
       PRODUCT: shared
@@ -491,7 +491,7 @@ jobs:
     name: Finish
     needs: [preparation, landing, order, booking, cash, kos, laundry, absen, shared]
     if: always()
-    runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]
+    runs-on: self-hosted
     timeout-minutes: 10
     env:
       PRODUCT: ${{ inputs.product }}

@@ -39,7 +39,7 @@ class FlowTests(unittest.TestCase):
         for product in GATES[:-1]:
             section = re.search(rf"(?ms)^  {product}:\n(.*?)(?=^  [a-z_]+:\n|\Z)", source).group(1)
             self.assertIn("needs: preparation", section)
-            self.assertIn("runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]", section)
+            self.assertIn("runs-on: self-hosted", section)
             self.assertIn(f"inputs.product == '{product}'", section)
             self.assertIn("persist-credentials: false", section)
             ordered(section, "wsl-ci.sh preflight", "wsl-ci.sh start-full",
