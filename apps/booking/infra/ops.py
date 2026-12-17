@@ -228,6 +228,19 @@ def rollout(action, prior, pending, record_path, pending_path):
     pending_path.unlink()
     print("Booking release ready:",revision)
 
+def validate_config(values):
+    shared_config.normalize_resources(values, RESOURCE_ALIASES)
+    require(set(values)-{"WHATSAPP_NUMBER","TRUST_PROXY_IP","RUNTIME_PASSWORD"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+    require(not values.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",values["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
+    require(values.get("TRUST_PROXY_IP","no") in {"yes","no"},"TRUST_PROXY_IP harus yes atau no.")
+    credentials = KEYS + (("RUNTIME_PASSWORD",) if "RUNTIME_PASSWORD" in values else ())
+    require(all(re.fullmatch("[a-f0-9]{64}",values[k]) for k in credentials) and len({values[k] for k in credentials})==len(credentials),"Secret harus unik dan hex 32 byte.")
+    require(values["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")
+    require(values["APP_PORT"].isdigit() and 1024<=int(values["APP_PORT"])<=65535,"Port tidak valid.")
+    for k in BUDGETS:
+        require(shared_config.valid_cpu(values[k]) if k.endswith("CPUS") else shared_config.valid_memory(values[k]),"Isi anggaran "+k)
+
+
 def extend_legacy_config(path, values, prior, pending):
     if "RUNTIME_PASSWORD" not in values or all(k in values for k in ROLE_KEYS):
         return
@@ -240,6 +253,7 @@ def extend_legacy_config(path, values, prior, pending):
     additions = {k: secrets.token_hex(32) for k in ROLE_KEYS}
     require(len(set(legacy + list(additions.values()))) == len(legacy) + len(ROLE_KEYS),
             "Kredensial Booking tidak unik.")
+    validate_config({**values, **additions})
     original = path.read_text()
     operator_state.write_text(path, original + ("" if original.endswith("\n") else "\n") +
                               "".join(k+"="+v+"\n" for k,v in additions.items()))
@@ -296,16 +310,7 @@ def main():
         settings = shared_config.read(cfg)
         if action in ("config","deploy","update"):
             extend_legacy_config(cfg,settings,read_record(STATE/"release.json"),read_record(STATE/"pending.json"))
-        shared_config.normalize_resources(settings, RESOURCE_ALIASES)
-        require(set(settings)-{"WHATSAPP_NUMBER","TRUST_PROXY_IP","RUNTIME_PASSWORD"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
-        require(not settings.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",settings["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
-        require(settings.get("TRUST_PROXY_IP","no") in {"yes","no"},"TRUST_PROXY_IP harus yes atau no.")
-        credentials = KEYS + (("RUNTIME_PASSWORD",) if "RUNTIME_PASSWORD" in settings else ())
-        require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in credentials) and len({settings[k] for k in credentials})==len(credentials),"Secret harus unik dan hex 32 byte.")
-        require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")
-        require(settings["APP_PORT"].isdigit() and 1024<=int(settings["APP_PORT"])<=65535,"Port tidak valid.")
-        for k in BUDGETS:
-            require(shared_config.valid_cpu(settings[k]) if k.endswith("CPUS") else shared_config.valid_memory(settings[k]),"Isi anggaran "+k)
+        validate_config(settings)
         record=STATE/"release.json"
         prior=read_record(record)
         pending_path=STATE/"pending.json"

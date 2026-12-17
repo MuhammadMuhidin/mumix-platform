@@ -11,6 +11,32 @@ ops=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ops)
 
 class BookingOps(unittest.TestCase):
+    def test_legacy_config_extends_once_only_after_validation(self):
+        keys = [k for k in ops.KEYS if k not in ops.ROLE_KEYS] + ["RUNTIME_PASSWORD"]
+        old = {k: f"{i:064x}" for i,k in enumerate(keys,1)}
+        old.update({k: "1" if k.endswith("CPUS") else "512m" for k in ops.BUDGETS})
+        old.update(APP_ORIGIN="https://booking.mumix.biz.id", APP_PORT="3150")
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root)/".env"
+            original = "# preserved\n" + "\n".join(k+"="+v for k,v in old.items())
+            path.write_text(original)
+            path.chmod(0o600)
+            prior = {"schema":{"0017_tenant_business_rls.sql":"x"}}
+            for bad in [{"APP_PORT":"0"},{"CONTROL_PASSWORD":"1"*64},{"EXTRA":"no"}]:
+                with self.assertRaises(SystemExit):
+                    ops.extend_legacy_config(path,{**old,**bad},prior,None)
+                self.assertEqual(path.read_text(),original)
+            with self.assertRaises(SystemExit):
+                ops.extend_legacy_config(path,old,prior,{"action":"update"})
+            ops.extend_legacy_config(path,old,prior,None)
+            extended = path.read_text()
+            self.assertTrue(extended.startswith(original+"\n"))
+            self.assertEqual(ops.shared_config.read(path),old)
+            self.assertEqual(len(set(old[k] for k in keys+list(ops.ROLE_KEYS))),len(keys)+3)
+            ops.extend_legacy_config(path,old,prior,{"action":"update"})
+            self.assertEqual(path.read_text(),extended)
+            self.assertEqual(path.stat().st_mode & 0o777,0o600)
+
     def test_postgres_healthcheck_expands_inside_container(self):
         compose = (ops.ROOT / "docker-compose.yml").read_text()
         probe = next(line for line in compose.splitlines() if "pg_isready" in line)

@@ -87,7 +87,24 @@ dc --profile provision run --rm -T --no-deps migrate
 dc --profile provision run --rm -T --no-deps migrate
 dc --profile provision run --rm -T --no-deps migrate scripts/verify-roles.mjs
 dc exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d "$db" <infra/retire-runtime.sql
-dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 migrate --test --test-concurrency=1 'tests/integration/*.test.mjs'
+# Restore a genuine 0017 archive before exercising the cutover. Leave the
+# fresh database empty for browser bootstrap, including its first admin.
+legacy="${db}_legacy"
+upgrade="${db}_upgrade"
+dc exec -T postgres createdb -U postgres "$legacy"
+dc exec -T -e POSTGRES_DB="$legacy" postgres sh <infra/init-db.sh
+BOOKING_DB_NAME="$legacy" dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 migrate tests/upgrade.mjs
+dc exec -T postgres pg_dump -U postgres -Fc "$legacy" >"$phase_root/legacy.dump"
+dc exec -T postgres createdb -U postgres "$upgrade"
+dc exec -T postgres pg_restore --exit-on-error --single-transaction -U postgres -d "$upgrade" <"$phase_root/legacy.dump"
+dc exec -T -e POSTGRES_DB="$upgrade" postgres sh <infra/init-db.sh
+for attempt in 1 2; do
+  BOOKING_DB_NAME="$upgrade" dc --profile provision run --rm -T --no-deps migrate
+done
+BOOKING_DB_NAME="$upgrade" dc --profile provision run --rm -T --no-deps migrate scripts/verify-roles.mjs
+dc exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d "$upgrade" <infra/retire-runtime.sql
+[[ "$(dc exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d "$upgrade" -c "SELECT name FROM tenants WHERE slug='upgrade-fixture'")" == 'Preserved tenant' ]]
+BOOKING_DB_NAME="$upgrade" dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 migrate --test --test-concurrency=1 'tests/integration/*.test.mjs'
 # Bootstrap only the disposable test stack; password stays on stdin.
 fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 if [[ $CI_RUN_E2E == true ]]; then printf '%s\n' "$fixture_password" > "$phase_root/admin-password"; fi
