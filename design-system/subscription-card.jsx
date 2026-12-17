@@ -1,10 +1,15 @@
 'use client';
-import {useId,useRef} from 'react';
+import {useId,useRef,useSyncExternalStore} from 'react';
+
+const subscribe=()=>()=>{};
+const hydrated=()=>true;
+const server=()=>false;
 
 /** Presentation only: amounts, eligibility, feature copy and contact URL are provided by the product.
  * @param {{name:string, price:string, duration:string, reference:string|null, savings:string|null, monthly:string|null, featured:boolean, description:string|null, href:string|null, details:{product:string,features:string[],scope:string,expiry:string}}} props
  */
 export default function SubscriptionCard({name,price,duration,reference,savings,monthly,featured,description,href,details}){
+ const interactive=useSyncExternalStore(subscribe,hydrated,server);
  const dialog=useRef(null),trigger=useRef(null),title=useId(),heading=useRef(null);
  function openDetails(){
   const modal=dialog.current;
@@ -21,7 +26,7 @@ export default function SubscriptionCard({name,price,duration,reference,savings,
   {monthly&&<p className="mumix-subscription-meta">Setara {monthly} per bulan</p>}
   {description?.trim()&&<p className="mumix-subscription-description">{description}</p>}
   <div className="mumix-subscription-actions">
-   <button ref={trigger} className="mumix-subscription-details" type="button" aria-haspopup="dialog" onClick={openDetails}><span aria-hidden="true">ⓘ</span><span>Lihat detail yang didapat</span><span aria-hidden="true">›</span></button>
+   <button ref={trigger} disabled={!interactive} className="mumix-subscription-details" type="button" aria-haspopup="dialog" onClick={openDetails}><span aria-hidden="true">ⓘ</span><span>Lihat detail yang didapat</span><span aria-hidden="true">›</span></button>
    {href?<a className="mumix-subscription-cta" href={href} target="_blank" rel="noopener noreferrer">Pilih paket <span aria-hidden="true">→</span></a>:<><button className="mumix-subscription-cta" type="button" disabled>Pilih paket</button><p className="mumix-subscription-meta">Pemesanan WhatsApp belum tersedia.</p></>}
   </div>
   <dialog ref={dialog} className="mumix-subscription-dialog" aria-labelledby={title} onClose={()=>trigger.current?.focus()} onClick={e=>{if(e.target===e.currentTarget)dialog.current?.close();}}>
