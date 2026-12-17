@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
-import { test, after } from 'node:test';
+import { test, before, after } from 'node:test';
 import pg from 'pg';
 import { createMailer, hashToken, openToken } from '../../src/shared/password-email/index.mjs';
 import { createRecovery } from '../../src/shared/password-email/recovery.mjs';
@@ -11,7 +11,21 @@ if (process.env.BOOKING_TEST_ONLY !== '1' || !url || !/^booking_test_[a-z0-9_]+$
   throw new Error('Disposable booking_test_* database required');
 }
 const pool = new pg.Pool({ connectionString: url });
-after(() => pool.end());
+// A replay may share a database with earlier fixtures encrypted using
+// another key. Hold those rows as a competing worker for this suite only.
+let previousJobs;
+before(async () => {
+  previousJobs = await pool.connect();
+  await previousJobs.query('BEGIN');
+  await previousJobs.query("SELECT id FROM customer_password_outbox WHERE status IN ('queued','processing') FOR UPDATE");
+});
+after(async () => {
+  if (previousJobs) {
+    try { await previousJobs.query('ROLLBACK'); }
+    finally { previousJobs.release(); }
+  }
+  await pool.end();
+});
 
 const env = {
   SMTP_HOST: 'smtp.example.test', SMTP_PORT: '587', SMTP_SECURE: 'false', SMTP_REQUIRE_TLS: 'true',

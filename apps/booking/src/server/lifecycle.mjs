@@ -96,7 +96,7 @@ async function requestChange(c,t,b,x,actor){
  const row=(await c.query(`INSERT INTO ${actor?'reschedules':'pending_changes'}(tenant_id,booking_id,starts_at,ends_at,total,hold_until,state,snapshot) VALUES($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING *`,[t.id,b.id,x.start,x.end,p.time.total,hold,JSON.stringify(snap)])).rows[0];
  for(const p2 of p.allocations)await c.query('INSERT INTO allocations(tenant_id,booking_id,resource_id,session_id,reschedule_id,starts_at,ends_at,quantity) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[t.id,b.id,p2.resourceId,p2.sessionId,row.id,new Date(p.time.from),new Date(p.time.to),p2.quantity]);
  const result=policy.confirmation==='auto'&&extra===0?await swap(c,t,b,row,actor):{id:row.id,status:'pending',extra,holdUntil:hold.toISOString()};
- await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,'reschedule:'+b.id,x.key,fp,JSON.stringify(result)]);
+ await c.query(`INSERT INTO ${actor?'idempotency':'new_requests'}(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)`,[t.id,'reschedule:'+b.id,x.key,fp,JSON.stringify(result)]);
  if(!actor&&result.status==='pending')await c.query("SELECT booking_api.notify('booking.reschedule-requested',$1,$2)",[t.id,row.id]);
  await audit(c,t.id,actor,'reschedule_requested',b.id,{rescheduleId:row.id});return result;
 }

@@ -180,7 +180,7 @@ export async function createBooking(slug,input,a=null){
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,[t.id,id,s.id,status,x.start,x.end,hold,x.participants,time.total,time.upfront,JSON.stringify(snapshot),x.customerName,phone,JSON.stringify(answers),a?'manual':'public',a?.id??null,digest(raw),digest(checkin)]);
  for(const p of allocations)await c.query('INSERT INTO allocations(tenant_id,booking_id,resource_id,session_id,starts_at,ends_at,quantity) VALUES($1,$2,$3,$4,$5,$6,$7)',[t.id,id,p.resourceId,p.sessionId,new Date(time.from),new Date(time.to),p.quantity]);
  const result={id,status,total:time.total,upfront:time.upfront,holdUntil:hold?.toISOString()??null};
- await c.query('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[t.id,action,x.key,fingerprint,JSON.stringify(result)]);
+ await c.query(`INSERT INTO ${a?'idempotency':'new_requests'}(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)`,[t.id,action,x.key,fingerprint,JSON.stringify(result)]);
  if(!a)await c.query("SELECT booking_api.notify('booking.created',$1,$2)",[t.id,id]);
   await audit(c,t.id,a?.id??null,'booking_created',id);return {...result,token:raw};
  };

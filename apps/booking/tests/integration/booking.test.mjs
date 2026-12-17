@@ -159,6 +159,11 @@ test('public catalog exposes only business closure intervals and blocks booking'
  const r=(await business('SELECT id FROM resources WHERE tenant_id=$1 LIMIT 1',[f.t])).rows[0];
  await catalogCommand(owner.actor,{action:'block',data:{resourceId:r.id,start:f.range.start,end:f.range.end,reason:'Facility private'}});
  const data=await publicCatalog(f.slug);
+ for(const actor of [owner.actor,(await accountFor(f.t,'staff')).actor]){
+  const operator=await publicCatalog(null,actor);
+  assert.equal(operator.tenant.slug,f.slug);
+  assert.deepEqual(operator.services,data.services);
+ }
  assert.equal(data.tenant.closures.length,1);
  assert.deepEqual(Object.keys(data.tenant.closures[0]).sort(),['ends_at','starts_at']);
  assert.ok(isClosedDate(date,data.tenant));
@@ -697,6 +702,14 @@ test('public slug and tenant alone cannot read PII or settle a booking, token on
   await assert.rejects(c.query("UPDATE bookings SET status='completed'"),e=>e.code==='42501');
   throw Error('abort public transaction');
  },{slug:f.slug}).catch(e=>assert.equal(e.message,'abort public transaction'));
+ await assert.rejects(publicTx(async c=>{
+  await tenantScope(c,f.t);
+  await privateBooking(c,first.token);
+  const key=randomBytes(32).toString('hex');
+  await c.query("SELECT set_config('booking.request_key',$1,true)",[key]);
+  await c.query("INSERT INTO new_requests(tenant_id,action,key,request_hash,result) VALUES($1,'public_book',$2,$3,$4)",
+   [f.t,key,'a'.repeat(64),{id:second.id}]);
+ },{slug:f.slug}),e=>e.code==='44000');
  assert.equal((await db('public').query('SELECT * FROM booking_api.bookings')).rowCount,0);
  assert.equal((await status(first.token)).status,'confirmed');
 });

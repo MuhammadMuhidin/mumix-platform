@@ -66,6 +66,8 @@ export async function runtimeRoleReady({beforeRetirement=false}={}){
     WHEN 'booking_control' THEN has_table_privilege('public.sessions','INSERT') AND has_table_privilege('public.notification_outbox','UPDATE')
     WHEN 'booking_tenant' THEN has_table_privilege('public.ledger','INSERT') AND has_function_privilege('public.valid_operator(uuid,text,text)','EXECUTE')
     WHEN 'booking_public' THEN has_table_privilege('booking_api.bookings','SELECT')
+      AND has_column_privilege('booking_api.new_requests','result','INSERT')
+      AND NOT has_any_column_privilege('booking_api.idempotency','INSERT,UPDATE')
       AND has_function_privilege('public.resolve_private_booking(text)','EXECUTE')
       AND NOT has_any_column_privilege('public.accounts','SELECT,INSERT,UPDATE')
     ELSE false END

@@ -80,7 +80,7 @@ Migrasi/integrasi/E2E hanya DB/stack disposable; bootstrap lokal `npm run admin 
 Readiness kanonis `/api/health/ready`; endpoint `/api/health` tetap kompatibel dengan operator lama. Readiness memvalidasi role runtime least-privilege, akses schema/tabel dan storage; `/api/health/live` hanya liveness. Probe memeriksa katalog melalui setiap pool. Uji perilaku RLS tetap diperlukan.
 
 ### Isolasi database bisnis (RLS)
-Migrasi 0017 mengaktifkan FORCE RLS untuk 17 tabel bisnis. Migrasi 0018 memisahkan akses dan menambahkan RLS untuk tenants, accounts, sessions, subscriptions dan audit_events.
+Migrasi 0017 mengaktifkan FORCE RLS untuk 17 tabel bisnis. Migrasi 0018 memisahkan akses dan menambahkan RLS untuk tenants, accounts, sessions, subscriptions dan audit_events. Migrasi 0019 mensyaratkan bukti akses ke reservasi privat yang sama saat menyimpan hasil permintaan publik untuk retry.
 
 | Identitas | Akses |
 | --- | --- |
