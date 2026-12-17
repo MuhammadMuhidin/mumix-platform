@@ -1,6 +1,6 @@
 # Backup sebelum migrasi
 
-Runbook ini berlaku untuk Kas (`cash`), Resto (`order`) Reservasi (`booking`), Kos (`kos`), Laundry (`laundry`), dan Absen (`absen`); gunakan ID teknis existing pada perintah dan state backup.
+Runbook ini berlaku untuk Kas (`cash`), Resto (`order`), Reservasi (`booking`), Kos (`kos`), Laundry (`laundry`), dan Absen (`absen`); gunakan ID teknis existing pada perintah dan state backup.
 
 Gunakan `make update PRODUCT=booking`, `make update PRODUCT=order`,
 `make update PRODUCT=cash`, atau
@@ -61,3 +61,11 @@ tetap diterima selama tidak writable oleh grup/publik. Landing tidak memiliki
 state backup. Preflight tidak mengubah izin, owner, arsip atau volume existing.
 Perbaiki hanya path yang dilaporkan setelah memeriksa owner dan jenis direktori;
 jalankan make sebagai operator, bukan sudo. Cash recovery override tetap terpisah.
+
+## Cutover Reservasi 0018
+
+1. Simpan konfigurasi 0600, state, kunci SMTP dan token, database serta objek privat asli. Pastikan salinan dapat dipulihkan. Selesaikan rollout pending pada revisi yang sesuai sebelum memulai upgrade. Jangan mengganti engine pada volume lama.
+2. Jalankan `make config PRODUCT=booking`. Operator menerima satu file asli, `.env` atau `.state/booking/stack.env`. Jika hanya kredensial lama tersedia, operator menambahkan CONTROL_PASSWORD, TENANT_PASSWORD dan PUBLIC_PASSWORD unik sekali. Ia mempertahankan MIGRATOR_PASSWORD dan RUNTIME_PASSWORD. Jika sebagian kunci hilang, pulihkan salinan lengkap. Simpan salinan konfigurasi yang sudah diperluas sebelum update.
+3. `make update PRODUCT=booking` memverifikasi rilis dan histori sebelumnya, menghentikan frontend, memeriksa backup, lalu menyediakan role melalui stdin. Operator menguji login pada database yang sama sebelum migrasi mengubah grant. SQL 0018 mencabut akses lama dalam transaksi. Setelah ketiga pool lulus pemeriksaan, operator menolak sesi legacy aktif, menetapkan `booking_runtime NOLOGIN PASSWORD NULL` dan mencabut CONNECT. Nama role tetap tersedia untuk replay migrasi historis.
+4. Jalankan `make verify PRODUCT=booking` dan periksa `python3 -B infra/deploy/database-security.py booking`. Uji login, isolasi tenant, katalog, token privat dan rekonsiliasi sebelum membuka trafik.
+5. Bila gagal, pertahankan pending, arsip dan konfigurasi. Periksa checksum, kredensial dan sesi lama. Hentikan klien lama secara terkontrol, perbaiki sumber masalah lalu ulangi update pada revisi yang kompatibel. Role yang sudah ada tidak diganti sandinya. Setelah perubahan schema, jangan menyalakan image lama atau memberi ulang akses legacy. Bila perlu memulihkan rilis sebelumnya, pulihkan database dan objek yang cocok di lingkungan terisolasi dengan konfigurasi dan image rilis tersebut. Verifikasi integritas dan rencanakan rekonsiliasi sebelum cutover.

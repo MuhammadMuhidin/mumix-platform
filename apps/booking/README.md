@@ -35,7 +35,7 @@ SaaS reservasi jasa/fasilitas: satu tenant, cabang, slug dan langganan; `booking
 - Sweep Node saat startup dan 60 detik setelah sweep sebelumnya, tanpa container baru; pantau `booking_reconcile_success`. Kebijakan waktu di `src/domain/lifecycle-clock.mjs`.
 - Token status/check-in terpisah, HMAC/hash, plaintext hanya saat penerbitan, tanpa log/referer eksternal/data publik. Jangan rotasi BOOKING_TOKEN_SECRET tanpa migrasi token. Origin check, batas JSON/image/upload/retry/pagination/rate/horizon (bukan tier paket), private upload scan/re-encode; hanya akses setelah bersih. Proxy wajib overwrite X-Real-IP sebelum TRUST_PROXY_IP; jika tidak, limit konservatif bersama. Redaksi token URL/nonaktifkan access log ingress.
 - Admin mendaftarkan pemilik dengan email. Tautan pengaturan berlaku 24 jam. Tautan reset dari `/login` berlaku 30 menit dan tersedia untuk pemilik berstatus Normal atau Terbatas ketika akun masih aktif, termasuk saat langganan kedaluwarsa. Kata sandi baru dan pencabutan sesi akun pemilik yang terkait tercatat dalam satu transaksi. Admin masuk melalui `/login?area=admin`. Pelanggan masuk melalui `/login`. Staf dan pelanggan mengikuti [siklus akun dan implikasi migrasi](../../README.md#siklus-kata-sandi-akun).
-- Sesi PostgreSQL hash, cookie host-only HttpOnly, SameSite=Lax, Secure pada HTTPS, 8 jam tetap. Home/login validasi server; sesi valid ke dashboard, invalid/expired/revoked/blocked tidak berhak akses; logout cabut sesi.
+- Sesi PostgreSQL hash, cookie host-only HttpOnly, SameSite=Strict, Secure, durasi absolut 12 jam. Home/login validasi server; sesi valid ke dashboard, invalid/expired/revoked/blocked tidak berhak akses; logout cabut sesi.
 
 ## Operasi
 
@@ -51,7 +51,7 @@ git pull --ff-only
 make update PRODUCT=booking
 make verify PRODUCT=booking
 ```
-`apps/booking/.env` 0600; FRONTEND/POSTGRES/MINIO _CPUS/_MEMORY (budget scanner di root platform), `make resources PRODUCT=booking`; legacy .state/booking/stack.env diterima jika .env belum ada, pindahkan asli jangan ganti secret. WHATSAPP_NUMBER=628... tanpa +; jika kosong tombol paket nonaktif. Ulangi config setelah pengisian. Runtime DATABASE_URL, MIGRATION_DATABASE_URL, APP_ORIGIN, BOOKING_TOKEN_SECRET unik stabil, S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY/S3_SECRET_KEY, CLAMAV_HOST.
+`apps/booking/.env` 0600; FRONTEND/POSTGRES/MINIO _CPUS/_MEMORY (budget scanner di root platform), `make resources PRODUCT=booking`; legacy .state/booking/stack.env diterima jika .env belum ada, pindahkan asli jangan ganti secret. WHATSAPP_NUMBER=628... tanpa +; jika kosong tombol paket nonaktif. Ulangi config setelah pengisian. Operator memakai MIGRATION_DATABASE_URL. Frontend memakai CONTROL_DATABASE_URL, TENANT_DATABASE_URL, PUBLIC_DATABASE_URL, APP_ORIGIN, BOOKING_TOKEN_SECRET unik stabil, S3_ENDPOINT/S3_BUCKET/S3_ACCESS_KEY/S3_SECRET_KEY, CLAMAV_HOST.
 
 Operator build, checksum, migrasi, bootstrap admin via stdin jika belum ada, readiness lalu release; data/secret existing tidak direset. `make admin PRODUCT=booking` bootstrap saja. Reset admin aktif: `make reset-password PRODUCT=booking` sesuai [runbook pemulihan admin](../../infra/README.md#pemulihan-admin).
 
@@ -75,9 +75,20 @@ bash infra/verify-release.sh
 # Typecheck JavaScript terpisah (setelah npm ci)
 npm run typecheck
 ```
-Migrasi/integrasi/E2E hanya DB/stack disposable; bootstrap lokal `npm run admin -- username` via stdin. Gate rutin membuat stack acak, menjalankan install/lint/typecheck/unit/build, operator test, migrasi, integrasi runtime-role, readiness, audit/scan; browser E2E dijalankan lokal pada stack disposable, bukan GitHub Actions; verification.json mencatat browser passed/not_run sebagai bukti otomatis, bukan syarat deploy. Uji transaksi konkuren independen, expiry-vs-proof, cancel-vs-verify, reschedule-vs-book, refund ganda, tenant A/B, role, expiry/limited/blocked, buffer/tarif lintas hari, kapasitas, QR ulang, dokumen/ekspor privat, scanner/payment failure, restart/recovery, backup+restore DB/object/secret, kamera, UX dan load. Asset race bisa meninggalkan object orphan; cocokkan inventaris DB/storage, cleanup konservatif setelah backup, jangan hapus saat outcome transaksi tidak pasti. Review grant, isolasi, keamanan dan konfigurasi UI aktual. Jangan buka trafik publik atau klaim production-ready tanpa bukti gate pada revisi yang diuji; healthy container bukan bukti penerimaan.
+Migrasi/integrasi/E2E hanya DB/stack disposable; bootstrap lokal `npm run admin -- username` via stdin. Gate rutin membuat stack acak, menjalankan install/lint/typecheck/unit/build, operator test, migrasi, integrasi runtime-role, readiness, audit/scan; Full CI WSL menjalankan Playwright pada stack disposable; verification.json mencatat browser passed/not_run sebagai bukti otomatis, bukan syarat deploy. Uji transaksi konkuren independen, expiry-vs-proof, cancel-vs-verify, reschedule-vs-book, refund ganda, tenant A/B, role, expiry/limited/blocked, buffer/tarif lintas hari, kapasitas, QR ulang, dokumen/ekspor privat, scanner/payment failure, restart/recovery, backup+restore DB/object/secret, kamera, UX dan load. Asset race bisa meninggalkan object orphan; cocokkan inventaris DB/storage, cleanup konservatif setelah backup, jangan hapus saat outcome transaksi tidak pasti. Review grant, isolasi, keamanan dan konfigurasi UI aktual. Jangan buka trafik publik atau klaim production-ready tanpa bukti gate pada revisi yang diuji; healthy container bukan bukti penerimaan.
 
-Readiness kanonis `/api/health/ready`; endpoint `/api/health` tetap kompatibel dengan operator lama. Readiness memvalidasi role runtime least-privilege, akses schema/tabel dan storage; `/api/health/live` hanya liveness. RLS tenant tetap merupakan pekerjaan terpisah, bukan dijamin oleh probe ini.
+Readiness kanonis `/api/health/ready`; endpoint `/api/health` tetap kompatibel dengan operator lama. Readiness memvalidasi role runtime least-privilege, akses schema/tabel dan storage; `/api/health/live` hanya liveness. Probe memeriksa katalog melalui setiap pool. Uji perilaku RLS tetap diperlukan.
 
 ### Isolasi database bisnis (RLS)
-Migrasi 0017 menyalakan ENABLE/FORCE RLS pada 17 tabel transaksi/katalog tenant. Setiap transaksi bisnis mengikat satu tenant dengan konteks transaction-local; private booking menggunakan resolver SECURITY DEFINER token exact yang hanya mengembalikan tenant_id dan id sebelum scope diikat. Tanpa scope, query bisnis tidak melihat baris; cross-tenant INSERT/UPDATE ditolak atau tidak menemukan baris. Runtime masih role tunggal dan dipercaya menetapkan scope yang sudah diotorisasi server: RLS ini defense-in-depth terhadap query yang kehilangan filter, bukan perlindungan terhadap runtime credential yang sudah dikompromikan atau SQL injection arbitrary. Tabel control-plane (tenants/accounts/sessions/subscriptions/audit/outbox) tidak ikut migrasi ini dan tetap membutuhkan pemisahan role tersendiri. Wajib jalankan full Booking integration/E2E pada DB disposable sebelum produksi; rollback image lama setelah schema baru tidak kompatibel.
+Migrasi 0017 mengaktifkan FORCE RLS untuk 17 tabel bisnis. Migrasi 0018 memisahkan akses dan menambahkan RLS untuk tenants, accounts, sessions, subscriptions dan audit_events.
+
+| Identitas | Akses |
+| --- | --- |
+| `booking_migrator` | Pemilik schema dan objek, hanya untuk migrasi |
+| `booking_control` | Akun, sesi, paket, langganan, outbox dan hitungan dampak suspensi melalui fungsi terbatas |
+| `booking_tenant` | Operasi bisnis dalam satu konteks tenant per transaksi, akses staf terbatas |
+| `booking_public` | Proyeksi dan fungsi terbatas di `booking_api`, dengan slug atau digest token privat |
+
+Server memeriksa otorisasi sebelum menetapkan konteks lokal transaksi. UUID tenant saja tidak membuka reservasi privat. Fungsi `resolve_private_booking` hanya mengembalikan ID tenant dan reservasi untuk digest yang tepat. RLS membatasi dampak filter yang hilang. Tetap lindungi kredensial runtime dan cegah injeksi SQL.
+
+Ikuti [runbook 0018](../../infra/deploy/MIGRATION-BACKUPS.md#cutover-reservasi-0018) sebelum update. Gate disposable menguji instalasi baru dan replay, kegagalan checksum, rollback migrasi, restore arsip 0017, retensi data, upgrade dan isolasi role. E2E memakai database instalasi baru sehingga akun tes integrasi tidak mengambil alih bootstrap admin.

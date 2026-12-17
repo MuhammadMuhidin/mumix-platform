@@ -27,3 +27,5 @@ Full CI WSL memilih `kos` atau `all`: setup, lint, typecheck, unit, build, integ
 Pemilik dapat mengubah nama usaha, alamat, kontak WhatsApp, dan zona waktu melalui Profil usaha. Zona waktu dikunci setelah histori operasional terbentuk; slug tetap ditetapkan saat provisioning. Mutasi profil mengikuti status langganan dan audit.
 
 Backup operasional privat: `(cd apps/kos && python3 -B infra/ops.py backup)` dari root, dalam maintenance window. Arsip database-only mengikuti verifier, ekspor dan restore drill bersama; lihat [runbook](../../infra/README.md#backup-kos-laundry-dan-absen). Tidak ada restore ke produksi otomatis.
+
+Playwright memeriksa layar 390 dan 1280 piksel, pembuatan paket, pencabutan sesi, pendaftaran pemilik, pengaturan kata sandi melalui outbox disposable, aktivasi manual, input kamar dan tarif dan unduhan PDF/Excel. Tes PostgreSQL memeriksa transaksi bersaing, rollback, isolasi pool dan hak audit. Jalankan melalui gate lokal agar fixture, kunci dan database uji cocok.

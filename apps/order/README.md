@@ -108,3 +108,5 @@ Kasir tetap mengikuti [siklus kata sandi operasional](../../README.md#siklus-kat
 
 ### Kontrak keamanan database
 Migrasi `20261212002000_force_tenant_rls` mewajibkan FORCE RLS pada 16 tabel yang telah mempunyai policy tenant/control. Akses owner `order_migrator` dibuat eksplisit agar fungsi SECURITY DEFINER dan migrasi existing tetap berfungsi; `order_tenant` dan `order_control` tidak memperoleh akses tambahan atau keanggotaan migrator. Wajib lulus tenant-isolation-contract dan full runtime gate sebelum rollout.
+
+Pemulihan kata sandi memakai modul kanonis `packages/shared-smtp/recovery.mjs`. Pembatasan permintaan dan validasi awal mendahului Argon2. Setelah hashing di luar transaksi, server mengunci ulang akun dan memeriksa identitas, status pengaturan, hash lama dan token sebelum mengganti kata sandi serta mencabut sesi secara atomik.
