@@ -45,7 +45,7 @@ services:
   postgres:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-kos}-postgres
-    image: kos-postgres:17.12-alpine-20261209
+    image: kos-postgres:17.12-alpine-20261217
     build: {context: ./infra, dockerfile: postgres.Dockerfile}
     pull_policy: never
     restart: unless-stopped

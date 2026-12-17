@@ -752,7 +752,8 @@ test(title, async ({ browser, page: admin }) => {
         await expect(account).not.toBeVisible();
         await row.getByRole("button", {name:"Detail akun"}).click();
         await expect(account.locator("form.order-admin-account-form")).toBeVisible();
-        await expect(account.getByText("Menunggu", {exact:true})).toBeVisible();
+        await expect(account.getByText("Menunggu reset", {exact:true})).toBeVisible();
+        await expect(account.getByText("Pengiriman email kata sandi: Menunggu pengiriman", {exact:true})).toBeVisible();
         await expect(account.getByRole("button", {name:"Kirim ulang email reset kata sandi"})).toBeVisible();
         expect(requests).toBe(1);
         await account.getByRole("button", {name:"Tutup",exact:true}).click();

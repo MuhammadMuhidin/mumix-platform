@@ -5,7 +5,12 @@ USER root
 # Patch installed distribution packages; no new toolchains in runtime.
 # gosu is used only by the upstream root entrypoint branch. This image always
 # starts as postgres, so the redundant vulnerable privilege-switch binary is removed.
-RUN apk upgrade --no-cache \
+# Keep the Alpine security floors even if the base ships older packages.
+RUN apk add --no-cache --upgrade \
+    'busybox>=1.37.0-r33' \
+    'busybox-binsh>=1.37.0-r33' \
+    'ssl_client>=1.37.0-r33' \
+    'krb5-libs>=1.22.4-r0' \
     && rm -f /usr/local/bin/gosu \
     && test "$(id -u postgres)" = 70 \
     && test -x /usr/local/bin/docker-entrypoint.sh \

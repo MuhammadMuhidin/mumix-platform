@@ -44,13 +44,13 @@ def main():
     pins = minio.findall(order)
     if len(pins) != 1:
         raise SystemExit("Order requires one pinned MinIO default.")
-    for product in ("cash", "order", "booking"):
+    for product in ("cash", "order", "booking", "kos", "laundry", "absen"):
         context = ROOT / "apps" / product
         if "'nodejs-24>=24.24.0-r0'" not in (context / "Dockerfile").read_text():
             raise SystemExit(f"{product} must enforce the patched Wolfi Node 24 floor.")
-        if product != "order" and FROM.findall((context / "infra/minio.Dockerfile").read_text()) != pins:
+        if product in ("cash", "booking") and FROM.findall((context / "infra/minio.Dockerfile").read_text()) != pins:
             raise SystemExit(f"{product} must use the same pinned MinIO as Order.")
-    print("Pinned Node bases verified for Landing, Cash, Order and Booking.")
+    print("Pinned Node bases verified for all seven applications.")
 
 
 if __name__ == "__main__":
