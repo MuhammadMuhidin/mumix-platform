@@ -30,7 +30,11 @@ test('Laundry complete mixed-service receipt, snapshot, settlement and private p
  await changeStatus(a.token,{key:k(),orderId:order.id,status:'ready'});
  await assert.rejects(changeStatus(a.token,{key:k(),orderId:order.id,status:'collected'}));
  const pay={key:k(),orderId:order.id,amount:22000,method:'cash',reference:''};
- await receivePayment(a.token,pay);await receivePayment(a.token,pay);
+ const [paid,replay]=await Promise.all([receivePayment(a.token,pay),receivePayment(a.token,pay)]);
+ assert.deepEqual(replay,paid);
+ assert.deepEqual(await receivePayment(a.token,pay),paid);
+ await assert.rejects(receivePayment(a.token,{...pay,method:'bank'}),e=>e.status===409);
+ assert.equal((await seed.query('SELECT id FROM laundry_payments WHERE order_id=$1',[order.id])).rowCount,1);
  await assert.rejects(receivePayment(a.token,{...pay,key:k(),amount:1}));
  await changeStatus(a.token,{key:k(),orderId:order.id,status:'collected'});
  await recordComplaint(a.token,{key:k(),orderId:order.id,note:'Catatan pelanggan'});
@@ -39,4 +43,25 @@ test('Laundry complete mixed-service receipt, snapshot, settlement and private p
  assert.equal(doc.status,'collected');assert.equal(Number(doc.paid),22000);assert.equal(Number(doc.lines.find(l=>l.name==='Kiloan').unitPrice),8000);
  assert.equal((await privateDocument({token:order.token},'fixture')).documentKind,'note');
  await assert.rejects(privateStatus({token:'0'.repeat(64)},'fixture'),e=>e.status===404);
+});
+
+test('pooled connections discard context on rollback and cannot switch roles or edit audit history',async()=>{
+ const a=await owner();
+ const key=randomUUID();
+ await assert.rejects(tenantTask(a.token,{write:true},async c=>{
+  await c.query("INSERT INTO business_audit(tenant_id,actor_id,action,object_id) VALUES($1,$2,'rollback',$3)",[a.id,a.account,key]);
+  throw Error('rollback fixture');
+ }),/rollback fixture/);
+ assert.equal((await seed.query('SELECT id FROM business_audit WHERE tenant_id=$1 AND object_id=$2',[a.id,key])).rowCount,0);
+ const pool=db('tenant');
+ const connections=await Promise.all(Array.from({length:6},()=>pool.connect()));
+ try{
+  for(const c of connections){
+   const row=(await c.query("SELECT nullif(current_setting('mumix.tenant_id',true),'') AS tenant,nullif(current_setting('mumix.session_hash',true),'') AS session")).rows[0];
+   assert.deepEqual(row,{tenant:null,session:null});
+   assert.equal((await c.query('SELECT * FROM laundry_services')).rowCount,0);
+  }
+  for(const role of ['control','migrator'])await assert.rejects(connections[0].query('SET ROLE '+product+'_'+role),e=>e.code==='42501');
+  for(const sql of ['DELETE FROM business_audit','UPDATE business_audit SET action=action','TRUNCATE business_audit'])await assert.rejects(connections[0].query(sql),e=>e.code==='42501');
+ }finally{for(const c of connections)c.release();}
 });

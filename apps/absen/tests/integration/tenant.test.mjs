@@ -30,9 +30,15 @@ test('Absen employee scope, QR/location, check-in/out and owner approval',async(
  const input={key:k(),assignmentId:assignment.id,event:'in',...await fresh()};
  await assert.rejects(check(first.token,{...input,fix:{...input.fix,lat:-7}}));
  await assert.rejects(check(first.token,{...input,event:'out'}));
- const entered=await check(first.token,{...input,...await fresh()});
+ const entry={...input,...await fresh()};
+ const [entered,replay]=await Promise.all([check(first.token,entry),check(first.token,entry)]);
+ assert.equal(entered.id,replay.id);
  assert.ok(entered.id);
- const out=await check(first.token,{key:k(),assignmentId:assignment.id,event:'out',...await fresh()});
+ const exit={assignmentId:assignment.id,event:'out',...await fresh()};
+ const results=await Promise.allSettled([k(),k()].map(key=>check(first.token,{...exit,key})));
+ assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+ assert.equal(results.find(r=>r.status==='rejected').reason.status,409);
+ const out=results.find(r=>r.status==='fulfilled').value;
  assert.ok(out.id);
  await assert.rejects(check(first.token,{key:k(),assignmentId:assignment.id,event:'out',...await fresh()}));
  const absence=await requestAbsence(other.token,{key:k(),assignmentId:another.id,kind:'sick',reason:'Sakit'});
@@ -42,4 +48,25 @@ test('Absen employee scope, QR/location, check-in/out and owner approval',async(
  const correction=await requestCorrection(first.token,{key:k(),assignmentId:assignment.id,proposedIn:entered.at,proposedOut:out.at,reason:'Konfirmasi waktu'});
  await decide(a.token,{key:k(),requestId:correction.id,kind:'correction',approved:true,note:'Ditinjau'});
  assert.ok((await readModel(first.token,{view:'corrections',page:1})).rows[0].approved);
+});
+
+test('pooled connections discard context on rollback and cannot switch roles or edit audit history',async()=>{
+ const a=await owner();
+ const key=randomUUID();
+ await assert.rejects(tenantTask(a.token,{write:true},async c=>{
+  await c.query("INSERT INTO business_audit(tenant_id,actor_id,action,object_id) VALUES($1,$2,'rollback',$3)",[a.id,a.account,key]);
+  throw Error('rollback fixture');
+ }),/rollback fixture/);
+ assert.equal((await seed.query('SELECT id FROM business_audit WHERE tenant_id=$1 AND object_id=$2',[a.id,key])).rowCount,0);
+ const pool=db('tenant');
+ const connections=await Promise.all(Array.from({length:6},()=>pool.connect()));
+ try{
+  for(const c of connections){
+   const row=(await c.query("SELECT nullif(current_setting('mumix.tenant_id',true),'') AS tenant,nullif(current_setting('mumix.session_hash',true),'') AS session")).rows[0];
+   assert.deepEqual(row,{tenant:null,session:null});
+   assert.equal((await c.query('SELECT * FROM shifts')).rowCount,0);
+  }
+  for(const role of ['control','migrator'])await assert.rejects(connections[0].query('SET ROLE '+product+'_'+role),e=>e.code==='42501');
+  for(const sql of ['DELETE FROM business_audit','UPDATE business_audit SET action=action','TRUNCATE business_audit'])await assert.rejects(connections[0].query(sql),e=>e.code==='42501');
+ }finally{for(const c of connections)c.release();}
 });

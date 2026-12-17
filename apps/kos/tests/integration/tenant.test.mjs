@@ -32,9 +32,14 @@ test('Kos monthly lease, automatic invoices, partial settlement, deposit and pub
  let doc=await privateStatus({token:lease.token},'fixture');
  assert.equal(doc.invoices.length,1);const invoiceId=doc.invoices[0].id;
  await addCharge(a.token,{key:k(),invoiceId,kind:'water',description:'Air',amount:25000});
- await receiveRent(a.token,{key:k(),invoiceId,amount:100000,method:'cash'});
+ const partial={key:k(),invoiceId,amount:100000,method:'cash'};
+ const [paid,replay]=await Promise.all([receiveRent(a.token,partial),receiveRent(a.token,partial)]);
+ assert.deepEqual(replay,paid);
  await assert.rejects(receiveRent(a.token,{key:k(),invoiceId,amount:325001,method:'cash'}));
- await receiveRent(a.token,{key:k(),invoiceId,amount:325000,method:'bank'});
+ const final=await Promise.allSettled([k(),k()].map(key=>receiveRent(a.token,{key,invoiceId,amount:325000,method:'bank'})));
+ assert.equal(final.filter(r=>r.status==='fulfilled').length,1);
+ assert.equal(final.find(r=>r.status==='rejected').reason.status,409);
+ assert.equal((await seed.query("SELECT key FROM business_requests WHERE tenant_id=$1 AND operation='rent_payment'",[a.id])).rowCount,2);
  await recordDeposit(a.token,{key:k(),leaseId:lease.id,direction:'received',amount:100000,note:'Deposit'});
  await recordDeposit(a.token,{key:k(),leaseId:lease.id,direction:'returned',amount:50000,note:'Pengembalian'});
  await assert.rejects(recordDeposit(a.token,{key:k(),leaseId:lease.id,direction:'returned',amount:50001,note:'Melebihi saldo'}));
@@ -43,4 +48,25 @@ test('Kos monthly lease, automatic invoices, partial settlement, deposit and pub
  assert.equal(Number(doc.invoices[0].paid),425000);
  assert.equal(Number(doc.invoices[0].rent),400000);
  await assert.rejects(saveProfile(a.token,{key:k(),name:'Fixture',address:'',contact:'',timezone:'Asia/Makassar'}));
+});
+
+test('pooled connections discard context on rollback and cannot switch roles or edit audit history',async()=>{
+ const a=await owner();
+ const key=randomUUID();
+ await assert.rejects(tenantTask(a.token,{write:true},async c=>{
+  await c.query("INSERT INTO business_audit(tenant_id,actor_id,action,object_id) VALUES($1,$2,'rollback',$3)",[a.id,a.account,key]);
+  throw Error('rollback fixture');
+ }),/rollback fixture/);
+ assert.equal((await seed.query('SELECT id FROM business_audit WHERE tenant_id=$1 AND object_id=$2',[a.id,key])).rowCount,0);
+ const pool=db('tenant');
+ const connections=await Promise.all(Array.from({length:6},()=>pool.connect()));
+ try{
+  for(const c of connections){
+   const row=(await c.query("SELECT nullif(current_setting('mumix.tenant_id',true),'') AS tenant,nullif(current_setting('mumix.session_hash',true),'') AS session")).rows[0];
+   assert.deepEqual(row,{tenant:null,session:null});
+   assert.equal((await c.query('SELECT * FROM rooms')).rowCount,0);
+  }
+  for(const role of ['control','migrator'])await assert.rejects(connections[0].query('SET ROLE '+product+'_'+role),e=>e.code==='42501');
+  for(const sql of ['DELETE FROM business_audit','UPDATE business_audit SET action=action','TRUNCATE business_audit'])await assert.rejects(connections[0].query(sql),e=>e.code==='42501');
+ }finally{for(const c of connections)c.release();}
 });
