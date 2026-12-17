@@ -1,6 +1,5 @@
-import PaginationControls from "../components/pagination-controls";
-// @ts-nocheck
 'use client';
+import PaginationControls from "../components/pagination-controls";
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Modal,Confirmation,WorkIcon} from './work-ui';
 import ReservationConsent from '../components/reservation-consent';

@@ -1,6 +1,5 @@
-import PaginationControls from "../components/pagination-controls";
-// @ts-nocheck
 'use client';
+import PaginationControls from "../components/pagination-controls";
 import PageSkeleton from '../components/page-skeleton';
 import {Modal,Empty,Notice,Stats,Tabs,Status,WorkIcon,Confirmation} from './work-ui';
 import {useEffect,useState,useCallback,useRef} from 'react';

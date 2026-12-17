@@ -14,7 +14,7 @@ export default async function ChangePasswordPage(){
     {name:"password",label:"Kata sandi baru",type:"password",autoComplete:"new-password",minLength:15,maxLength:128},
     {name:"confirmation",label:"Ulangi kata sandi",type:"password",autoComplete:"new-password",minLength:15,maxLength:128},
   ];
-  <PasswordChangeCard requiredChange={required} relogin><ActionForm path="/api/auth/customer-password" label="Simpan kata sandi" login fixed={required?{current:""}:undefined} fields={fields}/>
+  const card = <PasswordChangeCard requiredChange={required} relogin><ActionForm path="/api/auth/customer-password" label="Simpan kata sandi" login fixed={required?{current:""}:undefined} fields={fields}/>
     {required?<ActionForm path="/api/auth/logout" label="Keluar" logout/>:<Link className="mumix-auth-cancel" href="/dashboard">Batal</Link>}
   </PasswordChangeCard>;
  return required?card:<CashWorkspace>{card}</CashWorkspace>;
