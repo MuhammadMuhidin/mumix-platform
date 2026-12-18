@@ -89,7 +89,7 @@ for target in ["apps/booking/src/app/components/secure-password-field.jsx","apps
     else: path.write_bytes(source)
 print("MUMIX password fields: Cash, Order, Booking")
 
-for filename in ("password-recovery.jsx", "password-recovery.css"):
+for filename in ("password-recovery.jsx", "password-recovery.css", "login-shell.jsx", "pagination-controls.jsx", "pagination.css", "password-change-card.jsx", "email-verification-status.jsx"):
     source=(ROOT/"design-system"/filename).read_bytes()
     for directory in ["apps/booking/src/app/components","apps/cash/src/app/components","apps/order/src/app/components"]:
         path=ROOT/directory/filename
@@ -164,3 +164,62 @@ for filename in ("scroll-reveal.mjs", "scroll-reveal.css", "scroll-reveal.jsx"):
             if path.read_bytes()!=source: raise SystemExit("Scroll reveal drift: "+str(path.relative_to(ROOT)))
         else: path.write_bytes(source)
 print("MUMIX scroll reveal: four product contexts")
+
+# New independent products follow the same canonical presentation and route loading contract.
+for product in ("kos","laundry","absen"):
+    app=ROOT/"apps"/product/"src"/"app"
+    for name in ["store-nav.jsx","subscription-card.jsx","page-skeleton.jsx","landing-skeleton.jsx","landing-skeleton.css","onboarding.jsx","secure-password-field.jsx","password-recovery.jsx","password-recovery.css","login-shell.jsx","pagination-controls.jsx","pagination.css","password-change-card.jsx","email-verification-status.jsx","use-admin-refresh.jsx","copyright-year.mjs","copyright-year-view.jsx","ecosystem-footer.jsx","ecosystem-footer-data.mjs","scroll-reveal.mjs","scroll-reveal.css","scroll-reveal.jsx"]:
+        source=(ROOT/"design-system"/name).read_bytes()
+        path=app/"components"/name
+        if args.check:
+            if not path.is_file() or path.read_bytes()!=source: raise SystemExit("UI drift: "+str(path.relative_to(ROOT)))
+        else:
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(source)
+    for name in ["brand.css","dashboard.css","subscription.css","skeleton.css","onboarding.css"]:
+        source=(ROOT/"design-system"/name).read_bytes()
+        path=app/name
+        if args.check:
+            if not path.is_file() or path.read_bytes()!=source: raise SystemExit("UI drift: "+str(path.relative_to(ROOT)))
+        else:
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(source)
+    path=app/"components"/"dashboard-shell.jsx"
+    source=(ROOT/"design-system"/"dashboard-shell.jsx").read_bytes()
+    if args.check:
+        if not path.is_file() or path.read_bytes()!=source: raise SystemExit("Dashboard UI drift: "+str(path.relative_to(ROOT)))
+    else: path.write_bytes(source)
+    for page in app.rglob("page.jsx"):
+        if not (page.parent/"loading.jsx").is_file(): raise SystemExit("Missing page loading boundary: "+str(page.relative_to(ROOT)))
+print("MUMIX new product canonical UI: Kos, Laundry, Absen")
+
+# Canonical form and reference controls shared by the three new product workspaces.
+for product in ("kos","laundry","absen"):
+    path=ROOT/"apps"/product/"src/app/dashboard/operations-form.jsx"
+    source=(ROOT/"design-system/operations-form.jsx").read_bytes()
+    if args.check:
+        if not path.is_file() or path.read_bytes()!=source: raise SystemExit("Operational form drift: "+str(path.relative_to(ROOT)))
+    else:
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_bytes(source)
+
+for product in ("kos","laundry","absen"):
+    path=ROOT/"apps"/product/"src/app/dashboard/operations-workspace.jsx"
+    source=(ROOT/"design-system/operations-workspace.jsx").read_bytes()
+    if args.check:
+        if not path.is_file() or path.read_bytes()!=source: raise SystemExit("Operational workspace drift: "+str(path.relative_to(ROOT)))
+    else: path.write_bytes(source)
+
+for product in ("kos","laundry","absen"):
+    path=ROOT/"apps"/product/"src/app/dashboard/business-profile.jsx"
+    source=(ROOT/"design-system/business-profile.jsx").read_bytes()
+    if args.check:
+        if not path.is_file() or path.read_bytes()!=source: raise SystemExit("Business profile drift: "+str(path.relative_to(ROOT)))
+    else: path.write_bytes(source)
+
+for product in ("kos","laundry","absen"):
+    path=ROOT/"apps"/product/"tests/e2e/account.spec.mjs"
+    source=(ROOT/"design-system/operations-account.spec.mjs").read_bytes()
+    if args.check:
+        if not path.is_file() or path.read_bytes()!=source: raise SystemExit("Operational browser test drift: "+str(path.relative_to(ROOT)))
+    else: path.write_bytes(source)

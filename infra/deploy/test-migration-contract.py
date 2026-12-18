@@ -24,7 +24,7 @@ class MigrationContractTest(unittest.TestCase):
         self.git("config", "user.email", "ci@example.invalid")
         self.git("config", "user.name", "CI fixture")
         for group, directory in contract.GROUPS.items():
-            suffix = "0001_initial.sql" if group == "booking" else "0001_initial/migration.sql"
+            suffix = "0001_initial.sql" if group in ("booking", "kos", "laundry", "absen") else "0001_initial/migration.sql"
             self.write(directory + "/" + suffix, "SELECT 1;\n")
         self.manifest()
         self.commit()
@@ -53,6 +53,20 @@ class MigrationContractTest(unittest.TestCase):
     def check(self):
         with contextlib.redirect_stdout(io.StringIO()):
             contract.check(self.root, self.base)
+
+    def test_new_product_initial_history_and_subsequent_immutability(self):
+        path = 'apps/kos/db/migrations/0001_initial.sql'
+        self.git('rm', path)
+        self.commit()
+        self.base = self.git('rev-parse', 'HEAD').strip()
+        self.write(path, 'SELECT 1;\n')
+        self.commit()
+        self.check()
+        self.base = self.git('rev-parse', 'HEAD').strip()
+        self.write(path, 'SELECT 2;\n')
+        self.commit()
+        with self.assertRaisesRegex(ValueError, 'existing migration changed'):
+            self.check()
 
     def test_unchanged(self):
         self.check()

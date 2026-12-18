@@ -1,32 +1,60 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {randomBytes,randomUUID} from 'node:crypto';import pg from 'pg';
-const url=process.env.BOOKING_TEST_DATABASE_URL;
+const url=process.env.CONTROL_DATABASE_URL;
 if(process.env.BOOKING_TEST_ONLY!=='1'||!url||!/^booking_test_[a-z0-9_]+$/.test(new URL(url).pathname.slice(1)))throw Error('Disposable booking_test_* database required');
-process.env.DATABASE_URL=url;process.env.BOOKING_TOKEN_SECRET=randomBytes(32).toString('hex');
+for(const [boundary,value] of Object.entries({control:url,tenant:process.env.TENANT_DATABASE_URL,public:process.env.PUBLIC_DATABASE_URL})){
+ const fixture=new URL(value),base=new URL(url);
+ if(fixture.username!=='booking_'+boundary||fixture.host!==base.host||fixture.pathname!==base.pathname)throw Error('Unexpected fixture identity');
+}
+process.env.BOOKING_TOKEN_SECRET=randomBytes(32).toString('hex');
 process.env.APP_ORIGIN='http://127.0.0.1:3151';
 process.env.SMTP_OUTBOX_KEY=randomBytes(32).toString('hex');
-const {availability,createBooking}=await import('../../src/server/engine.mjs');const {db,runtimeRoleReady}=await import('../../src/server/db.mjs');const {status}=await import('../../src/server/public.mjs');
+const {availability,createBooking}=await import('../../src/server/engine.mjs');const {db,closePools,runtimeRoleReady}=await import('../../src/server/db.mjs');const {status}=await import('../../src/server/public.mjs');
 const dbAdmin=new pg.Client({connectionString:url});await dbAdmin.connect();
 const config={schedule:Array.from({length:7},(_,day)=>({day,start:0,end:1440})),leadMin:0,leadMax:43200,holdMinutes:30,retryMinutes:15,maxRetries:2,lateMinutes:15};
 const policy={pricing:'session',perParticipant:false,rates:[],depositKind:'percent',depositValue:50,settleBefore:'complete',refundRules:[],reschedule:{enabled:false,cutoffMinutes:0,maxChanges:0,confirmation:'manual'},fields:[],description:''};
-// Fixtures explicitly select their tenant; the client remains booking_runtime.
-const q=async(sql,params=[])=>{
- await dbAdmin.query('BEGIN');
+// Seed each plane through its restricted login. The migrator never serves application calls.
+const tenantFixture=new pg.Client({connectionString:process.env.TENANT_DATABASE_URL});await tenantFixture.connect();
+const q=async(sql,params=[],client=dbAdmin)=>{
+ await client.query('BEGIN');
  try{
   if(typeof params[0]==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(params[0]))
-   await dbAdmin.query("SELECT set_config('booking.tenant_id',$1,true)",[params[0]]);
-  const result=await dbAdmin.query(sql,params);await dbAdmin.query('COMMIT');return result;
- }catch(e){await dbAdmin.query('ROLLBACK');throw e;}
+   await client.query("SELECT set_config('booking.tenant_id',$1,true)",[params[0]]);
+  const result=await client.query(sql,params);await client.query('COMMIT');return result;
+ }catch(e){await client.query('ROLLBACK');throw e;}
 };
+const business=(sql,params)=>q(sql,params,tenantFixture);
 async function fixture(kind='exclusive'){
  const slug='test-'+randomUUID(),t=(await q("INSERT INTO tenants(slug,name,publication,published_at,expires_at,config) VALUES($1,'Fixture','live',now(),now()+interval '2 days',$2) RETURNING id",[slug,JSON.stringify(config)])).rows[0].id;
- const s=(await q("INSERT INTO services(tenant_id,name,confirmation,payment_mode,duration_min,duration_max,duration_step,min_participants,max_participants,price,config) VALUES($1,'Fixture','auto','onsite',60,60,60,1,4,10000,$2) RETURNING id",[t,JSON.stringify(policy)])).rows[0].id;
- const resource=(await q('INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,$2,$3,$4) RETURNING id',[t,'Resource',kind,kind==='shared'?3:1])).rows[0].id;
- await q("INSERT INTO service_resources(tenant_id,service_id,resource_id,group_key,selection) VALUES($1,$2,$3,'main','auto')",[t,s,resource]);
+ const s=(await business("INSERT INTO services(tenant_id,name,confirmation,payment_mode,duration_min,duration_max,duration_step,min_participants,max_participants,price,config) VALUES($1,'Fixture','auto','onsite',60,60,60,1,4,10000,$2) RETURNING id",[t,JSON.stringify(policy)])).rows[0].id;
+ const resource=(await business('INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,$2,$3,$4) RETURNING id',[t,'Resource',kind,kind==='shared'?3:1])).rows[0].id;
+ await business("INSERT INTO service_resources(tenant_id,service_id,resource_id,group_key,selection) VALUES($1,$2,$3,'main','auto')",[t,s,resource]);
  const start=new Date(Math.ceil((Date.now()+3600000)/60000)*60000),end=new Date(+start+3600000);
- let sessionId=null;if(kind==='shared'){sessionId=(await q('INSERT INTO service_sessions(tenant_id,service_id,resource_id,starts_at,ends_at,capacity) VALUES($1,$2,$3,$4,$5,3) RETURNING id',[t,s,resource,start,end])).rows[0].id;await q('INSERT INTO session_resources(tenant_id,session_id,resource_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5)',[t,sessionId,resource,start,end]);}
+ let sessionId=null;if(kind==='shared'){sessionId=(await business('INSERT INTO service_sessions(tenant_id,service_id,resource_id,starts_at,ends_at,capacity) VALUES($1,$2,$3,$4,$5,3) RETURNING id',[t,s,resource,start,end])).rows[0].id;await business('INSERT INTO session_resources(tenant_id,session_id,resource_id,starts_at,ends_at) VALUES($1,$2,$3,$4,$5)',[t,sessionId,resource,start,end]);}
  return {t,slug,s,range:{serviceId:s,start:start.toISOString(),end:end.toISOString(),participants:kind==='shared'?2:1,selected:{},sessionId}};
 }
 async function request(f,range=f.range){const v=await availability(f.slug,range);return {...range,quoteHash:v.quoteHash,consent:true,customerName:'Fixture',phone:'081234567890',answers:{},methodId:null,key:randomBytes(32).toString('hex')};}
+test('reservation catalog writes enforce the simple contract and retain legacy snapshots',async()=>{
+ const f=await fixture(),owner=await accountFor(f.t),foreign=await fixture('shared');
+ const {catalogCommand}=await import('../../src/server/catalog.mjs');
+ const {changeOptions,changePreview,publicChange}=await import('../../src/server/lifecycle.mjs');
+ const r=(await catalogCommand(owner.actor,{action:'resource',data:{name:'Studio baru',kind:'exclusive',capacity:1}})).id;
+ const v={name:'Layanan sederhana',confirmation:'auto',paymentMode:'onsite',durationMin:60,durationMax:60,durationStep:60,bufferBefore:0,bufferAfter:0,minParticipants:1,maxParticipants:1,price:10000,groups:[{key:'utama',selection:'manual',resources:[r]}],config:{...policy,settleBefore:'checkin',autoComplete:true,operatorOnlyReschedule:true,reschedule:{enabled:true,cutoffMinutes:0,maxChanges:1,confirmation:'manual'}}};
+ for(const data of [{...v,durationMax:120},{...v,config:{...v.config,operatorOnlyReschedule:false}},{...v,groups:[{key:'utama',selection:'auto',resources:[r]}]}]){
+  for(const preview of [true,false])await assert.rejects(()=>catalogCommand(owner.actor,{action:'service',data},preview),e=>e.status===400);
+ }
+ const foreignResource=(await business('SELECT id FROM resources WHERE tenant_id=$1',[foreign.t])).rows[0].id;
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'service',data:{...v,groups:[{key:'utama',selection:'manual',resources:[foreignResource]}]}}),e=>e.status===400);
+ await assert.rejects(()=>catalogCommand(owner.actor,{action:'resource',data:{name:'Bersama',kind:'shared',capacity:3}}),e=>e.status===400);
+ const old=await createBooking(f.slug,await request(f));
+ const id=(await catalogCommand(owner.actor,{action:'service',data:v})).id;
+ const range={...f.range,serviceId:id,selected:{utama:r}};
+ const b=await createBooking(f.slug,await request(f,range));
+ const doc=await status(b.token);assert.equal(doc.operatorOnlyReschedule,true);assert.equal(doc.settleBefore,'checkin');
+ assert.notEqual((await status(old.token)).operatorOnlyReschedule,true);
+ await assert.rejects(()=>changeOptions(b.token),e=>e.status===403);
+ await assert.rejects(()=>changePreview(b.token,'slots',[]),e=>e.status===403);
+ await assert.rejects(()=>publicChange(b.token,{start:new Date(Date.parse(range.start)+7200000).toISOString(),end:new Date(Date.parse(range.end)+7200000).toISOString(),selected:range.selected,sessionId:null,key:randomBytes(32).toString('hex')}),e=>e.status===403);
+});
 test('concurrent exclusive booking is serialized and replay is idempotent',async()=>{
  const f=await fixture(),x=await request(f),y=await request(f);
  const all=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(all.filter(v=>v.status==='fulfilled').length,1);
@@ -35,7 +63,7 @@ test('concurrent exclusive booking is serialized and replay is idempotent',async
 test('shared capacity counts holds/confirmed bookings across connections',async()=>{const f=await fixture('shared'),x=await request(f),y=await request(f);const res=await Promise.allSettled([createBooking(f.slug,x),createBooking(f.slug,y)]);assert.equal(res.filter(v=>v.status==='fulfilled').length,1);});
 test('database RLS denies missing scope, foreign reads and writes, and resets after commit',async()=>{
  const f=await fixture(),g=await fixture();
- const client=await db().connect();
+ const client=await db('tenant').connect();
  try{
   await client.query('BEGIN');
   assert.equal((await client.query('SELECT id FROM services')).rowCount,0);
@@ -52,12 +80,12 @@ test('database RLS denies missing scope, foreign reads and writes, and resets af
  const {tx,tenantScope}=await import('../../src/server/db.mjs');
  await assert.rejects(()=>tx(async c=>{await tenantScope(c,f.t);await tenantScope(c,g.t);}),e=>e.status===403);
 });
-test('foreign service from another tenant and stale prices are rejected',async()=>{const f=await fixture(),g=await fixture();await assert.rejects(()=>availability(f.slug,{...f.range,serviceId:g.s}));const x=await request(f);await q('UPDATE services SET price=20000 WHERE tenant_id=$1 AND id=$2',[f.t,f.s]);await assert.rejects(()=>createBooking(f.slug,x),e=>e.status===409);});
+test('foreign service from another tenant and stale prices are rejected',async()=>{const f=await fixture(),g=await fixture();await assert.rejects(()=>availability(f.slug,{...f.range,serviceId:g.s}));const x=await request(f);await business('UPDATE services SET price=20000 WHERE tenant_id=$1 AND id=$2',[f.t,f.s]);await assert.rejects(()=>createBooking(f.slug,x),e=>e.status===409);});
 test('private booking resolver exposes only the exact identifiers, not unscoped booking rows',async()=>{
  const f=await fixture(),g=await fixture();
  const b=await createBooking(f.slug,await request(f));
  const {digest}=await import('../../src/server/auth.mjs');
- const {tx,tenantScope}=await import('../../src/server/db.mjs');
+ const {publicTx:tx,tenantScope}=await import('../../src/server/db.mjs');
  const hash=digest(b.token);
  await tx(async c=>{
   assert.equal((await c.query('SELECT id FROM bookings WHERE private_token_hash=$1',[hash])).rowCount,0);
@@ -127,10 +155,15 @@ test('public catalog exposes only business closure intervals and blocks booking'
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(Date.now()+2*86400000);
  const closure=allDayRange(date,'Asia/Jakarta');
  await catalogCommand(owner.actor,{action:'block',data:{resourceId:null,...closure,reason:'Private reason'}});
- await q("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$2,$3,'Foreign private')",[g.t,closure.start,closure.end]);
- const r=(await q('SELECT id FROM resources WHERE tenant_id=$1 LIMIT 1',[f.t])).rows[0];
+ await business("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$2,$3,'Foreign private')",[g.t,closure.start,closure.end]);
+ const r=(await business('SELECT id FROM resources WHERE tenant_id=$1 LIMIT 1',[f.t])).rows[0];
  await catalogCommand(owner.actor,{action:'block',data:{resourceId:r.id,start:f.range.start,end:f.range.end,reason:'Facility private'}});
  const data=await publicCatalog(f.slug);
+ for(const actor of [owner.actor,(await accountFor(f.t,'staff')).actor]){
+  const operator=await publicCatalog(null,actor);
+  assert.equal(operator.tenant.slug,f.slug);
+  assert.deepEqual(operator.services,data.services);
+ }
  assert.equal(data.tenant.closures.length,1);
  assert.deepEqual(Object.keys(data.tenant.closures[0]).sort(),['ends_at','starts_at']);
  assert.ok(isClosedDate(date,data.tenant));
@@ -333,60 +366,60 @@ test('owner staff reset revokes sessions and rejects foreign tenant staff',async
 test('owner asset preview rejects foreign QRIS and staff roles',async()=>{
  const f=await fixture(),g=await fixture(),owner=await accountFor(f.t),staff=await accountFor(f.t,'staff');
  const {ownerAsset}=await import('../../src/server/assets.mjs');
- const id=(await q("INSERT INTO media_assets(tenant_id,purpose,object_key) VALUES($1,'qris',$2) RETURNING id",[g.t,g.t+'/fixture.webp'])).rows[0].id;
+ const id=(await business("INSERT INTO media_assets(tenant_id,purpose,object_key) VALUES($1,'qris',$2) RETURNING id",[g.t,g.t+'/fixture.webp'])).rows[0].id;
  await assert.rejects(()=>ownerAsset(owner.actor,id),e=>e.status===404);
  await assert.rejects(()=>ownerAsset(staff.actor,id),e=>e.status===403);
 });
 test('QRIS replacement keeps historical image and refuses preview of unreferenced old QRIS',async()=>{
  const f=await fixture(),owner=await accountFor(f.t);
  const {catalogCommand}=await import('../../src/server/catalog.mjs');const {ownerAsset}=await import('../../src/server/assets.mjs');
- const media=await q("INSERT INTO media_assets(tenant_id,purpose,object_key) VALUES($1,'qris',$2),($1,'qris',$3) RETURNING id",[f.t,f.t+'/old.webp',f.t+'/new.webp']);
+ const media=await business("INSERT INTO media_assets(tenant_id,purpose,object_key) VALUES($1,'qris',$2),($1,'qris',$3) RETURNING id",[f.t,f.t+'/old.webp',f.t+'/new.webp']);
  const [old,next]=media.rows.map(r=>r.id);
  const details=qrAssetId=>({accountName:'Fixture merchant',bank:'',accountNumber:'',qrAssetId});
  await catalogCommand(owner.actor,{action:'payment_method',data:{kind:'qris',label:'QRIS fixture',details:details(old)}});
- const method=(await q("SELECT id FROM payment_methods WHERE tenant_id=$1 AND kind='qris'",[f.t])).rows[0].id;
+ const method=(await business("SELECT id FROM payment_methods WHERE tenant_id=$1 AND kind='qris'",[f.t])).rows[0].id;
  await catalogCommand(owner.actor,{action:'payment_method',data:{id:method,kind:'qris',label:'QRIS fixture',details:details(next)}});
- const row=(await q('SELECT details FROM payment_methods WHERE tenant_id=$1 AND id=$2',[f.t,method])).rows[0];
+ const row=(await business('SELECT details FROM payment_methods WHERE tenant_id=$1 AND id=$2',[f.t,method])).rows[0];
  assert.equal(row.details.qrAssetId,next);
- assert.equal((await q('SELECT active FROM media_assets WHERE tenant_id=$1 AND id=$2',[f.t,old])).rows[0].active,true);
+ assert.equal((await business('SELECT active FROM media_assets WHERE tenant_id=$1 AND id=$2',[f.t,old])).rows[0].active,true);
  await assert.rejects(()=>ownerAsset(owner.actor,old),e=>e.status===404);
 });
 test('weekly schedule calendar scopes overlapping historical records by tenant and validates dates',async()=>{
  const f=await fixture(),g=await fixture(),owner=await accountFor(f.t);
  const {catalogCalendar}=await import('../../src/server/catalog.mjs');
  const start='2026-12-01T15:00:00Z',end='2026-12-01T19:00:00Z';
- await q("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$2,$3,'Own')",[f.t,start,end]);
- await q("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$2,$3,'Foreign')",[g.t,start,end]);
+ await business("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$2,$3,'Own')",[f.t,start,end]);
+ await business("INSERT INTO blocks(tenant_id,starts_at,ends_at,reason) VALUES($1,$2,$3,'Foreign')",[g.t,start,end]);
  const result=await catalogCalendar(owner.actor,'2026-12-01','blocks');assert.equal(result.entries.length,1);assert.equal(result.entries[0].reason,'Own');
  await assert.rejects(()=>catalogCalendar(owner.actor,'2026-02-31','blocks'),e=>e.status===400);
 });
-test.after(async()=>{await dbAdmin.end();await db().end();});
+test.after(async()=>{await Promise.all([dbAdmin.end(),tenantFixture.end(),closePools()]);});
 
 
 test('guard blocks last required resource and warns if an alternative exists',async()=>{
  const f=await fixture(),owner=await accountFor(f.t),foreign=await fixture();
  const {catalogCommand}=await import('../../src/server/catalog.mjs');
- const id=(await q('SELECT id FROM resources WHERE tenant_id=$1',[f.t])).rows[0].id;
+ const id=(await business('SELECT id FROM resources WHERE tenant_id=$1',[f.t])).rows[0].id;
  const cmd={action:'master_state',data:{kind:'resource',id,operation:'deactivate'}};
  const impact=await catalogCommand(owner.actor,cmd,true);assert.equal(impact.decision,'BLOCK');assert.equal(impact.facts.find(x=>x.label==='Layanan kehilangan sumber daya wajib').count,1);
  await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
- const other=(await q("INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,'Alternate','exclusive',1) RETURNING id",[f.t])).rows[0].id;
- await q("INSERT INTO service_resources(tenant_id,service_id,resource_id,group_key,selection) VALUES($1,$2,$3,'main','auto')",[f.t,f.s,other]);
+ const other=(await business("INSERT INTO resources(tenant_id,name,kind,capacity) VALUES($1,'Alternate','exclusive',1) RETURNING id",[f.t])).rows[0].id;
+ await business("INSERT INTO service_resources(tenant_id,service_id,resource_id,group_key,selection) VALUES($1,$2,$3,'main','auto')",[f.t,f.s,other]);
  assert.equal((await catalogCommand(owner.actor,cmd,true)).decision,'WARN');
  const booking=await createBooking(f.slug,await request(f));assert.ok(booking.id);
- const allocated=(await q('SELECT resource_id FROM allocations WHERE tenant_id=$1 AND booking_id=$2',[f.t,booking.id])).rows[0].resource_id;
+ const allocated=(await business('SELECT resource_id FROM allocations WHERE tenant_id=$1 AND booking_id=$2',[f.t,booking.id])).rows[0].resource_id;
  await assert.rejects(()=>catalogCommand(owner.actor,{...cmd,data:{...cmd.data,id:allocated}}),e=>e.status===409);
- const foreignId=(await q('SELECT id FROM resources WHERE tenant_id=$1',[foreign.t])).rows[0].id;
+ const foreignId=(await business('SELECT id FROM resources WHERE tenant_id=$1',[foreign.t])).rows[0].id;
  await assert.rejects(()=>catalogCommand(owner.actor,{...cmd,data:{...cmd.data,id:foreignId}},true),e=>e.status===404);
 });
 test('last required payment method is protected and preview does not change it',async()=>{
  const f=await fixture(),owner=await accountFor(f.t);const {catalogCommand}=await import('../../src/server/catalog.mjs');
- await q("UPDATE services SET payment_mode='prepaid' WHERE tenant_id=$1",[f.t]);
- const m=(await q("INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,'bank','Bank',$2) RETURNING id",[f.t,JSON.stringify({bank:'Bank',accountName:'Fixture',accountNumber:'123'})])).rows[0].id;
+ await business("UPDATE services SET payment_mode='prepaid' WHERE tenant_id=$1",[f.t]);
+ const m=(await business("INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,'bank','Bank',$2) RETURNING id",[f.t,JSON.stringify({bank:'Bank',accountName:'Fixture',accountNumber:'123'})])).rows[0].id;
  const cmd={action:'master_state',data:{kind:'method',id:m,operation:'deactivate'}};
  assert.equal((await catalogCommand(owner.actor,cmd,true)).decision,'BLOCK');
  await assert.rejects(()=>catalogCommand(owner.actor,cmd),e=>e.status===409);
- assert.equal((await q('SELECT active FROM payment_methods WHERE tenant_id=$1 AND id=$2',[f.t,m])).rows[0].active,true);
+ assert.equal((await business('SELECT active FROM payment_methods WHERE tenant_id=$1 AND id=$2',[f.t,m])).rows[0].active,true);
 });
 test('admin cannot block tenant with active booking; limited remains available',async()=>{
  const f=await fixture(),admin=await accountFor(null,'admin'),b=await createBooking(f.slug,await request(f));const {adminCommand}=await import('../../src/server/admin.mjs');
@@ -412,9 +445,9 @@ test('guard previews schedule conflicts and prevents the last live service from 
 
 test('payment continuity must be confirmed before changing a method used by active bookings',async()=>{
  const f=await fixture(),owner=await accountFor(f.t);const {catalogCommand}=await import('../../src/server/catalog.mjs');
- await q("UPDATE services SET payment_mode='prepaid' WHERE tenant_id=$1",[f.t]);
+ await business("UPDATE services SET payment_mode='prepaid' WHERE tenant_id=$1",[f.t]);
  const details={bank:'Bank',accountName:'Fixture',accountNumber:'123'};
- const m=(await q("INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,'bank','Bank',$2) RETURNING id",[f.t,JSON.stringify(details)])).rows[0].id;
+ const m=(await business("INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,'bank','Bank',$2) RETURNING id",[f.t,JSON.stringify(details)])).rows[0].id;
  const b=await createBooking(f.slug,{...await request(f),methodId:m});
  const cmd={action:'payment_method',data:{id:m,kind:'bank',label:'Bank',details:{...details,accountNumber:'456'}}};
  const impact=await catalogCommand(owner.actor,cmd,true);assert.equal(impact.decision,'WARN');assert.equal(impact.requiresPaymentContinuity,true);
@@ -449,35 +482,35 @@ test('reconciliation is tenant isolated, idempotent and retains history',async()
  const {tx,tenantLock}=await import('../../src/server/db.mjs');
  const {reconcileTenant}=await import('../../src/server/reconcile.mjs');
  for(const [tenant,id] of [[f.t,b.id],[other.t,foreign.id]]){
-  await q("UPDATE bookings SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND id=$2",[tenant,id]);
-  await q("UPDATE allocations SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND booking_id=$2",[tenant,id]);
+  await business("UPDATE bookings SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND id=$2",[tenant,id]);
+  await business("UPDATE allocations SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND booking_id=$2",[tenant,id]);
  }
  const run=()=>tx(async c=>reconcileTenant(c,await tenantLock(c,f.t)));
  await Promise.all([run(),run()]);
- assert.equal((await q('SELECT status FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,b.id])).rows[0].status,'no_show');
- assert.equal((await q('SELECT status FROM bookings WHERE tenant_id=$1 AND id=$2',[other.t,foreign.id])).rows[0].status,'confirmed');
- const allocations=(await q('SELECT active FROM allocations WHERE tenant_id=$1 AND booking_id=$2',[f.t,b.id])).rows;
+ assert.equal((await business('SELECT status FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,b.id])).rows[0].status,'no_show');
+ assert.equal((await business('SELECT status FROM bookings WHERE tenant_id=$1 AND id=$2',[other.t,foreign.id])).rows[0].status,'confirmed');
+ const allocations=(await business('SELECT active FROM allocations WHERE tenant_id=$1 AND booking_id=$2',[f.t,b.id])).rows;
  assert.ok(allocations.length);assert.ok(allocations.every(a=>!a.active));
- assert.equal((await q("SELECT count(*)::int n FROM audit_events WHERE tenant_id=$1 AND entity_id=$2 AND action='no_show'",[f.t,b.id])).rows[0].n,1);
+ assert.equal((await business("SELECT count(*)::int n FROM audit_events WHERE tenant_id=$1 AND entity_id=$2 AND action='no_show'",[f.t,b.id])).rows[0].n,1);
 });
 test('automatic completion requires snapshot opt-in, check-in and actual settlement',async()=>{
  const f=await fixture(),g=await fixture();
  const {tx,tenantLock}=await import('../../src/server/db.mjs');
  const {reconcileTenant}=await import('../../src/server/reconcile.mjs');
  for(const [fixtureData,price] of [[f,0],[g,10000]]){
-  await q("UPDATE services SET price=$3,config=jsonb_set(config,'{autoComplete}','true'::jsonb) WHERE tenant_id=$1 AND id=$2",[fixtureData.t,fixtureData.s,price]);
+  await business("UPDATE services SET price=$3,config=jsonb_set(config,'{autoComplete}','true'::jsonb) WHERE tenant_id=$1 AND id=$2",[fixtureData.t,fixtureData.s,price]);
   const b=await createBooking(fixtureData.slug,await request(fixtureData));
-  await q("UPDATE bookings SET status='checked_in',checked_in_at=now()-interval '2 hours',starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND id=$2",[fixtureData.t,b.id]);
-  await q("UPDATE allocations SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND booking_id=$2",[fixtureData.t,b.id]);
+  await business("UPDATE bookings SET status='checked_in',checked_in_at=now()-interval '2 hours',starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND id=$2",[fixtureData.t,b.id]);
+  await business("UPDATE allocations SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND booking_id=$2",[fixtureData.t,b.id]);
   await tx(async c=>reconcileTenant(c,await tenantLock(c,fixtureData.t)));
-  assert.equal((await q('SELECT status FROM bookings WHERE tenant_id=$1 AND id=$2',[fixtureData.t,b.id])).rows[0].status,price?'checked_in':'completed');
+  assert.equal((await business('SELECT status FROM bookings WHERE tenant_id=$1 AND id=$2',[fixtureData.t,b.id])).rows[0].status,price?'checked_in':'completed');
  }
 });
 
 test('pending cancellation cannot be replaced, bypassed, or resolved by a stale request',async()=>{
  const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));
  const {publicCancel,lifecycleCommand}=await import('../../src/server/lifecycle.mjs');
- const seed=async reason=>(await q("INSERT INTO cancellation_requests(tenant_id,booking_id,reason,state) VALUES($1,$2,$3,'pending') RETURNING id",[f.t,b.id,reason])).rows[0].id;
+ const seed=async reason=>(await business("INSERT INTO cancellation_requests(tenant_id,booking_id,reason,state) VALUES($1,$2,$3,'pending') RETURNING id",[f.t,b.id,reason])).rows[0].id;
  const first=await seed('Alasan awal');
  const repeats=await Promise.all([publicCancel(b.token,{reason:'Ulang 1'}),publicCancel(b.token,{reason:'Ulang 2'})]);
  for(const result of repeats)assert.deepEqual(result,{id:first,status:'pending',reason:'Alasan awal'});
@@ -493,11 +526,11 @@ test('pending cancellation cannot be replaced, bypassed, or resolved by a stale 
  assert.equal(current.status,'cancelled');assert.equal(current.cancellations.find(c=>c.id===first).state,'rejected');assert.equal(current.cancellations.find(c=>c.id===second).state,'approved');
 });
 
-test('public consent and cancellation policy are enforced using the booking snapshot',async()=>{const f=await fixture();await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','false') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const x=await request(f);await assert.rejects(()=>createBooking(f.slug,{...x,consent:false}),e=>e.status===400);const b=await createBooking(f.slug,x);await q("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','true') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const {publicCancel}=await import('../../src/server/lifecycle.mjs');await assert.rejects(()=>publicCancel(b.token,{reason:'Uji'}),e=>e.status===409);assert.equal((await status(b.token)).cancellationEnabled,false);});
+test('public consent and cancellation policy are enforced using the booking snapshot',async()=>{const f=await fixture();await business("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','false') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const x=await request(f);await assert.rejects(()=>createBooking(f.slug,{...x,consent:false}),e=>e.status===400);const b=await createBooking(f.slug,x);await business("UPDATE services SET config=jsonb_set(config,'{cancellationEnabled}','true') WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);const {publicCancel}=await import('../../src/server/lifecycle.mjs');await assert.rejects(()=>publicCancel(b.token,{reason:'Uji'}),e=>e.status===409);assert.equal((await status(b.token)).cancellationEnabled,false);});
 
 test('automatic payment references, historical exceptional receipts and refund settlement are replay safe',async()=>{
  const f=await fixture(),owner=await accountFor(f.t),b=await createBooking(f.slug,await request(f));
- await q("UPDATE bookings SET snapshot=snapshot-'flowVersion' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
+ await business("UPDATE bookings SET snapshot=snapshot-'flowVersion' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
  const {paymentCommand}=await import('../../src/server/payments.mjs');
  const {lifecycleCommand}=await import('../../src/server/lifecycle.mjs');
  const {receipt}=await import('../../src/server/report.mjs');
@@ -511,7 +544,7 @@ test('automatic payment references, historical exceptional receipts and refund s
  assert.equal(Number(ob.amount),10000);
  await saveRefundDestination(b.token,{bank:'Bank Uji',accountNumber:'1234567890',accountName:'Fixture'});
  assert.equal((await status(b.token)).refundDestination.bank,'Bank Uji');
- const evidence=async()=> (await q('INSERT INTO operator_evidence(tenant_id,booking_id,object_key,actor_id) VALUES($1,$2,$3,$4) RETURNING id',[f.t,b.id,f.t+'/'+randomUUID()+'.webp',owner.actor.id])).rows[0].id;
+ const evidence=async()=> (await business('INSERT INTO operator_evidence(tenant_id,booking_id,object_key,actor_id) VALUES($1,$2,$3,$4) RETURNING id',[f.t,b.id,f.t+'/'+randomUUID()+'.webp',owner.actor.id])).rows[0].id;
  const refund={action:'refund',bookingId:b.id,obligationId:ob.id,evidenceId:await evidence(),method:'bank'};
  const refunds=await Promise.all([paymentCommand(owner.actor,refund),paymentCommand(owner.actor,refund)]);
  assert.equal(refunds[0].ledgerId,refunds[1].ledgerId);
@@ -524,11 +557,11 @@ test('automatic payment references, historical exceptional receipts and refund s
  assert.equal(unchanged.status,'cancelled');assert.equal(unchanged.received,10000);assert.equal(unchanged.refunded,10000);assert.equal(unchanged.refunds.filter(o=>o.state==='due').length,0);
  // Seed a historical extra receipt and an outstanding refund, as recorded by the previous release.
  const reference='BOOKING-LATE_RECEIPT-'+late.evidenceId;
- const extra=(await q("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,evidence_id,reference,operator_id) VALUES($1,$2,'receipt',$3,$4,$5,$6,$7) RETURNING id",[f.t,b.id,late.amount,late.method,late.evidenceId,reference,owner.actor.id])).rows[0].id;
- const legacy=(await q("INSERT INTO refund_obligations(tenant_id,booking_id,amount,state,reason) VALUES($1,$2,$3,'due','Pembayaran ganda') RETURNING id",[f.t,b.id,late.amount])).rows[0].id;
+ const extra=(await business("INSERT INTO ledger(tenant_id,booking_id,kind,amount,method,evidence_id,reference,operator_id) VALUES($1,$2,'receipt',$3,$4,$5,$6,$7) RETURNING id",[f.t,b.id,late.amount,late.method,late.evidenceId,reference,owner.actor.id])).rows[0].id;
+ const legacy=(await business("INSERT INTO refund_obligations(tenant_id,booking_id,amount,state,reason) VALUES($1,$2,$3,'due','Pembayaran ganda') RETURNING id",[f.t,b.id,late.amount])).rows[0].id;
  const {digest}=await import('../../src/server/auth.mjs');
  const oldPayload={action:late.action,bookingId:late.bookingId,amount:late.amount,evidenceId:late.evidenceId,method:late.method,issue:late.issue,reference};
- await q('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[f.t,'payment:late_receipt',reference,digest(JSON.stringify(oldPayload)),JSON.stringify({ok:true,ledgerId:extra})]);
+ await business('INSERT INTO idempotency(tenant_id,action,key,request_hash,result) VALUES($1,$2,$3,$4,$5)',[f.t,'payment:late_receipt',reference,digest(JSON.stringify(oldPayload)),JSON.stringify({ok:true,ledgerId:extra})]);
  assert.equal((await paymentCommand(owner.actor,late)).ledgerId,extra);
  const after=await status(b.token);
  assert.equal(after.status,'cancelled');assert.equal(after.received,12500);assert.equal(after.refunded,10000);
@@ -542,7 +575,7 @@ test('automatic payment references, historical exceptional receipts and refund s
 test('public proof rejects a changed amount before accepting image data',async()=>{
  const f=await fixture();
  const b=await createBooking(f.slug,await request(f));
- await q("UPDATE bookings SET status='held',upfront=5000,hold_until=now()+interval '20 minutes' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
+ await business("UPDATE bookings SET status='held',upfront=5000,hold_until=now()+interval '20 minutes' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
  const {uploadProof}=await import('../../src/server/payments.mjs');
  for(const amount of [1,4999,5001]){
   const req=new Request('http://localhost/proof',{method:'POST',headers:{'x-payment-amount':String(amount),'x-request-key':randomBytes(32).toString('hex')},body:'not an image'});
@@ -556,17 +589,17 @@ test('operator detail uses original profile rules even after the tenant configur
  await q("UPDATE tenants SET config=config||$2::jsonb WHERE id=$1",[f.t,JSON.stringify({leadMin:90,leadMax:1440,holdMinutes:60,maxRetries:5,lateMinutes:30})]);
  const first=await operatorDetail(owner.actor,b.id);
  assert.equal(first.reservationRules.leadMin,0);assert.equal(first.reservationRules.leadMax,43200);assert.equal(first.reservationRules.holdMinutes,30);assert.equal(first.reservationRules.maxRetries,2);assert.equal(first.reservationRules.lateMinutes,15);assert.equal(first.termsAccepted,true);
- await q("UPDATE bookings SET snapshot=snapshot-'leadMin'-'leadMax' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
+ await business("UPDATE bookings SET snapshot=snapshot-'leadMin'-'leadMax' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
  const historical=await operatorDetail(owner.actor,b.id);assert.equal(historical.reservationRules.leadMin,null);assert.equal(historical.reservationRules.leadMax,null);
 });
 
 async function paidBookingFixture(){
  const f=await fixture(),owner=await accountFor(f.t);
- await q("UPDATE services SET payment_mode='prepaid',confirmation='manual' WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);
- const methodId=(await q("INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,'bank','Bank',$2) RETURNING id",[f.t,JSON.stringify({bank:'Bank Uji',accountName:'Fixture',accountNumber:'123'})])).rows[0].id;
+ await business("UPDATE services SET payment_mode='prepaid',confirmation='manual' WHERE tenant_id=$1 AND id=$2",[f.t,f.s]);
+ const methodId=(await business("INSERT INTO payment_methods(tenant_id,kind,label,details) VALUES($1,'bank','Bank',$2) RETURNING id",[f.t,JSON.stringify({bank:'Bank Uji',accountName:'Fixture',accountNumber:'123'})])).rows[0].id;
  const b=await createBooking(f.slug,{...await request(f),methodId});
- const proofId=(await q("INSERT INTO payment_proofs(tenant_id,booking_id,object_key,amount,status) VALUES($1,$2,$3,10000,'pending') RETURNING id",[f.t,b.id,f.t+'/'+randomUUID()+'.webp'])).rows[0].id;
- await q("UPDATE bookings SET status='proof_pending',hold_until=NULL WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
+ const proofId=(await business("INSERT INTO payment_proofs(tenant_id,booking_id,object_key,amount,status) VALUES($1,$2,$3,10000,'pending') RETURNING id",[f.t,b.id,f.t+'/'+randomUUID()+'.webp'])).rows[0].id;
+ await business("UPDATE bookings SET status='proof_pending',hold_until=NULL WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
  return {f,owner,b,proofId};
 }
 test('booking-first exact payment acceptance confirms in one idempotent operation',async()=>{
@@ -577,7 +610,7 @@ test('booking-first exact payment acceptance confirms in one idempotent operatio
  assert.ok(accepted[0].ledgerId);assert.equal(accepted[0].ledgerId,accepted[1].ledgerId);
  const current=await status(b.token);
  assert.equal(current.status,'confirmed');assert.equal(current.received,10000);
- assert.equal((await q("SELECT count(*)::int n FROM ledger WHERE tenant_id=$1 AND booking_id=$2 AND kind='receipt'",[f.t,b.id])).rows[0].n,1);
+ assert.equal((await business("SELECT count(*)::int n FROM ledger WHERE tenant_id=$1 AND booking_id=$2 AND kind='receipt'",[f.t,b.id])).rows[0].n,1);
 });
 test('booking-first proof rejection requires a reason and does not record funds',async()=>{
  const {owner,b,proofId}=await paidBookingFixture();
@@ -592,11 +625,11 @@ test('booking-first expiry releases the slot while pending proof and refund rema
  const {f,owner,b,proofId}=await paidBookingFixture();
  const {paymentCommand}=await import('../../src/server/payments.mjs');
  const {saveRefundDestination}=await import('../../src/server/refund-destination.mjs');
- await q("UPDATE bookings SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
- await q("UPDATE allocations SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND booking_id=$2",[f.t,b.id]);
+ await business("UPDATE bookings SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND id=$2",[f.t,b.id]);
+ await business("UPDATE allocations SET starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' WHERE tenant_id=$1 AND booking_id=$2",[f.t,b.id]);
  assert.equal((await status(b.token)).status,'expired');
- assert.equal((await q('SELECT status FROM payment_proofs WHERE tenant_id=$1 AND id=$2',[f.t,proofId])).rows[0].status,'pending');
- assert.equal((await q('SELECT count(*)::int n FROM allocations WHERE tenant_id=$1 AND booking_id=$2 AND active',[f.t,b.id])).rows[0].n,0);
+ assert.equal((await business('SELECT status FROM payment_proofs WHERE tenant_id=$1 AND id=$2',[f.t,proofId])).rows[0].status,'pending');
+ assert.equal((await business('SELECT count(*)::int n FROM allocations WHERE tenant_id=$1 AND booking_id=$2 AND active',[f.t,b.id])).rows[0].n,0);
  const cmd={action:'verify_exact',bookingId:b.id,proofId,accept:true};
  const accepted=await paymentCommand(owner.actor,cmd);
  assert.equal((await paymentCommand(owner.actor,cmd)).ledgerId,accepted.ledgerId);
@@ -606,13 +639,13 @@ test('booking-first expiry releases the slot while pending proof and refund rema
  const refund={action:'refund_simple',bookingId:b.id,obligationId:ob.id};
  const results=await Promise.all([paymentCommand(owner.actor,refund),paymentCommand(owner.actor,refund)]);
  assert.ok(results[0].ledgerId);assert.equal(results[0].ledgerId,results[1].ledgerId);
- const ledger=(await q('SELECT method,evidence_id FROM ledger WHERE tenant_id=$1 AND id=$2',[f.t,results[0].ledgerId])).rows[0];
+ const ledger=(await business('SELECT method,evidence_id FROM ledger WHERE tenant_id=$1 AND id=$2',[f.t,results[0].ledgerId])).rows[0];
  assert.equal(ledger.method,'manual');assert.equal(ledger.evidence_id,null);
  const settled=await status(b.token);
  assert.equal(settled.status,'expired');assert.equal(settled.refunded,10000);
 });
 
-test('legacy visitor questions no longer block booking; consent is required on both channels',async()=>{const f=await fixture(),owner=await accountFor(f.t);await q("UPDATE services SET config=jsonb_set(config,'{fields}',$3::jsonb) WHERE tenant_id=$1 AND id=$2",[f.t,f.s,JSON.stringify([{key:'team',label:'Nama tim',type:'text',required:true,options:[]}])]);const {publicCatalog}=await import('../../src/server/public.mjs');const catalog=await publicCatalog(f.slug);assert.deepEqual(catalog.services.find(s=>s.id===f.s).fields,[]);const x=await request(f);await assert.rejects(()=>createBooking(null,{...x,consent:false},owner.actor),e=>e.status===400);const b=await createBooking(f.slug,x);const row=(await q('SELECT answers,snapshot FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,b.id])).rows[0];assert.deepEqual(row.answers,{});assert.deepEqual(row.snapshot.policy.fields,[]);assert.equal(row.snapshot.termsAccepted,true);const y=await request(f,{...f.range,start:new Date(Date.parse(f.range.start)+7200000).toISOString(),end:new Date(Date.parse(f.range.end)+7200000).toISOString()});const manual=await createBooking(null,{...y,answers:{team:'ignored'}},owner.actor);assert.deepEqual((await q('SELECT answers FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,manual.id])).rows[0].answers,{});});
+test('legacy visitor questions no longer block booking; consent is required on both channels',async()=>{const f=await fixture(),owner=await accountFor(f.t);await business("UPDATE services SET config=jsonb_set(config,'{fields}',$3::jsonb) WHERE tenant_id=$1 AND id=$2",[f.t,f.s,JSON.stringify([{key:'team',label:'Nama tim',type:'text',required:true,options:[]}])]);const {publicCatalog}=await import('../../src/server/public.mjs');const catalog=await publicCatalog(f.slug);assert.deepEqual(catalog.services.find(s=>s.id===f.s).fields,[]);const x=await request(f);await assert.rejects(()=>createBooking(null,{...x,consent:false},owner.actor),e=>e.status===400);const b=await createBooking(f.slug,x);const row=(await business('SELECT answers,snapshot FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,b.id])).rows[0];assert.deepEqual(row.answers,{});assert.deepEqual(row.snapshot.policy.fields,[]);assert.equal(row.snapshot.termsAccepted,true);const y=await request(f,{...f.range,start:new Date(Date.parse(f.range.start)+7200000).toISOString(),end:new Date(Date.parse(f.range.end)+7200000).toISOString()});const manual=await createBooking(null,{...y,answers:{team:'ignored'}},owner.actor);assert.deepEqual((await business('SELECT answers FROM bookings WHERE tenant_id=$1 AND id=$2',[f.t,manual.id])).rows[0].answers,{});});
 
 
 test('relogin replaces only the session from the matching browser role',async()=>{
@@ -625,4 +658,70 @@ test('relogin replaces only the session from the matching browser role',async()=
  const replaced=await login(username,password,'auto',{admin:first.raw});
  await assert.rejects(()=>session(first.raw,['admin']),e=>e.status===401);
  for(const token of [other.raw,unchanged.raw,replaced.raw])await session(token,['admin']);
+});
+
+test('runtime roles cannot switch identity, mutate history or assume legacy privileges',async()=>{
+ for(const role of ['tenant','control','public']){
+  const pool=db(role);
+  const {rows:[identity]}=await pool.query('SELECT current_user AS name');
+  assert.equal(identity.name,'booking_'+role);
+  for(const target of ['tenant','control','public','migrator','runtime']){
+   if(target!==role)await assert.rejects(pool.query('SET ROLE booking_'+target),e=>e.code==='42501');
+  }
+  for(const relation of ['ledger','audit_events']){
+   for(const command of ['DELETE FROM ','TRUNCATE ']){
+    const client=await pool.connect();
+    try{
+     await client.query('BEGIN');
+     await assert.rejects(client.query(command+'public.'+relation),e=>e.code==='42501');
+    }finally{await client.query('ROLLBACK');client.release();}
+   }
+  }
+  for(const relation of role==='tenant'?['notification_outbox','customer_password_tokens']:['bookings','ledger','payment_proofs','allocations','services']){
+   await assert.rejects(pool.query('SELECT * FROM public.'+relation),e=>e.code==='42501');
+  }
+ }
+ const old=new URL(url);old.username='booking_runtime';
+ const client=new pg.Client({connectionString:old.href});
+ try{await assert.rejects(client.connect(),e=>['28000','28P01','42501'].includes(e.code));}finally{await client.end();}
+ assert.deepEqual((await db().query("SELECT rolcanlogin,has_database_privilege(oid,current_database(),'CONNECT') AS allowed FROM pg_roles WHERE rolname='booking_runtime'")).rows,[{rolcanlogin:false,allowed:false}]);
+});
+
+test('public slug and tenant alone cannot read PII or settle a booking, token only unlocks its reservation',async()=>{
+ const f=await fixture(),first=await createBooking(f.slug,await request(f));
+ const second=await createBooking(f.slug,await request(f,{...f.range,start:new Date(Date.parse(f.range.start)+7200000).toISOString(),end:new Date(Date.parse(f.range.end)+7200000).toISOString()}));
+ const {publicTx,tenantScope}=await import('../../src/server/db.mjs');
+ const {privateBooking}=await import('../../src/server/public.mjs');
+ await publicTx(async c=>{
+  await tenantScope(c,f.t);
+  assert.equal((await c.query('SELECT * FROM bookings')).rowCount,0);
+  assert.equal((await c.query('SELECT * FROM ledger')).rowCount,0);
+  await privateBooking(c,first.token);
+  assert.deepEqual((await c.query('SELECT id FROM bookings')).rows,[{id:first.id}]);
+  assert.equal((await c.query('SELECT * FROM bookings WHERE id=$1',[second.id])).rowCount,0);
+  await assert.rejects(c.query("UPDATE bookings SET status='completed'"),e=>e.code==='42501');
+  throw Error('abort public transaction');
+ },{slug:f.slug}).catch(e=>assert.equal(e.message,'abort public transaction'));
+ await assert.rejects(publicTx(async c=>{
+  await tenantScope(c,f.t);
+  await privateBooking(c,first.token);
+  const key=randomBytes(32).toString('hex');
+  await c.query("SELECT set_config('booking.request_key',$1,true)",[key]);
+  await c.query("INSERT INTO new_requests(tenant_id,action,key,request_hash,result) VALUES($1,'public_book',$2,$3,$4)",
+   [f.t,key,'a'.repeat(64),{id:second.id}]);
+ },{slug:f.slug}),e=>e.code==='44000');
+ assert.equal((await db('public').query('SELECT * FROM booking_api.bookings')).rowCount,0);
+ assert.equal((await status(first.token)).status,'confirmed');
+});
+
+test('aborted tenant mutation rolls back and clears the same pooled connection',async()=>{
+ const f=await fixture();
+ const {tx,tenantScope}=await import('../../src/server/db.mjs');
+ await assert.rejects(tx(async c=>{
+  await tenantScope(c,f.t);
+  await c.query("UPDATE services SET name='aborted'");
+  throw Error('rollback fixture');
+ }),/rollback fixture/);
+ assert.equal((await db('tenant').query('SELECT * FROM services')).rowCount,0);
+ assert.equal((await business('SELECT name FROM services WHERE tenant_id=$1',[f.t])).rows[0].name,'Fixture');
 });

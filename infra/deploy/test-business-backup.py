@@ -31,6 +31,23 @@ class BackupTests(unittest.TestCase):
             self.assertEqual((destination/name).stat().st_mode & 0o777, 0o600)
             self.assertEqual(len(list(destination.iterdir())), 1)
 
+    def test_publish_database_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            work = root / "work"
+            work.mkdir()
+            (work / "database.dump").write_bytes(b"fixture")
+            with tarfile.open(work / "objects.tar", "w") as archive:
+                member = tarfile.TarInfo("inventory.json")
+                member.size = 2
+                archive.addfile(member, io.BytesIO(b"{}"))
+            for product in ("kos", "laundry", "absen"):
+                destination = root / product
+                destination.mkdir(mode=0o700)
+                name = backup.publish(work, destination, product,
+                                      {"revision":"a"*40,"schema":{"0001_foundation.sql":"b"*64}})
+                self.assertEqual(backup.archive_verify.verify_archive(destination/name,product)["object_count"],0)
+
     def test_unsafe_directory(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "unsafe"

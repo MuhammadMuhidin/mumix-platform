@@ -1,14 +1,14 @@
-import {createPasswordVerifier,digest,opaqueToken} from '../shared/platform-security.mjs';
+import {createPasswordVerifier,digest,opaqueToken,ARGON2_COST,SESSION_COOKIE_OPTIONS,SESSION_SECONDS,PASSWORD_MIN,PASSWORD_MAX} from '../shared/platform-security.mjs';
 import argon2 from 'argon2';
-import {db,tx,tenantLock,HttpError,audit} from './db.mjs';
+import {db,controlTx as tx,tenantLock,HttpError,audit} from './db.mjs';
 export const sessionCookies={admin:'__Host-booking-admin-session',customer:'__Host-booking-customer-session'};
 export const sessionRoles={admin:['admin'],customer:['owner','staff']};
-export {digest};
+export {digest,SESSION_SECONDS};
 export const token=()=>opaqueToken('base64url');
-export const hashPassword=v=>argon2.hash(v,{type:argon2.argon2id,memoryCost:19456,timeCost:2,parallelism:1});
+export const hashPassword=v=>argon2.hash(v,{type:argon2.argon2id,...ARGON2_COST});
 const passwordMatches=createPasswordVerifier(hashPassword,argon2.verify);
 export function checkOrigin(req){const expected=process.env.APP_ORIGIN;if(!expected||req.headers.get('origin')!==new URL(expected).origin)throw new HttpError(403,'Permintaan ditolak');}
-export function cookieOptions(){return {httpOnly:true,secure:true,sameSite:/** @type {const} */('lax'),path:'/',maxAge:28800};}
+export function cookieOptions(){return {...SESSION_COOKIE_OPTIONS,maxAge:SESSION_SECONDS};}
 export async function login(username,password,area='auto',oldByArea={}){
  if(typeof username!=='string'||typeof password!=='string'||username.length>150||password.length>256)throw new HttpError(400,'Data tidak valid');
  username=username.trim().toLowerCase();const key=digest(username);
@@ -19,7 +19,7 @@ export async function login(username,password,area='auto',oldByArea={}){
  const a=rows[0];const valid=await passwordMatches(a?.password_hash??null,password);
  const invalid=()=>new HttpError(401,'Email, nama pengguna, atau kata sandi salah');
  if(!valid||!a?.active||(area!=='auto'&&(a.role==='admin')!==(area==='admin'))||a.password_setup_pending||a.suspension==='blocked'||(a.must_change_password&&(!a.temporary_password_expires_at||new Date(a.temporary_password_expires_at)<=new Date())))throw invalid();
- const raw=token();return tx(async c=>{if(a.tenant_id){const t=await tenantLock(c,a.tenant_id);if(t.suspension==='blocked')throw invalid();}const latest=(await c.query('SELECT id,username,role,tenant_id,active,password_hash,password_setup_pending,must_change_password,temporary_password_expires_at FROM accounts WHERE id=$1 FOR UPDATE',[a.id])).rows[0];if(!latest?.active||latest.password_setup_pending||latest.username!==username||latest.role!==a.role||latest.tenant_id!==a.tenant_id||latest.password_hash!==a.password_hash||(latest.must_change_password&&(!latest.temporary_password_expires_at||new Date(latest.temporary_password_expires_at)<=new Date())))throw invalid();const context=latest.role==='admin'?'admin':'customer';const previous=oldByArea[context];if(typeof previous==='string'&&/^[A-Za-z0-9_-]{43}$/.test(previous))await c.query("DELETE FROM sessions s USING accounts a WHERE s.account_id=a.id AND s.token_hash=$1 AND (a.role='admin')=$2",[digest(previous),context==='admin']);await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(raw),a.id]);return {raw,role:latest.role};});
+ const raw=token();return tx(async c=>{if(a.tenant_id){const t=await tenantLock(c,a.tenant_id);if(t.suspension==='blocked')throw invalid();}const latest=(await c.query('SELECT id,username,role,tenant_id,active,password_hash,password_setup_pending,must_change_password,temporary_password_expires_at FROM accounts WHERE id=$1 FOR UPDATE',[a.id])).rows[0];if(!latest?.active||latest.password_setup_pending||latest.username!==username||latest.role!==a.role||latest.tenant_id!==a.tenant_id||latest.password_hash!==a.password_hash||(latest.must_change_password&&(!latest.temporary_password_expires_at||new Date(latest.temporary_password_expires_at)<=new Date())))throw invalid();const context=latest.role==='admin'?'admin':'customer';const previous=oldByArea[context];if(typeof previous==='string'&&/^[A-Za-z0-9_-]{43}$/.test(previous))await c.query("DELETE FROM sessions s USING accounts a WHERE s.account_id=a.id AND s.token_hash=$1 AND (a.role='admin')=$2",[digest(previous),context==='admin']);await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+($3::integer*interval '1 second'))",[digest(raw),a.id,SESSION_SECONDS]);return {raw,role:latest.role};});
 }
 export async function session(raw,roles,allowPasswordChange=false){
  if(typeof raw!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(raw))throw new HttpError(401,'Silakan masuk');
@@ -39,7 +39,7 @@ export async function logout(raw,area='customer'){
 
 export async function changePassword(raw,actor,current,password){
  const invalid=()=>new HttpError(400,'Kata sandi saat ini salah atau kata sandi baru tidak valid');
- if(typeof current!=='string'||current.length>256||typeof password!=='string'||password.length<15||password.length>128)throw invalid();
+ if(typeof current!=='string'||current.length>256||typeof password!=='string'||password.length<PASSWORD_MIN||password.length>PASSWORD_MAX)throw invalid();
  const account=(await db().query("SELECT password_hash,must_change_password FROM accounts WHERE id=$1 AND active",[actor.id])).rows[0];
  if(!account||account.must_change_password!==actor.must_change_password||await argon2.verify(account.password_hash,password)||(!account.must_change_password&&!await argon2.verify(account.password_hash,current)))throw invalid();
  const nextHash=await hashPassword(password),fresh=actor.role==='owner'?null:token();
@@ -53,7 +53,7 @@ export async function changePassword(raw,actor,current,password){
   await c.query(`UPDATE accounts SET password_hash=$2,must_change_password=false,temporary_password_expires_at=NULL,password_updated_at=CASE WHEN role='owner' THEN clock_timestamp() ELSE password_updated_at END WHERE id=$1`,[actor.id,nextHash]);
   await c.query('DELETE FROM sessions WHERE account_id=$1',[actor.id]);
   if(recovery)await recovery.revoke(c,actor.id);
-  if(fresh)await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+interval '8 hours')",[digest(fresh),actor.id]);
+  if(fresh)await c.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,now()+($3::integer*interval '1 second'))",[digest(fresh),actor.id,SESSION_SECONDS]);
   await audit(c,actor.tenant_id,actor.id,actor.role+'_password_changed',actor.id);
   return fresh;
  });

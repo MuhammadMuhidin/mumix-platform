@@ -1,4 +1,4 @@
-export type Product = 'order' | 'booking' | 'cash';
+export type Product = 'order' | 'booking' | 'cash' | 'kos' | 'laundry' | 'absen';
 export type Purpose = 'setup' | 'reset';
 export type LinkPurpose = Purpose | 'email-change';
 

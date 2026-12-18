@@ -1,4 +1,3 @@
-// @ts-nocheck
 import PDFDocument from 'pdfkit';
 import path from 'node:path';
 const ink='#182333',muted='#526071',accent='#6542a6',line='#dce1e7',soft='#f5f3f9';
@@ -70,7 +69,7 @@ export function wrapPdfText(value,width,measureWidth){
 }
 export async function renderBookingPdf(doc){
  const receipt=Boolean(doc.documentKind),margin=42;
- const p=new PDFDocument({size:'A4',layout:receipt?'portrait':'landscape',margin,bufferPages:true,font:path.join(fonts,'noto-sans-latin-400-normal.woff'),info:{Title:printable(doc.title),Author:printable(doc.tenant),Creator:'Mumix Booking'}});
+ const p=new PDFDocument({size:'A4',layout:receipt?'portrait':'landscape',margin,bufferPages:true,font:path.join(fonts,'noto-sans-latin-400-normal.woff'),info:{Title:printable(doc.title),Author:printable(doc.tenant),Creator:'Mumix Reservasi'}});
  p.registerFont('regular',path.join(fonts,'noto-sans-latin-400-normal.woff'));
  p.registerFont('bold',path.join(fonts,'noto-sans-latin-700-normal.woff'));
  const bytes=new Promise((resolve,reject)=>{const chunks=[];p.on('data',x=>chunks.push(x));p.on('error',reject);p.on('end',()=>resolve(Buffer.concat(chunks)));});
@@ -79,6 +78,7 @@ export async function renderBookingPdf(doc){
  function style(size=10,bold=false,color=ink){p.font(bold?'bold':'regular').fontSize(size).fillColor(color);}
  function textWidth(text,size=8,bold=false){style(size,bold);return p.widthOfString(text);}
  function measure(text,w,size=10,bold=false){style(size,bold);return p.heightOfString(text||'—',{width:w,lineGap:2});}
+ /** @param {'left'|'right'|'center'|'justify'} [align] */
  function write(text,x,top,w,size=10,bold=false,color=ink,align='left'){style(size,bold,color);p.text(text||'—',x,top,{width:w,lineGap:2,align});}
  function rule(top){p.moveTo(margin,top).lineTo(margin+width(),top).lineWidth(.6).strokeColor(line).stroke();}
  function header(continued=false){
@@ -210,7 +210,7 @@ export async function renderBookingPdf(doc){
  const pages=p.bufferedPageRange();
  for(let i=pages.start;i<pages.start+pages.count;i++){
   p.switchToPage(i);const footer=p.page.height-margin-18;
-  rule(footer-8);write('MUMIX BOOKING  ·  Diterbitkan '+printed,margin,footer,width()-90,8,false,muted);
+  rule(footer-8);write('MUMIX RESERVASI  ·  Diterbitkan '+printed,margin,footer,width()-90,8,false,muted);
   write((i-pages.start+1)+' / '+pages.count,margin+width()-82,footer,82,8,false,muted,'right');
  }
  p.end();return bytes;

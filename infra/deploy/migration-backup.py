@@ -20,7 +20,7 @@ import operator_state
 
 ROOT = Path(__file__).resolve().parents[2]
 PRODUCTS = {"order": ("postgres", 1),
-            "booking": ("postgres", 1)}
+            "booking": ("postgres", 1), "kos": ("postgres", 1), "laundry": ("postgres", 1), "absen": ("postgres", 1)}
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,62}")
 ID = re.compile(r"[0-9a-f]{32}")
 

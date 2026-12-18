@@ -54,6 +54,8 @@ elif args[0] == "compose":
         print("\n".join(config.get("running", ["postgres", "minio"])))
     elif "ps" in args and ("-aq" in args or "--quiet" in args):
         print(project + "-" + args[-1])
+    elif "wget" in args and "http://127.0.0.1:8080/" in args:
+        print('<header class="mumix-unified-header"><nav class="mumix-product-nav"></nav></header>')
     elif "api/health/ready" in " ".join(args):
         sys.exit(config.get("readiness_exit", 0))
     elif "_prisma_migrations" in " ".join(args):
@@ -73,6 +75,8 @@ elif args[0] == "inspect":
         print("/" + args[-1])
     elif args[-2] == "{{.Image}}":
         print(config["active_image"])
+    elif "org.opencontainers.image.revision" in args[-2]:
+        print(config.get("landing_revision", ""))
     elif args[-2] == "{{.Config.Image}}":
         print(config.get("prior_image", "fixture/" + args[-1].removeprefix(project + "-")))
     elif args[-2].startswith("{{.Name}} {{.State.Status}}"):
@@ -138,7 +142,7 @@ class OperationsTests(unittest.TestCase):
         (root / ".env.smtp").write_text((ROOT / ".env.smtp.example").read_text().replace(
             "SMTP_PASSWORD=\n", "SMTP_PASSWORD=fixture000000000\n"))
         (root / ".env.smtp").chmod(0o600)
-        for index, name in enumerate(("order", "booking", "cash"), start=1):
+        for index, name in enumerate(("order", "booking", "cash", "kos", "laundry", "absen"), start=1):
             key_file = root / f".env.smtp.{name}"
             key_file.write_text(f"SMTP_OUTBOX_KEY={index:064x}\n")
             key_file.chmod(0o600)
@@ -214,6 +218,26 @@ class OperationsTests(unittest.TestCase):
         self.assertIn("Shared scanner belum siap", result.stderr)
         self.assertEqual(self.calls(), [])
 
+    def test_landing_same_revision_deploy_does_not_rebuild(self):
+        root = self.release_checkout("landing")
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+        self.config.update(target_image=BEFORE, landing_revision=revision)
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("deploy", "landing", root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("build dilewati", result.stdout)
+        self.assertFalse(any("build" in args for _, args in self.calls()))
+        self.assertIn(["landing", ["compose", "up", "-d", "--wait", "--no-build", "--pull", "never", "frontend"]], self.calls())
+
+    def test_landing_different_revision_uses_normal_build(self):
+        root = self.release_checkout("landing")
+        revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+        self.config.update(target_image=BEFORE, landing_revision="0" * 40)
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("deploy", "landing", root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(["landing", ["compose", "build", "--build-arg", "MUMIX_REVISION=" + revision, "frontend"]], self.calls())
+
     def test_landing_rollback_retains_active_image_and_touches_only_frontend(self):
         target = "landing-frontend:rollback-" + AFTER.removeprefix("sha256:")
         result = self.run_make("rollback", "landing", ROLLBACK_IMAGE=target)
@@ -266,7 +290,8 @@ class OperationsTests(unittest.TestCase):
                          [["restart", "--no-deps", "frontend"]])
 
     def test_cash_verify_requires_storage_and_frontend_readiness(self):
-        self.cash_state({"revision": "a" * 40, "image": BEFORE})
+        self.cash_state({"revision": "a" * 40, "image": BEFORE, "schema": ["fixture-checksum"]})
+        self.config["cash_history"] = ["fixture-checksum"]
         self.config["running"] = ["postgres"]
         self.scenario.write_text(json.dumps(self.config))
         result = self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture))
@@ -279,6 +304,14 @@ class OperationsTests(unittest.TestCase):
         self.config["readiness_exit"] = 0
         self.scenario.write_text(json.dumps(self.config))
         self.assertEqual(self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture)).returncode, 0)
+
+    def test_cash_verify_rejects_schema_drift(self):
+        self.cash_state({"revision": "a" * 40, "image": BEFORE, "schema": ["fixture-checksum"]})
+        self.config["cash_history"] = ["different-checksum"]
+        self.scenario.write_text(json.dumps(self.config))
+        result = self.run_make("verify", "cash", CASH_STATE_ROOT=str(self.fixture))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Histori migrasi berbeda", result.stderr)
 
     def test_cash_schema_preserving_update_rejects_drift_then_only_updates_frontend(self):
         root = self.release_checkout("cash")

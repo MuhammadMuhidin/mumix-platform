@@ -1,12 +1,12 @@
 import {z} from "zod";
 import {db,type Tx} from "@/shared/db";
-import {digest,opaque,passwordMatches,hashPassword,tokenPattern,type SessionArea} from "./secrets";
+import {digest,opaque,passwordMatches,hashPassword,tokenPattern,SESSION_SECONDS,PASSWORD_MIN,PASSWORD_MAX,type SessionArea} from "./secrets";
 import {principal,AccessDenied} from "./guards";
 import {customerEmail,isCustomerEmail,passwordRecovery} from "./recovery";
 export const usernameSchema=z.string().trim().toLowerCase().min(3).max(120).regex(/^[a-z0-9][a-z0-9._@-]+$/);
 export const customerEmailSchema=z.string().refine(isCustomerEmail).transform(customerEmail);
 const loginIdentitySchema=z.union([usernameSchema,customerEmailSchema]);
-export const passwordSchema=z.string().min(15).max(128);
+export const passwordSchema=z.string().min(PASSWORD_MIN).max(PASSWORD_MAX);
 const invalid=()=>new Error("Kredensial tidak valid atau akses tidak tersedia.");
 async function rateLimit(key:string,max:number){
  const hashed=digest("order-login:"+key);
@@ -19,7 +19,7 @@ async function rateLimit(key:string,max:number){
 }
 async function issue(tx:Tx,id:string){
  const token=opaque();
- await tx.$executeRaw`INSERT INTO sessions(token_hash,account_id,expires_at) VALUES(${digest(token)},${id}::uuid,clock_timestamp()+interval '12 hours')`;
+ await tx.$executeRaw`INSERT INTO sessions(token_hash,account_id,expires_at) VALUES(${digest(token)},${id}::uuid,clock_timestamp()+(${SESSION_SECONDS}::integer*interval '1 second'))`;
  return token;
 }
 export async function login(input:{username:string;password:string;ip:string;old?:string;area?:SessionArea;oldByArea?:Partial<Record<SessionArea,string>>}){

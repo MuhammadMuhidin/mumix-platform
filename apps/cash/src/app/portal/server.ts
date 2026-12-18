@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { publicPortal } from "@/modules/transparency/service";
@@ -13,3 +14,7 @@ export async function memberPortal(slug: string, query?: PeriodQuery) {
     throw error;
   }
 }
+
+// React deduplicates the access check and page query within this request only.
+export const currentPortal = cache((slug: string) => memberPortal(slug));
+export const currentReport = cache((slug: string) => memberPortal(slug, {}));

@@ -10,7 +10,7 @@ const result=(blocks=[],warnings=[],facts=[])=>({decision:blocks.length?'BLOCK':
 const names=a=>a.slice(0,8).map(x=>x.name).join(', ')+(a.length>8?' dan '+(a.length-8)+' lainnya':'');
 export function enforceImpact(impact,confirmPreviousPayment=false){if(impact.decision==='BLOCK')throw new HttpError(409,impact.blocks.join(' '));if(impact.requiresPaymentContinuity&&confirmPreviousPayment!==true)throw new HttpError(409,'Konfirmasi bahwa rekening atau QRIS lama tetap dapat menerima pembayaran hingga reservasi terkait selesai. Jika tidak, selesaikan reservasi terlebih dahulu.');}
 async function requireRow(c,table,t,id,extra=''){
- const r=(await rows(c,'SELECT * FROM '+table+' WHERE tenant_id=$1 AND id=$2 '+extra,[t,id]))[0];
+ const r=(await rows(c,'SELECT '+(table==='accounts'?'id':'*')+' FROM '+table+' WHERE tenant_id=$1 AND id=$2 '+extra,[t,id]))[0];
  if(!r)throw new HttpError(404,'Data tidak ditemukan');return r;
 }
 async function bookings(c,t,kind,id){
@@ -155,10 +155,7 @@ export async function adminImpact(c,x,t=null){
   return result([],['Paket tidak dapat dibeli atau diperpanjang. Langganan yang sudah dibayar tetap berlaku.',...(!other?['Tidak ada paket aktif lain; pembelian paket baru tidak tersedia.']:[])],[fact('Pelanggan dengan langganan berjalan atau terjadwal',customers),fact('Paket aktif lain',other)]);
  }
  if(x.action==='suspend'){
-  const b=await count(c,'SELECT count(*)::int n FROM bookings WHERE tenant_id=$1 AND status IN '+active,[t.id]);
-  const proofs=await count(c,"SELECT count(*)::int n FROM payment_proofs WHERE tenant_id=$1 AND status IN ('pending_scan','pending')",[t.id]);
-  const refunds=await count(c,"SELECT count(*)::int n FROM refund_obligations WHERE tenant_id=$1 AND state='due'",[t.id]);
-  const unpaid=await count(c,`SELECT count(*)::int n FROM bookings b WHERE b.tenant_id=$1 AND b.status='completed' AND b.total>coalesce((SELECT sum(CASE WHEN l.kind='receipt' THEN l.amount ELSE -l.amount END) FROM ledger l WHERE l.tenant_id=b.tenant_id AND l.booking_id=b.id),0)`,[t.id]);
+  const {reservations:b,proofs,refunds,unpaid}=(await c.query('SELECT * FROM public.suspension_impact($1)',[t.id])).rows[0];
   const blocks=x.state==='blocked'&&(b||proofs||refunds||unpaid)?['Masih ada '+b+' reservasi aktif, '+proofs+' bukti menunggu, '+refunds+' refund dan '+unpaid+' transaksi belum lunas. Gunakan status Terbatas hingga kewajiban selesai.']:[];
   return result(blocks,x.state==='limited'?['Reservasi baru dan konfigurasi dihentikan. Penyelesaian transaksi tetap tersedia.']:[],[fact('Reservasi aktif',b),fact('Bukti pembayaran menunggu',proofs),fact('Refund belum selesai',refunds),fact('Transaksi selesai belum lunas',unpaid)]);
  }

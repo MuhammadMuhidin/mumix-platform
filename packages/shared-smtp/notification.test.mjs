@@ -8,10 +8,10 @@ const deadline = new Date('2027-01-01T17:30:00Z');
 
 test('system notification catalog matches the agreed product scope', () => {
   assert.equal(Object.keys(NOTIFICATION_EVENTS).length, 16);
-  const counts = Object.fromEntries(['order', 'booking', 'cash'].map(product => [
+  const counts = Object.fromEntries(['order', 'booking', 'cash', 'kos', 'laundry', 'absen'].map(product => [
     product, Object.values(NOTIFICATION_EVENTS).filter(e => e.products.includes(product)).length,
   ]));
-  assert.deepEqual(counts, { order: 10, booking: 14, cash: 12 });
+  assert.deepEqual(counts, { order: 10, booking: 14, cash: 12, kos: 10, laundry: 10, absen: 10 });
   for (const [product, kind] of [['order', 'booking.created'], ['booking', 'cash.proof-ready'], ['order', 'subscription.revoked'], ['cash', 'constructor']]) {
     assert.throws(() => notificationEvent(product, kind), /INVALID_NOTIFICATION_EVENT/);
   }
@@ -69,7 +69,7 @@ test('system notification can use existing SMTP transport without sending real m
   const message = renderSystemNotification('cash', 'cash.proof-ready', { to: 'customer@example.test', key });
   assert.deepEqual(await mailer.send(message), { status: 'accepted' });
   assert.equal(sent.messageId, message.messageId);
-  assert.equal(sent.from.name, 'Mumix Cash');
+  assert.equal(sent.from.name, 'Mumix Kas');
 });
 
 test('notification identity rejects all ASCII controls without changing valid Unicode identities', () => {

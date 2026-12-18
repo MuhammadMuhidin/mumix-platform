@@ -64,6 +64,24 @@ class ArchiveTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify.verify_archive(path, "order")
 
+    def test_database_only_product_boundary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"backup.tar"
+            db = b"fixture"
+            for product in verify.DATABASE_ONLY:
+                objects = tar_bytes([("inventory.json", b"{}")])
+                manifest = dict(format=1, product=product, bucket=None,
+                                schema={"0001_foundation.sql":"a"*64},
+                                database=sha(db), objects=sha(objects))
+                path.write_bytes(tar_bytes([("database.dump", db), ("objects.tar", objects),
+                                           ("manifest.json", json.dumps(manifest).encode())]))
+                self.assertEqual(verify.verify_archive(path, product)["object_count"], 0)
+                with self.assertRaises(ValueError):
+                    verify.verify_archive(path, "order")
+                other = next(p for p in verify.DATABASE_ONLY if p != product)
+                with self.assertRaises(ValueError):
+                    verify.verify_archive(path, other)
+
     def test_bad_inner_checksum_even_when_outer_matches(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/"backup.tar"

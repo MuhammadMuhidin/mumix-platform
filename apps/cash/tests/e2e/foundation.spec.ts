@@ -48,7 +48,10 @@ async function expectHomeSession(page: Page, destination: "/admin" | "/dashboard
   await page.locator(".mumix-dashboard-brand").click();
   await expect(page).toHaveURL(new URL("/", process.env.APP_ORIGIN!).href);
   if (destination === "/admin") {
-    await page.getByRole("link", { name: "Masuk", exact: true }).click();
+    const adminDashboard = page.getByRole("navigation", { name: "Navigasi utama" }).getByRole("link", { name: "Dashboard", exact: true });
+    await expect(adminDashboard).toHaveAttribute("href", destination);
+    await adminDashboard.click();
+    await expect(page).toHaveURL(/\/admin$/);
     await expect(page.getByRole("link", { name: "Masuk admin", exact: true })).toHaveCount(0);
     await page.goto("/login?area=admin");
     await expect(page).toHaveURL(/\/admin$/);
@@ -209,7 +212,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
   await cp.getByLabel("Nama kas untuk publik").fill(name);
   await cp.getByLabel("Slug portal").fill(slug);
   await cp.getByRole("button", { name: "Simpan identitas" }).click();
-  await expect(cp.getByRole("dialog",{name:/identitas kas/}).getByRole("status")).toContainText("tersimpan");
+  await expect(cp.getByRole("dialog",{name:/identitas kas/}).locator("output[role=status]")).toHaveText("Identitas kas tersimpan.");
   await cp.getByRole("dialog",{name:/identitas kas/}).getByRole("button",{name:"Tutup"}).click();
   await cp.getByRole("button", { name: "Publikasikan portal" }).click();
   await cp

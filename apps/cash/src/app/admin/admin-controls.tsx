@@ -13,9 +13,9 @@ export function AdminModal({label,title,children,secondary=false,accountRefresh=
   const [open,setOpen]=useState(false);
   return <>
     <button ref={trigger} type="button" className={secondary?"secondary":undefined} onClick={()=>{setOpen(true);dialog.current?.showModal();}}>{label}</button>
-    <dialog ref={dialog} className="cash-admin-modal" data-account-refresh={accountRefresh?true:undefined} aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}}>
-      <div className="cash-admin-dialog-inner"><div className="cash-admin-dialog-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={()=>dialog.current?.close()}>Tutup</button></div>
-      <div className="cash-admin-dialog-body">{open&&children}</div></div>
+    <dialog ref={dialog} className="cash-admin-modal mumix-modal" data-account-refresh={accountRefresh?true:undefined} aria-labelledby={id} onClose={()=>{setOpen(false);trigger.current?.focus();}}>
+      <div className="cash-admin-dialog-inner"><div className="cash-admin-dialog-heading mumix-modal-heading"><h2 id={id}>{title}</h2><button type="button" className="secondary" onClick={()=>dialog.current?.close()}>Tutup</button></div>
+      <div className="cash-admin-dialog-body mumix-modal-body">{open&&children}</div></div>
     </dialog>
   </>;
 }

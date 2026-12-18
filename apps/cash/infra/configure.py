@@ -3,7 +3,10 @@ import os
 import re
 import secrets
 import sys
+from pathlib import Path
 from state_paths import configuration_path, state_directory
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "infra/deploy"))
+import operator_config
 
 project = sys.argv[1] if len(sys.argv) == 2 else "cash"
 if not re.fullmatch(r"cash(?:-(?:drill|restore)-[a-z0-9-]+)?", project):
@@ -21,8 +24,8 @@ settings.update(MINIO_ROOT_USER="root-"+secrets.token_hex(8), STORAGE_ACCESS_KEY
                 STORAGE_BUCKET="cash-private", APP_PORT="3130",
                 APP_ORIGIN="https://cash.mumix.biz.id" if project == "cash" else "http://localhost:3130",
                 WHATSAPP_NUMBER="", BACKUP_MODE="local", BACKUP_LOCAL_DIR="", BACKUP_REMOTE="", BACKUP_RECIPIENT="", BACKUP_SSH_CONFIG="", STAGING_DIR="")
-# Tulis kedua nama (kanonis FRONTEND/POSTGRES/MINIO dan legacy APP/DB/STORAGE)
-# agar kompatibel dengan docker-compose (prefer kanonis, fallback legacy) dan test fixture.
+# Instalasi tiga-perintah memakai nama resource kanonis saja. Tanpa rencana
+# bootstrap, pertahankan placeholder legacy untuk workflow fixture lama.
 canonical_to_legacy = {
     "FRONTEND": "APP",
     "POSTGRES": "DB",
@@ -32,6 +35,16 @@ for canonical, legacy_name in canonical_to_legacy.items():
     for measure in ("CPUS", "MEMORY"):
         settings[f"{canonical}_{measure}"] = ""
         settings[f"{legacy_name}_{measure}"] = ""
+if project == "cash":
+    operator_config.fill_bootstrap("cash", settings, {
+        f"{canonical}_{kind}": f"{legacy}_{kind}"
+        for canonical, legacy in canonical_to_legacy.items()
+        for kind in ("CPUS", "MEMORY")
+    })
+    if os.environ.get("MUMIX_BOOTSTRAP_PLAN"):
+        for legacy in canonical_to_legacy.values():
+            for kind in ("CPUS", "MEMORY"):
+                settings.pop(f"{legacy}_{kind}")
 with path.open("x") as stream:
     stream.writelines(f"{key}={value}\n" for key, value in settings.items())
 print(path)

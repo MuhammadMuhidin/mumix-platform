@@ -3,6 +3,9 @@ import { button, loginAdmin, noOverflow, viewports } from "./support";
 
 test("account popover does not move the shared dashboard header", async ({ page }) => {
   await loginAdmin(page);
+  // Wait for the streamed summary to replace its skeleton before measuring the grid.
+  await expect(page.locator(".order-admin-stats")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const trigger = page.getByLabel("Buka menu akun");
   const menu = page.locator(".mumix-dashboard-account-popover");
   const geometry = () => page.locator(".mumix-dashboard-bar").evaluate(bar => {

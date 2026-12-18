@@ -1,14 +1,15 @@
 import {Pool} from "pg";
+import { ARGON2_COST, PASSWORD_MIN, PASSWORD_MAX } from '../src/shared/platform-security.mjs';
 import argon2 from "argon2";
 const reset=process.argv[3]==="reset-password";
 if(process.argv.length>3&&(!reset||process.argv.length!==4))throw Error("Operasi tidak valid.");
 const username=process.argv[2]?.trim().toLowerCase();
 let password="";
 for await(const chunk of process.stdin)password+=chunk;
-if(!username||!/^[a-z0-9][a-z0-9._@-]{2,119}$/.test(username)||password.length<15||password.length>128||password===username||!process.env.MIGRATION_DATABASE_URL){
+if(!username||!/^[a-z0-9][a-z0-9._@-]{2,119}$/.test(username)||password.length<PASSWORD_MIN||password.length>PASSWORD_MAX||password===username||!process.env.MIGRATION_DATABASE_URL){
  console.error("Input admin tidak valid.");process.exit(1);
 }
-const hash=await argon2.hash(password,{type:argon2.argon2id,memoryCost:65536,timeCost:3,parallelism:1});
+const hash=await argon2.hash(password,{type:argon2.argon2id,...ARGON2_COST});
 const pool=new Pool({connectionString:process.env.MIGRATION_DATABASE_URL});
 try{
  if(reset){

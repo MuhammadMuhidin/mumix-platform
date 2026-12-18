@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {HttpError,audit,tx,tenantScope} from './db.mjs';
+import {HttpError,audit,tx,publicTx,tenantScope} from './db.mjs';
 import {tenantWrite} from './tenant.mjs';
 import {prepareImage,putImage,imageResponse} from './media.mjs';
 import {privateBooking} from './public.mjs';
@@ -14,7 +14,7 @@ export async function uploadAsset(a,req){
 }
 export async function publicAsset(slug,id,a=null){
  if(!uuid.safeParse(id).success)throw new HttpError(404,'Gambar tidak ditemukan');
- const q=await tx(async c=>{
+ const q=await (a?tx:publicTx)(async c=>{
  const t=(await c.query("SELECT id FROM tenants WHERE suspension<>'blocked' AND (($1::uuid IS NOT NULL AND id=$1) OR ($1::uuid IS NULL AND slug=$2 AND publication<>'draft'))",[a?.tenant_id??null,slug])).rows[0];
  if(!t)throw new HttpError(404,'Gambar tidak ditemukan');
  await tenantScope(c,t.id);
@@ -23,10 +23,10 @@ export async function publicAsset(slug,id,a=null){
  AND (($2::uuid IS NOT NULL AND t.id=$2) OR ($2::uuid IS NULL AND t.slug=$3 AND t.publication<>'draft'))
  AND (m.service_id IS NULL OR EXISTS(SELECT 1 FROM services s WHERE s.tenant_id=t.id AND s.id=m.service_id AND s.active))
  AND (m.resource_id IS NULL OR EXISTS(SELECT 1 FROM resources r WHERE r.tenant_id=t.id AND r.id=m.resource_id AND r.active))`,[id,a?.tenant_id??null,slug]);
- },{readOnly:true});
+ },{readOnly:true,slug});
  if(!q.rowCount)throw new HttpError(404,'Gambar tidak ditemukan');return imageResponse(q.rows[0].object_key);
 }
-export async function privateQris(raw){const key=await tx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});const method=b.snapshot.method;if(method?.kind!=='qris')throw new HttpError(404,'QRIS tidak tersedia');const row=(await c.query("SELECT object_key FROM media_assets WHERE tenant_id=$1 AND id=$2 AND purpose='qris'",[t.id,method.details.qrAssetId])).rows[0];if(!row)throw new HttpError(404,'QRIS tidak tersedia');return row.object_key;});return imageResponse(key);}
+export async function privateQris(raw){const key=await publicTx(async c=>{const {t,b}=await privateBooking(c,raw,{lock:true});const method=b.snapshot.method;if(method?.kind!=='qris')throw new HttpError(404,'QRIS tidak tersedia');const row=(await c.query("SELECT object_key FROM media_assets WHERE tenant_id=$1 AND id=$2 AND purpose='qris'",[t.id,method.details.qrAssetId])).rows[0];if(!row)throw new HttpError(404,'QRIS tidak tersedia');return row.object_key;});return imageResponse(key);}
 
 /** Only owners may preview QRIS linked to their own current payment methods. */
 export async function ownerAsset(a,id){

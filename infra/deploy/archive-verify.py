@@ -7,6 +7,7 @@ from pathlib import Path
 
 SHA = re.compile(r"[a-f0-9]{64}")
 BUCKETS = {"order": "order-menu", "booking": "booking-private"}
+DATABASE_ONLY = ("kos", "laundry", "absen")
 MAX_MANIFEST = 32 * 1024 * 1024
 
 
@@ -53,7 +54,7 @@ def verify_objects(stream):
 
 def verify_archive(path, product, *, expected_bucket=None):
     """Check payload bytes and object inventory; this is NOT a restore drill."""
-    if product not in (*BUCKETS, "cash"):
+    if product not in (*BUCKETS, "cash", *DATABASE_ONLY):
         raise ValueError("unsupported backup product")
     with tarfile.open(path, "r:") as archive:
         names = archive.getnames()
@@ -68,6 +69,14 @@ def verify_archive(path, product, *, expected_bucket=None):
                                    or manifest.get("bucket") != BUCKETS[product]
                                    or manifest.get("format") != 1):
             raise ValueError("backup product mismatch")
+        if product in DATABASE_ONLY:
+            schema = manifest.get("schema")
+            if (manifest.get("product") != product or manifest.get("format") != 1
+                    or "bucket" not in manifest or manifest["bucket"] is not None
+                    or not isinstance(schema, dict) or not schema
+                    or any(not isinstance(k, str) or not re.fullmatch(r"[0-9]{4}_[A-Za-z0-9_]+\.sql", k)
+                           or not isinstance(val, str) or not SHA.fullmatch(val) for k, val in schema.items())):
+                raise ValueError("invalid database-only manifest")
         if product == "cash":
             # Preserve the established Cash manifest (no product field), but
             # never accept an Order/Booking archive as a Cash backup.
@@ -90,4 +99,6 @@ def verify_archive(path, product, *, expected_bucket=None):
             raise ValueError("empty database backup")
         with archive.extractfile("objects.tar") as stream:
             count = verify_objects(stream)
+        if product in DATABASE_ONLY and count != 0:
+            raise ValueError("database-only backup cannot contain objects")
         return {"object_count": count, "scope": "archive and object checksums; restore not executed"}

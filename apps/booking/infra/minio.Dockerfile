@@ -1,5 +1,5 @@
 # The published Chainguard index is pinned, not the moving latest tag.
-FROM docker.io/chainguard/minio:latest@sha256:b76ffa2ab2e8ce1e2616995370c6c512c8acca40643f3c4240be6b1a67ae504c
+FROM docker.io/chainguard/minio:latest@sha256:3614fc2e165a6ac257b6481a0ce244522e3caeff331dae97ce80620cf1720486
 USER root
 # Booking uses mc for provisioning and readiness. Fail the build if absent.
 RUN command -v mc && mc --version && minio --version \

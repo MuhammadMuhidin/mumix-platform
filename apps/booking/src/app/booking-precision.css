@@ -144,7 +144,7 @@ body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-moda
 body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) :is(.booking-live-slots,.booking-manual-slots) button{
  min-height:64px;border-radius:8px;line-height:1.2;padding:6px 2px
 }
-body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) :is(.booking-live-slots,.booking-manual-slots) button>small{white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center;font-size:.68rem}
+body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) :is(.booking-live-slots,.booking-manual-slots) button>small{white-space:nowrap;overflow-wrap:normal;word-break:normal;text-align:center;font-size:.68rem}
 body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) :is(.booking-live-slots,.booking-manual-slots) button[aria-pressed="true"]:not(:disabled){background:#7856b8;color:white;border-color:#7856b8}
 body[data-mumix-product="booking"] :is(.booking-public-flow,.booking-manual-modal) :is(.booking-live-slots,.booking-manual-slots) button[aria-pressed="true"]:not(:disabled)>small{color:white}
 body[data-mumix-product="booking"] .booking-manual-progress li{display:grid;justify-items:center;text-align:center;align-content:start;gap:5px;border-top:0;padding:0;line-height:1.25}

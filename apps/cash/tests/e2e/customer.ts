@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 import { customerPasswordToken, label, syntheticAdmin, uid } from "../synthetic";
 
 export async function post(
@@ -49,4 +49,20 @@ export async function openCustomer(
   const current = await post(customerClient, '/api/auth/login', { email, password });
   expect(current.mustChangePassword).toBe(false);
   return { customer, plan };
+}
+
+export async function submitMemberProof(visitor: Page, slug: string) {
+  // Upload includes CSRF, image processing, ClamAV and storage before the UI can confirm.
+  const [response] = await Promise.all([
+    visitor.waitForResponse(
+      (result) =>
+        result.request().method() === "POST" &&
+        result.url() === new URL("/api/public/" + slug + "/proofs", visitor.url()).href,
+      { timeout: 30_000 },
+    ),
+    visitor.getByRole("button", { name: "Kirim bukti", exact: true }).click(),
+  ]);
+  expect(response.status()).toBe(200);
+  expect(await response.json()).toEqual({ submitted: true });
+  await expect(visitor.locator("output")).toContainText("Menunggu verifikasi");
 }

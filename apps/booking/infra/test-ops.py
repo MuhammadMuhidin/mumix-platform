@@ -11,6 +11,32 @@ ops=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ops)
 
 class BookingOps(unittest.TestCase):
+    def test_legacy_config_extends_once_only_after_validation(self):
+        keys = [k for k in ops.KEYS if k not in ops.ROLE_KEYS] + ["RUNTIME_PASSWORD"]
+        old = {k: f"{i:064x}" for i,k in enumerate(keys,1)}
+        old.update({k: "1" if k.endswith("CPUS") else "512m" for k in ops.BUDGETS})
+        old.update(APP_ORIGIN="https://booking.mumix.biz.id", APP_PORT="3150")
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root)/".env"
+            original = "# preserved\n" + "\n".join(k+"="+v for k,v in old.items())
+            path.write_text(original)
+            path.chmod(0o600)
+            prior = {"schema":{"0017_tenant_business_rls.sql":"x"}}
+            for bad in [{"APP_PORT":"0"},{"CONTROL_PASSWORD":"1"*64},{"EXTRA":"no"}]:
+                with self.assertRaises(SystemExit):
+                    ops.extend_legacy_config(path,{**old,**bad},prior,None)
+                self.assertEqual(path.read_text(),original)
+            with self.assertRaises(SystemExit):
+                ops.extend_legacy_config(path,old,prior,{"action":"update"})
+            ops.extend_legacy_config(path,old,prior,None)
+            extended = path.read_text()
+            self.assertTrue(extended.startswith(original+"\n"))
+            self.assertEqual(ops.shared_config.read(path),old)
+            self.assertEqual(len(set(old[k] for k in keys+list(ops.ROLE_KEYS))),len(keys)+3)
+            ops.extend_legacy_config(path,old,prior,{"action":"update"})
+            self.assertEqual(path.read_text(),extended)
+            self.assertEqual(path.stat().st_mode & 0o777,0o600)
+
     def test_postgres_healthcheck_expands_inside_container(self):
         compose = (ops.ROOT / "docker-compose.yml").read_text()
         probe = next(line for line in compose.splitlines() if "pg_isready" in line)
@@ -21,7 +47,7 @@ class BookingOps(unittest.TestCase):
             ops.verify()
             args = compose.call_args.args
             self.assertEqual(args[:5], ("exec", "-T", "frontend", "/usr/local/bin/node", "-e"))
-            for contract in ("http://127.0.0.1:3000/api/health", "r.status!==200",
+            for contract in ("http://127.0.0.1:3000/api/health/ready", "r.status!==200",
                              "p?.ok!==true", "redirect:'manual'", "AbortSignal.timeout(25000)"):
                 self.assertIn(contract, args[5])
 
@@ -37,7 +63,7 @@ class BookingOps(unittest.TestCase):
             args = run.call_args_list[0].args[0]
             self.assertEqual(run.call_args_list[1].args[0][-1], "https://booking.mumix.biz.id/")
             self.assertEqual(args[:4], ["curl", "--disable", "--proto", "=https"])
-            self.assertEqual(args[-1], "https://booking.mumix.biz.id/api/health")
+            self.assertEqual(args[-1], "https://booking.mumix.biz.id/api/health/ready")
             for flag in ("--insecure", "-k", "--location", "-L", "--user-agent", "-A"):
                 self.assertNotIn(flag, args)
             compose.assert_not_called()
@@ -94,7 +120,7 @@ class BookingOps(unittest.TestCase):
             ask.assert_not_called()
             compose.assert_not_called()
     def test_initial_admin_stdin(self):
-        with patch.object(ops,"sql",return_value="0"),patch("builtins.input",return_value="fixture"),patch.object(ops.getpass,"getpass",return_value="synthetic-fixture"),patch.object(ops,"compose") as compose:
+        with patch.dict(os.environ, {}, clear=True),patch.object(ops.sys.stdin,"isatty",return_value=True),patch.object(ops.sys.stderr,"isatty",return_value=True),patch.object(ops,"sql",return_value="0"),patch("builtins.input",return_value="fixture@example.invalid"),patch.object(ops.getpass,"getpass",return_value="synthetic-fixture"),patch.object(ops,"compose") as compose:
             ops.admin("a"*40)
             self.assertEqual(compose.call_args.kwargs["input"],"synthetic-fixture\n")
             self.assertNotIn("synthetic-fixture",compose.call_args.args)

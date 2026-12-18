@@ -7,7 +7,7 @@ import {
   hashPassword,
   opaque,
   passwordMatches,
-  tokenPattern,
+  tokenPattern, SESSION_SECONDS, PASSWORD_MIN, PASSWORD_MAX,
 } from "./secrets";
 import { authenticate, passwordIdentity } from "./guards";
 import { recovery } from "./customer-recovery";
@@ -15,7 +15,7 @@ const invalid = () =>
   new Fault(401, "Kredensial tidak valid atau sudah kedaluwarsa.");
 async function issue(tx: Tx, id: string, deadline?: Date) {
   const token = opaque();
-  await tx.$executeRaw`INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(${digest(token)},${id}::uuid,COALESCE(${deadline ?? null}::timestamptz,clock_timestamp()+interval '12 hours'))`;
+  await tx.$executeRaw`INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(${digest(token)},${id}::uuid,COALESCE(${deadline ?? null}::timestamptz,clock_timestamp()+(${SESSION_SECONDS}::integer*interval '1 second')))`;
   return token;
 }
 export async function login(
@@ -61,7 +61,7 @@ async function changeOwnPassword(token: string | undefined, current: string, pas
   if (actor.role !== role || (role === "ADMIN" ? actor.tenant_id !== null : !actor.tenant_id)) throw denied();
   await limit("control", "self-password-change", actor.user_id, 10, 900);
   const invalidChange = () => new Fault(400, "Kata sandi saat ini salah atau kata sandi baru tidak valid.");
-  if (current.length > 256 || (!actor.must_change_password && current.length < 1) || password.length < 15 || password.length > 128 || current === password) throw invalidChange();
+  if (current.length > 256 || (!actor.must_change_password && current.length < 1) || password.length < PASSWORD_MIN || password.length > PASSWORD_MAX || current === password) throw invalidChange();
   const account = await db("control").account.findUnique({where:{id:actor.user_id},select:{password_hash:true}});
   if (!account?.password_hash || await passwordMatches(account.password_hash,password) || (!actor.must_change_password && !await passwordMatches(account.password_hash,current))) throw invalidChange();
   const nextHash = await hashPassword(password);

@@ -75,7 +75,7 @@ async function assertPublicPlan(page: Page, name: string) {
   const dialog = page.getByRole("dialog", { name: "Detail yang didapat" });
   for (const close of ["button", "escape"]) {
     await details.click();
-    await expect(dialog.getByRole("heading", { name: "Fitur Mumix Order" })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Fitur Mumix Resto" })).toBeVisible();
     await expect(dialog.getByRole("button")).toHaveCount(1);
     if (close === "button") await dialog.getByRole("button", { name: "Tutup", exact: true }).click();
     else await page.keyboard.press("Escape");
@@ -89,7 +89,7 @@ async function assertPublicPlan(page: Page, name: string) {
     const url = new URL(href!);
     expect(url.hostname).toBe("wa.me");
     const message = url.searchParams.get("text");
-    for (const value of ["Mumix Order", "Paket: ", "Harga: Rp50.000", "Harga normal: Rp60.000", "Hemat: 16,7%"]) expect(message).toContain(value);
+    for (const value of ["Mumix Resto", "Paket: ", "Harga: Rp50.000", "Harga normal: Rp60.000", "Hemat: 16,7%"]) expect(message).toContain(value);
     expect(message).toMatch(/Durasi: \d+ hari/);
   } else {
     await expect(card.getByRole("button", { name: "Pilih paket" })).toBeDisabled();
@@ -681,7 +681,10 @@ test(title, async ({ browser, page: admin }) => {
       await expect(outsider.getByText(/Langganan berakhir dalam 7 hari/)).toBeVisible();
       await outsider.goto("/dashboard/orders");
       await expect(outsider.getByText("Belum ada pesanan menunggu pembayaran.")).toBeVisible();
-      expect((await outsider.request.get(detail)).status()).toBe(404);
+      for (const path of [detail, detail + "/edit", detail + "/print"]) {
+        expect((await outsider.request.get(path)).status(), path).toBe(404);
+      }
+      expect((await guest.request.get("/receipt/" + randomBytes(32).toString("hex"))).status()).toBe(404);
       expect((await outsider.request.post("/api/orders", { headers: { origin }, data: edit })).status()).toBe(409);
       expect((await outsider.request.get(photoPath)).status()).toBe(404);
       expect((await outsider.request.delete(photoPath, { headers: { origin } })).ok()).toBe(false);
@@ -749,7 +752,8 @@ test(title, async ({ browser, page: admin }) => {
         await expect(account).not.toBeVisible();
         await row.getByRole("button", {name:"Detail akun"}).click();
         await expect(account.locator("form.order-admin-account-form")).toBeVisible();
-        await expect(account.getByText("Menunggu", {exact:true})).toBeVisible();
+        await expect(account.getByText("Menunggu reset", {exact:true})).toBeVisible();
+        await expect(account.getByText("Pengiriman email kata sandi: Menunggu pengiriman", {exact:true})).toBeVisible();
         await expect(account.getByRole("button", {name:"Kirim ulang email reset kata sandi"})).toBeVisible();
         expect(requests).toBe(1);
         await account.getByRole("button", {name:"Tutup",exact:true}).click();

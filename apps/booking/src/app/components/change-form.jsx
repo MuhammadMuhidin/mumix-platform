@@ -1,7 +1,6 @@
-// @ts-nocheck
 'use client';
 import {friendlyError} from '../../domain/visible-polling.mjs';
-import {useState,useRef} from 'react';
+import {useEffect,useState,useRef} from 'react';
 import {Confirmation} from '../dashboard/work-ui';
 import {BookingDateCalendar,useAvailabilityPreview} from './booking-availability';
 import {dateBounds,durationOptions,durationLabel,slotCandidates} from '../../domain/manual-reservation.mjs';
@@ -11,7 +10,7 @@ export default function ChangeForm({data,send,endpoint,onBack}){
  const s=data.service,t=data.tenant;
  const [now, setNow] = useState(() => Date.now());
  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(id); }, []);
- const [bounds] = useState(() => dateBounds(t, now));
+ const bounds=dateBounds(t,now);
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[pending,setPending]=useState(null);
  const [date,setDate]=useState(bounds.first),[month,setMonth]=useState(bounds.first.slice(0,7)),[duration,setDuration]=useState(s?.min??1);
  const [selected,setSelected]=useState({}),[chosen,setChosen]=useState(''),[custom,setCustom]=useState(''),[page,setPage]=useState(0),[retry,setRetry]=useState(0);

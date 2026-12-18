@@ -35,7 +35,11 @@ export function SelfServiceProof({ slug, initialCode = "", initialMonth = "" }: 
         method:"POST",headers:{"Content-Type":file.type,"X-Proof-Invoices":invoiceIds.join(","),
           "X-Member-Code":encodeURIComponent(code.trim()),"X-Proof-Month":month},body:file,
       });
-      if (!response.ok) throw new Error((await response.json()).error ?? "Bukti belum diterima.");
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.error ?? "Bukti belum diterima.");
+      if (result?.submitted !== true) {
+        throw new Error("Status pengiriman belum dapat dipastikan. Hubungi bendahara sebelum mengirim ulang.");
+      }
       setSent(true);
     } catch(e) { setMessage(e instanceof Error ? e.message : "Pengiriman gagal."); }
     finally { setBusy(false); }

@@ -1,5 +1,7 @@
 # Infrastruktur MUMIX
 
+Pemetaan nama publik ke ID operasional: Kas = `cash`, Resto = `order`, Reservasi = `booking`, Kos = `kos`, Laundry = `laundry`, Absen = `absen`. Nama lama yang muncul pada perintah, nama role, service, volume, job dan path adalah identitas teknis, bukan merek publik. Jangan mengganti identifier dengan nama publik saat menjalankan runbook.
+
 Panduan lintas produk; konfigurasi, Makefile, Compose dan Dockerfile terkini tetap otoritatif. Untuk detail spesifik lihat README produk.
 
 ## Standar arsitektur platform
@@ -10,20 +12,21 @@ Arsitektur yang disetujui: modular monolith per produk. Shared SMTP dan Design S
 | --- | --- |
 | Landing | frontend |
 | Order, Booking, Cash | frontend, postgres, minio per produk |
+| Kos, Laundry, Absen | frontend, postgres per produk; dokumen dihasilkan on-demand |
 | Shared | scanner |
 
 Total 11 container reguler. Profil provisioning dijalankan saat dibutuhkan.
 
 - Isolasi: database, volume, storage, role, secret dan lifecycle rilis tetap per produk; hanya frontend pada proxy.
 - Runtime: logging driver local dengan rotation 10 MB × 3; healthcheck service persisten; proses non-root dan hardening sesuai kebutuhan yang sudah diuji. CPU/RAM tetap konfigurasi operator, tidak diubah oleh standar ini. Gunakan image immutable/pinned setelah identitas engine aktif diverifikasi; jangan mengganti engine pada volume existing hanya untuk keseragaman.
-- Rilis: Makefile sebagai entry point; cek readiness, migrasi kompatibel, backup/restore terverifikasi dan rollback per produk. Jangan deploy ulang service tidak terdampak tanpa alasan. CI Light memeriksa source contract, bukan bukti runtime/build.
+- Rilis: Makefile sebagai entry point; cek readiness, migrasi kompatibel, backup/restore terverifikasi dan rollback per produk. Jangan deploy ulang service tidak terdampak tanpa alasan. Pemeriksaan statis bukan bukti runtime/build; gunakan Full CI WSL.
 - Backup dan observability: standar bersama, data serta log tetap terisolasi. Verifikasi restore dengan database dan objek yang konsisten sebelum perubahan stateful.
 
 Arsip sebelum migrasi mengikuti [runbook backup](deploy/MIGRATION-BACKUPS.md).
 
 ## Operasi produk dari root monorepo
 
-Jalankan `make <operasi> PRODUCT=<landing|cash|order|booking>` dari root checkout rilis yang direview. CLI menargetkan satu produk per perintah. `config` menginisialisasi konfigurasi privat bila instalasi kosong dan memvalidasi konfigurasi, `status` menampilkan service, `verify` memeriksa layanan existing (tambahkan `VERIFY_PUBLIC=1` untuk HTTP 200 pada health dan root domain publik), dan `build` membentuk image dari context produk. `deploy` dan `update` menjalankan validasi, build bila diperlukan, rollout, dan verifikasi internal; `restart` dan `rollback` memverifikasi layanan setelah operasi. Untuk pemeriksaan HTTPS publik, jalankan `make verify PRODUCT=<produk> VERIFY_PUBLIC=1` secara terpisah.
+Jalankan `make <operasi> PRODUCT=<landing|cash|order|booking|kos|laundry|absen>` dari root checkout rilis yang direview. CLI menargetkan satu produk per perintah. `config` menginisialisasi konfigurasi privat bila instalasi kosong dan memvalidasi konfigurasi, `status` menampilkan service, `verify` memeriksa layanan existing (tambahkan `VERIFY_PUBLIC=1` untuk HTTP 200 pada health dan root domain publik), dan `build` membentuk image dari context produk. `deploy` dan `update` menjalankan validasi, build bila diperlukan, rollout, dan verifikasi internal; `restart` dan `rollback` memverifikasi layanan setelah operasi. Untuk pemeriksaan HTTPS publik, jalankan `make verify PRODUCT=<produk> VERIFY_PUBLIC=1` secara terpisah.
 
 | Operasi | Landing | Cash |
 | --- | --- | --- |
@@ -43,7 +46,7 @@ make status PRODUCT=cash
 make verify PRODUCT=cash VERIFY_PUBLIC=1
 ```
 
-Ganti `cash` dengan produk yang sesuai; untuk Order/Booking ikuti README masing-masing. Build terpisah bersifat opsional; Landing memakai cache Compose, Cash pasangan image sesuai SHA. Untuk Cash dengan artefak image terverifikasi, gunakan `CASH_BUILD=0` agar rollout tidak build di VPS. Cash tetap membutuhkan anggaran CPU/memori dan konfigurasi operator di `apps/cash/.env` (0600), sedangkan state rilis otomatis dibuat di `apps/cash/.state/cash` (0700), tanpa sudo; config pertama membuat file privat dan berhenti sampai nilai wajib diisi. Ingress produksi Cash ditetapkan di Compose ke network `proxy`, tanpa parameter env baru. Pastikan NPM terhubung ke network `proxy`; konfigurasi existing tidak ditimpa. Config tidak menjalankan container. Cash, Order dan Booking melakukan bootstrap admin saat deploy; Cash meminta kredensial hanya jika admin belum ada. Target admin tetap tersedia sebagai cadangan. Update dari root memakai revisi yang sudah dipilih operator.
+Ganti `cash` dengan produk yang sesuai; untuk Order/Booking ikuti README masing-masing. Build terpisah bersifat opsional; Landing memakai cache Compose, Cash pasangan image sesuai SHA. Untuk Cash dengan artefak image terverifikasi, gunakan `CASH_BUILD=0` agar rollout tidak build di VPS. Cash tetap membutuhkan anggaran CPU/memori dan konfigurasi operator di `apps/cash/.env` (0600), sedangkan state rilis otomatis dibuat di `apps/cash/.state/cash` (0700), tanpa sudo; config pertama membuat file privat dan berhenti sampai nilai wajib diisi. Ingress produksi Cash ditetapkan di Compose ke network `proxy`, tanpa parameter env baru. Pastikan NPM terhubung ke network `proxy`; konfigurasi existing tidak ditimpa. Config tidak menjalankan container. Kas, Resto, Reservasi, Kos, Laundry dan Absen melakukan bootstrap admin saat deploy; Cash meminta kredensial hanya jika admin belum ada. Target admin tetap tersedia sebagai cadangan. Update dari root memakai revisi yang sudah dipilih operator.
 
 ### Sebelum rollout dan rollback
 
@@ -62,7 +65,7 @@ Perubahan production memerlukan persetujuan pemilik. Jangan memakai fresh deploy
 
 ### Resource runtime
 
-`make resources PRODUCT=<landing|cash|order|booking>` reads the effective production Compose CPU/memory values from the product configuration, locks its existing operator, and applies changed positive limits to existing running containers with available Docker healthchecks healthy, plus native application readiness checks for Cash, Order and Booking. It does not build, migrate, recreate, restart, or change volumes. `make help` lists the command. Set `<SERVICE>_CPUS` and `<SERVICE>_MEMORY` (e.g. `FRONTEND_CPUS=1.5`, `FRONTEND_MEMORY=768m`) in `apps/<product>/.env` (0600); Landing may copy its resource-only template. Order/Booking accept their existing private stack.env if .env is absent; never create a new secret file for an existing stack. Move the original file only when no operator is running and no .env exists. Legacy keys are accepted; use the new names for new configurations. Removing an active limit by clearing its variable is rejected by resources; use a reviewed rollout instead.
+`make resources PRODUCT=<landing|cash|order|booking|kos|laundry|absen>` reads the effective production Compose CPU/memory values from the product configuration, locks its existing operator, and applies changed positive limits to existing running containers with available Docker healthchecks healthy, plus native application readiness checks for Cash, Order and Booking. It does not build, migrate, recreate, restart, or change volumes. `make help` lists the command. Set `<SERVICE>_CPUS` and `<SERVICE>_MEMORY` (e.g. `FRONTEND_CPUS=1.5`, `FRONTEND_MEMORY=768m`) in `apps/<product>/.env` (0600); Landing may copy its resource-only template. Order/Booking accept their existing private stack.env if .env is absent; never create a new secret file for an existing stack. Move the original file only when no operator is running and no .env exists. Legacy keys are accepted; use the new names for new configurations. Removing an active limit by clearing its variable is rejected by resources; use a reviewed rollout instead.
 
 CPU/memory must fit daemon capacity individually; the sum of ceilings is not a reservation. Keep headroom for the OS and other products. A memory decrease below reported current usage is rejected; a decrease may still cause OOM, so schedule a quiet period. If a finite memory+swap limit exists, the previous swap allowance is retained. Changes are not transactional across containers: a Docker error stops the operation, reports partial application, and can be retried after inspection. Check `make verify PRODUCT=<product>` and `docker stats --no-stream` after changing limits. The command does not alter release records or Compose identity. Revert values in .env and rerun to restore positive previous limits. The next Compose rollout may recreate services to reconcile configuration labels.
 
@@ -107,11 +110,12 @@ Untuk Cash ikuti [runbook operator](../apps/cash/README.md) dan gunakan state si
 
 | Penggunaan | Image dan digest |
 | --- | --- |
-| Stage Node untuk build dan operator Order, Booking dan Cash | `node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530` |
-| Build Landing | `node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5` |
+| MinIO Order, Booking dan Cash | `docker.io/chainguard/minio:latest@sha256:3614fc2e165a6ac257b6481a0ce244522e3caeff331dae97ce80620cf1720486` |
+| Node 24.24.0 untuk build, operator dan runtime enam produk | `node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8` |
+| Build Landing | `node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f` |
 | Runtime Landing | `nginx:stable-alpine@sha256:f0727776f9401cbf050049551a438f4a5343b007220b14c9432af54a0bb9a849` |
 
-Docker dapat memakai layer yang sama untuk digest Node Bookworm pada platform yang sama. Setiap Dockerfile menyimpan pin agar produk tetap dapat dibangun dari context masing-masing. Cache package tetap terpisah per produk. Instalasi memakai `npm ci` pada setiap produk. Simpan lockfile per produk atau per service sesuai baseline.
+Operator Wolfi menyalin Node dari image Bookworm terpin dan memeriksa versinya sebelum instalasi. BuildKit memasang npm dari digest yang sama secara baca-saja khusus saat instalasi. Image operator akhir harus bebas dari npm. Paket OpenSSL 3 dan libstdc++ tetap berasal dari Wolfi. Docker dapat memakai layer yang sama untuk digest Node Bookworm pada platform yang sama. Setiap Dockerfile menyimpan pin agar produk tetap dapat dibangun dari context masing-masing. Cache package tetap terpisah per produk. Instalasi memakai `npm ci` pada setiap produk. Simpan lockfile per produk atau per service sesuai baseline.
 
 Landing memakai Node Alpine (musl) saat build dan Nginx saat runtime. Cash memakai runtime Chainguard `glibc-dynamic` dengan user `65532:65532`. PostgreSQL, MinIO dan ClamAV mengikuti baseline produk. Layer base dan cache build menyimpan artefak build. State runtime berada di service dan volume masing-masing.
 
@@ -122,7 +126,7 @@ Gunakan [Order](../apps/order/README.md) dan [Booking](../apps/booking/README.md
 
 ## Kontrak nama instalasi bersih
 
-Project: `shared`, `landing`, `order`, `booking`, `cash`. Container, service dan image menggunakan kebab-case; network dan volume menggunakan snake_case. Produksi memakai satu `shared-scanner`, dua network (`shared_scanner`, `shared_scanner_updates`), volume `shared_scanner_signatures`. Order memakai `order_postgres_data` dan `order_minio_data`, Booking memakai `booking_postgres_data` dan `booking_minio_data`. Tidak ada Published Ports untuk seluruh service produksi, termasuk frontend, PostgreSQL, MinIO dan ClamAV. NPM memakai hostname container dan port internal pada network `proxy`. Guard memeriksa model Compose produksi yang telah di-resolve sebelum rollout; port loopback hanya untuk development, CI dan drill/restore terisolasi. Nama volume baru tidak memindahkan data; hentikan operasi jika ditemukan state lama, gunakan backup dan cutover yang telah diverifikasi, jangan prune global. Shared development memakai project `shared-dev`, terpisah dari produksi.
+Project: `shared`, `landing`, `order`, `booking`, `cash`, `kos`, `laundry`, `absen`. Container, service dan image menggunakan kebab-case; network dan volume menggunakan snake_case. Produksi memakai satu `shared-scanner`, dua network (`shared_scanner`, `shared_scanner_updates`), volume `shared_scanner_signatures`. Order memakai `order_postgres_data` dan `order_minio_data`, Booking memakai `booking_postgres_data` dan `booking_minio_data`. Tidak ada Published Ports untuk seluruh service produksi, termasuk frontend, PostgreSQL, MinIO dan ClamAV. NPM memakai hostname container dan port internal pada network `proxy`. Guard memeriksa model Compose produksi yang telah di-resolve sebelum rollout; port loopback hanya untuk development, CI dan drill/restore terisolasi. Nama volume baru tidak memindahkan data; hentikan operasi jika ditemukan state lama, gunakan backup dan cutover yang telah diverifikasi, jangan prune global. Shared development memakai project `shared-dev`, terpisah dari produksi.
 
 ### Perubahan email pelanggan
 
@@ -144,11 +148,11 @@ Tidak ada target Makefile tambahan. Utilitas berikut dijalankan langsung dari ro
 
 ### Export backup terenkripsi
 
-`python3 -B infra/deploy/backup-export.py order --archive /absolute/archive.tar --destination /absolute/private/mount --recipient FULL_GPG_FINGERPRINT` mendukung Cash/Order/Booking. Tujuan harus sudah tersedia, privat, milik operator dan pada filesystem berbeda. Arsip diverifikasi, dienkripsi ke fingerprint eksplisit dengan GPG existing, dipublikasikan tanpa overwrite dan checksum ciphertext diperiksa ulang. Tidak memasang paket atau mount, menghapus sumber, atau mengirim ke endpoint default. Filesystem berbeda bukan bukti lokasi geografis offsite; operator menyediakan mount offsite/transport terotorisasi dan menguji dekripsi/restore. Cash tetap mendukung SFTP existing. Tidak ada retensi/purge otomatis.
+`python3 -B infra/deploy/backup-export.py order --archive /absolute/archive.tar --destination /absolute/private/mount --recipient FULL_GPG_FINGERPRINT` mendukung Kas/Resto/Reservasi/Kos/Laundry/Absen. Tujuan harus sudah tersedia, privat, milik operator dan pada filesystem berbeda. Arsip diverifikasi, dienkripsi ke fingerprint eksplisit dengan GPG existing, dipublikasikan tanpa overwrite dan checksum ciphertext diperiksa ulang. Tidak memasang paket atau mount, menghapus sumber, atau mengirim ke endpoint default. Filesystem berbeda bukan bukti lokasi geografis offsite; operator menyediakan mount offsite/transport terotorisasi dan menguji dekripsi/restore. Cash tetap mendukung SFTP existing. Tidak ada retensi/purge otomatis.
 
 ### Restore drill PostgreSQL (Order/Booking)
 
-Pada host disposable nonproduksi, salin arsip privat, siapkan engine PostgreSQL yang cocok dan sudah ada lokal, lalu jalankan `DRILL_CONFIRM=1 python3 -B infra/deploy/restore-drill.py order --archive /absolute/archive.tar --image sha256:IMAGE_ID` (atau Booking). Image ditentukan dengan immutable ID. Container sementara berjalan sebagai user OS `postgres`, menggunakan network none, tanpa volume/mount produksi, tanpa port/secret, batas 768 MiB/0.5 CPU, auto-remove dan cleanup berdasarkan label unik. Drill membandingkan histori migrasi setelah pg_restore dan memeriksa checksum objek, bukan restore MinIO, rekonsiliasi bisnis atau pengujian aplikasi. Belum ada bukti runtime pada engine aktual; jangan menganggap sebagai RTO penuh. Cash tetap memiliki restore native terisolasi.
+Pada host disposable nonproduksi, salin arsip privat, siapkan engine PostgreSQL yang cocok dan sudah ada lokal, lalu jalankan `DRILL_CONFIRM=1 python3 -B infra/deploy/restore-drill.py order --archive /absolute/archive.tar --image sha256:IMAGE_ID` (atau `booking`, `kos`, `laundry`, `absen`, `cash`). Image ditentukan dengan immutable ID. Container sementara berjalan sebagai user OS `postgres`, menggunakan network none, tanpa volume/mount produksi, tanpa port/secret, batas 768 MiB/0.5 CPU, auto-remove dan cleanup berdasarkan label unik. Drill membandingkan histori migrasi setelah pg_restore dan memeriksa checksum objek, bukan restore MinIO, rekonsiliasi bisnis atau pengujian aplikasi. Belum ada bukti runtime pada engine aktual; jangan menganggap sebagai RTO penuh. Cash tetap memiliki restore native terisolasi.
 
 ### Cleanup tag rilis
 
@@ -158,13 +162,21 @@ Pada host disposable nonproduksi, salin arsip privat, siapkan engine PostgreSQL 
 
 Untuk setiap database multi-tenant: role migrator terpisah dari runtime control, tenant dan public sesuai kebutuhan; tidak ada runtime SUPERUSER/BYPASSRLS/CREATEROLE/CREATEDB/REPLICATION atau membership migrator; grant eksplisit; tenant context transaction-local dari identitas terotorisasi; RLS ENABLE/FORCE dengan USING/WITH CHECK pada tabel tenant; default deny tanpa scope; resolver publik sempit; audit append-only; composite FK lintas tenant bila relevan. Uji pada role runtime aktual: no context, cross-tenant read/write, reuse koneksi, control tidak dapat mengakses tabel transaksi, public projection, login/recovery, dan migrasi dari versi sebelumnya. Jangan menyalin skema Cash atau menggabungkan database produk.
 
-Cash menjadi baseline. Order sudah terpisah control/tenant dan migrasi FORCE RLS memperjelas batas owner. Booking 0017 melindungi tabel bisnis dengan role runtime tunggal; pemisahan control/tenant/public dan narrow resolvers masih diperlukan agar setara Cash. Landing tidak memiliki database. Status deployment aktual harus dibuktikan dari runtime, bukan hanya file migration.
+Kas menjadi acuan. Resto, Kos, Laundry dan Absen memisahkan control dan tenant. Reservasi memakai migrator serta tiga role runtime sejak [cutover 0018](deploy/MIGRATION-BACKUPS.md#cutover-reservasi-0018). Landing tidak memiliki database. Periksa deployment dari runtime.
 
-`python3 -B infra/deploy/database-security.py all` (atau satu produk) memeriksa katalog PostgreSQL aktual dari container produksi yang identitasnya diverifikasi, dengan transaksi READ ONLY. Melaporkan role berprivilege tinggi, role membership, schema CREATE, owner, ENABLE/FORCE RLS, jumlah policy serta direct grants pada tabel bisnis yang terdaftar. Tidak membaca row pelanggan, secret, URL atau isi policy, tidak mengubah database. Exit 1 jika kontrak belum terpenuhi; Booking tetap FAIL pada role-separation sampai boundary terpisah benar-benar tersedia. Ini baseline diagnostik, bukan bukti isolasi runtime dan bukan gate otomatis rollout. Jalankan uji perilaku tenant dan seluruh gate sebelum menyatakan setara Cash.
+`python3 -B infra/deploy/database-security.py all` (atau satu produk) memeriksa katalog PostgreSQL aktual dari container produksi yang identitasnya diverifikasi, dengan transaksi READ ONLY. Melaporkan role berprivilege tinggi, role membership, schema CREATE, owner, ENABLE/FORCE RLS, jumlah policy serta direct grants pada tabel bisnis yang terdaftar. Tidak membaca row pelanggan, secret, URL atau isi policy, tidak mengubah database. Exit 1 jika kontrak belum terpenuhi. Pemeriksaan Reservasi mencakup pemisahan role dan penonaktifan login lama. Ini baseline diagnostik, bukan bukti isolasi runtime dan bukan gate otomatis rollout. Jalankan uji perilaku tenant dan seluruh gate sebelum menyatakan setara Cash.
 
 
 Verifikasi domain publik melalui jalur existing `make verify PRODUCT=<produk> VERIFY_PUBLIC=1` menggunakan satu implementasi `infra/deploy/public_health.py`. Seluruh produk memeriksa health dan homepage melalui HTTPS tanpa redirect; Order/Cash memerlukan JSON `status: ok`, Booking memerlukan boolean `ok: true`, Landing mempertahankan kontrak HTTP 200 existing. Doctor memakai probe readiness yang sama. Tidak ada perubahan endpoint atau target Makefile.
 
 Penyimpanan record rilis dan marker backup Cash/Order/Booking memakai publikasi atomik yang sama (`operator_state.py`), file privat 0600, fsync file dan direktori, menolak symlink/target tidak privat. Format record dan lock per produk tetap independen. Arsip lokal dan restore Cash menggunakan verifier checksum DB/objek yang sama dengan Order/Booking dan memvalidasi bucket serta manifest Cash; arsip Cash legacy tetap diterima. Pengiriman offsite Cash memvalidasi staged object inventory sebelum enkripsi; dump PostgreSQL dibaca penuh, bukan sekadar TOC. Ini tidak menggantikan restore drill aktual.
 
-Shared Platform Core: token acak 256-bit, SHA-256 digest, pembanding secret berformat hex, dan jalur verifikasi kata sandi akun tidak dikenal berasal dari `packages/shared-platform/security.mjs` dan dipakai ketiga produk database melalui salinan build-context terverifikasi CI. Encoding token, cookie, database, sesi, serta parameter Argon2 existing tidak diubah; penyamaan parameter hashing memerlukan uji beban dan persetujuan kapasitas, bukan perubahan resource diam-diam. Landing tidak mempunyai auth. Shared auth lifecycle dan otorisasi database tetap memerlukan pengujian runtime tersendiri.
+Shared Platform Core: token acak 256-bit, SHA-256 digest, pembanding secret berformat hex, dan jalur verifikasi kata sandi akun tidak dikenal berasal dari `packages/shared-platform/security.mjs` dan dipakai enam produk database melalui salinan build-context terverifikasi CI. Encoding token, cookie, database, sesi, serta parameter Argon2 existing tidak diubah; penyamaan parameter hashing memerlukan uji beban dan persetujuan kapasitas, bukan perubahan resource diam-diam. Landing tidak mempunyai auth. Shared auth lifecycle dan otorisasi database tetap memerlukan pengujian runtime tersendiri.
+
+### Produk baru
+
+Operator baru menggunakan implementasi bersama `operational_product.py`. SMTP dan kunci existing tidak diganti. Kapasitas bootstrap otomatis seluruh portofolio memerlukan sekitar 11 GiB RAM dan 6 vCPU. Verifikasi Full CI, restore drill dan HTTPS sebelum mempublikasikan tautan produk baru.
+
+### Backup Kos, Laundry dan Absen
+
+Gunakan `(cd apps/kos && python3 -B infra/ops.py backup)` (atau direktori laundry/absen). Jalankan dalam maintenance window. Operator memeriksa rilis aktif, menghentikan frontend sementara, membuat dump PostgreSQL, membaca dump dengan pg_restore, menyalakan kembali container yang sama, memeriksa readiness, dan mencatat marker setelah backup diverifikasi. Format arsip bersama menggunakan inventory objek kosong dengan bucket null; ketiga produk tidak menyimpan berkas pengguna di MinIO. Gunakan arsip lokal privat di .state/<product>/backups untuk audit checksum, ekspor terenkripsi, dan restore drill PostgreSQL terisolasi seperti di atas. Backup sebelum migrasi tetap merupakan mekanisme terpisah. Jangan menganggap drill DB sebagai pemulihan secret, ingress, atau aplikasi lengkap. Seluruh prosedur masih memerlukan pembuktian runtime.

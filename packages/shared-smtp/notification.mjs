@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { normalizeEmail, senderName } from './index.mjs';
 import { marks } from './marks.mjs';
 
-const all = ['order', 'booking', 'cash'];
-const subscription = ['order', 'booking', 'cash'];
+const all = ['order', 'booking', 'cash', 'kos', 'laundry', 'absen'];
+const subscription = ['order', 'booking', 'cash', 'kos', 'laundry', 'absen'];
 
 function event(products, subject, body, priority = 10, daysBefore = null) {
   return Object.freeze({ products: Object.freeze([...products]), subject, body, priority, daysBefore });

@@ -11,7 +11,7 @@ class OperatorStateTests(unittest.TestCase):
     def test_product_preflight_rejects_unsafe_state(self):
         with tempfile.TemporaryDirectory() as root:
             root = Path(root)
-            for product in ("order", "booking", "cash"):
+            for product in ("order", "booking", "cash", "kos", "laundry", "absen"):
                 with self.subTest(product=product):
                     parent = root / "apps" / product / ".state"
                     parent.mkdir(mode=0o700, parents=True)
@@ -73,6 +73,66 @@ class OperatorStateTests(unittest.TestCase):
                         self.assertEqual(link.readlink(), target)
                         link.unlink()
             self.assertFalse((root / "missing").exists())
+
+    def test_exclusive_lock_rejects_contention_and_symlink(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "operator.lock"
+            with operator_state.exclusive_lock(path):
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                with self.assertRaisesRegex(SystemExit, "Operasi lain"):
+                    with operator_state.exclusive_lock(path):
+                        self.fail("lock was not exclusive")
+            with operator_state.exclusive_lock(path):
+                pass
+            path.unlink()
+            path.symlink_to(Path(root) / "missing")
+            with self.assertRaises(SystemExit):
+                with operator_state.exclusive_lock(path):
+                    self.fail("symlink lock accepted")
+
+    def test_rollout_and_admin_policy(self):
+        current = {"revision": "a" * 40}
+        rev = current["revision"]
+        self.assertEqual(operator_state.rollout_decision("deploy", None, None, rev), "rollout")
+        self.assertEqual(operator_state.rollout_decision("deploy", current, None, rev), "verify")
+        self.assertEqual(operator_state.rollout_decision("update", current, None, rev), "verify")
+        self.assertEqual(operator_state.rollout_decision("update", current, {"revision": rev}, rev), "rollout")
+        self.assertEqual(operator_state.rollout_decision("update", current, None, "b" * 40), "rollout")
+        with self.assertRaises(SystemExit):
+            operator_state.rollout_decision("deploy", current, None, "b" * 40)
+        with self.assertRaises(SystemExit):
+            operator_state.rollout_decision("update", None, None, rev)
+        operator_state.require_admin_release(current, None, rev)
+        for release, pending, revision in ((None, None, rev), (current, {"revision": rev}, rev), (current, None, "b" * 40)):
+            with self.assertRaises(SystemExit):
+                operator_state.require_admin_release(release, pending, revision)
+
+    def test_private_json_reader_and_legacy_normalization(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "release.json"
+            self.assertIsNone(operator_state.read_json(path))
+            self.assertEqual(operator_state.read_json(path, missing={}), {})
+            revision = "a" * 40
+            operator_state.write_text(path, '{"revision":"' + revision + '"}')
+            flat = operator_state.read_json(path)
+            for product in ("booking", "kos", "laundry", "absen"):
+                self.assertEqual(operator_state.active_release(flat, product)["revision"], revision)
+            for product in ("order", "cash"):
+                self.assertEqual(operator_state.active_release({"current": flat}, product)["revision"], revision)
+            with self.assertRaises(ValueError):
+                operator_state.active_release({}, "cash")
+            path.chmod(0o644)
+            with self.assertRaises(ValueError):
+                operator_state.read_json(path)
+            path.chmod(0o600)
+            for invalid in ('{"a":1,"a":2}', "[]", "{"):
+                operator_state.write_text(path, invalid)
+                with self.assertRaises(ValueError):
+                    operator_state.read_json(path)
+            path.unlink()
+            path.symlink_to(Path(root) / "missing")
+            with self.assertRaises(ValueError):
+                operator_state.read_json(path)
 
     def test_private_atomic_replacement(self):
         with tempfile.TemporaryDirectory() as root:

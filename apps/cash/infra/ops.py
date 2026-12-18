@@ -1,5 +1,4 @@
 """Operasi pada satu project Compose. Jalankan dari root checkout rilis."""
-from contextlib import nullcontext
 import datetime
 import fcntl
 import getpass
@@ -15,14 +14,17 @@ import sys
 import tarfile
 import tempfile
 import time
-import warnings
 import object_backup
 from state_paths import configuration_path, state_directory
 
 SHARED_DEPLOY = Path(__file__).resolve().parents[3] / "infra/deploy"
 sys.path.insert(0, str(SHARED_DEPLOY))
 import operator_state
+import archive_publish
+import public_health
 import migration_rollout
+import admin_credentials as shared_admin
+import operator_config as shared_config
 _archive_spec = importlib.util.spec_from_file_location("archive_verify", SHARED_DEPLOY / "archive-verify.py")
 archive_verify = importlib.util.module_from_spec(_archive_spec)
 _archive_spec.loader.exec_module(archive_verify)
@@ -57,23 +59,8 @@ def digest(path):
 
 
 def config(path):
-    require(not path.is_symlink() and path.is_file() and path.stat().st_mode & 0o777 == 0o600,
-            f"Konfigurasi {path} harus file reguler privat (0600).")
-    settings = {}
-    for line in path.read_text().splitlines():
-        if not line or line.startswith("#"):
-            continue
-        name, sep, value = line.partition("=")
-        require(sep and re.fullmatch("[A-Z][A-Z0-9_]*", name) and name not in settings
-                and re.fullmatch(r"[A-Za-z0-9@:/._+-]*", value), "Format konfigurasi Cash tidak valid.")
-        settings[name] = value
-    for canonical, legacy in RESOURCE_ALIASES.items():
-        if canonical in settings:
-            if legacy in settings:
-                # Jika keduanya ada, gunakan nilai kanonis (legacy sudah diisi manual/test)
-                settings.pop(canonical)
-            else:
-                settings[legacy] = settings.pop(canonical)
+    settings = shared_config.read(path)
+    shared_config.normalize_resources(settings, RESOURCE_ALIASES)
     allowed = {
         "APP_PORT", "APP_ORIGIN", "STORAGE_BUCKET", "MINIO_ROOT_USER", "STORAGE_ACCESS_KEY",
         "WHATSAPP_NUMBER", "PROXY_NETWORK", "BACKUP_MODE", "BACKUP_LOCAL_DIR", "BACKUP_REMOTE", "BACKUP_SSH_CONFIG", "BACKUP_RECIPIENT", "STAGING_DIR", "POSTGRES_PASSWORD",
@@ -94,9 +81,8 @@ def config(path):
     require(re.fullmatch("[0-9]{1,5}", settings.get("APP_PORT", "")) and
             1024 <= int(settings["APP_PORT"]) <= 65535, "Port tidak valid.")
     for service in ("APP", "DB", "STORAGE"):
-        require(re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.[0-9]+)?", settings.get(service+"_CPUS", ""))
-                and float(settings[service+"_CPUS"]) > 0 and
-                re.fullmatch("[1-9][0-9]*[mMgG]", settings.get(service+"_MEMORY", "")),
+        require(shared_config.valid_cpu(settings.get(service+"_CPUS", "")) and
+                shared_config.valid_memory(settings.get(service+"_MEMORY", "")),
                 "Isi anggaran CPU dan memori untuk " + service)
     require(re.fullmatch(r"(?:[1-9][0-9]{7,14})?", settings.get("WHATSAPP_NUMBER", "")), "Nomor WA salah.")
     # Accept old stack.env files without rewriting secrets; production uses the fixed Compose network.
@@ -265,28 +251,10 @@ def archive_name(checksum, extension):
 
 
 def publish_local_backup(path, destination):
-    # Build privately on the destination filesystem, then publish only after
-    # reading every payload back and validating the manifest.
-    with tempfile.TemporaryDirectory(dir=destination) as temporary:
-        temp = Path(temporary)
-        archive_path = temp/"backup.tar"
-        with tarfile.open(archive_path, "w") as archive:
-            for name in ("database.dump", "objects.tar", "manifest.json"):
-                archive.add(path/name, arcname=name, recursive=False)
-        with archive_path.open("rb") as stream:
-            os.fsync(stream.fileno())
-        verify_cash_archive(archive_path)
-        checksum = digest(archive_path)
-        name = archive_name(checksum, ".tar")
-        # Atomic no-overwrite publication, with file and directory durability.
-        os.link(archive_path, destination/name)
-        fd = os.open(destination, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(fd)
-        finally:
-            os.close(fd)
-        require(digest(destination/name) == checksum, "Checksum backup lokal berbeda.")
-    return name
+    try:
+        return archive_publish.publish(path, destination, "cash", expected_bucket=env["STORAGE_BUCKET"])
+    except (OSError, ValueError, KeyError, TypeError, EOFError, tarfile.TarError):
+        raise SystemExit("Arsip Cash tidak valid; publikasi dihentikan.") from None
 
 
 def backup(resume=True):
@@ -476,24 +444,9 @@ def build_release():
 
 
 def admin_credentials():
-    """Prompt only on an interactive terminal; never echo or persist credentials."""
-    email = os.environ.get("ADMIN_EMAIL", "")
-    password = os.environ.pop("ADMIN_PASSWORD", "")
-    if not email or not password:
-        require(sys.stdin.isatty(),
-                "Bootstrap admin Cash memerlukan terminal interaktif atau ADMIN_EMAIL dan ADMIN_PASSWORD.")
-        try:
-            if not email:
-                email = input("Email Admin: ").strip()
-            if not password:
-                with warnings.catch_warnings():
-                    warnings.simplefilter("error", getpass.GetPassWarning)
-                    password = getpass.getpass("Kata sandi Admin (minimal 15 karakter): ")
-        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
-            sys.exit("Bootstrap admin dibatalkan. Ulangi make deploy PRODUCT=cash atau make admin PRODUCT=cash.")
-    require(email and 15 <= len(password) <= 128,
-            "Email Admin dan kata sandi 15–128 karakter diperlukan.")
-    return email, password
+    """Use the common operator credential contract."""
+    return shared_admin.read_bootstrap(validate=lambda identity, secret: len(identity) <= 254,
+                                       allow_legacy_username=False)
 
 
 def bootstrap_admin(release):
@@ -516,19 +469,9 @@ def reset_admin_password(release):
     tag(release["revision"])
     image_id(env["OPERATOR_IMAGE"], release["revision"])
     require(history() == release["schema"], "Histori schema berbeda dari rilis sehat.")
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
-        raise SystemExit("Reset memerlukan terminal interaktif.")
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        try:
-            identity = input("Email Admin: ").strip().lower()
-            password = getpass.getpass("Password baru (minimal 15 karakter): ")
-            confirm = getpass.getpass("Ulangi password: ")
-        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
-            raise SystemExit("Reset dibatalkan.") from None
-    if not identity or not 15 <= len(password) <= 128 or password != confirm:
-        raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
+    identity, password = shared_admin.read_reset(
+        validate=lambda identity, secret: len(identity) <= 254,
+        allow_legacy_username=False)
     dc("run", "--rm", "-T", "--no-deps", "--pull", "never", "migrate", "node_modules/.bin/tsx",
        "scripts/admin.ts", "reset-password", identity, input=password, text=True)
 
@@ -573,18 +516,18 @@ def deploy(require_schema_match=False, create_admin=False):
             dc("stop", "-t", "45", "frontend")
             dc("run", "--rm", "-T", "--no-deps", "migrate")
             require(history() == expected, "Histori setelah migrasi berbeda.")
-    start_app()
-    check_data_services_running()
-    check_readiness()
     services = {service: dc("config", "--images", service, text=True, stdout=subprocess.PIPE).stdout.strip()
                 for service in ("postgres", "minio")}
     release = dict(revision=revision, image=ident, schema=expected, services=services)
-    if record.get("current") != release:
-        persist(dict(current=release, previous=record.get("current")))
-    # Persist the healthy application release even if credential entry fails.
-    # A retry checks the actual database and can finish bootstrap without resetting data.
+    # Match Order and Booking: initial admin is ready after migration,
+    # before frontend startup and publication of the healthy release.
     if create_admin and project == "cash":
         bootstrap_admin(release)
+    start_app()
+    check_data_services_running()
+    check_readiness()
+    if record.get("current") != release:
+        persist(dict(current=release, previous=record.get("current")))
     print(json.dumps(dict(event="release_ready", revision=revision)))
 
 
@@ -597,8 +540,7 @@ def check_data_services_running():
 
 def check_readiness():
     result = dc("exec", "-T", "frontend", "node", "-e",
-                "fetch('http://127.0.0.1:3000/api/health/ready', {signal: AbortSignal.timeout(10000)})"
-                ".then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))", check=False)
+                public_health.internal_probe("cash"), check=False)
     require(result.returncode == 0, "Cash belum siap. Periksa frontend, database dan penyimpanan.")
 
 
@@ -638,6 +580,7 @@ def active_frontend():
 def verify():
     check_data_services_running()
     active_frontend()
+    require(history() == record["current"].get("schema"), "Histori migrasi berbeda dari rilis sehat.")
     check_readiness()
     print(project + " frontend siap (database dan penyimpanan).")
 
@@ -666,14 +609,24 @@ def rollback():
         persist(dict(current=target, previous=last))
 
 
+def rollout(action, revision, require_schema_match=False):
+    decision = operator_state.rollout_decision(action, record.get("current"), None, revision)
+    # The native update reconciles stopped/missing containers from retained
+    # volumes, even at the same revision. Its image, schema and backup guards
+    # remain mandatory; build_release reuses already present revision images.
+    if action == "update" or decision == "rollout":
+        deploy(require_schema_match=require_schema_match, create_admin=action == "deploy")
+    else:
+        verify()
+        if project == "cash":
+            bootstrap_admin(record["current"])
+        print("Revisi aktif sudah terverifikasi.")
+
+
 def initialize_config():
     """Initialize only an empty project, never reconstruct lost operator state."""
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with (directory / "ops.lock").open("a") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            sys.exit("Operasi lain masih berjalan.")
+    with operator_state.exclusive_lock(directory / "ops.lock"):
         if config_path.exists() or config_path.is_symlink():
             return
         legacy = directory / "stack.env"
@@ -691,8 +644,13 @@ def initialize_config():
         generator_env = dict(env)
         if os.environ.get("CASH_STATE_ROOT"):
             generator_env["CASH_STATE_ROOT"] = str(directory.parent)
+        if project == "cash" and os.environ.get("MUMIX_BOOTSTRAP_PLAN"):
+            generator_env["MUMIX_BOOTSTRAP_PLAN"] = os.environ["MUMIX_BOOTSTRAP_PLAN"]
         run(["python3", "infra/configure.py", project], env=generator_env)
-        print("Konfigurasi awal dibuat. Isi CPU/memori dan konfigurasi operator, lalu ulangi perintah.")
+        if project == "cash" and os.environ.get("MUMIX_BOOTSTRAP_PLAN"):
+            print("Konfigurasi awal Cash dibuat dengan resource otomatis.")
+        else:
+            print("Konfigurasi awal dibuat. Isi CPU/memori dan konfigurasi operator, lalu ulangi perintah.")
 
 
 if __name__ == "__main__":
@@ -731,14 +689,11 @@ if __name__ == "__main__":
         dc("--profile", "operator", "config", "--quiet")
         validate_production_ingress()
         sys.exit(0)
-    lock_file = nullcontext() if action == "verify" else (directory/"ops.lock").open("a")
-    with lock_file as lock:
-        if action not in ("status", "logs", "verify"):
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                sys.exit("Operasi lain masih berjalan.")
-        record = json.loads(record_path.read_text()) if record_path.exists() else {}
+    with operator_state.exclusive_lock(directory / "ops.lock"):
+        try:
+            record = operator_state.read_json(record_path, missing={})
+        except ValueError as exc:
+            sys.exit(str(exc))
         tag(record.get("current", {}).get("revision") or output(["git","rev-parse","HEAD"]))
         if action == "resources":
             require(record.get("current"), "Resources memerlukan rilis Cash aktif.")
@@ -748,9 +703,8 @@ if __name__ == "__main__":
                 input=model, text=True, env=env)
             verify()
         elif action in ("deploy","update"):
-            if action == "update":
-                require(record.get("current"), "Update memerlukan rilis Cash existing; gunakan deploy untuk instalasi awal.")
-            deploy(require_schema_match=schema_match == "1", create_admin=action == "deploy")
+            revision = output(["git", "rev-parse", "HEAD"])
+            rollout(action, revision, require_schema_match=schema_match == "1")
         elif action == "rollback":
             rollback()
         elif action == "restart":
@@ -765,6 +719,8 @@ if __name__ == "__main__":
             verify()
             reset_admin_password(record["current"])
         elif action == "admin":
+            require(project == "cash", "Bootstrap admin hanya untuk project produksi.")
+            operator_state.require_admin_release(record.get("current"), None, output(["git", "rev-parse", "HEAD"]))
             verify()
             bootstrap_admin(record["current"])
         elif action == "logs":

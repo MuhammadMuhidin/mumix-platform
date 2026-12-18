@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import Asset from './asset';
@@ -16,7 +15,7 @@ function secureKey(){return Array.from(crypto.getRandomValues(new Uint8Array(32)
 function initial(s){return {serviceId:s?.id??'',date:'',time:'',duration:s?.min??1,participants:s?.minParticipants??1,sessionId:'',selected:{}};}
 async function call(endpoint,action,data,signal){
  const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,data}),signal});
- const j=await res.json();if(!res.ok){const e=Error(j.error||'Permintaan gagal');e.status=res.status;throw e;}return j;
+ const j=await res.json();if(!res.ok){throw Object.assign(Error(j.error||'Permintaan gagal'),{status:res.status});}return j;
 }
 export default function PublicBookingForm({data,endpoint,preview=false}){
  const {tenant,services,methods,accepting}=data;

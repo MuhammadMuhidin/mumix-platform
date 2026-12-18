@@ -35,7 +35,7 @@ revision=$(git rev-parse HEAD)
 port=${BOOKING_TEST_PORT:-3151}
 [[ "$port" =~ ^[0-9]+$ ]] && (( port >= 1024 && port <= 65535 && port != 3150 ))
 [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$project")" && -z "$(docker volume ls -q --filter "label=com.docker.compose.project=$project")" ]]
-for key in POSTGRES_PASSWORD MIGRATOR_PASSWORD RUNTIME_PASSWORD MINIO_ROOT_PASSWORD STORAGE_PASSWORD BOOKING_TOKEN_SECRET; do
+for key in POSTGRES_PASSWORD MIGRATOR_PASSWORD CONTROL_PASSWORD TENANT_PASSWORD PUBLIC_PASSWORD MINIO_ROOT_PASSWORD STORAGE_PASSWORD BOOKING_TOKEN_SECRET; do
  printf '%s=%s\n' "$key" "$(node -p 'require("node:crypto").randomBytes(32).toString("hex")')" >>"$envfile"
 done
 cat >>"$envfile" <<EOF
@@ -80,13 +80,31 @@ load_booking
 touch "$phase_root/owned"
 bash ../../infra/scanner/manage.sh start-dev
 dc up -d --no-build --wait --wait-timeout 420 postgres minio
-dc exec -T postgres sh -s -- "$project-postgres" "$db" booking_migrator MIGRATOR_PASSWORD booking_runtime RUNTIME_PASSWORD < ../../infra/docker/verify-postgres-roles.sh
+dc exec -T postgres sh -s -- "$project-postgres" "$db" booking_migrator MIGRATOR_PASSWORD booking_control CONTROL_PASSWORD booking_tenant TENANT_PASSWORD booking_public PUBLIC_PASSWORD < ../../infra/docker/verify-postgres-roles.sh
 dc --profile provision run --rm -T --no-deps storage-init
 dc --profile provision run --rm -T --no-deps migrate
 # Running again must preserve the migration history and succeed.
 dc --profile provision run --rm -T --no-deps migrate
-runtime_password=$(sed -n 's/^RUNTIME_PASSWORD=//p' "$envfile")
-dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 -e "BOOKING_TEST_DATABASE_URL=postgresql://booking_runtime:$runtime_password@$project-postgres:5432/$db" migrate --test --test-concurrency=1 'tests/integration/*.test.mjs'
+dc --profile provision run --rm -T --no-deps migrate scripts/verify-roles.mjs
+dc exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d "$db" <infra/retire-runtime.sql
+# Restore a genuine 0017 archive before exercising the cutover. Leave the
+# fresh database empty for browser bootstrap, including its first admin.
+legacy="${db}_legacy"
+upgrade="${db}_upgrade"
+dc exec -T postgres createdb -U postgres "$legacy"
+dc exec -T -e POSTGRES_DB="$legacy" postgres sh <infra/init-db.sh
+BOOKING_DB_NAME="$legacy" dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 migrate tests/upgrade.mjs
+dc exec -T postgres pg_dump -U postgres -Fc "$legacy" >"$phase_root/legacy.dump"
+dc exec -T postgres createdb -U postgres "$upgrade"
+dc exec -T postgres pg_restore --exit-on-error --single-transaction -U postgres -d "$upgrade" <"$phase_root/legacy.dump"
+dc exec -T -e POSTGRES_DB="$upgrade" postgres sh <infra/init-db.sh
+for attempt in 1 2; do
+  BOOKING_DB_NAME="$upgrade" dc --profile provision run --rm -T --no-deps migrate
+done
+BOOKING_DB_NAME="$upgrade" dc --profile provision run --rm -T --no-deps migrate scripts/verify-roles.mjs
+dc exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d "$upgrade" <infra/retire-runtime.sql
+[[ "$(dc exec -T postgres psql -XAt -v ON_ERROR_STOP=1 -U postgres -d "$upgrade" -c "SELECT name FROM tenants WHERE slug='upgrade-fixture'")" == 'Preserved tenant' ]]
+BOOKING_DB_NAME="$upgrade" dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 migrate --test --test-concurrency=1 'tests/integration/*.test.mjs'
 # Bootstrap only the disposable test stack; password stays on stdin.
 fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
 if [[ $CI_RUN_E2E == true ]]; then printf '%s\n' "$fixture_password" > "$phase_root/admin-password"; fi
@@ -124,7 +142,7 @@ load_booking
 image_list=$(dc --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 4 ]]
-bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261209-shared1}"
+bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261217-shared1}"
 dc --profile provision down --volumes --remove-orphans
 rm -f "$phase_root/owned"
 # Only successful gates produce an attestation for the exact checkout.

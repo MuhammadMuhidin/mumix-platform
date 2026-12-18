@@ -34,12 +34,16 @@ python3 -B infra/deploy/test-platform-audit.py
 python3 -B infra/deploy/test-cleanup.py
 python3 -B infra/deploy/test-business-backup.py
 python3 -B infra/deploy/test-archive-verify.py
+python3 -B infra/deploy/test-archive-publish.py
 python3 -B infra/deploy/test-restore-drill.py
 python3 -B infra/deploy/test-backup-export.py
 python3 -B infra/deploy/test-database-security.py
 python3 -B .github/scripts/test-detect-changes.py
 python3 -B .github/scripts/test-ci-flow.py
 python3 -B .github/scripts/test-cash-runtime.py
+python3 -B infra/deploy/test-admin-credentials.py
+python3 -B infra/deploy/test-operator-config.py
+python3 -B infra/deploy/test-fresh-deploy.py
 python3 -B infra/deploy/test-operations.py
 python3 -B infra/deploy/test-make-contract.py
 python3 -B infra/deploy/test-smtp-config.py

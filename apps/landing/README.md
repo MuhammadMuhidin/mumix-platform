@@ -1,5 +1,5 @@
 # Mumix
-Portal utama dan katalog aplikasi Mumix di https://www.mumix.biz.id/. Brand publik: Mumix, tanpa label Store. Cash, Order dan Booking tersedia melalui tautan langsung ke masing-masing aplikasi.
+Portal utama dan katalog aplikasi Mumix di https://www.mumix.biz.id/. Brand publik: Mumix, tanpa label Store. Kas, Resto dan Reservasi memakai tautan langsung ke domain teknis existing `cash`, `order`, `booking`. Kos, Laundry dan Absen memiliki kartu katalog dan domain target. Jangan rollout portal dengan CTA baru sebelum endpoint ketiganya lulus verifikasi publik.
 
 ## Stack
 Astro static output, Tailwind CSS, CSS motion dengan reduced-motion, Nginx Alpine, Docker Compose. Node hanya digunakan pada build; tidak ada backend/database/Redis pada runtime. Artwork produk menggunakan SVG lokal.
@@ -21,3 +21,5 @@ Perubahan identitas dari project `mumix` ke `landing` membutuhkan satu kali cuto
 Jalankan `npm ci`, `npm ci --prefix tooling`, `npm run lint`, `npm run typecheck`, `npm run build`, dan `npm test` dari direktori Landing. CI menjalankan lint, typecheck Astro, unit test, build, integrasi HTTP/Nginx (termasuk health dan respons 404 untuk path tidak tersedia), serta security scan. Tooling statis memakai lockfile tersendiri dan tidak ikut image runtime. Build Docker memakai lockfile. Runtime Nginx tetap memakai digest base yang dipin; paket Alpine yang terdampak CI 207 diperbarui dari repositori Alpine dengan versi minimum perbaikan (BusyBox 1.37.0-r32, OpenSSL 3.5.10-r0, libxml2 2.13.9-r5). Build gagal jika versi minimum tidak tersedia; image hasil build tetap harus lulus scan HIGH/CRITICAL dan integration test. Versi paket patch aktual dapat berubah mengikuti repositori Alpine, bukan snapshot yang sepenuhnya reproducible. Untuk runner yang menambahkan CA registry, gunakan `docker build --secret id=build_ca,src=/path/ke/ca.pem .`. CA hanya tersedia pada langkah instalasi npm dan apk. Setelah CI lolos, lakukan review visual di mobile 390px dan desktop 1440px, keyboard dan reduced motion.
 
 Resource: salin `.env.example` ke `.env` jika belum ada (jangan timpa file existing), lalu sesuaikan `FRONTEND_CPUS` dan `FRONTEND_MEMORY`. Jalankan `make resources PRODUCT=landing` dari root untuk menerapkan limit pada container aktif tanpa build. Default tetap 0.5 CPU dan 128m.
+
+Gate Playwright memeriksa judul dan tujuan tautan keenam kartu pada desktop dan seluler, lebar halaman, navigasi dan HTTP 404. Pemeriksaan dilakukan terhadap build lokal. Kesiapan HTTPS tiap domain tetap perlu diverifikasi sebelum publikasi.

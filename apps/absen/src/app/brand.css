@@ -1,0 +1,194 @@
+/* Canonical: design-system/brand.css. Sync via python3 design-system/sync-brand.py. */
+header.mumix-unified-header{--mumix-brand-accent:#253746;--mumix-brand-ink:#172b24;position:sticky;top:0;z-index:40;background:#fffffff2;color:var(--mumix-brand-ink);border-bottom:1px solid #dce5df;backdrop-filter:blur(12px);box-shadow:none;padding:0;min-height:0}
+.mumix-unified-header[data-product="cash"]{--mumix-brand-accent:#245bc2}
+.mumix-unified-header[data-product="order"]{--mumix-brand-accent:#14654c}
+.mumix-unified-header[data-product="booking"]{--mumix-brand-accent:#7856b8}
+.mumix-unified-header .mumix-brand-inner{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:12px;width:100%;max-width:1240px;margin-inline:auto;min-height:72px;padding:8px clamp(14px,3vw,32px);box-sizing:border-box}
+.mumix-unified-header .mumix-unified-brand{display:inline-flex;align-items:center;gap:10px;min-width:0;min-height:44px;color:var(--mumix-brand-ink);font:800 1.18rem/1.15 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.035em;text-decoration:none;white-space:nowrap;flex-shrink:0}
+.mumix-unified-header .mumix-unified-mark{display:inline-grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border:0;border-radius:12px;background:var(--mumix-brand-accent);color:#fff}
+.mumix-unified-header .mumix-unified-mark svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mumix-unified-header .mumix-unified-word{display:inline;width:auto;height:auto;background:none;border:0;border-radius:0;color:inherit;font:inherit}
+.mumix-unified-header .mumix-unified-word b{font-weight:600;color:var(--mumix-brand-accent)}
+.mumix-unified-header .mumix-unified-action{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--mumix-brand-accent);font:650 .88rem/1.3 system-ui,sans-serif;text-decoration:none;white-space:nowrap}
+.mumix-unified-header .mumix-unified-brand:focus-visible,.mumix-unified-header .mumix-unified-action:focus-visible{outline:2px solid var(--mumix-brand-accent);outline-offset:3px;border-radius:6px}
+@media(max-width:820px){.mumix-unified-header .mumix-brand-inner{min-height:60px;padding:6px 14px;gap:8px}.mumix-unified-header .mumix-unified-brand{font-size:1.08rem;gap:8px}.mumix-unified-header .mumix-unified-action{font-size:.82rem}}
+@media(prefers-reduced-motion:no-preference){.mumix-unified-header .mumix-unified-mark,.mumix-unified-header .mumix-unified-action{transition:transform 160ms ease,opacity 160ms ease}.mumix-unified-header a.mumix-unified-brand:hover .mumix-unified-mark{transform:translateY(-1px)}.mumix-unified-header .mumix-unified-action:hover{opacity:.8}}
+@media print{.mumix-unified-header{display:none!important}}
+
+/* Product accents: keep status colors semantic and the storefront structure shared. */
+body[data-mumix-product="landing"]{--mumix-product-accent:#253746;--mumix-product-dark:#172b24;--mumix-product-soft:#e5ebf1;--mumix-product-tint:#dce3e9}
+body[data-mumix-product="cash"]{--mumix-product-accent:#245bc2;--mumix-product-dark:#193f89;--mumix-product-soft:#eaf0fc;--mumix-product-tint:#cfdef8}
+body[data-mumix-product="order"]{--mumix-product-accent:#14654c;--mumix-product-dark:#104b39;--mumix-product-soft:#e7f4ed;--mumix-product-tint:#cde4d8}
+body[data-mumix-product="booking"]{--mumix-product-accent:#7856b8;--mumix-product-dark:#523689;--mumix-product-soft:#f0eaf9;--mumix-product-tint:#e1d3f4}
+body[data-mumix-product] .mumix-product-nav{display:flex;align-items:center;gap:clamp(14px,3vw,32px)}
+body[data-mumix-product] .mumix-product-nav a{display:flex;align-items:center;justify-content:center;min-height:44px;color:#526469;text-decoration:none;font:650 .94rem/1.3 system-ui,sans-serif}
+body[data-mumix-product] .mumix-product-nav a[aria-current],body[data-mumix-product] .mumix-product-nav a:hover{color:var(--mumix-product-accent);font-weight:750}
+body[data-mumix-product] .mumix-product-nav svg{display:none}
+body[data-mumix-product] .mumix-product-nav a:focus-visible{outline:2px solid var(--mumix-product-accent);outline-offset:2px;border-radius:.7rem}
+body[data-mumix-product] #paket{scroll-margin-top:88px}
+@media(max-width:44rem){
+ body[data-mumix-product] header.mumix-unified-header:has(.mumix-product-nav){backdrop-filter:none;transform:none;filter:none;background:#fff}
+ body[data-mumix-product] .mumix-product-nav{position:fixed;inset:auto .75rem calc(.6rem + env(safe-area-inset-bottom)) .75rem;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:.25rem;background:#fffdf8f5;backdrop-filter:blur(12px);border:1px solid #d5d8ce;border-radius:1.05rem;box-shadow:0 8px 28px #12333a26;z-index:50}
+ body[data-mumix-product] .mumix-product-nav a{position:relative;flex-direction:column;gap:.2rem;padding:.48rem .15rem;border-radius:.7rem;font-size:.72rem;min-height:48px}
+ body[data-mumix-product] .mumix-product-nav svg{display:block}
+ body[data-mumix-product] .mumix-product-nav a[aria-current]::before{content:'';position:absolute;top:-.25rem;width:2rem;height:.24rem;border-radius:999px;background:var(--mumix-product-accent)}
+ body[data-mumix-product]:has(.mumix-product-nav){padding-bottom:calc(5.5rem + env(safe-area-inset-bottom))}
+}
+@media print{body[data-mumix-product] .mumix-product-nav{display:none!important}body[data-mumix-product]:has(.mumix-product-nav){padding-bottom:0}}
+
+/* Canonical auth card for all products. Existing auth actions remain product-owned. */
+body[data-mumix-product] .mumix-auth-wrap{display:grid;place-items:center;min-height:clamp(400px,66vh,650px);padding:clamp(16px,3vw,32px) 0;box-sizing:border-box}
+body[data-mumix-product] .mumix-auth-card{width:min(100%,430px);min-width:0;display:grid;gap:20px;padding:clamp(20px,5vw,32px);margin:0;background:#fff;border:1px solid #dce5df;border-radius:18px;box-shadow:0 8px 26px #163d2510;color:#172b24;font:15px/1.55 system-ui,sans-serif}
+body[data-mumix-product] .mumix-auth-heading{display:grid;gap:8px}
+body[data-mumix-product] .mumix-auth-icon{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--mumix-product-soft);color:var(--mumix-product-accent)}
+body[data-mumix-product] .mumix-auth-card :is(h1,p){margin:0;overflow-wrap:anywhere}
+body[data-mumix-product] .mumix-auth-card h1{font:760 1.8rem/1.22 system-ui,sans-serif;letter-spacing:-.035em;color:#172b24}
+body[data-mumix-product] .mumix-auth-eyebrow{font-size:.73rem;letter-spacing:.12em;font-weight:800;color:var(--mumix-product-accent)}
+body[data-mumix-product] .mumix-auth-description{color:#52675d}
+body[data-mumix-product] .mumix-auth-card form{display:grid;gap:15px;width:100%;max-width:none;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none;min-width:0}
+body[data-mumix-product] .mumix-auth-card label{display:grid;gap:5px;margin:0;font-weight:650;font-size:.88rem;min-width:0;color:#172b24}
+body[data-mumix-product] .mumix-auth-card input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px 12px;font:inherit;font-size:16px;border:1px solid #b7c8bd;border-radius:10px;color:#172b24;background:white}
+body[data-mumix-product] .mumix-auth-card button{display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:44px;padding:10px 16px;border:1px solid var(--mumix-product-accent);border-radius:11px;background:var(--mumix-product-accent);color:white;font:700 .95rem/1.35 system-ui,sans-serif;cursor:pointer;box-shadow:none}
+body[data-mumix-product] .mumix-auth-card button:hover:not(:disabled){background:var(--mumix-product-dark);border-color:var(--mumix-product-dark)}
+body[data-mumix-product] .mumix-auth-card button:disabled{opacity:.55;cursor:wait}
+body[data-mumix-product] .mumix-auth-card :is(input,button,summary):focus-visible{outline:3px solid var(--mumix-product-accent);outline-offset:3px}
+body[data-mumix-product] .mumix-auth-card [role="alert"]{display:block;padding:10px 12px;background:#fff0ef;border:1px solid #f0ceca;border-radius:10px;color:#9e2c30;font-size:.88rem}
+body[data-mumix-product] .mumix-auth-activation{border:0;border-top:1px solid #dce5df;border-radius:0;background:transparent;margin:0;padding:12px 0 0}
+body[data-mumix-product] .mumix-auth-activation summary{cursor:pointer;min-height:44px;align-content:center;color:var(--mumix-product-accent);font-size:.88rem;font-weight:650}
+body[data-mumix-product] .mumix-auth-activation[open] summary{margin-bottom:8px}
+body[data-mumix-product] .mumix-auth-activation p{color:#52675d;font-size:.85rem;margin-bottom:12px}
+body[data-mumix-product]:has(.mumix-auth-wrap)>.mumix-work-footer{display:none}
+@media(max-width:44rem){
+ body[data-mumix-product] .mumix-auth-wrap{min-height:0;padding:16px 0}
+ body[data-mumix-product] .mumix-auth-card{border-radius:15px}
+body[data-mumix-product="cash"]>main:has(>.mumix-auth-wrap){padding-bottom:0}
+body[data-mumix-product="order"]>main:has(>.mumix-auth-wrap){margin-top:0}
+body[data-mumix-product="booking"]>main:has(>.mumix-auth-wrap){min-height:0;padding-top:18px}
+}
+
+/* Canonical cancel action for account-initiated password changes. */
+body[data-mumix-product] .mumix-auth-card > a.mumix-auth-cancel{display:flex;align-items:center;justify-content:center;min-height:44px;color:var(--mumix-product-accent);font-weight:650;text-decoration:none}
+body[data-mumix-product] .mumix-auth-card > a.mumix-auth-cancel:focus-visible{outline:3px solid var(--mumix-product-accent);outline-offset:3px}
+
+/* Keep the reveal control inside a single, type-independent input box. No inline styles (CSP). */
+.mumix-password-field{display:grid;gap:5px;min-width:0;width:100%}
+.mumix-password-field > label{margin:0}
+.mumix-password-field .mumix-password-control{position:relative;min-width:0;width:100%}
+.mumix-password-field .mumix-password-control > input.mumix-password-input{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:48px;min-height:48px;padding-inline-end:50px;font-size:16px;line-height:1.35}
+.mumix-password-field .mumix-password-control > button.mumix-password-toggle{position:absolute;inset-inline-end:2px;inset-block:0;margin:auto 0;display:grid;place-items:center;box-sizing:border-box;width:44px;min-width:44px;max-width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--mumix-product-accent,var(--accent,#52675d));box-shadow:none;transform:none;cursor:pointer}
+.mumix-password-field .mumix-password-control > button.mumix-password-toggle:hover:not(:disabled),.mumix-password-field .mumix-password-control > button.mumix-password-toggle[aria-pressed="true"]{background:var(--mumix-product-soft,#edf1ee);color:var(--mumix-product-dark,var(--accent,#172b24))}
+.mumix-password-toggle svg{display:block;flex:none;width:18px;height:18px}
+.mumix-password-input::-ms-reveal,.mumix-password-input::-ms-clear{display:none}
+.mumix-login .mumix-password-field,.mumix-admin-login .mumix-password-field{margin-bottom:.75rem}
+
+/* Shared ecosystem footer: marketing homepages only. */
+footer.mumix-ecosystem-footer {
+  box-sizing: border-box;
+  display: block;
+  width: min(75rem, calc(100% - 1.5rem));
+  max-width: 75rem;
+  margin: 1rem auto 0;
+  padding: .75rem 0 .25rem;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid #cbd5e1;
+  border-radius: 0;
+  box-shadow: none;
+  color: #475569;
+  text-align: left;
+  font: 400 .875rem/1.5 system-ui, sans-serif;
+}
+footer.mumix-ecosystem-footer .mumix-footer-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem 1rem;
+  flex-wrap: wrap;
+}
+footer.mumix-ecosystem-footer .mumix-footer-identity { min-width: 0; }
+footer.mumix-ecosystem-footer .mumix-footer-identity p {
+  margin: .125rem 0 0;
+  color: #52616e;
+  font: 400 .8rem/1.5 system-ui, sans-serif;
+}
+footer.mumix-ecosystem-footer a {
+  color: #475569;
+  font: inherit;
+  text-decoration: none;
+}
+footer.mumix-ecosystem-footer a:hover { color: #253746; text-decoration: underline; }
+footer.mumix-ecosystem-footer a:focus-visible {
+  outline: 2px solid #253746;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+footer.mumix-ecosystem-footer .mumix-footer-brand {
+  color: #253746;
+  font: 800 1rem/1.25 system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+footer.mumix-ecosystem-footer .mumix-footer-contacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .875rem;
+  min-width: 0;
+}
+footer.mumix-ecosystem-footer .mumix-footer-contacts > * {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 44px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+footer.mumix-ecosystem-footer .mumix-footer-contacts svg {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+footer.mumix-ecosystem-footer .mumix-footer-copyright {
+  margin: .25rem 0 0;
+  padding: 0;
+  color: #52616e;
+  text-align: center;
+  font: 400 .8rem/1.5 system-ui, sans-serif;
+}
+footer.mumix-ecosystem-footer .mumix-footer-copyright a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+}
+@media (max-width: 44rem) {
+  footer.mumix-ecosystem-footer .mumix-footer-main {
+    flex-direction: column;
+    align-items: center;
+    gap: .125rem;
+    text-align: center;
+  }
+  footer.mumix-ecosystem-footer .mumix-footer-identity,
+  footer.mumix-ecosystem-footer .mumix-footer-contacts {
+    width: 100%;
+  }
+  footer.mumix-ecosystem-footer .mumix-footer-contacts {
+    justify-content: center;
+  }
+}
+
+/* Reserve the mobile dock only on pages where it is actually present and visible. */
+@media(max-width:44rem){
+ body[data-mumix-product]:has(.mumix-product-nav):has(.mumix-shared-dashboard){padding-bottom:0}
+ body[data-mumix-product]:has(.mumix-product-nav):not(:has(.mumix-shared-dashboard)){padding-bottom:calc(4.5rem + env(safe-area-inset-bottom))}
+}
+body:has(footer.mumix-ecosystem-footer){min-height:100svh;display:flex;flex-direction:column}
+body:has(footer.mumix-ecosystem-footer)>footer.mumix-ecosystem-footer{margin-top:auto;margin-bottom:0}
+
+.mumix-unified-header[data-product="kos"]{--mumix-brand-accent:#a14a08}
+body[data-mumix-product="kos"]{--mumix-product-accent:#a14a08;--mumix-product-dark:#78350f;--mumix-product-soft:#fff7ed;--mumix-product-tint:#fed7aa}
+
+.mumix-unified-header[data-product="laundry"]{--mumix-brand-accent:#0e7490}
+body[data-mumix-product="laundry"]{--mumix-product-accent:#0e7490;--mumix-product-dark:#155e75;--mumix-product-soft:#ecfeff;--mumix-product-tint:#a5f3fc}
+
+.mumix-unified-header[data-product="absen"]{--mumix-brand-accent:#be185d}
+body[data-mumix-product="absen"]{--mumix-product-accent:#be185d;--mumix-product-dark:#831843;--mumix-product-soft:#fdf2f8;--mumix-product-tint:#fbcfe8}

@@ -1,11 +1,6 @@
-import {readFile} from 'node:fs/promises';import {db,tx,audit} from '../src/server/db.mjs';import {hashPassword} from '../src/server/auth.mjs';
+import {readFile} from 'node:fs/promises';import {db,controlTx as tx,audit} from '../src/server/db.mjs';import {hashPassword} from '../src/server/auth.mjs';
 const reset=process.argv[3]==='reset-password';
 if(process.argv.length>3&&(!reset||process.argv.length!==4))throw new Error('Operasi tidak valid');
-if(reset){
- const url=new URL(process.env.MIGRATION_DATABASE_URL??'');
- if(url.username!=='booking_migrator')throw new Error('Gunakan koneksi operator');
- process.env.DATABASE_URL=url.href;
-}
 const username=process.argv[2]?.trim().toLowerCase();if(!username||username.length>150)throw new Error('Provide admin username; password via stdin');
 const password=(await readFile('/dev/stdin','utf8')).replace(/\r?\n$/,'');if(password.length<15||password.length>128)throw new Error('Password 15–128 characters');
 try{await tx(async c=>{await c.query('SELECT pg_advisory_xact_lock(78162042)');if(reset){

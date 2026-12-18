@@ -15,8 +15,11 @@
     "typecheck": "astro sync && tooling/node_modules/.bin/astro-check --root . --tsconfig tsconfig.json"
   },
   "dependencies": {
+    "@tailwindcss/vite": "4.3.5",
     "astro": "7.4.13",
-    "tailwindcss": "4.3.5",
-    "@tailwindcss/vite": "4.3.5"
+    "tailwindcss": "4.3.5"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   }
 }

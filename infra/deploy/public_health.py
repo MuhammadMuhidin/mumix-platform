@@ -7,12 +7,32 @@ import subprocess
 HEALTH = {
     "landing": ("www", "/healthz", None),
     "order": ("order", "/api/health/ready", ("status", "ok")),
-    "booking": ("booking", "/api/health", ("ok", True)),
+    "booking": ("booking", "/api/health/ready", ("ok", True)),
+    "kos": ("kos", "/api/health/ready", ("ok", True)),
+    "laundry": ("laundry", "/api/health/ready", ("ok", True)),
+    "absen": ("absen", "/api/health/ready", ("ok", True)),
     "cash": ("cash", "/api/health/ready", ("status", "ok")),
 }
 ERRORS = {5: "resolusi proxy gagal", 6: "resolusi DNS gagal",
           7: "koneksi gagal", 28: "koneksi/respons timeout",
           35: "koneksi TLS gagal", 60: "verifikasi sertifikat TLS gagal"}
+
+
+def internal_probe(product):
+    """Use one fail-closed in-container readiness contract, preserving legacy payloads."""
+    _, route, expected = HEALTH[product]
+    if expected is None:
+        raise ValueError("Landing uses its own static readiness probe.")
+    key, value = expected
+    return (
+        f"fetch('http://127.0.0.1:3000{route}', "
+        "{redirect:'manual',signal:AbortSignal.timeout(25000)})"
+        ".then(async r=>{if(r.status!==200){console.error('Readiness HTTP '+r.status);"
+        "process.exitCode=1;return;}const p=await r.json();"
+        f"if(p?.{key}!=={json.dumps(value, separators=(',', ':'))})"
+        "{console.error('Readiness: respons health tidak valid');process.exitCode=1;}})"
+        ".catch(()=>{console.error('Readiness: koneksi atau respons health gagal');process.exitCode=1;})"
+    )
 
 
 def probe(product, *, homepage=False, run=None):

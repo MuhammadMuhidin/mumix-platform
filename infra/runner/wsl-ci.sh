@@ -42,6 +42,7 @@ product_clean(){
     order) pattern='^(order-dev([_-]|$)|order-test-|shared-ci-order([_-]|$))' ;;
     booking) pattern='^(booking-test-|shared-ci-booking([_-]|$))' ;;
     cash) pattern='^(cash-dev([_-]|$)|shared-ci-cash([_-]|$))' ;;
+    kos|laundry|absen) pattern="^($PRODUCT-test-|shared-ci-$PRODUCT([_-]|$))" ;;
     shared) pattern='^shared-ci-shared([_-]|$)' ;;
     *) die 'Invalid product namespace.' ;;
   esac
@@ -68,13 +69,14 @@ parallel_environment(){
     cash) port=53310 ;;
     order) port=53311 ;;
     booking) port=53312 ;;
+    kos) port=53314 ;; laundry) port=53315 ;; absen) port=53316 ;;
     shared) port=53313 ;;
     *) die 'Unknown CI product.' ;;
   esac
   cache="$HOME/.cache/mumix-ci/$PRODUCT"
   mkdir -p "$cache/npm" "$cache/trivy" "$cache/browsers" "$cache/xdg"
   printf 'MUMIX_CI_SCANNER_NETWORK=shared-ci-%s_scanner\n' "$PRODUCT"
-  printf 'MUMIX_CI_SCANNER_IMAGE=shared-scanner:20261209-shared1-ci-%s\n' "$PRODUCT"
+  printf 'MUMIX_CI_SCANNER_IMAGE=shared-scanner:20261217-shared1-ci-%s\n' "$PRODUCT"
   printf 'MUMIX_CI_SCANNER_PORT=%s\n' "$port"
   printf 'npm_config_cache=%s/npm\nTRIVY_CACHE_DIR=%s/trivy\nPLAYWRIGHT_BROWSERS_PATH=%s/browsers\nXDG_CACHE_HOME=%s/xdg\n' "$cache" "$cache" "$cache" "$cache"
 }
@@ -84,12 +86,12 @@ verify_clean(){
 fixture_prefix="mumix-v1-light-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
 # Distinct PostgreSQL clusters prevent role, database and cleanup interference.
 fixture_port() {
-  case "$1" in order) echo 55441 ;; booking) echo 55442 ;; cash) echo 55443 ;; *) return 2 ;; esac
+  case "$1" in order) echo 55441 ;; booking) echo 55442 ;; cash) echo 55443 ;; kos) echo 55444 ;; laundry) echo 55445 ;; absen) echo 55446 ;; *) return 2 ;; esac
 }
 selected_products() {
   case "${PRODUCT:-}" in
-    all) printf '%s\n' order booking cash ;;
-    order|booking|cash|shared) printf '%s\n' "$PRODUCT" ;;
+    all) printf '%s\n' order booking cash kos laundry absen ;;
+    order|booking|cash|kos|laundry|absen|shared) printf '%s\n' "$PRODUCT" ;;
     landing) ;;
     *) return 2 ;;
   esac
@@ -109,6 +111,7 @@ case "${1:-}" in
       case "$PRODUCT" in
         landing) ports=(3180) ;; order) ports=(3140 53311) ;;
         booking) ports=(3151 53312) ;; cash) ports=(3000 55432 59000 53310) ;;
+        kos) ports=(3161 53314) ;; laundry) ports=(3171 53315) ;; absen) ports=(3181 53316) ;;
         shared) ports=(53313) ;; *) die "Unknown product." ;;
       esac
       for port in "${ports[@]}"; do
@@ -149,7 +152,7 @@ case "${1:-}" in
   stop-light)
     ci_disposable
     failed=0
-    for product in order booking cash; do
+    for product in order booking cash kos laundry absen; do
       fixture="$fixture_prefix-$product"
       if docker container inspect "$fixture" >/dev/null 2>&1; then
         [[ $(docker inspect --format '{{index .Config.Labels "org.mumix.ci.run"}}' "$fixture") == "$fixture" ]] || die 'Fixture ownership mismatch.'
@@ -162,7 +165,7 @@ case "${1:-}" in
   start-full)
     ci_disposable
     selected=$(selected_products)
-    if [[ -n "$selected" ]]; then
+    if [[ -n "$selected" && ! "$PRODUCT" =~ ^(kos|laundry|absen)$ ]]; then
       bash infra/scanner/manage.sh build
       bash infra/scanner/manage.sh start-dev
     fi
@@ -171,7 +174,7 @@ case "${1:-}" in
     ci_disposable
     selected=$(selected_products)
     failed=0
-    if [[ -n "$selected" ]]; then
+    if [[ -n "$selected" && ! "$PRODUCT" =~ ^(kos|laundry|absen)$ ]]; then
       bash infra/scanner/manage.sh cleanup-ci-dev || failed=1
     fi
     verify_clean

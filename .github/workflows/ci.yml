@@ -7,7 +7,7 @@ on:
         type: choice
         required: true
         default: all
-        options: [all, landing, order, booking, cash, shared]
+        options: [all, landing, order, booking, cash, kos, laundry, absen, shared]
 permissions:
   contents: read
 concurrency:
@@ -51,7 +51,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -112,7 +112,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -171,7 +171,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -229,7 +229,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Start product fixtures
         run: bash infra/runner/wsl-ci.sh start-full
       - name: 01 · Setup
@@ -276,6 +276,180 @@ jobs:
       - name: Verify product clean
         if: always() && steps.wsl.outputs.ready == 'true'
         run: bash infra/runner/wsl-ci.sh assert-clean
+  kos:
+    name: Kos
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'kos' }}
+    runs-on: self-hosted
+    timeout-minutes: 120
+    env:
+      PRODUCT: kos
+      MUMIX_CI_PARALLEL: "1"
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash infra/runner/wsl-ci.sh preflight
+      - name: Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Start product fixtures
+        run: bash infra/runner/wsl-ci.sh start-full
+      - name: 01 · Setup
+        id: setup
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh setup
+      - name: 02 · Lint
+        id: lint
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh lint
+      - name: 03 · Typecheck
+        id: typecheck
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh typecheck
+      - name: 04 · Unit Test
+        id: unit
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh unit
+      - name: 05 · Build
+        id: build
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh build
+      - name: 06 · Integration Test
+        id: integration
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh integration
+      - name: 07 · Playwright E2E
+        id: e2e
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh e2e
+      - name: 08 · Security Scan
+        id: security
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh security
+      - name: 09 · Cleanup product
+        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh cleanup
+      - name: Cleanup product fixtures
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh stop-full
+      - name: Verify product clean
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh assert-clean
+  laundry:
+    name: Laundry
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'laundry' }}
+    runs-on: self-hosted
+    timeout-minutes: 120
+    env:
+      PRODUCT: laundry
+      MUMIX_CI_PARALLEL: "1"
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash infra/runner/wsl-ci.sh preflight
+      - name: Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Start product fixtures
+        run: bash infra/runner/wsl-ci.sh start-full
+      - name: 01 · Setup
+        id: setup
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh setup
+      - name: 02 · Lint
+        id: lint
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh lint
+      - name: 03 · Typecheck
+        id: typecheck
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh typecheck
+      - name: 04 · Unit Test
+        id: unit
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh unit
+      - name: 05 · Build
+        id: build
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh build
+      - name: 06 · Integration Test
+        id: integration
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh integration
+      - name: 07 · Playwright E2E
+        id: e2e
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh e2e
+      - name: 08 · Security Scan
+        id: security
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh security
+      - name: 09 · Cleanup product
+        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh cleanup
+      - name: Cleanup product fixtures
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh stop-full
+      - name: Verify product clean
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh assert-clean
+  absen:
+    name: Absen
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'absen' }}
+    runs-on: self-hosted
+    timeout-minutes: 120
+    env:
+      PRODUCT: absen
+      MUMIX_CI_PARALLEL: "1"
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: WSL isolation preflight
+        id: wsl
+        run: bash infra/runner/wsl-ci.sh preflight
+      - name: Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Start product fixtures
+        run: bash infra/runner/wsl-ci.sh start-full
+      - name: 01 · Setup
+        id: setup
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh setup
+      - name: 02 · Lint
+        id: lint
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh lint
+      - name: 03 · Typecheck
+        id: typecheck
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh typecheck
+      - name: 04 · Unit Test
+        id: unit
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh unit
+      - name: 05 · Build
+        id: build
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh build
+      - name: 06 · Integration Test
+        id: integration
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh integration
+      - name: 07 · Playwright E2E
+        id: e2e
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh e2e
+      - name: 08 · Security Scan
+        id: security
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh security
+      - name: 09 · Cleanup product
+        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh cleanup
+      - name: Cleanup product fixtures
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh stop-full
+      - name: Verify product clean
+        if: always() && steps.wsl.outputs.ready == 'true'
+        run: bash infra/runner/wsl-ci.sh assert-clean
   shared:
     name: Shared Platform
     needs: preparation
@@ -296,7 +470,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
-        with: { node-version: "24.22.3" }
+        with: { node-version: "24.24.0" }
       - name: Shared contracts and operations tests
         run: bash infra/runner/ci-shared.sh
       - name: Build and start shared scanner
@@ -315,7 +489,7 @@ jobs:
         run: bash infra/runner/wsl-ci.sh assert-clean
   finish:
     name: Finish
-    needs: [preparation, landing, order, booking, cash, shared]
+    needs: [preparation, landing, order, booking, cash, kos, laundry, absen, shared]
     if: always()
     runs-on: self-hosted
     timeout-minutes: 10

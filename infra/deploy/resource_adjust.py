@@ -13,7 +13,7 @@ from decimal import Decimal, ROUND_CEILING
 from resources import SERVICES, docker, healthy, identity, inspect, require, size
 
 ROOT = Path(__file__).resolve().parents[2]
-PROJECTS = ("shared", "landing", "order", "booking", "cash")
+PROJECTS = ("shared", "landing", "order", "booking", "cash", "kos", "laundry", "absen")
 MIB = 1024**2
 STEP = 64 * MIB
 
@@ -82,9 +82,11 @@ def rewrite(original, project, values):
             hits = [(i, pattern.fullmatch(line)) for i, line in enumerate(lines)]
             hits = [(i, match) for i, match in hits if match]
             require(len({match[1] for _, match in hits}) == len(hits)
-                    and (len(hits) <= 1 or project == "cash"),
+                    and len(hits) <= len(keys),
                     "Resource key ambigu: " + project + "/" + keys[0])
-            # Cash accepts both aliases and gives legacy precedence; set both if present.
+            # Shared operators accept matching aliases; refuse conflicting populated values.
+            require(len({match[2] for _, match in hits if match[2]}) <= 1,
+                    "Resource key bertentangan: " + project + "/" + keys[0])
             for i, match in hits:
                 lines[i] = match[1] + b"=" + value.encode() + (match[3] or b"")
             if not hits:

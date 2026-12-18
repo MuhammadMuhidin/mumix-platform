@@ -1,17 +1,31 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
-import { test, after } from 'node:test';
+import { test, before, after } from 'node:test';
 import pg from 'pg';
 import { createMailer, hashToken, openToken } from '../../src/shared/password-email/index.mjs';
 import { createRecovery } from '../../src/shared/password-email/recovery.mjs';
 
-const url = process.env.BOOKING_TEST_DATABASE_URL;
+const url = process.env.CONTROL_DATABASE_URL;
 if (process.env.BOOKING_TEST_ONLY !== '1' || !url || !/^booking_test_[a-z0-9_]+$/.test(new URL(url).pathname.slice(1))) {
   throw new Error('Disposable booking_test_* database required');
 }
 const pool = new pg.Pool({ connectionString: url });
-after(() => pool.end());
+// A replay may share a database with earlier fixtures encrypted using
+// another key. Hold those rows as a competing worker for this suite only.
+let previousJobs;
+before(async () => {
+  previousJobs = await pool.connect();
+  await previousJobs.query('BEGIN');
+  await previousJobs.query("SELECT id FROM customer_password_outbox WHERE status IN ('queued','processing') FOR UPDATE");
+});
+after(async () => {
+  if (previousJobs) {
+    try { await previousJobs.query('ROLLBACK'); }
+    finally { previousJobs.release(); }
+  }
+  await pool.end();
+});
 
 const env = {
   SMTP_HOST: 'smtp.example.test', SMTP_PORT: '587', SMTP_SECURE: 'false', SMTP_REQUIRE_TLS: 'true',
@@ -41,7 +55,7 @@ const options = {
   query: async (tx, sql, values) => (await tx.query(sql, values)).rows,
   async findAccount(tx, { accountId, email }) {
     const { rows } = await tx.query(`
-      SELECT a.id, a.username AS email, a.password_setup_pending AS "setupPending"
+      SELECT a.id, a.username AS email, a.password_hash AS "passwordHash", a.password_setup_pending AS "setupPending"
       FROM accounts a JOIN tenants t ON a.tenant_id=t.id
       WHERE a.role='owner' AND a.active AND t.suspension<>'blocked' AND
         (a.id=$1::uuid OR a.username=$2::text) FOR UPDATE OF a`, [accountId, email]);
@@ -275,4 +289,23 @@ test('accepted SMTP history does not mask consumed or expired reset links', asyn
   assert.equal((await job(account)).id, next.id);
   assert.equal((await read()).status, 'expired');
   assert.equal((await read()).smtpStatus, 'accepted');
+});
+
+test('recovery releases the account lock during hashing and rejects changed credentials', async () => {
+  const account = await fixture();
+  await issue(account);
+  const token = await tokenFor(account);
+  const competing = createRecovery({
+    ...options,
+    async hashPassword(value) {
+      await transaction(async tx => {
+        await tx.query("SET LOCAL lock_timeout='1s'");
+        await tx.query("UPDATE accounts SET password_hash='rotated' WHERE id=$1", [account.id]);
+      });
+      return options.hashPassword(value);
+    },
+  });
+  assert.equal(await competing.consume(token, password, '192.0.2.201'), 'invalid');
+  assert.equal((await job(account)).consumed_at, null);
+  assert.equal((await pool.query('SELECT password_hash FROM accounts WHERE id=$1', [account.id])).rows[0].password_hash, 'rotated');
 });

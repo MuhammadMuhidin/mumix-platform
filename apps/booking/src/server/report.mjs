@@ -1,6 +1,6 @@
 import {reservationTerms,ledgerDocumentKind,ledgerDocumentTitle} from '../domain/reservation-policy.mjs';
 import {z} from 'zod';
-import {tx,HttpError,tenantLock} from './db.mjs';
+import {tx,publicTx,HttpError,tenantLock} from './db.mjs';
 import {assertAccess} from './tenant.mjs';
 import {uuid,dateTime} from '../domain/config.mjs';
 import {privateBooking} from './public.mjs';
@@ -54,7 +54,7 @@ export async function report(a,raw){
  });
 }
 export async function receipt(raw,id){
- return tx(async c=>{
+ return publicTx(async c=>{
  const {t,b}=await privateBooking(c,raw,{lock:true});
  const date=v=>new Date(v).toLocaleString('id-ID',{timeZone:b.snapshot.timezone,dateStyle:'medium',timeStyle:'short'});
  const duration=(+b.ends_at-+b.starts_at)/60000;

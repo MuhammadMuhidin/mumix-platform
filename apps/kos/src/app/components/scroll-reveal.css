@@ -1,0 +1,22 @@
+/* Shared viewport reveal; opt-in only. */
+@media (prefers-reduced-motion: no-preference) {
+  .will-reveal {
+    opacity: 0;
+    translate: 0 22px;
+  }
+  /* Pointer focus must not move the control between pointerdown and pointerup. */
+  details.will-reveal,
+  .mumix-subscription-card.will-reveal { translate: none; }
+  .will-reveal.is-revealed {
+    opacity: 1;
+    translate: none;
+    transition: opacity 550ms ease-out, translate 550ms cubic-bezier(.22, 1, .36, 1);
+  }
+  [data-reveal-group] > .will-reveal.is-revealed:nth-child(3n + 2) { transition-delay: 80ms; }
+  [data-reveal-group] > .will-reveal.is-revealed:nth-child(3n + 3) { transition-delay: 160ms; }
+  .will-reveal:focus-within {
+    opacity: 1;
+    translate: none;
+    transition: none;
+  }
+}

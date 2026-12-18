@@ -1,9 +1,9 @@
-# AGENTS.md — Mumix Cash
+# AGENTS.md — Mumix Kas
 
 Instruksi berlaku untuk `apps/cash`. Bahasa UI dan dokumentasi: Indonesia; identifier kode: Inggris. MUST/WAJIB adalah syarat, bukan saran. Jangan mengklaim fitur atau pengujian selesai tanpa bukti.
 
 ## Misi dan batas
-Mumix Cash adalah SaaS B2C pencatatan kas kolektif untuk bendahara berbagai organisasi/bisnis, bukan bank, dompet digital, payment gateway, POS atau akuntansi penuh. Admin MUMIX mengelola akun dan langganan, CUSTOMER (bendahara) mengelola kasnya. Pengunjung bukan role akun. Tidak ada reseller, registrasi mandiri, atau persetujuan bertingkat. Satu CUSTOMER = satu kas pada baseline. Jangan memodifikasi repository lain atau mengimpor data asli Kas Amarta.
+Mumix Kas adalah SaaS B2C pencatatan kas kolektif untuk bendahara berbagai organisasi/bisnis, bukan bank, dompet digital, payment gateway, POS atau akuntansi penuh. Admin MUMIX mengelola akun dan langganan, CUSTOMER (bendahara) mengelola kasnya. Pengunjung bukan role akun. Tidak ada reseller, registrasi mandiri, atau persetujuan bertingkat. Satu CUSTOMER = satu kas pada baseline. Jangan memodifikasi repository lain atau mengimpor data asli Kas Amarta.
 
 ## Wajib baca
 Baca [README](README.md): proses bisnis, arsitektur, keamanan, desain data, atribusi/lisensi, UI/UX, testing, acceptance criteria dan operasi. Keamanan dan invariant finansial tidak boleh dilonggarkan; laporkan konflik dan minta keputusan pemilik. Gunakan default aman yang ditandai untuk kebijakan terbuka; jangan mengarang harga, domain, credential atau kontrak komersial.

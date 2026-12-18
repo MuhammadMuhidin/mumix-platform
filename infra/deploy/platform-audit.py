@@ -17,8 +17,8 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("archive_verify", Path(__file__).with_name("archive-verify.py"))
 archive_verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(archive_verify)
-PRODUCTS = ("landing", "order", "booking", "cash")
-DB_COUNTS = {"order": 1, "booking": 1}
+PRODUCTS = ("landing", "order", "booking", "cash", "kos", "laundry", "absen")
+DB_COUNTS = {p: 1 for p in ("order", "booking", "kos", "laundry", "absen")}
 SHA = re.compile(r"[a-f0-9]{64}")
 REV = re.compile(r"[a-f0-9]{40}")
 ID = re.compile(r"[a-f0-9]{32}")
@@ -65,7 +65,7 @@ def release_fields(record, product=None):
     rev, image = record["revision"], record["image"]
     if not isinstance(rev, str) or not REV.fullmatch(rev):
         raise ValueError("invalid revision")
-    if product == "booking" and isinstance(image, str):
+    if product in ("booking", "kos", "laundry", "absen") and isinstance(image, str):
         fields = image.split()
         if len(fields) != 2 or fields[1] != rev:
             raise ValueError("invalid Booking image revision")
@@ -82,7 +82,7 @@ def release_status(root, product):
     try:
         folder = state(root, product)
         record = load(folder / "release.json")
-        current = record if product == "booking" else record["current"]
+        current = record if product in ("booking", "kos", "laundry", "absen") else record["current"]
         result = dict(row, current=release_fields(current, product))
         previous = record.get("previous")
         if previous is not None:
@@ -128,7 +128,7 @@ def backup_status(root, product, verify=False):
         return dict(row, status="PASS", scope="no persistent database")
     try:
         folder = state(root, product)
-        if product == "cash" or (product in ("order", "booking") and os.path.lexists(folder / "last-backup.json")):
+        if product == "cash" or (product in DB_COUNTS and os.path.lexists(folder / "last-backup.json")):
             marker = folder / "last-backup.json"
             data = load(marker)
             mode, name = data["mode"], data["archive"]

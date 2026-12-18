@@ -15,8 +15,12 @@ sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
 import public_health
 import operator_state
 import migration_rollout
+import admin_credentials as shared_admin
+import operator_config as shared_config
 STATE = ROOT / ".state" / "booking"
-KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "RUNTIME_PASSWORD", "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
+ROLE_KEYS = ("CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD")
+CUTOVER = "0018_role_separation.sql"
+KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", *ROLE_KEYS, "MINIO_ROOT_PASSWORD", "STORAGE_PASSWORD", "BOOKING_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("APP","DB","STORAGE") for kind in ("CPUS","MEMORY"))
 RESOURCE_ALIASES = {f"{name}_{kind}": f"{old}_{kind}" for name, old in
                     (("FRONTEND","APP"),("POSTGRES","DB"),("MINIO","STORAGE"))
@@ -45,16 +49,7 @@ def verify(public=False):
     if public:
         return verify_public()
     # Probe from the existing container; no host port is needed, including during upgrade.
-    probe = (
-        "fetch('http://127.0.0.1:3000/api/health', "
-        "{redirect:'manual',signal:AbortSignal.timeout(25000)})"
-        ".then(async r=>{if(r.status!==200){console.error('Booking readiness HTTP '+r.status);"
-        "process.exitCode=1;return;}const p=await r.json();"
-        "if(p?.ok!==true){console.error('Booking readiness: respons health tidak valid');"
-        "process.exitCode=1;}})"
-        ".catch(()=>{console.error('Booking readiness: koneksi atau respons health gagal');"
-        "process.exitCode=1;})"
-    )
+    probe = public_health.internal_probe("booking")
     try:
         compose("exec", "-T", "frontend", "/usr/local/bin/node", "-e", probe)
     except subprocess.CalledProcessError:
@@ -63,7 +58,7 @@ def verify(public=False):
 def image(revision):
     return output(["docker","image","inspect","--format","{{.Id}} {{index .Config.Labels \"org.opencontainers.image.revision\"}}",f"booking-frontend:{revision}"])
 def compose(*args, rev=None, **kw):
-    e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES}
+    e = {k:v for k,v in os.environ.items() if not k.startswith("COMPOSE_") and k not in RESOURCE_ALIASES and k not in {"ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_USERNAME", "MUMIX_BOOTSTRAP_PLAN"}}
     e.update(settings, BOOKING_REVISION=rev or revision, BOOKING_DB_NAME="booking", WHATSAPP_NUMBER=settings.get("WHATSAPP_NUMBER",""))
     e.pop("MUMIX_SMTP_DIRECTORY", None)
     if args[:1] == ("up",) and "frontend" in args and e.get("MUMIX_SMTP_PRODUCTION_DIRECTORY") == str(ROOT.parents[1]):
@@ -130,38 +125,22 @@ def admin(rev=None):
     count=sql("SELECT count(*) FROM public.accounts WHERE role='admin'",rev)
     require(count in ("0","1"),"Jumlah admin tidak valid; investigasi akun existing.")
     if count=="1":
+        os.environ.pop("ADMIN_PASSWORD", None)
         print("Admin Booking sudah tersedia; tidak direset.")
         return
-    username = input("Username admin Booking: ").strip()
-    require(0<len(username)<=150,"Username tidak valid.")
-    password = getpass.getpass("Password admin (min 15): ")
-    require(15<=len(password)<=128 and password==getpass.getpass("Ulangi password: "), "Password tidak valid.")
+    username, password = shared_admin.read_bootstrap(
+        validate=lambda identity, secret: len(identity) <= 150)
     compose("--profile","provision","run","--rm","-T","--no-deps","migrate","scripts/admin.mjs",username,input=password+"\n",text=True,rev=rev)
 
 def reset_admin_password(rev):
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
-        raise SystemExit("Reset memerlukan terminal interaktif.")
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        try:
-            identity = input("Username Admin: ").strip().lower()
-            password = getpass.getpass("Password baru (minimal 15 karakter): ")
-            confirm = getpass.getpass("Ulangi password: ")
-        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
-            raise SystemExit("Reset dibatalkan.") from None
-    if not identity or not 15 <= len(password) <= 128 or password != confirm:
-        raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
-    require(len(identity)<=150, "Username tidak valid.")
+    identity, password = shared_admin.read_reset(
+        validate=lambda identity, secret: len(identity) <= 150)
     compose("--profile","provision","run","--rm","-T","--no-deps","--pull","never","migrate",
             "scripts/admin.mjs",identity,"reset-password",input=password+"\n",text=True,rev=rev)
 
 
 def read_record(path):
-    if path.exists() or path.is_symlink():
-        private(path)
-        return json.loads(path.read_text())
-    return None
+    return operator_state.read_json(path)
 
 def pending_compatible(pending,rev,action,expected):
     require(pending["action"]==action and pending["schema"]==expected,"Rollout pending berbeda aksi/schema. Pulihkan revisi pending; jangan hapus state.")
@@ -198,12 +177,12 @@ def resume_active_frontend(prior, pending, pending_path):
 def rollout(action, prior, pending, record_path, pending_path):
     clean()
     expected=schema()
-    require((action=="deploy" and prior is None) or (action=="update" and prior is not None),"Gunakan deploy untuk instalasi baru dan update untuk existing.")
+    decision = operator_state.rollout_decision(action, prior, pending, revision)
     if pending:
         pending_compatible(pending,revision,action,expected)
     if prior and not pending:
         verify_release(prior)
-        if prior["revision"]==revision:
+        if decision == "verify":
             print("Revisi Booking sudah aktif dan sehat.")
             return
     volume_names = set(output(["docker", "volume", "ls", "--format", "{{.Name}}"]).splitlines())
@@ -220,7 +199,7 @@ def rollout(action, prior, pending, record_path, pending_path):
     if pending and pending.get("migration_backup"):
         pending_record["migration_backup"] = pending["migration_backup"]
     write(pending_path,pending_record)
-    compose("up","-d","--no-build","--wait","postgres","minio")
+    compose("up","-d","--no-build","--no-recreate","--wait","postgres","minio")
     applied=applied_schema()
     check_prefix(applied,expected)
     if prior:
@@ -234,15 +213,60 @@ def rollout(action, prior, pending, record_path, pending_path):
             lambda latest: resume_active_frontend(prior, latest, pending_path))
     else:
         compose("stop", "frontend")
+    if prior and CUTOVER in expected and CUTOVER not in applied:
+        provision_upgrade()
     compose("--profile","provision","run","--rm","-T","--no-deps","storage-init")
     compose("--profile","provision","run","--rm","-T","--no-deps","migrate")
     require(applied_schema()==expected,"Histori migrasi tidak sama dengan checkout.")
+    compose("--profile","provision","run","--rm","-T","--no-deps","migrate","scripts/verify-roles.mjs")
+    compose("exec","-T","postgres","psql","-X","-v","ON_ERROR_STOP=1","-U","postgres","-d","booking",
+            input=(ROOT/"infra/retire-runtime.sql").read_text(), text=True)
     admin(revision)
     current={"revision":revision,"schema":expected,"image":runtime}
     start(current)
     write(record_path,{**current,"previous":{k:prior[k] for k in ("revision","schema","image")} if prior else None})
     pending_path.unlink()
     print("Booking release ready:",revision)
+
+def validate_config(values):
+    shared_config.normalize_resources(values, RESOURCE_ALIASES)
+    require(set(values)-{"WHATSAPP_NUMBER","TRUST_PROXY_IP","RUNTIME_PASSWORD"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
+    require(not values.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",values["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
+    require(values.get("TRUST_PROXY_IP","no") in {"yes","no"},"TRUST_PROXY_IP harus yes atau no.")
+    credentials = KEYS + (("RUNTIME_PASSWORD",) if "RUNTIME_PASSWORD" in values else ())
+    require(all(re.fullmatch("[a-f0-9]{64}",values[k]) for k in credentials) and len({values[k] for k in credentials})==len(credentials),"Secret harus unik dan hex 32 byte.")
+    require(values["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")
+    require(values["APP_PORT"].isdigit() and 1024<=int(values["APP_PORT"])<=65535,"Port tidak valid.")
+    for k in BUDGETS:
+        require(shared_config.valid_cpu(values[k]) if k.endswith("CPUS") else shared_config.valid_memory(values[k]),"Isi anggaran "+k)
+
+
+def extend_legacy_config(path, values, prior, pending):
+    if "RUNTIME_PASSWORD" not in values or all(k in values for k in ROLE_KEYS):
+        return
+    require(not any(k in values for k in ROLE_KEYS) and not pending and
+            (not prior or CUTOVER not in prior["schema"]),
+            "Kredensial role Booking tidak lengkap. Pulihkan konfigurasi asli.")
+    legacy = [values.get(k, "") for k in KEYS if k not in ROLE_KEYS] + [values["RUNTIME_PASSWORD"]]
+    require(all(re.fullmatch("[a-f0-9]{64}", v) for v in legacy) and len(set(legacy)) == len(legacy),
+            "Secret lama Booking tidak valid.")
+    additions = {k: secrets.token_hex(32) for k in ROLE_KEYS}
+    require(len(set(legacy + list(additions.values()))) == len(legacy) + len(ROLE_KEYS),
+            "Kredensial Booking tidak unik.")
+    validate_config({**values, **additions})
+    original = path.read_text()
+    operator_state.write_text(path, original + ("" if original.endswith("\n") else "\n") +
+                              "".join(k+"="+v+"\n" for k,v in additions.items()))
+    values.update(additions)
+
+
+def provision_upgrade():
+    # The old engine must stay in place. Transfer new credentials on stdin
+    # after verification of the pre-migration archive, never in argv or logs.
+    exports = "".join("export "+k+"="+settings[k]+"\n" for k in ROLE_KEYS)
+    script = (ROOT / "infra/init-db.sh").read_text()
+    compose("exec", "-T", "postgres", "sh", "-s", input=exports+script, text=True, capture_output=True)
+
 
 def main():
     global revision,settings
@@ -261,8 +285,7 @@ def main():
         operator_state.directory(STATE / "migration-backups")
     except (OSError, ValueError) as error:
         raise SystemExit(f"Preflight state Booking gagal: {error}. Jangan hapus state atau volume.") from None
-    with (STATE/"operator.lock").open("a") as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX)
+    with operator_state.exclusive_lock(STATE / "operator.lock"):
         legacy=STATE/"stack.env"
         current=ROOT/".env"
         require(not ((legacy.exists() or legacy.is_symlink()) and (current.exists() or current.is_symlink())),
@@ -270,34 +293,24 @@ def main():
         cfg=legacy if legacy.exists() or legacy.is_symlink() else current
         if action in ("config","deploy") and not cfg.exists() and not cfg.is_symlink():
             # Refuse to invent new secrets for any existing Booking stack.
+            require(not any((STATE / name).exists() or (STATE / name).is_symlink() for name in ("release.json", "pending.json")), "State Booking existing: pulihkan konfigurasi asli.")
             for command in (["docker","ps","-aq"],["docker","volume","ls","-q"]):
                 require(not output(command+["--filter","label=com.docker.compose.project=booking"]), "Stack existing: pulihkan konfigurasi asli.")
+            initial = {k: secrets.token_hex(32) for k in KEYS}
+            initial.update(APP_ORIGIN="https://booking.mumix.biz.id", APP_PORT="3150", WHATSAPP_NUMBER="")
+            initial.update(dict.fromkeys(BUDGETS, ""))
+            shared_config.fill_bootstrap("booking", initial, RESOURCE_ALIASES)
+            names = {legacy: canonical for canonical, legacy in RESOURCE_ALIASES.items()}
             fd=os.open(cfg,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
             with os.fdopen(fd,"w") as f:
-                for k in KEYS: f.write(k+"="+secrets.token_hex(32)+"\n")
-                f.write("APP_ORIGIN=https://booking.mumix.biz.id\nAPP_PORT=3150\nWHATSAPP_NUMBER=\n")
-                names={legacy:canonical for canonical,legacy in RESOURCE_ALIASES.items()}
-                for k in BUDGETS: f.write(names.get(k,k)+"=\n")
-            raise SystemExit("Isi anggaran CPU/RAM di "+str(cfg)+" lalu ulangi config.")
-        private(cfg)
-        settings={}
-        for line in cfg.read_text().splitlines():
-            if not line or line.startswith("#"): continue
-            k,sep,v=line.partition("=")
-            require(sep and k not in settings and re.fullmatch(r"[A-Za-z0-9:/._-]*",v),"Format konfigurasi salah.")
-            settings[k]=v
-        for canonical,legacy in RESOURCE_ALIASES.items():
-            if canonical in settings:
-                require(legacy not in settings,"Gunakan satu nama resource: "+canonical)
-                settings[legacy]=settings.pop(canonical)
-        require(set(settings)-{"WHATSAPP_NUMBER","TRUST_PROXY_IP"}==set(KEYS+BUDGETS+("APP_ORIGIN","APP_PORT")),"Key konfigurasi tidak cocok.")
-        require(not settings.get("WHATSAPP_NUMBER") or re.fullmatch(r"[0-9]{8,15}",settings["WHATSAPP_NUMBER"]),"WHATSAPP_NUMBER harus angka internasional tanpa +.")
-        require(settings.get("TRUST_PROXY_IP","no") in {"yes","no"},"TRUST_PROXY_IP harus yes atau no.")
-        require(all(re.fullmatch("[a-f0-9]{64}",settings[k]) for k in KEYS) and len({settings[k] for k in KEYS})==len(KEYS),"Secret harus unik dan hex 32 byte.")
-        require(settings["APP_ORIGIN"]=="https://booking.mumix.biz.id","Origin produksi tidak cocok.")
-        require(settings["APP_PORT"].isdigit() and 1024<=int(settings["APP_PORT"])<=65535,"Port tidak valid.")
-        for k in BUDGETS:
-            require(bool(re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?)",settings[k])) and float(settings[k])>0 if k.endswith("CPUS") else bool(re.fullmatch(r"[1-9][0-9]*[mMgG]",settings[k])),"Isi anggaran "+k)
+                for k, value in initial.items():
+                    f.write(names.get(k,k)+"="+value+"\n")
+            if not os.environ.get("MUMIX_BOOTSTRAP_PLAN"):
+                raise SystemExit("Isi anggaran CPU/RAM di "+str(cfg)+" lalu ulangi config.")
+        settings = shared_config.read(cfg)
+        if action in ("config","deploy","update"):
+            extend_legacy_config(cfg,settings,read_record(STATE/"release.json"),read_record(STATE/"pending.json"))
+        validate_config(settings)
         record=STATE/"release.json"
         prior=read_record(record)
         pending_path=STATE/"pending.json"
@@ -358,7 +371,8 @@ def main():
             verify_release(prior)
             reset_admin_password(prior["revision"])
         elif action=="admin":
-            require(not pending and prior and prior["revision"]==revision,"Gunakan checkout rilis aktif untuk bootstrap admin.")
+            operator_state.require_admin_release(prior, pending, revision)
+            verify_release(prior)
             admin(prior["revision"])
         elif action=="status":
             compose("ps",rev=prior["revision"] if prior else revision)

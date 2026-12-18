@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 import {useState} from 'react';
 import {profile} from '../../domain/config.mjs';
@@ -59,7 +58,7 @@ export default function ProfileForm({tenant,busy,onSave}){
   if(!parsed.success){const issue=parsed.error.issues[0];setTab(issue.path[0]==='schedule'?'hours':profileNumbers.some(([key])=>key===issue.path[0])||!issue.path.length?'rules':'profile');setError(profileValidationMessage(issue));return;}
   setError('');onSave({action:'profile',data:parsed.data});
  }
- return <><form className="booking-profile-form" onSubmit={submit} onInvalid={e=>{const panel=e.target.closest('[data-profile-tab]');if(panel)setTab(panel.dataset.profileTab);}}>
+ return <><form className="booking-profile-form" onSubmit={submit} onInvalid={e=>{const panel=e.target instanceof Element?e.target.closest('[data-profile-tab]'):null;if(panel instanceof HTMLElement)setTab(panel.dataset.profileTab);}}>
   <Tabs value={tab} onChange={setTab} items={[[ 'profile','Profil'],['hours','Jam buka'],['rules','Aturan']]}/>
   <div className="booking-profile-section" data-profile-tab="profile" hidden={tab!=='profile'}>
    <h2>Informasi usaha</h2>

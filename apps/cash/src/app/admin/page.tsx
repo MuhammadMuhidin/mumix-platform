@@ -1,3 +1,5 @@
+import EmailVerificationStatus from "../components/email-verification-status";
+import PaginationControls from "../components/pagination-controls";
 import Link from "next/link";
 import { ActionForm } from "../forms";
 import {CashAdminWorkspace,tabs,Icon,type Tab} from "./workspace";
@@ -45,11 +47,7 @@ function validDate(s:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||s.startsWith("00
 function Status({value,label}:{value:string;label?:string}){return <span className="cash-admin-status" data-status={value}>{label??states[value]??value}</span>}
 function Empty({children}:{children:ReactNode}){return <div className="cash-admin-empty"><Icon name="paket"/><p>{children}</p></div>}
 function Pagination({tab,query,page,hasNext,count}:{tab:Tab;query:Query;page:number;hasNext:boolean;count:number}){
-  return <nav className="cash-admin-pagination" aria-label="Halaman hasil">
-    <span>Menampilkan {count} data · Halaman {page}</span><div className="actions">
-      {page>1&&<Link className="button secondary" href={href(tab,{...query,page:String(page-1)})}>Sebelumnya</Link>}
-      {hasNext&&<Link className="button secondary" href={href(tab,{...query,page:String(page+1)})}>Berikutnya</Link>}
-    </div></nav>
+  return <PaginationControls page={page} countText={"Menampilkan "+count+" data"} previousHref={page>1?href(tab,{...query,page:String(page-1)}):undefined} nextHref={hasNext?href(tab,{...query,page:String(page+1)}):undefined}/>
 }
 function Metric({label,value,link,icon}:{label:string;value:number;link:string;icon:string}){
   return <Link className="cash-admin-metric" href={link} data-status={icon}><Icon name={icon}/><span>{label}</span><strong>{value}</strong></Link>
@@ -86,7 +84,7 @@ export default async function Admin({searchParams}:PageProps<"/admin">){
   const query:Query={availability:["available","archived"].includes(get("availability"))?get("availability"):undefined,q:get("q").trim().slice(0,254),account:accountFilters.find(x=>x===get("account")),status:subscriptionFilters.find(x=>x===get("status")),category:auditFilters.find(x=>x===get("category")),from:validDate(get("from")),to:validDate(get("to")),history:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(get("history"))?get("history"):undefined};
   return <CashAdminWorkspace current={tab}>
     <div className="cash-admin">
-      <div className="page-heading"><h1>{tabs[tab]}</h1><p>{({ringkasan:"Pantau perkembangan bisnis Mumix Cash.",pelanggan:"Kelola akun dan akses pelanggan.",paket:"Kelola paket yang tampil di beranda.",langganan:"Kelola masa aktif layanan pelanggan.",monitoring:"Telusuri perubahan administrasi platform.",pengaturan:"Informasi dan keamanan platform."})[tab]}</p></div>
+      <div className="page-heading"><h1>{tabs[tab]}</h1><p>{({ringkasan:"Pantau perkembangan bisnis Mumix Kas.",pelanggan:"Kelola akun dan akses pelanggan.",paket:"Kelola paket yang tampil di beranda.",langganan:"Kelola masa aktif layanan pelanggan.",monitoring:"Telusuri perubahan administrasi platform.",pengaturan:"Informasi dan keamanan platform."})[tab]}</p></div>
       <Suspense key={href(tab,{...query,page:String(page)})} fallback={<PageSkeleton variant={tab==="ringkasan"||tab==="paket"?"dashboard":tab==="pengaturan"?"form":"list"} compact/>}><AdminContent tab={tab} page={page} query={query}/></Suspense>
     </div>
   </CashAdminWorkspace>
@@ -105,7 +103,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
     return <div className="cash-admin-settings">
       <section><Icon name="langganan"/><div><h2>Pemesanan langganan</h2><p>WhatsApp: {config().WHATSAPP_NUMBER??"Belum dikonfigurasi"}</p><small>Hanya baca · diatur melalui konfigurasi server.</small></div></section>
       <section><Icon name="pengaturan"/><div><h2>Keamanan akun</h2><p>Ubah kata sandi administrator.</p><Link className="button secondary" href="/admin/change-password">Ubah kata sandi</Link></div></section>
-      <section><Icon name="ringkasan"/><div><h2>Informasi platform</h2><p>MUMIX Cash · Administrasi platform</p><small>Zona waktu: Asia/Jakarta (WIB)</small></div></section>
+      <section><Icon name="ringkasan"/><div><h2>Informasi platform</h2><p>MUMIX Kas · Administrasi platform</p><small>Zona waktu: Asia/Jakarta (WIB)</small></div></section>
     </div>
   }
   if(tab==="paket"){
@@ -153,7 +151,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
             <Link className="button secondary" href={href(tab,{...query,history:c.id})}>Riwayat</Link>
             {["ACTIVE","EXPIRED"].includes(c.entitlement)&&<AdminModal label="Kelola akses" title="Cabut langganan" secondary><p>{c.email}</p><ActionForm path="/api/admin/subscriptions" label="Cabut langganan" fixed={{customerId:c.id,action:"REVOKE"}} danger confirmText="Akses kas dan portal publik pelanggan akan ditutup." successMessage="Langganan berhasil dicabut."/></AdminModal>}</>:<AdminModal label="Lihat detail pelanggan" title={c.email} secondary accountRefresh>
               <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Langganan</dt><dd><Status value={c.entitlement}/></dd></div><div><dt>Paket</dt><dd>{c.planName??"—"}</dd></div><div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div></dl>
-              <p aria-live="polite">Verifikasi email: {c.emailVerified?"Terverifikasi":"Belum terverifikasi"}</p>
+              <EmailVerificationStatus verified={c.emailVerified}/>
               {c.emailChange&&<p>Perubahan email: {emailChangeStatusLabels[c.emailChange.status]}{c.emailChange.status==="pending"&&<> · {c.emailChange.email} · {deliveryStatusLabels[c.emailChange.smtpStatus]}</>}</p>}
               <p aria-live="polite">Kata sandi: {passwordStatusLabel(c.delivery, c.setupPending, c.passwordUpdated)}</p>
                {c.delivery && !['completed', 'expired'].includes(c.delivery.status) && <p>Pengiriman email kata sandi: {deliveryStatusLabels[c.delivery.smtpStatus]}</p>}

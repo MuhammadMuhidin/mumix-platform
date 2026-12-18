@@ -38,6 +38,12 @@ class ClassifyTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(ci.classify(["apps/booking/" + path]), {"booking", "operations"})
 
+    def test_new_product_classification(self):
+        for p in ("kos", "laundry", "absen"):
+            self.assertEqual(ci.classify([f"apps/{p}/src/app/page.jsx"]), {p})
+            self.assertEqual(ci.classify([f"apps/{p}/db/migrations/0001_initial.sql"]), {p, "operations"})
+            self.assertEqual(ci.select("workflow_dispatch", MAIN, "", "", p), {p})
+
     def test_cash_only_excludes_other_products(self):
         self.assertEqual(ci.classify(["apps/cash/src/cash.ts"]), {"cash"})
         self.assertEqual(ci.classify(["apps/cash/infra/ops.py"]), {"cash", "operations"})
@@ -69,7 +75,7 @@ class ActiveProductInventoryTests(unittest.TestCase):
             ["git", "-C", str(root), "ls-files", "-z"], text=True
         ).split("\0")
         products = {p.split("/")[1] for p in tracked if p.startswith("apps/")}
-        self.assertEqual(products, {"landing", "cash", "order", "booking"})
+        self.assertEqual(products, {"landing", "cash", "order", "booking", "kos", "laundry", "absen"})
         retired = "wed" + "ding"
         self.assertFalse([p for p in tracked if retired in p.lower()])
         result = subprocess.run(

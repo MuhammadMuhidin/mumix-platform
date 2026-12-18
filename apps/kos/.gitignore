@@ -1,0 +1,9 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.state/
+.local/
+coverage/
+test-results/
+playwright-report/

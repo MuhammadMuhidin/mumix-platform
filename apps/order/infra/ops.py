@@ -15,6 +15,8 @@ sys.path.insert(0, str(ROOT.parents[1] / "infra/deploy"))
 import public_health
 import operator_state
 import migration_rollout
+import admin_credentials as shared_admin
+import operator_config as shared_config
 STATE = ROOT / ".state" / "order"
 ENV = ROOT / ".env"
 RELEASE = STATE / "release.json"
@@ -52,29 +54,17 @@ def config(create=False):
         if RELEASE.exists() or PENDING.exists() or run("docker", "volume", "ls", "-q", "--filter", "label=com.docker.compose.project=order", capture=True) or run("docker", "ps", "-aq", "--filter", "label=com.docker.compose.project=order", capture=True):
             fail("State Order sudah ada; pulihkan konfigurasi asli, jangan buat secret baru.")
         values = DEFAULTS | {k: secrets.token_hex(32) for k in SECRET_KEYS}
-        names = {legacy: canonical for canonical, legacy in RESOURCE_ALIASES.items()}
+        shared_config.fill_bootstrap("order", values, RESOURCE_ALIASES)
+        names = {legacy: canonical for canonical, legacy in RESOURCE_ALIASES.items()} | {"ORDER_PORT": "APP_PORT"}
         atomic(ENV, "".join(f"{names.get(k,k)}={v}\n" for k, v in values.items()))
         print("Konfigurasi dibuat:", ENV)
-    if ENV.is_symlink() or not ENV.is_file() or ENV.stat().st_mode & 0o077:
-        fail("Konfigurasi wajib regular file 0600.")
-    values = {}
-    for line in ENV.read_text().splitlines():
-        if not line or line.startswith("#"):
-            continue
-        key, sep, value = line.partition("=")
-        if not sep or key not in KEYS | set(RESOURCE_ALIASES) or key in values or not re.fullmatch(r"[a-zA-Z0-9:/._-]*", value):
-            fail("Konfigurasi Order tidak valid/duplikat.")
-        values[key] = value
-    for canonical, legacy in RESOURCE_ALIASES.items():
-        if canonical in values:
-            if legacy in values:
-                fail("Gunakan satu nama resource: " + canonical)
-            values[legacy] = values.pop(canonical)
+    values = shared_config.read(ENV)
+    shared_config.normalize_resources(values, RESOURCE_ALIASES | {"APP_PORT": "ORDER_PORT"})
     if set(values) != KEYS or any(not re.fullmatch(r"[a-f0-9]{64}", values[k]) for k in SECRET_KEYS) or len({values[k] for k in SECRET_KEYS}) != len(SECRET_KEYS):
         fail("Konfigurasi atau secret Order tidak lengkap.")
     if values["APP_ORIGIN"] != ORIGIN or not values["ORDER_PORT"].isdigit() or not 1024 <= int(values["ORDER_PORT"]) <= 65535 or values["TRUST_PROXY_IP"] not in ("yes", "no") or values["STORAGE_BUCKET"] != "order-menu":
         fail("Origin, port atau pengaturan storage Order tidak valid.")
-    missing = not re.fullmatch(r"[0-9]{8,15}", values["WHATSAPP_NUMBER"]) or any(not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", values[k]) or float(values[k]) <= 0 for k in RESOURCE_KEYS if k.endswith("CPUS")) or any(not re.fullmatch(r"[1-9][0-9]*[mg]", values[k]) for k in RESOURCE_KEYS if k.endswith("MEMORY"))
+    missing = not re.fullmatch(r"[0-9]{8,15}", values["WHATSAPP_NUMBER"]) or any(not shared_config.valid_cpu(values[k]) for k in RESOURCE_KEYS if k.endswith("CPUS")) or any(not shared_config.valid_memory(values[k]) for k in RESOURCE_KEYS if k.endswith("MEMORY"))
     if missing:
         fail("Isi WHATSAPP_NUMBER serta anggaran CPU/RAM di " + str(ENV) + "; ulangi config.")
     return values
@@ -82,7 +72,7 @@ def config(create=False):
 def compose(revision, *args, capture=False, stdin=None):
     if not SHA.fullmatch(revision):
         fail("Revisi image tidak valid.")
-    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) and not k.startswith("COMPOSE_") and k != "ORDER_REVISION"}
+    env = {k: v for k, v in os.environ.items() if k not in KEYS | set(RESOURCE_ALIASES) | {"APP_PORT"} and not k.startswith("COMPOSE_") and k not in {"ORDER_REVISION", "ADMIN_PASSWORD", "ADMIN_EMAIL", "ADMIN_USERNAME", "MUMIX_BOOTSTRAP_PLAN"}}
     env["COMPOSE_PROJECT_NAME"] = "order"
     env["COMPOSE_REMOVE_ORPHANS"] = "false"
     env["ORDER_REVISION"] = revision
@@ -149,11 +139,7 @@ def image_id(rev):
     return run("docker", "image", "inspect", "--format", "{{.Id}}", "order-frontend:" + rev, capture=True)
 
 def state():
-    if not RELEASE.exists():
-        return {}
-    if RELEASE.is_symlink() or RELEASE.stat().st_mode & 0o077:
-        fail("Release state tidak aman.")
-    return json.loads(RELEASE.read_text())
+    return operator_state.read_json(RELEASE, missing={})
 
 def verify(rev, record=None):
     for service in ("postgres", "minio", "frontend"):
@@ -167,7 +153,7 @@ def verify(rev, record=None):
         if database_schema(rev) != record["schema"]:
             fail("Histori migrasi berbeda dari release.")
     compose(rev, "exec", "-T", "frontend", "/usr/bin/node", "-e",
-            "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>{if(!r.ok)console.error('Order readiness HTTP '+r.status);process.exit(r.ok?0:1)}).catch(()=>{console.error('Order readiness request failed');process.exit(1)})")
+            public_health.internal_probe("order"))
     if os.environ.get("VERIFY_PUBLIC", "0") == "1":
         public_health.verify("order")
 
@@ -190,34 +176,18 @@ def initialize_roles(rev):
 def ensure_admin(rev):
     count = compose(rev, "exec", "-T", "postgres", "psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "order", "-c", "SELECT count(*) FROM accounts WHERE role='ADMIN'", capture=True)
     if count == "1":
+        os.environ.pop("ADMIN_PASSWORD", None)
         print("Admin Order sudah tersedia; tidak direset.")
         return
     if count != "0":
         fail("Status admin tidak valid.")
-    if not sys.stdin.isatty() and (not os.environ.get("ADMIN_USERNAME") or not os.environ.get("ADMIN_PASSWORD")):
-        fail("Bootstrap noninteraktif memerlukan ADMIN_USERNAME dan ADMIN_PASSWORD.")
-    username = os.environ.get("ADMIN_USERNAME") or input("Username admin Order: ")
-    password = os.environ.get("ADMIN_PASSWORD") or getpass.getpass("Kata sandi admin (minimal 15 karakter): ")
-    if not re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", username) or not 15 <= len(password) <= 128 or username == password:
-        fail("Kredensial admin tidak valid.")
+    username, password = shared_admin.read_bootstrap(
+        validate=lambda identity, secret: bool(re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", identity)) and identity != secret)
     compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "migrate", "scripts/admin.mjs", username, stdin=password)
 
 def reset_admin_password(rev):
-    if not sys.stdin.isatty() or not sys.stderr.isatty():
-        raise SystemExit("Reset memerlukan terminal interaktif.")
-    import warnings
-    with warnings.catch_warnings():
-        warnings.simplefilter("error", getpass.GetPassWarning)
-        try:
-            identity = input("Username Admin: ").strip().lower()
-            password = getpass.getpass("Password baru (minimal 15 karakter): ")
-            confirm = getpass.getpass("Ulangi password: ")
-        except (EOFError, KeyboardInterrupt, getpass.GetPassWarning):
-            raise SystemExit("Reset dibatalkan.") from None
-    if not identity or not 15 <= len(password) <= 128 or password != confirm:
-        raise SystemExit("Kredensial atau konfirmasi password tidak valid.")
-    if not re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", identity) or password == identity:
-        fail("Kredensial admin tidak valid.")
+    identity, password = shared_admin.read_reset(
+        validate=lambda identity, secret: bool(re.fullmatch(r"[a-z0-9][a-z0-9._@-]{2,119}", identity)) and identity != secret)
     compose(rev, "--profile", "provision", "run", "--rm", "-T", "--no-deps", "--pull", "never",
             "migrate", "scripts/admin.mjs", identity, "reset-password", stdin=password)
 
@@ -234,7 +204,7 @@ def validate_initial_resume(action, rev, active, pending):
 
 def main(action):
     global ENV
-    if any(k in os.environ for k in KEYS | set(RESOURCE_ALIASES) | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE","ORDER_POSTGRES_IMAGE","ORDER_MINIO_IMAGE"}):
+    if any(k in os.environ for k in KEYS | set(RESOURCE_ALIASES) | {"APP_PORT"} | {"ORDER_REVISION","COMPOSE_FILE","COMPOSE_ENV_FILES","COMPOSE_PROFILES","COMPOSE_DISABLE_ENV_FILE","ORDER_POSTGRES_IMAGE","ORDER_MINIO_IMAGE"}):
         fail("Gunakan .env produk (atau stack.env lama), bukan override environment.")
     if os.environ.get("COMPOSE_PROJECT_NAME", "order") != "order":
         fail("Project harus order.")
@@ -249,8 +219,7 @@ def main(action):
         operator_state.directory(STATE / "migration-backups")
     except (OSError, ValueError) as error:
         fail(f"Preflight state Order gagal: {error}. Jangan hapus state atau volume.")
-    with (STATE / "operator.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with operator_state.exclusive_lock(STATE / "operator.lock"):
         legacy = STATE / "stack.env"
         current = ROOT / ".env"
         if (legacy.exists() or legacy.is_symlink()) and (current.exists() or current.is_symlink()):
@@ -265,9 +234,7 @@ def main(action):
             compose(rev, "--profile", "provision", "config", "--quiet")
         old = state()
         active = old.get("current")
-        if PENDING.exists() and (PENDING.is_symlink() or not PENDING.is_file() or PENDING.stat().st_mode & 0o077):
-            fail("Pending release state tidak aman.")
-        pending = json.loads(PENDING.read_text()) if PENDING.exists() else None
+        pending = operator_state.read_json(PENDING)
         if action == "backup":
             if not active or pending:
                 fail("Backup memerlukan rilis aktif tanpa rollout pending.")
@@ -306,16 +273,14 @@ def main(action):
         if action in ("build","deploy","update"):
             if run("git","status","--porcelain","--untracked-files=normal","--",".",capture=True):
                 fail("Checkout Order harus bersih.")
-            if active and not pending and active["revision"] == rev:
+            decision = (operator_state.rollout_decision(action, active, pending, rev)
+                        if action != "build" else "verify" if active and not pending and active["revision"] == rev else "rollout")
+            if decision == "verify":
                 verify(rev,active)
                 if image_id(rev) != active["image"]:
                     fail("Tag image aktif berbeda dari release.")
                 print("Revisi aktif sudah terverifikasi.")
                 return
-            if action == "deploy" and active:
-                fail("Order sudah memiliki release; gunakan update.")
-            if action == "update" and not active:
-                fail("Tidak ada release aktif; gunakan deploy.")
             if resume == "1" and (not pending or active):
                 fail("Tidak ada initial deploy pending yang dapat dipulihkan.")
             if pending and pending["revision"] != rev:
@@ -384,6 +349,8 @@ def main(action):
             verify(rev, active)
             reset_admin_password(rev)
         elif action == "admin":
+            operator_state.require_admin_release(active, pending, current_revision())
+            verify(rev, active)
             ensure_admin(rev)
         elif action == "restart":
             if pending:

@@ -11,7 +11,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = (ROOT / ".github/workflows/ci.yml").read_text()
-GATES = ("landing", "cash", "order", "booking", "operations")
+GATES = ("landing", "cash", "order", "booking", "kos", "laundry", "absen", "operations")
 
 
 def job(name):
@@ -30,26 +30,30 @@ class FlowTests(unittest.TestCase):
         source = WORKFLOW
         self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
-        self.assertIn("options: [all, landing, order, booking, cash, shared]", source)
+        self.assertIn("options: [all, landing, order, booking, cash, kos, laundry, absen, shared]", source)
         self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]),
-                         ["preparation", "landing", "order", "booking", "cash", "shared", "finish"])
+                         ["preparation", "landing", "order", "booking", "cash", "kos", "laundry", "absen", "shared", "finish"])
         self.assertIn("group: mumix-v1-wsl-ci", source)
         self.assertIn("contents: read", source)
         self.assertNotIn("continue-on-error:", source)
+        self.assertEqual(re.findall(r"(?m)^    runs-on: (.+)$", source), ["self-hosted"] * 10)
+        for job in (*GATES[:-1], "shared"):
+            job_body = re.search(rf"(?ms)^  {job}:\n(.*?)(?=^  [a-z_]+:\n|\Z)", source).group(1)
+            self.assertEqual(re.findall(r'node-version: "([^"]+)"', job_body), ["24.24.0"], job)
         for product in GATES[:-1]:
             section = re.search(rf"(?ms)^  {product}:\n(.*?)(?=^  [a-z_]+:\n|\Z)", source).group(1)
             self.assertIn("needs: preparation", section)
-            self.assertIn("runs-on: [self-hosted, Linux, X64, mumix-v1-wsl]", section)
+            self.assertIn("runs-on: self-hosted", section)
             self.assertIn(f"inputs.product == '{product}'", section)
             self.assertIn("persist-credentials: false", section)
             ordered(section, "wsl-ci.sh preflight", "wsl-ci.sh start-full",
                     *(f"full/{product}.sh {stage}" for stage in ("setup", "lint", "typecheck", "unit", "build", "integration", "e2e", "security", "cleanup")),
                     "wsl-ci.sh stop-full", "wsl-ci.sh assert-clean")
             self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", section)
-        self.assertIn("needs: [preparation, landing, order, booking, cash, shared]", source)
+        self.assertIn("needs: [preparation, landing, order, booking, cash, kos, laundry, absen, shared]", source)
         self.assertIn("infra/runner/final-gate.py", source)
         self.assertIn("wsl-ci.sh finish", source)
-        self.assertEqual(source.count("MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}"), 6)
+        self.assertEqual(source.count("MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}"), 9)
         self.assertIn("scan-source.sh shared", source)
         shared = re.search(r"(?ms)^  shared:\n(.*?)(?=^  finish:)", source).group(1)
         self.assertNotIn("inputs.product", shared)
@@ -66,7 +70,7 @@ class FlowTests(unittest.TestCase):
         ordered(job("landing"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck", "04 · Unit", "05 · Production", "06 · Integration", "07 · Source", "07 · Scan", "08 · Cleanup")
         ordered(job("cash"), "01 · Setup — Preflight", "01 · Setup — Install", "02 · Lint", "03 · Typecheck",
                 "04 · Unit", "05 · Production", "06 · Prepare", "06 · Integration", "07 · Security", "08 · Cleanup")
-        for name in ("order", "booking"):
+        for name in ("order", "booking", "kos", "laundry", "absen"):
             ordered(job(name), *(f"--ci-phase {phase}" for phase in
                 ("preflight", "install", "lint", "typecheck", "unit", "build", "integration",
                  "e2e", "dependency", "source", "image", "cleanup")))
@@ -100,9 +104,9 @@ class FlowTests(unittest.TestCase):
         runtime = dockerfile.split("FROM nginx:stable-alpine@", 1)[1]
         ordered(runtime, "USER root", "RUN --mount=type=secret,id=build_ca",
                 "SSL_CERT_FILE=/run/secrets/build_ca", "apk add --no-cache --upgrade",
-                "'busybox>=1.37.0-r32'",
-                "'busybox-binsh>=1.37.0-r32'",
-                "'ssl_client>=1.37.0-r32'",
+                "'busybox>=1.37.0-r33'",
+                "'busybox-binsh>=1.37.0-r33'",
+                "'ssl_client>=1.37.0-r33'",
                 "'libcrypto3>=3.5.10-r0'",
                 "'libssl3>=3.5.10-r0'",
                 "'libxml2>=2.13.9-r5'",
@@ -115,7 +119,7 @@ class FlowTests(unittest.TestCase):
         self.assertIn("npm audit --prefix tooling --package-lock-only --audit-level=high", source)
 
     def test_full_ci_includes_browser_regression(self):
-        for product in ("order", "booking"):
+        for product in ("order", "booking", "kos", "laundry", "absen"):
             self.assertIn("CI_RUN_E2E=true", job(product))
             self.assertIn("--ci-phase e2e", job(product))
         self.assertIn("make test-e2e", job("cash"))
@@ -236,9 +240,13 @@ esac
     def test_cash_operator_engine_is_prepared_before_nonroot_runtime(self):
         source = (ROOT / "apps/cash/Dockerfile").read_text()
         operator = source.split(" AS operator", 1)[1].split("FROM base AS build", 1)[0]
-        ordered(operator, "apk add --no-cache nodejs-24 npm libssl3 libcrypto3",
+        ordered(operator, "COPY --from=base /usr/local/bin/node /usr/bin/node",
+                "apk add --no-cache libssl3 libcrypto3 libstdc++",
+                'test "$(node --version)" = v24.24.0',
                 "test -s /usr/lib/libssl.so.3", "test -s /usr/lib/libcrypto.so.3",
-                "npm ci", "schema-engine-*openssl-3.0.x",
+                "--mount=type=bind,from=base,source=/usr/local/lib/node_modules/npm,target=/opt/npm",
+                "node /opt/npm/bin/npm-cli.js ci",
+                "test ! -e /opt/npm/bin/npm-cli.js && ! command -v npm", "schema-engine-*openssl-3.0.x",
                 "mkdir -p /usr/local/bin /tmp", "chmod 1777 /tmp", "install -m 0755",
                 "PRISMA_SCHEMA_ENGINE_BINARY=/usr/local/bin/prisma-schema-engine",
                 "USER 65532:65532", "RUN --network=none test -w /tmp",
@@ -250,7 +258,7 @@ esac
         ordered(runtime, "docker-compose.runtime.yml", "migrate status", "--pull never migrate\n",
                 "up -d --no-deps --no-build --wait", "ReadonlyRootfs", "/api/health/live", "/api/health/ready")
         self.assertIn("bash infra/verify-runtime.sh cleanup", job("cash"))
-        self.assertNotIn("apk add --no-cache nodejs-24 npm openssl ", operator)
+        self.assertNotRegex(operator, r"apk add [^\n]*\sopenssl\s")
         self.assertIn("steps.build.outcome == 'success' || steps.build.outcome == 'failure'", WORKFLOW)
         build = (ROOT / "apps/cash/infra/build.sh").read_text()
         ordered(build, "for target in operator runtime", "if ! docker build",
@@ -259,23 +267,55 @@ esac
         security = (ROOT / "apps/cash/infra/security.sh").read_text()
         ordered(security, "Missing tested local image", "failed=1", "--severity HIGH,CRITICAL --exit-code 1", 'exit "$failed"')
 
+    def test_browser_bootstrap_preserves_audited_accounts(self):
+        booking = (ROOT / "apps/booking/infra/verify-release.sh").read_text()
+        ordered(booking, 'migrate scripts/verify-roles.mjs', 'infra/retire-runtime.sql',
+                'legacy="${db}_legacy"', 'upgrade="${db}_upgrade"',
+                'migrate tests/upgrade.mjs', 'pg_dump -U postgres -Fc "$legacy"',
+                'createdb -U postgres "$upgrade"', 'pg_restore --exit-on-error --single-transaction',
+                'POSTGRES_DB="$upgrade" postgres sh <infra/init-db.sh', 'for attempt in 1 2',
+                'BOOKING_DB_NAME="$upgrade"', 'migrate scripts/verify-roles.mjs',
+                'infra/retire-runtime.sql', 'Preserved tenant',
+                'BOOKING_DB_NAME="$upgrade" dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 migrate --test',
+                'scripts/admin.mjs fixture-admin')
+        init = (ROOT / "apps/booking/infra/init-db.sh").read_text()
+        self.assertIn("REVOKE ALL ON DATABASE %I FROM PUBLIC", init)
+        self.assertNotIn("booking_runtime:", booking)
+        order = (ROOT / "apps/order/tests/e2e/run.sh").read_text()
+        ordered(order, 'stop frontend', 'CREATE DATABASE order_lifecycle TEMPLATE "order"',
+                'REVOKE ALL ON DATABASE order_lifecycle FROM PUBLIC',
+                'export ORDER_TEST_DATABASE=order\n', 'test-results/admin-and-ui',
+                'tests/e2e/lifecycle.compose.yml', 'export ORDER_TEST_DATABASE=order_lifecycle',
+                'test-results/lifecycle', 'up -d --no-build --no-deps --wait frontend')
+        self.assertNotIn("customer_password_rate_limits", order)
+        self.assertNotRegex(order, r"(?i)(DELETE FROM|TRUNCATE)\s+accounts")
+        ordered(order, 'ORDER_TEST_ADMIN_FILE', 'ci-admin-[0-9a-f]{12}', 'admin_args=(reset-password)',
+                'scripts/admin.mjs "$E2E_ADMIN_USERNAME" "${admin_args[@]}"')
+        self.assertEqual((ROOT / "apps/order/infra/verify-release.sh").read_text().count(
+            'ORDER_TEST_ADMIN_FILE="$phase_root/admin-username"'), 2)
+
     def test_postgres_17_security_candidate(self):
-        for product in ("cash", "booking"):
+        for product in ("cash", "booking", "kos", "laundry", "absen"):
             root = ROOT / "apps" / product
             source = (root / "infra/postgres.Dockerfile").read_text()
             ordered(source, "FROM postgres:17.12-alpine3.24@sha256:",
-                    "apk upgrade --no-cache", "rm -f /usr/local/bin/gosu",
+                    "apk add --no-cache --upgrade",
+                    "'busybox>=1.37.0-r33'",
+                    "'busybox-binsh>=1.37.0-r33'",
+                    "'ssl_client>=1.37.0-r33'",
+                    "'krb5-libs>=1.22.4-r0'",
+                    "rm -f /usr/local/bin/gosu",
                     "COPY --chmod=0555 init-db.sh /docker-entrypoint-initdb.d/01-roles.sh",
                     "USER 70:70", "RUN --network=none", "postgres (PostgreSQL) 17.12")
-            self.assertIn("17.12-alpine-20261209", (root / "docker-compose.yml").read_text())
-        self.assertIn("17.12-alpine-20261209", (ROOT / "apps/cash/infra/build-dependencies.sh").read_text())
+            self.assertIn("17.12-alpine-20261217", (root / "docker-compose.yml").read_text())
+        self.assertIn("17.12-alpine-20261217", (ROOT / "apps/cash/infra/build-dependencies.sh").read_text())
         self.assertIn("grep -Ex '170012'", job("cash"))
 
     def test_shared_scanner_contract(self):
         root = ROOT / "infra/scanner"
         scanner = (root / "docker-compose.yml").read_text()
         self.assertIn("name: shared", scanner)
-        self.assertIn("image: shared-scanner:20261209-shared1", scanner)
+        self.assertIn("image: shared-scanner:20261217-shared1", scanner)
         self.assertIn("scanner_updates:", scanner)
         self.assertIn("scanner_signatures:", scanner)
         self.assertIn("internal: true", scanner)
@@ -311,6 +351,8 @@ esac
             "cash": ({"frontend", "postgres", "minio", "storage-init"},
                      {"private", "front", "shared_scanner"}, {"postgres_data", "minio_data"}),
         }
+        for p in ("kos", "laundry", "absen"):
+            expected[p] = ({"frontend", "postgres", "migrate"}, {"private", "front"}, {"postgres_data"})
         def keys(source, section):
             match = re.search(r"(?m)^" + section + r":\n([\s\S]*?)(?=^\S|\Z)", source)
             return set(re.findall(r"(?m)^  ([a-z][a-z0-9_-]*):", match.group(1))) if match else set()
@@ -335,15 +377,19 @@ esac
                 self.assertIn("name: shared_scanner", overlay)
                 self.assertIn(f"aliases: [{project}-frontend]", overlay)
                 self.assertNotIn("local-scanner", overlay)
+            if project in {"kos", "laundry", "absen"}:
+                overlay = (directory / "docker-compose.prod.yml").read_text()
+                self.assertIn(f"aliases: [{project}-frontend]", overlay)
+                self.assertNotIn("shared_scanner", overlay + source)
             if project in {"order", "booking", "cash"}:
                 self.assertIn("CLAMAV_HOST: shared-scanner", source)
                 self.assertIn('CLAMAV_PORT: "3310"', source)
         cash_runtime = (ROOT / "apps/cash/docker-compose.runtime.yml").read_text()
         self.assertIn("container_name: ${COMPOSE_PROJECT_NAME:-cash}-migrate", cash_runtime)
         containers.add("cash-migrate")
-        self.assertEqual(len(containers), 18)
-        self.assertEqual(len(networks), 9)
-        self.assertEqual(len(volumes), 7)
+        self.assertEqual(len(containers), 27)
+        self.assertEqual(len(networks), 15)
+        self.assertEqual(len(volumes), 10)
         self.assertTrue(all(re.fullmatch(r"[a-z][a-z0-9_]*", name) for name in networks | volumes))
 
     def test_final_gate_rejects_failed_cancelled_or_missing_jobs(self):

@@ -1,4 +1,5 @@
 """Production config location, isolation and no secret regeneration."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -20,7 +21,8 @@ class ConfigureProxyTest(unittest.TestCase):
         self.product.mkdir(parents=True)
         shared = checkout / "infra" / "deploy"
         shared.mkdir(parents=True)
-        shutil.copyfile(ROOT / "infra" / "deploy" / "operator_state.py", shared / "operator_state.py")
+        for name in ("operator_state.py", "operator_config.py"):
+            shutil.copyfile(ROOT / "infra" / "deploy" / name, shared / name)
         (self.product / "infra").mkdir()
         self.script = self.product / "infra" / "configure.py"
         shutil.copyfile(ROOT / "apps" / "cash" / "infra" / "configure.py", self.script)
@@ -29,6 +31,7 @@ class ConfigureProxyTest(unittest.TestCase):
         self.legacy = self.root / "legacy"
         self.env = dict(os.environ)
         self.env.pop("CASH_STATE_ROOT", None)
+        self.env.pop("MUMIX_BOOTSTRAP_PLAN", None)
 
     def generate(self, project, check=True, state_override=None):
         # Exercise the actual production path in a private checkout, without
@@ -61,6 +64,23 @@ class ConfigureProxyTest(unittest.TestCase):
                 self.assertEqual(set(settings), set(template))
                 self.assertEqual(len(settings["POSTGRES_PASSWORD"]), 64)
         self.assertFalse((self.state / "cash" / "stack.env").exists())
+
+    def test_fresh_bootstrap_plan_populates_resources(self):
+        values = {f"{service}_{kind}": "0.5" if kind == "CPUS" else "256m"
+                  for service in ("FRONTEND", "POSTGRES", "MINIO") for kind in ("CPUS", "MEMORY")}
+        self.env["MUMIX_BOOTSTRAP_PLAN"] = json.dumps({"cash": dict(values, WHATSAPP_NUMBER="6281234567890")})
+        self.generate("cash")
+        path = self.product / ".env"
+        settings = dict(line.split("=", 1) for line in path.read_text().splitlines())
+        for key, value in values.items():
+            self.assertEqual(settings[key], value)
+        self.assertEqual(settings["WHATSAPP_NUMBER"], "6281234567890")
+        for legacy in ("APP", "DB", "STORAGE"):
+            for kind in ("CPUS", "MEMORY"):
+                self.assertNotIn(f"{legacy}_{kind}", settings)
+        original = path.read_bytes()
+        self.assertNotEqual(self.generate("cash", check=False).returncode, 0)
+        self.assertEqual(path.read_bytes(), original)
 
     def test_explicit_override_keeps_production_dotenv_untouched(self):
         self.generate("cash")

@@ -11,6 +11,7 @@ GROUPS = {
     "cash": "apps/cash/prisma/migrations",
     "order": "apps/order/prisma/migrations",
     "booking": "apps/booking/db/migrations",
+    **{p: f"apps/{p}/db/migrations" for p in ("kos", "laundry", "absen")},
 }
 
 
@@ -18,9 +19,9 @@ def git(root, *args):
     return subprocess.check_output(["git", "-C", str(root), *args])
 
 
-def paths_for(group, directory, paths):
+def paths_for(group, directory, paths, *, allow_empty=False):
     prefix = directory + "/"
-    pattern = (r"[0-9]+_[a-zA-Z0-9_-]+\.sql" if group == "booking"
+    pattern = (r"[0-9]+_[a-zA-Z0-9_-]+\.sql" if group in ("booking", "kos", "laundry", "absen")
                else r"[0-9]+_[a-zA-Z0-9_-]+/migration\.sql")
     result = []
     for path in paths:
@@ -33,7 +34,7 @@ def paths_for(group, directory, paths):
             raise ValueError(f"{group}: unexpected migration path: {path}")
         result.append(path)
     result.sort()
-    if not result:
+    if not result and not allow_empty:
         raise ValueError(f"{group}: no migration files")
     return result
 
@@ -45,7 +46,8 @@ def check(root, base):
     base_paths = git(root, "ls-tree", "-r", "--name-only", base).decode().splitlines()
     for group, directory in GROUPS.items():
         current = paths_for(group, directory, head_paths)
-        previous = paths_for(group, directory, base_paths)
+        # A product may be introduced for the first time; an existing migration set must never disappear.
+        previous = paths_for(group, directory, base_paths, allow_empty=group in ("kos", "laundry", "absen"))
         if current[:len(previous)] != previous:
             raise ValueError(f"{group}: migrations on main must remain an ordered prefix")
         for path in previous:

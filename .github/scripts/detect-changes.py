@@ -3,13 +3,14 @@ import os
 import re
 import subprocess
 
-GATES = frozenset({"landing", "cash", "order", "booking", "operations"})
+GATES = frozenset({"landing", "cash", "order", "booking", "kos", "laundry", "absen", "operations"})
 MANUAL = {
     "all": GATES,
     "landing": {"landing"},
     "cash": {"cash"},
     "order": {"order"},
     "booking": {"booking"},
+    **{p: {p} for p in ("kos", "laundry", "absen")},
     "operations": {"operations"},
 }
 WORKFLOWS = {
@@ -58,6 +59,12 @@ def classify(paths):
             selected.add("booking")
             if (path.startswith(("apps/booking/infra/", "apps/booking/db/migrations/", "apps/booking/docker-compose"))
                     or path in {"apps/booking/Dockerfile", "apps/booking/.env.example"}):
+                selected.add("operations")
+        elif path.startswith(("apps/kos/", "apps/laundry/", "apps/absen/")):
+            product = path.split("/")[1]
+            selected.add(product)
+            relative = path.split("/", 2)[2]
+            if relative.startswith(("infra/", "db/migrations/", "docker-compose")) or relative in {"Dockerfile", ".env.example"}:
                 selected.add("operations")
         elif path.startswith("apps/cash/"):
             selected.add("cash")

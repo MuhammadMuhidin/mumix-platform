@@ -11,6 +11,9 @@ SERVICES = {
     "landing": ("frontend",),
     "cash": ("frontend", "postgres", "minio"),
     "order": ("frontend", "postgres", "minio"),
+    "kos": ("frontend", "postgres"),
+    "laundry": ("frontend", "postgres"),
+    "absen": ("frontend", "postgres"),
     "booking": ("frontend", "postgres", "minio"),
 }
 

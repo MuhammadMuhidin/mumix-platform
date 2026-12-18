@@ -1,4 +1,4 @@
-# Mumix Order
+# Mumix Resto
 Aplikasi pemesanan QR meja, pembayaran di kasir dan laporan outlet. [Kontrak bisnis](#kontrak-bisnis). Aturan engineering: [AGENTS.md](AGENTS.md).
 ## Fitur utama
 - Admin: paket tanpa harga/deskripsi bawaan, harga normal opsional, satu paket unggulan aktif, aktivasi pelanggan, perpanjangan, reset password, suspend outlet.
@@ -21,7 +21,7 @@ python3 infra/test-ops.py
 npx playwright install --with-deps chromium
 bash tests/e2e/run.sh
 ```
-E2E membutuhkan stack development kosong. Jangan jalankan fixture terhadap database produksi. Gate CI menjalankan lint, typecheck, unit, integrasi SQL, build, bootstrap/reset admin dan verifikasi release memakai fungsi operator produksi pada stack disposable, smoke dan scan; E2E lokal pada stack disposable, bukan GitHub Actions; trigger otomatis sementara nonaktif, gunakan workflow_dispatch atau gate lokal.
+E2E mandiri membutuhkan stack development kosong. Pada verifikasi rilis, tes operator menyimpan nama admin fixture di direktori privat per run. E2E mereset kata sandi akun itu melalui CLI dan mempertahankan identitas serta histori auditnya. Setelah bootstrap, E2E menyalin database disposable ke `order_lifecycle` untuk mengisolasi kuota pemulihan per IP antarsuite. Batas produksi tetap berlaku. Frontend kembali memakai `order` setelah tes. Gunakan stack disposable baru untuk pengulangan. Jangan jalankan fixture terhadap database produksi. Gate CI menjalankan lint, typecheck, unit, integrasi SQL, build, bootstrap/reset admin dan verifikasi release memakai fungsi operator produksi pada stack disposable, smoke dan scan; Playwright E2E pada stack disposable lokal maupun Full CI WSL; trigger otomatis sementara nonaktif, gunakan workflow_dispatch atau gate lokal.
 ## Release verification (tanpa GitHub Actions)
 Gunakan checkout baru pada host pengujian yang menyediakan Node 24, Docker Compose, akses registry npm/Docker, Chromium dependencies dan Trivy download. Jangan gunakan VPS produksi atau stack order-dev existing.
 
@@ -30,7 +30,7 @@ cd apps/order
 bash infra/verify-release.sh
 ```
 
-Verifikasi menjalankan instalasi locked, lint, typecheck, unit, build, SQL dengan role migrator non-superuser, operator tests, stack disposable, E2E, dependency audit, Gitleaks/Semgrep/Trivy dan scan seluruh empat image (runtime, operator, PostgreSQL, MinIO). Gate gagal jika ada tahap gagal; tidak ada skip atau ignore vulnerability. Stack pengujian dibersihkan, .local tetap privat dan jangan digunakan kembali untuk verifikasi fresh. Screenshot/trace hanya data fixture, jangan unggah kredensial atau token. Hasil ini bukan pengganti uji VPS dan printer fisik.
+Verifikasi menjalankan instalasi locked, lint, typecheck, unit, build, SQL dengan role migrator non-superuser, operator tests, stack disposable, E2E, dependency audit, Gitleaks/Semgrep/Trivy dan scan image runtime, operator, PostgreSQL, MinIO dan scanner bersama. Gate gagal jika ada tahap gagal; tidak ada skip atau ignore vulnerability. Stack pengujian dibersihkan, .local tetap privat dan jangan digunakan kembali untuk verifikasi fresh. Screenshot/trace hanya data fixture, jangan unggah kredensial atau token. Hasil ini bukan pengganti uji VPS dan printer fisik.
 
 ## Operasi produksi
 Dari root mumix-platform:
@@ -108,3 +108,5 @@ Kasir tetap mengikuti [siklus kata sandi operasional](../../README.md#siklus-kat
 
 ### Kontrak keamanan database
 Migrasi `20261212002000_force_tenant_rls` mewajibkan FORCE RLS pada 16 tabel yang telah mempunyai policy tenant/control. Akses owner `order_migrator` dibuat eksplisit agar fungsi SECURITY DEFINER dan migrasi existing tetap berfungsi; `order_tenant` dan `order_control` tidak memperoleh akses tambahan atau keanggotaan migrator. Wajib lulus tenant-isolation-contract dan full runtime gate sebelum rollout.
+
+Pemulihan kata sandi memakai modul kanonis `packages/shared-smtp/recovery.mjs`. Pembatasan permintaan dan validasi awal mendahului Argon2. Setelah hashing di luar transaksi, server mengunci ulang akun dan memeriksa identitas, status pengaturan, hash lama dan token sebelum mengganti kata sandi serta mencabut sesi secara atomik.

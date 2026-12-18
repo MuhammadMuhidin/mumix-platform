@@ -7,9 +7,23 @@ case "$product" in
   cash) project=cash ;;
   order) project=order ;;
   booking) project=booking ;;
-  *) echo 'Pilih PRODUCT=landing, PRODUCT=cash, PRODUCT=order, atau PRODUCT=booking.' >&2; exit 2 ;;
+  kos|laundry|absen) project=$product ;;
+  *) echo 'Pilih PRODUCT=landing, PRODUCT=cash, PRODUCT=order, PRODUCT=booking, PRODUCT=kos, PRODUCT=laundry, atau PRODUCT=absen.' >&2; exit 2 ;;
 esac
 case "$action" in config|status|verify|build|deploy|update|resources|restart|rollback|admin|reset-password|logs|images) ;; *) exit 2 ;; esac
+# Preserve native stdout (including structured status/logs). The consistent
+# operator result goes to stderr, and never prints commands or credentials.
+report_result() {
+  local rc=$?
+  if (( rc != 0 )); then
+    printf '[%s] %s: gagal (exit %d). Periksa pesan di atas.\n' "$product" "$action" "$rc" >&2
+  else
+    case "$action" in config|verify|build|deploy|update|resources|restart|rollback|admin|reset-password)
+      printf '[%s] %s: berhasil.\n' "$product" "$action" >&2 ;;
+    esac
+  fi
+}
+trap report_result EXIT
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$root"
 
@@ -41,7 +55,7 @@ fi
 
 # Shared scanner is deployed independently; never start/replace it from a product rollout.
 if [[ $action == deploy || $action == update ]]; then
-  if [[ $product != landing && ( $product != cash || ${CASH_PROJECT:-cash} == cash ) ]]; then
+  if [[ ( $product == order || $product == booking || ( $product == cash && ${CASH_PROJECT:-cash} == cash ) ) ]]; then
     bash "$root/infra/scanner/manage.sh" verify >/dev/null || {
       echo 'Shared scanner belum siap. Jalankan make scanner-deploy dan make scanner-verify dahulu.' >&2
       exit 1
@@ -62,7 +76,7 @@ if [[ $product != landing && ( $product != cash || ${CASH_PROJECT:-cash} == cash
 fi
 
 cd "$root/apps/$product"
-if [[ $product == order || $product == booking ]]; then exec python3 infra/ops.py "$action"; fi
+if [[ $product == order || $product == booking || $product == kos || $product == laundry || $product == absen ]]; then python3 infra/ops.py "$action"; exit 0; fi
 if [[ $product != cash ]]; then
   if [[ $action == resources ]]; then
     for key in FRONTEND_CPUS FRONTEND_MEMORY WORKER_CPUS WORKER_MEMORY POSTGRES_CPUS POSTGRES_MEMORY REDIS_QUEUE_CPUS REDIS_QUEUE_MEMORY MINIO_CPUS MINIO_MEMORY; do
@@ -116,7 +130,7 @@ if [[ $action == verify ]]; then
 fi
 
 case "$product:$action" in
-  landing:*) exec bash "$root/infra/deploy/landing.sh" "$action" ;;
-  cash:build) exec bash infra/build.sh ;;
-  cash:*) exec python3 infra/ops.py "$action" ;;
+  landing:*) bash "$root/infra/deploy/landing.sh" "$action" ;;
+  cash:build) bash infra/build.sh ;;
+  cash:*) python3 infra/ops.py "$action" ;;
 esac

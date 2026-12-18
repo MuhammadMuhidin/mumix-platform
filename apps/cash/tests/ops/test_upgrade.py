@@ -10,6 +10,30 @@ import ops
 
 
 class UpgradeTest(unittest.TestCase):
+    def test_same_revision_update_preserves_native_recovery(self):
+        revision = "a" * 40
+        with patch.object(ops, "record", {"current": {"revision": revision}}, create=True), \
+             patch.object(ops, "deploy") as deploy, patch.object(ops, "verify") as verify:
+            for schema_match in (False, True):
+                ops.rollout("update", revision, require_schema_match=schema_match)
+                deploy.assert_called_with(require_schema_match=schema_match, create_admin=False)
+            verify.assert_not_called()
+
+    def test_same_revision_deploy_verifies_before_bootstrap(self):
+        revision = "a" * 40
+        current = {"revision": revision}
+        with patch.object(ops, "record", {"current": current}, create=True), \
+             patch.object(ops, "project", "cash", create=True), \
+             patch.object(ops, "deploy") as deploy, patch.object(ops, "verify") as verify, \
+             patch.object(ops, "bootstrap_admin") as admin:
+            ops.rollout("deploy", revision)
+            verify.assert_called_once_with()
+            admin.assert_called_once_with(current)
+            deploy.assert_not_called()
+            with self.assertRaises(SystemExit):
+                ops.rollout("deploy", "b" * 40)
+            deploy.assert_not_called()
+
     def test_production_ingress_is_fixed_and_isolated_projects_do_not_join(self):
         for settings in ({}, {"PROXY_NETWORK": ""}, {"PROXY_NETWORK": "proxy"}):
             self.assertEqual(ops.compose_command("cash", settings)[-4:],

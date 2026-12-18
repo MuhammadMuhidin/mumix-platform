@@ -1,10 +1,11 @@
+import { sessionCookies } from "../../src/modules/auth/secrets";
 import { dashboardLink } from "./dashboard-navigation";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import AxeBuilder from "@axe-core/playwright";
 import { label, uid } from "../synthetic";
-import { openCustomer, post } from "./customer";
+import { openCustomer, post, submitMemberProof } from "./customer";
 
 const sizes = [
   { name: "mobile", width: 390, height: 844 },
@@ -77,6 +78,15 @@ async function capture(page: Page, name: string, heading?: string) {
       "admin-ringkasan",
     ].includes(name)
   ) {
+    if (name === "landing") {
+      // Scan actual text colors after the staggered card fade has finished.
+      const cards = page.locator(".mumix-subscription-card");
+      await expect(cards.first()).toBeVisible();
+      for (const card of await cards.all()) {
+        await card.scrollIntoViewIfNeeded();
+        await expect(card).toHaveCSS("opacity", "1");
+      }
+    }
     const report = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
@@ -153,9 +163,12 @@ for (const size of sizes) {
       await expect(
         visitor.getByRole("link", { name: "Lewati ke konten" }),
       ).toBeFocused();
-      await visitor
-        .locator("summary", { hasText: "Bagaimana cara mendapatkan akun?" })
-        .click();
+      const faq = visitor.locator("details", {
+        hasText: "Bagaimana cara mendapatkan akun?",
+      });
+      await expect(faq).toHaveCSS("translate", "none");
+      await faq.locator("summary").click();
+      await expect(faq).toHaveJSProperty("open", true);
       await expect(
         visitor.getByText("Pilih paket yang tersedia", { exact: false }),
       ).toBeVisible();
@@ -209,8 +222,6 @@ for (const size of sizes) {
       );
       try {
         await page.getByRole("button", { name: "Simpan identitas" }).click();
-        await expect(page.getByRole("dialog",{name:/identitas kas/}).getByRole("status")).toContainText("tersimpan");
-        await page.getByRole("dialog",{name:/identitas kas/}).getByRole("button",{name:"Tutup"}).click();
         await expect(
           page.getByRole("button", { name: "Memproses…" }),
         ).toBeDisabled();
@@ -218,6 +229,9 @@ for (const size of sizes) {
       } finally {
         continueSave();
       }
+      const identity = page.getByRole("dialog",{name:/identitas kas/});
+      await expect(identity.locator("output")).toHaveText("Identitas kas tersimpan.");
+      await identity.getByRole("button",{name:"Tutup"}).click();
       await expect(
         page.getByRole("button", { name: "Publikasikan portal" }),
       ).toBeVisible();
@@ -236,10 +250,10 @@ for (const size of sizes) {
       await page.getByLabel("Cari", { exact: true }).fill("Tidak ditemukan");
       await page.getByRole("button", { name: "Terapkan", exact: true }).click();
       await expect(
-        page.getByText("Belum ada data yang sesuai dengan filter ini."),
+        page.locator(".cash-customer-empty").getByText("Belum ada data",{exact:true}),
       ).toBeVisible();
       await page.goto("/dashboard/ledger");
-      await capture(page, "customer-cashflow", "Cashflow");
+      await capture(page, "customer-cashflow", "Arus Kas");
 
       await dashboardLink(page, "Transparansi");
       await expect(page.getByRole("checkbox")).toHaveCount(8);
@@ -274,10 +288,13 @@ for (const size of sizes) {
         .getByRole("dialog")
         .getByRole("button", { name: "Konfirmasi", exact: true })
         .click();
+      await expect(page.getByText("Alamat /member/" + slug + " telah dikunci.")).toBeVisible();
+      await page.getByRole("button", { name: "Edit identitas kas" }).click();
       await expect(page.getByLabel("Slug portal")).toHaveAttribute(
         "readonly",
         "",
       );
+      await page.keyboard.press("Escape");
       await expect(page.getByLabel("Alamat publik")).toHaveValue(
         process.env.APP_ORIGIN + "/member/" + slug,
       );
@@ -332,10 +349,7 @@ for (const size of sizes) {
             .png()
             .toBuffer(),
         });
-      await visitor.getByRole("button", { name: "Kirim bukti" }).click();
-      await expect(visitor.locator("output")).toContainText(
-        "Menunggu verifikasi",
-      );
+      await submitMemberProof(visitor, slug);
 
       await dashboardLink(page, "Verifikasi");
       await expect(
@@ -397,9 +411,18 @@ for (const size of sizes) {
         test.info().outputPath("laporan-publik.pdf"),
         publicPdfBytes,
       );
-      expect(
-        (await request.get("/api/customer/export?format=csv")).status(),
-      ).toBe(403);
+      const exportUrl = "/api/customer/export?format=csv";
+      // An admin session alone supplies no customer cookie. Replaying the
+      // valid admin token in the customer namespace must also be rejected.
+      expect((await request.get(exportUrl)).status()).toBe(401);
+      const adminCookie = (await request.storageState()).cookies.find(
+        ({ name }) => name === sessionCookies.admin,
+      );
+      expect(adminCookie).toBeDefined();
+      const replay = await request.get(exportUrl, {
+        headers: { Cookie: sessionCookies.customer + "=" + adminCookie!.value },
+      });
+      expect(replay.status()).toBe(403);
 
       for (const [key, title, screen] of [
         ["members", "Anggota", "anggota"],
@@ -424,7 +447,7 @@ for (const size of sizes) {
       const adminPage = await admins.newPage();
       try {
         await adminPage.goto("/admin");
-        await capture(adminPage, "admin-ringkasan", "Administrasi");
+        await capture(adminPage, "admin-ringkasan", "Ringkasan");
         for (const [key, title] of [
           ["pelanggan", "Pelanggan"],
           ["paket", "Paket Langganan"],

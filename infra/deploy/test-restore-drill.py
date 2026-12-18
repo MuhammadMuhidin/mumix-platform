@@ -28,6 +28,17 @@ class DrillTests(unittest.TestCase):
         self.assertFalse(drill.history_matches("order", "a:b", ["a:b","c:d"]))
         self.assertTrue(drill.history_matches("booking", '{"a":"b"}', {"a":"b"}))
         self.assertFalse(drill.history_matches("booking", '{"a":"c"}', {"a":"b"}))
+        manifest = ["a" * 64 + "  prisma/migrations/0001/migration.sql"]
+        self.assertTrue(drill.history_matches("cash", manifest[0], manifest))
+        self.assertFalse(drill.history_matches("cash", "FAILED:0001", manifest))
+        args = drill.docker_args("cash", "sha256:" + "a" * 64, "fixture")
+        self.assertEqual(tuple(args[-4:]), drill.ROLES["cash"])
+        self.assertIn("ORDER BY migration_name", drill.QUERIES["cash"])
+        for p in ("kos", "laundry", "absen"):
+            args = drill.docker_args(p, "sha256:" + "a" * 64, "fixture")
+            self.assertEqual(tuple(args[-3:]), drill.ROLES[p])
+            self.assertTrue(drill.history_matches(p, '{"a":"b"}', {"a":"b"}))
+            self.assertFalse(drill.history_matches(p, '{"a":"c"}', {"a":"b"}))
 
 
 if __name__ == "__main__":
