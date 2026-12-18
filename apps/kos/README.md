@@ -1,35 +1,17 @@
-# MUMIX Kos
+# Mumix Kos
 
-Domain target: https://kos.mumix.biz.id. ID operasi: `kos`.
+One subscription covers one building. Owners manage rates, business settings and reports. Staff manage authorized rental operations. Publish vacant rooms and business contacts only. Private links expose one lease and its billing history.
 
-## Cakupan
+## Rental lifecycle
 
-Kontrak sewa, kamar, penghuni, tagihan, biaya tambahan, deposit, keluhan dan portal privat; daftar kamar kosong publik.
+Assign occupants and one responsible person to a non-overlapping room lease. Use calendar-based monthly or annual periods and an exclusive end date. Generate each invoice once, including after retries. Record explicit utility and extra charges. Accept verified partial payments up to the balance. Track deposits and refunds separately. Retain complaints and outstanding obligations after termination.
 
-Kontrak bisnis: [PRODUCTS.md](../../PRODUCTS.md). Paket berdurasi berbeda dengan fitur yang sama. Admin platform mengelola paket dan akun, bukan transaksi pelanggan; pemilik dan operator memakai sesi produk sendiri. Langganan kedaluwarsa mempertahankan akses baca histori. Data bisnis terisolasi melalui role database terpisah, RLS, mutasi transaksi dan audit. Tidak ada upload berkas dalam cakupan ini; dokumen PDF/Excel dibuat dari database saat diminta, sehingga MinIO tidak dipasang.
+Review a shortened final period before billing. Once issued, record any continuation as a new lease. Never shorten a lease across an issued invoice. See `0013_preserve_invoiced_periods.sql`. Check concurrent issuance, rounding at month end, overpayment denial, refund history and private link isolation.
 
-## Operasi
+## Operations and tests
 
-Dari root:
+See the [approved decisions](../../PRODUCTS.md) and [VPS runbook](../../infra/README.md). Use `PRODUCT=kos` for targeted commands. Preserve the provisioned slug, original secrets and audited history. Owners can edit business details. Time zone changes are restricted after operational history exists. Expiry restricts writes while retaining authorized historical reads.
 
-```sh
-make config PRODUCT=kos
-make deploy PRODUCT=kos
-make verify PRODUCT=kos
-```
+PostgreSQL stores the business data. Generate PDF and Excel exports on demand. This product has no file uploads or MinIO. During a maintenance window run `(cd apps/kos && python3 -B infra/ops.py backup)` from the root. Verify the archive and rehearse [recovery](../../infra/deploy/MIGRATION-BACKUPS.md) off production.
 
-Gunakan `make update PRODUCT=kos` untuk rilis berikutnya, bukan deploy ulang. Simpan .env dan SMTP outbox key asli (0600). Database tidak diekspos ke host. Hubungkan NPM melalui network proxy ke `kos-frontend:3000` setelah rilis diverifikasi. Gunakan `VERIFY_PUBLIC=1` untuk pemeriksaan HTTPS. Operator mengunci rollout, memverifikasi schema dan image, dan membuat backup sebelum perubahan schema. Jangan menghapus volume atau merotasi secret saat recovery.
-
-## Pengujian
-
-Full CI WSL memilih `kos` atau `all`: setup, lint, typecheck, unit, build, integration PostgreSQL, E2E, security scan dan cleanup. Gate lokal: `bash apps/kos/infra/verify-release.sh`. Hanya revisi yang telah lulus semua gate dan acceptance manual boleh dirilis. Implementasi di PR belum merupakan bukti lulus CI, restore drill atau production deployment.
-
-Pemilik dapat mengubah nama usaha, alamat, kontak WhatsApp, dan zona waktu melalui Profil usaha. Zona waktu dikunci setelah histori operasional terbentuk; slug tetap ditetapkan saat provisioning. Mutasi profil mengikuti status langganan dan audit.
-
-Backup operasional privat: `(cd apps/kos && python3 -B infra/ops.py backup)` dari root, dalam maintenance window. Arsip database-only mengikuti verifier, ekspor dan restore drill bersama; lihat [runbook](../../infra/README.md#backup-kos-laundry-dan-absen). Tidak ada restore ke produksi otomatis.
-
-Playwright memeriksa layar 390 dan 1280 piksel, pembuatan paket, pencabutan sesi, pendaftaran pemilik, pengaturan kata sandi melalui outbox disposable, aktivasi manual, input kamar dan tarif dan unduhan PDF/Excel. Tes PostgreSQL memeriksa transaksi bersaing, rollback, isolasi pool dan hak audit. Jalankan melalui gate lokal agar fixture, kunci dan database uji cocok.
-
-### Perubahan akhir sewa
-
-Tanggal akhir bersifat eksklusif. Sewa dapat diperpanjang selama belum ada tagihan periode akhir terpotong yang sudah ditinjau. Setelah tagihan itu terbit, catat kelanjutannya sebagai sewa baru agar rentang dan nominal tagihan lama tetap utuh. Migrasi `0013_preserve_invoiced_periods.sql` juga mencegah pemendekan sewa yang memotong tagihan terbit, tanpa menulis ulang histori.
+Run `bash apps/kos/infra/verify-release.sh` on a disposable host. Verify onboarding, manual activation, role isolation, transaction rollback, session revocation, mobile and desktop flows and both export formats.

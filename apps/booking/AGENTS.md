@@ -1,3 +1,5 @@
-# MUMIX Reservasi
+# Mumix Reservasi engineering
 
-Baca [kontrak, arsitektur, keamanan dan operasi](README.md) sebelum perubahan. UI Indonesia, identifier Inggris; scope apps/booking dan integrasi eksplisit. Satu tenant/cabang, empat kelas pengguna, tanpa impersonation. Tenant dan nominal ditentukan server; semua mutasi bersaing lock baris tenant dalam transaksi, ledger/audit append-only. Ikuti AGENTS root; jangan deploy/merge tanpa izin, global prune, bocorkan credential, pakai fixture produksi atau edit migrasi lama. Jalankan locked install, lint, build, unit, PostgreSQL integration/concurrency, E2E, scanner dan release gate; laporkan gap aktual.
+Read the [root rules](../../AGENTS.md) and [Reservasi contract](README.md). Limit work to this app and approved integrations. Preserve one branch per tenant, four access classes, historical policies and separate database pools. No impersonation. Derive tenant and amounts server-side. Serialize competing mutations under the tenant lock and append audit and ledger entries.
+
+Run locked installation, lint, typecheck, build, unit, PostgreSQL concurrency and upgrade tests, browser tests, scanner and release checks. Report gaps. Never alter historical migrations or expose real credentials.

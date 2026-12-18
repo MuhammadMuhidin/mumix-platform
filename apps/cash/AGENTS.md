@@ -1,26 +1,8 @@
-# AGENTS.md — Mumix Kas
+# Mumix Kas engineering
 
-Instruksi berlaku untuk `apps/cash`. Bahasa UI dan dokumentasi: Indonesia; identifier kode: Inggris. MUST/WAJIB adalah syarat, bukan saran. Jangan mengklaim fitur atau pengujian selesai tanpa bukti.
+Follow the [root rules](../../AGENTS.md) and [Kas contract](README.md). Keep the Next.js and TypeScript monolith, Prisma, PostgreSQL, private MinIO and shared scanner. Pin dependencies. Keep one treasurer per fund and two account roles. Exclude resellers, self-registration and multi-level approval.
 
-## Misi dan batas
-Mumix Kas adalah SaaS B2C pencatatan kas kolektif untuk bendahara berbagai organisasi/bisnis, bukan bank, dompet digital, payment gateway, POS atau akuntansi penuh. Admin MUMIX mengelola akun dan langganan, CUSTOMER (bendahara) mengelola kasnya. Pengunjung bukan role akun. Tidak ada reseller, registrasi mandiri, atau persetujuan bertingkat. Satu CUSTOMER = satu kas pada baseline. Jangan memodifikasi repository lain atau mengimpor data asli Kas Amarta.
-
-## Wajib baca
-Baca [README](README.md): proses bisnis, arsitektur, keamanan, desain data, atribusi/lisensi, UI/UX, testing, acceptance criteria dan operasi. Keamanan dan invariant finansial tidak boleh dilonggarkan; laporkan konflik dan minta keputusan pemilik. Gunakan default aman yang ditandai untuk kebijakan terbuka; jangan mengarang harga, domain, credential atau kontrak komersial.
-
-## Aturan engineering
-- Modular monolith Next.js/TypeScript, PostgreSQL/Prisma, private object storage S3-compatible (MinIO), Docker Compose satu VPS. Pilih versi stabil kompatibel, pin lockfile dan image; verifikasi dukungan/security advisories ketika implementasi. Jangan tambah microservices, Redis atau layanan lain tanpa kebutuhan terukur.
-- Public transparency: /member/[slug], tidak ada root catch-all. Slug unik global, reserved names, immutable setelah publikasi, tidak dialokasikan ulang.
-- Deny by default: guard session, role, tenant, subscription, object; RLS PostgreSQL defense in depth. Jangan percaya tenant ID, role, saldo atau nominal tagihan dari client.
-- Semua uang IDR integer rupiah secara eksak; ledger append-only dengan reversal, transaksi database atomik, constraint, idempotency; tidak boleh double posting.
-- Pertahankan Kas Amarta sebagai baseline alur pengguna yang relevan; generalisasi anggota/iuran tanpa ketergantungan perumahan. Jangan menambah langkah administratif tanpa kebutuhan terukur.
-- Public DTO allowlist, noindex bukan authorization. Pengiriman bukti mandiri dan publikasi nama/status/kuitansi individual merupakan dua opt-in terpisah; tidak ada penerbitan kode unggah; kode anggota bukan autentikasi. Bukti pembayaran privat; upload publik tidak membuat transaksi. Admin aplikasi tidak berwenang mengakses/mengubah transaksi privat.
-- Jangan commit secret, data produksi, fixture warga asli, binary build atau volume. Tidak ada fallback auth permissive atau bypass security/test.
-- Perubahan schema melalui migration versioned, forward-compatible bila memungkinkan. Jangan reset/prune database produksi. Jangan menjalankan deployment atau merge tanpa izin.
-- Test failure, skipped test, limit lingkungan dan asumsi harus dilaporkan. Jangan disable gate untuk membuat CI hijau.
-
-## Cara bekerja
-1. Baca dokumen terkait, kode terkini, tes, dan branch. Tentukan scope serta acceptance criteria yang terdampak.
-2. Implementasikan perubahan yang diminta pada kode dengan tes positif dan negatif; pertahankan invariant domain dan keamanan.
-3. Jalankan lint, typecheck, unit, integration PostgreSQL nyata (RLS runtime role), E2E, build, security scan, deploy smoke dan restore drill sesuai scope perubahan. Tambahkan instruksi reproduksi. Jangan menganggap docs-only PR sebagai aplikasi siap jalan.
-4. Perbarui dokumen bila implementasi berbeda; perubahan keputusan bisnis/security perlu persetujuan pemilik. Buat PR dengan scope, risiko, migration/rollback, bukti test, dan outstanding items. Jangan merge sendiri.
+- Authorize every session, role, subscription, tenant and object on the server. Keep RLS, exact integer rupiah, atomic settlement, idempotency and immutable ledger reversals. Never accept client balances or invoice totals.
+- Reserve permanent slugs under `/member/[slug]`. Allowlist public fields. Separate proof submission from individual disclosure. Member codes confer no authentication. Keep proofs private and administrators outside the ledger.
+- Preserve relevant Kas Amarta workflows and attribution. Never import real resident data. Escalate unresolved commercial, legal or financial decisions to the owner.
+- Add positive and negative tests. Run the relevant static, browser, PostgreSQL, concurrency, build and security gates. Record smoke tests, recovery evidence and gaps separately. No migration edits, destructive resets or unapproved releases.

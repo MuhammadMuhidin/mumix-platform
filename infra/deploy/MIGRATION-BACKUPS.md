@@ -1,71 +1,40 @@
-# Backup sebelum migrasi
+# Migration backups and recovery
 
-Runbook ini berlaku untuk Kas (`cash`), Resto (`order`), Reservasi (`booking`), Kos (`kos`), Laundry (`laundry`), dan Absen (`absen`); gunakan ID teknis existing pada perintah dan state backup.
+Use [root operations](../README.md) with a clean, approved revision. Preserve configuration, outbox keys, PostgreSQL roles, private objects, original state and image IDs. Landing has no database. Never edit applied migrations, reset a production database or attach an unverified engine to an existing volume.
 
-Gunakan `make update PRODUCT=booking`, `make update PRODUCT=order`,
-`make update PRODUCT=cash`, atau
-`make update PRODUCT=all`. Booking tidak lagi memakai
-`BOOKING_MIGRATION_BACKUP_APPROVAL` untuk perubahan schema.
+## Before an update
 
-- Booking, Order, Kos, Laundry, dan Absen memakai prosedur yang sama. Operator memeriksa direktori
-  serta alat PostgreSQL sebelum menghentikan frontend. Untuk schema berbeda,
-  operator membuat atau memverifikasi arsip sebelum menyimpan ID di pending
-  rollout. Jika histori sudah berubah, retry memerlukan bukti backup awal.
-- Cash memeriksa alat PostgreSQL serta tujuan backup sebelum menghentikan
-  frontend. Backup tetap mencakup database, objek, dan rekonsiliasi ledger.
-- Landing: tidak memiliki database.
+1. Check free space, ownership, PostgreSQL tools, prior release IDs and pending state. Use one operator account. Keep private directories at 0700 and files at 0600. Existing Resto and Reservasi parent directories may be 0755 if group and public writes are denied. Reject symlinks.
+2. Schedule downtime and take a recoverable backup. From the root, run `(cd apps/order && python3 -B infra/ops.py backup)` with the intended business app directory. Preserve the verified archive, manifest and marker. Kos, Laundry and Absen need database-only archives. Include MinIO for Kas, Resto and Reservasi. Follow the [Kas recovery procedure](../../apps/cash/README.md#operations) for ledger and private object checks.
+3. Run `make update PRODUCT=order` with the intended ID. Resto, Reservasi, Kos, Laundry and Absen verify an automatic PostgreSQL snapshot before schema changes. Matching schemas need no new migration snapshot. Kas also protects storage and ledger reconciliation. Backup failure blocks migration.
 
-Backup baru tidak dibutuhkan untuk update Booking/Order/Kos/Laundry/Absen dengan schema identik.
-Backup lokal dibuat privat, memakai format custom pg_dump, diverifikasi
-dengan pembacaan penuh pg_restore ke /dev/null, dan disimpan dengan manifest
-SHA-256. Lokasi:
+Migration snapshots under `apps/<id>/.state/<id>/migration-backups/` use custom PostgreSQL dumps, full reads through `pg_restore` and SHA-256 manifests. Preserve every pending reference. Database snapshots exclude object data, global roles and host configuration. Keep independent encrypted copies, define retention and monitor disk space.
 
-- apps/booking/.state/booking/migration-backups/
-- apps/order/.state/order/migration-backups/
-- apps/kos/.state/kos/migration-backups/
-- apps/laundry/.state/laundry/migration-backups/
-- apps/absen/.state/absen/migration-backups/
+## Failure and retry
 
-Direktori 0700 dan file 0600, diabaikan Git. Jangan menghapus arsip yang masih
-dirujuk pending rollout. Tidak ada penghapusan otomatis; operator perlu
-memantau kapasitas disk dan mengelola retensi serta salinan offsite.
+Stop on unknown history, checksum mismatch, identity mismatch or partial provisioning. Preserve the original revision, secrets, archives, logs and pending record. Fix the reported cause and retry with compatible inputs. After history changes, the initial backup evidence remains mandatory. Do not delete a pending marker to force progress.
 
-Validasi arsip tidak sama dengan uji restore ke database disposable.
-Backup ini hanya melindungi data/schema PostgreSQL, bukan seluruh stack,
-MinIO atau konfigurasi/role global. Prosedur pemulihan dan cutover engine
-existing tetap berlaku. Jangan melakukan restore otomatis ke produksi.
-Jika backup gagal sebelum migrasi, operator menghidupkan kembali container
-asli hanya setelah pemeriksaan identitas dan histori lulus. Container harus
-sehat sebelum pemulihan dilaporkan berhasil. Setelah provisioning atau
-migrasi dimulai, pemulihan mengikuti guard native produk.
+Before migration, Resto or Reservasi can recover a compatible active frontend with `make restart PRODUCT=order` or `make restart PRODUCT=booking`. The operator checks identity and history and can release the snapshot reference while retaining the archive. A later retry takes a fresh snapshot. Once migration starts, follow native guards. Roll forward or restore in isolation when the old image is incompatible.
 
-Untuk Order dan Booking yang terlanjur tertahan sebelum migrasi, gunakan
-`make restart PRODUCT=order` atau `make restart PRODUCT=booking` dari
-checkout yang sudah memuat guard ini. Operator memeriksa image dan histori
-rilis aktif. Jika ada snapshot yang dirujuk pending rollout, operator melepas
-referensinya sebelum memulai frontend. Arsip tetap disimpan dan retry
-mengambil snapshot baru. Periksa langkah yang gagal dan ruang disk sebelum
-mengulang update. Untuk izin direktori induk, gunakan
-`stat -c '%U %a %n' apps/<produk>/.state` dengan produk yang sesuai. Direktori
-harus dimiliki operator dan tidak dapat ditulis grup atau publik.
+## Reservasi cutover
 
-Sebelum merge, jalankan gate produk dan uji backup/restore serta retry terhadap
-engine PostgreSQL produk di lingkungan disposable. Tes kontrak lokal tersedia
-melalui `python3 -B infra/deploy/test-migration-backup.py` dan
-`python3 -B apps/order/infra/test-ops.py`. Jangan menggunakan database produksi
-sebagai fixture.
+1. Resolve pending releases. Verify the original database, objects and keys can be restored. Run `make config PRODUCT=booking` with exactly one original configuration, `.env` or `.state/booking/stack.env` under the app.
+2. With a complete legacy configuration the operator adds unique `CONTROL_PASSWORD`, `TENANT_PASSWORD` and `PUBLIC_PASSWORD` while preserving `MIGRATOR_PASSWORD` and `RUNTIME_PASSWORD`. Recover incomplete sets from backup. Secure the expanded configuration.
+3. Run `make update PRODUCT=booking`. The operator checks history, stops the frontend, verifies backup, provisions roles via stdin and tests login. Migration 0018 revokes legacy access transactionally. After validating all three pools and excluding active legacy sessions, retirement sets `booking_runtime` to `NOLOGIN PASSWORD NULL` and revokes CONNECT. Retain the role for historical replay.
+4. Run `make verify PRODUCT=booking` and `python3 -B infra/deploy/database-security.py booking`. Check login, tenant isolation, catalogue, private links and reconciliation before routing traffic. On failure stop legacy clients safely. Never restore legacy access on the new schema.
 
-Shared state preflight berjalan sebelum build/deploy/update: owner harus UID operator,
-symlink ditolak, dan direktori privat wajib 0700. Induk lama Order/Booking 0755
-tetap diterima selama tidak writable oleh grup/publik. Landing tidak memiliki
-state backup. Preflight tidak mengubah izin, owner, arsip atau volume existing.
-Perbaiki hanya path yang dilaporkan setelah memeriksa owner dan jenis direktori;
-jalankan make sebagai operator, bukan sudo. Cash recovery override tetap terpisah.
+## Off-host copies and drills
 
-## Cutover Reservasi 0018
+Set the following shell variables to verified values before use. The export destination must be an existing private operator-owned directory on a separate filesystem. Use the full trusted recipient fingerprint. Verify decryption and off-site availability independently.
 
-1. Simpan konfigurasi 0600, state, kunci SMTP dan token, database serta objek privat asli. Pastikan salinan dapat dipulihkan. Selesaikan rollout pending pada revisi yang sesuai sebelum memulai upgrade. Jangan mengganti engine pada volume lama.
-2. Jalankan `make config PRODUCT=booking`. Operator menerima satu file asli, `.env` atau `.state/booking/stack.env`. Jika hanya kredensial lama tersedia, operator menambahkan CONTROL_PASSWORD, TENANT_PASSWORD dan PUBLIC_PASSWORD unik sekali. Ia mempertahankan MIGRATOR_PASSWORD dan RUNTIME_PASSWORD. Jika sebagian kunci hilang, pulihkan salinan lengkap. Simpan salinan konfigurasi yang sudah diperluas sebelum update.
-3. `make update PRODUCT=booking` memverifikasi rilis dan histori sebelumnya, menghentikan frontend, memeriksa backup, lalu menyediakan role melalui stdin. Operator menguji login pada database yang sama sebelum migrasi mengubah grant. SQL 0018 mencabut akses lama dalam transaksi. Setelah ketiga pool lulus pemeriksaan, operator menolak sesi legacy aktif, menetapkan `booking_runtime NOLOGIN PASSWORD NULL` dan mencabut CONNECT. Nama role tetap tersedia untuk replay migrasi historis.
-4. Jalankan `make verify PRODUCT=booking` dan periksa `python3 -B infra/deploy/database-security.py booking`. Uji login, isolasi tenant, katalog, token privat dan rekonsiliasi sebelum membuka trafik.
-5. Bila gagal, pertahankan pending, arsip dan konfigurasi. Periksa checksum, kredensial dan sesi lama. Hentikan klien lama secara terkontrol, perbaiki sumber masalah lalu ulangi update pada revisi yang kompatibel. Role yang sudah ada tidak diganti sandinya. Setelah perubahan schema, jangan menyalakan image lama atau memberi ulang akses legacy. Bila perlu memulihkan rilis sebelumnya, pulihkan database dan objek yang cocok di lingkungan terisolasi dengan konfigurasi dan image rilis tersebut. Verifikasi integritas dan rencanakan rekonsiliasi sebelum cutover.
+```sh
+python3 -B infra/deploy/backup-export.py order --archive "$ARCHIVE" --destination "$PRIVATE_MOUNT" --recipient "$GPG_FINGERPRINT"
+```
+
+On a disposable recovery host use a verified local archive and the matching local PostgreSQL image ID, including its `sha256:` prefix.
+
+```sh
+DRILL_CONFIRM=1 python3 -B infra/deploy/restore-drill.py order --archive "$ARCHIVE" --image "$IMAGE_ID"
+```
+
+The isolated probe compares migration history and object checksums. Separately restore objects, validate application access, reconcile later writes and record actual recovery time and data loss. Obtain approval before any production cutover. Never restore directly over production as a test.

@@ -1,7 +1,5 @@
-# Mumix Resto — aturan engineering
-Satu produk SaaS, satu pelanggan = satu outlet = satu langganan. Ikuti AGENTS root. UI Indonesia, identifier Inggris. Modular monolith Next.js/TypeScript, PostgreSQL, Prisma dan MinIO dengan pin dan lockfile produk. Jangan menambah service tanpa kebutuhan. Data, sesi, credential, volume, network, deployment terisolasi dari produk lain.
-- Admin MUMIX hanya akun, paket, langganan; tidak berwenang membaca atau memutasi pesanan, menu, penjualan. OWNER mengelola outlet; CASHIER individual dapat mengelola ketersediaan, order dan pembayaran, melihat riwayat sendiri; pengunjung anonim.
-- Deny by default: role, tenant, subscription, object guard pada server, RLS dan foreign key tenant sebagai defense in depth. Slug immutable, unik, reserved names, tidak dipakai ulang. QR token acak, dapat dirotasi; bukan bukti kehadiran fisik. Tidak ada katalog tanpa QR valid.
-- Uang rupiah integer, kalkulasi server, snapshot harga/nama dan konfigurasi biaya. Pesanan independen. Pembayaran manual final; transaksi PAID tidak diedit, dibatalkan, dihapus atau direfund. Idempotency dan concurrency wajib diuji. Jangan percaya nominal client.
-- Jangan menambah diskon transaksi outlet, inventory, shift, CRM, payment gateway, multi-outlet atau dashboard dapur. Harga pembanding paket langganan MUMIX hanya untuk presentasi, bukan diskon pesanan outlet. Tiket dapur opsional hanya setelah lunas.
-- Kontrak lengkap lihat README.md; kode dan tes merupakan bukti implementasi, bukan dokumen. Jangan mengklaim siap produksi tanpa lint/typecheck, integration PostgreSQL role runtime, E2E browser, image scan, restore dan smoke deploy pada revisi aktual. Jangan merge/deploy tanpa izin.
+# Mumix Resto engineering
+
+Follow the [root rules](../../AGENTS.md) and [Resto contract](README.md). Keep the Next.js, Prisma, PostgreSQL and private MinIO stack. One subscription covers one outlet. Separate platform administration, owner, individual cashier and visitor permissions.
+
+Enforce tenant keys, RLS, permanent slugs, valid table QR tokens, server prices, exact rupiah, snapshots and payment locks. Paid orders are final. Test concurrency, retries, expiry and role boundaries. Keep plan comparisons separate from outlet pricing. Exclude inventory, CRM, shifts, gateways, outlet discounts and kitchen dashboards. Require evidence for browser, build, scan, restore and rollout checks.

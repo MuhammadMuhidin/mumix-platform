@@ -1,3 +1,3 @@
-# Aturan MUMIX Kos
+# Mumix Kos engineering
 
-Ikuti [AGENTS root](../../AGENTS.md) dan [kontrak bisnis](../../PRODUCTS.md). Pertahankan isolasi tenant, role database control/tenant, session, expiry, audit, idempotensi, snapshot histori dan validasi server. Salinan komponen serta library bersama berasal dari canonical sync; jangan mengubah salinan produk secara terpisah. Jangan menambah fitur di luar kontrak, upload/media, dependency, service atau target Makefile tanpa kebutuhan terverifikasi. Jalankan semua gate sebelum menyatakan selesai.
+Follow the [root rules](../../AGENTS.md), [approved decisions](../../PRODUCTS.md) and [product contract](README.md). Keep control and tenant permissions separate. Enforce sessions, expiry, server validation, RLS, audit history, immutable snapshots and idempotency. Update canonical modules before syncing copies. Keep uploads and media storage out of scope. Run the product and shared gates and report unverified behavior.

@@ -1,31 +1,17 @@
-# MUMIX Absen
+# Mumix Absen
 
-Domain target: https://absen.mumix.biz.id. ID operasi: `absen`.
+One subscription covers one work site. Owners configure schedules, shifts and location. Employees sign in individually and can see only their own attendance and requests.
 
-## Cakupan
+## Attendance lifecycle
 
-Akun karyawan, lokasi, QR berumur pendek, shift, masuk/pulang, izin, koreksi dan laporan kehadiran.
+Check the session, business, current QR and GPS sample at clock-in and clock-out. Use HTTPS and grant browser location access. Use authoritative server time and a schedule snapshot. Reject stale samples, inaccurate locations outside the radius and duplicate events. QR and GPS cannot guarantee physical presence.
 
-Kontrak bisnis: [PRODUCTS.md](../../PRODUCTS.md). Paket berdurasi berbeda dengan fitur yang sama. Admin platform mengelola paket dan akun, bukan transaksi pelanggan; pemilik dan operator memakai sesi produk sendiri. Langganan kedaluwarsa mempertahankan akses baca histori. Data bisnis terisolasi melalui role database terpisah, RLS, mutasi transaksi dan audit. Tidak ada upload berkas dalam cakupan ini; dokumen PDF/Excel dibuat dari database saat diminta, sehingga MinIO tidak dipasang.
+Test overnight shifts, concurrent submissions, lateness, overtime and employee isolation. Require owner approval for leave and corrections and retain change history. Exclude payroll, continuous tracking, selfies and special equipment.
 
-## Operasi
+## Operations and tests
 
-Dari root:
+See the [approved decisions](../../PRODUCTS.md) and [VPS runbook](../../infra/README.md). Use `PRODUCT=absen` for targeted commands. Preserve the provisioned slug, original secrets and audited history. Owners can edit business details. Time zone changes are restricted after operational history exists. Expiry restricts writes while retaining authorized historical reads.
 
-```sh
-make config PRODUCT=absen
-make deploy PRODUCT=absen
-make verify PRODUCT=absen
-```
+PostgreSQL stores the business data. Generate PDF and Excel exports on demand. This product has no file uploads or MinIO. During a maintenance window run `(cd apps/absen && python3 -B infra/ops.py backup)` from the root. Verify the archive and rehearse [recovery](../../infra/deploy/MIGRATION-BACKUPS.md) off production.
 
-Gunakan `make update PRODUCT=absen` untuk rilis berikutnya, bukan deploy ulang. Simpan .env dan SMTP outbox key asli (0600). Database tidak diekspos ke host. Hubungkan NPM melalui network proxy ke `absen-frontend:3000` setelah rilis diverifikasi. Gunakan `VERIFY_PUBLIC=1` untuk pemeriksaan HTTPS. Operator mengunci rollout, memverifikasi schema dan image, dan membuat backup sebelum perubahan schema. Jangan menghapus volume atau merotasi secret saat recovery.
-
-## Pengujian
-
-Full CI WSL memilih `absen` atau `all`: setup, lint, typecheck, unit, build, integration PostgreSQL, E2E, security scan dan cleanup. Gate lokal: `bash apps/absen/infra/verify-release.sh`. Hanya revisi yang telah lulus semua gate dan acceptance manual boleh dirilis. Implementasi di PR belum merupakan bukti lulus CI, restore drill atau production deployment.
-
-Pemilik dapat mengubah nama usaha, alamat, kontak WhatsApp, dan zona waktu melalui Profil usaha. Zona waktu dikunci setelah histori operasional terbentuk; slug tetap ditetapkan saat provisioning. Mutasi profil mengikuti status langganan dan audit.
-
-Backup operasional privat: `(cd apps/absen && python3 -B infra/ops.py backup)` dari root, dalam maintenance window. Arsip database-only mengikuti verifier, ekspor dan restore drill bersama; lihat [runbook](../../infra/README.md#backup-kos-laundry-dan-absen). Tidak ada restore ke produksi otomatis.
-
-Playwright memeriksa layar 390 dan 1280 piksel, pembuatan paket, pencabutan sesi, pendaftaran pemilik, pengaturan kata sandi melalui outbox disposable, aktivasi manual, input shift dan unduhan PDF/Excel. Tes PostgreSQL memeriksa transaksi bersaing, rollback, isolasi pool dan hak audit. Jalankan melalui gate lokal agar fixture, kunci dan database uji cocok.
+Run `bash apps/absen/infra/verify-release.sh` on a disposable host. Verify onboarding, manual activation, role isolation, transaction rollback, session revocation, mobile and desktop flows and both export formats.
