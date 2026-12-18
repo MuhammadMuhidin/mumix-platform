@@ -965,7 +965,7 @@ body[data-mumix-product="cash"] .secondary:hover,body[data-mumix-product="cash"]
 body[data-mumix-product="cash"] .sheet-bars i{background:var(--mumix-product-tint)}
 body[data-mumix-product="cash"] .sheet-bars i:nth-child(2n),body[data-mumix-product="cash"] .sheet-legend span:first-child::before{background:var(--brand)}
 body[data-mumix-product="cash"] .sheet-legend span:last-child::before{background:var(--mumix-product-tint)}
-body[data-mumix-product="cash"] .landing .hero{margin-top:clamp(1rem,3vw,2rem)}
+body[data-mumix-product="cash"] > main:has(> .landing) { padding-top: clamp(18px, 3vw, 40px); }
 
 /* Keep the landing home anchor below the sticky header. */
 body[data-mumix-product="cash"] .landing #beranda { scroll-margin-top: 88px; }
