@@ -1,5 +1,29 @@
-import Link from 'next/link';
-import SubscriptionCard from './components/subscription-card';
-import {db} from '../server/db.mjs';
-export const dynamic='force-dynamic';
-export default async function Page(){const plans=(await db('control').query('SELECT id,name,description,duration_days,price,regular_price,featured FROM plans WHERE active ORDER BY featured DESC,price,id LIMIT 100')).rows;const phone=process.env.WHATSAPP_NUMBER;return <div className="landing"><section className="landing-hero" id="beranda"><p className="mumix-auth-eyebrow">MUMIX LAUNDRY</p><h1>Kelola penerimaan cucian, pengerjaan dan pengambilan.</h1><div className="work-toolbar"><Link className="primary-link" href="/login">Masuk</Link><a href="#paket">Lihat paket</a></div></section><section className="landing-features"><article><h2>Kiloan dan satuan</h2></article><article><h2>Pelacakan cucian</h2></article><article><h2>Nota dan pembayaran</h2></article></section><section id="paket" className="work-grid"><h2>Paket langganan</h2><p className="muted">Seluruh paket memiliki fitur yang sama, dengan durasi berbeda.</p>{plans.length===0?<p>Paket belum tersedia.</p>:<div className="landing-features">{plans.map(p=><SubscriptionCard key={p.id} name={p.name} price={'Rp '+Number(p.price).toLocaleString('id-ID')} duration={p.duration_days+' hari'} reference={p.regular_price?'Rp '+Number(p.regular_price).toLocaleString('id-ID'):null} savings={p.regular_price&&Number(p.regular_price)>Number(p.price)?String(Math.floor((1-Number(p.price)/Number(p.regular_price))*100)):null} monthly={null} featured={p.featured} description={p.description} href={/^\d{8,15}$/.test(phone??'')?'https://wa.me/'+phone+'?text='+encodeURIComponent('Saya ingin berlangganan MUMIX Laundry - '+p.name):null} details={{product:'Laundry',features:["Kiloan dan satuan","Status pengerjaan","Pembayaran dan pengambilan","Nota privat","Laporan PDF/Excel"],scope:'Satu outlet',expiry:'Histori dapat dibaca; perubahan data dibatasi.'}}/>)}</div>}</section></div>;}
+import OperationsLanding from './components/operations-landing.jsx';
+import { db } from '../server/db.mjs';
+
+export const dynamic = 'force-dynamic';
+
+const features = ['Kiloan dan satuan', 'Pelacakan cucian', 'Nota dan pembayaran'];
+const details = {
+  product: 'Laundry',
+  features: ["Kiloan dan satuan", "Status pengerjaan", "Pembayaran dan pengambilan", "Nota privat", "Laporan PDF/Excel"],
+  scope: 'Satu outlet',
+  expiry: 'Histori dapat dibaca; perubahan data dibatasi.',
+};
+
+export default async function Page() {
+  const { rows: plans } = await db('control').query(
+    'SELECT id,name,description,duration_days,price,regular_price,featured FROM plans WHERE active ORDER BY featured DESC,price,id LIMIT 100',
+  );
+
+  return (
+    <OperationsLanding
+      product="Laundry"
+      title="Kelola penerimaan cucian, pengerjaan dan pengambilan."
+      features={features}
+      details={details}
+      plans={plans}
+      phone={process.env.WHATSAPP_NUMBER}
+    />
+  );
+}

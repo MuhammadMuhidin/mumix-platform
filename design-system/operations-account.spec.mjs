@@ -9,7 +9,15 @@ for(const width of [1280,390]){
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');
   await expect(page.locator('h1')).toBeVisible();
-  await page.goto('/login');
+  const nav=page.getByRole('navigation',{name:'Navigasi utama'});
+  await expect(page.locator('#beranda').getByRole('link',{name:/Masuk|Lihat paket/i})).toHaveCount(0);
+  await nav.getByRole('link',{name:'Paket',exact:true}).click();
+  await expect(page).toHaveURL(/#paket$/);
+  await expect(nav.getByRole('link',{name:'Paket',exact:true})).toHaveAttribute('aria-current','location');
+  await expect(page.locator('#paket')).toBeVisible();
+  await nav.getByRole('link',{name:'Masuk',exact:true}).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading',{name:'Masuk ke akun'})).toBeVisible();
   await page.locator('input[name=username]').fill('fixture-admin@example.invalid');
   await page.locator('input[name=password]').fill(process.env.PRODUCT_TEST_ADMIN_PASSWORD);
   await page.getByRole('button',{name:'Masuk',exact:true}).click();
@@ -29,6 +37,10 @@ for(const width of [1280,390]){
   await page.locator('summary[aria-label="Buka menu akun"]').click();
   await page.getByRole('button',{name:'Keluar',exact:true}).click();
   await expect(page).toHaveURL(/login/);
+  await page.goto('/#paket');
+  const plans=page.locator('#paket .mumix-subscription-grid');
+  await expect(plans.getByRole('heading',{name,exact:true})).toBeVisible();
+  await expect(page.locator('.mumix-subscription-empty')).toHaveCount(0);
   await page.goto('/dashboard?area=admin');
   await expect(page).toHaveURL(/login/);
   expect(errors).toEqual([]);

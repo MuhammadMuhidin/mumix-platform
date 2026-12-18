@@ -16,8 +16,8 @@ body[data-mumix-product] > main:has(> .mumix-landing-skeleton) {
   width: 100%; max-width: none; padding: 0; margin: 0;
 }
 .mumix-landing-skeleton-block {
-  border-radius: .55rem;
-  background: #e6ebe5;
+  border-radius: var(--mumix-radius-control);
+  background: var(--mumix-product-soft);
   animation: mumix-landing-skeleton-pulse 1.35s ease-in-out infinite alternate;
 }
 .mumix-landing-skeleton-heading { width: min(75%, 22rem); height: clamp(2rem, 6vw, 3.5rem); }
@@ -26,7 +26,7 @@ body[data-mumix-product] > main:has(> .mumix-landing-skeleton) {
 .mumix-landing-skeleton-image { aspect-ratio: 16 / 9; }
 .mumix-landing-skeleton-card {
   display: grid; align-content: start; gap: .75rem;
-  border: 1px solid #e6ebe5; border-radius: .85rem; padding: 1rem; min-width: 0;
+  border: 1px solid var(--mumix-line); border-radius: var(--mumix-radius-panel); padding: 1rem; min-width: 0;
 }
 .mumix-landing-skeleton-grid, .mumix-landing-skeleton-content {
   display: grid; gap: 1rem; align-content: start; min-width: 0;

@@ -1,2 +1,2 @@
-import PageSkeleton from './components/page-skeleton';
-export default function Loading(){return <PageSkeleton variant="landing"/>;}
+import LandingSkeleton from './components/landing-skeleton';
+export default function Loading() { return <LandingSkeleton/>; }

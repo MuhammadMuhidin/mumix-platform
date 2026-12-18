@@ -858,22 +858,7 @@ dialog { background: var(--surface); box-shadow: 0 25px 80px #12333a40; }
 .faq details[open] { border-color: #9fb9a6; }
 @media (hover: hover) and (pointer: fine) {
   button:hover:not(:disabled), .button:hover { box-shadow: 0 7px 17px #245bc220; }
-  .landing .feature-grid article, .landing .plan-card { transition: transform .24s, box-shadow .24s; }
-  .landing .feature-grid article:hover, .landing .plan-card:hover { transform: translateY(-3px); box-shadow: 0 16px 35px #12333a18; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .landing .hero-copy, .auth-heading, .page-heading { animation: cash-enter .42s ease-out both; }
-  .hero-sheet { animation: cash-float 7s ease-in-out infinite alternate; }
-  .hero-visual::before { animation: cash-orbit 12s ease-in-out infinite alternate; }
-  .hero-mark { animation: cash-mark 6s ease-in-out infinite alternate; }
-  .sheet-bars i { transform-origin: bottom; animation: cash-bar 4s ease-in-out infinite alternate; }
-  .sheet-bars i:nth-child(2n) { animation-delay: -.8s; }
-}
-@keyframes cash-enter { from { opacity: .85; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes cash-float { to { transform: translateY(-5px) rotate(-2deg); } }
-@keyframes cash-orbit { to { transform: rotate(18deg) scale(1.12); } }
-@keyframes cash-mark { to { transform: translateY(-5px); } }
-@keyframes cash-bar { from { transform: scaleY(.75); } to { transform: scaleY(1); } }
 @media (max-width: 48rem) {
   main { padding-inline: clamp(.75rem, 3.5vw, 1rem); }
   .tabs { gap: .25rem; padding: .35rem; }

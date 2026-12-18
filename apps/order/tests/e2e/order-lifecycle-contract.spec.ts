@@ -82,7 +82,7 @@ async function assertPublicPlan(page: Page, name: string) {
     await expect(dialog).not.toBeVisible();
     await expect(details).toBeFocused();
   }
-  await expect(card.locator(".mumix-subscription-cta").first()).toHaveCSS("border-radius", "11px");
+  await expect(card.locator(".mumix-subscription-cta").first()).toHaveCSS("border-radius", "8px");
   const choose = card.getByRole("link", { name: "Pilih paket" });
   if (await choose.count()) {
     const href = await choose.getAttribute("href");

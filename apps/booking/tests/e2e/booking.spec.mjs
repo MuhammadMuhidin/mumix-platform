@@ -142,7 +142,7 @@ test('admin controls real public package presentation and inactive plans are hid
  await expect(details).not.toBeVisible();
  await expect(card.getByRole('button',{name:'Lihat detail yang didapat'})).toBeFocused();
  await expect(card.locator('.mumix-subscription-cta').first()).toBeVisible();
- await expect(card.locator('.mumix-subscription-cta').first()).toHaveCSS('border-radius','11px');
+ await expect(card.locator('.mumix-subscription-cta').first()).toHaveCSS('border-radius','8px');
  const choose=card.getByRole('link',{name:'Pilih paket'});
  if(await choose.count()){
   const href=await choose.getAttribute('href');

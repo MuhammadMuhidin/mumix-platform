@@ -23,7 +23,7 @@ for target in ["apps/cash/src/app/components/store-nav.jsx","apps/order/src/app/
         path.write_bytes(nav_source)
 print("MUMIX store navigation: Cash, Order, Booking")
 
-for filename,relative in [("subscription.css","subscription.css"),("subscription-card.jsx","components/subscription-card.jsx")]:
+for filename,relative in [("subscription.css","subscription.css"),("subscription-card.jsx","components/subscription-card.jsx"),("subscription-plans.jsx","components/subscription-plans.jsx")]:
     source=(ROOT/"design-system"/filename).read_bytes()
     for product in ("cash","order","booking"):
         path=ROOT/"apps"/product/"src"/"app"/relative
@@ -45,7 +45,7 @@ for filename, targets in {"dashboard-shell.jsx": ["apps/cash/src/app/components/
             path.write_bytes(source)
 print("MUMIX shared dashboard: Cash, Order, Booking")
 
-for filename,relative in [("skeleton.css","skeleton.css"),("page-skeleton.jsx","components/page-skeleton.jsx")]:
+for filename,relative in [("skeleton.css","skeleton.css"),("page-skeleton.jsx","components/page-skeleton.jsx"),("product-header.jsx","components/product-header.jsx")]:
     source=(ROOT/"design-system"/filename).read_bytes()
     for product in ("cash","order","booking"):
         path=ROOT/"apps"/product/"src"/"app"/relative
@@ -168,7 +168,7 @@ print("MUMIX scroll reveal: four product contexts")
 # New independent products follow the same canonical presentation and route loading contract.
 for product in ("kos","laundry","absen"):
     app=ROOT/"apps"/product/"src"/"app"
-    for name in ["store-nav.jsx","subscription-card.jsx","page-skeleton.jsx","landing-skeleton.jsx","landing-skeleton.css","onboarding.jsx","secure-password-field.jsx","password-recovery.jsx","password-recovery.css","login-shell.jsx","pagination-controls.jsx","pagination.css","password-change-card.jsx","email-verification-status.jsx","use-admin-refresh.jsx","copyright-year.mjs","copyright-year-view.jsx","ecosystem-footer.jsx","ecosystem-footer-data.mjs","scroll-reveal.mjs","scroll-reveal.css","scroll-reveal.jsx"]:
+    for name in ["store-nav.jsx","product-header.jsx","subscription-card.jsx","subscription-plans.jsx","operations-landing.jsx","page-skeleton.jsx","landing-skeleton.jsx","landing-skeleton.css","onboarding.jsx","secure-password-field.jsx","password-recovery.jsx","password-recovery.css","login-shell.jsx","pagination-controls.jsx","pagination.css","password-change-card.jsx","email-verification-status.jsx","use-admin-refresh.jsx","copyright-year.mjs","copyright-year-view.jsx","ecosystem-footer.jsx","ecosystem-footer-data.mjs","scroll-reveal.mjs","scroll-reveal.css","scroll-reveal.jsx"]:
         source=(ROOT/"design-system"/name).read_bytes()
         path=app/"components"/name
         if args.check:
@@ -184,6 +184,11 @@ for product in ("kos","laundry","absen"):
         else:
             path.parent.mkdir(parents=True,exist_ok=True)
             path.write_bytes(source)
+    style=app/"style.css"
+    source=(ROOT/"design-system"/"operations.css").read_bytes()
+    if args.check:
+        if not style.is_file() or style.read_bytes()!=source: raise SystemExit("Operations CSS drift: "+str(style.relative_to(ROOT)))
+    else: style.write_bytes(source)
     path=app/"components"/"dashboard-shell.jsx"
     source=(ROOT/"design-system"/"dashboard-shell.jsx").read_bytes()
     if args.check:
