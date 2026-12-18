@@ -24,7 +24,8 @@ export function ActionForm({title=undefined,action,fields=[],values={},area='cus
  const router=useRouter();
  async function submit(e){e.preventDefault();if(pending.current)return;pending.current=true;setBusy(true);setError('');setMessage('');setLink('');
   try{
-   const form=new FormData(e.currentTarget),input={...values};
+   const formElement=e.currentTarget;
+   const form=new FormData(formElement),input={...values};
    for(const field of fields){const v=String(form.get(field.name)??'');if(field.type==='multiReference'){input[field.name]=JSON.parse(v||'[]');if(!input[field.name].length)throw Error('Pilih '+field.label.toLowerCase()+'.');}else if(field.type==='reference'){if(!v)throw Error('Pilih '+field.label.toLowerCase()+'.');input[field.name]=v;}else input[field.name]=toInput(v,field.type);}
    const data=transform?await transform(input,form):input;
    const fp=JSON.stringify(data);if(!key.current||fingerprint.current!==fp){key.current=crypto.randomUUID();fingerprint.current=fp;}
@@ -32,6 +33,7 @@ export function ActionForm({title=undefined,action,fields=[],values={},area='cus
    const result=await request(area==='admin'?'/api/admin':'/api/operator',{action,input:data});
    key.current='';fingerprint.current='';setMessage(result?.queued===false?'Permintaan baru belum tersedia; coba kembali nanti.':'Berhasil disimpan.');
    if(result?.token)setLink(location.origin+'/status#'+result.token);
+   if(area==='admin'&&action==='savePlan'&&!values.id)formElement.reset();
    onSuccess?.(result);router.refresh();
   }catch(err){setError(err.message||'Permintaan gagal.');}finally{pending.current=false;setBusy(false);}
  }
