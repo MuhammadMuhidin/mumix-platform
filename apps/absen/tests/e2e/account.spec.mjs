@@ -9,6 +9,19 @@ for(const width of [1280,390]){
   page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');
   await expect(page.locator('h1')).toBeVisible();
+  await expect(page.locator('#beranda .hero-preview')).toBeVisible();
+  await expect(page.locator('#beranda figcaption')).toHaveText('Contoh tampilan · bukan data aktual');
+  await expect(page.locator('#fitur .mumix-feature-card')).toHaveCount(6);
+  await expect(page.locator('.marketing-section').filter({has:page.getByRole('heading',{name:'Cara kerja',exact:true})}).locator('.mumix-feature-card')).toHaveCount(3);
+  await expect(page.locator('#faq details')).toHaveCount(4);
+  await page.locator('#faq summary').first().click();
+  await expect(page.locator('#faq details').first()).toHaveAttribute('open','');
+  await expect(page.locator('#faq details').first().locator('p')).toBeVisible();
+  await page.locator('#faq summary').first().click();
+  await expect(page.locator('#faq details').first().locator('p')).toBeHidden();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  const publicAccessibility=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa']).analyze();
+  expect(publicAccessibility.violations).toEqual([]);
   const nav=page.getByRole('navigation',{name:'Navigasi utama'});
   await expect(page.locator('#beranda').getByRole('link',{name:/Masuk|Lihat paket/i})).toHaveCount(0);
   await nav.getByRole('link',{name:'Paket',exact:true}).click();
@@ -136,4 +149,19 @@ test('admin enrollment, owner setup, subscription, business data and exports',as
    expect(readFileSync(await file.path()).subarray(0,magic.length).toString()).toBe(magic);
   }
  }finally{await owner.close();}
+});
+
+test('storefront at 320px with reduced motion',async({page})=>{
+ await page.setViewportSize({width:320,height:800});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/');
+ await expect(page.locator('#beranda .hero-preview')).toBeVisible();
+ await expect(page.locator('#fitur .mumix-feature-card')).toHaveCount(6);
+ expect(await page.evaluate(()=>{
+  const hero=document.querySelector('#beranda .hero-art');
+  return getComputedStyle(hero).animationName==='none'&&document.documentElement.scrollWidth<=window.innerWidth;
+ })).toBe(true);
+ await page.getByRole('navigation',{name:'Navigasi utama'}).getByRole('link',{name:'Paket',exact:true}).click();
+ await expect(page.locator('#paket')).toBeVisible();
+ await expect(page.locator('#paket').locator('.mumix-subscription-empty, .mumix-subscription-grid')).toHaveCount(1);
 });
