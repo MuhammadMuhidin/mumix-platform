@@ -66,7 +66,7 @@ const details = {
 
 export default async function Page() {
   const { rows: plans } = await db('control').query(
-    'SELECT id,name,description,duration_days,price,regular_price,featured FROM plans WHERE active ORDER BY featured DESC,price,id LIMIT 100',
+    'SELECT id,name,description,duration_days,price,regular_price,featured FROM plans WHERE active ORDER BY price,duration_days,id LIMIT 100',
   );
 
   return (
