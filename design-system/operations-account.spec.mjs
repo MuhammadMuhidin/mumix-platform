@@ -39,7 +39,15 @@ for(const width of [1280,390]){
   const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa']).analyze();
   expect(result.violations).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
-  await page.getByRole('link',{name:'Paket Langganan',exact:true}).click();
+  if(width===390){
+   await page.getByRole('button',{name:'Buka menu',exact:true}).click();
+   const drawer=page.getByRole('dialog',{name:'Menu utama'});
+   await expect(drawer).toBeVisible();
+   await drawer.getByRole('link',{name:'Paket Langganan',exact:true}).click();
+   await expect(drawer).toBeHidden();
+  }else{
+   await page.getByRole('link',{name:'Paket Langganan',exact:true}).click();
+  }
   await expect(page.getByRole('heading',{name:'Paket Langganan',exact:true,level:1})).toBeVisible();
   const name='Bulanan '+randomUUID().slice(0,8);
   const form=page.locator('details').filter({has:page.locator('summary').filter({hasText:'Tambah paket'})});
