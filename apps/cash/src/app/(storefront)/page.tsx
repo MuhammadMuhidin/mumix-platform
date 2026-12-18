@@ -1,3 +1,4 @@
+import SubscriptionPlans from '../components/subscription-plans';
 import { ScrollReveal } from '../components/scroll-reveal.jsx';
 import EcosystemFooter from '../components/ecosystem-footer';
 import { publicPlans } from "@/modules/transparency/service";
@@ -67,7 +68,7 @@ export default async function Home() {
   const wa = config().WHATSAPP_NUMBER;
   return (
     <ScrollReveal className="landing">
-      <section className="hero" id="beranda">
+      <section className="hero mumix-landing-hero" id="beranda">
         <div className="hero-copy">
           <p className="eyebrow">Untuk bendahara kas bersama</p>
           <h1>Catat kas dengan rapi. <em>Bagikan dengan jelas.</em></h1>
@@ -102,9 +103,9 @@ export default async function Home() {
       <section className="landing-section" id="fitur">
         <p className="eyebrow" data-reveal>Fitur inti</p>
         <h2 data-reveal>Dari pencatatan hingga laporan</h2>
-        <div className="feature-grid" data-reveal-group>
+        <div className="feature-grid mumix-feature-grid" data-reveal-group>
           {features.map(([title, copy], index) => (
-            <article key={title}>
+            <article className="mumix-feature-card" key={title}>
               <span className="feature-symbol" aria-hidden="true">{["↗", "✓", "◎", "▤"][index]}</span>
               <h3>{title}</h3>
               <p>{copy}</p>
@@ -113,29 +114,25 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="landing-section" id="paket">
+      <section className="landing-section" id="paket" tabIndex={-1}>
         <h2 data-reveal>Paket langganan</h2>
         <p data-reveal>Satu kas bersama, seluruh fitur. Pilih masa langganan sesuai kebutuhan.</p>
-        {cards.length ? (
-          <>
-            <div className="mumix-subscription-grid" data-reveal-group>
-              {cards.map(p => {
-                const price = formatMoney(p.price);
-                const reference = p.referencePrice !== null ? formatMoney(p.referencePrice) : null;
-                const savings = p.savings > 0 ? String(p.savings) : null;
-                const href = wa ? `https://wa.me/${wa}?text=${encodeURIComponent([
-                  "Halo MUMIX, saya ingin memesan paket Mumix Kas.",
-                  "Paket: " + p.name, "Durasi: " + p.days + " hari", "Harga: " + price,
-                  ...(reference ? ["Harga pembanding paket bulanan: " + reference, "Hemat: " + savings + "%"] : []),
-                ].join("\n"))}` : null;
-                return <SubscriptionCard key={p.name} name={p.name} price={price} duration={p.days + " hari"}
-                  reference={reference} savings={savings} monthly={p.monthlyPriceEquivalent !== null ? formatMoney(p.monthlyPriceEquivalent) : null}
-                  featured={p.bestValue} description={p.description} href={href} details={packageDetails}/>;
-              })}
-            </div>
-            {cards.some(p => p.savings > 0) && <p className="pricing-note">Hemat dibanding harga paket bulanan untuk 3, 6, atau 12 bulan.</p>}
-          </>
-        ) : <p className="empty">Belum ada paket yang tersedia.</p>}
+        <SubscriptionPlans>
+          {cards.map(p => {
+            const price = formatMoney(p.price);
+            const reference = p.referencePrice !== null ? formatMoney(p.referencePrice) : null;
+            const savings = p.savings > 0 ? String(p.savings) : null;
+            const href = wa ? `https://wa.me/${wa}?text=${encodeURIComponent([
+              "Halo MUMIX, saya ingin memesan paket Mumix Kas.",
+              "Paket: " + p.name, "Durasi: " + p.days + " hari", "Harga: " + price,
+              ...(reference ? ["Harga pembanding paket bulanan: " + reference, "Hemat: " + savings + "%"] : []),
+            ].join("\n"))}` : null;
+            return <SubscriptionCard key={p.name} name={p.name} price={price} duration={p.days + " hari"}
+              reference={reference} savings={savings} monthly={p.monthlyPriceEquivalent !== null ? formatMoney(p.monthlyPriceEquivalent) : null}
+              featured={p.bestValue} description={p.description} href={href} details={packageDetails}/>;
+          })}
+        </SubscriptionPlans>
+        {cards.some(p => p.savings > 0) && <p className="pricing-note">Hemat dibanding harga paket bulanan untuk 3, 6, atau 12 bulan.</p>}
       </section>
 
       <section className="landing-section faq" id="faq">

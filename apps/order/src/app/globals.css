@@ -122,3 +122,6 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1,h2,h3{line-height:1.22;letter-spac
 /* Preserve the secondary logout action in the shared authentication card. */
 body[data-mumix-product="order"] .mumix-auth-card button.order-auth-logout{background:#fff;color:var(--mumix-product-accent);border-color:var(--line)}
 body[data-mumix-product="order"] .mumix-auth-card button.order-auth-logout:hover:not(:disabled){background:var(--mumix-product-soft);color:var(--mumix-product-dark);border-color:var(--mumix-product-accent)}
+
+/* The root already supplies sticky-header scroll padding. */
+body[data-mumix-product="order"] .order-landing #paket{scroll-margin-top:0}

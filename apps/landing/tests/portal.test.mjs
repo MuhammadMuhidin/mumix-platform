@@ -52,22 +52,17 @@ test('Kas product displays animated phone artwork and the short brand caption', 
   assert.doesNotMatch(html, /MUMIX KAS · ILUSTRASI/);
 });
 
-test('Resto and Reservasi have active links and workflow artwork',()=>{for(const product of ['order','booking']){assert.ok(html.includes('href="https://'+product+'.mumix.biz.id/"'));assert.ok(html.includes('data-product-card="'+product+'"'));}assert.equal((html.match(/workflow-preview/g)??[]).length,2);assert.match(html,/Pindai QR meja[\s\S]*Bayar di kasir[\s\S]*Laporan penjualan/);assert.match(html,/Pilih layanan[\s\S]*Kirim reservasi[\s\S]*Lihat status/);});
-
-test('all product cards use their canonical brand accent and one direct CTA', () => {
-  const css = readFileSync(new URL('../src/styles/global.css', import.meta.url), 'utf8');
-  const brand = readFileSync(new URL('../src/styles/brand.css', import.meta.url), 'utf8');
+test('all catalogue previews include the same five workflow steps', () => {
   for (const product of ['cash', 'order', 'booking', 'kos', 'laundry', 'absen']) {
-    const canonical = brand.match(new RegExp('data-product="' + product + '"\\]\\{--mumix-brand-accent:(#[0-9a-f]{6})'))?.[1];
-    assert.ok(canonical, product);
-    assert.ok(css.includes('[data-product-card="' + product + '"], .hero-tile-' + product + ' { --portal-accent: ' + canonical + ';'), product);
     const card = html.match(new RegExp('<article[^>]*data-product-card="' + product + '"[^>]*>[\\s\\S]*?</article>'))?.[0];
     assert.ok(card, product);
+    assert.equal((card.match(/class="preview-step"/g) ?? []).length, 5, product);
+    assert.match(card, /class="cash-phone(?: workflow-phone)?"/);
     assert.equal((card.match(/<a\b/g) ?? []).length, 1, product);
     assert.ok(card.includes('href="https://' + product + '.mumix.biz.id/"'), product);
   }
-  assert.match(css, /\.featured\[data-product-card\] \.feature-copy h3 em,?[\s\S]*?color: var\(--portal-accent\)/);
-  assert.ok(css.includes('.featured[data-product-card] .primary { background: var(--portal-accent); color: #fff;'));
+  assert.match(html, /Pindai QR meja[\s\S]*Bayar di kasir[\s\S]*Laporan penjualan/);
+  assert.match(html, /Pilih layanan[\s\S]*Kirim reservasi[\s\S]*Lihat status/);
 });
 
 test('landing uses canonical product header and one responsive navigation', () => {

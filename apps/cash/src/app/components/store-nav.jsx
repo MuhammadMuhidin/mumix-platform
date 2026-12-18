@@ -34,6 +34,8 @@ function snapshot(){
  const header=document.querySelector('.mumix-unified-header');
  const headerBottom=header?.getBoundingClientRect().bottom??0;
  const activationLine=Math.max(headerBottom+24,Math.min(220,window.innerHeight*.35));
+ const scrollable=document.documentElement.scrollHeight>window.innerHeight+2;
+ if(!scrollable&&window.location.hash==='#paket')return 'package';
  const atBottom=window.scrollY>0&&window.scrollY+window.innerHeight>=document.documentElement.scrollHeight-2;
  return top<=activationLine||(atBottom&&top<window.innerHeight)?'package':'home';
 }

@@ -11,52 +11,50 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Mumix, rumah bagi berbagai aplikasi digital. Jelajahi Mumix Kas, Resto dan Reservasi untuk manajemen iuran, pesanan restoran dan jadwal layanan." />
+  <meta name="description" content="Mumix, rumah bagi berbagai aplikasi digital. Jelajahi Mumix Kas, Resto, Reservasi, Kos, Laundry dan Absen." />
   <meta name="theme-color" content="#f5f7fa" />
   <link rel="canonical" href="https://www.mumix.biz.id/" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <title>Mumix — Solusi digital untuk berbagai kebutuhan</title>
 </head>
 <body data-mumix-product="landing">
-<a class="skip" href="#main">Lewati ke konten</a>
+<a class="skip-link" href="#main">Lewati ke konten</a>
 <header class="mumix-unified-header" data-product="landing"><div class="mumix-brand-inner"><a class="mumix-unified-brand" href="/" aria-label="MUMIX, beranda"><span class="mumix-unified-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></svg></span><span class="mumix-unified-word">MUMIX</span></a><nav class="mumix-product-nav" aria-label="Navigasi utama"><a href="#beranda" aria-current="page"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 10l9-7 9 7v10H3z M9 20v-7h6v7"/></svg><span>Beranda</span></a><a href="#produk"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg><span>Produk</span></a><a href="#tentang"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></svg><span>Tentang</span></a></nav></div></header>
-<main id="main">
+<main id="main" tabindex="-1">
   <section id="beranda" class="hero shell" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <p class="eyebrow"><span class="sparkle" aria-hidden="true">✳</span> SATU RUMAH, BANYAK SOLUSI</p>
+      <p class="eyebrow">SATU RUMAH, BANYAK SOLUSI</p>
       <h1 id="hero-title">Ruang digital untuk <em>hal-hal berarti.</em></h1>
       <p class="lead">Kelola kas, restoran, reservasi, kos, laundry, dan kehadiran karyawan dengan aplikasi yang fokus pada kebutuhan Anda.</p>
       </div>
     <div class="hero-art" aria-hidden="true">
-      <div class="hero-orbit"></div>
-      <div class="hero-tile hero-tile-cash">
+      <div class="hero-tile" data-mumix-accent="cash">
         <span>Pengelolaan kas</span>
         <svg viewBox="0 0 144 74" aria-hidden="true">
-          <path d="M9 64H135 M9 43H135 M9 22H135" stroke="var(--portal-tint)" />
+          <path d="M9 64H135 M9 43H135 M9 22H135" stroke="var(--mumix-product-tint)" />
           <g class="hero-bars"><rect x="17" y="43" width="13" height="21" rx="3"/><rect x="40" y="30" width="13" height="34" rx="3"/><rect x="63" y="38" width="13" height="26" rx="3"/><rect x="86" y="17" width="13" height="47" rx="3"/><rect x="109" y="8" width="13" height="56" rx="3"/></g>
-          <path d="M23 37 46 24 69 32 92 11 115 3" stroke="var(--portal-accent)" stroke-width="2" />
+          <path d="M23 37 46 24 69 32 92 11 115 3" stroke="var(--mumix-product-accent)" stroke-width="2" />
         </svg>
         <strong>Kas</strong>
       </div>
-      <div class="hero-tile hero-tile-order"><span>Pemesanan digital</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4"/></svg><strong>Resto</strong></div>
-      <div class="hero-tile hero-tile-booking"><span>Reservasi</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16m-12 5 3 3 5-5"/></svg><strong>Reservasi</strong></div>
-      <span class="hero-art-sparkle">✧</span>
+      <div class="hero-tile" data-mumix-accent="order"><span>Pemesanan digital</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4"/></svg><strong>Resto</strong></div>
+      <div class="hero-tile" data-mumix-accent="booking"><span>Reservasi</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16m-12 5 3 3 5-5"/></svg><strong>Reservasi</strong></div>
     </div>
   </section>
   <section id="produk" class="products shell" aria-labelledby="product-title">
     <div class="section-heading" data-reveal><div><p class="eyebrow">KATALOG APLIKASI</p><h2 id="product-title">Temukan yang <em>Anda butuhkan.</em></h2></div><p>Pilih aplikasi sesuai kebutuhan Anda, untuk pengelolaan kegiatan sehari-hari.</p></div>
-    <article class="featured cash-card" data-product-card="cash" data-reveal>
-      <div class="featured-art cash-art">
+    <article class="featured" data-product-card="cash" data-reveal>
+      <div class="featured-art">
         <div class="cash-product-preview">
           <svg class="cash-phone" viewBox="0 0 150 208" aria-hidden="true">
             <rect x="15" y="4" width="120" height="200" rx="20" fill="#253746" stroke="#253746"/>
             <rect x="21" y="11" width="108" height="186" rx="15" fill="#fffdf8" stroke="none"/>
             <rect x="58" y="16" width="34" height="4" rx="2" fill="#c7d5ca" stroke="none"/>
-            <rect x="29" y="30" width="92" height="45" rx="9" fill="var(--portal-accent)" stroke="none"/>
+            <rect x="29" y="30" width="92" height="45" rx="9" fill="var(--mumix-product-accent)" stroke="none"/>
             <text x="36" y="44" class="cash-phone-label cash-phone-light">Saldo kas</text>
             <text x="36" y="59" class="cash-phone-amount cash-phone-light">Rp4.250.000</text>
-            <rect x="29" y="81" width="92" height="56" rx="8" fill="var(--portal-soft)" stroke="none"/>
-            <path d="M36 126h77 M36 112h77 M36 98h77" stroke="var(--portal-tint)" stroke-width=".8"/>
+            <rect x="29" y="81" width="92" height="56" rx="8" fill="var(--mumix-product-soft)" stroke="none"/>
+            <path d="M36 126h77 M36 112h77 M36 98h77" stroke="var(--mumix-product-tint)" stroke-width=".8"/>
             <g class="cash-phone-bars">
               <rect x="40" y="113" width="9" height="13" rx="2"/>
               <rect x="55" y="103" width="9" height="23" rx="2"/>
@@ -65,8 +63,8 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
               <rect x="100" y="91" width="9" height="35" rx="2"/>
             </g>
             <g class="cash-phone-receipt">
-              <rect x="29" y="143" width="92" height="38" rx="8" fill="var(--portal-soft)" stroke="none"/>
-              <circle cx="40" cy="155" r="6" fill="#075851" stroke="none"/>
+              <rect x="29" y="143" width="92" height="38" rx="8" fill="var(--mumix-product-soft)" stroke="none"/>
+              <circle cx="40" cy="155" r="6" fill="var(--mumix-product-accent)" stroke="none"/>
               <path d="m37 155 2 2 4-5" stroke="#fffdf8" stroke-width="1.2"/>
               <text x="51" y="157" class="cash-phone-label">Kas masuk</text>
               <text x="36" y="170" class="cash-phone-label">+ Rp250.000</text>
@@ -109,7 +107,7 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
           </g>
         </svg>
         </div>
-        <div class="photo-caption">MUMIX KAS <span aria-hidden="true">✧</span></div>
+        <div class="photo-caption">MUMIX KAS</div>
       </div>
       <div class="feature-copy">
         <div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={cash.icon}/></svg></div>
@@ -117,33 +115,33 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
         <h3>Mumix <em>Kas</em></h3>
         <p>{cash.description}</p>
         <ul class="tags" aria-label="Fitur Kas">{cash.features.map((feature) => <li>{feature}</li>)}</ul>
-        <a class="button primary" href={cash.href}>Buka Mumix Kas <span aria-hidden="true">↗</span></a>
+        <a class="button" href={cash.href}>Buka Mumix Kas <span aria-hidden="true">↗</span></a>
       </div>
     </article>
-    <article class="featured cash-card order-card" data-product-card="order" data-reveal>
-      <div class="featured-art cash-art order-art"><ProductPreview product="order" steps={[["Pindai QR meja","Buka menu"],["Pilih menu","Kirim pesanan"],["Konfirmasi kasir","Cek ketersediaan"],["Bayar di kasir","Pembayaran manual"],["Laporan penjualan","Transaksi tercatat"]]}/><div class="photo-caption">MUMIX RESTO <span aria-hidden="true">✧</span></div></div>
-      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4"/></svg></div><p class="eyebrow">Pemesanan digital</p><h3>Mumix <em>Resto</em></h3><p>Pengunjung memilih menu melalui QR meja, kasir mengonfirmasi pesanan dan pembayaran, lalu pemilik memantau penjualan.</p><ul class="tags" aria-label="Fitur Resto"><li>QR meja</li><li>Menu dan kasir</li><li>Laporan penjualan</li></ul><a class="button primary" href="https://order.mumix.biz.id/">Buka Mumix Resto <span aria-hidden="true">↗</span></a></div>
+    <article class="featured" data-product-card="order" data-reveal>
+      <div class="featured-art"><ProductPreview product="order" steps={[["Pindai QR meja","Buka menu"],["Pilih menu","Kirim pesanan"],["Konfirmasi kasir","Cek ketersediaan"],["Bayar di kasir","Pembayaran manual"],["Laporan penjualan","Transaksi tercatat"]]}/><div class="photo-caption">MUMIX RESTO</div></div>
+      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4"/></svg></div><p class="eyebrow">Pemesanan digital</p><h3>Mumix <em>Resto</em></h3><p>Pengunjung memilih menu melalui QR meja, kasir mengonfirmasi pesanan dan pembayaran, lalu pemilik memantau penjualan.</p><ul class="tags" aria-label="Fitur Resto"><li>QR meja</li><li>Menu dan kasir</li><li>Laporan penjualan</li></ul><a class="button" href="https://order.mumix.biz.id/">Buka Mumix Resto <span aria-hidden="true">↗</span></a></div>
     </article>
-    <article class="featured cash-card booking-card" data-product-card="booking" data-reveal>
-      <div class="featured-art cash-art booking-art"><ProductPreview product="booking" steps={[["Pilih layanan","Cek jadwal"],["Pilih waktu","Cek ketersediaan"],["Kirim reservasi","Isi data"],["Konfirmasi reservasi","Sesuai aturan layanan"],["Lihat status","Tautan privat"]]}/><div class="photo-caption">MUMIX RESERVASI <span aria-hidden="true">✧</span></div></div>
-      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16m-12 5 3 3 5-5"/></svg></div><p class="eyebrow">Reservasi jasa dan fasilitas</p><h3>Mumix <em>Reservasi</em></h3><p>Kelola layanan berdurasi tetap dan fasilitas eksklusif. Pengunjung memilih fasilitas dan waktu, lalu memantau reservasi melalui tautan privat.</p><ul class="tags" aria-label="Fitur Reservasi"><li>Jadwal & fasilitas</li><li>Reservasi</li><li>Status & laporan</li></ul><a class="button primary" href="https://booking.mumix.biz.id/">Buka Mumix Reservasi <span aria-hidden="true">↗</span></a></div>
+    <article class="featured" data-product-card="booking" data-reveal>
+      <div class="featured-art"><ProductPreview product="booking" steps={[["Pilih layanan","Cek jadwal"],["Pilih waktu","Cek ketersediaan"],["Kirim reservasi","Isi data"],["Konfirmasi reservasi","Sesuai aturan layanan"],["Lihat status","Tautan privat"]]}/><div class="photo-caption">MUMIX RESERVASI</div></div>
+      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM8 3v4M16 3v4M4 10h16m-12 5 3 3 5-5"/></svg></div><p class="eyebrow">Reservasi jasa dan fasilitas</p><h3>Mumix <em>Reservasi</em></h3><p>Kelola layanan berdurasi tetap dan fasilitas eksklusif. Pengunjung memilih fasilitas dan waktu, lalu memantau reservasi melalui tautan privat.</p><ul class="tags" aria-label="Fitur Reservasi"><li>Jadwal & fasilitas</li><li>Reservasi</li><li>Status & laporan</li></ul><a class="button" href="https://booking.mumix.biz.id/">Buka Mumix Reservasi <span aria-hidden="true">↗</span></a></div>
     </article>
-    <article class="featured cash-card" data-product-card="kos" data-reveal>
-      <div class="featured-art cash-art"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v11H3z M9 21v-8h6v8"/></svg></div><ol class="catalog-flow"><li>Kamar & penghuni</li><li>Tagihan & pembayaran</li><li>Laporan & portal</li></ol><div class="photo-caption">MUMIX KOS <span aria-hidden="true">✧</span></div></div>
-      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v11H3z M9 21v-8h6v8"/></svg></div><p class="eyebrow">Pengelolaan rumah kos</p><h3>Mumix <em>Kos</em></h3><p>Kelola kamar, penghuni, tagihan berkala, deposit, dan pembayaran sewa.</p><ul class="tags" aria-label="Fitur Kos"><li>Kamar & penghuni</li><li>Tagihan & pembayaran</li><li>Laporan & portal</li></ul><a class="button primary" href="https://kos.mumix.biz.id/">Buka Mumix Kos <span aria-hidden="true">↗</span></a></div>
+    <article class="featured" data-product-card="kos" data-reveal>
+      <div class="featured-art"><ProductPreview product="kos" steps={[["Tambah kamar","Data rumah kos"],["Catat penghuni","Data penghuni"],["Buat tagihan","Tagihan berkala"],["Catat pembayaran","Sewa dan deposit"],["Lihat laporan","Laporan dan portal"]]}/><div class="photo-caption">MUMIX KOS</div></div>
+      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v11H3z M9 21v-8h6v8"/></svg></div><p class="eyebrow">Pengelolaan rumah kos</p><h3>Mumix <em>Kos</em></h3><p>Kelola kamar, penghuni, tagihan berkala, deposit, dan pembayaran sewa.</p><ul class="tags" aria-label="Fitur Kos"><li>Kamar & penghuni</li><li>Tagihan & pembayaran</li><li>Laporan & portal</li></ul><a class="button" href="https://kos.mumix.biz.id/">Buka Mumix Kos <span aria-hidden="true">↗</span></a></div>
     </article>
-    <article class="featured cash-card" data-product-card="laundry" data-reveal>
-      <div class="featured-art cash-art"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M5 7h14 M12 10a4 4 0 1 0 0 8a4 4 0 1 0 0-8"/></svg></div><ol class="catalog-flow"><li>Kiloan & satuan</li><li>Status cucian</li><li>Nota & laporan</li></ol><div class="photo-caption">MUMIX LAUNDRY <span aria-hidden="true">✧</span></div></div>
-      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M5 7h14 M12 10a4 4 0 1 0 0 8a4 4 0 1 0 0-8"/></svg></div><p class="eyebrow">Operasional laundry</p><h3>Mumix <em>Laundry</em></h3><p>Catat cucian, pantau proses pengerjaan, konfirmasi pembayaran, dan serahkan cucian.</p><ul class="tags" aria-label="Fitur Laundry"><li>Kiloan & satuan</li><li>Status cucian</li><li>Nota & laporan</li></ul><a class="button primary" href="https://laundry.mumix.biz.id/">Buka Mumix Laundry <span aria-hidden="true">↗</span></a></div>
+    <article class="featured" data-product-card="laundry" data-reveal>
+      <div class="featured-art"><ProductPreview product="laundry" steps={[["Terima cucian","Kiloan dan satuan"],["Buat nota","Rincian layanan"],["Kerjakan cucian","Status pengerjaan"],["Catat pembayaran","Pembayaran"],["Serahkan cucian","Pengambilan"]]}/><div class="photo-caption">MUMIX LAUNDRY</div></div>
+      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5z M5 7h14 M12 10a4 4 0 1 0 0 8a4 4 0 1 0 0-8"/></svg></div><p class="eyebrow">Operasional laundry</p><h3>Mumix <em>Laundry</em></h3><p>Catat cucian, pantau proses pengerjaan, konfirmasi pembayaran, dan serahkan cucian.</p><ul class="tags" aria-label="Fitur Laundry"><li>Kiloan & satuan</li><li>Status cucian</li><li>Nota & laporan</li></ul><a class="button" href="https://laundry.mumix.biz.id/">Buka Mumix Laundry <span aria-hidden="true">↗</span></a></div>
     </article>
-    <article class="featured cash-card" data-product-card="absen" data-reveal>
-      <div class="featured-art cash-art"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M8 8h3v3H8z M14 8h2v2h-2z M8 14h2v2H8z M13 13l2 2 3-4"/></svg></div><ol class="catalog-flow"><li>QR & lokasi</li><li>Shift & izin</li><li>Laporan kehadiran</li></ol><div class="photo-caption">MUMIX ABSEN <span aria-hidden="true">✧</span></div></div>
-      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M8 8h3v3H8z M14 8h2v2h-2z M8 14h2v2H8z M13 13l2 2 3-4"/></svg></div><p class="eyebrow">Absensi karyawan</p><h3>Mumix <em>Absen</em></h3><p>Kelola jadwal kerja, absensi QR dengan verifikasi lokasi, izin, dan koreksi kehadiran.</p><ul class="tags" aria-label="Fitur Absen"><li>QR & lokasi</li><li>Shift & izin</li><li>Laporan kehadiran</li></ul><a class="button primary" href="https://absen.mumix.biz.id/">Buka Mumix Absen <span aria-hidden="true">↗</span></a></div>
+    <article class="featured" data-product-card="absen" data-reveal>
+      <div class="featured-art"><ProductPreview product="absen" steps={[["Atur shift","Jadwal kerja"],["Catat kehadiran","QR dan lokasi"],["Ajukan izin","Persetujuan"],["Koreksi kehadiran","Riwayat"],["Lihat rekap","Laporan kehadiran"]]}/><div class="photo-caption">MUMIX ABSEN</div></div>
+      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M8 8h3v3H8z M14 8h2v2h-2z M8 14h2v2H8z M13 13l2 2 3-4"/></svg></div><p class="eyebrow">Absensi karyawan</p><h3>Mumix <em>Absen</em></h3><p>Kelola jadwal kerja, absensi QR dengan verifikasi lokasi, izin, dan koreksi kehadiran.</p><ul class="tags" aria-label="Fitur Absen"><li>QR & lokasi</li><li>Shift & izin</li><li>Laporan kehadiran</li></ul><a class="button" href="https://absen.mumix.biz.id/">Buka Mumix Absen <span aria-hidden="true">↗</span></a></div>
     </article>
   </section>
   <section id="tentang" class="about shell" aria-labelledby="about-title" data-reveal>
     <div><p class="eyebrow">TENTANG MUMIX</p><h2 id="about-title">Teknologi yang <em>terasa sederhana.</em></h2><p>Setiap aplikasi dirancang untuk kebutuhan yang spesifik, dengan pengalaman yang sederhana dan nyaman digunakan.</p></div>
-    <div class="about-values"><div><span aria-hidden="true">✧</span><strong>Desain yang nyaman</strong><p>Pengalaman yang mudah dipahami dan digunakan di berbagai perangkat.</p></div><div><span aria-hidden="true">✧</span><strong>Fokus pada kebutuhan</strong><p>Setiap aplikasi dibangun untuk tujuan dan alur kerja yang spesifik.</p></div></div>
+    <div class="about-values"><div><strong>Desain yang nyaman</strong><p>Pengalaman yang mudah dipahami dan digunakan di berbagai perangkat.</p></div><div><strong>Fokus pada kebutuhan</strong><p>Setiap aplikasi dibangun untuk tujuan dan alur kerja yang spesifik.</p></div></div>
   </section>
 </main>
 <EcosystemFooter />
