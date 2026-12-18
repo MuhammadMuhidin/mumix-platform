@@ -9,3 +9,10 @@ body[data-mumix-product="booking"] .booking-landing .booking-icon{background:var
 body[data-mumix-product="booking"]>main:has(>.booking-landing){
   width:100%;max-width:1240px;padding:clamp(18px,3vw,40px) clamp(14px,3vw,32px)
 }
+
+/* Preserve four-column desktop pricing without affecting smaller layouts. */
+@media(min-width:1146px){
+  .booking-landing #paket .mumix-subscription-grid:has(>:nth-child(4)){
+    grid-template-columns:repeat(4,minmax(0,1fr));
+  }
+}
