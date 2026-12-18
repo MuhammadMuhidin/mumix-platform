@@ -13,6 +13,7 @@ for(const width of [1280,390]){
   await expect(page.locator('#beranda').getByRole('link',{name:/Masuk|Lihat paket/i})).toHaveCount(0);
   await nav.getByRole('link',{name:'Paket',exact:true}).click();
   await expect(page).toHaveURL(/#paket$/);
+  await expect(nav.getByRole('link',{name:'Paket',exact:true})).toHaveAttribute('aria-current','location');
   await expect(page.locator('#paket')).toBeVisible();
   await nav.getByRole('link',{name:'Masuk',exact:true}).click();
   await expect(page).toHaveURL(/\/login$/);
