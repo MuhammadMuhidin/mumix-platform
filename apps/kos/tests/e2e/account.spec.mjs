@@ -35,10 +35,12 @@ for(const width of [1280,390]){
   await page.locator('input[name=password]').fill(process.env.PRODUCT_TEST_ADMIN_PASSWORD);
   await page.getByRole('button',{name:'Masuk',exact:true}).click();
   await expect(page).toHaveURL(/dashboard\?area=admin/);
-  await expect(page.getByRole('heading',{name:'Administrasi',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Pelanggan',exact:true,level:1})).toBeVisible();
   const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa']).analyze();
   expect(result.violations).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.getByRole('link',{name:'Paket Langganan',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Paket Langganan',exact:true,level:1})).toBeVisible();
   const name='Bulanan '+randomUUID().slice(0,8);
   const form=page.locator('details').filter({has:page.locator('summary').filter({hasText:'Tambah paket'})});
   await form.locator('summary').click();
@@ -99,6 +101,8 @@ test('admin enrollment, owner setup, subscription, business data and exports',as
  };
  await login(page,'fixture-admin@example.invalid',process.env.PRODUCT_TEST_ADMIN_PASSWORD);
  await expect(page).toHaveURL(/dashboard\?area=admin$/);
+ await page.getByRole('link',{name:'Paket Langganan',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Paket Langganan',exact:true,level:1})).toBeVisible();
  const plan='Aktivasi '+suffix;
  await page.locator('summary',{hasText:'Tambah paket'}).click();
  const planForm=page.locator('form').filter({has:page.getByRole('button',{name:'Tambah paket',exact:true})});
@@ -107,6 +111,8 @@ test('admin enrollment, owner setup, subscription, business data and exports',as
  await planForm.getByLabel('Harga jual (Rp)').fill('30000');
  await planForm.getByRole('button',{name:'Tambah paket'}).click();
  await expect(page.getByRole('cell',{name:plan,exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Pelanggan',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Pelanggan',exact:true,level:1})).toBeVisible();
  await page.locator('summary',{hasText:'Tambah pelanggan'}).click();
  await page.getByLabel('Nama usaha',{exact:true}).fill('Usaha '+suffix);
  await page.getByLabel('Slug',{exact:true}).fill('usaha-'+suffix);
