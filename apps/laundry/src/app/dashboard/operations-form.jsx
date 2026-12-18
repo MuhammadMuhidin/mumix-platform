@@ -33,7 +33,7 @@ export function ActionForm({title=undefined,action,fields=[],values={},area='cus
    const result=await request(area==='admin'?'/api/admin':'/api/operator',{action,input:data});
    key.current='';fingerprint.current='';setMessage(result?.queued===false?'Permintaan baru belum tersedia; coba kembali nanti.':'Berhasil disimpan.');
    if(result?.token)setLink(location.origin+'/status#'+result.token);
-   if(area==='admin'&&action==='savePlan'&&!values.id)formElement.reset();
+   if(area==='admin'&&action==='savePlan'&&!('id' in values && values.id))formElement.reset();
    onSuccess?.(result);router.refresh();
   }catch(err){setError(err.message||'Permintaan gagal.');}finally{pending.current=false;setBusy(false);}
  }
