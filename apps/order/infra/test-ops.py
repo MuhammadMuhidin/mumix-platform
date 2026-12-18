@@ -40,6 +40,23 @@ class ConfigContract(unittest.TestCase):
             with self.subTest(replies=replies), patch.object(ops, "run", side_effect=replies), self.assertRaises(SystemExit):
                 ops.preserve_data_images({"order_postgres_data"})
 
+    def test_update_preserves_minio_digest_reported_by_docker(self):
+        digest = "3614fc2e165a6ac257b6481a0ce244522e3caeff331dae97ce80620cf1720486"
+        mount = json.dumps([{"Type": "volume", "Name": "order_minio_data", "Destination": "/data"}])
+        image_id = "sha256:" + "2" * 64
+        for prefix in ("", "docker.io/", "cgr.dev/"):
+            repo = prefix + "chainguard/minio@sha256:" + digest
+            replies = ["a" * 12, mount, image_id, json.dumps([repo])]
+            with self.subTest(repo=repo), patch.dict(os.environ), patch.object(ops, "run", side_effect=replies) as docker:
+                ops.preserve_data_images({"order_minio_data"})
+                docker.assert_called_with("docker", "image", "inspect", "--format", "{{json .RepoDigests}}", image_id, capture=True)
+                self.assertEqual(os.environ["ORDER_MINIO_IMAGE"], repo)
+        for repo in ("registry.example/chainguard/minio@sha256:" + digest,
+                     "chainguard/postgres@sha256:" + digest, "chainguard/minio:latest"):
+            replies = ["a" * 12, mount, image_id, json.dumps([repo])]
+            with self.subTest(repo=repo), patch.object(ops, "run", side_effect=replies), self.assertRaises(SystemExit):
+                ops.preserve_data_images({"order_minio_data"})
+
     def test_new_state_parent_is_private_with_group_writable_umask(self):
         parent = self.path / ".state"
         state = parent / "order"
