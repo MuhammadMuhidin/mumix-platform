@@ -99,8 +99,14 @@ test("forgot password is available from login and guards request origin", async 
   const field = page.getByLabel("Kata sandi", { exact: true });
   const link = page.getByRole("link", { name: "Lupa kata sandi?" });
   const submit = page.getByRole("button", { name: "Masuk", exact: true });
-  const [a,b,c] = await Promise.all([field.boundingBox(),link.boundingBox(),submit.boundingBox()]);
-  expect(a && b && c && a.y < b.y && b.y < c.y).toBe(true);
+  // The login route can stream its loading skeleton before the form.
+  await expect.poll(async () => {
+    const [passwordBox, recoveryBox, submitBox] = await Promise.all([
+      field.boundingBox(), link.boundingBox(), submit.boundingBox(),
+    ]);
+    return passwordBox !== null && recoveryBox !== null && submitBox !== null
+      && passwordBox.y < recoveryBox.y && recoveryBox.y < submitBox.y;
+  }).toBe(true);
   await link.click();
   await expect(page.getByRole("heading", { name: "Lupa kata sandi" })).toBeVisible();
   const email = page.getByLabel("Email", { exact: true });
