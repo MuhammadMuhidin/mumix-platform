@@ -78,6 +78,15 @@ async function capture(page: Page, name: string, heading?: string) {
       "admin-ringkasan",
     ].includes(name)
   ) {
+    if (name === "landing") {
+      // Scan actual text colors after the staggered card fade has finished.
+      const cards = page.locator(".mumix-subscription-card");
+      await expect(cards.first()).toBeVisible();
+      for (const card of await cards.all()) {
+        await card.scrollIntoViewIfNeeded();
+        await expect(card).toHaveCSS("opacity", "1");
+      }
+    }
     const report = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
