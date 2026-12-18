@@ -100,8 +100,12 @@ def preserve_data_images(volumes):
             fail("Mount data Order tidak cocok: " + service)
         image = run("docker", "inspect", "--format", "{{.Image}}", cid, capture=True)
         refs = json.loads(run("docker", "image", "inspect", "--format", "{{json .RepoDigests}}", image, capture=True))
+        repository = r"cgr[.]dev/chainguard/postgres"
+        if service == "minio":
+            # Docker can omit docker.io from RepoDigests for Docker Hub images.
+            repository = r"(?:(?:docker[.]io|cgr[.]dev)/)?chainguard/minio"
         pinned = next((ref for ref in refs or [] if re.fullmatch(
-            "cgr[.]dev/chainguard/" + service + r"@sha256:[a-f0-9]{64}", ref)), None)
+            repository + r"@sha256:[a-f0-9]{64}", ref)), None)
         if not pinned:
             fail("Digest engine Order tidak tersedia: " + service)
         os.environ["ORDER_" + service.upper() + "_IMAGE"] = pinned
