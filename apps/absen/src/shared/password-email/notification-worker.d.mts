@@ -8,6 +8,7 @@ export function createNotificationWorker<Tx>(options: {
   createTransport: CreateTransport;
   env?: NodeJS.ProcessEnv;
   validateJob?(job: Record<string, unknown>): Promise<boolean>;
+  resolveDetails?(job: Record<string, unknown>): Promise<string[] | null>;
   reportFailure?(): void;
 }): {
   deliverNext(mailer: Pick<Mailer, 'send'>): Promise<boolean>;

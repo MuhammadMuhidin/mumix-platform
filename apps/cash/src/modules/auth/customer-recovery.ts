@@ -35,7 +35,8 @@ export const recovery = createRecovery({
     await tx.account.update({
       where: { id: account.id },
       data: { password_hash: passwordHash, must_change_password: false, temporary_password_expires_at: null,
-        ...(purpose === 'setup' ? { email_verified_at: new Date() } : { password_updated_at: new Date() }) },
+        email_verified_at: new Date(),
+        ...(purpose === 'reset' ? { password_updated_at: new Date() } : {}) },
     });
     await tx.credential.deleteMany({ where: { user_id: account.id } });
     await tx.session.updateMany({ where: { user_id: account.id, revoked_at: null }, data: { revoked_at: new Date() } });
@@ -59,4 +60,9 @@ export const notificationWorker = createNotificationWorker({product:'cash',async
   if(typeof job.scope_id!=='string'||typeof job.subject_id!=='string')return false;
   const [row]=await db('control').$queryRaw<{pending:boolean}[]>`SELECT notification_cash_proof_pending(${job.scope_id}::uuid,${job.subject_id}::uuid) AS pending`;
   return row?.pending===true;
+},async resolveDetails(job){
+  if(job.kind!=='cash.proof-ready')return null;
+  if(typeof job.scope_id!=='string'||typeof job.subject_id!=='string')return null;
+  const [row]=await db('control').$queryRaw<{details:string|null}[]>`SELECT notification_cash_proof_details(${job.scope_id}::uuid,${job.subject_id}::uuid) AS details`;
+  return row?.details?[row.details]:null;
 },transaction:work=>db('control').$transaction(work),query(tx:Tx,sql,values){const {strings,parameters}=bindQueryParameters(sql,values);return tx.$queryRaw(Prisma.sql(strings,...parameters));},createTransport:nodemailer.createTransport});

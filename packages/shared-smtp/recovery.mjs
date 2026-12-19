@@ -321,7 +321,7 @@ export function createRecovery(options) {
         try { email = normalizeEmail(value); } catch { return; }
         if (!(await throttle(tx, 'request-account', email, 4, 3600))) return;
         const account = await findAccount(tx, { email });
-        if (account && !account.setupPending) await issue(tx, account, 'reset');
+        if (account) await issue(tx, account, account.setupPending ? 'setup' : 'reset');
       });
     } finally {
       await wait(Math.max(0, duration - (performance.now() - started)));
