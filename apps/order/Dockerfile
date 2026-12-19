@@ -9,7 +9,7 @@ RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=04
     if [ -f /run/secrets/build_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build_ca; fi; npm ci
 
 # Match Cash's public Wolfi Node 24 operator and explicit OpenSSL 3 ABI.
-FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
+FROM docker.io/chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5 AS operator
 USER root
 COPY --from=base /usr/local/bin/node /usr/bin/node
 RUN apk add --no-cache libssl3 libcrypto3 libstdc++ \
@@ -56,7 +56,7 @@ COPY scripts/bundle-static.mjs ./scripts/bundle-static.mjs
 COPY next.config.ts tsconfig.json ./
 RUN npm run build
 
-FROM cgr.dev/chainguard/glibc-dynamic@sha256:a96ba3c8d5ffc646e1092c03d72000b5e2ccd9f6cda695d6342a0e31ce4d52ee AS runtime
+FROM cgr.dev/chainguard/glibc-dynamic@sha256:b5a44dcc898ff8303843118ace1c0ff7be53b260915e3fae8a38112528de4c22 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
 # Keep the existing executable path used by Compose and the production operator.
