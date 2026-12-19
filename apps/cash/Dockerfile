@@ -9,7 +9,7 @@ RUN --mount=type=cache,target=/root/.npm --mount=type=secret,id=build_ca,mode=04
 
 # Use the same public Wolfi base as Cash PostgreSQL. Install the explicit
 # Node 24 and OpenSSL 3 dependencies needed by Prisma's native schema engine.
-FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
+FROM docker.io/chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5 AS operator
 USER root
 # Prisma needs the OpenSSL 3 shared-library ABI, not the OpenSSL CLI.
 # The unversioned openssl package now resolves to OpenSSL 4 (CI 213).
@@ -67,7 +67,7 @@ RUN --mount=type=bind,from=dependencies,source=/app/node_modules,target=/app/nod
     --mount=type=bind,target=/source \
     cp -R /source/src /source/scripts /source/prisma /source/*.json /source/*.ts /app/ && npm run build
 
-FROM cgr.dev/chainguard/glibc-dynamic@sha256:a96ba3c8d5ffc646e1092c03d72000b5e2ccd9f6cda695d6342a0e31ce4d52ee AS runtime
+FROM cgr.dev/chainguard/glibc-dynamic@sha256:b5a44dcc898ff8303843118ace1c0ff7be53b260915e3fae8a38112528de4c22 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
 COPY --from=build /usr/local/bin/node /usr/local/bin/node

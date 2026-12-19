@@ -17,7 +17,7 @@ RUN mkdir -p .next/standalone/.pdf-smoke/src/server .next/standalone/.pdf-smoke/
     (cd .next/standalone && node --test .pdf-smoke/tests/pdf-document.test.mjs) && \
     rm -rf .next/standalone/.pdf-smoke
 # Keep the Wolfi OpenSSL 3 ABI and the same pinned Node toolchain as the build.
-FROM docker.io/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd AS operator
+FROM docker.io/chainguard/wolfi-base:latest@sha256:08fde33c72c0d405d41a7176291e445d12572ce9adc8fe494aa0be6e92f826a5 AS operator
 USER root
 COPY --from=base /usr/local/bin/node /usr/bin/node
 RUN apk add --no-cache libssl3 libcrypto3 libstdc++ \
@@ -41,7 +41,7 @@ USER 65532:65532
 RUN --network=none node --input-type=module -e 'import argon2 from "argon2"; import sharp from "sharp"; const p="synthetic-build-probe"; if (!await argon2.verify(await argon2.hash(p),p)) throw Error("argon2"); await sharp({create:{width:1,height:1,channels:3,background:"white"}}).webp().toBuffer()'
 ENTRYPOINT ["node"]
 CMD ["scripts/migrate.mjs"]
-FROM cgr.dev/chainguard/glibc-dynamic@sha256:a96ba3c8d5ffc646e1092c03d72000b5e2ccd9f6cda695d6342a0e31ce4d52ee AS runtime
+FROM cgr.dev/chainguard/glibc-dynamic@sha256:b5a44dcc898ff8303843118ace1c0ff7be53b260915e3fae8a38112528de4c22 AS runtime
 ARG PRODUCT_REVISION
 LABEL org.opencontainers.image.revision=$PRODUCT_REVISION
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
