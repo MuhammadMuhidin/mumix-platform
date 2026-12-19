@@ -76,9 +76,9 @@ function escapeHtml(value) {
 // The worker resolves the current recipient through its own product adapter.
 /** @param {import('./index.mjs').Product} product
  * @param {string} kind
- * @param {{to?: string, key?: string, deadline?: Date}} [options]
+ * @param {{to?: string, key?: string, deadline?: Date, details?: string[]}} [options]
  */
-export function renderSystemNotification(product, kind, { to, key, deadline } = {}) {
+export function renderSystemNotification(product, kind, { to, key, deadline, details } = {}) {
   const definition = notificationEvent(product, kind);
   const recipient = normalizeEmail(to);
   if (typeof key !== 'string' || !/^[a-f0-9]{64}$/.test(key)) throw new Error('INVALID_NOTIFICATION_KEY');
@@ -92,6 +92,8 @@ export function renderSystemNotification(product, kind, { to, key, deadline } = 
     const date = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'long', timeStyle: 'short' }).format(deadline);
     lines.push('Masa aktif berakhir: ' + date + ' WIB.');
   }
+  if (Array.isArray(details)) lines.push(...details.filter(d => typeof d === 'string' && d));
+  lines.push('Email ini dikirim otomatis oleh sistem. Jangan balas email ini.');
   const paragraphs = lines.map(line => '<p style="margin:0 0 16px">' + escapeHtml(line) + '</p>').join('');
   return {
     to: recipient,

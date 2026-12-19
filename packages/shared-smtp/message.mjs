@@ -36,7 +36,7 @@ export function renderPasswordEmail(product, purpose, { to, url, messageId }) {
     to,
     messageId,
     subject: title + ' · ' + name,
-    text: [name, title, intro, action + ': ' + url, expiry, unsolicited].join('\n\n'),
+    text: [name, title, intro, action + ': ' + url, expiry, unsolicited, 'Email ini dikirim otomatis oleh sistem. Jangan balas email ini.'].join('\n\n'),
     html: `<!doctype html><html lang="id"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;background:#f3f5f6;color:#172b24;font:16px/1.55 Arial,sans-serif">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3f5f6"><tr><td align="center" style="padding:24px 12px">
@@ -49,7 +49,7 @@ export function renderPasswordEmail(product, purpose, { to, url, messageId }) {
 <table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="${accent}" style="border-radius:8px">
 <a href="${link}" style="display:inline-block;padding:12px 20px;color:#fff;text-decoration:none;font-weight:bold">${action}</a>
 </td></tr></table>
-<p style="margin:20px 0 8px">${expiry}</p><p style="margin:0;color:#52675d">${unsolicited}</p>
+<p style="margin:20px 0 8px">${expiry}</p><p style="margin:0 0 8px;color:#52675d">${unsolicited}</p><p style="margin:0;color:#52675d">Email ini dikirim otomatis oleh sistem. Jangan balas email ini.</p>
 </td></tr></table><!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table></body></html>`,
     attachments: [{ filename: product + '.png', content: Buffer.from(png, 'base64'), contentType: 'image/png', cid }],
@@ -65,8 +65,8 @@ export function renderEmailChangeNotice(product, { to, messageId }) {
   const cid = 'product-logo@mumix.biz.id';
   return {
     to, messageId, subject: title + ' · ' + name,
-    text: [name, title, message, help].join('\n\n'),
-    html: `<!doctype html><html lang="id"><body style="font:16px/1.55 Arial,sans-serif;color:#172b24"><p style="color:${accent};font-weight:bold"><img src="cid:${cid}" width="40" height="40" alt=""> ${name}</p><h1>${title}</h1><p>${message}</p><p>${help}</p></body></html>`,
+    text: [name, title, message, help, 'Email ini dikirim otomatis oleh sistem. Jangan balas email ini.'].join('\n\n'),
+    html: `<!doctype html><html lang="id"><body style="font:16px/1.55 Arial,sans-serif;color:#172b24"><p style="color:${accent};font-weight:bold"><img src="cid:${cid}" width="40" height="40" alt=""> ${name}</p><h1>${title}</h1><p>${message}</p><p>${help}</p><p style="color:#52675d">Email ini dikirim otomatis oleh sistem. Jangan balas email ini.</p></body></html>`,
     attachments: [{ filename: product + '.png', content: Buffer.from(png, 'base64'), contentType: 'image/png', cid }],
   };
 }

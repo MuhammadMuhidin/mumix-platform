@@ -501,6 +501,10 @@ article small {
   display: block;
   margin-top: 0.2rem;
 }
+.transaction-list li.row > strong {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 .portal {
   max-width: 57rem;
   margin: 1.5rem auto 0;
@@ -875,6 +879,9 @@ dialog { background: var(--surface); box-shadow: 0 25px 80px #12333a40; }
   .portal { margin-top: 1rem; }
 }
 @media (max-width: 30rem) {
+  .transaction-list li.row { flex-wrap: wrap; }
+  .transaction-list li.row > span { flex: 1 1 100%; min-width: 0; }
+  .transaction-list li.row > strong { flex: 0 0 auto; margin-left: auto; }
   .cash-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
   .cash-metrics > div { padding: .7rem .6rem; }
   .cash-metrics dt { font-size: .76rem; }
