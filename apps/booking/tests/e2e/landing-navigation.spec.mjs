@@ -41,6 +41,12 @@ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
 test('Booking pricing grid fits four desktop cards and keeps responsive rows aligned', async ({page}) => {
   await page.setViewportSize({width:1440,height:900});
   await page.goto('/');
+  // The page hydrates after load; replacing server-rendered DOM before React commits
+  // it lets hydration restore the configured packages over the deterministic cards.
+  await page.waitForFunction(() => {
+    const grid=document.querySelector('#paket .mumix-subscription-grid');
+    return Boolean(grid)&&[grid,...grid.children].every(node=>Object.keys(node).some(key=>key.startsWith('__reactFiber')));
+  });
   // Use four deterministic cards, independent of the configured production packages.
   await page.locator('#paket').evaluate(section => {
     const grid=document.createElement('div');
