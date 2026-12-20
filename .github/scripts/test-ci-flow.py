@@ -295,7 +295,7 @@ esac
             'ORDER_TEST_ADMIN_FILE="$phase_root/admin-username"'), 2)
 
     def test_postgres_17_security_candidate(self):
-        for product in ("cash", "booking", "kos", "laundry", "absen"):
+        for product in ("cash", "booking", "kos", "laundry", "absen", "order"):
             root = ROOT / "apps" / product
             source = (root / "infra/postgres.Dockerfile").read_text()
             ordered(source, "FROM postgres:17.12-alpine3.24@sha256:",

@@ -6,7 +6,7 @@ config:
 	python3 infra/configure.py
 build: config
 	bash ../../infra/scanner/manage.sh build
-	bash infra/local.sh --profile provision build migrate frontend
+	bash infra/local.sh --profile provision build postgres minio migrate frontend
 dev: build
 	$(MAKE) start-dev
 start-dev:
@@ -24,6 +24,7 @@ logs:
 stop:
 	bash infra/local.sh stop
 test:
+	bash infra/local.sh --profile provision build postgres minio
 	npm run lint
 	npm run typecheck
 	npm run test:unit

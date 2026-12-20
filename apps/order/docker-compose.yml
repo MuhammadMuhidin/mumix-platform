@@ -2,13 +2,15 @@ name: order
 x-logging: &bounded-logging
   driver: local
   options: {max-size: "10m", max-file: "3"}
-x-postgres: &postgres "${ORDER_POSTGRES_IMAGE:-cgr.dev/chainguard/postgres@sha256:6b59ba754cab502a5804d19ef4ce62726f9884866ebc498608ed54ed9f8b73d7}"
-x-minio: &minio "${ORDER_MINIO_IMAGE:-docker.io/chainguard/minio:latest@sha256:3614fc2e165a6ac257b6481a0ce244522e3caeff331dae97ce80620cf1720486}"
+x-postgres: &postgres "${ORDER_POSTGRES_IMAGE:-order-postgres:17.12-alpine-20261217}"
+x-minio: &minio "${ORDER_MINIO_IMAGE:-order-minio:chainguard-20261217}"
 services:
   postgres:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-order}-postgres
     image: *postgres
+    build: {context: ./infra, dockerfile: postgres.Dockerfile}
+    pull_policy: never
     environment:
       POSTGRES_DB: order
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
@@ -30,27 +32,16 @@ services:
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-postgres-init
     image: *postgres
-    entrypoint: ["/bin/sh", "-ec"]
-    command:
-      - |
-        export PGPASSWORD="$(printenv POSTGRES_PASSWORD)"
-        psql -X -w -v ON_ERROR_STOP=1 --single-transaction -U postgres -d order -h ${COMPOSE_PROJECT_NAME:-order}-postgres -f - <<'SQL'
-        \getenv migrator MIGRATOR_PASSWORD
-        \getenv control CONTROL_PASSWORD
-        \getenv tenant TENANT_PASSWORD
-        CREATE ROLE order_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'migrator';
-        CREATE ROLE order_control LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'control';
-        CREATE ROLE order_tenant LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD :'tenant';
-        REVOKE ALL ON DATABASE "order" FROM PUBLIC;
-        GRANT CONNECT ON DATABASE "order" TO order_migrator,order_control,order_tenant;
-        REVOKE ALL ON SCHEMA public FROM PUBLIC;
-        ALTER SCHEMA public OWNER TO order_migrator;
-        SQL
+    pull_policy: never
+    entrypoint: ["/bin/sh", "/init/roles.sh"]
     environment:
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      PGHOST: ${COMPOSE_PROJECT_NAME:-order}-postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: order
       MIGRATOR_PASSWORD: ${MIGRATOR_PASSWORD:?}
       CONTROL_PASSWORD: ${CONTROL_PASSWORD:?}
       TENANT_PASSWORD: ${TENANT_PASSWORD:?}
+    volumes: ["./infra/init-db.sh:/init/roles.sh:ro"]
     depends_on:
       postgres: {condition: service_healthy}
     networks: [private]
@@ -58,6 +49,8 @@ services:
     logging: *bounded-logging
     container_name: ${COMPOSE_PROJECT_NAME:-order}-minio
     image: *minio
+    build: {context: ./infra, dockerfile: minio.Dockerfile}
+    pull_policy: never
     command: ["server","/data"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
@@ -75,6 +68,7 @@ services:
     profiles: [provision]
     container_name: ${COMPOSE_PROJECT_NAME:-order}-storage-init
     image: *minio
+    pull_policy: never
     entrypoint: ["/bin/sh","/init/setup.sh"]
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?}
