@@ -57,7 +57,7 @@ export default function DashboardShell({product,role,identity,navigation,account
     if(!(e.target instanceof Element))return;
     const action=e.target.closest('a[href],button');
     // Form actions close on submit, without interfering with the logout handler.
-    if(action instanceof HTMLButtonElement&&(action.disabled||action.type==='reset'||(action.type==='submit'&&action.form)))return;
+    if(action instanceof HTMLButtonElement&&(action.disabled||action.type==='reset'||(action.type==='submit'&&action.form)||action.hasAttribute('data-keep-account-menu')))return;
     if(action&&menu.current)menu.current.open=false;
    }} onSubmit={()=>{if(menu.current)menu.current.open=false;}}>{account}</div></div></details></header>
   <div className="mumix-dashboard-grid">
