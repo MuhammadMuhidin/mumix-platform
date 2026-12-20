@@ -1,21 +1,18 @@
-/* Shared viewport reveal; opt-in only. */
+/* Shared viewport reveal; opt-in only. Position-only motion: fading text would pass through sub-threshold contrast states (WCAG 2 AA). */
 @media (prefers-reduced-motion: no-preference) {
   .will-reveal {
-    opacity: 0;
     translate: 0 8px;
   }
   /* Pointer focus must not move the control between pointerdown and pointerup. */
   details.will-reveal,
   .mumix-subscription-card.will-reveal { translate: none; }
   .will-reveal.is-revealed {
-    opacity: 1;
     translate: none;
-    transition: opacity var(--mumix-motion-enter) ease-out, translate var(--mumix-motion-enter) cubic-bezier(.22, 1, .36, 1);
+    transition: translate var(--mumix-motion-enter) cubic-bezier(.22, 1, .36, 1);
   }
   [data-reveal-group] > .will-reveal.is-revealed:nth-child(3n + 2) { transition-delay: 40ms; }
   [data-reveal-group] > .will-reveal.is-revealed:nth-child(3n + 3) { transition-delay: 80ms; }
   .will-reveal:focus-within {
-    opacity: 1;
     translate: none;
     transition: none;
   }

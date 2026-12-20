@@ -14,9 +14,9 @@ else
   cleanup_fixture(){ docker rm -f "$container" >/dev/null 2>&1 || true; }
   trap cleanup_fixture EXIT
   # Use the immutable PostgreSQL image tested by this revision of Compose.
-  postgres_image=$(sed -nE 's/^x-postgres:.*ORDER_POSTGRES_IMAGE:-(cgr\.dev\/chainguard\/postgres@sha256:[0-9a-f]{64})\}".*$/\1/p' docker-compose.yml)
-  [[ $postgres_image =~ ^cgr\.dev/chainguard/postgres@sha256:[0-9a-f]{64}$ ]] || {
-    echo 'Missing or ambiguous PostgreSQL digest in docker-compose.yml' >&2
+  postgres_image=$(sed -nE 's/^x-postgres:.*ORDER_POSTGRES_IMAGE:-(order-postgres:17\.12-alpine-20261217)\}".*$/\1/p' docker-compose.yml)
+  [[ $postgres_image == "order-postgres:17.12-alpine-20261217" ]] || {
+    echo 'Missing or ambiguous PostgreSQL engine in docker-compose.yml' >&2
     exit 1
   }
   docker run -d --rm --name "$container" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=order_test "$postgres_image" >/dev/null

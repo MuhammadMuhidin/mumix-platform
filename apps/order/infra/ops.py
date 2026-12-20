@@ -85,7 +85,7 @@ def compose(revision, *args, capture=False, stdin=None):
                capture=capture, stdin=stdin, env=env)
 
 def preserve_data_images(volumes):
-    """Keep the exact registry image currently serving each persistent volume."""
+    """Keep the exact engine image currently serving each persistent volume."""
     for service, destination in (("postgres", "/var/lib/postgresql/data"), ("minio", "/data")):
         volume = f"order_{service}_data"
         if volume not in volumes:
@@ -99,15 +99,25 @@ def preserve_data_images(volumes):
                    and m.get("Destination") == destination for m in mounts):
             fail("Mount data Order tidak cocok: " + service)
         image = run("docker", "inspect", "--format", "{{.Image}}", cid, capture=True)
-        refs = json.loads(run("docker", "image", "inspect", "--format", "{{json .RepoDigests}}", image, capture=True))
-        repository = r"cgr[.]dev/chainguard/postgres"
-        if service == "minio":
-            # Docker can omit docker.io from RepoDigests for Docker Hub images.
-            repository = r"(?:(?:docker[.]io|cgr[.]dev)/)?chainguard/minio"
-        pinned = next((ref for ref in refs or [] if re.fullmatch(
-            repository + r"@sha256:[a-f0-9]{64}", ref)), None)
+        config_image = run("docker", "inspect", "--format", "{{.Config.Image}}", cid, capture=True)
+        local = re.fullmatch(rf"order-{service}:([0-9A-Za-z][0-9A-Za-z._-]*)", config_image or "")
+        pinned = None
+        if local and local.group(1) != "latest":
+            # Hardened local engines are identified by their tag; refuse tag
+            # drift over a live volume without a verified cutover.
+            tagged = run("docker", "image", "inspect", "--format", "{{.Id}}", config_image, capture=True)
+            if tagged == image:
+                pinned = config_image
+        else:
+            refs = json.loads(run("docker", "image", "inspect", "--format", "{{json .RepoDigests}}", image, capture=True))
+            repository = r"cgr[.]dev/chainguard/postgres"
+            if service == "minio":
+                # Docker can omit docker.io from RepoDigests for Docker Hub images.
+                repository = r"(?:(?:docker[.]io|cgr[.]dev)/)?chainguard/minio"
+            pinned = next((ref for ref in refs or [] if re.fullmatch(
+                repository + r"@sha256:[a-f0-9]{64}", ref)), None)
         if not pinned:
-            fail("Digest engine Order tidak tersedia: " + service)
+            fail("Image engine Order tidak dikenali: " + service)
         os.environ["ORDER_" + service.upper() + "_IMAGE"] = pinned
 
 def current_revision():
