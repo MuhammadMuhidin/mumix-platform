@@ -20,7 +20,11 @@ export async function dashboardLink(page: Page, label: string) {
     await drawer.getByRole("link", { name, exact: true }).click();
     await expect(drawer).toBeHidden();
   } else {
-    await expect(page.locator(".mumix-dashboard-side nav").first()).toHaveCSS("display", "flex");
-    await page.locator(".mumix-dashboard-side").getByRole("link", { name, exact: true }).click();
+    const sidebar = page.locator(".mumix-dashboard-side");
+    await expect(sidebar.locator("nav").first()).toHaveCSS("display", "grid");
+    const rail = await sidebar.boundingBox();
+    const content = await page.locator(".mumix-dashboard-content").boundingBox();
+    expect(rail!.x + rail!.width).toBeLessThanOrEqual(content!.x + 1);
+    await sidebar.getByRole("link", { name, exact: true }).click();
   }
 }

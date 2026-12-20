@@ -48,4 +48,4 @@ export function Logout({area}){const router=useRouter();const [error,setError]=u
 export const money=v=>'Rp '+BigInt(v??0).toLocaleString('id-ID');
 export const dateTime=(v,tz)=>v?new Date(v).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:tz||'Asia/Jakarta'}):'—';
 export function Table({columns,rows,actions=undefined}){return rows.length?<div className="work-table-wrap"><table className="work-table"><thead><tr>{columns.map(c=><th key={c.label}>{c.label}</th>)}{actions&&<th>Tindakan</th>}</tr></thead><tbody>{rows.map((r,i)=><tr key={r.id??r.account_id??i}>{columns.map(c=><td data-label={c.label} key={c.label}>{c.render?c.render(r):String(r[c.key]??'—')}</td>)}{actions&&<td data-label="Tindakan">{actions(r)}</td>}</tr>)}</tbody></table></div>:<p className="muted">Belum ada data.</p>;}
-export function Edit({title='Ubah',children}){return <details><summary>{title}</summary>{children}</details>;}
+export function Edit({title='Ubah',children}){return <details className="mumix-context-action"><summary>{title}</summary>{children}</details>;}

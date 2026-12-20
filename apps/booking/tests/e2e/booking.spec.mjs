@@ -223,7 +223,7 @@ async function openAdmin(page){
   await expect(page).toHaveURL(/\/dashboard\?area=admin$/);
  }
 }
-for(const width of [320,390,1440])test('authenticated admin sections and account '+width,async({page})=>{
+for(const width of [320,390,768,1440])test('authenticated admin sections and account '+width,async({page})=>{
  await page.setViewportSize({width,height:844});
  await openAdmin(page);
  const account=page.getByLabel('Buka menu akun');await expect(account).toBeVisible();
@@ -232,14 +232,18 @@ for(const width of [320,390,1440])test('authenticated admin sections and account
  const trigger=page.getByRole('button',{name:'Buka menu'});
  if(width<=704){
   await expect(trigger).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-  await expect(trigger).toHaveCSS('color','rgb(30, 41, 59)');
-  await trigger.hover();await expect(trigger).toHaveCSS('color','rgb(30, 41, 59)');
-  await trigger.click();
+  const hitArea=await trigger.boundingBox();
+  expect(hitArea.width).toBeGreaterThanOrEqual(44);
+  expect(hitArea.height).toBeGreaterThanOrEqual(44);
+  await trigger.focus();
+  await expect(trigger).toHaveCSS('outline-style','solid');
+  await trigger.press('Enter');
+  await expect(page.getByRole('dialog',{name:'Menu utama'})).toBeVisible();
  }else{
   await expect(trigger).toBeHidden();
-  await expect(page.locator('.mumix-dashboard-side nav')).toHaveCSS('display','flex');
-  const tabs=await page.locator('.mumix-dashboard-side').boundingBox(),content=await page.locator('.mumix-dashboard-content').boundingBox();
-  expect(tabs.y+tabs.height).toBeLessThanOrEqual(content.y+1);
+  await expect(page.locator('.mumix-dashboard-side nav')).toHaveCSS('display','grid');
+  const sidebar=await page.locator('.mumix-dashboard-side').boundingBox(),content=await page.locator('.mumix-dashboard-content').boundingBox();
+  expect(sidebar.x+sidebar.width).toBeLessThanOrEqual(content.x+1);
  }
  const nav=width<=704?page.getByRole('dialog',{name:'Menu utama'}).getByRole('navigation'):page.locator('.mumix-dashboard-side nav');
  await expect(nav.getByRole('link')).toHaveCount(4);await nav.getByRole('link',{name:'Paket langganan'}).click();

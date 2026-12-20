@@ -154,7 +154,7 @@ async function assertReports(owner: Page) {
   await noOverflow(owner);
   await owner.setViewportSize({ width: 1440, height: 900 });
   await noOverflow(owner);
-  await expect(owner.locator(".dashboard-hero .owner-hero-value")).toHaveText("Rp20.000");
+  await expect(owner.locator(".owner-kpi").filter({hasText:"Total pembayaran hari ini"}).locator("strong")).toHaveText("Rp20.000");
   const file = await owner.request.get((await link(owner, "Ekspor Excel").getAttribute("href"))!);
   expect(file.ok()).toBe(true);
   expect((await file.body()).subarray(0, 2).toString()).toBe("PK");

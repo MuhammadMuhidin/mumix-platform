@@ -9,7 +9,7 @@ export default async function Dashboard() {
   const active = entitlement === "ACTIVE";
   return (
     <CashWorkspace>
-      <div className="row page-heading">
+      <div className="page-heading mumix-page-toolbar">
         <div>
           <p className="eyebrow">Ringkasan</p>
           <h1>{profile?.name ?? "Kas saya"}</h1>
