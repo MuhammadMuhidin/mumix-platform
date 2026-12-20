@@ -14,6 +14,6 @@ for image in "$@"; do
     continue
   fi
   printf '\n=== Scan tested image: %s ===\n' "$image"
-  "$tmp/trivy" image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image" || failed=1
+  "$tmp/trivy" image --timeout 30m --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image" || failed=1
 done
 exit "$failed"
