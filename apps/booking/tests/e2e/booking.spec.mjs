@@ -671,8 +671,13 @@ test('admin reset confirmation is centered, cancellable and protects credentials
   expect(stored.some(c=>c.name==='__Host-booking-admin-session'&&c.secure&&c.httpOnly)).toBe(true);
   expect(stored.some(c=>c.name==='__Host-booking-customer-session'&&c.secure&&c.httpOnly)).toBe(true);
   await sameBrowser.getByLabel('Buka menu akun').click();
-  await sameBrowser.getByRole('button',{name:'Keluar',exact:true}).click();
+  const [logout]=await Promise.all([
+   sameBrowser.waitForResponse(response=>response.url()===origin+'/api/logout?area=customer'&&response.request().method()==='POST'),
+   sameBrowser.getByRole('button',{name:'Keluar',exact:true}).click(),
+  ]);
+  expect(logout.ok()).toBe(true);
   await expect(sameBrowser).toHaveURL(/\/login$/);
+  expect((await page.context().cookies()).some(c=>c.name==='__Host-booking-customer-session')).toBe(false);
   await page.reload();
   await expect(page).toHaveURL(/area=admin/);
   await sameBrowser.close();
