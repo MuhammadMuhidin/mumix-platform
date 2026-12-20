@@ -1,3 +1,51 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
 /.env.smtp
 /.env.smtp.*
 !/.env.smtp.example
+*.pem
+*.key
+.local/
+.state/
+*.tsbuildinfo
+
+# Node / JavaScript
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Build output (Next.js, Astro, bundles)
+.next/
+.next-dev/
+dist/
+.astro/
+src/generated/
+
+# Tests and quality
+coverage/
+test-results/
+playwright-report/
+blob-report/
+
+# Python (infra/deploy, infra/runner, infra/scanner)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Tooling
+/.pi/
