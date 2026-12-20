@@ -15,5 +15,5 @@ export default function Logout({area}){
   catch{setError('Keluar belum berhasil. Coba lagi.');}
   finally{running.current=false;setBusy(false);}
  }
- return <><button type="button" disabled={!interactive||busy} aria-busy={busy} onClick={submit}>{busy?'Memproses…':'Keluar'}</button>{error&&<p role="alert">{error}</p>}</>;
+ return <><button type="button" disabled={!interactive||busy} aria-busy={busy} data-keep-account-menu onClick={submit}>{busy?'Memproses…':'Keluar'}</button>{error&&<p role="alert">{error}</p>}</>;
 }
