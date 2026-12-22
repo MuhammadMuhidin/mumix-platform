@@ -73,13 +73,15 @@ export default async function Page() {
   );
 
   return (
-    <OperationsLanding
-      product="Laundry"
-      marketing={marketing}
-      details={details}
-      plans={plans}
-      phone={process.env.WHATSAPP_NUMBER}
-    />
-    <EcosystemFooter />
+    <>
+      <OperationsLanding
+        product="Laundry"
+        marketing={marketing}
+        details={details}
+        plans={plans}
+        phone={process.env.WHATSAPP_NUMBER}
+      />
+      <EcosystemFooter />
+    </>
   );
 }
