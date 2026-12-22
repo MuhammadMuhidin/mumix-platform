@@ -1,4 +1,5 @@
 import OperationsLanding from './components/operations-landing.jsx';
+import EcosystemFooter from './components/ecosystem-footer.jsx';
 import { db } from '../server/db.mjs';
 
 export const dynamic = 'force-dynamic';
@@ -72,12 +73,15 @@ export default async function Page() {
   );
 
   return (
-    <OperationsLanding
-      product="Kos"
-      marketing={marketing}
-      details={details}
-      plans={plans}
-      phone={process.env.WHATSAPP_NUMBER}
-    />
+    <>
+      <OperationsLanding
+        product="Kos"
+        marketing={marketing}
+        details={details}
+        plans={plans}
+        phone={process.env.WHATSAPP_NUMBER}
+      />
+      <EcosystemFooter />
+    </>
   );
 }
