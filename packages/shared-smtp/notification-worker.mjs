@@ -10,7 +10,7 @@ const clearClaim = 'claim_id=NULL, lease_until=NULL, updated_at=clock_timestamp(
 
 // No SMTP call runs in a database transaction. A lost lease after acceptance may
 // cause redelivery; the stable Message-ID mitigates, but cannot eliminate, this.
-/** @param {{product: import('./index.mjs').Product, transaction: (fn: (tx: any) => Promise<any>) => Promise<any>, query: (tx: any, sql: string, values: any[]) => Promise<any[]>, createTransport: import('./index.mjs').CreateTransport, env?: NodeJS.ProcessEnv, validateJob?: (job: any) => Promise<boolean>, reportFailure?: () => void}} options */
+/** @param {{product: import('./index.mjs').Product, transaction: (fn: (tx: any) => Promise<any>) => Promise<any>, query: (tx: any, sql: string, values: any[]) => Promise<any[]>, createTransport: import('./index.mjs').CreateTransport, env?: NodeJS.ProcessEnv, validateJob?: (job: any) => Promise<boolean>, resolveDetails?: (job: any) => Promise<any>, reportFailure?: () => void}} options */
 export function createNotificationWorker(options) {
   const { product,transaction,query,createTransport,env=runtimeEnv,
     validateJob,resolveDetails,reportFailure=()=>logError('[notification] Pemrosesan antrean gagal.') }=options;
