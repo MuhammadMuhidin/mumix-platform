@@ -1,0 +1,500 @@
+name: Platform CI (Ubuntu Native)
+on:
+  workflow_dispatch:
+    inputs:
+      product:
+        description: 'Product to test (all = every product + shared)'
+        type: choice
+        required: true
+        default: all
+        options: [all, landing, order, booking, cash, kos, laundry, absen, shared]
+permissions:
+  contents: read
+concurrency:
+  group: mumix-ubuntu-ci
+  cancel-in-progress: false
+
+jobs:
+  preparation:
+    name: Preparation
+    runs-on: self-hosted
+    timeout-minutes: 10
+    outputs:
+      daemon: ${{ steps.prepare.outputs.daemon }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify local Docker daemon
+        id: prepare
+        run: |
+          docker info >/dev/null
+          docker compose version >/dev/null
+          daemon_id=$(docker info --format '{{.ID}}')
+          echo "daemon=$daemon_id" >> "$GITHUB_OUTPUT"
+          echo "MUMIX_CI_DAEMON_ID=$daemon_id" >> "$GITHUB_ENV"
+
+  # ============================================================
+  # LANDING (custom infra/runner/full/landing.sh)
+  # ============================================================
+  landing:
+    name: Landing
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'landing' }}
+    runs-on: self-hosted
+    timeout-minutes: 60
+    env:
+      PRODUCT: landing
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      PRODUCT_TEST_PORT: 3180
+      MUMIX_CI_PARALLEL: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Preflight
+        run: |
+          docker info >/dev/null
+          ss -H -ltn "sport = :3180" | grep -q . && { echo "Port 3180 in use"; exit 1; } || true
+      - name: Setup Node 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Run Landing CI
+        working-directory: apps/landing
+        run: |
+          bash ../../infra/runner/full/landing.sh setup
+          bash ../../infra/runner/full/landing.sh lint
+          bash ../../infra/runner/full/landing.sh typecheck
+          bash ../../infra/runner/full/landing.sh unit
+          bash ../../infra/runner/full/landing.sh build
+          bash ../../infra/runner/full/landing.sh integration
+          bash ../../infra/runner/full/landing.sh e2e
+          bash ../../infra/runner/full/landing.sh security
+          bash ../../infra/runner/full/landing.sh cleanup
+
+  # ============================================================
+  # ORDER (Mumix Resto) - verify-release.sh
+  # ============================================================
+  order:
+    name: Order
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'order' }}
+    runs-on: self-hosted
+    timeout-minutes: 120
+    env:
+      PRODUCT: order
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      PRODUCT_TEST_PORT: 3140
+      MUMIX_CI_PARALLEL: "1"
+      MUMIX_CI_SCANNER_NETWORK: shared-ci-order_scanner
+      MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-order
+      MUMIX_CI_SCANNER_PORT: 53311
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Preflight
+        run: |
+          docker info >/dev/null
+          for port in 3140 53311; do
+            ss -H -ltn "sport = :$port" | grep -q . && { echo "Port $port in use"; exit 1; } || true
+          done
+      - name: Setup Node 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Start scanner
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh build
+          bash manage.sh start-dev
+      - name: Run Order CI
+        working-directory: apps/order
+        run: |
+          bash infra/verify-release.sh --ci-phase preflight
+          bash infra/verify-release.sh --ci-phase install
+          bash infra/verify-release.sh --ci-phase lint
+          bash infra/verify-release.sh --ci-phase typecheck
+          bash infra/verify-release.sh --ci-phase unit
+          bash infra/verify-release.sh --ci-phase build
+          bash infra/verify-release.sh --ci-phase integration
+          bash infra/verify-release.sh --ci-phase e2e
+          bash infra/verify-release.sh --ci-phase dependency
+          bash infra/verify-release.sh --ci-phase source
+          bash infra/verify-release.sh --ci-phase image
+          bash infra/verify-release.sh --ci-phase cleanup
+      - name: Cleanup scanner
+        if: always()
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh cleanup-ci-dev
+
+  # ============================================================
+  # BOOKING (Mumix Reservasi) - verify-release.sh
+  # ============================================================
+  booking:
+    name: Booking
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'booking' }}
+    runs-on: self-hosted
+    timeout-minutes: 120
+    env:
+      PRODUCT: booking
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      PRODUCT_TEST_PORT: 3151
+      MUMIX_CI_PARALLEL: "1"
+      MUMIX_CI_SCANNER_NETWORK: shared-ci-booking_scanner
+      MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-booking
+      MUMIX_CI_SCANNER_PORT: 53312
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Preflight
+        run: |
+          docker info >/dev/null
+          for port in 3151 53312; do
+            ss -H -ltn "sport = :$port" | grep -q . && { echo "Port $port in use"; exit 1; } || true
+          done
+      - name: Setup Node 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Start scanner
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh build
+          bash manage.sh start-dev
+      - name: Run Booking CI
+        working-directory: apps/booking
+        run: |
+          bash infra/verify-release.sh --ci-phase preflight
+          bash infra/verify-release.sh --ci-phase install
+          bash infra/verify-release.sh --ci-phase lint
+          bash infra/verify-release.sh --ci-phase typecheck
+          bash infra/verify-release.sh --ci-phase unit
+          bash infra/verify-release.sh --ci-phase build
+          bash infra/verify-release.sh --ci-phase integration
+          bash infra/verify-release.sh --ci-phase e2e
+          bash infra/verify-release.sh --ci-phase dependency
+          bash infra/verify-release.sh --ci-phase source
+          bash infra/verify-release.sh --ci-phase image
+          bash infra/verify-release.sh --ci-phase cleanup
+      - name: Cleanup scanner
+        if: always()
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh cleanup-ci-dev
+
+  # ============================================================
+  # CASH (Mumix Kas) - custom infra/runner/full/cash.sh
+  # ============================================================
+  cash:
+    name: Cash
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'cash' }}
+    runs-on: self-hosted
+    timeout-minutes: 120
+    env:
+      PRODUCT: cash
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      PRODUCT_TEST_PORT: 3000
+      MUMIX_CI_PARALLEL: "1"
+      MUMIX_CI_SCANNER_NETWORK: shared-ci-cash_scanner
+      MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-cash
+      MUMIX_CI_SCANNER_PORT: 53310
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Preflight
+        run: |
+          docker info >/dev/null
+          for port in 3000 55432 59000 53310; do
+            ss -H -ltn "sport = :$port" | grep -q . && { echo "Port $port in use"; exit 1; } || true
+          done
+      - name: Setup Node 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Start scanner
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh build
+          bash manage.sh start-dev
+      - name: Run Cash CI
+        working-directory: apps/cash
+        run: |
+          bash ../../infra/runner/full/cash.sh setup
+          bash ../../infra/runner/full/cash.sh lint
+          bash ../../infra/runner/full/cash.sh typecheck
+          bash ../../infra/runner/full/cash.sh unit
+          bash ../../infra/runner/full/cash.sh build
+          bash ../../infra/runner/full/cash.sh integration
+          bash ../../infra/runner/full/cash.sh e2e
+          bash ../../infra/runner/full/cash.sh security
+          bash ../../infra/runner/full/cash.sh cleanup
+      - name: Cleanup scanner
+        if: always()
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh cleanup-ci-dev
+
+  # ============================================================
+  # KOS (Mumix Kos) - verify-release.sh
+  # ============================================================
+  kos:
+    name: Kos
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'kos' }}
+    runs-on: self-hosted
+    timeout-minutes: 120
+    env:
+      PRODUCT: kos
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      PRODUCT_TEST_PORT: 3161
+      MUMIX_CI_PARALLEL: "1"
+      MUMIX_CI_SCANNER_NETWORK: shared-ci-kos_scanner
+      MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-kos
+      MUMIX_CI_SCANNER_PORT: 53314
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Preflight
+        run: |
+          docker info >/dev/null
+          for port in 3161 53314; do
+            ss -H -ltn "sport = :$port" | grep -q . && { echo "Port $port in use"; exit 1; } || true
+          done
+      - name: Setup Node 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Start scanner
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh build
+          bash manage.sh start-dev
+      - name: Run Kos CI
+        working-directory: apps/kos
+        run: |
+          bash infra/verify-release.sh --ci-phase preflight
+          bash infra/verify-release.sh --ci-phase install
+          bash infra/verify-release.sh --ci-phase lint
+          bash infra/verify-release.sh --ci-phase typecheck
+          bash infra/verify-release.sh --ci-phase unit
+          bash infra/verify-release.sh --ci-phase build
+          bash infra/verify-release.sh --ci-phase integration
+          bash infra/verify-release.sh --ci-phase e2e
+          bash infra/verify-release.sh --ci-phase dependency
+          bash infra/verify-release.sh --ci-phase source
+          bash infra/verify-release.sh --ci-phase image
+          bash infra/verify-release.sh --ci-phase cleanup
+      - name: Cleanup scanner
+        if: always()
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh cleanup-ci-dev
+
+  # ============================================================
+  # LAUNDRY (Mumix Laundry) - verify-release.sh
+  # ============================================================
+  laundry:
+    name: Laundry
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'laundry' }}
+    runs-on: self-hosted
+    timeout-minutes: 120
+    env:
+      PRODUCT: laundry
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      PRODUCT_TEST_PORT: 3171
+      MUMIX_CI_PARALLEL: "1"
+      MUMIX_CI_SCANNER_NETWORK: shared-ci-laundry_scanner
+      MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-laundry
+      MUMIX_CI_SCANNER_PORT: 53315
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Preflight
+        run: |
+          docker info >/dev/null
+          for port in 3171 53315; do
+            ss -H -ltn "sport = :$port" | grep -q . && { echo "Port $port in use"; exit 1; } || true
+          done
+      - name: Setup Node 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Start scanner
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh build
+          bash manage.sh start-dev
+      - name: Run Laundry CI
+        working-directory: apps/laundry
+        run: |
+          bash infra/verify-release.sh --ci-phase preflight
+          bash infra/verify-release.sh --ci-phase install
+          bash infra/verify-release.sh --ci-phase lint
+          bash infra/verify-release.sh --ci-phase typecheck
+          bash infra/verify-release.sh --ci-phase unit
+          bash infra/verify-release.sh --ci-phase build
+          bash infra/verify-release.sh --ci-phase integration
+          bash infra/verify-release.sh --ci-phase e2e
+          bash infra/verify-release.sh --ci-phase dependency
+          bash infra/verify-release.sh --ci-phase source
+          bash infra/verify-release.sh --ci-phase image
+          bash infra/verify-release.sh --ci-phase cleanup
+      - name: Cleanup scanner
+        if: always()
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh cleanup-ci-dev
+
+  # ============================================================
+  # ABSEN (Mumix Absen) - verify-release.sh
+  # ============================================================
+  absen:
+    name: Absen
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'absen' }}
+    runs-on: self-hosted
+    timeout-minutes: 120
+    env:
+      PRODUCT: absen
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      NEXT_TELEMETRY_DISABLED: "1"
+      PRODUCT_TEST_PORT: 3181
+      MUMIX_CI_PARALLEL: "1"
+      MUMIX_CI_SCANNER_NETWORK: shared-ci-absen_scanner
+      MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-absen
+      MUMIX_CI_SCANNER_PORT: 53316
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Preflight
+        run: |
+          docker info >/dev/null
+          for port in 3181 53316; do
+            ss -H -ltn "sport = :$port" | grep -q . && { echo "Port $port in use"; exit 1; } || true
+          done
+      - name: Setup Node 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Start scanner
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh build
+          bash manage.sh start-dev
+      - name: Run Absen CI
+        working-directory: apps/absen
+        run: |
+          bash infra/verify-release.sh --ci-phase preflight
+          bash infra/verify-release.sh --ci-phase install
+          bash infra/verify-release.sh --ci-phase lint
+          bash infra/verify-release.sh --ci-phase typecheck
+          bash infra/verify-release.sh --ci-phase unit
+          bash infra/verify-release.sh --ci-phase build
+          bash infra/verify-release.sh --ci-phase integration
+          bash infra/verify-release.sh --ci-phase e2e
+          bash infra/verify-release.sh --ci-phase dependency
+          bash infra/verify-release.sh --ci-phase source
+          bash infra/verify-release.sh --ci-phase image
+          bash infra/verify-release.sh --ci-phase cleanup
+      - name: Cleanup scanner
+        if: always()
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh cleanup-ci-dev
+
+  # ============================================================
+  # SHARED PLATFORM
+  # ============================================================
+  shared:
+    name: Shared Platform
+    needs: preparation
+    if: ${{ inputs.product == 'all' || inputs.product == 'shared' }}
+    runs-on: self-hosted
+    timeout-minutes: 60
+    env:
+      PRODUCT: shared
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+      MUMIX_CI_PARALLEL: "1"
+      MUMIX_CI_SCANNER_NETWORK: shared-ci-shared_scanner
+      MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-shared
+      MUMIX_CI_SCANNER_PORT: 53313
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Preflight
+        run: |
+          docker info >/dev/null
+          ss -H -ltn "sport = :53313" | grep -q . && { echo "Port 53313 in use"; exit 1; } || true
+      - name: Setup Node 24
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with: { node-version: "24.24.0" }
+      - name: Start scanner
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh build
+          bash manage.sh start-dev
+      - name: Shared contracts and operations tests
+        run: bash infra/runner/ci-shared.sh
+      - name: Shared scanner integration
+        run: |
+          CLAMAV_HOST=127.0.0.1 CLAMAV_PORT="$MUMIX_CI_SCANNER_PORT" node infra/scanner/probe.mjs
+      - name: Shared source and configuration security
+        run: bash .github/scripts/scan-source.sh shared
+      - name: Shared scanner image security
+        run: bash .github/scripts/scan-images.sh "$MUMIX_CI_SCANNER_IMAGE"
+      - name: Cleanup scanner
+        if: always()
+        run: |
+          cd /home/muhidin/mumix-platform/infra/scanner
+          bash manage.sh cleanup-ci-dev
+
+  # ============================================================
+  # FINISH
+  # ============================================================
+  finish:
+    name: Finish
+    needs: [preparation, landing, order, booking, cash, kos, laundry, absen, shared]
+    if: always()
+    runs-on: self-hosted
+    timeout-minutes: 10
+    env:
+      PRODUCT: ${{ inputs.product }}
+      JOB_RESULTS: ${{ toJSON(needs) }}
+      MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - name: Verify all selected gates
+        run: python3 -B infra/runner/final-gate.py
+      - name: Verify daemon clean
+        if: always()
+        run: |
+          docker info >/dev/null
+          containers=$(docker ps --all --no-trunc --format '{{.ID}} {{.Names}}')
+          volumes=$(docker volume ls --format '{{.Name}}')
+          networks=$(docker network ls --format '{{.Name}}')
+          if [[ -n "$containers" || -n "$volumes" ]]; then
+            echo "Docker containers remaining after CI cleanup:"
+            docker ps --all --no-trunc --format 'table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Labels}}'
+            echo "Docker volumes remaining after CI cleanup:"
+            docker volume ls
+            exit 1
+          fi
+          while IFS= read -r network; do
+            case "$network" in bridge|host|none|'') ;; *) echo "Non-CI network exists: $network"; exit 1;; esac
+          done <<< "$networks"
+          echo "Daemon clean."
