@@ -21,7 +21,12 @@ if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then labels=(--label "org.mumix.ci.product
 # Cash already runs its existing Gitleaks and dependency audits with runtime tests.
 if [[ $product != cash ]]; then
   docker run --rm "${labels[@]}" -v "$tmp:/src:ro" "$gitleaks" dir /src --redact --no-banner || failed=1
-  docker run --rm "${labels[@]}" -v "$tmp:/src:ro" "$trivy" fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src || failed=1
+  # Reuse the persistent host vulnerability database and allow slow first-time
+  # downloads; the scan rules stay pinned to the digest-locked Trivy image.
+  mkdir -p "${HOME:?}/.cache/trivy"
+  docker run --rm "${labels[@]}" --user "$(id -u):$(id -g)" \
+    -e TRIVY_CACHE_DIR=/cache -v "${HOME:?}/.cache/trivy:/cache" \
+    -v "$tmp:/src:ro" "$trivy" fs --timeout 30m --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src || failed=1
 fi
 docker run --rm "${labels[@]}" -v "$tmp:/src:ro" -w /src "$semgrep" semgrep scan --config p/owasp-top-ten --metrics=off --error . || failed=1
 docker run --rm "${labels[@]}" -v "$tmp:/src:ro" "$trivy" config --severity HIGH,CRITICAL --exit-code 1 /src || failed=1

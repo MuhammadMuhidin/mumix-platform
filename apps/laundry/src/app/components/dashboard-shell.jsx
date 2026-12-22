@@ -10,6 +10,26 @@ const brands={
  Order:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4',
  Booking:'M4 5h16v16H4zM8 3v4M16 3v4M4 10h16m-12 5 3 3 5-5'
 };
+const navigationIcons = {
+ account: 'M6 21v-2a6 6 0 0 1 12 0v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+ activity: 'M3 12h4l3-7 4 14 3-7h4',
+ calendar: 'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-12 5 3 3 5-5',
+ chart: 'M4 3v17h16M8 16v-4m4 4V7m4 9v-6',
+ clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3 2',
+ document: 'M6 3h9l3 3v15H6zM9 9h6m-6 4h6m-6 4h4',
+ globe: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3c-4 5-4 13 0 18m0-18c4 5 4 13 0 18',
+ home: brands.Kos,
+ image: 'M4 4h16v16H4zM4 17l5-5 4 4 3-3 4 4M9 9h.01',
+ location: 'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Zm-5 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+ orders: 'M5 7h14v14H5zM8 7V5a4 4 0 0 1 8 0v2',
+ settings: 'M4 7h16M4 17h16M8 4v6m8 4v6',
+ wallet: brands.Cash,
+};
+/** @param {{name: keyof typeof navigationIcons}} props */
+export function DashboardNavIcon({name}) {
+ return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={navigationIcons[name]}/></svg>;
+}
+
 /** Presentation only; callers own authorization and account actions.
  * @param {{product:keyof typeof brands,role:string,identity?:string,navigation:import('react').ReactNode,account:import('react').ReactNode,children:import('react').ReactNode}} props
  */
@@ -18,7 +38,7 @@ export default function DashboardShell({product,role,identity,navigation,account
  const drawer=useRef(/** @type {HTMLDialogElement|null} */(null));
  const trigger=useRef(/** @type {HTMLButtonElement|null} */(null));
  const menu=useRef(/** @type {HTMLDetailsElement|null} */(null));
- const id=useId(),icon=brands[product];
+ const id=useId(),contentId=useId(),icon=brands[product];
  useEffect(()=>{
   const media=window.matchMedia('(max-width:44rem)');
   const resize=()=>{if(!media.matches)drawer.current?.close();};
@@ -29,6 +49,7 @@ export default function DashboardShell({product,role,identity,navigation,account
  },[]);
  useEffect(()=>{if(!open)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=before;};},[open]);
  return <div className="mumix-shared-dashboard" data-dashboard-product={product.toLowerCase()}>
+  <a className="mumix-dashboard-skip" href={`#${contentId}`}>Lewati ke konten</a>
   <header className="mumix-dashboard-bar"><div className="mumix-dashboard-brand-group">
    <button ref={trigger} className="mumix-dashboard-menu-trigger" type="button" aria-label="Buka menu" aria-expanded={open} aria-controls={id} onClick={()=>{if(menu.current)menu.current.open=false;drawer.current?.showModal();setOpen(true);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
    <Link href="/" className="mumix-dashboard-brand"><span className="mumix-dashboard-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon}/></svg></span><span>MUMIX <b>{labels[product]}</b></span></Link>
@@ -39,7 +60,13 @@ export default function DashboardShell({product,role,identity,navigation,account
     if(action instanceof HTMLButtonElement&&(action.disabled||action.type==='reset'||(action.type==='submit'&&action.form)))return;
     if(action&&menu.current)menu.current.open=false;
    }} onSubmit={()=>{if(menu.current)menu.current.open=false;}}>{account}</div></div></details></header>
-  <div className="mumix-dashboard-grid"><div className="mumix-dashboard-side">{navigation}</div><div className="mumix-dashboard-content">{children}</div></div>
+  <div className="mumix-dashboard-grid">
+   <div className="mumix-dashboard-side">
+    <div className="mumix-dashboard-context">{identity&&<strong>{identity}</strong>}<span>{role}</span></div>
+    {navigation}
+   </div>
+   <div className="mumix-dashboard-content" id={contentId} tabIndex={-1}>{children}</div>
+  </div>
   <dialog ref={drawer} id={id} className="mumix-dashboard-drawer" aria-label="Menu utama" onClose={()=>{setOpen(false);if(window.matchMedia('(max-width:44rem)').matches)trigger.current?.focus();}} onClick={e=>{if(e.target===e.currentTarget)drawer.current?.close();}}>
    <div className="mumix-dashboard-drawer-inner"><div className="mumix-dashboard-drawer-heading"><strong>Menu utama</strong><button type="button" onClick={()=>drawer.current?.close()}>Tutup</button></div>{open&&<div onClick={e=>{if(e.target instanceof Element&&e.target.closest('a[href]'))drawer.current?.close();}}>{navigation}</div>}</div>
   </dialog>

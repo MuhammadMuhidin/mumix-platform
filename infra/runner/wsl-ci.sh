@@ -25,10 +25,16 @@ case "${1:-}" in
 esac
 empty_daemon(){
   local containers volumes networks
-  containers=$(docker ps -aq)
-  volumes=$(docker volume ls -q)
+  containers=$(docker ps --all --no-trunc --format '{{.ID}} {{.Names}}')
+  volumes=$(docker volume ls --format '{{.Name}}')
   networks=$(docker network ls --format '{{.Name}}')
-  [[ -z "$containers" && -z "$volumes" ]] || die 'Docker daemon contains containers or volumes; use a dedicated clean CI daemon. No resources removed.'
+  if [[ -n "$containers" || -n "$volumes" ]]; then
+    printf 'Docker containers remaining after CI cleanup:\n' >&2
+    docker ps --all --no-trunc --format 'table {{.ID}}\t{{.Names}}\t{{.Status}}\t{{.Labels}}' >&2
+    printf 'Docker volumes remaining after CI cleanup:\n' >&2
+    docker volume ls >&2
+    die 'Docker daemon contains containers or volumes; inspect the exact resources above. No resources removed.'
+  fi
   while IFS= read -r network; do
     case "$network" in bridge|host|none|'') ;; *) die "Non-CI network exists: $network";; esac
   done <<< "$networks"

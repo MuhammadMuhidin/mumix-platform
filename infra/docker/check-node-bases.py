@@ -40,7 +40,7 @@ def main():
         if single_pin(path, "bookworm-slim") != bookworm or images != cash_images:
             raise SystemExit(f"{product} must use the same pinned build, operator and runtime bases as Cash.")
     minio = re.compile(r"docker\.io/chainguard/minio:latest@sha256:[0-9a-f]{64}")
-    order = (ROOT / "apps/order/docker-compose.yml").read_text()
+    order = (ROOT / "apps/order/infra/minio.Dockerfile").read_text()
     pins = minio.findall(order)
     if len(pins) != 1:
         raise SystemExit("Order requires one pinned MinIO default.")
@@ -60,7 +60,7 @@ def main():
                 or any(item not in operator for item in required)
                 or re.search(r"apk add .*?\b(?:npm|nodejs)\b", operator)):
             raise SystemExit(f"{product} must verify the pinned Node 24 toolchain in its Wolfi operator.")
-        if product in ("cash", "booking") and FROM.findall((context / "infra/minio.Dockerfile").read_text()) != pins:
+        if product in ("cash", "order", "booking") and FROM.findall((context / "infra/minio.Dockerfile").read_text()) != pins:
             raise SystemExit(f"{product} must use the same pinned MinIO as Order.")
     print("Pinned Node bases verified for all seven applications.")
 

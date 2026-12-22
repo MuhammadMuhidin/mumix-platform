@@ -119,3 +119,23 @@ Edit the source in [design-system](design-system/README.md), run `python3 -B des
 Check desktop and mobile in the browser, including hover, press, navigation, keyboard focus, reduced motion, empty and populated plans. Use the platform gates defined in [Platform CI on WSL](infra/runner/README.md).
 
 Design references [Linear design analysis](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/linear.app/DESIGN.md) and [DESIGN.md format](https://github.com/google-labs-code/design.md).
+
+## Authenticated workspace
+
+The authenticated workspace uses [dashboard-shell.jsx](design-system/dashboard-shell.jsx) and [dashboard.css](design-system/dashboard.css) in all six products. Use the same shell for platform administration and tenant workflows. The existing role determines which links, records and actions the page supplies. Retain the product accent and use it for actions, the active navigation marker and focus.
+
+| Element | Contract |
+| --- | --- |
+| Shell | A 60px sticky header with the brand and account menu. At widths above 44rem, the sidebar scrolls independently. At smaller widths, the same navigation is available in a native modal drawer with Escape and focus return. |
+| Page heading | One task-oriented H1, short supporting context when needed, and the current workspace identity. Place the principal action alongside the heading or directly before the related records. |
+| Summary | Use only existing metrics. Prefer a compact responsive grid, tabular numbers and labeled time periods. Keep the underlying data and actions nearby. |
+| Records | Use compact lists or semantic tables. Keep names, amounts and statuses readable at 320 CSS pixels. Use the existing stacked table presentation or a bounded scroll region for wide tables. Show text for status and preserve a visible action per row where one exists. |
+| Toolbar | Group filters, actions and pagination with the records they affect. Wrap controls within the viewport and preserve the existing query state and page order. |
+| Forms | Show the records by default. Open occasional create and edit forms in the existing modal or a contextual disclosure. Keep forms inline when completing the form is the page's main task. Keep entered values and messages intact while the panel is toggled. |
+| Feedback | Keep live announcements and recovery actions next to their context. Match loading placeholders to the layout they replace and preserve existing error, success, confirmation and empty-state behavior. |
+
+Use 8px control radii, 10px workspace panel radii, 12px workspace spacing, and 12–28px fluid page insets. Reserve elevation for menus and dialogs. Use visible text and semantic markup alongside accent colors and icons. Preserve the 44px target for shared controls and keep keyboard focus visible below the sticky header. Respect reduced motion in the drawer and existing views.
+
+Use periodic workspace audits at 320–390px mobile, 768px tablet and 1440px desktop. Check the available navigation for each role, zoom and keyboard focus, highly variable labels, empty and populated data, and scoped overflow for wide tables and schedules. Keep print, payment, authentication and public entry points on their existing contracts.
+
+For authenticated workflows, use the task grouping and contextual actions in [Shopify Polaris](https://github.com/Shopify/polaris), the compact workspace hierarchy in [Linear](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/linear.app/DESIGN.md), and the table and status patterns in [IBM Carbon](https://github.com/carbon-design-system/carbon).

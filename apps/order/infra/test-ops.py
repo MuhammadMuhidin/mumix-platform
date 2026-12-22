@@ -32,11 +32,27 @@ class ConfigContract(unittest.TestCase):
     def test_update_uses_digest_of_existing_volume_engine(self):
         repo = "cgr.dev/chainguard/postgres@sha256:" + "1" * 64
         mount = '[{"Type":"volume","Name":"order_postgres_data","Destination":"/var/lib/postgresql/data"}]'
-        responses = ["a" * 12, mount, "sha256:" + "2" * 64, '["' + repo + '"]']
+        responses = ["a" * 12, mount, "sha256:" + "2" * 64, repo, '["' + repo + '"]']
         with patch.dict(os.environ), patch.object(ops, "run", side_effect=responses):
             ops.preserve_data_images({"order_postgres_data"})
             self.assertEqual(os.environ["ORDER_POSTGRES_IMAGE"], repo)
-        for replies in ([""], ["a" * 12, "[]"], responses[:3] + ["[]"]):
+        for replies in ([""], ["a" * 12, "[]"], responses[:3] + [repo, "[]"],
+                        responses[:3] + ["unknown-registry.example/engine:5", "[]"]):
+            with self.subTest(replies=replies), patch.object(ops, "run", side_effect=replies), self.assertRaises(SystemExit):
+                ops.preserve_data_images({"order_postgres_data"})
+
+    def test_update_preserves_hardened_local_engine_and_rejects_tag_drift(self):
+        mount = '[{"Type":"volume","Name":"order_postgres_data","Destination":"/var/lib/postgresql/data"}]'
+        tagged = "order-postgres:17.12-alpine-20261217"
+        image_id = "sha256:" + "2" * 64
+        responses = ["a" * 12, mount, image_id, tagged, image_id]
+        with patch.dict(os.environ), patch.object(ops, "run", side_effect=responses) as docker:
+            ops.preserve_data_images({"order_postgres_data"})
+            docker.assert_called_with("docker", "image", "inspect", "--format", "{{.Id}}", tagged, capture=True)
+            self.assertEqual(os.environ["ORDER_POSTGRES_IMAGE"], tagged)
+        for replies in (["a" * 12, mount, image_id, tagged, "sha256:" + "3" * 64],
+                        ["a" * 12, mount, image_id, "order-postgres:latest", "[]"],
+                        ["a" * 12, mount, image_id, "order-minio:chainguard-20261217", "[]"]):
             with self.subTest(replies=replies), patch.object(ops, "run", side_effect=replies), self.assertRaises(SystemExit):
                 ops.preserve_data_images({"order_postgres_data"})
 
@@ -46,14 +62,14 @@ class ConfigContract(unittest.TestCase):
         image_id = "sha256:" + "2" * 64
         for prefix in ("", "docker.io/", "cgr.dev/"):
             repo = prefix + "chainguard/minio@sha256:" + digest
-            replies = ["a" * 12, mount, image_id, json.dumps([repo])]
+            replies = ["a" * 12, mount, image_id, repo, json.dumps([repo])]
             with self.subTest(repo=repo), patch.dict(os.environ), patch.object(ops, "run", side_effect=replies) as docker:
                 ops.preserve_data_images({"order_minio_data"})
                 docker.assert_called_with("docker", "image", "inspect", "--format", "{{json .RepoDigests}}", image_id, capture=True)
                 self.assertEqual(os.environ["ORDER_MINIO_IMAGE"], repo)
         for repo in ("registry.example/chainguard/minio@sha256:" + digest,
                      "chainguard/postgres@sha256:" + digest, "chainguard/minio:latest"):
-            replies = ["a" * 12, mount, image_id, json.dumps([repo])]
+            replies = ["a" * 12, mount, image_id, repo, json.dumps([repo])]
             with self.subTest(repo=repo), patch.object(ops, "run", side_effect=replies), self.assertRaises(SystemExit):
                 ops.preserve_data_images({"order_minio_data"})
 

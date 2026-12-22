@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type {ReactNode} from "react";
-import DashboardShell from "../components/dashboard-shell";
+import DashboardShell, {DashboardNavIcon} from "../components/dashboard-shell";
 import {ActionForm} from "../forms";
 export const tabs = {ringkasan:"Ringkasan",pelanggan:"Pelanggan",paket:"Paket Langganan",langganan:"Langganan",monitoring:"Monitoring",pengaturan:"Pengaturan"} as const;
 export type Tab=keyof typeof tabs;
+const navIcons={ringkasan:"home",pelanggan:"account",paket:"wallet",langganan:"calendar",monitoring:"activity",pengaturan:"settings"} as const;
 const icons:Record<string,string>={
   ringkasan:"M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   pelanggan:"M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M20 21v-2a4 4 0 0 0-3-4M17 3a4 4 0 0 1 0 8",
@@ -16,4 +17,4 @@ const icons:Record<string,string>={
   SUSPENDED:"M8 5v14M16 5v14",REVOKED:"M5 5l14 14M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20",
 };
 export function Icon({name}:{name:string}){return <svg className="cash-admin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={icons[name]??icons.monitoring}/></svg>}
-export function CashAdminWorkspace({current,children}:{current?:Tab;children:ReactNode}){return <DashboardShell product="Cash" role="Administrator" navigation={<nav className="tabs cash-admin-nav" aria-label="Administrasi platform">{Object.entries(tabs).map(([key,label])=><Link key={key} href={key==="ringkasan"?"/admin":"/admin?bagian="+key} prefetch={false} aria-current={current===key?"page":undefined}><Icon name={key}/>{label}</Link>)}</nav>} account={<><Link href="/admin/change-password">Ganti kata sandi</Link><ActionForm path="/api/auth/logout" label="Keluar" logout fixed={{area:"admin"}}/></>}>{children}</DashboardShell>}
+export function CashAdminWorkspace({current,children}:{current?:Tab;children:ReactNode}){return <DashboardShell product="Cash" role="Administrator" navigation={<nav className="tabs cash-admin-nav" aria-label="Administrasi platform">{Object.entries(tabs).map(([key,label])=><Link key={key} href={key==="ringkasan"?"/admin":"/admin?bagian="+key} prefetch={false} aria-current={current===key?"page":undefined}><DashboardNavIcon name={navIcons[key as Tab]}/>{label}</Link>)}</nav>} account={<><Link href="/admin/change-password">Ganti kata sandi</Link><ActionForm path="/api/auth/logout" label="Keluar" logout fixed={{area:"admin"}}/></>}>{children}</DashboardShell>}
