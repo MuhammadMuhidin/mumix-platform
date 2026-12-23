@@ -65,6 +65,8 @@ jobs:
         with: { node-version: "24.24.0" }
       - name: Run Landing CI
         working-directory: apps/landing
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           bash ../../infra/runner/full/landing.sh setup
           bash ../../infra/runner/full/landing.sh lint
@@ -115,6 +117,8 @@ jobs:
           bash manage.sh start-dev
       - name: Run Order CI
         working-directory: apps/order
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           bash infra/verify-release.sh --ci-phase preflight
           bash infra/verify-release.sh --ci-phase install
@@ -173,6 +177,8 @@ jobs:
           bash manage.sh start-dev
       - name: Run Booking CI
         working-directory: apps/booking
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           bash infra/verify-release.sh --ci-phase preflight
           bash infra/verify-release.sh --ci-phase install
@@ -231,6 +237,8 @@ jobs:
           bash manage.sh start-dev
       - name: Run Cash CI
         working-directory: apps/cash
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           bash ../../infra/runner/full/cash.sh setup
           bash ../../infra/runner/full/cash.sh lint
@@ -276,6 +284,8 @@ jobs:
         with: { node-version: "24.24.0" }
       - name: Run Kos CI
         working-directory: apps/kos
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           bash infra/verify-release.sh --ci-phase preflight
           bash infra/verify-release.sh --ci-phase install
@@ -319,6 +329,8 @@ jobs:
         with: { node-version: "24.24.0" }
       - name: Run Laundry CI
         working-directory: apps/laundry
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           bash infra/verify-release.sh --ci-phase preflight
           bash infra/verify-release.sh --ci-phase install
@@ -362,6 +374,8 @@ jobs:
         with: { node-version: "24.24.0" }
       - name: Run Absen CI
         working-directory: apps/absen
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           bash infra/verify-release.sh --ci-phase preflight
           bash infra/verify-release.sh --ci-phase install
@@ -410,6 +424,8 @@ jobs:
           bash manage.sh build
           bash manage.sh start-dev
       - name: Shared contracts and operations tests
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
         run: bash infra/runner/ci-shared.sh
       - name: Shared scanner integration
         run: |
