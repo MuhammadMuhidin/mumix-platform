@@ -1,4 +1,4 @@
-name: Platform CI (Ubuntu Native)
+name: Platform CI (linux-64)
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mumix-ubuntu-ci
+  group: mumix-linux-64
   cancel-in-progress: false
 jobs:
   preparation:
@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Verify dedicated Ubuntu daemon and revision
+      - name: Verify dedicated linux-64 daemon and revision
         id: prepare
         run: bash infra/runner/ubuntu-ci.sh prepare
   landing:

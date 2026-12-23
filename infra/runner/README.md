@@ -1,6 +1,6 @@
-# Platform CI (Ubuntu Native)
+# Platform CI (linux-64)
 
-Use **Actions → Platform CI (Ubuntu Native) → Run workflow** on a trusted revision. The workflow is manual. Select `all` for every application, `shared` for platform contracts, or one [technical product ID](../../README.md). Job labels Cash, Order and Booking correspond to Kas, Resto and Reservasi.
+Use **Actions → Platform CI (linux-64) → Run workflow** on a trusted revision. The workflow is manual. Select `all` for every application, `shared` for platform contracts, or one [technical product ID](../../README.md). Job labels Cash, Order and Booking correspond to Kas, Resto and Reservasi.
 
 ## Host requirements
 
