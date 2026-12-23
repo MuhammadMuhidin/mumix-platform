@@ -15,8 +15,12 @@ class AuditTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.state = self.root / "apps/order/.state/order"
-        self.state.mkdir(parents=True, mode=0o700)
+        # Create .state directory with correct permissions first (mkdir parents=True
+        # only applies mode to final directory)
+        state_parent = self.root / "apps/order/.state"
+        state_parent.mkdir(parents=True, mode=0o700)
+        self.state = state_parent / "order"
+        self.state.mkdir(mode=0o700)
 
     def write(self, path, data):
         path.write_text(json.dumps(data))
@@ -31,7 +35,8 @@ class AuditTests(unittest.TestCase):
 
     def test_booking_native_image_record(self):
         folder = self.root / "apps/booking/.state/booking"
-        folder.mkdir(parents=True, mode=0o700)
+        (self.root / "apps/booking/.state").mkdir(parents=True, mode=0o700)
+        folder.mkdir(mode=0o700)
         rev = "a"*40
         image = "sha256:"+"b"*64
         self.write(folder/"release.json", {"revision":rev,"image":image+" "+rev})
@@ -78,7 +83,8 @@ class AuditTests(unittest.TestCase):
 
     def test_cash_custom_location_remains_unverified(self):
         folder = self.root / "apps/cash/.state/cash"
-        folder.mkdir(parents=True, mode=0o700)
+        (self.root / "apps/cash/.state").mkdir(parents=True, mode=0o700)
+        folder.mkdir(mode=0o700)
         self.write(folder / "last-backup.json",
                    {"mode": "local", "archive": "20261212T000000Z-" + "a" * 64 + ".tar"})
         self.assertEqual(audit.backup_status(self.root, "cash")["status"], "WARN")
