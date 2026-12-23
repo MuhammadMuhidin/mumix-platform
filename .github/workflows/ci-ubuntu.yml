@@ -51,7 +51,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       PRODUCT_TEST_PORT: 3180
       MUMIX_CI_PARALLEL: "1"
-      RUNNER_ENVIRONMENT: github-hosted
+      MUMIX_UBUNTU_CI: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -96,7 +96,7 @@ jobs:
       MUMIX_CI_SCANNER_NETWORK: shared-ci-order_scanner
       MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-order
       MUMIX_CI_SCANNER_PORT: 53311
-      RUNNER_ENVIRONMENT: github-hosted
+      MUMIX_UBUNTU_CI: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -156,7 +156,7 @@ jobs:
       MUMIX_CI_SCANNER_NETWORK: shared-ci-booking_scanner
       MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-booking
       MUMIX_CI_SCANNER_PORT: 53312
-      RUNNER_ENVIRONMENT: github-hosted
+      MUMIX_UBUNTU_CI: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -216,7 +216,7 @@ jobs:
       MUMIX_CI_SCANNER_NETWORK: shared-ci-cash_scanner
       MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-cash
       MUMIX_CI_SCANNER_PORT: 53310
-      RUNNER_ENVIRONMENT: github-hosted
+      MUMIX_UBUNTU_CI: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -270,7 +270,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       PRODUCT_TEST_PORT: 3161
       MUMIX_CI_PARALLEL: "1"
-      RUNNER_ENVIRONMENT: github-hosted
+      MUMIX_UBUNTU_CI: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -282,17 +282,6 @@ jobs:
       - name: Setup Node 24
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.24.0" }
-      - name: Debug ci_disposable
-        working-directory: apps/kos
-        env:
-          RUNNER_TEMP: ${{ runner.temp }}
-        run: |
-          source ../../infra/runner/ci-environment.sh
-          echo "GITHUB_ACTIONS=$GITHUB_ACTIONS"
-          echo "RUNNER_ENVIRONMENT=$RUNNER_ENVIRONMENT"
-          echo "RUNNER_TEMP=$RUNNER_TEMP"
-          ci_disposable && echo "ci_disposable: PASS" || echo "ci_disposable: FAIL"
-          [[ -n ${RUNNER_TEMP:-} ]] && echo "RUNNER_TEMP: PASS" || echo "RUNNER_TEMP: FAIL"
       - name: Run Kos CI
         working-directory: apps/kos
         env:
@@ -326,7 +315,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       PRODUCT_TEST_PORT: 3171
       MUMIX_CI_PARALLEL: "1"
-      RUNNER_ENVIRONMENT: github-hosted
+      MUMIX_UBUNTU_CI: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -371,7 +360,7 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       PRODUCT_TEST_PORT: 3181
       MUMIX_CI_PARALLEL: "1"
-      RUNNER_ENVIRONMENT: github-hosted
+      MUMIX_UBUNTU_CI: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -417,7 +406,7 @@ jobs:
       MUMIX_CI_SCANNER_NETWORK: shared-ci-shared_scanner
       MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-shared
       MUMIX_CI_SCANNER_PORT: 53313
-      RUNNER_ENVIRONMENT: github-hosted
+      MUMIX_UBUNTU_CI: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
