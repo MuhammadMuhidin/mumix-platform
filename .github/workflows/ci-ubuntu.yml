@@ -29,9 +29,15 @@ jobs:
           fetch-depth: 0
       - name: Cleanup leftover CI resources
         run: |
-          docker ps -a --filter "label=org.mumix.ci.product" -q | xargs -r docker rm -f
-          docker volume ls --filter "label=org.mumix.ci.product" -q | xargs -r docker volume rm
-          docker network ls --filter "label=org.mumix.ci.product" -q | xargs -r docker network rm
+          for product in kos order booking cash laundry absen landing shared; do
+            docker ps -a --filter "name=${product}-test-" -q | xargs -r docker rm -f
+            docker volume ls --filter "name=${product}_test_" -q | xargs -r docker volume rm
+            docker network ls --filter "name=${product}-test-" -q | xargs -r docker network rm
+          done
+          # Also clean up shared scanner CI resources
+          docker ps -a --filter "name=shared-ci-" -q | xargs -r docker rm -f
+          docker volume ls --filter "name=shared-ci_" -q | xargs -r docker volume rm
+          docker network ls --filter "name=shared-ci_" -q | xargs -r docker network rm
       - name: Verify local Docker daemon
         id: prepare
         run: |
