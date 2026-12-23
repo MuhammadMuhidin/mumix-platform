@@ -10,7 +10,7 @@ import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW = (ROOT / ".github/workflows/ci-ubuntu.yml").read_text()
+WORKFLOW = (ROOT / ".github/workflows/ci-runner.yml").read_text()
 GATES = ("landing", "cash", "order", "booking", "kos", "laundry", "absen", "operations")
 
 
@@ -26,14 +26,14 @@ def ordered(source, *markers):
 
 class FlowTests(unittest.TestCase):
     def test_single_full_parallel_workflow(self):
-        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci-ubuntu.yml"])
+        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci-runner.yml"])
         source = WORKFLOW
         self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
         self.assertIn("options: [all, landing, order, booking, cash, kos, laundry, absen, shared]", source)
         self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]),
                          ["preparation", "landing", "order", "booking", "cash", "kos", "laundry", "absen", "shared", "finish"])
-        self.assertIn("group: mumix-ubuntu-ci", source)
+        self.assertIn("group: mumix-linux-64", source)
         self.assertIn("contents: read", source)
         self.assertNotIn("continue-on-error:", source)
         self.assertEqual(re.findall(r"(?m)^    runs-on: (.+)$", source), ["self-hosted"] * 10)

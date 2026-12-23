@@ -40,6 +40,12 @@ jobs:
       MUMIX_CI_PARALLEL: "1"
       MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
       NEXT_TELEMETRY_DISABLED: "1"
+
+      NPM_CONFIG_MAXSOCKETS: "3"
+      NPM_CONFIG_FETCH_RETRIES: "10"
+      NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "30000"
+      NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "300000"
+      NPM_CONFIG_REGISTRY: "https://registry.npmjs.org"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -101,6 +107,12 @@ jobs:
       MUMIX_CI_PARALLEL: "1"
       MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
       NEXT_TELEMETRY_DISABLED: "1"
+
+      NPM_CONFIG_MAXSOCKETS: "3"
+      NPM_CONFIG_FETCH_RETRIES: "10"
+      NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "30000"
+      NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "300000"
+      NPM_CONFIG_REGISTRY: "https://registry.npmjs.org"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -160,6 +172,12 @@ jobs:
       MUMIX_CI_PARALLEL: "1"
       MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
       NEXT_TELEMETRY_DISABLED: "1"
+
+      NPM_CONFIG_MAXSOCKETS: "3"
+      NPM_CONFIG_FETCH_RETRIES: "10"
+      NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "30000"
+      NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "300000"
+      NPM_CONFIG_REGISTRY: "https://registry.npmjs.org"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -218,6 +236,12 @@ jobs:
       MUMIX_CI_PARALLEL: "1"
       MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
       NEXT_TELEMETRY_DISABLED: "1"
+
+      NPM_CONFIG_MAXSOCKETS: "3"
+      NPM_CONFIG_FETCH_RETRIES: "10"
+      NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "30000"
+      NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "300000"
+      NPM_CONFIG_REGISTRY: "https://registry.npmjs.org"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -287,6 +311,12 @@ jobs:
       MUMIX_CI_PARALLEL: "1"
       MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
       NEXT_TELEMETRY_DISABLED: "1"
+
+      NPM_CONFIG_MAXSOCKETS: "3"
+      NPM_CONFIG_FETCH_RETRIES: "10"
+      NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "30000"
+      NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "300000"
+      NPM_CONFIG_REGISTRY: "https://registry.npmjs.org"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -345,6 +375,12 @@ jobs:
       MUMIX_CI_PARALLEL: "1"
       MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
       NEXT_TELEMETRY_DISABLED: "1"
+
+      NPM_CONFIG_MAXSOCKETS: "3"
+      NPM_CONFIG_FETCH_RETRIES: "10"
+      NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "30000"
+      NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "300000"
+      NPM_CONFIG_REGISTRY: "https://registry.npmjs.org"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -403,6 +439,12 @@ jobs:
       MUMIX_CI_PARALLEL: "1"
       MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}
       NEXT_TELEMETRY_DISABLED: "1"
+
+      NPM_CONFIG_MAXSOCKETS: "3"
+      NPM_CONFIG_FETCH_RETRIES: "10"
+      NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "30000"
+      NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "300000"
+      NPM_CONFIG_REGISTRY: "https://registry.npmjs.org"
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
