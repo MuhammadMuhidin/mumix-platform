@@ -19,7 +19,7 @@ class BackupTests(unittest.TestCase):
             work = root / "work"
             work.mkdir()
             destination = root / "destination"
-            destination.mkdir()
+            destination.mkdir(mode=0o700)
             (work / "database.dump").write_bytes(b"db")
             with tarfile.open(work / "objects.tar", "w") as archive:
                 member = tarfile.TarInfo("inventory.json")

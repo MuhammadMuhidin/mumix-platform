@@ -10,7 +10,7 @@ import textwrap
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOW = (ROOT / ".github/workflows/ci.yml").read_text()
+WORKFLOW = (ROOT / ".github/workflows/ci-ubuntu.yml").read_text()
 GATES = ("landing", "cash", "order", "booking", "kos", "laundry", "absen", "operations")
 
 
@@ -26,14 +26,14 @@ def ordered(source, *markers):
 
 class FlowTests(unittest.TestCase):
     def test_single_full_parallel_workflow(self):
-        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci.yml"])
+        self.assertEqual(sorted(p.name for p in (ROOT / ".github/workflows").glob("*.yml")), ["ci-ubuntu.yml"])
         source = WORKFLOW
         self.assertIn("workflow_dispatch:", source)
         self.assertNotRegex(source, r"(?m)^  (push|pull_request|pull_request_target|schedule|workflow_call):")
         self.assertIn("options: [all, landing, order, booking, cash, kos, laundry, absen, shared]", source)
         self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):$", source.split("\njobs:\n", 1)[1]),
                          ["preparation", "landing", "order", "booking", "cash", "kos", "laundry", "absen", "shared", "finish"])
-        self.assertIn("group: mumix-v1-wsl-ci", source)
+        self.assertIn("group: mumix-ubuntu-ci", source)
         self.assertIn("contents: read", source)
         self.assertNotIn("continue-on-error:", source)
         self.assertEqual(re.findall(r"(?m)^    runs-on: (.+)$", source), ["self-hosted"] * 10)
@@ -46,13 +46,13 @@ class FlowTests(unittest.TestCase):
             self.assertIn("runs-on: self-hosted", section)
             self.assertIn(f"inputs.product == '{product}'", section)
             self.assertIn("persist-credentials: false", section)
-            ordered(section, "wsl-ci.sh preflight", "wsl-ci.sh start-full",
+            ordered(section, "ubuntu-ci.sh preflight", "ubuntu-ci.sh start-full",
                     *(f"full/{product}.sh {stage}" for stage in ("setup", "lint", "typecheck", "unit", "build", "integration", "e2e", "security", "cleanup")),
-                    "wsl-ci.sh stop-full", "wsl-ci.sh assert-clean")
+                    "ubuntu-ci.sh stop-full", "ubuntu-ci.sh assert-clean")
             self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", section)
         self.assertIn("needs: [preparation, landing, order, booking, cash, kos, laundry, absen, shared]", source)
         self.assertIn("infra/runner/final-gate.py", source)
-        self.assertIn("wsl-ci.sh finish", source)
+        self.assertIn("ubuntu-ci.sh finish", source)
         self.assertEqual(source.count("MUMIX_CI_DAEMON_ID: ${{ needs.preparation.outputs.daemon }}"), 9)
         self.assertIn("scan-source.sh shared", source)
         shared = re.search(r"(?ms)^  shared:\n(.*?)(?=^  finish:)", source).group(1)
@@ -409,7 +409,7 @@ esac
                 gate.verify(selection, {})
 
     def test_shared_scanner_lifecycle(self):
-        lifecycle = (ROOT / "infra/runner/wsl-ci.sh").read_text()
+        lifecycle = (ROOT / "infra/runner/ubuntu-ci.sh").read_text()
         ordered(lifecycle, "start-full)", "manage.sh build", "manage.sh start-dev",
                 "stop-full)", "manage.sh cleanup-ci-dev", "verify_clean")
         scanner = (ROOT / "infra/scanner/manage.sh").read_text()
