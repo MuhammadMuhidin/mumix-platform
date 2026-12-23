@@ -54,7 +54,7 @@ curl --fail --silent --show-error --max-time 45 "http://localhost:3140/login" | 
 bash infra/local.sh exec -T frontend node --input-type=module < ../../infra/scanner/probe.mjs
 }
 phase_e2e() {
-if [[ ${MUMIX_WSL_CI:-} == 1 ]]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
+if [[ ${MUMIX_UBUNTU_CI:-} == 1 ]]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
 ORDER_TEST_ADMIN_FILE="$phase_root/admin-username" bash tests/e2e/run.sh
 }
 phase_dependency() {

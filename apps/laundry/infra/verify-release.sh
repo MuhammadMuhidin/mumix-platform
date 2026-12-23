@@ -96,7 +96,7 @@ phase_e2e() {
 load_laundry
 fixture_password=$(cat "$phase_root/admin-password")
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$fixture_password"; fi
-if [[ ${MUMIX_WSL_CI:-} == 1 ]]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
+if [[ ${MUMIX_UBUNTU_CI:-} == 1 ]]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
 fixture_key=$(sed -n 's/^SMTP_OUTBOX_KEY=//p' "$phase_root/.env.smtp.laundry")
 [[ $fixture_key =~ ^[a-f0-9]{64}$ ]]
 PRODUCT_TEST_ONLY=1 PRODUCT_TEST_ORIGIN="http://127.0.0.1:$port" PRODUCT_TEST_ADMIN_PASSWORD="$fixture_password" \

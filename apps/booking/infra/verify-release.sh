@@ -123,7 +123,7 @@ phase_e2e() {
 load_booking
 fixture_password=$(cat "$phase_root/admin-password")
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$fixture_password"; fi
-if [[ ${MUMIX_WSL_CI:-} == 1 ]]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
+if [[ ${MUMIX_UBUNTU_CI:-} == 1 ]]; then npx playwright install chromium; else npx playwright install --with-deps chromium; fi
 fixture_key=$(sed -n 's/^SMTP_OUTBOX_KEY=//p' "$phase_root/.env.smtp.booking")
 [[ $fixture_key =~ ^[a-f0-9]{64}$ ]]
 BOOKING_TEST_ONLY=1 BOOKING_TEST_ORIGIN="http://127.0.0.1:$port" BOOKING_TEST_ADMIN_PASSWORD="$fixture_password" \

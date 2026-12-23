@@ -2,7 +2,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 # Shared contract tests contain mocked hosted/local environments. Do not leak
-# live WSL scanner settings into those fixtures.
+# live scanner settings into those fixtures.
 unset MUMIX_CI_PARALLEL MUMIX_CI_SCANNER_NETWORK MUMIX_CI_SCANNER_IMAGE MUMIX_CI_SCANNER_PORT MUMIX_CI_DAEMON_ID MUMIX_FULL_WORKER
 while IFS= read -r -d '' script; do
   case "$script" in *.sh) bash -n "$script" ;; *.mjs) node --check "$script" ;; esac
