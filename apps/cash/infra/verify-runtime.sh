@@ -1,10 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-source ../../infra/runner/ci-environment.sh
-ci_disposable || {
-  echo 'Cash runtime verification requires a disposable CI runner.' >&2; exit 2;
-}
 [[ -f .local/stack.env && ! -L .local/stack.env ]]
 revision=$(git rev-parse HEAD)
 export APP_IMAGE="cash-frontend:$revision" OPERATOR_IMAGE="cash-operator:$revision"

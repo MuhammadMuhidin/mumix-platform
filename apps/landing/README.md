@@ -6,7 +6,7 @@ Astro and Tailwind build static pages. Non-root Nginx serves the output on port 
 
 ## Development
 
-From `apps/landing` run `npm ci`, `npm ci --prefix tooling`, `npm run lint`, `npm run typecheck`, `npm run build` and `npm test`. The [Ubuntu Native workflow](../../infra/runner/README.md) also checks navigation, all six destinations, overflow, desktop and mobile layouts, HTTP 404, `/healthz` and image security.
+From `apps/landing` run `npm ci`, `npm ci --prefix tooling`, `npm run lint`, `npm run typecheck`, `npm run build` and `npm test`. The [Ubuntu Native workflow] also checks navigation, all six destinations, overflow, desktop and mobile layouts, HTTP 404, `/healthz` and image security.
 
 ## Operations
 

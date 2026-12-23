@@ -17,4 +17,4 @@ Use stable event keys and Message-IDs. Claim work with `FOR UPDATE SKIP LOCKED`,
 
 Limit new notification claims to 60 per product per WIB day. Reserve the last ten for account security. Schedule reminders seven days and one day before expiry at 08:00 WIB. Stop at local day end or the actual deadline, whichever comes first. Preserve the separate recovery flow.
 
-Test rollback, duplicate events, lease expiry, stale claims, quota boundaries, retries and recipient changes. Use disposable fixtures and the [shared CI gates](../../infra/runner/README.md).
+Test rollback, duplicate events, lease expiry, stale claims, quota boundaries, retries and recipient changes. Use disposable fixtures and the [shared CI gates].

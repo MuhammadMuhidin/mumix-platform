@@ -165,8 +165,5 @@ if [[ -f $phase_root/owned ]]; then
   load_booking || return 1
   dc --profile provision down --volumes --remove-orphans
 fi
-if ci_disposable; then
-  bash ../../infra/scanner/manage.sh cleanup-ci-dev
-fi
 }
 run_product_phases "$@"

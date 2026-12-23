@@ -11,8 +11,6 @@ help:
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
 		'  smtp-config  Siapkan Gmail SMTP dan enam kunci outbox (interaktif).' \
 		'  smtp-verify  Verifikasi SMTP dari host atau container terpilih (PRODUCT=order|booking|cash|kos|laundry|absen).' \
-		'  runner-start  Siapkan runner CI; pilih satu produk atau all di GitHub Actions.' \
-		'  runner-stop   Penghentian darurat runner dan cleanup stack CI.' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
 		'  build     Build image produk. Tidak menjalankan container.' \
 		'  deploy    Instalasi awal: validasi, build, rollout, dan verifikasi internal.' \
@@ -44,13 +42,6 @@ help:
 		'  make update PRODUCT=all' \
 		'  make resources PRODUCT=cash' \
 		'  make verify PRODUCT=cash VERIFY_PUBLIC=1' \
-		'' \
-		'Runner CI (tanpa PRODUCT):' \
-		'  make runner-start  PAT dan CPU/RAM dari infra/runner/.env; pilih produk atau all pada Lightweight CI.' \
-		'  make runner-stop   Opsional jika batal, macet, atau cleanup gagal.' \
-		'  - Cek limit CI: python3 -B infra/runner/runner_config.py show.' \
-		'  - Setelah job selesai, runner dan fixture dihapus otomatis.' \
-		'' \
 		'Catatan:' \
 		'  - Build terpisah opsional; deploy/update membangun image jika diperlukan.' \
 		'  - Config seluruh platform mengisi secret dan resource awal otomatis; masukkan WA dan Gmail App Password bila belum tersedia.' \
@@ -96,10 +87,6 @@ scanner-config scanner-resources scanner-build scanner-deploy scanner-status sca
 .PHONY: resource-adjust
 resource-adjust:
 	@python3 infra/deploy/resource_adjust.py
-
-.PHONY: runner-start runner-stop
-runner-start runner-stop:
-	@bash infra/runner/manage.sh $(@:runner-%=%)
 
 .PHONY: smtp-config smtp-verify
 smtp-config smtp-verify:

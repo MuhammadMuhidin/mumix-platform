@@ -116,7 +116,7 @@ Use 160ms for control feedback, 200ms for interactive transitions and 240ms for 
 
 Edit the source in [design-system](design-system/README.md), run `python3 -B design-system/sync-brand.py` and verify with `--check`. Keep generated copies in each independent build context. Product adapters keep their query, authorization, routing, data and domain-specific presentation contracts.
 
-Check desktop and mobile in the browser, including hover, press, navigation, keyboard focus, reduced motion, empty and populated plans. Use the platform gates defined in [Platform CI (Ubuntu Native)](infra/runner/README.md).
+Check desktop and mobile in the browser, including hover, press, navigation, keyboard focus, reduced motion, empty and populated plans. Use the platform gates defined in [Platform CI (Ubuntu Native)].
 
 Design references [Linear design analysis](https://github.com/VoltAgent/awesome-design-md/blob/main/design-md/linear.app/DESIGN.md) and [DESIGN.md format](https://github.com/google-labs-code/design.md).
 
