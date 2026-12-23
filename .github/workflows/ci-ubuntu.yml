@@ -244,7 +244,7 @@ jobs:
           bash manage.sh cleanup-ci-dev
 
   # ============================================================
-  # KOS (Mumix Kos) - verify-release.sh
+  # KOS (Mumix Kos) - verify-release.sh (no scanner)
   # ============================================================
   kos:
     name: Kos
@@ -258,9 +258,6 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       PRODUCT_TEST_PORT: 3161
       MUMIX_CI_PARALLEL: "1"
-      MUMIX_CI_SCANNER_NETWORK: shared-ci-kos_scanner
-      MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-kos
-      MUMIX_CI_SCANNER_PORT: 53314
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -268,17 +265,10 @@ jobs:
       - name: Preflight
         run: |
           docker info >/dev/null
-          for port in 3161 53314; do
-            ss -H -ltn "sport = :$port" | grep -q . && { echo "Port $port in use"; exit 1; } || true
-          done
+          ss -H -ltn "sport = :3161" | grep -q . && { echo "Port 3161 in use"; exit 1; } || true
       - name: Setup Node 24
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.24.0" }
-      - name: Start scanner
-        run: |
-          cd /home/muhidin/mumix-platform/infra/scanner
-          bash manage.sh build
-          bash manage.sh start-dev
       - name: Run Kos CI
         working-directory: apps/kos
         run: |
@@ -294,14 +284,9 @@ jobs:
           bash infra/verify-release.sh --ci-phase source
           bash infra/verify-release.sh --ci-phase image
           bash infra/verify-release.sh --ci-phase cleanup
-      - name: Cleanup scanner
-        if: always()
-        run: |
-          cd /home/muhidin/mumix-platform/infra/scanner
-          bash manage.sh cleanup-ci-dev
 
   # ============================================================
-  # LAUNDRY (Mumix Laundry) - verify-release.sh
+  # LAUNDRY (Mumix Laundry) - verify-release.sh (no scanner)
   # ============================================================
   laundry:
     name: Laundry
@@ -315,9 +300,6 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       PRODUCT_TEST_PORT: 3171
       MUMIX_CI_PARALLEL: "1"
-      MUMIX_CI_SCANNER_NETWORK: shared-ci-laundry_scanner
-      MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-laundry
-      MUMIX_CI_SCANNER_PORT: 53315
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -325,17 +307,10 @@ jobs:
       - name: Preflight
         run: |
           docker info >/dev/null
-          for port in 3171 53315; do
-            ss -H -ltn "sport = :$port" | grep -q . && { echo "Port $port in use"; exit 1; } || true
-          done
+          ss -H -ltn "sport = :3171" | grep -q . && { echo "Port 3171 in use"; exit 1; } || true
       - name: Setup Node 24
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.24.0" }
-      - name: Start scanner
-        run: |
-          cd /home/muhidin/mumix-platform/infra/scanner
-          bash manage.sh build
-          bash manage.sh start-dev
       - name: Run Laundry CI
         working-directory: apps/laundry
         run: |
@@ -351,14 +326,9 @@ jobs:
           bash infra/verify-release.sh --ci-phase source
           bash infra/verify-release.sh --ci-phase image
           bash infra/verify-release.sh --ci-phase cleanup
-      - name: Cleanup scanner
-        if: always()
-        run: |
-          cd /home/muhidin/mumix-platform/infra/scanner
-          bash manage.sh cleanup-ci-dev
 
   # ============================================================
-  # ABSEN (Mumix Absen) - verify-release.sh
+  # ABSEN (Mumix Absen) - verify-release.sh (no scanner)
   # ============================================================
   absen:
     name: Absen
@@ -372,9 +342,6 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       PRODUCT_TEST_PORT: 3181
       MUMIX_CI_PARALLEL: "1"
-      MUMIX_CI_SCANNER_NETWORK: shared-ci-absen_scanner
-      MUMIX_CI_SCANNER_IMAGE: shared-scanner:20261217-shared1-ci-absen
-      MUMIX_CI_SCANNER_PORT: 53316
     steps:
       - name: Checkout
         uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd
@@ -382,17 +349,10 @@ jobs:
       - name: Preflight
         run: |
           docker info >/dev/null
-          for port in 3181 53316; do
-            ss -H -ltn "sport = :$port" | grep -q . && { echo "Port $port in use"; exit 1; } || true
-          done
+          ss -H -ltn "sport = :3181" | grep -q . && { echo "Port 3181 in use"; exit 1; } || true
       - name: Setup Node 24
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.24.0" }
-      - name: Start scanner
-        run: |
-          cd /home/muhidin/mumix-platform/infra/scanner
-          bash manage.sh build
-          bash manage.sh start-dev
       - name: Run Absen CI
         working-directory: apps/absen
         run: |
@@ -408,11 +368,6 @@ jobs:
           bash infra/verify-release.sh --ci-phase source
           bash infra/verify-release.sh --ci-phase image
           bash infra/verify-release.sh --ci-phase cleanup
-      - name: Cleanup scanner
-        if: always()
-        run: |
-          cd /home/muhidin/mumix-platform/infra/scanner
-          bash manage.sh cleanup-ci-dev
 
   # ============================================================
   # SHARED PLATFORM
