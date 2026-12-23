@@ -20,7 +20,7 @@ Use the [shared authentication contract](../../infra/deploy/CONSISTENCY.md), [ma
 
 ## Development
 
-From `apps/cash` on a disposable host with Node 24 and Docker, run `npm ci`, `make migrate` and `make dev`. Use `npm exec -- playwright install --with-deps chromium` on the test host. Run `make test`, `npm run build`, `npm audit --audit-level=high` and the [cash CI job]. Use synthetic data only.
+From `apps/cash` on a disposable host with Node 24 and Docker, run `npm ci`, `make migrate` and `make dev`. Use `npm exec -- playwright install --with-deps chromium` on the test host. Run `make test`, `npm run build`, `npm audit --audit-level=high` and the [cash CI job](../../infra/runner/README.md). Use synthetic data only.
 
 ## Operations
 

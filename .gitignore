@@ -30,7 +30,7 @@ test-results/
 playwright-report/
 blob-report/
 
-# Python (infra/deploy, infra/scanner)
+# Python (infra/deploy, infra/runner, infra/scanner)
 __pycache__/
 *.py[cod]
 .venv/

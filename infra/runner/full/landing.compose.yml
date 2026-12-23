@@ -1,0 +1,4 @@
+# Only the Ubuntu Native Full CI job loads this overlay.
+services:
+  frontend:
+    ports: ["127.0.0.1:3180:8080"]

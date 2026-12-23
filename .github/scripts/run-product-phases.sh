@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Sourced by product verification scripts; CI uses private, revision-bound phase state.
+source "$(dirname -- "${BASH_SOURCE[0]}")/../../infra/runner/ci-environment.sh"
 PRODUCT_PHASES=(preflight install lint typecheck unit build integration e2e dependency source image)
 # Use pass-through environment variables so docker compose arguments never
 # contain generated passwords. Limit exports to the disposable test process.
@@ -54,7 +55,7 @@ run_product_phases() {
     return
   fi
   [[ $# == 2 && $1 == --ci-phase ]] || { echo 'Invalid verification argument' >&2; return 2; }
-  { [[ -n ${RUNNER_TEMP:-} ]]; } || {
+  { ci_disposable && [[ -n ${RUNNER_TEMP:-} ]]; } || {
     echo 'Individual phases require a disposable CI runner' >&2
     return 2
   }
