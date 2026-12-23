@@ -282,6 +282,17 @@ jobs:
       - name: Setup Node 24
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with: { node-version: "24.24.0" }
+      - name: Debug ci_disposable
+        working-directory: apps/kos
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          source ../../infra/runner/ci-environment.sh
+          echo "GITHUB_ACTIONS=$GITHUB_ACTIONS"
+          echo "RUNNER_ENVIRONMENT=$RUNNER_ENVIRONMENT"
+          echo "RUNNER_TEMP=$RUNNER_TEMP"
+          ci_disposable && echo "ci_disposable: PASS" || echo "ci_disposable: FAIL"
+          [[ -n ${RUNNER_TEMP:-} ]] && echo "RUNNER_TEMP: PASS" || echo "RUNNER_TEMP: FAIL"
       - name: Run Kos CI
         working-directory: apps/kos
         env:
