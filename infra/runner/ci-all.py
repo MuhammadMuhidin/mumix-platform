@@ -98,9 +98,9 @@ if __name__ == "__main__":
     product = os.environ.get("PRODUCT", "all")
     if mode not in ("light", "full") or product not in (*PRODUCTS, "all"):
         sys.exit("Invalid CI mode or product")
-    parallel = os.environ.get("MUMIX_WSL_CI") == "1"
+    parallel = os.environ.get("MUMIX_UBUNTU_CI") == "1"
     if mode == "full" and not parallel:
-        sys.exit("Full coordinator requires guarded WSL")
+        sys.exit("Full coordinator requires guarded Ubuntu native")
     selected = PRODUCTS if product == "all" else (product,)
     raise SystemExit(run_all(lambda stage, p: execute(stage, p, mode),
                              lambda results: report(results, mode),

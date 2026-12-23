@@ -4,7 +4,7 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 root=$PWD
 source "$root/infra/runner/ci-environment.sh"
-if [[ ${MUMIX_WSL_CI:-} == 1 ]]; then
+if [[ ${MUMIX_UBUNTU_CI:-} == 1 ]]; then
   ci_disposable
   [[ "$root" == "$(realpath "${GITHUB_WORKSPACE:?}")" && -n ${RUNNER_TEMP:-} && $(id -u) != 0 ]]
   npm_config_cache="$RUNNER_TEMP/mumix-v1-npm-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}-${2:?}"
@@ -16,7 +16,7 @@ fi
 [[ "$(node --version)" == v24.24.0 ]]
 export CI=true NODE_OPTIONS=--max-old-space-size=1536 npm_config_cache
 export NEXT_TELEMETRY_DISABLED=1
-# Each product retains ordered stages; WSL products run independently.
+# Each product retains ordered stages; products run independently.
 stage="${1:-}"
 product="${2:-}"
 case "$stage" in setup|lint|typecheck|unit|integration|security|cleanup|cleanup-all) ;; *) exit 2;; esac
@@ -42,11 +42,11 @@ npm_install(){
 }
 if [[ "$stage" == cleanup-all ]]; then
   # Extra cleanup is restricted to the disposable Actions checkout.
-  if [[ ${MUMIX_WSL_CI:-} != 1 ]]; then [[ "$root" == /home/runner/_work/* && "$root" == "${GITHUB_WORKSPACE:-}" ]]; fi
+  if [[ ${MUMIX_UBUNTU_CI:-} != 1 ]]; then [[ "$root" == /home/runner/_work/* && "$root" == "${GITHUB_WORKSPACE:-}" ]]; fi
   bash "$root/infra/runner/ci-light.sh" cleanup "$product"
   git -C "$root" clean -ffdx -- "apps/$product"
   rm -rf -- "$npm_config_cache"
-  if [[ ${MUMIX_WSL_CI:-} != 1 ]]; then rm -rf -- /home/runner/.cache; fi
+  if [[ ${MUMIX_UBUNTU_CI:-} != 1 ]]; then rm -rf -- /home/runner/.cache; fi
   case "$product" in
     order|booking|cash|kos|laundry|absen) bash "$root/infra/runner/integration.sh" "cleanup-$product" ;;
   esac
@@ -81,7 +81,7 @@ case "$stage" in
     ;;
   cleanup)
     rm -rf -- node_modules .next "$npm_config_cache"
-    if [[ ${MUMIX_WSL_CI:-} != 1 ]]; then rm -rf -- /home/runner/.cache; fi
+    if [[ ${MUMIX_UBUNTU_CI:-} != 1 ]]; then rm -rf -- /home/runner/.cache; fi
     if [[ "$product" == landing ]]; then rm -rf -- tooling/node_modules; fi
     ;;
 esac

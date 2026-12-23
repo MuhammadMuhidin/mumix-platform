@@ -46,8 +46,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: WSL isolation preflight
-        id: wsl
+      - name: Isolation preflight
+        id: preflight
         run: bash infra/runner/ubuntu-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -79,16 +79,16 @@ jobs:
         id: security
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh security
       - name: Runtime diagnostics
-        if: failure() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        if: failure() && steps.preflight.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh diagnostics
       - name: 09 · Cleanup product
-        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        if: always() && steps.preflight.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/landing.sh cleanup
       - name: Cleanup product fixtures
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh stop-full
       - name: Verify product clean
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh assert-clean
   order:
     name: Order
@@ -107,8 +107,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: WSL isolation preflight
-        id: wsl
+      - name: Isolation preflight
+        id: preflight
         run: bash infra/runner/ubuntu-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -141,13 +141,13 @@ jobs:
         if: ${{ !cancelled() && steps.integration.outcome == 'success' }}
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh security
       - name: 09 · Cleanup product
-        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        if: always() && steps.preflight.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/order.sh cleanup
       - name: Cleanup product fixtures
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh stop-full
       - name: Verify product clean
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh assert-clean
   booking:
     name: Booking
@@ -166,8 +166,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: WSL isolation preflight
-        id: wsl
+      - name: Isolation preflight
+        id: preflight
         run: bash infra/runner/ubuntu-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -199,13 +199,13 @@ jobs:
         id: security
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh security
       - name: 09 · Cleanup product
-        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        if: always() && steps.preflight.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/booking.sh cleanup
       - name: Cleanup product fixtures
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh stop-full
       - name: Verify product clean
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh assert-clean
   cash:
     name: Cash
@@ -224,8 +224,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: WSL isolation preflight
-        id: wsl
+      - name: Isolation preflight
+        id: preflight
         run: bash infra/runner/ubuntu-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -258,7 +258,7 @@ jobs:
         if: ${{ !cancelled() && (steps.build.outcome == 'success' || steps.build.outcome == 'failure') }}
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh security
       - name: Save security reports
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: cash-security-${{ github.run_attempt }}
@@ -268,13 +268,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
       - name: 09 · Cleanup product
-        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        if: always() && steps.preflight.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/cash.sh cleanup
       - name: Cleanup product fixtures
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh stop-full
       - name: Verify product clean
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh assert-clean
   kos:
     name: Kos
@@ -293,8 +293,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: WSL isolation preflight
-        id: wsl
+      - name: Isolation preflight
+        id: preflight
         run: bash infra/runner/ubuntu-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -326,13 +326,13 @@ jobs:
         id: security
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh security
       - name: 09 · Cleanup product
-        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        if: always() && steps.preflight.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/kos.sh cleanup
       - name: Cleanup product fixtures
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh stop-full
       - name: Verify product clean
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh assert-clean
   laundry:
     name: Laundry
@@ -351,8 +351,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: WSL isolation preflight
-        id: wsl
+      - name: Isolation preflight
+        id: preflight
         run: bash infra/runner/ubuntu-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -384,13 +384,13 @@ jobs:
         id: security
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh security
       - name: 09 · Cleanup product
-        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        if: always() && steps.preflight.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/laundry.sh cleanup
       - name: Cleanup product fixtures
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh stop-full
       - name: Verify product clean
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh assert-clean
   absen:
     name: Absen
@@ -409,8 +409,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: WSL isolation preflight
-        id: wsl
+      - name: Isolation preflight
+        id: preflight
         run: bash infra/runner/ubuntu-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -442,13 +442,13 @@ jobs:
         id: security
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh security
       - name: 09 · Cleanup product
-        if: always() && steps.wsl.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
+        if: always() && steps.preflight.outputs.ready == 'true' && steps.setup.outcome != 'skipped'
         run: MUMIX_FULL_WORKER=1 bash infra/runner/full/absen.sh cleanup
       - name: Cleanup product fixtures
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh stop-full
       - name: Verify product clean
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh assert-clean
   shared:
     name: Shared Platform
@@ -465,8 +465,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: WSL isolation preflight
-        id: wsl
+      - name: Isolation preflight
+        id: preflight
         run: bash infra/runner/ubuntu-ci.sh preflight
       - name: Node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
@@ -482,10 +482,10 @@ jobs:
       - name: Shared scanner image security
         run: bash .github/scripts/scan-images.sh "$MUMIX_CI_SCANNER_IMAGE"
       - name: Cleanup shared fixtures
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh stop-full
       - name: Verify shared resources clean
-        if: always() && steps.wsl.outputs.ready == 'true'
+        if: always() && steps.preflight.outputs.ready == 'true'
         run: bash infra/runner/ubuntu-ci.sh assert-clean
   finish:
     name: Finish

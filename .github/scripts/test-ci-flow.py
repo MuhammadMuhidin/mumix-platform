@@ -49,7 +49,7 @@ class FlowTests(unittest.TestCase):
             ordered(section, "ubuntu-ci.sh preflight", "ubuntu-ci.sh start-full",
                     *(f"full/{product}.sh {stage}" for stage in ("setup", "lint", "typecheck", "unit", "build", "integration", "e2e", "security", "cleanup")),
                     "ubuntu-ci.sh stop-full", "ubuntu-ci.sh assert-clean")
-            self.assertIn("if: always() && steps.wsl.outputs.ready == 'true'", section)
+            self.assertIn("if: always() && steps.preflight.outputs.ready == 'true'", section)
         self.assertIn("needs: [preparation, landing, order, booking, cash, kos, laundry, absen, shared]", source)
         self.assertIn("infra/runner/final-gate.py", source)
         self.assertIn("ubuntu-ci.sh finish", source)

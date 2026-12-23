@@ -125,7 +125,6 @@ case "${1:-}" in
       done
     fi
     for cmd in git python3 make curl; do command -v "$cmd" >/dev/null; done
-    printf 'MUMIX_WSL_CI=1\n' >> "${GITHUB_ENV:?}"
     printf 'MUMIX_UBUNTU_CI=1\n' >> "${GITHUB_ENV:?}"
     if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then parallel_environment >> "$GITHUB_ENV"; fi
     printf 'ready=true\n' >> "${GITHUB_OUTPUT:?}"

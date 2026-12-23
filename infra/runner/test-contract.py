@@ -280,7 +280,7 @@ prepare_images
                 self.assertNotIn("security", calls["order"])
 
     def test_lightweight_fixture_isolation(self):
-        runner = (ROOT / "wsl-ci.sh").read_text()
+        runner = (ROOT / "ubuntu-ci.sh").read_text()
         integration = (ROOT / "integration.sh").read_text()
         for product, port in (("order", 55441), ("booking", 55442), ("cash", 55443), ("kos", 55444), ("laundry", 55445), ("absen", 55446)):
             self.assertIn(f"{product}) echo {port}", runner)

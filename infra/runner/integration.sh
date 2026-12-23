@@ -7,7 +7,7 @@ product="${1#cleanup-}"
 case "$product" in order|booking|cash|kos|laundry|absen) ;; *) exit 2 ;; esac
 cluster=mumix-ci-disposable
 export PGPORT=5432
-if [[ ${MUMIX_WSL_CI:-} == 1 ]]; then
+if [[ ${MUMIX_UBUNTU_CI:-} == 1 ]]; then
   source infra/runner/ci-environment.sh
   ci_disposable
   case "$product" in order) PGPORT=55441 ;; booking) PGPORT=55442 ;; cash) PGPORT=55443 ;; kos) PGPORT=55444 ;; laundry) PGPORT=55445 ;; absen) PGPORT=55446 ;; esac
