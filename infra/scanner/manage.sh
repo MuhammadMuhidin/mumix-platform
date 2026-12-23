@@ -89,9 +89,9 @@ verify_scanner() {
 if [[ ${MUMIX_FULL_WORKER:-} == 1 && $action =~ ^(build|start-dev|cleanup-ci-dev)$ ]]; then
   ci_disposable
   case "$action" in
-    build) docker image inspect "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261217-shared1}" >/dev/null ;;
-    start-dev) guard_resources; verify_scanner ;;
-    cleanup-ci-dev) : ;;
+    build) "${compose[@]}" build scanner ;;
+    start-dev) export SHARED_SCANNER_CPUS=1 SHARED_SCANNER_MEMORY=3g; "${compose[@]}" up -d --no-build --wait --wait-timeout 420 scanner ;;
+    cleanup-ci-dev) hosted_ci; guard_resources; exec "${compose[@]}" down --volumes ;;
   esac
   exit
 fi

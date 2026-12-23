@@ -414,8 +414,8 @@ esac
                 "stop-full)", "manage.sh cleanup-ci-dev", "verify_clean")
         scanner = (ROOT / "infra/scanner/manage.sh").read_text()
         self.assertIn("MUMIX_FULL_WORKER", scanner)
-        self.assertIn("start-dev) guard_resources; verify_scanner", scanner)
-        self.assertIn("cleanup-ci-dev) :", scanner)
+        self.assertIn('"${compose[@]}" up -d --no-build --wait --wait-timeout 420 scanner', scanner)
+        self.assertIn('cleanup-ci-dev) hosted_ci; guard_resources; exec "${compose[@]}" down --volumes', scanner)
 
 
 if __name__ == "__main__":
