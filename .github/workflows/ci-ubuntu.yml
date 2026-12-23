@@ -119,19 +119,14 @@ jobs:
         working-directory: apps/order
         env:
           RUNNER_TEMP: ${{ runner.temp }}
+          MUMIX_WSL_CI: "1"
         run: |
-          bash infra/verify-release.sh --ci-phase preflight
-          bash infra/verify-release.sh --ci-phase install
-          bash infra/verify-release.sh --ci-phase lint
-          bash infra/verify-release.sh --ci-phase typecheck
-          bash infra/verify-release.sh --ci-phase unit
-          bash infra/verify-release.sh --ci-phase build
-          bash infra/verify-release.sh --ci-phase integration
-          bash infra/verify-release.sh --ci-phase e2e
-          bash infra/verify-release.sh --ci-phase dependency
-          bash infra/verify-release.sh --ci-phase source
-          bash infra/verify-release.sh --ci-phase image
-          bash infra/verify-release.sh --ci-phase cleanup
+          source ../../infra/runner/ci-environment.sh
+          ci_disposable
+          export CI_RUN_E2E=true
+          for phase in preflight install lint typecheck unit build integration e2e dependency source image cleanup; do
+            bash infra/verify-release.sh --ci-phase "$phase"
+          done
       - name: Cleanup scanner
         if: always()
         run: |
@@ -179,19 +174,14 @@ jobs:
         working-directory: apps/booking
         env:
           RUNNER_TEMP: ${{ runner.temp }}
+          MUMIX_WSL_CI: "1"
         run: |
-          bash infra/verify-release.sh --ci-phase preflight
-          bash infra/verify-release.sh --ci-phase install
-          bash infra/verify-release.sh --ci-phase lint
-          bash infra/verify-release.sh --ci-phase typecheck
-          bash infra/verify-release.sh --ci-phase unit
-          bash infra/verify-release.sh --ci-phase build
-          bash infra/verify-release.sh --ci-phase integration
-          bash infra/verify-release.sh --ci-phase e2e
-          bash infra/verify-release.sh --ci-phase dependency
-          bash infra/verify-release.sh --ci-phase source
-          bash infra/verify-release.sh --ci-phase image
-          bash infra/verify-release.sh --ci-phase cleanup
+          source ../../infra/runner/ci-environment.sh
+          ci_disposable
+          export CI_RUN_E2E=true
+          for phase in preflight install lint typecheck unit build integration e2e dependency source image cleanup; do
+            bash infra/verify-release.sh --ci-phase "$phase"
+          done
       - name: Cleanup scanner
         if: always()
         run: |
@@ -286,19 +276,14 @@ jobs:
         working-directory: apps/kos
         env:
           RUNNER_TEMP: ${{ runner.temp }}
+          MUMIX_WSL_CI: "1"
         run: |
-          bash infra/verify-release.sh --ci-phase preflight
-          bash infra/verify-release.sh --ci-phase install
-          bash infra/verify-release.sh --ci-phase lint
-          bash infra/verify-release.sh --ci-phase typecheck
-          bash infra/verify-release.sh --ci-phase unit
-          bash infra/verify-release.sh --ci-phase build
-          bash infra/verify-release.sh --ci-phase integration
-          bash infra/verify-release.sh --ci-phase e2e
-          bash infra/verify-release.sh --ci-phase dependency
-          bash infra/verify-release.sh --ci-phase source
-          bash infra/verify-release.sh --ci-phase image
-          bash infra/verify-release.sh --ci-phase cleanup
+          source ../../infra/runner/ci-environment.sh
+          ci_disposable
+          export CI_RUN_E2E=true
+          for phase in preflight install lint typecheck unit build integration e2e dependency source image cleanup; do
+            bash infra/verify-release.sh --ci-phase "$phase"
+          done
 
   # ============================================================
   # LAUNDRY (Mumix Laundry) - verify-release.sh (no scanner)
@@ -331,19 +316,14 @@ jobs:
         working-directory: apps/laundry
         env:
           RUNNER_TEMP: ${{ runner.temp }}
+          MUMIX_WSL_CI: "1"
         run: |
-          bash infra/verify-release.sh --ci-phase preflight
-          bash infra/verify-release.sh --ci-phase install
-          bash infra/verify-release.sh --ci-phase lint
-          bash infra/verify-release.sh --ci-phase typecheck
-          bash infra/verify-release.sh --ci-phase unit
-          bash infra/verify-release.sh --ci-phase build
-          bash infra/verify-release.sh --ci-phase integration
-          bash infra/verify-release.sh --ci-phase e2e
-          bash infra/verify-release.sh --ci-phase dependency
-          bash infra/verify-release.sh --ci-phase source
-          bash infra/verify-release.sh --ci-phase image
-          bash infra/verify-release.sh --ci-phase cleanup
+          source ../../infra/runner/ci-environment.sh
+          ci_disposable
+          export CI_RUN_E2E=true
+          for phase in preflight install lint typecheck unit build integration e2e dependency source image cleanup; do
+            bash infra/verify-release.sh --ci-phase "$phase"
+          done
 
   # ============================================================
   # ABSEN (Mumix Absen) - verify-release.sh (no scanner)
@@ -376,19 +356,14 @@ jobs:
         working-directory: apps/absen
         env:
           RUNNER_TEMP: ${{ runner.temp }}
+          MUMIX_WSL_CI: "1"
         run: |
-          bash infra/verify-release.sh --ci-phase preflight
-          bash infra/verify-release.sh --ci-phase install
-          bash infra/verify-release.sh --ci-phase lint
-          bash infra/verify-release.sh --ci-phase typecheck
-          bash infra/verify-release.sh --ci-phase unit
-          bash infra/verify-release.sh --ci-phase build
-          bash infra/verify-release.sh --ci-phase integration
-          bash infra/verify-release.sh --ci-phase e2e
-          bash infra/verify-release.sh --ci-phase dependency
-          bash infra/verify-release.sh --ci-phase source
-          bash infra/verify-release.sh --ci-phase image
-          bash infra/verify-release.sh --ci-phase cleanup
+          source ../../infra/runner/ci-environment.sh
+          ci_disposable
+          export CI_RUN_E2E=true
+          for phase in preflight install lint typecheck unit build integration e2e dependency source image cleanup; do
+            bash infra/verify-release.sh --ci-phase "$phase"
+          done
 
   # ============================================================
   # SHARED PLATFORM
