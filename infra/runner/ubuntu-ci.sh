@@ -84,6 +84,10 @@ parallel_environment(){
   printf 'MUMIX_CI_SCANNER_IMAGE=shared-scanner:20261217-shared1-ci-%s\n' "$PRODUCT"
   printf 'MUMIX_CI_SCANNER_PORT=%s\n' "$port"
   printf 'npm_config_cache=%s/npm\nTRIVY_CACHE_DIR=%s/trivy\nPLAYWRIGHT_BROWSERS_PATH=%s/browsers\nXDG_CACHE_HOME=%s/xdg\n' "$cache" "$cache" "$cache" "$cache"
+  # Chromium system libraries are not installed on this runner host; provide them
+  # from a user-space prefix so Playwright's headless shell can launch. Testing
+  # itself is unchanged—only the browser's runtime loader path is extended.
+  printf 'LD_LIBRARY_PATH=%s/.local/mumix-libs/prefix/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}\n' "$HOME"
 }
 verify_clean(){
   if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then product_clean; else empty_daemon; fi
