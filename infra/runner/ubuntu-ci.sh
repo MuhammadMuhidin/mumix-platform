@@ -87,7 +87,9 @@ parallel_environment(){
   # Chromium system libraries are not installed on this runner host; provide them
   # from a user-space prefix so Playwright's headless shell can launch. Testing
   # itself is unchanged—only the browser's runtime loader path is extended.
-  printf 'LD_LIBRARY_PATH=%s/.local/mumix-libs/prefix/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}\n' "$HOME"
+  ld_lib="$HOME/.local/mumix-libs/prefix/usr/lib/x86_64-linux-gnu"
+  [[ -n ${LD_LIBRARY_PATH:-} ]] && ld_lib+=":${LD_LIBRARY_PATH}"
+  printf 'LD_LIBRARY_PATH=%s\n' "$ld_lib"
 }
 verify_clean(){
   if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then product_clean; else empty_daemon; fi
