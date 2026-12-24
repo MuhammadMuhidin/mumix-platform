@@ -31,4 +31,3 @@ export function qrMatrix(value:string):boolean[][]{
  for(let right=size-1;right>=1;right-=2){if(right===6)right=5;for(let vert=0;vert<size;vert++){const y=((right+1)&2)===0?size-1-vert:vert;for(let j=0;j<2;j++){const x=right-j;if(f[y][x])continue;const dark=index<words.length*8&&Boolean((words[index>>>3]>>>(7-(index&7)))&1);m[y][x]=dark!==((x+y)%2===0);index++;}}}
  if(index!==words.length*8)throw Error('QR module count mismatch');return m;
 }
-export function qrSvg(value:string){const matrix=qrMatrix(value);const path=matrix.flatMap((row,y)=>row.flatMap((dark,x)=>dark?[`M${x+4} ${y+4}h1v1h-1z`]:[])).join('');return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 65 65" shape-rendering="crispEdges"><rect width="65" height="65" fill="white"/><path fill="black" d="${path}"/></svg>`;}

@@ -21,6 +21,3 @@ export function access({suspension,expiresAt,publication}, action, now) {
  default: return false;
  }
 }
-export function assertTransition(from,to) {
- if (!canTransition(from,to)) throw new Error('INVALID_TRANSITION');
-}

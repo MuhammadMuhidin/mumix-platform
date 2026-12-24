@@ -78,20 +78,6 @@ function grantSubscription(token:string|undefined,raw:unknown,activation:boolean
 }
 export function activateSubscription(token:string|undefined,raw:unknown){return grantSubscription(token,raw,true);}
 export function renew(token:string|undefined,raw:unknown){return grantSubscription(token,raw,false);}
-export function adminOverview(token:string|undefined,q:unknown="",customerPage=1,historyPage=1){
- return adminTask(token,async tx=>{
-  const search=typeof q==="string"?q.trim().slice(0,100):"";
-  const where=search?{OR:[{name:{contains:search,mode:"insensitive" as const}},{slug:{contains:search,mode:"insensitive" as const}},{accounts:{some:{role:"OWNER" as const,username:{contains:search,mode:"insensitive" as const}}}}]}:{};
-  const [customerCount,historyCount]=await Promise.all([tx.outlet.count({where}),tx.subscription.count({where:{tenant:where}})]);
-  const customerWindow=pageWindow(customerPage,customerCount),historyWindow=pageWindow(historyPage,historyCount);
-  const [plans,outlets,history]=await Promise.all([
-   tx.plan.findMany({orderBy:[{price:"asc"},{duration_days:"asc"},{id:"asc"}]}),
-   tx.outlet.findMany({where,select:{id:true,name:true,slug:true,enabled:true,subscription_end:true,accounts:{where:{role:"OWNER"},select:{username:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:customerWindow.skip,take:customerWindow.take}),
-   tx.subscription.findMany({where:{tenant:where},select:{id:true,plan_name:true,price:true,starts_at:true,ends_at:true,tenant:{select:{name:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:historyWindow.skip,take:historyWindow.take}),
-  ]);
-  return {plans,outlets,history,customerWindow,historyWindow};
- });
-}
 
 export function manageCustomer(token:string|undefined,raw:unknown){
  const v=z.strictObject({tenantId:z.uuid(),enabled:z.boolean()}).parse(raw);

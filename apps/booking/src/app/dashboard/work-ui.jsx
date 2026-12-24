@@ -18,7 +18,6 @@ export function WorkIcon({name}){return <svg className="booking-work-icon" viewB
 export function Status({children,active=undefined,status=undefined}){return <span className="booking-work-status" data-active={active} data-status={status}>{children}</span>;}
 export function Stats({items}){return <div className="booking-work-stats">{items.map(([label,value,icon,tone])=><article key={label} data-tone={tone}>{icon&&<span className="booking-stat-icon"><WorkIcon name={icon}/></span>}<strong>{value}</strong><small>{label}</small></article>)}</div>;}
 export function Tabs({items,value,onChange}){return <div className="booking-work-tabs" role="group" aria-label="Pilihan tampilan">{items.map(([key,label])=><button type="button" key={key} aria-pressed={value===key} onClick={()=>onChange(key)}>{label}</button>)}</div>;}
-export function CreateModal({title,label,children,busy=false}){const [open,setOpen]=useState(false);return <><button type="button" onClick={()=>setOpen(true)}>{label}</button>{open&&<Modal title={title} busy={busy} onClose={()=>setOpen(false)}>{children}</Modal>}</>;}
 
 function ImpactFacts({facts}){
  return <ul className="booking-impact-facts">{facts.map(f=><li key={f.label}><div><span>{f.label}</span><strong>{f.count}</strong></div>{f.names?.length>0&&<p>{f.names.join(', ')}{f.count>f.names.length?' dan '+(f.count-f.names.length)+' lainnya':''}</p>}</li>)}</ul>;

@@ -1,4 +1,4 @@
-import {createHmac,randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {z} from 'zod';
 import {HttpError} from './db.mjs';
 export {z,randomUUID};
@@ -20,9 +20,4 @@ export async function one(c,sql,params){
 }
 export function rule(fn){
  try{return fn();}catch(e){if(e instanceof Error&&/^[A-Z_]+$/.test(e.message))throw new HttpError(409,'Perubahan bertentangan dengan keadaan saat ini.');throw e;}
-}
-export function privateToken(product,objectId){
- const secret=process.env.PRIVATE_TOKEN_SECRET;
- if(typeof secret!=='string'||! /^[0-9a-f]{64}$/.test(secret))throw new Error('PRIVATE_TOKEN_SECRET required');
- return createHmac('sha256',Buffer.from(secret,'hex')).update(product+':private:'+objectId).digest('hex');
 }
