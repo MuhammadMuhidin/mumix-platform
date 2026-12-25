@@ -121,11 +121,12 @@ export async function overview(raw,input){
   const data=await c.query(`SELECT o.id,o.name,o.slug,o.enabled,o.subscription_end,a.id AS owner_id,a.username,a.email_verified_at,a.password_updated_at,a.password_setup_pending,(SELECT s.plan_name FROM subscriptions s WHERE s.tenant_id=o.id ORDER BY s.created_at DESC,s.id DESC LIMIT 1) AS last_plan FROM outlets o JOIN accounts a ON a.tenant_id=o.id AND a.role='OWNER' WHERE ${where.join(' AND ')} ORDER BY o.created_at DESC,o.id LIMIT 26 OFFSET $2`,params);
   const outlets=data.rows.slice(0,25),ids=outlets.map(o=>o.owner_id),passwords=await passwordRecovery.statuses(c,ids),emails=await passwordRecovery.emailStatuses(c,ids);
   const currentMonth=wibMonth();
-  const [summaryRow,revRow,historyRows,historyAgg]=await Promise.all([
+  const [summaryRow,revRow,historyRows,historyAgg,monitoringRows]=await Promise.all([
    c.query("SELECT count(*)::int AS total, count(*) FILTER (WHERE enabled=false)::int AS disabled, count(*) FILTER (WHERE subscription_end='epoch'::timestamptz)::int AS pending, count(*) FILTER (WHERE subscription_end<>'epoch'::timestamptz AND subscription_end<=clock_timestamp())::int AS expired, count(*) FILTER (WHERE subscription_end>clock_timestamp() AND subscription_end<=clock_timestamp()+interval '7 days')::int AS expiring, count(*) FILTER (WHERE subscription_end>clock_timestamp())::int AS active, (SELECT count(*)::int FROM plans WHERE active) AS plans FROM outlets"),
    c.query("SELECT coalesce(sum(price),0)::text AS revenue FROM subscriptions WHERE to_char(created_at AT TIME ZONE 'Asia/Jakarta','YYYY-MM')=$1",[currentMonth]),
    c.query("SELECT s.id,s.plan_name,s.price,s.created_at,s.starts_at,s.ends_at,o.name AS outlet_name,o.slug AS outlet_slug FROM subscriptions s JOIN outlets o ON o.id=s.tenant_id WHERE to_char(s.created_at AT TIME ZONE 'Asia/Jakarta','YYYY-MM')=$1 AND (o.name ILIKE $2 OR o.slug ILIKE $2 OR s.plan_name ILIKE $2) ORDER BY s.created_at DESC,s.id DESC LIMIT 26 OFFSET $3",[month,q,(x.page-1)*25]),
    c.query("SELECT count(*)::int AS count,coalesce(sum(s.price),0)::text AS total FROM subscriptions s JOIN outlets o ON o.id=s.tenant_id WHERE to_char(s.created_at AT TIME ZONE 'Asia/Jakarta','YYYY-MM')=$1 AND (o.name ILIKE $2 OR o.slug ILIKE $2 OR s.plan_name ILIKE $2)",[month,q]),
+   c.query("SELECT p.id,p.action,p.resource_id,p.created_at,a.username AS actor_username FROM platform_audit p JOIN accounts a ON a.id=p.actor_id WHERE p.action ILIKE $1 OR p.resource_id::text ILIKE $1 OR a.username ILIKE $1 ORDER BY p.created_at DESC,p.id DESC LIMIT 26 OFFSET $2",[q,(x.page-1)*25]),
   ]);
   return {
    outlets:outlets.map(o=>({...o,passwordDelivery:passwords.get(o.owner_id)??null,emailChange:emails.get(o.owner_id)??null})),
@@ -133,6 +134,7 @@ export async function overview(raw,input){
    plans:(await c.query('SELECT id,name,description,duration_days,price,regular_price,active,featured FROM plans ORDER BY price,id LIMIT 100')).rows,
    summary:{...summaryRow.rows[0],revenue:revRow.rows[0].revenue,month:currentMonth},
    history:{rows:historyRows.rows.slice(0,25),hasNext:historyRows.rows.length>25,count:historyAgg.rows[0].count,total:historyAgg.rows[0].total,month},
+   monitoring:{rows:monitoringRows.rows.slice(0,25),hasNext:monitoringRows.rows.length>25},
   };
  });
 }

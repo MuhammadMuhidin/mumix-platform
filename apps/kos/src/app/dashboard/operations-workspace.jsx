@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import {ActionForm,Edit,Table,money,dateTime} from './operations-form';
+import {ActionForm,Edit,Table,PasswordForm,money,dateTime} from './operations-form';
 export const t=(name,label,options={})=>({name,label,...options});
 export const n=(name,label,options={})=>t(name,label,{type:'number',min:0,...options});
 export const ref=(name,label,kind,options={})=>t(name,label,{type:'reference',kind,...options});
@@ -70,6 +70,49 @@ export function AdminPanel({data,query='',page=1,view='summary',account='',statu
    <Box title={null}>
     <Table rows={rows} columns={[{label:'Pelanggan / paket',render:r=><div><strong>{r.outlet_name} · {r.plan_name}</strong><br/><small className="muted">{r.outlet_slug}</small></div>},{label:'Dicatat (WIB)',render:r=>dateTime(r.created_at)},{label:'Masa berlaku (WIB)',render:r=>dateTime(r.starts_at)+' — '+dateTime(r.ends_at)},{label:'Nominal',render:r=><strong>{rupiah(r.price)}</strong>}]}/>
     <div className="work-toolbar"><span>Halaman {page}</span>{page>1&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'history',q:query,month:activePeriod,page:String(page-1)})}>Sebelumnya</a>}{history?.hasNext&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'history',q:query,month:activePeriod,page:String(page+1)})}>Berikutnya</a>}</div>
+   </Box>
+  </div>;
+ }
+ if(view==='monitoring'){
+  const auditActions={
+   PLAN_CREATED:'Paket dibuat',
+   PLAN_UPDATED:'Paket diperbarui',
+   CUSTOMER_CREATED:'Akun pelanggan dibuat',
+   SUBSCRIPTION_ACTIVATED:'Langganan diaktifkan',
+   SUBSCRIPTION_RENEWED:'Langganan diperpanjang',
+   OUTLET_STATUS_CHANGED:'Status akun usaha diubah',
+   OWNER_SETUP_QUEUED:'Email pengaturan kata sandi dikirim',
+   OWNER_RESET_QUEUED:'Tautan reset kata sandi dikirim',
+   OWNER_EMAIL_REQUEST:'Permintaan perubahan email dikirim',
+   OWNER_EMAIL_RESEND:'Konfirmasi perubahan email dikirim ulang',
+   OWNER_EMAIL_CANCEL:'Perubahan email dibatalkan',
+  };
+  const rows=data.monitoring?.rows??[];
+  return <div className="ops-admin-stack">
+   <Box title={null}>
+    <form method="get" action="/dashboard" className="ops-admin-filter">
+     <input type="hidden" name="area" value="admin"/>
+     <input type="hidden" name="view" value="monitoring"/>
+     <label>Cari aktivitas<input name="q" defaultValue={query} placeholder="Aksi, email admin, ID objek" maxLength={100}/></label>
+     <button>Cari</button>
+    </form>
+   </Box>
+   <Box title="Aktivitas platform">
+    <Table rows={rows} columns={[
+     {label:'Aktivitas',render:r=><strong>{auditActions[r.action]??r.action}</strong>},
+     {label:'Objek',render:r=>r.resource_id?'#'+String(r.resource_id).slice(0,8):'—'},
+     {label:'Admin',render:r=>r.actor_username??'—'},
+     {label:'Waktu (WIB)',render:r=>dateTime(r.created_at)},
+    ]}/>
+    <div className="work-toolbar"><span>Halaman {page}</span>{page>1&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'monitoring',q:query,page:String(page-1)})}>Sebelumnya</a>}{data.monitoring?.hasNext&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'monitoring',q:query,page:String(page+1)})}>Berikutnya</a>}</div>
+   </Box>
+  </div>;
+ }
+ if(view==='settings'){
+  return <div className="ops-admin-stack">
+   <Box title="Keamanan akun administrator">
+    <p className="muted">Perbarui kata sandi administrator secara berkala untuk menjaga keamanan platform.</p>
+    <PasswordForm area="admin"/>
    </Box>
   </div>;
  }
