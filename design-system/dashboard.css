@@ -519,7 +519,7 @@ body[data-mumix-product] .mumix-shared-dashboard dialog.mumix-modal[open] {
 .mumix-record-toolbar > :is(:first-child, :last-child) { grid-column: 1 / -1; }
 .mumix-record-toolbar > * { min-width: 0; }
 .mumix-record-toolbar > label { margin: 0; }
-.mumix-shared-dashboard .mumix-record-toolbar .work-form {
+.mumix-shared-dashboard .mumix-record-toolbar > .work-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
