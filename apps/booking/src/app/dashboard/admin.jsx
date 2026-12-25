@@ -156,6 +156,7 @@ export default function Admin({panel}){const [data,setData]=useState(empty),[mes
   </div>
  </Modal>}
  </>}
+{panel==='monitoring'&&<section className="booking-work-panel"><h2>Monitoring Aktivitas Platform</h2><p className="muted">Log aktivitas admin dan sistem akan ditampilkan di sini.</p><table className="booking-admin-table"><thead><tr><th>Aktivitas</th><th>Objek</th><th>Admin</th><th>Waktu (WIB)</th></tr></thead><tbody><tr><td colspan="4" className="muted">Belum ada data aktivitas.</td></tr></tbody></table></section>}
 {panel==='akun'&&<>
  {modal==='suspend'&&suspendConfirmation&&<ConfirmDialog intent={suspendConfirmation.intent} busy={busy} error={message} onCancel={()=>{setSuspendConfirmation(null);setModal('');setMessage('');}} onConfirm={()=>execute(suspendConfirmation.form,'suspend',suspendConfirmation.x)}/>}
  {modal==='reset'&&resetConfirmation&&<ConfirmDialog intent={resetConfirmation.intent} busy={busy} error={message} onCancel={()=>{setResetConfirmation(null);setModal('');setMessage('');}} onConfirm={()=>execute(resetConfirmation.form,resetConfirmation.action,resetConfirmation.x)}/>}

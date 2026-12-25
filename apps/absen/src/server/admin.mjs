@@ -94,7 +94,7 @@ export async function exportHistory(raw,input){
   const fmt=d=>new Date(d).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'});
   const lines=[['Outlet','Slug','Paket','Dicatat (WIB)','Mulai (WIB)','Berakhir (WIB)','Nominal'].map(csvCell).join(',')];
   for(const r of rows)lines.push([r.name,r.slug,r.plan_name,fmt(r.created_at),fmt(r.starts_at),fmt(r.ends_at),r.price].map(csvCell).join(','));
-  return {month,csv:'\uFEFF'+lines.join('\r\n')+'\r\n'};
+  return {month,csv:lines.join('\r\n')+'\r\n'};
  });
 }
 export async function overview(raw,input){

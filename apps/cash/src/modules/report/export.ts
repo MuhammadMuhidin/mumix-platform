@@ -40,7 +40,7 @@ export function renderCsv(report: ReportDocument) {
           .join(","),
       );
   }
-  return "\uFEFF" + rows.join("\r\n") + "\r\n";
+  return rows.join("\r\n") + "\r\n";
 }
 
 export async function reportResponse(

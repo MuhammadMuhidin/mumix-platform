@@ -53,6 +53,6 @@ export function InvoiceWorkspace({rows,writable,today,totals,months,query,hasNex
       })}
     </div>}
     {(query.page>1||hasNext)&&<PaginationControls page={query.page} previousHref={query.page>1?href(query.filter,query.page-1):undefined} nextHref={hasNext?href(query.filter,query.page+1):undefined}/>}
-    {months.length>0&&<details className="cash-invoice-year"><summary>Rekap tagihan tahunan · {months[0].period.slice(0,4)}</summary><p>Rekap seluruh kas, tidak mengikuti pencarian atau status tagihan.</p><div className="table-wrap" tabIndex={0} role="region" aria-label="Rekap tagihan tahunan"><table><thead><tr><th>Bulan</th><th>Tagihan</th><th>Nominal</th><th>Menunggak per {today}</th></tr></thead><tbody>{months.map(m=><tr key={m.period}><th scope="row">{m.period}</th><td>{m.count}</td><td>{formatMoney(m.amount)}</td><td>{formatMoney(m.overdue)}</td></tr>)}</tbody></table></div></details>}
+    {months.length>0&&<details className="cash-invoice-year"><summary>Rekap tagihan tahunan · {months[0].period.slice(0,4)}</summary><p>Rekap seluruh kas, tidak mengikuti pencarian atau status tagihan.</p><div className="table-wrap" tabIndex={0} role="region" aria-label="Rekap tagihan tahunan"><table><thead><tr><th>Bulan</th><th>Tagihan</th><th>Nominal</th><th>Menunggak</th></tr></thead><tbody>{months.map(m=><tr key={m.period}><th scope="row">{m.period}</th><td>{m.count}</td><td>{formatMoney(m.amount)}</td><td>{formatMoney(m.overdue)}</td></tr>)}</tbody></table></div></details>}
   </div>;
 }
