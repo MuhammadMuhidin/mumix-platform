@@ -84,9 +84,10 @@
 .cash-invoice-menu small{overflow-wrap:anywhere}
 .cash-invoice-menu>button{width:100%;justify-content:flex-start;font-size:.8rem}
 .cash-invoice-menu>button:first-of-type{color:#b42318}
-.cash-invoice-year{background:white;border:1px solid #dce3e9;border-radius:10px;padding:12px;margin:0}
+.cash-invoice-year{background:white;border:1px solid #dce3e9;border-radius:10px;padding:12px;margin:0;min-width:0;max-width:100%;overflow:hidden}
 .cash-invoice-year summary{font-size:.85rem;font-weight:650;cursor:pointer}
 .cash-invoice-year p{font-size:.8rem;color:#52616e}
+.cash-invoice-year .table-wrap{display:block;width:100%;min-width:0;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 @media(min-width:60rem){
  .cash-invoice-table-head,.cash-customer .cash-invoice-card{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.75fr) minmax(0,.8fr) minmax(0,.85fr) minmax(0,1.2fr);align-items:center;gap:12px}
  .cash-invoice-table-head{padding:8px 12px;color:var(--muted);font-size:.78rem;font-weight:650}
