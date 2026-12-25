@@ -4,7 +4,7 @@ import Logout from './logout';
 import BookingWorkspaceNav from './workspace-nav';
 export function bookingWorkspaceContext(actor){
  const role=({admin:'Admin MUMIX',owner:'Pemilik usaha',staff:'Staf'})[actor.role];
- const adminLinks=[['pelanggan','Pelanggan'],['paket','Paket langganan'],['langganan','Aktivasi langganan'],['akun','Pengaturan akun']];
+ const adminLinks=[['pelanggan','Pelanggan'],['paket','Paket langganan'],['langganan','Aktivasi langganan'],['monitoring','Monitoring'],['akun','Pengaturan akun']];
  const ownerLinks=[['usaha','Profil & jadwal usaha'],['sumber-daya','Sumber daya'],['layanan','Layanan'],['pembayaran','Metode pembayaran'],['staf','Staf'],['jadwal','Blok jadwal & sesi'],['media','Foto & QRIS'],['publikasi','Publikasi']];
  const links=actor.role==='admin'?adminLinks:[['operasional','Reservasi'],['laporan','Laporan'],...(actor.role==='owner'?ownerLinks:[])];
  return {role,links};
