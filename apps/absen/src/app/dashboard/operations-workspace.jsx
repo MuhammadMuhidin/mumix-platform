@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import {ActionForm,Edit,Table,money,dateTime} from './operations-form';
 export const t=(name,label,options={})=>({name,label,...options});
 export const n=(name,label,options={})=>t(name,label,{type:'number',min:0,...options});
@@ -15,7 +16,79 @@ export function Operators({rows,entitled,title='Staf'}){
  return <><ActionPanel title={'Undang '+title.toLowerCase()}><ActionForm action="inviteOperator" keyed={false} disabled={!entitled} fields={[t('name','Nama'),t('username','Email',{type:'email',max:120})]} button="Kirim undangan"/></ActionPanel><Box title={title}><Table rows={rows} columns={[{key:'display_name',label:'Nama'},{key:'username',label:'Email'},{label:'Status',render:r=>r.active?r.email_verified_at?'Terverifikasi':r.password_setup_pending?'Menunggu pengaturan':'Belum terverifikasi':'Nonaktif'}]} actions={entitled?r=><div className="work-grid"><ActionForm action="manageOperator" keyed={false} values={{accountId:r.id,active:!r.active}} button={r.active?'Nonaktifkan':'Aktifkan'}/>{r.active&&r.password_setup_pending&&<ActionForm action="resendOperatorSetup" keyed={false} values={{accountId:r.id}} button="Kirim ulang undangan"/>}</div>:undefined}/></Box></>;
 }
 const rupiah=(v)=>money(v);
-export function AdminPanel({data,query,page,view='customers'}){
- const plans=data.plans??[],outlets=data.outlets??[],planFields=r=>[t('name','Nama paket',{default:r?.name}),text('description','Deskripsi',{default:r?.description,optional:true,max:2000}),n('durationDays','Durasi (hari)',{min:1,maxValue:3660,default:r?.duration_days}),n('price','Harga jual (Rp)',{default:r?.price}),t('regularPrice','Harga normal (opsional)',{type:'nullableNumber',min:0,default:r?.regular_price??''}),yn('featured','Unggulan',Boolean(r?.featured)),yn('active','Aktif',r?.active??true)];
- return <>{view==='customers'&&<Box title={null}><div className="mumix-record-toolbar"><form method="get" action="/dashboard" className="work-form"><input type="hidden" name="area" value="admin"/><input type="hidden" name="view" value="customers"/><label>Cari pelanggan<input name="q" defaultValue={query} maxLength={100}/></label><button>Cari</button></form><Edit title="Tambah pelanggan"><ActionForm area="admin" action="createCustomer" keyed={false} fields={[t('name','Nama usaha'),t('slug','Slug',{max:63}),t('username','Email pemilik',{type:'email',max:120})]} button="Buat pelanggan dan kirim email"/></Edit></div><Table rows={outlets} columns={[{key:'name',label:'Usaha'},{key:'username',label:'Email'},{label:'Email terverifikasi',render:r=>r.email_verified_at?'Terverifikasi':'Belum terverifikasi'},{label:'Langganan',render:r=>!r.enabled?'Nonaktif':+new Date(r.subscription_end)===0?'Belum aktif':dateTime(r.subscription_end)},{label:'Pengaturan kata sandi',render:r=>r.password_setup_pending?'Menunggu pengaturan':r.password_updated_at?'Diperbarui':'Sudah diatur'},{label:'Pengiriman email',render:r=>({queued:'Menunggu pengiriman',processing:'Sedang diproses',accepted:'Diterima server email',failed:'Pengiriman gagal',expired:'Kedaluwarsa',completed:'Selesai'})[r.passwordDelivery?.status]??'—'}]} actions={r=><div className="work-grid"><Edit title="Kelola langganan">{r.enabled&&plans.some(p=>p.active)&&<ActionForm area="admin" action="grantSubscription" keyed="requestKey" values={{tenantId:r.id,expectedEnd:new Date(r.subscription_end).toISOString(),activate:+new Date(r.subscription_end)===0}} fields={[pick('planId','Paket',plans.filter(p=>p.active).map(p=>[p.id,p.name+' · '+rupiah(p.price)]))]} button={+new Date(r.subscription_end)===0?'Aktifkan':'Perpanjang'}/>}<ActionForm area="admin" action="manageCustomer" keyed={false} values={{tenantId:r.id,enabled:!r.enabled}} button={r.enabled?'Nonaktifkan usaha':'Aktifkan usaha'}/></Edit>{r.enabled&&<Edit title="Kelola akun"><ActionForm area="admin" action="sendCustomerRecovery" keyed={false} values={{tenantId:r.id,username:r.username,action:r.password_setup_pending?'resend_setup':'reset'}} button={r.password_setup_pending?'Kirim ulang pengaturan':'Kirim tautan reset'}/><ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'request'}} fields={[t('email','Email baru',{type:'email',max:120})]} button="Minta konfirmasi email"/>{r.emailChange?.status==='pending'&&<div className="work-grid"><p>Menunggu konfirmasi {r.emailChange.email}</p><ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'resend'}} button="Kirim ulang konfirmasi"/><ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'cancel'}} button="Batalkan perubahan"/></div>}{r.emailChange?.status==='expired'&&<ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'resend'}} button="Kirim ulang konfirmasi"/>}</Edit>}</div>}/><div className="work-toolbar"><span>Halaman {page}</span>{page>1&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'customers',q:query,page:String(page-1)})}>Sebelumnya</a>}{data.hasNext&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'customers',q:query,page:String(page+1)})}>Berikutnya</a>}</div></Box>}{view==='plans'&&<Box title={null}><Edit title="Tambah paket"><ActionForm area="admin" action="savePlan" keyed={false} fields={planFields(null)} button="Tambah paket"/></Edit><Table rows={plans} columns={[{key:'name',label:'Nama'},{key:'duration_days',label:'Hari'},{label:'Harga',render:r=>rupiah(r.price)},{label:'Status',render:r=>r.active?r.featured?'Aktif · Unggulan':'Aktif':'Nonaktif'}]} actions={r=><Edit><ActionForm area="admin" action="savePlan" keyed={false} values={{id:r.id}} fields={planFields(r)}/></Edit>}/></Box>}</>;
+const customerStatus=(r,now)=>{
+ const end=new Date(r.subscription_end).getTime();
+ if(end===0)return ['Menunggu aktivasi','warning'];
+ if(end<=now)return ['Kedaluwarsa','danger'];
+ if(end<=now+7*86400000)return ['Segera berakhir','warning'];
+ return ['Aktif',''];
+};
+export function AdminPanel({data,query='',page=1,view='summary',account='',status='',month=''}){
+ const plans=data.plans??[],outlets=data.outlets??[],summary=data.summary,history=data.history;
+ const planFields=r=>[t('name','Nama paket',{default:r?.name}),text('description','Deskripsi',{default:r?.description,optional:true,max:2000}),n('durationDays','Durasi (hari)',{min:1,maxValue:3660,default:r?.duration_days}),n('price','Harga jual (Rp)',{default:r?.price}),t('regularPrice','Harga normal (opsional)',{type:'nullableNumber',min:0,default:r?.regular_price??''}),yn('featured','Unggulan',Boolean(r?.featured)),yn('active','Aktif',r?.active??true)];
+ const now=Date.now();
+ const activePeriod=month||history?.month||summary?.month||'';
+ if(view==='summary'){
+  const stats=[
+   ['Total pelanggan',summary?.total??0,''],
+   ['Langganan aktif',summary?.active??0,'aktif'],
+   ['Segera berakhir (7 hari)',summary?.expiring??0,'segera'],
+   ['Menunggu aktivasi',summary?.pending??0,'menunggu'],
+   ['Kedaluwarsa',summary?.expired??0,'kedaluwarsa'],
+   ['Akun nonaktif',summary?.disabled??0,'nonaktif'],
+   ['Paket aktif',summary?.plans??plans.filter(p=>p.active).length,'paket'],
+  ];
+  return <div className="ops-admin-stack">
+   <div className="ops-admin-stats">{stats.map(([label,value,target])=><Link key={label} className="workspace-panel ops-admin-stat" href={target==='paket'?'/dashboard?area=admin&view=plans':'/dashboard?area=admin&view=customers'+(target==='nonaktif'?'&account=nonaktif':target?'&status='+target:'')}><p className="muted">{label}</p><strong>{Number(value).toLocaleString('id-ID')}</strong></Link>)}</div>
+   <section className="workspace-panel ops-admin-revenue"><p className="muted">Pendapatan langganan bulan ini</p><strong>{rupiah(summary?.revenue??'0')}</strong><small className="muted">Berdasarkan pembayaran manual tercatat pada bulan berjalan (WIB).</small><Link href={'/dashboard?area=admin&view=history&month='+(summary?.month??activePeriod)}>Lihat riwayat</Link></section>
+   <div><Link className="primary-link" href="/dashboard?area=admin&view=activate">+ Buat akun pelanggan</Link></div>
+  </div>;
+ }
+ if(view==='activate'){
+  return <Box title="Buat akun pelanggan"><ActionForm area="admin" action="createCustomer" keyed={false} fields={[t('name','Nama usaha'),t('slug','Slug',{max:63}),t('username','Email pemilik',{type:'email',max:120})]} button="Buat pelanggan dan kirim email"/></Box>;
+ }
+ if(view==='plans'){
+  return <div className="ops-admin-stack">
+   <div className="work-panel-title"><p className="muted">{plans.length} paket tersedia</p><Edit title="+ Buat paket"><ActionForm area="admin" action="savePlan" keyed={false} fields={planFields(null)} button="Tambah paket"/></Edit></div>
+   {plans.length?<div className="ops-admin-plans">{plans.map(p=><article className="workspace-panel" key={p.id}><div className="work-panel-title"><h2>{p.name}</h2><span className={'ops-badge '+(p.active?'':'neutral')}>{p.active?'Aktif':'Nonaktif'}</span></div><div className="ops-admin-price"><strong>{rupiah(p.price)}</strong>{p.regular_price!==null&&p.regular_price!==undefined&&<del className="muted">{rupiah(p.regular_price)}</del>}</div><p className="muted">{p.duration_days} hari{p.featured&&p.active?' · Unggulan':''}</p>{p.description&&<p className="ops-admin-description">{p.description}</p>}<Edit title="Edit paket"><ActionForm area="admin" action="savePlan" keyed={false} values={{id:p.id}} fields={planFields(p)}/></Edit></article>)}</div>:<Box title={null}><p className="muted">Belum ada paket. Buat paket pertama.</p></Box>}
+  </div>;
+ }
+ if(view==='history'){
+  const rows=history?.rows??[];
+  const exportUrl='/api/admin/export?'+new URLSearchParams({month:activePeriod,q:query});
+  return <div className="ops-admin-stack">
+   <Box title={null}>
+    <form method="get" action="/dashboard" className="ops-admin-filter">
+     <input type="hidden" name="area" value="admin"/>
+     <input type="hidden" name="view" value="history"/>
+     <label>Periode pembayaran (WIB)<input type="month" name="month" defaultValue={activePeriod} required/></label>
+     <label>Cari pelanggan<input name="q" defaultValue={query} maxLength={100}/></label>
+     <button>Cari</button>
+    </form>
+    <div className="work-panel-title"><div><p className="muted">Total pendapatan periode</p><strong className="ops-admin-total">{rupiah(history?.total??'0')}</strong></div>{(history?.count??0)<=10000?<a className="primary-link" href={exportUrl}>Ekspor CSV</a>:<small className="muted">Ekspor dibatasi 10.000 baris. Persempit pencarian.</small>}</div>
+   </Box>
+   <Box title={null}>
+    <Table rows={rows} columns={[{label:'Pelanggan / paket',render:r=><div><strong>{r.outlet_name} · {r.plan_name}</strong><br/><small className="muted">{r.outlet_slug}</small></div>},{label:'Dicatat (WIB)',render:r=>dateTime(r.created_at)},{label:'Masa berlaku (WIB)',render:r=>dateTime(r.starts_at)+' — '+dateTime(r.ends_at)},{label:'Nominal',render:r=><strong>{rupiah(r.price)}</strong>}]}/>
+    <div className="work-toolbar"><span>Halaman {page}</span>{page>1&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'history',q:query,month:activePeriod,page:String(page-1)})}>Sebelumnya</a>}{history?.hasNext&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'history',q:query,month:activePeriod,page:String(page+1)})}>Berikutnya</a>}</div>
+   </Box>
+  </div>;
+ }
+ return <Box title={null}>
+  <form method="get" action="/dashboard" className="ops-admin-filter ops-admin-filter-customers">
+   <input type="hidden" name="area" value="admin"/>
+   <input type="hidden" name="view" value="customers"/>
+   <label>Cari pelanggan<input name="q" defaultValue={query} placeholder="Nama, slug, email" maxLength={100}/></label>
+   <label>Status akun<select name="account" defaultValue={account}><option value="">Semua akun</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></label>
+   <label>Status langganan<select name="status" defaultValue={status}><option value="">Semua</option><option value="aktif">Aktif</option><option value="segera">Segera berakhir (7 hari)</option><option value="menunggu">Menunggu aktivasi</option><option value="kedaluwarsa">Kedaluwarsa</option></select></label>
+   <button>Cari</button>
+  </form>
+  <Table rows={outlets} columns={[
+   {label:'Outlet',render:r=><div><strong>{r.name}</strong><br/><small className="muted">{r.slug} · {r.username}</small></div>},
+   {label:'Status akun',render:r=><span className={'ops-badge '+(r.enabled?'':'neutral')}>{r.enabled?'Aktif':'Nonaktif'}</span>},
+   {label:'Paket terakhir',render:r=>r.last_plan??'—'},
+   {label:'Status langganan',render:r=>{const [label,tone]=customerStatus(r,now);return <span className={'ops-badge '+tone}>{label}</span>;}},
+   {label:'Masa berlaku (WIB)',render:r=>+new Date(r.subscription_end)===0?'—':dateTime(r.subscription_end)},
+  ]} actions={r=><div className="work-grid"><Edit title="Kelola langganan">{r.enabled&&plans.some(p=>p.active)&&<ActionForm area="admin" action="grantSubscription" keyed="requestKey" values={{tenantId:r.id,expectedEnd:new Date(r.subscription_end).toISOString(),activate:+new Date(r.subscription_end)===0}} fields={[pick('planId','Paket',plans.filter(p=>p.active).map(p=>[p.id,p.name+' · '+rupiah(p.price)]))]} button={+new Date(r.subscription_end)===0?'Aktifkan':'Perpanjang'}/>}<ActionForm area="admin" action="manageCustomer" keyed={false} values={{tenantId:r.id,enabled:!r.enabled}} button={r.enabled?'Nonaktifkan usaha':'Aktifkan usaha'}/></Edit>{r.enabled&&<Edit title="Kelola akun"><ActionForm area="admin" action="sendCustomerRecovery" keyed={false} values={{tenantId:r.id,username:r.username,action:r.password_setup_pending?'resend_setup':'reset'}} button={r.password_setup_pending?'Kirim ulang pengaturan':'Kirim tautan reset'}/><ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'request'}} fields={[t('email','Email baru',{type:'email',max:120})]} button="Minta konfirmasi email"/>{r.emailChange?.status==='pending'&&<div className="work-grid"><p>Menunggu konfirmasi {r.emailChange.email}</p><ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'resend'}} button="Kirim ulang konfirmasi"/><ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'cancel'}} button="Batalkan perubahan"/></div>}{r.emailChange?.status==='expired'&&<ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'resend'}} button="Kirim ulang konfirmasi"/>}</Edit>}</div>}/>
+  <div className="work-toolbar"><span>Halaman {page}</span>{page>1&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'customers',q:query,account,status,page:String(page-1)})}>Sebelumnya</a>}{data.hasNext&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'customers',q:query,account,status,page:String(page+1)})}>Berikutnya</a>}</div>
+ </Box>;
 }
