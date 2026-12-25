@@ -74,6 +74,26 @@ const eventNames: Record<string, string> = {
   PORTAL_ENTRY_SHARED: "Transaksi dipilih untuk portal",
   PORTAL_ENTRY_HIDDEN: "Transaksi disembunyikan dari portal",
 };
+function activityResource(action: string, detail: string) {
+  const shortId = detail ? ` · #${detail.slice(0, 8)}` : "";
+  if (action.startsWith("payments.")) return `Pembayaran${shortId}`;
+  if (action.startsWith("invoices.") || action === "INVOICE_MEMBERSHIP_CORRECTION") return `Tagihan${shortId}`;
+  if (action.startsWith("PROOF_")) return `Bukti pembayaran${shortId}`;
+  if (action.startsWith("BOOKING_")) return `Booking pembayaran${shortId}`;
+  if (action.startsWith("members.")) return `Anggota${shortId}`;
+  if (action.startsWith("memberships.")) return `Keanggotaan${shortId}`;
+  if (action.startsWith("categories.")) return `Kategori${shortId}`;
+  if (action.startsWith("contribution_types.")) return `Jenis iuran${shortId}`;
+  if (action.startsWith("contribution_rates.")) return `Tarif iuran${shortId}`;
+  if (action.startsWith("ledger_entries.")) return `Arus kas${shortId}`;
+  if (action.startsWith("receipts.")) return `Lampiran${shortId}`;
+  if (action.startsWith("PORTAL_")) return `Portal transparansi${shortId}`;
+  return detail ? `Objek${shortId}` : "Perubahan kas";
+}
+function activityActor(action: string, actor?: string | null) {
+  if (actor) return "Pengelola";
+  return action === "INVOICE_MEMBERSHIP_CORRECTION" ? "Sistem" : "Pengunjung";
+}
 const filters = {
   ledger: ["INCOME", "EXPENSE"],
   members: ["ACTIVE", "INACTIVE", "UPCOMING"],
@@ -189,25 +209,33 @@ export default async function FinancePage(
           {labels[r.status]&&<span className="cash-customer-status" data-status={r.status}>{labels[r.status]}</span>}
           {view==="members"&&<><p>Total tunggakan <strong>{formatMoney(r.arrears??"0")}</strong></p><Link className="button secondary" href={"/dashboard/members/"+r.id}>Lihat detail anggota</Link></>}
           <p>
-            {[
-              labels[r.kind ?? ""],
-              r.detail !== r.status && (labels[r.detail] ?? r.detail),
-              view==="activity"?snapshotLabel(r.day,"Asia/Jakarta")+" WIB":r.day,
-              view === "ledger" && r.day > today && "Terjadwal · belum masuk saldo",
-              r.inactive && (r.inactive > today ? "Dijadwalkan nonaktif pada " : "Nonaktif sejak ") + r.inactive,
-              r.nextJoin && r.nextJoin !== r.day && "Dijadwalkan bergabung pada " + r.nextJoin,
-              r.reversed && "Sudah dibalik",
-              r.bookingId && "Booking · belum bayar",
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            {view === "activity"
+              ? activityResource(r.label, r.detail)
+              : [
+                  labels[r.kind ?? ""],
+                  r.detail !== r.status && (labels[r.detail] ?? r.detail),
+                  r.day,
+                  view === "ledger" && r.day > today && "Terjadwal · belum masuk saldo",
+                  r.inactive && (r.inactive > today ? "Dijadwalkan nonaktif pada " : "Nonaktif sejak ") + r.inactive,
+                  r.nextJoin && r.nextJoin !== r.day && "Dijadwalkan bergabung pada " + r.nextJoin,
+                  r.reversed && "Sudah dibalik",
+                  r.bookingId && "Booking · belum bayar",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
           </p>
           {view === "activity" && (
-            <details>
-              <summary>Rincian audit</summary>
-              <p>Aktor · {r.actor ?? (r.label === "INVOICE_MEMBERSHIP_CORRECTION" ? "Sistem" : "Pengunjung")}</p>
-              <p>ID permintaan · {r.request}</p>
-            </details>
+            <>
+              <small>
+                {snapshotLabel(r.day, "Asia/Jakarta")} WIB · {activityActor(r.label, r.actor)}
+              </small>
+              <details>
+                <summary>Rincian audit</summary>
+                <p>ID objek · {r.detail || "—"}</p>
+                <p>ID aktor · {r.actor ?? (r.label === "INVOICE_MEMBERSHIP_CORRECTION" ? "Sistem" : "Pengunjung")}</p>
+                <p>ID permintaan · {r.request}</p>
+              </details>
+            </>
           )}
           <RowActions
             view={view}
