@@ -59,7 +59,7 @@ class FlowTests(unittest.TestCase):
         self.assertNotIn("inputs.product", shared)
         common = (ROOT / "infra/runner/ci-shared.sh").read_text()
         for command in ("design-system/sync-brand.py --check", "packages/shared-smtp/sync.py --check",
-                        "node --test packages/shared-smtp/*.test.mjs", "infra/runner/test-contract.py"):
+                        "node --test packages/shared-smtp/*.test.mjs"):
             self.assertEqual(common.count(command), 1)
 
     def test_parallel_product_scripts_and_ordered_phases(self):

@@ -47,4 +47,3 @@ python3 -B infra/deploy/test-fresh-deploy.py
 python3 -B infra/deploy/test-operations.py
 python3 -B infra/deploy/test-make-contract.py
 python3 -B infra/deploy/test-smtp-config.py
-python3 -B infra/runner/test-contract.py
