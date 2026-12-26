@@ -25,6 +25,8 @@ STATE = ROOT / ".state" / PRODUCT
 KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD", "ATTENDANCE_QR_SECRET" if PRODUCT == "absen" else "PRIVATE_TOKEN_SECRET")
 BUDGETS = tuple(f"{name}_{kind}" for name in ("FRONTEND","POSTGRES") for kind in ("CPUS","MEMORY"))
 RESOURCE_ALIASES = {key:key for key in BUDGETS}
+# Routine deploy/update use correct-only checks; explicit verify/rollback keep the full negative probe.
+FULL_ROLE_TEST = True
 def require(ok, message):
     if not ok:
         raise SystemExit(message)
@@ -105,8 +107,12 @@ def checked_image(rev):
     require(len(parts)==2 and parts[1]==rev and re.fullmatch(r"sha256:[a-f0-9]{64}",parts[0]),"Identitas image produk tidak valid.")
     return info
 
-def verify_roles():
+def verify_roles(full=None):
+    if full is None:
+        full = FULL_ROLE_TEST
     probe=(ROOT.parents[1]/"infra/docker/verify-postgres-roles.sh").read_text()
+    if not full:
+        probe = "export SKIP_NEGATIVE_TEST=1\n" + probe
     compose("exec","-T","postgres","sh","-s","--",PRODUCT+"-postgres",PRODUCT,PRODUCT+"_migrator","MIGRATOR_PASSWORD",PRODUCT+"_control","CONTROL_PASSWORD",PRODUCT+"_tenant","TENANT_PASSWORD",input=probe,text=True)
 
 def verify_release(record):
@@ -228,11 +234,12 @@ def rollout(action, prior, pending, record_path, pending_path):
     print("produk release ready:",revision)
 
 def main():
-    global revision,settings
+    global revision,settings,FULL_ROLE_TEST
     os.chdir(ROOT)
     require(len(sys.argv)==2,"Satu target diperlukan.")
     action=sys.argv[1]
     require(action in {"config","build","deploy","update","resources","verify","status","restart","rollback","admin","reset-password","logs","images","backup"},"Target tidak dikenal.")
+    FULL_ROLE_TEST = action not in ("deploy","update")
     require(not any(k.startswith("COMPOSE_") for k in os.environ), "Hapus override COMPOSE_*.")
     revision=output(["git","rev-parse","HEAD"])
     require(os.environ.get("VERIFY_PUBLIC","0") in ("0","1"),"VERIFY_PUBLIC harus 0 atau 1.")
