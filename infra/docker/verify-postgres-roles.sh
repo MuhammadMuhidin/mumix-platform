@@ -1,5 +1,6 @@
 #!/bin/sh
 # Read-only probe, run inside a disposable database container. No credential output.
+# SKIP_NEGATIVE_TEST=1: routine deploy/update; full negative probe via explicit verify/manual.
 set -eu
 host=$1
 db=$2
@@ -19,7 +20,7 @@ while [ "$#" -gt 0 ]; do
     exit 1
   fi
   [ "$result" = t ] || { echo "Unexpected privileges: $role" >&2; exit 1; }
-  if PGPASSWORD="${password}-invalid" PGCONNECT_TIMEOUT=5 psql -XAt -w -h "$host" -U "$role" -d "$db" -c 'SELECT 1' >/dev/null 2>&1; then
+  if [ "${SKIP_NEGATIVE_TEST:-0}" != "1" ] && PGPASSWORD="${password}-invalid" PGCONNECT_TIMEOUT=5 psql -XAt -w -h "$host" -U "$role" -d "$db" -c 'SELECT 1' >/dev/null 2>&1; then
     echo "Incorrect password accepted: $role" >&2
     exit 1
   fi
