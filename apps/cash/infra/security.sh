@@ -44,8 +44,9 @@ for image in "${images[@]}"; do
   "$cache/trivy-0.76.2" image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
       --format json --output "$report" "$image" || failed=1
   if [[ -s "$report" ]]; then
-    # Keep the complete JSON artifact, and make the failure visible in the workflow log.
-    "$cache/trivy-0.76.2" convert --format table "$report" || failed=1
+    # Keep the JSON artifact; the image scan gate above still exits 1 on HIGH/CRITICAL.
+    # convert is presentation-only and warns when a report has no enabled scanners.
+    "$cache/trivy-0.76.2" convert --format table "$report" || true
   else
     echo "Missing security report: $report" >&2
     failed=1

@@ -102,6 +102,13 @@ case "${1:-}" in
     printf 'daemon=%s\n' "$daemon_id" >> "${GITHUB_OUTPUT:?}"
     ;;
   finish)
+    ci_disposable
+    # Dedicated CI daemon: remove leftovers from failed/parallel jobs before final check.
+    docker ps -aq | xargs -r docker rm -f
+    docker volume ls -q | xargs -r docker volume rm -f
+    while IFS= read -r network; do
+      case "$network" in bridge|host|none|'') ;; *) docker network rm "$network" >/dev/null 2>&1 || true ;; esac
+    done < <(docker network ls --format '{{.Name}}')
     empty_daemon
     ;;
   preflight)
@@ -120,6 +127,16 @@ case "${1:-}" in
       done
     fi
     for cmd in git python3 make curl; do command -v "$cmd" >/dev/null; done
+    # Chromium's headless shell needs these on the self-hosted host; install if absent.
+    if ! ldconfig -p 2>/dev/null | grep -q 'libglib-2.0.so.0'; then
+      sudo apt-get update
+      sudo apt-get install -y --no-install-recommends \
+        libatomic1 libicu72 libkrb5-3 libssl3 liblttng-ust1 zlib1g \
+        libasound2 libatk-bridge2.0-0 libatk1.0-0 libcairo2 libcups2 libdbus-1-3 \
+        libdrm2 libexpat1 libgbm1 libglib2.0-0 libnspr4 libnss3 libpango-1.0-0 \
+        libx11-6 libx11-xcb1 libxcb1 libxcomposite1 libxdamage1 libxext6 \
+        libxfixes3 libxkbcommon0 libxrandr2
+    fi
     printf 'MUMIX_UBUNTU_CI=1\n' >> "${GITHUB_ENV:?}"
     if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then parallel_environment >> "$GITHUB_ENV"; fi
     printf 'ready=true\n' >> "${GITHUB_OUTPUT:?}"
