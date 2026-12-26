@@ -153,7 +153,7 @@ run_product_phases --ci-phase "$2"
 '''
         for product in ("order", "booking"):
             with tempfile.TemporaryDirectory() as directory:
-                env = dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted",
+                env = dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="self-hosted", GITHUB_EVENT_NAME="workflow_dispatch", MUMIX_UBUNTU_CI="1",
                            RUNNER_TEMP=directory, FAIL_INTEGRATION="0", CI_RUN_E2E="true")
                 def run(phase, **overrides):
                     return subprocess.run(["bash", "-c", shell, "_", str(runner), phase, product],
@@ -194,7 +194,7 @@ run_product_phases --ci-phase "$2"
 '''
         for product in ("order", "booking"):
             with tempfile.TemporaryDirectory() as directory:
-                env = dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="github-hosted",
+                env = dict(os.environ, GITHUB_ACTIONS="true", RUNNER_ENVIRONMENT="self-hosted", GITHUB_EVENT_NAME="workflow_dispatch", MUMIX_UBUNTU_CI="1",
                            RUNNER_TEMP=directory, CI_RUN_E2E="false")
                 def run(phase, **overrides):
                     return subprocess.run(["bash", "-c", shell, "_", str(runner), phase, product],
@@ -416,6 +416,14 @@ esac
         self.assertIn("MUMIX_FULL_WORKER", scanner)
         self.assertIn('"${compose[@]}" up -d --no-build --wait --wait-timeout 420 scanner', scanner)
         self.assertIn('cleanup-ci-dev) hosted_ci; guard_resources; exec "${compose[@]}" down --volumes', scanner)
+        self.assertNotIn("start-light)", lifecycle)
+        self.assertNotIn("stop-light)", lifecycle)
+        self.assertNotIn("mumix-v1-light", lifecycle)
+        ci_env = (ROOT / "infra/runner/ci-environment.sh").read_text()
+        self.assertNotIn("github-hosted", ci_env)
+        workflow = (ROOT / ".github/workflows/ci-runner.yml").read_text()
+        self.assertNotIn("github-hosted", workflow)
+        self.assertNotIn("ubuntu-latest", workflow)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,7 @@
-# Shared CI-only authorization for existing disposable-stack commands.
+# Shared CI-only authorization for self-hosted stack commands.
 # Ubuntu native self-hosted runner admitted via MUMIX_UBUNTU_CI=1.
 ci_disposable() {
   [[ ${GITHUB_ACTIONS:-} == true ]] || return 1
-  if [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then return 0; fi
   if [[ ${RUNNER_ENVIRONMENT:-} == self-hosted && ${GITHUB_EVENT_NAME:-} == workflow_dispatch && ${MUMIX_UBUNTU_CI:-} == 1 ]]; then
     [[ -z ${DOCKER_HOST:-}${DOCKER_CONTEXT:-}${DOCKER_CONFIG:-} ]] || return 1
   else

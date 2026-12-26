@@ -80,7 +80,9 @@ class RuntimeTests(unittest.TestCase):
         self.calls.write_text("")
         env = dict(self.env, MODE=mode,
                    GITHUB_ACTIONS="true" if hosted else "false",
-                   RUNNER_ENVIRONMENT="github-hosted" if hosted else "local")
+                   RUNNER_ENVIRONMENT="self-hosted" if hosted else "local",
+                   GITHUB_EVENT_NAME="workflow_dispatch" if hosted else "",
+                   MUMIX_UBUNTU_CI="1" if hosted else "")
         result = subprocess.run(["bash", *args], cwd=self.root, env=env, capture_output=True, text=True)
         return result, self.calls.read_text()
 
@@ -105,7 +107,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(calls, "")
 
-    def test_build_collects_failures_only_on_hosted_ci(self):
+    def test_build_collects_failures_on_ci(self):
         result, calls = self.run_script("infra/build.sh", mode="build_fail")
         self.assertNotEqual(result.returncode, 0)
         for marker in ("postgres.Dockerfile", "minio.Dockerfile", "build scanner",

@@ -88,11 +88,6 @@ parallel_environment(){
 verify_clean(){
   if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then product_clean; else empty_daemon; fi
 }
-fixture_prefix="mumix-v1-light-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
-# Distinct PostgreSQL clusters prevent role, database and cleanup interference.
-fixture_port() {
-  case "$1" in order) echo 55441 ;; booking) echo 55442 ;; cash) echo 55443 ;; kos) echo 55444 ;; laundry) echo 55445 ;; absen) echo 55446 ;; *) return 2 ;; esac
-}
 selected_products() {
   case "${PRODUCT:-}" in
     all) printf '%s\n' order booking cash kos laundry absen ;;
@@ -128,44 +123,6 @@ case "${1:-}" in
     printf 'MUMIX_UBUNTU_CI=1\n' >> "${GITHUB_ENV:?}"
     if [[ ${MUMIX_CI_PARALLEL:-} == 1 ]]; then parallel_environment >> "$GITHUB_ENV"; fi
     printf 'ready=true\n' >> "${GITHUB_OUTPUT:?}"
-    ;;
-  start-light)
-    ci_disposable
-    command -v psql >/dev/null
-    selected=$(selected_products)
-    for product in $selected; do
-      fixture="$fixture_prefix-$product"
-      port=$(fixture_port "$product")
-      docker run -d --rm --name "$fixture" --label "org.mumix.ci.run=$fixture" \
-        --memory=768m --cpus=2 --pids-limit=128 --security-opt=no-new-privileges \
-        --tmpfs /var/lib/postgresql/data:rw,nosuid,nodev,size=512m \
-        -p "127.0.0.1:$port:5432" -e POSTGRES_PASSWORD=mumix-ci-disposable-fixture \
-        postgres:17.12-alpine3.24@sha256:077a1443ef005d4b796aff69027438245e61d5eebc7901c1dd8cbad43b88438f \
-        postgres -c "cluster_name=mumix-ci-disposable-$product" -c shared_buffers=64MB -c max_connections=40 >/dev/null
-    done
-    export PGPASSWORD=mumix-ci-disposable-fixture PGCONNECT_TIMEOUT=3
-    for product in $selected; do
-      port=$(fixture_port "$product")
-      ready=0
-      for ((i=0;i<90;i++)); do
-        if [[ $(psql -XAt -h 127.0.0.1 -p "$port" -U postgres -d postgres -c 'SHOW cluster_name' 2>/dev/null || :) == "mumix-ci-disposable-$product" ]]; then ready=1; break; fi
-        sleep 2
-      done
-      [[ $ready == 1 ]] || die "Lightweight PostgreSQL fixture failed readiness: $product"
-    done
-    ;;
-  stop-light)
-    ci_disposable
-    failed=0
-    for product in order booking cash kos laundry absen; do
-      fixture="$fixture_prefix-$product"
-      if docker container inspect "$fixture" >/dev/null 2>&1; then
-        [[ $(docker inspect --format '{{index .Config.Labels "org.mumix.ci.run"}}' "$fixture") == "$fixture" ]] || die 'Fixture ownership mismatch.'
-        docker rm -f "$fixture" >/dev/null || failed=1
-      fi
-    done
-    empty_daemon
-    exit "$failed"
     ;;
   start-full)
     ci_disposable
