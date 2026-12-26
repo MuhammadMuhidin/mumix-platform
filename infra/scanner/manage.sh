@@ -3,7 +3,6 @@ set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 while IFS= read -r key; do unset "$key"; done < <(compgen -A variable COMPOSE_ || true)
 action=${1:-}
-source ../runner/ci-environment.sh
 project=shared
 files=(--file docker-compose.yml)
 case "$action" in
@@ -12,25 +11,11 @@ case "$action" in
     files+=(--file docker-compose.dev.yml)
     ;;
 esac
-# Each CI job owns its scanner namespace and image; production keeps its original configuration.
-if [[ ${MUMIX_CI_PARALLEL:-} == 1 && $action =~ ^(build|start-dev|cleanup-ci-dev|status-dev|logs-dev)$ ]]; then
-  ci_disposable
-  case "${PRODUCT:-}" in
-    order) port=53311 ;; booking) port=53312 ;; cash) port=53310 ;; shared) port=53313 ;; *) exit 2 ;;
-  esac
-  project="shared-ci-$PRODUCT"
-  [[ ${MUMIX_CI_SCANNER_IMAGE:-} == "shared-scanner:20261217-shared1-ci-$PRODUCT" &&
-     ${MUMIX_CI_SCANNER_NETWORK:-} == "${project}_scanner" &&
-     ${MUMIX_CI_SCANNER_PORT:-} == "$port" ]] || exit 2
-  files=(--file docker-compose.yml --file docker-compose.ci.yml)
-fi
 # Serialize scanner mutations in this checkout without creating a host lock file.
 case "$action" in
-  config|resources|deploy|start-ci|start-dev|cleanup-ci|cleanup-ci-dev)
-    if [[ ${MUMIX_FULL_WORKER:-} != 1 || ! $action =~ ^(start-dev|cleanup-ci-dev)$ ]]; then
-      exec 9<.
-      flock -n 9 || { echo 'Operasi scanner lain sedang berjalan.' >&2; exit 1; }
-    fi
+  config|resources|deploy|start-dev|cleanup-ci-dev)
+    exec 9<.
+    flock -n 9 || { echo 'Operasi scanner lain sedang berjalan.' >&2; exit 1; }
     ;;
 esac
 env_file=/dev/null
@@ -70,8 +55,6 @@ guard_resources() {
     [[ $(docker container inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$project-scanner") == "$project scanner" ]]
   fi
 }
-source ../runner/ci-environment.sh
-hosted_ci() { ci_disposable; }
 verify_scanner() {
   owned_network "${project}_scanner" true scanner
   owned_network "${project}_scanner_updates" false scanner_updates
@@ -85,16 +68,6 @@ verify_scanner() {
   [[ $(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$cid") == "$project scanner" ]]
   printf '%s\n' 'Shared scanner siap.'
 }
-# Full CI owns one scanner for all product workers. Workers cannot mutate it.
-if [[ ${MUMIX_FULL_WORKER:-} == 1 && $action =~ ^(build|start-dev|cleanup-ci-dev)$ ]]; then
-  ci_disposable
-  case "$action" in
-    build) "${compose[@]}" build scanner ;;
-    start-dev) export SHARED_SCANNER_CPUS=1 SHARED_SCANNER_MEMORY=3g; "${compose[@]}" up -d --no-build --wait --wait-timeout 420 scanner ;;
-    cleanup-ci-dev) hosted_ci; guard_resources; exec "${compose[@]}" down --volumes ;;
-  esac
-  exit
-fi
 case "$action" in
   config)
     "${compose[@]}" config --format json | python3 ../deploy/no-published-ports.py
@@ -107,7 +80,7 @@ case "$action" in
     verify_scanner
     exit ;;
   build) "${compose[@]}" build scanner; exit ;;
-  deploy|start-ci|start-dev)
+  deploy|start-dev)
     guard_resources
     if [[ $action == deploy ]]; then
       if docker container inspect mumix-scanner >/dev/null 2>&1 || docker volume inspect mumix-scanner_signatures >/dev/null 2>&1; then
@@ -117,13 +90,11 @@ case "$action" in
       "${compose[@]}" config --format json | python3 ../deploy/no-published-ports.py
       "${compose[@]}" up -d --build --wait --wait-timeout 420 scanner
     else
-      if [[ $action == start-ci ]]; then hosted_ci; fi
       export SHARED_SCANNER_CPUS=1 SHARED_SCANNER_MEMORY=3g
       "${compose[@]}" up -d --no-build --wait --wait-timeout 420 scanner
     fi
     ;;
-  cleanup-ci|cleanup-ci-dev)
-    hosted_ci
+  cleanup-ci-dev)
     guard_resources
     exec "${compose[@]}" down --volumes ;;
   status|status-dev) exec "${compose[@]}" ps --all ;;

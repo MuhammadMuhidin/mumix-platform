@@ -3,9 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 phase_product=order
-# CI only: report every independent tail gate; each failing phase still exits nonzero.
-phase_collect_tail_failures=true
-source ../../.github/scripts/run-product-phases.sh
+source ../../infra/verify/run-product-phases.sh
 phase_preflight() {
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]] || { echo 'Node 24 required'; exit 1; }
 docker info >/dev/null
@@ -21,7 +19,7 @@ for kind in volume network; do
 done
 containers=$(docker ps -aq --filter "$filter")
 [[ -z "$containers" ]] || { echo 'Existing order-dev containers'; exit 1; }
-changes=$(git status --porcelain -- . ../../.github/scripts)
+changes=$(git status --porcelain -- . ../../infra/verify)
 [[ -z "$changes" ]] || { echo 'Commit changes before verifying the release revision'; exit 1; }
 }
 phase_install() {
@@ -61,20 +59,17 @@ phase_dependency() {
 npm audit --audit-level=high
 }
 phase_source() {
-bash ../../.github/scripts/scan-source.sh order
+bash ../../infra/verify/scan-source.sh order
 }
 phase_image() {
 image_list=$(bash infra/local.sh --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 4 ]] || { printf 'Unexpected image count: %s\n' "${#images[@]}"; exit 1; }
-bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261217-shared1}"
+bash ../../infra/verify/scan-images.sh "${images[@]}" "${SHARED_SCANNER_IMAGE:-shared-scanner:20261217-shared1}"
 }
 phase_cleanup() {
 if [[ -f $phase_root/owned ]]; then
   bash infra/local.sh --profile provision down --volumes --remove-orphans
 fi
-if ci_disposable; then
-  bash ../../infra/scanner/manage.sh cleanup-ci-dev
-fi
 }
-run_product_phases "$@"
+run_product_phases

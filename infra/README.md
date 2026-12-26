@@ -1,6 +1,6 @@
 # VPS operations
 
-Use the repository root and one trusted operator account for the lifetime of the deployment. Docker access grants host-level privileges. Keep the CI runner off this machine.
+Use the repository root and one trusted operator account for the lifetime of the deployment. Docker access grants host-level privileges. Run release verification on a disposable host, never production.
 
 ## First installation
 
@@ -80,4 +80,4 @@ python3 -B infra/deploy/database-security.py cash
 
 Check restart counts, filesystem capacity, memory, exposed ports, image IDs, schema and backup age. Investigate warnings and missing evidence. For release tag cleanup, `python3 -B infra/deploy/cleanup.py all` previews candidates. Review ownership, running and stopped containers and rollback references before any supported per-product `--apply`. Never prune globally.
 
-See [shared contracts](deploy/CONSISTENCY.md), [SMTP](../packages/shared-smtp/README.md), [backup and recovery](deploy/MIGRATION-BACKUPS.md) and [linux-64 CI](runner/README.md).
+See [shared contracts](deploy/CONSISTENCY.md), [SMTP](../packages/shared-smtp/README.md) and [backup and recovery](deploy/MIGRATION-BACKUPS.md).

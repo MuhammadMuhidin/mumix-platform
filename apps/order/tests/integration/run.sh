@@ -2,37 +2,28 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 cleanup_fixture(){ :; }
-if [[ "${MUMIX_CI_LOOPBACK_FIXTURE:-}" == 1 ]]; then
-  [[ "${CI:-}" == true && "${MUMIX_CI_FIXTURE_PASSWORD:-}" == mumix-ci-disposable-fixture ]]
-  export PGPASSWORD="$MUMIX_CI_FIXTURE_PASSWORD"
-  [[ "$(psql -XAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -c 'SHOW cluster_name')" == "${MUMIX_CI_FIXTURE_CLUSTER:-mumix-ci-disposable}" ]]
-  psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres -c 'CREATE DATABASE order_test'
-  psql_test() { psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d order_test "$@"; }
-else
-  container="order-test-$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
-  password="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-  cleanup_fixture(){ docker rm -f "$container" >/dev/null 2>&1 || true; }
-  trap cleanup_fixture EXIT
-  # Use the immutable PostgreSQL image tested by this revision of Compose.
-  postgres_image=$(sed -nE 's/^x-postgres:.*ORDER_POSTGRES_IMAGE:-(order-postgres:17\.12-alpine-20261217)\}".*$/\1/p' docker-compose.yml)
-  [[ $postgres_image == "order-postgres:17.12-alpine-20261217" ]] || {
-    echo 'Missing or ambiguous PostgreSQL engine in docker-compose.yml' >&2
-    exit 1
-  }
-  docker run -d --rm --name "$container" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=order_test "$postgres_image" >/dev/null
-  ready=0
-  for i in {1..45}; do
-    if docker exec "$container" pg_isready -U postgres -d order_test -h 127.0.0.1 >/dev/null 2>&1; then ready=1; break; fi
-    sleep 1
-  done
-  if [[ $ready != 1 ]]; then
-    docker logs "$container" >&2
-    echo 'Disposable PostgreSQL did not become ready.' >&2
-    exit 1
-  fi
-  psql_test() { docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d order_test "$@"; }
-fi
+container="order-test-$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
+password="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+cleanup_fixture(){ docker rm -f "$container" >/dev/null 2>&1 || true; }
 trap cleanup_fixture EXIT
+# Use the immutable PostgreSQL image tested by this revision of Compose.
+postgres_image=$(sed -nE 's/^x-postgres:.*ORDER_POSTGRES_IMAGE:-(order-postgres:17\.12-alpine-20261217)\".*$/\1/p' docker-compose.yml)
+[[ $postgres_image == "order-postgres:17.12-alpine-20261217" ]] || {
+  echo 'Missing or ambiguous PostgreSQL engine in docker-compose.yml' >&2
+  exit 1
+}
+docker run -d --rm --name "$container" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=order_test "$postgres_image" >/dev/null
+ready=0
+for i in {1..45}; do
+  if docker exec "$container" pg_isready -U postgres -d order_test -h 127.0.0.1 >/dev/null 2>&1; then ready=1; break; fi
+  sleep 1
+done
+if [[ $ready != 1 ]]; then
+  docker logs "$container" >&2
+  echo 'Disposable PostgreSQL did not become ready.' >&2
+  exit 1
+fi
+psql_test() { docker exec -i "$container" psql -X -v ON_ERROR_STOP=1 -U postgres -d order_test "$@"; }
 psql_test -c 'CREATE ROLE order_migrator NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE order_control NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE order_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS; ALTER SCHEMA public OWNER TO order_migrator; REVOKE ALL ON SCHEMA public FROM PUBLIC;'
 apply_migration() { { printf "SET ROLE order_migrator;\\n"; cat "$1"; } | psql_test; }
 # Apply the complete current migration chain before testing application contracts.

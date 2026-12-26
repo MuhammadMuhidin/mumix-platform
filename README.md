@@ -30,4 +30,4 @@ For an existing installation, preserve the original secrets, state and volumes. 
 
 Read the [engineering rules](AGENTS.md), [business decisions](PRODUCTS.md) and [shared contracts](infra/deploy/CONSISTENCY.md). Product READMEs cover domain rules and test commands. Shared code is copied into isolated builds by the [design system](design-system/README.md) and [mail](packages/shared-smtp/README.md) sync scripts.
 
-[Platform CI (linux-64)](infra/runner/README.md) runs manually. A single product also runs Shared Platform. Select `all` for all seven apps. CI evidence belongs to the tested revision. Keep acceptance, production smoke tests and recovery evidence separate.
+Run the release verifier for order, booking, kos, laundry or absen (`apps/<product>/infra/verify-release.sh`) on a disposable host before promotion; keep acceptance, production smoke tests and recovery evidence separate.
