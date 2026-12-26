@@ -15,7 +15,7 @@ export async function GET(req){
  const month=params.get('month')??undefined;
  try{
   const {csv,month:period}=await exportHistory(raw,{q,month});
-  return new NextResponse(csv,{
+  return new NextResponse("﻿"+csv,{
    status:200,
    headers:{
     'Content-Type':'text/csv; charset=utf-8',

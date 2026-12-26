@@ -53,6 +53,17 @@ export function adminCustomers(token:string|undefined,q:unknown,status:unknown,p
   })),plans,window};
  });
 }
+export function adminMonitoring(token:string|undefined,q:unknown,page:number){
+ return adminTask(token,async tx=>{
+  const search=query(q);
+  const where=search?{action:{contains:search,mode:"insensitive" as const}}:{};
+  const totals=await tx.auditEvent.aggregate({where,_count:{_all:true}});
+  const window=pageWindow(page,totals._count._all);
+  const rows=await tx.auditEvent.findMany({where,select:{id:true,action:true,details:true,created_at:true,actor:{select:{username:true}}},orderBy:[{created_at:"desc"},{id:"desc"}],skip:window.skip,take:window.take});
+  return {rows,window};
+ });
+ }
+
 export function adminHistory(token:string|undefined,q:unknown,month:unknown,page:number,exportAll=false){
  return adminTask(token,async tx=>{
   const period=monthPeriod(month);

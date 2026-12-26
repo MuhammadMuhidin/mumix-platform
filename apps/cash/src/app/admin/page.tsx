@@ -50,7 +50,7 @@ function Pagination({tab,query,page,hasNext,count}:{tab:Tab;query:Query;page:num
   return <PaginationControls page={page} countText={"Menampilkan "+count+" data"} previousHref={page>1?href(tab,{...query,page:String(page-1)}):undefined} nextHref={hasNext?href(tab,{...query,page:String(page+1)}):undefined}/>
 }
 function Metric({label,value,link,icon}:{label:string;value:number;link:string;icon:string}){
-  return <Link className="cash-admin-metric" href={link} data-status={icon}><Icon name={icon}/><span>{label}</span><strong>{value}</strong></Link>
+  return <Link className="cash-admin-metric" href={link} data-status={icon}><span>{label}</span><strong>{value}</strong></Link>
 }
 function SubscriptionMetrics({metrics,all=false}:{metrics:Awaited<ReturnType<typeof adminMetrics>>;all?:boolean}){
   const items=[
@@ -84,8 +84,8 @@ export default async function Admin({searchParams}:PageProps<"/admin">){
   const query:Query={availability:["available","archived"].includes(get("availability"))?get("availability"):undefined,q:get("q").trim().slice(0,254),account:accountFilters.find(x=>x===get("account")),status:subscriptionFilters.find(x=>x===get("status")),category:auditFilters.find(x=>x===get("category")),from:validDate(get("from")),to:validDate(get("to")),history:/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(get("history"))?get("history"):undefined};
   return <CashAdminWorkspace current={tab}>
     <div className="cash-admin">
-      <div className="page-heading"><h1>{tabs[tab]}</h1><p>{({ringkasan:"Pantau perkembangan bisnis Mumix Kas.",pelanggan:"Kelola akun dan akses pelanggan.",paket:"Kelola paket yang tampil di beranda.",langganan:"Kelola masa aktif layanan pelanggan.",monitoring:"Telusuri perubahan administrasi platform.",pengaturan:"Informasi dan keamanan platform."})[tab]}</p></div>
-      <Suspense key={href(tab,{...query,page:String(page)})} fallback={<PageSkeleton variant={tab==="ringkasan"||tab==="paket"?"dashboard":tab==="pengaturan"?"form":"list"} compact/>}><AdminContent tab={tab} page={page} query={query}/></Suspense>
+      <div className="page-heading"><h1>{tabs[tab]}</h1><p>{({ringkasan:"Pantau perkembangan bisnis Mumix Kas.",pelanggan:"Kelola akun dan akses pelanggan.",paket:"Kelola paket yang tampil di beranda.",langganan:"Kelola masa aktif layanan pelanggan.",monitoring:"Telusuri perubahan administrasi platform."})[tab]}</p></div>
+      <Suspense key={href(tab,{...query,page:String(page)})} fallback={<PageSkeleton variant={tab==="ringkasan"||tab==="paket"?"dashboard":"list"} compact/>}><AdminContent tab={tab} page={page} query={query}/></Suspense>
     </div>
   </CashAdminWorkspace>
 }
@@ -93,19 +93,12 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
   if(tab==="ringkasan"){
     const metrics=await protectedPage("admin", adminMetrics);
     return <>
-      <div className="cash-admin-hero"><Icon name="langganan"/><div><span>Langganan aktif</span><strong>{metrics.active}</strong><p>{metrics.ending} langganan berakhir dalam 7 hari.</p></div><Link href={href("langganan",{status:"ENDING"})}>Lihat masa aktif →</Link></div>
+      <div className="cash-admin-hero"><div><span>Langganan aktif</span><strong>{metrics.active}</strong><p>{metrics.ending} langganan berakhir dalam 7 hari.</p></div><Link href={href("langganan",{status:"ENDING"})}>Lihat masa aktif →</Link></div>
       <SubscriptionMetrics metrics={metrics} all/>
       <section><h2>Pintasan</h2><div className="cash-admin-shortcuts">{(["pelanggan","langganan","paket"] as const).map(t=><Link href={href(t)} key={t}><Icon name={t}/>{tabs[t]}</Link>)}</div></section>
     </>
   }
-  if(tab==="pengaturan"){
-    await protectedPage("admin", adminMetrics);
-    return <div className="cash-admin-settings">
-      <section><Icon name="langganan"/><div><h2>Pemesanan langganan</h2><p>WhatsApp: {config().WHATSAPP_NUMBER??"Belum dikonfigurasi"}</p><small>Hanya baca · diatur melalui konfigurasi server.</small></div></section>
-      <section><Icon name="pengaturan"/><div><h2>Keamanan akun</h2><p>Ubah kata sandi administrator.</p><Link className="button secondary" href="/admin/change-password">Ubah kata sandi</Link></div></section>
-      <section><Icon name="ringkasan"/><div><h2>Informasi platform</h2><p>MUMIX Kas · Administrasi platform</p><small>Zona waktu: Asia/Jakarta (WIB)</small></div></section>
-    </div>
-  }
+
   if(tab==="paket"){
     const result=await protectedPage("admin", token=>adminPlans(token,page,query.availability));
     return <><div className="cash-admin-toolbar"><h2>Daftar paket</h2><AdminModal label="+ Paket" title="Paket baru"><ActionForm path="/api/admin/plans" label="Simpan paket" fields={planFields()} resetOnSuccess successMessage="Paket berhasil dibuat."/></AdminModal></div>

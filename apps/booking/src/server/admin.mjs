@@ -60,6 +60,17 @@ export async function adminSubscriptionHistory(actor,tenantId,page){
  FROM history ORDER BY start_at DESC,end_at DESC,id DESC LIMIT $2 OFFSET $3`,[tenantId,size+1,(page-1)*size]);
  return {items:rows.slice(0,size),hasMore:rows.length>size};
 }
+export async function adminMonitoring(actor,q,page){
+ if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
+ if(!Number.isSafeInteger(page)||page<1||page>100000)throw new HttpError(400,'Parameter monitoring tidak valid');
+ const size=10,params=[],where=[],p=[];
+ if(q){where.push('action ILIKE $'+(params.push('%'+q+'%')&&params.length));}
+ const [{count}]=await db().query('SELECT count(*)::int AS count FROM audit_events'+(where.length?' WHERE '+where.join(' AND '):''),params);
+ p.push(size,(page-1)*size);
+ const {rows}=await db().query('SELECT ae.id,ae.action,ae.created_at,a.username AS actor_username FROM audit_events ae LEFT JOIN accounts a ON a.id=ae.actor_id'+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY ae.created_at DESC,ae.id DESC LIMIT $'+(params.push(size)&&params.length)+' OFFSET $'+(params.push((page-1)*size)&&params.length),params.slice(0,-2));
+ return {items:rows,hasMore:rows.length>size};
+ }
+
 export async function adminCommand(actor,input,preview=false){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
  const parsed=command.safeParse(input);if(!parsed.success)throw new HttpError(400,'Data tidak valid');

@@ -23,6 +23,7 @@ const navigationIcons = {
  location: 'M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Zm-5 0a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
  orders: 'M5 7h14v14H5zM8 7V5a4 4 0 0 1 8 0v2',
  settings: 'M4 7h16M4 17h16M8 4v6m8 4v6',
+ plus: 'M12 5v14M5 12h14',
  wallet: brands.Cash,
 };
 /** @param {{name: keyof typeof navigationIcons}} props */
