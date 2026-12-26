@@ -9,7 +9,7 @@ import {
   accountFilters, subscriptionFilters, auditFilters,
 } from "@/modules/customer-admin/read-model";
 import { protectedPage } from "@/shared/page-auth";
-import { config } from "@/shared/config";
+
 import { formatMoney } from "@/modules/finance/input";
 import { snapshotLabel } from "@/modules/report/labels";
 import { AdminRefresh } from "../components/admin-refresh";

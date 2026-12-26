@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import {useEffect,useRef,useState} from 'react';
 import {ActionForm,Edit,Table,PasswordForm,money,dateTime} from './operations-form';
 export const t=(name,label,options={})=>({name,label,...options});
 export const n=(name,label,options={})=>t(name,label,{type:'number',min:0,...options});
@@ -26,7 +27,14 @@ const customerStatus=(r,now)=>{
 export function AdminPanel({data,query='',page=1,view='summary',account='',status='',month=''}){
  const plans=data.plans??[],outlets=data.outlets??[],summary=data.summary,history=data.history;
  const planFields=r=>[t('name','Nama paket',{default:r?.name}),text('description','Deskripsi',{default:r?.description,optional:true,max:2000}),n('durationDays','Durasi (hari)',{min:1,maxValue:3660,default:r?.duration_days}),n('price','Harga jual (Rp)',{default:r?.price}),t('regularPrice','Harga normal (opsional)',{type:'nullableNumber',min:0,default:r?.regular_price??''}),yn('featured','Unggulan',Boolean(r?.featured)),yn('active','Aktif',r?.active??true)];
- const now=Date.now();
+ const [planOpen,setPlanOpen]=useState(false);
+ const planDialog=useRef(null);
+ useEffect(()=>{
+  const dialog=planDialog.current;
+  if(!dialog)return;
+  if(planOpen&&!dialog.open)dialog.showModal();
+  if(!planOpen&&dialog.open)dialog.close();
+ },[planOpen]);
  const activePeriod=month||history?.month||summary?.month||'';
  if(view==='summary'){
   const stats=[
@@ -49,7 +57,11 @@ export function AdminPanel({data,query='',page=1,view='summary',account='',statu
  }
  if(view==='plans'){
   return <div className="ops-admin-stack">
-   <div className="work-panel-title"><p className="muted">{plans.length} paket tersedia</p><Edit title="+ Buat paket"><ActionForm area="admin" action="savePlan" keyed={false} fields={planFields(null)} button="Tambah paket"/></Edit></div>
+   <div className="work-panel-title"><p className="muted">{plans.length} paket tersedia</p><button type="button" className="secondary" onClick={()=>setPlanOpen(true)}>+ Buat paket</button></div>
+   {planOpen&&<dialog ref={planDialog} className="mumix-modal" onClose={()=>setPlanOpen(false)}>
+    <div className="mumix-modal-heading"><h2>Buat paket</h2><button type="button" className="secondary" onClick={()=>setPlanOpen(false)}>Tutup</button></div>
+    <div className="mumix-modal-body"><ActionForm area="admin" action="savePlan" keyed={false} fields={planFields(null)} button="Tambah paket"/></div>
+   </dialog>}
    {plans.length?<div className="ops-admin-plans">{plans.map(p=><article className="workspace-panel" key={p.id}><div className="work-panel-title"><h2>{p.name}</h2><span className={'ops-badge '+(p.active?'':'neutral')}>{p.active?'Aktif':'Nonaktif'}</span></div><div className="ops-admin-price"><strong>{rupiah(p.price)}</strong>{p.regular_price!==null&&p.regular_price!==undefined&&<del className="muted">{rupiah(p.regular_price)}</del>}</div><p className="muted">{p.duration_days} hari{p.featured&&p.active?' · Unggulan':''}</p>{p.description&&<p className="ops-admin-description">{p.description}</p>}<Edit title="Edit paket"><ActionForm area="admin" action="savePlan" keyed={false} values={{id:p.id}} fields={planFields(p)}/></Edit></article>)}</div>:<Box title={null}><p className="muted">Belum ada paket. Buat paket pertama.</p></Box>}
   </div>;
  }
@@ -100,19 +112,10 @@ export function AdminPanel({data,query='',page=1,view='summary',account='',statu
    <Box title="Aktivitas platform">
     <Table rows={rows} columns={[
      {label:'Aktivitas',render:r=><strong>{auditActions[r.action]??r.action}</strong>},
-     {label:'Objek',render:r=>r.resource_id?'#'+String(r.resource_id).slice(0,8):'—'},
      {label:'Admin',render:r=>r.actor_username??'—'},
      {label:'Waktu (WIB)',render:r=>dateTime(r.created_at)},
     ]}/>
     <div className="work-toolbar"><span>Halaman {page}</span>{page>1&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'monitoring',q:query,page:String(page-1)})}>Sebelumnya</a>}{data.monitoring?.hasNext&&<a href={'/dashboard?'+new URLSearchParams({area:'admin',view:'monitoring',q:query,page:String(page+1)})}>Berikutnya</a>}</div>
-   </Box>
-  </div>;
- }
- if(view==='settings'){
-  return <div className="ops-admin-stack">
-   <Box title="Keamanan akun administrator">
-    <p className="muted">Perbarui kata sandi administrator secara berkala untuk menjaga keamanan platform.</p>
-    <PasswordForm area="admin"/>
    </Box>
   </div>;
  }
