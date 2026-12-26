@@ -18,8 +18,12 @@
 .mumix-subscription-card .mumix-subscription-cta{background:var(--mumix-product-accent);border:1px solid var(--mumix-product-accent);color:#fff}
 .mumix-subscription-card .mumix-subscription-cta:hover:not(:disabled){background:var(--mumix-product-dark);border-color:var(--mumix-product-dark);color:#fff;text-decoration:none}
 .mumix-subscription-card .mumix-subscription-cta:disabled{background:#e7ebed;border-color:#dce3e6;color:var(--mumix-muted);cursor:not-allowed;opacity:1}
-.mumix-subscription-card .mumix-subscription-details{background:var(--mumix-product-soft);color:var(--mumix-product-accent);border:1px solid var(--mumix-product-tint);text-align:left;justify-content:space-between}
+.mumix-subscription-card .mumix-subscription-details{background:var(--mumix-product-soft);color:var(--mumix-product-accent);border:1px solid var(--mumix-product-tint);text-align:left;justify-content:space-between;-webkit-tap-highlight-color:transparent}
 .mumix-subscription-details span:nth-child(2){flex:1}
+@media (hover: hover) {
+  .mumix-subscription-card .mumix-subscription-details:hover:not(:disabled){background:var(--mumix-product-accent);border-color:var(--mumix-product-accent);color:#fff}
+}
+.mumix-subscription-card .mumix-subscription-details:active{background:var(--mumix-product-soft);color:var(--mumix-product-accent);border-color:var(--mumix-product-tint)}
 .mumix-subscription-card :is(a,button):focus-visible{outline:2px solid var(--mumix-product-accent);outline-offset:3px}
 .mumix-subscription-card .mumix-subscription-dialog{position:fixed;inset:0;margin:auto;width:min(92vw,560px);max-width:92vw;max-height:85dvh;overflow:auto;border:1px solid var(--mumix-line);border-radius:var(--mumix-radius-panel);padding:0;background:#fff;color:var(--mumix-ink);box-shadow:var(--mumix-shadow);box-sizing:border-box}
 .mumix-subscription-dialog::backdrop{background:#12333a99}
