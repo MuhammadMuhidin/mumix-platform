@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {ActionForm,Edit,Table,PasswordForm,money,dateTime} from './operations-form';
 export const t=(name,label,options={})=>({name,label,...options});
 export const n=(name,label,options={})=>t(name,label,{type:'number',min:0,...options});
@@ -29,6 +29,13 @@ export function AdminPanel({data,query='',page=1,view='summary',account='',statu
  const planFields=r=>[t('name','Nama paket',{default:r?.name}),text('description','Deskripsi',{default:r?.description,optional:true,max:2000}),n('durationDays','Durasi (hari)',{min:1,maxValue:3660,default:r?.duration_days}),n('price','Harga jual (Rp)',{default:r?.price}),t('regularPrice','Harga normal (opsional)',{type:'nullableNumber',min:0,default:r?.regular_price??''}),yn('featured','Unggulan',Boolean(r?.featured)),yn('active','Aktif',r?.active??true)];
  const now=Date.now();
  const [planOpen,setPlanOpen]=useState(false);
+ const planDialog=useRef(null);
+ useEffect(()=>{
+  const dialog=planDialog.current;
+  if(!dialog)return;
+  if(planOpen&&!dialog.open)dialog.showModal();
+  if(!planOpen&&dialog.open)dialog.close();
+ },[planOpen]);
  const activePeriod=month||history?.month||summary?.month||'';
  if(view==='summary'){
   const stats=[
@@ -52,7 +59,7 @@ export function AdminPanel({data,query='',page=1,view='summary',account='',statu
  if(view==='plans'){
   return <div className="ops-admin-stack">
    <div className="work-panel-title"><p className="muted">{plans.length} paket tersedia</p><button type="button" className="secondary" onClick={()=>setPlanOpen(true)}>+ Buat paket</button></div>
-   {planOpen&&<dialog className="mumix-modal" onClose={()=>setPlanOpen(false)}>
+   {planOpen&&<dialog ref={planDialog} className="mumix-modal" onClose={()=>setPlanOpen(false)}>
     <div className="mumix-modal-heading"><h2>Buat paket</h2><button type="button" className="secondary" onClick={()=>setPlanOpen(false)}>Tutup</button></div>
     <div className="mumix-modal-body"><ActionForm area="admin" action="savePlan" keyed={false} fields={planFields(null)} button="Tambah paket"/></div>
    </dialog>}
