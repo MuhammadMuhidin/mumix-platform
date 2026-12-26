@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 phase_product=booking
-source ../../.github/scripts/run-product-phases.sh
+source ../../infra/verify/run-product-phases.sh
 load_booking() {
   envfile="$phase_root/stack.env"
   [[ -f $envfile && -f $phase_root/metadata ]] || return 1
@@ -18,7 +18,7 @@ load_booking() {
   while IFS='=' read -r key _; do unset "$key"; done <"$envfile"
   while IFS= read -r key; do unset "$key"; done < <(compgen -A variable COMPOSE_ || true)
 }
-dc(){ COMPOSE_PROJECT_NAME="$project" SHARED_SCANNER_NETWORK="${MUMIX_CI_SCANNER_NETWORK:-shared-dev_scanner}" MUMIX_SMTP_DIRECTORY="$phase_root" docker compose --env-file "$envfile" -p "$project" -f docker-compose.yml "$@"; }
+dc(){ COMPOSE_PROJECT_NAME="$project" SHARED_SCANNER_NETWORK="${SHARED_SCANNER_NETWORK:-shared-dev_scanner}" MUMIX_SMTP_DIRECTORY="$phase_root" docker compose --env-file "$envfile" -p "$project" -f docker-compose.yml "$@"; }
 phase_preflight() {
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]] || { echo 'Node 24 required'; exit 2; }
 [[ -z "$(git status --porcelain -- . ../../infra/deploy ../../Makefile)" ]] || { echo 'Clean checkout required'; exit 2; }
@@ -107,7 +107,7 @@ dc exec -T postgres psql -X -v ON_ERROR_STOP=1 -U postgres -d "$upgrade" <infra/
 BOOKING_DB_NAME="$upgrade" dc --profile provision run --rm -T --no-deps -e BOOKING_TEST_ONLY=1 migrate --test --test-concurrency=1 'tests/integration/*.test.mjs'
 # Bootstrap only the disposable test stack; password stays on stdin.
 fixture_password=$(node -p 'require("node:crypto").randomBytes(24).toString("hex")')
-if [[ $CI_RUN_E2E == true ]]; then printf '%s\n' "$fixture_password" > "$phase_root/admin-password"; fi
+if [[ $RELEASE_E2E == true ]]; then printf '%s\n' "$fixture_password" > "$phase_root/admin-password"; fi
 if [[ ${GITHUB_ACTIONS:-} == true ]]; then echo "::add-mask::$fixture_password"; fi
 printf '%s\n' "$fixture_password" | dc --profile provision run --rm -T --no-deps migrate scripts/admin.mjs fixture-admin
 dc up -d --no-build --wait --wait-timeout 240 frontend
@@ -135,18 +135,18 @@ phase_dependency() {
 npm audit --audit-level=high
 }
 phase_source() {
-bash ../../.github/scripts/scan-source.sh booking
+bash ../../infra/verify/scan-source.sh booking
 }
 phase_image() {
 load_booking
 image_list=$(dc --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 4 ]]
-bash ../../.github/scripts/scan-images.sh "${images[@]}" "${MUMIX_CI_SCANNER_IMAGE:-shared-scanner:20261217-shared1}"
+bash ../../infra/verify/scan-images.sh "${images[@]}" "${SHARED_SCANNER_IMAGE:-shared-scanner:20261217-shared1}"
 dc --profile provision down --volumes --remove-orphans
 rm -f "$phase_root/owned"
 # Only successful gates produce an attestation for the exact checkout.
-python3 - "$revision" "$CI_RUN_E2E" <<'PY'
+python3 - "$revision" "$RELEASE_E2E" <<'PY'
 import hashlib,json,sys,os
 from pathlib import Path
 p=Path(".state/booking");p.mkdir(parents=True,exist_ok=True)
@@ -157,7 +157,6 @@ fd=os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
 with os.fdopen(fd,"w") as f: json.dump(data,f)
 os.replace(tmp,p/"verification.json")
 PY
-if [[ $CI_RUN_E2E == false ]]; then echo 'Routine CI passed; browser verification was not run.'; fi
 echo 'Manual acceptance/security/restore gates are still required.'
 }
 phase_cleanup() {
@@ -165,8 +164,5 @@ if [[ -f $phase_root/owned ]]; then
   load_booking || return 1
   dc --profile provision down --volumes --remove-orphans
 fi
-if ci_disposable; then
-  bash ../../infra/scanner/manage.sh cleanup-ci-dev
-fi
 }
-run_product_phases "$@"
+run_product_phases

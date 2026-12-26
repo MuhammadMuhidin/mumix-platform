@@ -22,4 +22,4 @@ Use the [operator commands](../README.md). Preserve isolated Compose projects, o
 
 The six operators use Node 24.24.0 from the pinned Bookworm build stage with Wolfi OpenSSL 3 libraries. BuildKit mounts npm read-only for installation. Operator images must exclude npm. App runtimes use minimal glibc images. Landing builds on Alpine and serves through Nginx. Check shared image pins with `python3 -B infra/docker/check-node-bases.py` and scan the resulting images.
 
-From the root, verify shared copies with `python3 -B packages/shared-platform/sync.py --check`, `python3 -B packages/shared-smtp/sync.py --check` and `python3 -B design-system/sync-brand.py --check`. Retain all [CI gates](../runner/README.md) and separate [restore evidence](MIGRATION-BACKUPS.md).
+From the root, verify shared copies with `python3 -B packages/shared-platform/sync.py --check`, `python3 -B packages/shared-smtp/sync.py --check` and `python3 -B design-system/sync-brand.py --check`. Run the release verifier for every touched product before promotion, and keep separate [restore evidence](MIGRATION-BACKUPS.md).

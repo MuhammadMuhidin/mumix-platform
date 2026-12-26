@@ -10,4 +10,4 @@ services:
 networks:
   shared_scanner:
     external: true
-    name: ${MUMIX_CI_SCANNER_NETWORK:-shared-dev_scanner}
+    name: ${SHARED_SCANNER_NETWORK:-shared-dev_scanner}

@@ -1,5 +1,0 @@
-# Dedicated CI only; production and ordinary development remain unchanged.
-services:
-  scanner:
-    image: ${MUMIX_CI_SCANNER_IMAGE:?}
-    ports: ["127.0.0.1:${MUMIX_CI_SCANNER_PORT:?}:3310"]
