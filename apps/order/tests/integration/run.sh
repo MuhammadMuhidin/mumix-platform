@@ -7,7 +7,7 @@ password="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
 cleanup_fixture(){ docker rm -f "$container" >/dev/null 2>&1 || true; }
 trap cleanup_fixture EXIT
 # Use the immutable PostgreSQL image tested by this revision of Compose.
-postgres_image=$(sed -nE 's/^x-postgres:.*ORDER_POSTGRES_IMAGE:-(order-postgres:17\.12-alpine-20261217)\".*$/\1/p' docker-compose.yml)
+postgres_image=$(sed -nE 's/^x-postgres:[[:space:]]*&postgres[[:space:]]*"\$\{ORDER_POSTGRES_IMAGE:-(order-postgres:17\.12-alpine-20261217)\}"[[:space:]]*$/\1/p' docker-compose.yml)
 [[ $postgres_image == "order-postgres:17.12-alpine-20261217" ]] || {
   echo 'Missing or ambiguous PostgreSQL engine in docker-compose.yml' >&2
   exit 1
