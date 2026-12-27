@@ -230,7 +230,7 @@ for(const width of [320,390,768,1440])test('authenticated admin sections and acc
  if(width===320){
   const first=await page.locator('.booking-admin-customers .booking-work-stats article').first().boundingBox();
   const last=await page.locator('.booking-admin-customers .booking-work-stats article').last().boundingBox();
-  const filter=await page.getByLabel('Status akun',{exact:true}).boundingBox();
+  const filter=await page.getByRole('combobox',{name:'Status akun',exact:true}).boundingBox();
   expect(last.width).toBeGreaterThan(first.width);
   expect(filter.width).toBeGreaterThan(200);
  }
