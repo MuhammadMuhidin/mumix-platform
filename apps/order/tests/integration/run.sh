@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-cleanup_fixture(){ :; }
 container="order-test-$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
 password="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
-cleanup_fixture(){ docker rm -f "$container" >/dev/null 2>&1 || true; }
+created=0
+cleanup_fixture(){
+  if (( created )) && docker container inspect "$container" >/dev/null 2>&1; then
+    docker rm -fv "$container" >/dev/null
+  fi
+}
 trap cleanup_fixture EXIT
 # Use the immutable PostgreSQL image tested by this revision of Compose.
 postgres_image=$(sed -nE 's/^x-postgres:[[:space:]]*&postgres[[:space:]]*"\$\{ORDER_POSTGRES_IMAGE:-(order-postgres:17\.12-alpine-20261217)\}"[[:space:]]*$/\1/p' docker-compose.yml)
@@ -13,6 +17,7 @@ postgres_image=$(sed -nE 's/^x-postgres:[[:space:]]*&postgres[[:space:]]*"\$\{OR
   exit 1
 }
 docker run -d --rm --name "$container" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=order_test "$postgres_image" >/dev/null
+created=1
 ready=0
 for i in {1..45}; do
   if docker exec "$container" pg_isready -U postgres -d order_test -h 127.0.0.1 >/dev/null 2>&1; then ready=1; break; fi
