@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 export PRODUCT
 
-.PHONY: help config status verify build deploy update resources restart rollback admin reset-password logs images
+.PHONY: help config status verify build deploy update resources restart rollback admin reset-password logs images ci-full-local
 help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
@@ -9,6 +9,7 @@ help:
 		'Penggunaan: make <target> PRODUCT=<landing|cash|order|booking|kos|laundry|absen> (config/deploy/verify tanpa PRODUCT = semua produk)' \
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
+		'  ci-full-local  Jalankan seluruh gate rilis pada host Docker disposable.' \
 		'  smtp-config  Siapkan Gmail SMTP dan enam kunci outbox (interaktif).' \
 		'  smtp-verify  Verifikasi SMTP dari host atau container terpilih (PRODUCT=order|booking|cash|kos|laundry|absen).' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
@@ -93,3 +94,6 @@ resource-adjust:
 .PHONY: smtp-config smtp-verify
 smtp-config smtp-verify:
 	@python3 infra/deploy/smtp-config.py $(@:smtp-%=%)
+
+ci-full-local:
+	@bash infra/verify/ci-full-local.sh

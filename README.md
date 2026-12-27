@@ -31,3 +31,11 @@ For an existing installation, preserve the original secrets, state and volumes. 
 Read the [engineering rules](AGENTS.md), [business decisions](PRODUCTS.md) and [shared contracts](infra/deploy/CONSISTENCY.md). Product READMEs cover domain rules and test commands. Shared code is copied into isolated builds by the [design system](design-system/README.md) and [mail](packages/shared-smtp/README.md) sync scripts.
 
 Run the release verifier for order, booking, kos, laundry or absen (`apps/<product>/infra/verify-release.sh`) on a disposable host before promotion; keep acceptance, production smoke tests and recovery evidence separate.
+
+### Full local CI
+
+On a **disposable, exclusively used Docker host**, commit the revision to test and run `make ci-full-local` from the repository root. The gate requires Node 24, npm, Python 3, Git, make, curl, flock, Docker with Compose, a working Chromium installation for Playwright and network access to package registries, browser downloads and security databases. Product verifiers create synthetic credentials and isolated databases. No production credentials are needed. Ports used by the product verifiers must be free.
+
+The gate installs each independent lockfile, checks shared copies, lint and typecheck, runs unit tests with raw V8 coverage, builds and tests Landing and Cash, runs each remaining product's release verifier (including PostgreSQL integration, E2E, image builds and scans), and scans shared source. Each stage is fail-fast; `PASS`, `FAIL` or `NOT_RUN`, duration and private log paths are printed. Artifacts, including raw coverage, are under `.local/ci-full-local/`. The repository does not define a standalone format-check script; lint and `git diff --check` are run rather than introducing a new formatter.
+
+The native verifiers use fixed `cash-dev`, `order-dev` and `shared-dev` project names. The gate refuses pre-existing resources for those projects, and cleanup removes only disposable resources created by this run, including their volumes. Do not use a production or shared Docker daemon. An interrupted or failed cleanup requires manual inspection before retrying. There are no skip switches: a missing prerequisite or failed stage is not a release pass. Network-backed audits cannot be treated as offline scans. Production acceptance, restore drills and deployment verification remain separate.

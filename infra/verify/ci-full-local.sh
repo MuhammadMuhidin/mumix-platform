@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+products=(landing cash order booking kos laundry absen)
+stages=(preflight install static unit landing cash order booking kos laundry absen shared-security)
+
+preflight() {
+  local worktree_status
+  for command in git node npm python3 docker make curl flock; do
+    command -v "$command" >/dev/null || { echo "Missing command: $command"; return 1; }
+  done
+  [[ $(node -p 'process.versions.node.split(".")[0]') == 24 ]] || { echo 'Node 24 required'; return 1; }
+  docker info >/dev/null || return 1
+  docker compose version || return 1
+  worktree_status=$(git status --porcelain --untracked-files=normal) || return 1
+  [[ -z $worktree_status ]] || {
+    echo 'A clean committed checkout is required to verify the exact revision.'; return 1;
+  }
+  # Native product verifiers use these fixed project names. Refuse to adopt
+  # any existing resources, including resources from an interrupted run.
+  local project kind existing
+  for project in cash-dev order-dev shared-dev; do
+    for kind in container volume network; do
+      case "$kind" in
+        container) existing=$(docker ps -aq --filter "label=com.docker.compose.project=$project") || return 1 ;;
+        *) existing=$(docker "$kind" ls -q --filter "label=com.docker.compose.project=$project") || return 1 ;;
+      esac
+      [[ -z $existing ]] || { echo "Existing $project $kind resources; use a disposable Docker host."; return 1; }
+    done
+  done
+  for project in cash-dev-postgres cash-dev-minio cash-dev-storage-init order-dev-frontend shared-dev-scanner; do
+    if docker container inspect "$project" >/dev/null 2>&1; then
+      echo "Existing container $project"; return 1
+    fi
+  done
+  for project in shared-dev_scanner shared-dev_scanner_updates; do
+    if docker network inspect "$project" >/dev/null 2>&1; then
+      echo "Existing network $project"; return 1
+    fi
+  done
+  if docker volume inspect shared-dev_scanner_signatures >/dev/null 2>&1; then
+    echo 'Existing shared-dev scanner volume'; return 1
+  fi
+}
+
+install_dependencies() {
+  local product
+  for product in "${products[@]}"; do
+    (cd "apps/$product" && npm ci --no-audit --no-fund)
+  done
+  npm ci --prefix apps/landing/tooling --no-audit --no-fund
+  npm ci --prefix apps/cash/infra/operator --no-audit --no-fund
+}
+
+static_checks() {
+  local product
+  git diff --check
+  python3 -B design-system/sync-brand.py --check
+  python3 -B packages/shared-platform/sync.py --check
+  python3 -B packages/shared-smtp/sync.py --check
+  for product in "${products[@]}"; do
+    echo "=== $product lint and typecheck ==="
+    (cd "apps/$product" && npm run lint && npm run typecheck)
+  done
+}
+
+unit_checks() {
+  local product script coverage test_file
+  (cd apps/landing && npm run build)
+  for product in "${products[@]}"; do
+    script=test
+    case "$product" in cash|order) script=test:unit ;; esac
+    coverage="$CI_LOG_DIR/coverage/$product"
+    mkdir -p "$coverage"
+    echo "=== $product unit tests ==="
+    (cd "apps/$product" && NODE_V8_COVERAGE="$coverage" npm run "$script")
+    compgen -G "$coverage/coverage-*.json" >/dev/null
+  done
+  mkdir -p "$CI_LOG_DIR/coverage/shared"
+  NODE_V8_COVERAGE="$CI_LOG_DIR/coverage/shared" node --test \
+    packages/shared-platform/security.test.mjs packages/shared-smtp/index.test.mjs
+  for test_file in infra/deploy/test-*.py; do
+    python3 -B "$test_file"
+  done
+  (cd apps/cash && python3 -B -m unittest discover -s tests/ops)
+}
+
+landing_checks() {
+  local image="mumix-ci-landing:$CI_RUN_ID"
+  local name="mumix-ci-landing-$CI_RUN_ID"
+  local port attempt
+  (cd apps/landing && npm run build && npm audit --audit-level=high &&
+    npm audit --prefix tooling --audit-level=high &&
+    docker compose -f docker-compose.yml config --quiet &&
+    docker build --label "mumix.ci.run=$CI_RUN_ID" -t "$image" .)
+  bash infra/verify/scan-source.sh landing
+  docker run -d --name "$name" --label "mumix.ci.run=$CI_RUN_ID" \
+    -p 127.0.0.1::8080 "$image" >/dev/null
+  port=$(docker port "$name" 8080/tcp)
+  [[ $port =~ ^127\.0\.0\.1:([0-9]+)$ ]] || { echo 'Invalid Landing port'; return 1; }
+  for attempt in {1..30}; do
+    if curl --fail --silent --output /dev/null "http://$port/healthz"; then break; fi
+    sleep 1
+  done
+  curl --fail --silent --output /dev/null "http://$port/healthz"
+  LANDING_TEST_ORIGIN="http://$port" node infra/verify/landing-smoke.cjs
+  bash infra/verify/scan-images.sh "$image"
+}
+
+cash_checks() {
+  cd apps/cash
+  make test
+  make security
+  bash ../../infra/verify/scan-source.sh cash
+}
+
+product_checks() {
+  local product=$1
+  MUMIX_UBUNTU_CI=1 bash "apps/$product/infra/verify-release.sh"
+}
+
+shared_security() {
+  bash infra/verify/scan-source.sh shared
+}
+
+if [[ ${1:-} == --stage ]]; then
+  cd "$CI_WORKTREE"
+  case "${2:-}" in
+    install) install_dependencies ;;
+    static) static_checks ;;
+    unit) unit_checks ;;
+    landing) landing_checks ;;
+    cash) cash_checks ;;
+    order|booking|kos|laundry|absen) product_checks "$2" ;;
+    shared-security) shared_security ;;
+    *) exit 2 ;;
+  esac
+  exit
+fi
+
+cd "$root"
+umask 077
+mkdir -p .local/ci-full-local
+CI_LOG_DIR=$(mktemp -d "$root/.local/ci-full-local/run.XXXXXXXX")
+: >"$CI_LOG_DIR/cleanup.log"
+CI_RUN_ID=${CI_LOG_DIR##*run.}
+CI_WORKTREE="$CI_LOG_DIR/worktree"
+export CI_LOG_DIR CI_RUN_ID CI_WORKTREE
+export NEXT_TELEMETRY_DISABLED=1 ASTRO_TELEMETRY_DISABLED=1
+declare -A status duration
+for stage in "${stages[@]}"; do status[$stage]=NOT_RUN; duration[$stage]=0; done
+worktree_created=0
+cash_started=0
+scanner_possible=0
+landing_possible=0
+current=preflight
+started=$SECONDS
+
+finish() {
+  local rc=$? cleanup=0 stage name label
+  trap - EXIT INT TERM
+  if [[ ${status[$current]} == RUNNING ]]; then
+    status[$current]=FAIL
+    duration[$current]=$((SECONDS-started))
+  fi
+  if (( landing_possible )); then
+    name="mumix-ci-landing-$CI_RUN_ID"
+    if docker container inspect "$name" >/dev/null 2>&1; then
+      label=$(docker inspect --format '{{index .Config.Labels "mumix.ci.run"}}' "$name") || cleanup=1
+      if [[ ${label:-} == "$CI_RUN_ID" ]]; then docker rm -f "$name" >/dev/null || cleanup=1
+      else echo "Refusing to remove unowned container $name" >&2; cleanup=1; fi
+    fi
+  fi
+  if (( cash_started )) && [[ -f $CI_WORKTREE/apps/cash/.local/stack.env ]]; then
+    (cd "$CI_WORKTREE/apps/cash" && COMPOSE_PROJECT_NAME=cash-dev docker compose \
+      -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml \
+      down --volumes --remove-orphans) >>"$CI_LOG_DIR/cleanup.log" 2>&1 || cleanup=1
+  fi
+  if (( scanner_possible )); then
+    (cd "$CI_WORKTREE" && bash infra/scanner/manage.sh cleanup-ci-dev) \
+      >>"$CI_LOG_DIR/cleanup.log" 2>&1 || cleanup=1
+  fi
+  if (( worktree_created )); then
+    git worktree remove --force "$CI_WORKTREE" >>"$CI_LOG_DIR/cleanup.log" 2>&1 || cleanup=1
+  fi
+  printf '\n%-18s %-8s %-9s %s\n' STAGE STATUS SECONDS LOG
+  for stage in "${stages[@]}"; do
+    log="$CI_LOG_DIR/$stage.log"
+    [[ -f $log ]] || log=-
+    printf '%-18s %-8s %-9s %s\n' "$stage" "${status[$stage]}" "${duration[$stage]}" "$log"
+  done
+  if (( cleanup )); then echo "Cleanup: FAIL ($CI_LOG_DIR/cleanup.log)" >&2; rc=1
+  else echo "Cleanup: PASS ($CI_LOG_DIR/cleanup.log)"; fi
+  echo "Artifacts: $CI_LOG_DIR"
+  exit "$rc"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+exec 9>"${TMPDIR:-/tmp}/mumix-ci-full-local.lock"
+flock -n 9 || { echo 'Another full local gate is running' >&2; exit 1; }
+status[preflight]=RUNNING
+if preflight >"$CI_LOG_DIR/preflight.log" 2>&1; then
+  status[preflight]=PASS
+else
+  status[preflight]=FAIL
+  duration[preflight]=$((SECONDS-started))
+  exit 1
+fi
+duration[preflight]=$((SECONDS-started))
+git worktree add --detach "$CI_WORKTREE" HEAD >"$CI_LOG_DIR/worktree.log" 2>&1
+worktree_created=1
+for current in "${stages[@]:1}"; do
+  started=$SECONDS
+  status[$current]=RUNNING
+  case "$current" in
+    landing) landing_possible=1 ;;
+    cash) cash_started=1; scanner_possible=1 ;;
+    order|booking|kos|laundry|absen) scanner_possible=1 ;;
+  esac
+  stage_env=("PATH=$PATH" "HOME=$HOME" "CI_LOG_DIR=$CI_LOG_DIR" "CI_RUN_ID=$CI_RUN_ID"
+    "CI_WORKTREE=$CI_WORKTREE" "NEXT_TELEMETRY_DISABLED=1" "ASTRO_TELEMETRY_DISABLED=1")
+  [[ ! -v DOCKER_HOST ]] || stage_env+=("DOCKER_HOST=$DOCKER_HOST")
+  [[ ! -v DOCKER_CONTEXT ]] || stage_env+=("DOCKER_CONTEXT=$DOCKER_CONTEXT")
+  [[ ! -v DOCKER_CONFIG ]] || stage_env+=("DOCKER_CONFIG=$DOCKER_CONFIG")
+  [[ ! -v XDG_RUNTIME_DIR ]] || stage_env+=("XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR")
+  [[ ! -v GIT_EXEC_PATH ]] || stage_env+=("GIT_EXEC_PATH=$GIT_EXEC_PATH")
+  [[ ! -v GIT_TEMPLATE_DIR ]] || stage_env+=("GIT_TEMPLATE_DIR=$GIT_TEMPLATE_DIR")
+  [[ ! -v LD_LIBRARY_PATH ]] || stage_env+=("LD_LIBRARY_PATH=$LD_LIBRARY_PATH")
+  [[ ! -v PYTHONHOME ]] || stage_env+=("PYTHONHOME=$PYTHONHOME")
+  [[ ! -v TMPDIR ]] || stage_env+=("TMPDIR=$TMPDIR")
+  [[ ! -v CHROMIUM_PATH ]] || stage_env+=("CHROMIUM_PATH=$CHROMIUM_PATH")
+  [[ ! -v HTTP_PROXY ]] || stage_env+=("HTTP_PROXY=$HTTP_PROXY")
+  [[ ! -v HTTPS_PROXY ]] || stage_env+=("HTTPS_PROXY=$HTTPS_PROXY")
+  [[ ! -v NO_PROXY ]] || stage_env+=("NO_PROXY=$NO_PROXY")
+  if env -i "${stage_env[@]}" bash "$CI_WORKTREE/infra/verify/ci-full-local.sh" --stage "$current" >"$CI_LOG_DIR/$current.log" 2>&1; then
+    status[$current]=PASS
+  else
+    status[$current]=FAIL
+    duration[$current]=$((SECONDS-started))
+    exit 1
+  fi
+  duration[$current]=$((SECONDS-started))
+done
