@@ -234,7 +234,9 @@ else
   exit 1
 fi
 duration[preflight]=$((SECONDS-started))
-git worktree add --detach "$CI_WORKTREE" HEAD >"$CI_LOG_DIR/worktree.log" 2>&1
+# Docker COPY preserves source modes; non-root image users must be able to read
+# tracked files. The enclosing run directory remains private (mode 0700).
+(umask 022; git worktree add --detach "$CI_WORKTREE" HEAD) >"$CI_LOG_DIR/worktree.log" 2>&1
 worktree_created=1
 for current in "${stages[@]:1}"; do
   started=$SECONDS
