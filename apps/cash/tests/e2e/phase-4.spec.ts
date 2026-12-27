@@ -58,6 +58,14 @@ async function capture(page: Page, name: string, heading?: string) {
     await expect(
       page.getByRole("heading", { level: 1, name: heading, exact: true }),
     ).toBeVisible();
+  const adminContent: Record<string, string> = {
+    "admin-ringkasan": ".cash-admin-metrics",
+    "admin-pelanggan": ".cash-admin-filter",
+    "admin-paket": ".cash-admin-chips",
+    "admin-langganan": ".cash-admin-filter",
+    "admin-monitoring": ".cash-admin-filter",
+  };
+  if (adminContent[name]) await expect(page.locator(adminContent[name])).toBeVisible();
   expect(
     await page.evaluate(() => ({
       fits: document.documentElement.scrollWidth <= innerWidth,
@@ -202,6 +210,20 @@ for (const size of sizes) {
       ).toBeVisible();
 
       await page.goto("/dashboard");
+      await expect(page.locator(".cash-overview .cash-customer-balance")).toBeVisible();
+      const chart = page.locator(".cash-overview-chart");
+      const recent = page.locator(".cash-overview-recent");
+      await expect(chart).toBeVisible();
+      await expect(recent).toBeVisible();
+      const chartBounds = await chart.boundingBox();
+      const recentBounds = await recent.boundingBox();
+      expect(chartBounds).not.toBeNull();
+      expect(recentBounds).not.toBeNull();
+      if (size.name === "desktop") {
+        expect(recentBounds!.x).toBeGreaterThan(chartBounds!.x);
+      } else {
+        expect(recentBounds!.y).toBeGreaterThan(chartBounds!.y);
+      }
       await capture(page, "customer-ringkasan", "Kas saya");
       await dashboardLink(page, "Transparansi");
       await page.getByRole("button",{name:"Atur identitas kas"}).click();
@@ -447,6 +469,13 @@ for (const size of sizes) {
       const adminPage = await admins.newPage();
       try {
         await adminPage.goto("/admin");
+        await expect(adminPage.locator(".cash-admin-summary")).toBeVisible();
+        const hero = await adminPage.locator(".cash-admin-hero").boundingBox();
+        const metrics = await adminPage.locator(".cash-admin-metrics").boundingBox();
+        expect(hero).not.toBeNull();
+        expect(metrics).not.toBeNull();
+        if (size.name === "desktop") expect(metrics!.x).toBeGreaterThan(hero!.x);
+        else expect(metrics!.y).toBeGreaterThan(hero!.y);
         await capture(adminPage, "admin-ringkasan", "Ringkasan");
         for (const [key, title] of [
           ["pelanggan", "Pelanggan"],

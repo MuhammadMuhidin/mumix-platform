@@ -1,5 +1,15 @@
 .cash-customer{--brand:#245bc2;--dark:#174a98;--line:#e3e8ee;--muted:#52616e;--ink:#253746;--green-light:#edf3ff;--cash-line:#e3e8ee;--cash-tint:#f5f7fa;--cash-radius-control:8px;--cash-radius-panel:12px;--cash-shadow:0 1px 2px rgba(37,55,70,.06),0 12px 28px -18px rgba(37,55,70,.22);max-width:84rem;margin:auto;min-width:0}
 .cash-customer-nav-group{display:contents}.cash-customer-nav-label{display:none}
+.cash-overview{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.cash-overview>*{min-width:0}
+.cash-overview .cash-customer-balance,.cash-overview .cash-customer-kpis{margin:0}
+.cash-overview :is(.cash-overview-actions,.cash-overview-chart,.cash-overview-recent){margin:0}
+.cash-overview .cash-overview-actions .cash-customer-actions:last-child{margin-bottom:0}
+@media(min-width:64rem){
+ .cash-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cash-overview>*{grid-column:1/-1}
+ .cash-overview :is(.cash-overview-chart,.cash-overview-recent){grid-column:auto}
+}
 .mumix-shared-dashboard :is(.mumix-dashboard-side,.mumix-dashboard-drawer-inner) .cash-customer-nav a>svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;flex:none}
 .mumix-shared-dashboard :is(.mumix-dashboard-side,.mumix-dashboard-drawer-inner) .cash-customer-nav a::before{display:none}
 .cash-customer-subnav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}

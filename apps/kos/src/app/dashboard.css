@@ -597,6 +597,9 @@ body[data-mumix-product] .mumix-shared-dashboard .mumix-auth-card {
   .mumix-shared-dashboard .mumix-dashboard-content .ops-admin-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.ops-admin-stats, .order-admin-stats, .cash-admin-metrics) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .mumix-shared-dashboard :is(.mumix-dashboard-menu-trigger, .mumix-dashboard-account > summary, .mumix-dashboard-side nav a, .mumix-dashboard-drawer nav a, .ops-admin-stat) {
@@ -609,4 +612,37 @@ body[data-mumix-product] .mumix-shared-dashboard .mumix-auth-card {
 @keyframes mumix-dashboard-dialog-enter {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Interactive summaries and records use the product color as a quiet wayfinding cue. */
+.mumix-shared-dashboard .mumix-dashboard-content :is(.page-heading, .mumix-dashboard-heading) > :is(p, .eyebrow):first-child {
+  color: var(--mumix-product-dark);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.mumix-shared-dashboard .mumix-dashboard-content :is(.work-table, .order-admin-table, .booking-desktop-table table) tbody tr {
+  background: var(--dashboard-surface);
+}
+.mumix-shared-dashboard .mumix-dashboard-content :is(.work-table, .order-admin-table, .booking-desktop-table table) tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--dashboard-tint) 35%, white);
+}
+.mumix-shared-dashboard .mumix-dashboard-content :is(.cash-customer-kpis > a, .cash-admin-metric, .order-admin-stat, .ops-admin-stat) {
+  border-top: 3px solid color-mix(in srgb, var(--dashboard-accent) 45%, white);
+}
+.mumix-shared-dashboard .mumix-dashboard-content :is(.cash-customer-kpis > a, .cash-admin-metric, .order-admin-stat, .ops-admin-stat):focus-visible {
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.cash-customer-kpis > a, .cash-admin-metric, .order-admin-stat, .ops-admin-stat):hover {
+    border-color: var(--dashboard-accent);
+  }
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.work-table, .order-admin-table, .booking-desktop-table table) tbody tr:hover {
+    background: var(--dashboard-tint);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.cash-customer-kpis > a, .cash-admin-metric, .order-admin-stat, .ops-admin-stat) {
+    transition: border-color var(--mumix-motion-fast) ease, background-color var(--mumix-motion-fast) ease;
+  }
 }

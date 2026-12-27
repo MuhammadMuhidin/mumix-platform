@@ -1,6 +1,10 @@
 .order-owner{max-width:1200px;width:100%;margin-inline:auto;gap:16px}
 .order-owner .panel{margin:0;min-width:0}
 .order-owner .page-heading{margin:0!important}
+.order-owner .owner-kpi:first-child{border-top:3px solid var(--brand);background:var(--soft)}
+.order-owner .owner-operational-grid a:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){.order-owner .owner-operational-grid a{transition:border-color .16s ease,background-color .16s ease}}
+@media(hover:hover){.order-owner .owner-operational-grid a:hover{background:var(--soft)}}
 .owner-hero-value{font-size:clamp(1.8rem,4vw,3rem);line-height:1.15}
 .owner-kpis,.owner-operational-grid,.owner-catalog-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .owner-kpi{padding:16px;display:grid;gap:8px}

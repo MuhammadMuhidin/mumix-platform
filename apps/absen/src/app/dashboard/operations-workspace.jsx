@@ -47,8 +47,9 @@ export function AdminPanel({data,query='',page=1,view='summary',account='',statu
    ['Paket aktif',summary?.plans??plans.filter(p=>p.active).length,'paket'],
   ];
   return <div className="ops-admin-stack">
-   <div className="ops-admin-stats">{stats.map(([label,value,target])=><Link key={label} className="workspace-panel ops-admin-stat" href={target==='paket'?'/dashboard?area=admin&view=plans':'/dashboard?area=admin&view=customers'+(target==='nonaktif'?'&account=nonaktif':target?'&status='+target:'')}><p className="muted">{label}</p><strong>{Number(value).toLocaleString('id-ID')}</strong></Link>)}</div>
+   <div className="ops-admin-overview"><div className="ops-admin-stats">{stats.map(([label,value,target])=><Link key={label} className="workspace-panel ops-admin-stat" href={target==='paket'?'/dashboard?area=admin&view=plans':'/dashboard?area=admin&view=customers'+(target==='nonaktif'?'&account=nonaktif':target?'&status='+target:'')}><p className="muted">{label}</p><strong>{Number(value).toLocaleString('id-ID')}</strong></Link>)}</div>
    <section className="workspace-panel ops-admin-revenue"><p className="muted">Pendapatan langganan bulan ini</p><strong>{rupiah(summary?.revenue??'0')}</strong><small className="muted">Berdasarkan pembayaran manual tercatat pada bulan berjalan (WIB).</small><Link href={'/dashboard?area=admin&view=history&month='+(summary?.month??activePeriod)}>Lihat riwayat</Link></section>
+   </div>
    <div><Link className="primary-link" href="/dashboard?area=admin&view=activate">+ Buat akun pelanggan</Link></div>
   </div>;
  }

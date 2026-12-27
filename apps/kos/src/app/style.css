@@ -458,6 +458,30 @@ h3 {
   gap: 16px;
   min-width: 0;
 }
+.ops-admin-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+.ops-admin-revenue {
+  align-content: start;
+  border-top: 3px solid var(--mumix-product-accent);
+}
+.mumix-shared-dashboard .mumix-context-action-panel:not([open]) > summary {
+  color: white;
+  background: var(--mumix-product-accent);
+  border-color: var(--mumix-product-accent);
+}
+.mumix-shared-dashboard .mumix-context-action-panel:not([open]) > summary:hover {
+  background: var(--mumix-product-dark);
+}
+@media (min-width: 75rem) {
+  .ops-admin-overview {
+    grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
+    align-items: start;
+  }
+}
 .ops-admin-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -537,5 +561,32 @@ h3 {
   .ops-admin-filter,
   .ops-admin-filter-customers {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Records remain scannable as individual cards on narrow screens. */
+@media (max-width: 44rem) {
+  .mumix-shared-dashboard .work-table {
+    border-spacing: 0;
+  }
+  .mumix-shared-dashboard .work-table tbody {
+    display: grid;
+    gap: 8px;
+  }
+  .mumix-shared-dashboard .work-table tr {
+    padding: 10px 12px;
+    border: 1px solid var(--mumix-line);
+    border-radius: var(--mumix-radius-control);
+    background: var(--mumix-surface);
+  }
+  .mumix-shared-dashboard .work-table td {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
+    gap: 8px;
+  }
+  .mumix-shared-dashboard .work-table td[data-label="Tindakan"] {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 10px;
+    margin-top: 6px;
+    border-top: 1px solid var(--mumix-line);
   }
 }

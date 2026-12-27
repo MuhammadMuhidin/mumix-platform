@@ -93,8 +93,8 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
   if(tab==="ringkasan"){
     const metrics=await protectedPage("admin", adminMetrics);
     return <>
-      <div className="cash-admin-hero"><div><span>Langganan aktif</span><strong>{metrics.active}</strong><p>{metrics.ending} langganan berakhir dalam 7 hari.</p></div><Link href={href("langganan",{status:"ENDING"})}>Lihat masa aktif →</Link></div>
-      <SubscriptionMetrics metrics={metrics} all/>
+      <div className="cash-admin-summary"><div className="cash-admin-hero"><div><span>Langganan aktif</span><strong>{metrics.active}</strong><p>{metrics.ending} langganan berakhir dalam 7 hari.</p></div><Link href={href("langganan",{status:"ENDING"})}>Lihat masa aktif →</Link></div>
+      <SubscriptionMetrics metrics={metrics} all/></div>
       <section><h2>Pintasan</h2><div className="cash-admin-shortcuts">{(["pelanggan","langganan","paket"] as const).map(t=><Link href={href(t)} key={t}><Icon name={t}/>{tabs[t]}</Link>)}</div></section>
     </>
   }
