@@ -32,7 +32,7 @@
 .cash-customer-list article>.cash-customer-status{justify-self:start}
 .cash-member-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;padding-top:10px;border-top:1px solid var(--cash-line)}
 .cash-customer .cash-member-actions>a{grid-column:1/-1}
-.cash-customer .cash-member-actions :is(a,button){min-width:0;width:100%;margin:0;text-align:center;white-space:normal}
+.cash-customer .cash-member-actions>:is(a,button){min-width:0;width:100%;margin:0;text-align:center;white-space:normal}
 @media(min-width:60rem){
  .cash-customer-list article>.cash-member-actions{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}
  .cash-customer .cash-member-actions>a{grid-column:auto}
