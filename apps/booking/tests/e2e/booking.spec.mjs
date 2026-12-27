@@ -246,7 +246,9 @@ for(const width of [320,390,768,1440])test('authenticated admin sections and acc
   expect(sidebar.x+sidebar.width).toBeLessThanOrEqual(content.x+1);
  }
  const nav=width<=704?page.getByRole('dialog',{name:'Menu utama'}).getByRole('navigation'):page.locator('.mumix-dashboard-side nav');
- await expect(nav.getByRole('link')).toHaveCount(4);await nav.getByRole('link',{name:'Paket langganan'}).click();
+ await expect(nav.getByRole('link')).toHaveText(['Pelanggan','Paket langganan','Aktivasi langganan','Monitoring','Pengaturan akun']);
+ await expect(nav.getByRole('link',{name:'Monitoring',exact:true})).toHaveAttribute('href','/dashboard?bagian=monitoring&area=admin');
+ await nav.getByRole('link',{name:'Paket langganan'}).click();
  await expect(page).toHaveURL(/bagian=paket/);await expect(page.getByRole('button',{name:'Tambah paket'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'Tambah pelanggan'})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
