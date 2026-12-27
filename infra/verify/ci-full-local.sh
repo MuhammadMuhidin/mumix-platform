@@ -203,6 +203,10 @@ finish() {
         fi
       done
     done
+    if [[ -d $CI_WORKTREE/apps/cash/.local/security ]]; then
+      mkdir -p "$CI_LOG_DIR/artifacts/cash" || cleanup=1
+      cp -a "$CI_WORKTREE/apps/cash/.local/security" "$CI_LOG_DIR/artifacts/cash/" || cleanup=1
+    fi
     git worktree remove --force "$CI_WORKTREE" >>"$CI_LOG_DIR/cleanup.log" 2>&1 || cleanup=1
   fi
   printf '\n%-18s %-8s %-9s %s\n' STAGE STATUS SECONDS LOG
