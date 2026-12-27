@@ -63,7 +63,9 @@ class LocalCiScopeTest(unittest.TestCase):
                 )
 
     def test_unknown_product_is_rejected(self):
-        self.assertNotEqual(scope("unknown").returncode, 0)
+        result = scope("unknown")
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("Unknown CI product: unknown", result.stderr)
         result = subprocess.run(
             ["bash", "infra/verify/ci-full-local.sh", "--product", "unknown"],
             cwd=ROOT,
@@ -71,7 +73,8 @@ class LocalCiScopeTest(unittest.TestCase):
             capture_output=True,
             check=False,
         )
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("Unknown CI product: unknown", result.stderr)
 
 
 if __name__ == "__main__":
