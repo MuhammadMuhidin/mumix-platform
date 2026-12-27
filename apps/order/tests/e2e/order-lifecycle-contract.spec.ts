@@ -352,6 +352,7 @@ test(title, async ({ browser, page: admin }) => {
       const owner = ownerFixture.page;
       await test.step("owner password, onboarding, catalog, operating schedule and staff", async () => {
         await assertPasswordGuard(owner);
+        await expect(owner.getByRole("heading", { name: outletName, exact: true })).toBeVisible();
         await inspectLayout(owner, "dashboard");
         const contrast = await owner.locator(".order-owner .dashboard-hero :is(.badge, .cta)").evaluateAll(elements => elements.map(element => {
           const css = getComputedStyle(element);

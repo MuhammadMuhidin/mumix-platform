@@ -4,12 +4,6 @@
 .owner-overview-panels{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
 .owner-overview-panels>.panel{align-content:start}
 @media(min-width:64rem){.owner-overview-panels{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}}
-.mumix-shared-dashboard .order-owner .dashboard-hero .badge{background:var(--soft);color:var(--dark)}
-.mumix-shared-dashboard .order-owner .dashboard-hero p{color:var(--muted)}
-.mumix-shared-dashboard .order-owner .order-dashboard-actions .cta{background:var(--brand);border-color:var(--brand);color:#fff}
-.mumix-shared-dashboard .order-owner .order-dashboard-actions .cta:hover{background:var(--dark);border-color:var(--dark);color:#fff}
-.mumix-shared-dashboard .order-owner .order-dashboard-actions .cta.secondary{background:#fff;border-color:#a8cdb9;color:var(--dark)}
-.mumix-shared-dashboard .order-owner .order-dashboard-actions .cta.secondary:hover{background:var(--soft);color:var(--dark)}
 .order-owner .owner-kpi:first-child{border-top:3px solid var(--brand);background:var(--soft)}
 .order-owner .owner-operational-grid a:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 @media(prefers-reduced-motion:no-preference){.order-owner .owner-operational-grid a{transition:border-color .16s ease,background-color .16s ease}}
