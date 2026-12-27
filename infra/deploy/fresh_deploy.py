@@ -32,11 +32,21 @@ def allocation(cpus, memory):
     items = [(p, s) for p in PROJECTS for s in SERVICES[p]]
     kinds = {(p, s): ("landing" if p == "landing" else s) for p, s in items}
     ram = {k: minima[kinds[k]] for k in items}
-    cpu = {k: Decimal("1") if k[0] == "shared" else Decimal("0.2") for k in items}
     ram_budget = memory * 65 // 100 // MIB
     cpu_budget = cpus * Decimal("0.8")
+    standard_cpu = Decimal("1") + Decimal("0.2") * (len(items) - 1)
+    compact = cpu_budget < standard_cpu
+    cpu = {k: Decimal("1") if k[0] == "shared" else Decimal("0.1") if compact else Decimal("0.2") for k in items}
     require(sum(ram.values()) <= ram_budget and sum(cpu.values()) <= cpu_budget,
-            "Kapasitas Docker belum cukup untuk limit minimum seluruh MUMIX; diperlukan sekitar 11 GiB RAM dan 6 vCPU. Tidak ada secret yang diubah.")
+            "Kapasitas Docker belum cukup untuk limit minimum seluruh MUMIX dengan cadangan 35% RAM dan 20% CPU. Tidak ada secret yang diubah.")
+    if compact:
+        # Spread scarce CPU evenly before allowing any service its normal 0.2 floor.
+        for _ in range(10):
+            for k in items:
+                if k[0] != "shared" and cpu[k] < Decimal("0.2") and sum(cpu.values()) + Decimal("0.01") <= cpu_budget:
+                    cpu[k] += Decimal("0.01")
+        print("Perhatian: CPU awal sebagian service di bawah 0.2 vCPU; "
+              "throttling dan timeout mungkin terjadi. Pantau beban sebelum produksi.")
     for _ in range(64):
         changed = False
         for k in items:
