@@ -594,7 +594,7 @@ body[data-mumix-product] .mumix-shared-dashboard .mumix-auth-card {
   }
 }
 @media (max-width: 44rem) {
-  .mumix-shared-dashboard .mumix-dashboard-content .ops-admin-stats {
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.ops-admin-stats, .booking-work-stats) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .mumix-shared-dashboard .mumix-dashboard-content :is(.ops-admin-stats, .order-admin-stats, .cash-admin-metrics) > :last-child:nth-child(odd) {
@@ -612,6 +612,13 @@ body[data-mumix-product] .mumix-shared-dashboard .mumix-auth-card {
 @keyframes mumix-dashboard-dialog-enter {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-shared-dashboard *, .mumix-shared-dashboard *::before, .mumix-shared-dashboard *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Interactive summaries and records use the product color as a quiet wayfinding cue. */

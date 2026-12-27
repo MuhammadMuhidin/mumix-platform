@@ -458,6 +458,33 @@ for (const size of sizes) {
         ["settings", "Pengaturan", "pengaturan"],
       ]) {
         await page.goto("/dashboard/" + key);
+        if (key === "members") {
+          const filters = page.getByRole("form", { name: "Filter hasil" });
+          await expect(filters).toBeVisible();
+          const search = await filters.getByRole("searchbox").boundingBox();
+          const advanced = await filters.getByRole("button", { name: "Filter", exact: true }).boundingBox();
+          const apply = await filters.getByRole("button", { name: "Terapkan", exact: true }).boundingBox();
+          expect(search).not.toBeNull();
+          expect(advanced).not.toBeNull();
+          expect(apply).not.toBeNull();
+          if (size.name === "mobile") {
+            expect(advanced!.y).toBeGreaterThan(search!.y);
+            expect(Math.abs(advanced!.y - apply!.y)).toBeLessThanOrEqual(1);
+          } else {
+            expect(Math.abs(search!.y - apply!.y)).toBeLessThanOrEqual(1);
+          }
+          const actions = page.locator(".cash-member-actions").first();
+          await expect(actions.getByRole("link", { name: "Lihat detail anggota" })).toBeVisible();
+          const edit = actions.getByRole("button", { name: "Ubah identitas" });
+          const changeStatus = actions.getByRole("button", { name: "Nonaktifkan anggota" });
+          await expect(edit).toBeVisible();
+          await expect(changeStatus).toBeVisible();
+          const editBounds = await edit.boundingBox();
+          const statusBounds = await changeStatus.boundingBox();
+          expect(editBounds).not.toBeNull();
+          expect(statusBounds).not.toBeNull();
+          expect(Math.abs(editBounds!.y - statusBounds!.y)).toBeLessThanOrEqual(1);
+        }
         await capture(page, "customer-" + screen, title);
       }
 

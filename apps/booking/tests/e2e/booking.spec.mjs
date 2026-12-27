@@ -226,6 +226,8 @@ async function openAdmin(page){
 for(const width of [320,390,768,1440])test('authenticated admin sections and account '+width,async({page})=>{
  await page.setViewportSize({width,height:844});
  await openAdmin(page);
+ await expect(page.locator('.booking-admin-customers .mumix-record-toolbar')).toBeVisible();
+ if(width===320||width===1440)await page.screenshot({path:test.info().outputPath('admin-customers-'+width+'.png'),fullPage:true,animations:'disabled'});
  const account=page.getByLabel('Buka menu akun');await expect(account).toBeVisible();
  const bounds=await account.boundingBox();expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
  await account.click();await expect(page.getByRole('button',{name:'Keluar'})).toBeVisible();await page.keyboard.press('Escape');
@@ -442,6 +444,18 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await owner.unroute('**/api/reports');
   await owner.goto('/dashboard?bagian=operasional');
   await expect(owner.locator('.booking-precision-reservation-actions button')).toHaveCount(2);
+  const overviewHeading=await owner.locator('.booking-reservation-overview>.booking-work-card-head').boundingBox();
+  const overviewActions=await owner.locator('.booking-precision-reservation-actions').boundingBox();
+  const overviewStats=await owner.locator('.booking-reservation-overview>.booking-work-stats').boundingBox();
+  expect(overviewHeading).not.toBeNull();expect(overviewActions).not.toBeNull();expect(overviewStats).not.toBeNull();
+  if(width===320||width===1440)await owner.screenshot({path:test.info().outputPath('owner-reservations-'+width+'.png'),fullPage:true,animations:'disabled'});
+  if(width<=704){
+   const first=await owner.locator('.booking-reservation-overview .booking-work-stats article').nth(0).boundingBox();
+   const second=await owner.locator('.booking-reservation-overview .booking-work-stats article').nth(1).boundingBox();
+   expect(second.x).toBeGreaterThan(first.x);
+  }
+  if(width>=1024){expect(overviewActions.x).toBeGreaterThan(overviewHeading.x);expect(overviewStats.y).toBeGreaterThan(overviewActions.y);}
+  else expect(overviewActions.y).toBeGreaterThan(overviewStats.y);
   const operationalActions=await owner.locator('.booking-precision-reservation-actions button').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {w:r.width,h:r.height,y:r.y};}));
   expect(operationalActions).toHaveLength(2);
   expect(Math.abs(operationalActions[0].w-operationalActions[1].w)).toBeLessThanOrEqual(1);

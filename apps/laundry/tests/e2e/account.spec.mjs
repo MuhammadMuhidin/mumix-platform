@@ -196,12 +196,24 @@ test('admin enrollment, owner setup, subscription, business data and exports',as
   await owner.reload();
   await expect(trigger).toBeVisible();
   expect((await trigger.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await owner.emulateMedia({reducedMotion:'reduce'});
+  await expect(trigger).toHaveCSS('transition-duration','0s');
+  await owner.emulateMedia({reducedMotion:'no-preference'});
   await trigger.click();
   const panel=owner.locator('details').filter({has:trigger});
   await expect(panel).toHaveAttribute('open','');
   for(const [label,value] of Object.entries(domain.fields))await panel.getByLabel(label,{exact:true}).fill(value);
   await panel.getByRole('button',{name:'Simpan',exact:true}).click();
   await expect(owner.getByRole('cell',{name:Object.values(domain.fields)[0],exact:true})).toBeVisible();
+  const ownerViewport=owner.viewportSize();
+  for(const width of [320,1440]){
+   await owner.setViewportSize({width,height:844});
+   const record=owner.getByRole('row').filter({hasText:Object.values(domain.fields)[0]});
+   await expect(record).toBeVisible();
+   expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+   await owner.screenshot({path:test.info().outputPath('owner-records-'+width+'.png'),fullPage:true,animations:'disabled'});
+  }
+  if(ownerViewport)await owner.setViewportSize(ownerViewport);
   await owner.getByRole('link',{name:'Laporan',exact:true}).click();
   await owner.locator('input[name=from]').fill('2026-01-01');
   await owner.locator('input[name=to]').fill('2026-01-02');
