@@ -5,7 +5,7 @@
   --dashboard-ink: var(--mumix-ink);
   --dashboard-muted: var(--mumix-muted);
   --dashboard-surface: var(--mumix-surface);
-  --dashboard-tint: color-mix(in srgb, var(--dashboard-accent) 8%, white);
+  --dashboard-tint: color-mix(in srgb, var(--dashboard-accent) 7%, white);
   --dashboard-rail: color-mix(in srgb, #142032 90%, var(--dashboard-accent));
   --dashboard-rail-line: #ffffff30;
   --dashboard-header: 60px;
@@ -50,6 +50,7 @@ body > main:has(.mumix-shared-dashboard) { width: 100%; max-width: none; padding
   padding: 7px var(--dashboard-inset);
   border: 0;
   border-bottom: 1px solid var(--dashboard-line);
+  box-shadow: inset 0 2px var(--dashboard-accent);
   background: var(--dashboard-surface);
   overflow: visible;
   backdrop-filter: none;
@@ -126,10 +127,10 @@ body > main:has(.mumix-shared-dashboard) { width: 100%; max-width: none; padding
   min-width: 44px;
   min-height: 44px;
   padding: 0 10px;
-  border: 1px solid var(--dashboard-accent);
+  border: 1px solid var(--dashboard-line);
   border-radius: var(--dashboard-control);
-  background: var(--dashboard-accent);
-  color: white;
+  background: var(--dashboard-surface);
+  color: var(--dashboard-ink);
   list-style: none;
   cursor: pointer;
   font-size: .875rem;
@@ -137,7 +138,11 @@ body > main:has(.mumix-shared-dashboard) { width: 100%; max-width: none; padding
 }
 .mumix-dashboard-account summary::-webkit-details-marker { display: none; }
 .mumix-dashboard-account > summary::after { content: none; }
-.mumix-shared-dashboard .mumix-dashboard-account[open] > summary { background: var(--mumix-product-dark); }
+.mumix-shared-dashboard .mumix-dashboard-account[open] > summary {
+  border-color: var(--dashboard-accent);
+  background: var(--dashboard-tint);
+  color: var(--mumix-product-dark);
+}
 .mumix-dashboard-account-label { display: none; }
 .mumix-dashboard-account-popover {
   position: absolute;
@@ -387,6 +392,27 @@ body[data-mumix-product] .mumix-shared-dashboard :is(.cash-customer-panel, .book
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+.mumix-shared-dashboard .mumix-dashboard-content :is(.cash-customer-kpis, .cash-invoice-kpis, .owner-kpis, .order-admin-stats, .booking-work-stats, .ops-admin-stats) strong {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+}
+.mumix-shared-dashboard .mumix-dashboard-content .ops-admin-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 8px;
+}
+.mumix-shared-dashboard .mumix-dashboard-content .ops-admin-stat {
+  align-content: start;
+  gap: 4px;
+  padding: 12px;
+}
+.mumix-shared-dashboard .mumix-dashboard-content .ops-admin-stat:first-child {
+  border-color: color-mix(in srgb, var(--dashboard-accent) 30%, white);
+  background: var(--dashboard-tint);
+}
+.mumix-shared-dashboard .mumix-dashboard-content .ops-admin-stat p {
+  font-size: .8125rem;
+  line-height: 1.35;
+}
 .mumix-shared-dashboard .mumix-dashboard-content :is(.cash-admin-toolbar, .booking-work-toolbar, .work-toolbar, .order-admin-filter) {
   min-width: 0;
   gap: 8px;
@@ -430,6 +456,9 @@ body[data-mumix-product] .mumix-shared-dashboard :is(.cash-customer-panel, .book
 .mumix-shared-dashboard .mumix-dashboard-content :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="range"]), select, textarea) {
   min-width: 0;
   font-size: 1rem;
+}
+.mumix-shared-dashboard .mumix-dashboard-content :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: #a12622;
 }
 .mumix-shared-dashboard .section-nav a[aria-current="page"] {
   background: var(--dashboard-tint);
@@ -552,4 +581,80 @@ body[data-mumix-product] .mumix-shared-dashboard .mumix-auth-card {
   padding: clamp(12px, 1.5vw, 16px);
   border-radius: var(--dashboard-panel);
   box-shadow: none;
+}
+
+@media (hover: hover) {
+  .mumix-shared-dashboard .mumix-dashboard-account > summary:hover {
+    border-color: var(--dashboard-accent);
+    background: var(--dashboard-tint);
+  }
+  .mumix-shared-dashboard .mumix-dashboard-content .ops-admin-stat:hover {
+    border-color: var(--dashboard-accent);
+    background: var(--dashboard-tint);
+  }
+}
+@media (max-width: 44rem) {
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.ops-admin-stats, .booking-work-stats) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.ops-admin-stats, .order-admin-stats, .cash-admin-metrics) > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 23rem) {
+  .mumix-shared-dashboard .mumix-dashboard-brand { gap: 6px; font-size: .875rem; }
+  .mumix-dashboard-brand-group { gap: 4px; }
+  .mumix-dashboard-brand > span:last-child { white-space: nowrap; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mumix-shared-dashboard :is(.mumix-dashboard-menu-trigger, .mumix-dashboard-account > summary, .mumix-dashboard-side nav a, .mumix-dashboard-drawer nav a, .ops-admin-stat) {
+    transition: color var(--mumix-motion-fast) ease, background-color var(--mumix-motion-fast) ease, border-color var(--mumix-motion-fast) ease;
+  }
+  .mumix-shared-dashboard dialog.mumix-modal[open] {
+    animation: mumix-dashboard-dialog-enter var(--mumix-motion-standard) ease-out;
+  }
+}
+@keyframes mumix-dashboard-dialog-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mumix-shared-dashboard *, .mumix-shared-dashboard *::before, .mumix-shared-dashboard *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Interactive summaries and records use the product color as a quiet wayfinding cue. */
+.mumix-shared-dashboard .mumix-dashboard-content :is(.page-heading, .mumix-dashboard-heading) > :is(p, .eyebrow):first-child {
+  color: var(--mumix-product-dark);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.mumix-shared-dashboard .mumix-dashboard-content :is(.work-table, .order-admin-table, .booking-desktop-table table) tbody tr {
+  background: var(--dashboard-surface);
+}
+.mumix-shared-dashboard .mumix-dashboard-content :is(.work-table, .order-admin-table, .booking-desktop-table table) tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--dashboard-tint) 35%, white);
+}
+.mumix-shared-dashboard .mumix-dashboard-content :is(.cash-customer-kpis > a, .cash-admin-metric, .order-admin-stat, .ops-admin-stat) {
+  border-top: 3px solid color-mix(in srgb, var(--dashboard-accent) 45%, white);
+}
+.mumix-shared-dashboard .mumix-dashboard-content :is(.cash-customer-kpis > a, .cash-admin-metric, .order-admin-stat, .ops-admin-stat):focus-visible {
+  outline-offset: 3px;
+}
+@media (hover: hover) {
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.cash-customer-kpis > a, .cash-admin-metric, .order-admin-stat, .ops-admin-stat):hover {
+    border-color: var(--dashboard-accent);
+  }
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.work-table, .order-admin-table, .booking-desktop-table table) tbody tr:hover {
+    background: var(--dashboard-tint);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.cash-customer-kpis > a, .cash-admin-metric, .order-admin-stat, .ops-admin-stat) {
+    transition: border-color var(--mumix-motion-fast) ease, background-color var(--mumix-motion-fast) ease;
+  }
 }

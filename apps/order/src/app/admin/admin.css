@@ -2,6 +2,9 @@
 .order-admin{gap:16px;width:100%;max-width:none;min-width:0;margin:0;grid-template-columns:minmax(0,1fr)}
 .order-admin .panel{margin:0;min-width:0}
 .order-admin .page-heading{margin:0!important}
+.order-admin-overview{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
+.order-admin-revenue{align-content:start;border-top:3px solid var(--brand)}
+@media(min-width:75rem){.order-admin-overview{grid-template-columns:minmax(0,2fr) minmax(15rem,1fr);align-items:start}}
 .order-admin-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .order-admin-stat{display:grid;gap:8px;color:var(--ink);text-decoration:none!important;padding:16px}
 .order-admin-stat:hover{border-color:var(--brand)}

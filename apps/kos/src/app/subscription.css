@@ -1,7 +1,7 @@
 /* Canonical: design-system/subscription.css. Synced into independent product build contexts. */
 .mumix-subscription-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,236px),1fr));gap:16px;align-items:stretch;min-width:0}
 .mumix-subscription-grid .mumix-subscription-card{display:flex;flex-direction:column;gap:8px;min-width:0;margin:0;padding:clamp(16px,2.5vw,24px);background:#fff;color:var(--mumix-ink);border:1px solid var(--mumix-line);border-radius:var(--mumix-radius-panel);box-shadow:none;box-sizing:border-box;font:400 .94rem/1.5 system-ui,sans-serif}
-.mumix-subscription-grid .mumix-subscription-featured{border-color:var(--mumix-product-accent);background:var(--mumix-product-soft)}
+.mumix-subscription-grid .mumix-subscription-featured{border-color:var(--mumix-product-accent);background:var(--mumix-product-soft);box-shadow:inset 0 3px var(--mumix-product-accent)}
 .mumix-subscription-card :is(p,h2,h3){margin:0;overflow-wrap:anywhere}
 .mumix-subscription-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
 .mumix-subscription-card .mumix-subscription-heading h3{font:750 1.1rem/1.3 system-ui,sans-serif;color:#12333a}

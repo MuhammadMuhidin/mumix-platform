@@ -30,7 +30,7 @@ body[data-mumix-product="booking"] :is(.booking-work-panel,.booking-work-modal,.
 [data-dashboard-product="booking"] .booking-work-stats{gap:8px}
 [data-dashboard-product="booking"] .booking-work-stats article{min-height:76px;padding:12px;border-radius:10px;align-content:start;gap:6px}
 [data-dashboard-product="booking"] .booking-work-stats strong{font-variant-numeric:tabular-nums;line-height:1.15}
-[data-dashboard-product="booking"] .booking-work-stats small{line-height:1.35;overflow-wrap:normal}
+[data-dashboard-product="booking"] .booking-work-stats small{line-height:1.35;overflow-wrap:anywhere}
 [data-dashboard-product="booking"] :is(.booking-master-actions,.booking-payment-actions,.booking-report-exports,.booking-precision-reservation-actions,.booking-precision-form-actions){
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;min-width:0
 }
@@ -211,6 +211,16 @@ body[data-mumix-product="booking"] .booking-precision-private-actions>button{min
 @media(max-width:360px){body[data-mumix-product="booking"] .booking-precision-change-slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* Reservation overview only: icon left, count right, label below. */
+@media(min-width:64rem){
+ [data-dashboard-product="booking"] .booking-reservation-overview{
+  grid-template-columns:minmax(0,1fr) minmax(16rem,22rem);
+  grid-template-areas:"heading actions" "stats stats";
+  align-items:center
+ }
+ [data-dashboard-product="booking"] .booking-reservation-overview>.booking-work-card-head{grid-area:heading}
+ [data-dashboard-product="booking"] .booking-reservation-overview>.booking-work-stats{grid-area:stats}
+ [data-dashboard-product="booking"] .booking-reservation-overview>.booking-precision-reservation-actions{grid-area:actions}
+}
 [data-dashboard-product="booking"] .booking-reservation-overview .booking-work-stats{grid-auto-rows:1fr}
 [data-dashboard-product="booking"] .booking-reservation-overview .booking-work-stats article{
  grid-template-columns:32px minmax(0,1fr);grid-template-rows:auto 1fr;align-items:center;align-content:start;column-gap:8px;row-gap:8px

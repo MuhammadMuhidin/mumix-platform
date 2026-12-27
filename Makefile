@@ -2,6 +2,7 @@
 export PRODUCT
 
 .PHONY: help config status verify build deploy update resources restart rollback admin reset-password logs images ci-full-local
+.PHONY: ci-landing-local ci-cash-local ci-order-local ci-booking-local ci-kos-local ci-laundry-local ci-absen-local
 help:
 	@printf '%s\n' \
 		'MUMIX Platform - Panduan operasi' \
@@ -10,6 +11,7 @@ help:
 		'' \
 		'  help      Tampilkan panduan ini (tanpa PRODUCT).' \
 		'  ci-full-local  Jalankan seluruh gate rilis pada host Docker disposable.' \
+		'  ci-{landing|cash|order|booking|kos|laundry|absen}-local  Jalankan gate produk dan pemeriksaan bersama.' \
 		'  smtp-config  Siapkan Gmail SMTP dan enam kunci outbox (interaktif).' \
 		'  smtp-verify  Verifikasi SMTP dari host atau container terpilih (PRODUCT=order|booking|cash|kos|laundry|absen).' \
 		'  config    Inisialisasi konfigurasi baru jika aman, lalu validasi. Tidak menjalankan container.' \
@@ -97,3 +99,6 @@ smtp-config smtp-verify:
 
 ci-full-local:
 	@bash infra/verify/ci-full-local.sh
+
+ci-landing-local ci-cash-local ci-order-local ci-booking-local ci-kos-local ci-laundry-local ci-absen-local:
+	@bash infra/verify/ci-full-local.sh --product $(@:ci-%-local=%)

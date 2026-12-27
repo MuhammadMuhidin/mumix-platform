@@ -1,9 +1,7 @@
 name: Full local CI
 
 on:
-  pull_request:
-    branches: [main]
-  merge_group:
+  workflow_dispatch:
 
 permissions:
   contents: read

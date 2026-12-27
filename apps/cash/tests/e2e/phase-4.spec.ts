@@ -58,6 +58,14 @@ async function capture(page: Page, name: string, heading?: string) {
     await expect(
       page.getByRole("heading", { level: 1, name: heading, exact: true }),
     ).toBeVisible();
+  const adminContent: Record<string, string> = {
+    "admin-ringkasan": ".cash-admin-metrics",
+    "admin-pelanggan": ".cash-admin-filter",
+    "admin-paket": ".cash-admin-chips",
+    "admin-langganan": ".cash-admin-filter",
+    "admin-monitoring": ".cash-admin-filter",
+  };
+  if (adminContent[name]) await expect(page.locator(adminContent[name])).toBeVisible();
   expect(
     await page.evaluate(() => ({
       fits: document.documentElement.scrollWidth <= innerWidth,
@@ -202,6 +210,20 @@ for (const size of sizes) {
       ).toBeVisible();
 
       await page.goto("/dashboard");
+      await expect(page.locator(".cash-overview .cash-customer-balance")).toBeVisible();
+      const chart = page.locator(".cash-overview-chart");
+      const recent = page.locator(".cash-overview-recent");
+      await expect(chart).toBeVisible();
+      await expect(recent).toBeVisible();
+      const chartBounds = await chart.boundingBox();
+      const recentBounds = await recent.boundingBox();
+      expect(chartBounds).not.toBeNull();
+      expect(recentBounds).not.toBeNull();
+      if (size.name === "desktop") {
+        expect(recentBounds!.x).toBeGreaterThan(chartBounds!.x);
+      } else {
+        expect(recentBounds!.y).toBeGreaterThan(chartBounds!.y);
+      }
       await capture(page, "customer-ringkasan", "Kas saya");
       await dashboardLink(page, "Transparansi");
       await page.getByRole("button",{name:"Atur identitas kas"}).click();
@@ -436,6 +458,33 @@ for (const size of sizes) {
         ["settings", "Pengaturan", "pengaturan"],
       ]) {
         await page.goto("/dashboard/" + key);
+        if (key === "members") {
+          const filters = page.getByRole("form", { name: "Filter hasil" });
+          await expect(filters).toBeVisible();
+          const search = await filters.getByRole("searchbox").boundingBox();
+          const advanced = await filters.getByRole("button", { name: "Filter", exact: true }).boundingBox();
+          const apply = await filters.getByRole("button", { name: "Terapkan", exact: true }).boundingBox();
+          expect(search).not.toBeNull();
+          expect(advanced).not.toBeNull();
+          expect(apply).not.toBeNull();
+          if (size.name === "mobile") {
+            expect(advanced!.y).toBeGreaterThan(search!.y);
+            expect(Math.abs(advanced!.y - apply!.y)).toBeLessThanOrEqual(1);
+          } else {
+            expect(Math.abs(search!.y - apply!.y)).toBeLessThanOrEqual(1);
+          }
+          const actions = page.locator(".cash-member-actions").first();
+          await expect(actions.getByRole("link", { name: "Lihat detail anggota" })).toBeVisible();
+          const edit = actions.getByRole("button", { name: "Ubah identitas" });
+          const changeStatus = actions.getByRole("button", { name: "Nonaktifkan anggota" });
+          await expect(edit).toBeVisible();
+          await expect(changeStatus).toBeVisible();
+          const editBounds = await edit.boundingBox();
+          const statusBounds = await changeStatus.boundingBox();
+          expect(editBounds).not.toBeNull();
+          expect(statusBounds).not.toBeNull();
+          expect(Math.abs(editBounds!.y - statusBounds!.y)).toBeLessThanOrEqual(1);
+        }
         await capture(page, "customer-" + screen, title);
       }
 
@@ -447,6 +496,13 @@ for (const size of sizes) {
       const adminPage = await admins.newPage();
       try {
         await adminPage.goto("/admin");
+        await expect(adminPage.locator(".cash-admin-summary")).toBeVisible();
+        const hero = await adminPage.locator(".cash-admin-hero").boundingBox();
+        const metrics = await adminPage.locator(".cash-admin-metrics").boundingBox();
+        expect(hero).not.toBeNull();
+        expect(metrics).not.toBeNull();
+        if (size.name === "desktop") expect(metrics!.x).toBeGreaterThan(hero!.x);
+        else expect(metrics!.y).toBeGreaterThan(hero!.y);
         await capture(adminPage, "admin-ringkasan", "Ringkasan");
         for (const [key, title] of [
           ["pelanggan", "Pelanggan"],

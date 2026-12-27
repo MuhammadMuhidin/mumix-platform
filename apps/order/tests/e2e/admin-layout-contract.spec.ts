@@ -18,6 +18,12 @@ test("account popover does not move the shared dashboard header", async ({ page 
   });
   for (const size of viewports) {
     await page.setViewportSize(size);
+    const stats = await page.locator(".order-admin-stats").boundingBox();
+    const revenue = await page.locator(".order-admin-revenue").boundingBox();
+    expect(stats).not.toBeNull();
+    expect(revenue).not.toBeNull();
+    if (size.width >= 1200) expect(revenue!.x).toBeGreaterThan(stats!.x);
+    else expect(revenue!.y).toBeGreaterThan(stats!.y);
     await expect(trigger).toBeVisible();
     const before = await geometry();
     const shift = async () => Math.max(...(await geometry()).map((value, i) => Math.abs(value - before[i])));

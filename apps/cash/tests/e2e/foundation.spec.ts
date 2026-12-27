@@ -19,7 +19,8 @@ async function expectDashboardHeader(page: Page) {
       await expect(mark.locator("svg")).toBeVisible();
       await expect(mark).toHaveCSS("background-color", "rgb(36, 91, 194)");
       await expect(account).toBeInViewport();
-      await expect(account).toHaveCSS("background-color", "rgb(36, 91, 194)");
+      await page.mouse.move(0, 0);
+      await expect(account).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await expect(account.locator("svg")).toBeVisible();
       const label = account.locator(".mumix-dashboard-account-label");
       const hamburger = header.getByRole("button", { name: "Buka menu" });
@@ -31,6 +32,7 @@ async function expectDashboardHeader(page: Page) {
         await expect(hamburger).toBeHidden();
       }
       await account.click();
+      await expect(header.locator(".mumix-dashboard-account")).toHaveAttribute("open", "");
       const menu = header.locator(".mumix-dashboard-account-popover");
       await expect(menu.getByRole("link", { name: "Ganti kata sandi", exact: true })).toBeVisible();
       await expect(menu.getByRole("button", { name: "Keluar", exact: true })).toBeVisible();

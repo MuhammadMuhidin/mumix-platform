@@ -207,7 +207,7 @@ export default async function FinancePage(
             {(r.amount||r.currentRate)&&<strong className={view==="ledger"?(r.status==="INCOME"?"cash-positive":"cash-negative"):""}>{view==="ledger"?(r.status==="INCOME"?"+":"−"):""}{formatMoney((r.amount||r.currentRate)!)}</strong>}
           </div>
           {labels[r.status]&&<span className="cash-customer-status" data-status={r.status}>{labels[r.status]}</span>}
-          {view==="members"&&<><p>Total tunggakan <strong>{formatMoney(r.arrears??"0")}</strong></p><Link className="button secondary" href={"/dashboard/members/"+r.id}>Lihat detail anggota</Link></>}
+          {view==="members"&&<p>Total tunggakan <strong>{formatMoney(r.arrears??"0")}</strong></p>}
           <p>
             {view === "activity"
               ? activityResource(r.label, r.detail)
@@ -237,12 +237,10 @@ export default async function FinancePage(
               </details>
             </>
           )}
-          <RowActions
-            view={view}
-            row={r}
-            today={today}
-            write={writable}
-          />
+          {view==="members"?<div className="cash-member-actions">
+            <Link className="button secondary" href={"/dashboard/members/"+r.id}>Lihat detail anggota</Link>
+            <RowActions view={view} row={r} today={today} write={writable}/>
+          </div>:<RowActions view={view} row={r} today={today} write={writable}/>}
           {publication && publication.status !== "ARCHIVED" && (
             <details>
               <summary>

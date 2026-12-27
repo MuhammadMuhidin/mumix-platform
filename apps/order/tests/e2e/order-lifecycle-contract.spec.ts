@@ -352,7 +352,40 @@ test(title, async ({ browser, page: admin }) => {
       const owner = ownerFixture.page;
       await test.step("owner password, onboarding, catalog, operating schedule and staff", async () => {
         await assertPasswordGuard(owner);
+        await expect(owner.getByRole("heading", { name: outletName, exact: true })).toBeVisible();
         await inspectLayout(owner, "dashboard");
+        const contrast = await owner.locator(".order-owner .dashboard-hero :is(.badge, .cta)").evaluateAll(elements => elements.map(element => {
+          const css = getComputedStyle(element);
+          const luminance = (color: string) => {
+            const channels = color.match(/[\d.]+/g)?.slice(0, 3).map(Number);
+            if (!channels || channels.length !== 3) throw new Error("Expected an RGB color");
+            const linear = channels.map(value => {
+              const s = value / 255;
+              return s <= .04045 ? s / 12.92 : ((s + .055) / 1.055) ** 2.4;
+            });
+            return .2126 * linear[0] + .7152 * linear[1] + .0722 * linear[2];
+          };
+          const text = luminance(css.color), background = luminance(css.backgroundColor);
+          return (Math.max(text, background) + .05) / (Math.min(text, background) + .05);
+        }));
+        expect(contrast.length).toBeGreaterThanOrEqual(4);
+        expect(Math.min(...contrast)).toBeGreaterThanOrEqual(4.5);
+        const originalViewport = owner.viewportSize();
+        for (const width of [390, 1440]) {
+          await owner.setViewportSize({ width, height: 900 });
+          const sales = owner.locator(".owner-overview-sales");
+          const subscription = owner.locator(".owner-overview-subscription");
+          await expect(sales).toBeVisible();
+          await expect(subscription.getByRole("link", { name: "Lihat detail langganan" })).toBeVisible();
+          const salesBounds = await sales.boundingBox();
+          const subscriptionBounds = await subscription.boundingBox();
+          expect(salesBounds).not.toBeNull();
+          expect(subscriptionBounds).not.toBeNull();
+          if (width === 1440) expect(subscriptionBounds!.x).toBeGreaterThan(salesBounds!.x);
+          else expect(subscriptionBounds!.y).toBeGreaterThan(salesBounds!.y);
+          await noOverflow(owner);
+        }
+        if (originalViewport) await owner.setViewportSize(originalViewport);
         const onboarding = owner.getByRole("region", { name: "Siapkan outlet Anda" });
         await expect(onboarding).toBeVisible();
         await expect(onboarding.getByText("Buat kategori menu")).toBeVisible();

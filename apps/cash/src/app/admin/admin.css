@@ -11,6 +11,13 @@
 .cash-admin-hero strong{display:block;font-size:2.5rem;font-variant-numeric:tabular-nums;line-height:1.25}
 .cash-admin-hero p{margin:0;color:#e5edff}
 .cash-admin-hero a{color:white;min-height:44px;display:inline-flex;align-items:center}
+.cash-admin-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:16px;min-width:0}
+.cash-admin-summary .cash-admin-hero,.cash-admin-summary .cash-admin-metrics{margin:0}
+@media(min-width:75rem){
+ .cash-admin-summary{grid-template-columns:minmax(15rem,1fr) minmax(0,2fr);align-items:stretch}
+ .cash-admin-summary .cash-admin-hero{align-content:space-between}
+ .cash-admin-summary .cash-admin-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 .cash-admin-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:12px;margin:0 0 20px}
 .cash-admin-metric{display:grid;gap:6px;min-width:0;padding:16px;border:1px solid var(--line);background:white;border-radius:14px;text-decoration:none;color:var(--ink)}
 .cash-admin-metric span{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}

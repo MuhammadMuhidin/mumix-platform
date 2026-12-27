@@ -25,6 +25,39 @@ class FreshContract(unittest.TestCase):
         with self.assertRaises(SystemExit):
             fresh.allocation(Decimal("2"), 4 * 1024**3)
 
+    def test_four_cpu_capacity_keeps_reserves_and_memory_minima(self):
+        memory = 16112726016
+        plan = fresh.allocation(Decimal("4"), memory)
+        cpu = [Decimal(v) for p in plan.values() for k, v in p.items() if k.endswith("CPUS")]
+        ram = [fresh.size(v) for p in plan.values() for k, v in p.items() if k.endswith("MEMORY")]
+        self.assertLessEqual(sum(cpu), Decimal("3.2"))
+        self.assertLessEqual(sum(ram), memory * 65 // 100)
+        self.assertEqual(Decimal(plan["shared"]["SHARED_SCANNER_CPUS"]), Decimal("1"))
+        self.assertGreaterEqual(fresh.size(plan["shared"]["SHARED_SCANNER_MEMORY"]), 3072 * fresh.MIB)
+        other_cpu = [Decimal(v) for p, values in plan.items() if p != "shared"
+                     for k, v in values.items() if k.endswith("CPUS")]
+        self.assertGreaterEqual(min(other_cpu), Decimal("0.1"))
+        self.assertLessEqual(max(other_cpu) - min(other_cpu), Decimal("0.01"))
+        for p, services in fresh.SERVICES.items():
+            if p != "shared":
+                for service in services:
+                    floor = 128 if p == "landing" else 256
+                    self.assertGreaterEqual(fresh.size(plan[p][fresh.aliases(p, service, "MEMORY")[0]]),
+                                            floor * fresh.MIB)
+
+    def test_compact_plan_still_rejects_insufficient_cpu_or_memory(self):
+        for cpus, memory in ((Decimal("3"), 16112726016),
+                             (Decimal("4"), 4 * 1024**3)):
+            with self.subTest(cpus=cpus, memory=memory), self.assertRaises(SystemExit):
+                fresh.allocation(cpus, memory)
+
+    def test_existing_limits_cannot_overcommit_capacity(self):
+        plan = fresh.allocation(Decimal("4"), 16112726016)
+        plan["landing"]["FRONTEND_CPUS"] = "2"
+        with self.assertRaisesRegex(SystemExit, "melebihi kapasitas Docker"):
+            fresh.actual_limits({}, {p: None for p in fresh.PROJECTS}, Decimal("4"),
+                                16112726016, prepared=plan)
+
     def test_bootstrap_values(self):
         import json
         plan = fresh.allocation(Decimal("8"), 15 * 1024**3)
@@ -46,7 +79,7 @@ class FreshContract(unittest.TestCase):
             existing.chmod(0o600)
             with patch.object(fresh, "paths", return_value=paths), \
                  patch.object(fresh, "ROOT", Path(tmp)), \
-                 patch.object(fresh, "docker", return_value=str(8)+" "+str(15*1024**3)), \
+                 patch.object(fresh, "docker", return_value="4 16112726016"), \
                  patch.object(fresh, "has_resources", return_value=False), \
                  patch.object(fresh.sys.stdin, "isatty", return_value=True), \
                  patch("builtins.input", return_value="6281234567890"), \

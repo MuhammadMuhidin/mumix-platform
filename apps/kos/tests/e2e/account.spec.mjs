@@ -3,7 +3,7 @@ import {AxeBuilder} from '@axe-core/playwright';
 import {randomUUID} from 'node:crypto';
 
 for(const width of [1280,390]){
- test('public storefront, authentication and authenticated administration at '+width+'px',async({page})=>{
+ test('public storefront, authentication and authenticated administration at '+width+'px',async({page},testInfo)=>{
   await page.setViewportSize({width,height:844});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -36,6 +36,23 @@ for(const width of [1280,390]){
   await page.getByRole('button',{name:'Masuk',exact:true}).click();
   await expect(page).toHaveURL(/dashboard\?area=admin/);
   await expect(page.getByRole('heading',{name:'Ringkasan',exact:true,level:1})).toBeVisible();
+  const overviewStats=await page.locator('.ops-admin-stats').boundingBox();
+  const revenue=await page.locator('.ops-admin-revenue').boundingBox();
+  expect(overviewStats).not.toBeNull();expect(revenue).not.toBeNull();
+  if(width===1280)expect(revenue.x).toBeGreaterThan(overviewStats.x);
+  else expect(revenue.y).toBeGreaterThan(overviewStats.y);
+  await page.setViewportSize({width:320,height:844});
+  const stats=page.locator('.ops-admin-stat');
+  const first=await stats.nth(0).boundingBox(),second=await stats.nth(1).boundingBox();
+  expect(first).not.toBeNull();expect(second).not.toBeNull();
+  expect(second.x).toBeGreaterThan(first.x);
+  expect(second.x+second.width).toBeLessThanOrEqual(320);
+  const last=await stats.last().boundingBox();
+  expect(last.width).toBeGreaterThan(first.width);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('admin-320.png'),fullPage:true,animations:'disabled'});
+  await page.setViewportSize({width,height:844});
+  await page.screenshot({path:testInfo.outputPath('admin.png'),fullPage:true,animations:'disabled'});
   const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa']).analyze();
   expect(result.violations).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
@@ -50,9 +67,13 @@ for(const width of [1280,390]){
   }
   await expect(page.getByRole('heading',{name:'Paket langganan',exact:true,level:1})).toBeVisible();
   const name='Bulanan '+randomUUID().slice(0,8);
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.getByRole('button',{name:'+ Buat paket',exact:true}).click();
   const form=page.locator('dialog.mumix-modal');
   await expect(form.getByRole('heading',{name:'Buat paket',exact:true})).toBeVisible();
+  await expect(form).toHaveCSS('animation-name','none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await expect(form).toHaveCSS('animation-name','mumix-dashboard-dialog-enter');
   await form.getByLabel('Nama paket',{exact:true}).fill(name);
   await form.getByLabel('Durasi (hari)',{exact:true}).fill('30');
   await form.getByLabel('Harga jual (Rp)',{exact:true}).fill('25000');
@@ -138,6 +159,18 @@ test('admin enrollment, owner setup, subscription, business data and exports',as
  await page.getByRole('button',{name:'Cari',exact:true}).click();
  const row=page.getByRole('row').filter({hasText:email});
  await expect(row.locator('td[data-label="Status langganan"]')).toHaveText('Menunggu aktivasi');
+ const originalViewport=page.viewportSize();
+ await page.setViewportSize({width:320,height:844});
+ await expect(row).toHaveCSS('border-top-style','solid');
+ const actions=row.locator('td[data-label="Tindakan"]');
+ await expect(actions.locator('summary',{hasText:'Kelola langganan'})).toBeVisible();
+ const rowBounds=await row.boundingBox();
+ expect(rowBounds.x+rowBounds.width).toBeLessThanOrEqual(320);
+ const statusBounds=await row.locator('.ops-badge.warning').boundingBox();
+ expect(statusBounds).not.toBeNull();
+ expect(statusBounds.x+statusBounds.width).toBeLessThanOrEqual(320);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ if(originalViewport)await page.setViewportSize(originalViewport);
  const owner=await browser.newPage({baseURL:process.env.PRODUCT_TEST_ORIGIN});
  try{
   const token=setupToken(email);
@@ -162,12 +195,25 @@ test('admin enrollment, owner setup, subscription, business data and exports',as
   await expect(row.locator('td[data-label="Status langganan"]')).toHaveText('Aktif');
   await owner.reload();
   await expect(trigger).toBeVisible();
+  expect((await trigger.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await owner.emulateMedia({reducedMotion:'reduce'});
+  await expect(trigger).toHaveCSS('transition-duration','0s');
+  await owner.emulateMedia({reducedMotion:'no-preference'});
   await trigger.click();
   const panel=owner.locator('details').filter({has:trigger});
   await expect(panel).toHaveAttribute('open','');
   for(const [label,value] of Object.entries(domain.fields))await panel.getByLabel(label,{exact:true}).fill(value);
   await panel.getByRole('button',{name:'Simpan',exact:true}).click();
   await expect(owner.getByRole('cell',{name:Object.values(domain.fields)[0],exact:true})).toBeVisible();
+  const ownerViewport=owner.viewportSize();
+  for(const width of [320,1440]){
+   await owner.setViewportSize({width,height:844});
+   const record=owner.getByRole('row').filter({hasText:Object.values(domain.fields)[0]});
+   await expect(record).toBeVisible();
+   expect(await owner.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+   await owner.screenshot({path:test.info().outputPath('owner-records-'+width+'.png'),fullPage:true,animations:'disabled'});
+  }
+  if(ownerViewport)await owner.setViewportSize(ownerViewport);
   await owner.getByRole('link',{name:'Laporan',exact:true}).click();
   await owner.locator('input[name=from]').fill('2026-01-01');
   await owner.locator('input[name=to]').fill('2026-01-02');
