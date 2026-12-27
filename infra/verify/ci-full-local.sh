@@ -238,6 +238,8 @@ for current in "${stages[@]:1}"; do
   [[ ! -v PYTHONHOME ]] || stage_env+=("PYTHONHOME=$PYTHONHOME")
   [[ ! -v TMPDIR ]] || stage_env+=("TMPDIR=$TMPDIR")
   [[ ! -v CHROMIUM_PATH ]] || stage_env+=("CHROMIUM_PATH=$CHROMIUM_PATH")
+  [[ ! -v FONTCONFIG_FILE ]] || stage_env+=("FONTCONFIG_FILE=$FONTCONFIG_FILE")
+  [[ ! -v FONTCONFIG_PATH ]] || stage_env+=("FONTCONFIG_PATH=$FONTCONFIG_PATH")
   [[ ! -v HTTP_PROXY ]] || stage_env+=("HTTP_PROXY=$HTTP_PROXY")
   [[ ! -v HTTPS_PROXY ]] || stage_env+=("HTTPS_PROXY=$HTTPS_PROXY")
   [[ ! -v NO_PROXY ]] || stage_env+=("NO_PROXY=$NO_PROXY")
