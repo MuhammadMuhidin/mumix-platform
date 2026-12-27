@@ -594,7 +594,7 @@ body[data-mumix-product] .mumix-shared-dashboard .mumix-auth-card {
   }
 }
 @media (max-width: 44rem) {
-  .mumix-shared-dashboard .mumix-dashboard-content :is(.ops-admin-stats, .booking-work-stats) {
+  .mumix-shared-dashboard .mumix-dashboard-content :is(.ops-admin-stats, .booking-work-stats, .order-admin-stats, .owner-kpis) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .mumix-shared-dashboard .mumix-dashboard-content :is(.ops-admin-stats, .order-admin-stats, .cash-admin-metrics) > :last-child:nth-child(odd) {
