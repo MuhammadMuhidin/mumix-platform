@@ -513,7 +513,9 @@ h3 {
   font-weight: 650;
   background: var(--mumix-product-soft);
   color: var(--mumix-product-dark);
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .ops-badge.neutral {
   background: #edf0f3;

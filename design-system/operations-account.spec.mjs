@@ -3,7 +3,7 @@ import {AxeBuilder} from '@axe-core/playwright';
 import {randomUUID} from 'node:crypto';
 
 for(const width of [1280,390]){
- test('public storefront, authentication and authenticated administration at '+width+'px',async({page})=>{
+ test('public storefront, authentication and authenticated administration at '+width+'px',async({page},testInfo)=>{
   await page.setViewportSize({width,height:844});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
@@ -36,6 +36,16 @@ for(const width of [1280,390]){
   await page.getByRole('button',{name:'Masuk',exact:true}).click();
   await expect(page).toHaveURL(/dashboard\?area=admin/);
   await expect(page.getByRole('heading',{name:'Ringkasan',exact:true,level:1})).toBeVisible();
+  await page.setViewportSize({width:320,height:844});
+  const stats=page.locator('.ops-admin-stat');
+  const first=await stats.nth(0).boundingBox(),second=await stats.nth(1).boundingBox();
+  expect(first).not.toBeNull();expect(second).not.toBeNull();
+  expect(second.x).toBeGreaterThan(first.x);
+  expect(second.x+second.width).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+  await page.screenshot({path:testInfo.outputPath('admin-320.png'),fullPage:true,animations:'disabled'});
+  await page.setViewportSize({width,height:844});
+  await page.screenshot({path:testInfo.outputPath('admin.png'),fullPage:true,animations:'disabled'});
   const result=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa']).analyze();
   expect(result.violations).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
@@ -50,9 +60,13 @@ for(const width of [1280,390]){
   }
   await expect(page.getByRole('heading',{name:'Paket langganan',exact:true,level:1})).toBeVisible();
   const name='Bulanan '+randomUUID().slice(0,8);
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.getByRole('button',{name:'+ Buat paket',exact:true}).click();
   const form=page.locator('dialog.mumix-modal');
   await expect(form.getByRole('heading',{name:'Buat paket',exact:true})).toBeVisible();
+  await expect(form).toHaveCSS('animation-name','none');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await expect(form).toHaveCSS('animation-name','mumix-dashboard-dialog-enter');
   await form.getByLabel('Nama paket',{exact:true}).fill(name);
   await form.getByLabel('Durasi (hari)',{exact:true}).fill('30');
   await form.getByLabel('Harga jual (Rp)',{exact:true}).fill('25000');
@@ -138,6 +152,13 @@ test('admin enrollment, owner setup, subscription, business data and exports',as
  await page.getByRole('button',{name:'Cari',exact:true}).click();
  const row=page.getByRole('row').filter({hasText:email});
  await expect(row.locator('td[data-label="Status langganan"]')).toHaveText('Menunggu aktivasi');
+ const originalViewport=page.viewportSize();
+ await page.setViewportSize({width:320,height:844});
+ const statusBounds=await row.locator('.ops-badge.warning').boundingBox();
+ expect(statusBounds).not.toBeNull();
+ expect(statusBounds.x+statusBounds.width).toBeLessThanOrEqual(320);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ if(originalViewport)await page.setViewportSize(originalViewport);
  const owner=await browser.newPage({baseURL:process.env.PRODUCT_TEST_ORIGIN});
  try{
   const token=setupToken(email);
