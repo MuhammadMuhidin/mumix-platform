@@ -453,11 +453,16 @@ for (const size of sizes) {
           ["paket", "Paket Langganan"],
           ["langganan", "Langganan"],
           ["monitoring", "Monitoring"],
-          ["pengaturan", "Pengaturan"],
         ]) {
           await dashboardLink(adminPage, title);
           await capture(adminPage, "admin-" + key, title);
         }
+        await adminPage.getByLabel("Buka menu akun", { exact: true }).click();
+        const changePassword = adminPage.getByRole("link", { name: "Ganti kata sandi", exact: true });
+        await expect(changePassword).toHaveAttribute("href", "/admin/change-password");
+        await changePassword.click();
+        await expect(adminPage).toHaveURL(/\/admin\/change-password$/);
+        await capture(adminPage, "admin-pengaturan", "Ganti kata sandi");
       } finally {
         await admins.close();
       }

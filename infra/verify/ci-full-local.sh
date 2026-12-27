@@ -29,19 +29,25 @@ preflight() {
       [[ -z $existing ]] || { echo "Existing $project $kind resources; use a disposable Docker host."; return 1; }
     done
   done
-  for project in cash-dev-postgres cash-dev-minio cash-dev-storage-init order-dev-frontend shared-dev-scanner; do
+  for project in cash-dev-postgres cash-dev-minio cash-dev-storage-init cash-dev-frontend \
+    order-dev-postgres order-dev-postgres-init order-dev-minio order-dev-storage-init \
+    order-dev-migrate order-dev-frontend shared-dev-scanner; do
     if docker container inspect "$project" >/dev/null 2>&1; then
       echo "Existing container $project"; return 1
     fi
   done
-  for project in shared-dev_scanner shared-dev_scanner_updates; do
+  for project in cash-dev_private cash-dev_front order-dev_private order-dev_front \
+    shared-dev_scanner shared-dev_scanner_updates; do
     if docker network inspect "$project" >/dev/null 2>&1; then
       echo "Existing network $project"; return 1
     fi
   done
-  if docker volume inspect shared-dev_scanner_signatures >/dev/null 2>&1; then
-    echo 'Existing shared-dev scanner volume'; return 1
-  fi
+  for project in cash-dev_postgres_data cash-dev_minio_data order-dev_postgres_data \
+    order-dev_minio_data shared-dev_scanner_signatures; do
+    if docker volume inspect "$project" >/dev/null 2>&1; then
+      echo "Existing volume $project"; return 1
+    fi
+  done
 }
 
 install_dependencies() {
@@ -165,7 +171,7 @@ current=preflight
 started=$SECONDS
 
 finish() {
-  local rc=$? cleanup=0 stage name label
+  local rc=$? cleanup=0 stage name label product artifact
   trap - EXIT INT TERM
   if [[ ${status[$current]} == RUNNING ]]; then
     status[$current]=FAIL
@@ -189,6 +195,14 @@ finish() {
       >>"$CI_LOG_DIR/cleanup.log" 2>&1 || cleanup=1
   fi
   if (( worktree_created )); then
+    for product in "${products[@]}"; do
+      for artifact in test-results playwright-report; do
+        if [[ -d $CI_WORKTREE/apps/$product/$artifact ]]; then
+          mkdir -p "$CI_LOG_DIR/artifacts/$product" || cleanup=1
+          cp -a "$CI_WORKTREE/apps/$product/$artifact" "$CI_LOG_DIR/artifacts/$product/" || cleanup=1
+        fi
+      done
+    done
     git worktree remove --force "$CI_WORKTREE" >>"$CI_LOG_DIR/cleanup.log" 2>&1 || cleanup=1
   fi
   printf '\n%-18s %-8s %-9s %s\n' STAGE STATUS SECONDS LOG

@@ -17,7 +17,9 @@ export async function dashboardLink(page: Page, label: string) {
     await expect(drawer).toHaveCSS("border-radius", "0px");
     await expect.poll(async () => Math.abs((await drawer.boundingBox())?.x ?? 999)).toBeLessThan(1);
     await expect.poll(async () => Math.abs((await drawer.boundingBox())?.y ?? 999)).toBeLessThan(1);
-    await drawer.getByRole("link", { name, exact: true }).click();
+    const link = drawer.getByRole("link", { name, exact: true });
+    await expect(link).toBeVisible({ timeout: 15000 });
+    await link.click();
     await expect(drawer).toBeHidden();
   } else {
     const sidebar = page.locator(".mumix-dashboard-side");
@@ -25,6 +27,8 @@ export async function dashboardLink(page: Page, label: string) {
     const rail = await sidebar.boundingBox();
     const content = await page.locator(".mumix-dashboard-content").boundingBox();
     expect(rail!.x + rail!.width).toBeLessThanOrEqual(content!.x + 1);
-    await sidebar.getByRole("link", { name, exact: true }).click();
+    const link = sidebar.getByRole("link", { name, exact: true });
+    await expect(link).toBeVisible({ timeout: 15000 });
+    await link.click();
   }
 }

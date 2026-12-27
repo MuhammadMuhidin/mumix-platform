@@ -282,7 +282,7 @@ test("admin membuat pelanggan, aktivasi, publikasi, reset, suspensi dan pemuliha
     )
     .toBe(200);
   await details.getByRole("button", { name: "Tutup", exact: true }).click();
-  await dashboardLink(page, "Pengaturan");
+  await expect(page.locator(".cash-admin-nav").getByRole("link", { name: "Pengaturan", exact: true })).toHaveCount(0);
   await page.getByLabel("Buka menu akun", { exact: true }).click();
   await page.getByRole("button", { name: "Keluar" }).click();
   await expect(page).toHaveURL(/\/login\?area=admin$/);
