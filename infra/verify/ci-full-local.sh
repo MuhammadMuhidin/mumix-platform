@@ -2,8 +2,20 @@
 set -euo pipefail
 
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
-products=(landing cash order booking kos laundry absen)
-stages=(preflight install static unit landing cash order booking kos laundry absen shared-security)
+source "$root/infra/verify/ci-scope.sh"
+if [[ ${1:-} == --stage ]]; then
+  configure_ci_scope "${CI_PRODUCT:-}"
+elif [[ $# == 0 ]]; then
+  CI_PRODUCT=
+  configure_ci_scope "$CI_PRODUCT"
+elif [[ $# == 2 && $1 == --product ]]; then
+  CI_PRODUCT=$2
+  [[ -n $CI_PRODUCT ]] || { echo 'Product is required' >&2; exit 2; }
+  configure_ci_scope "$CI_PRODUCT"
+else
+  echo 'Usage: ci-full-local.sh [--product landing|cash|order|booking|kos|laundry|absen]' >&2
+  exit 2
+fi
 
 preflight() {
   local worktree_status
@@ -55,8 +67,12 @@ install_dependencies() {
   for product in "${products[@]}"; do
     (cd "apps/$product" && npm ci --no-audit --no-fund)
   done
-  npm ci --prefix apps/landing/tooling --no-audit --no-fund
-  npm ci --prefix apps/cash/infra/operator --no-audit --no-fund
+  if ci_includes_product landing; then npm ci --prefix apps/landing/tooling --no-audit --no-fund; fi
+  if ci_includes_product cash; then
+    npm ci --prefix apps/cash/infra/operator --no-audit --no-fund
+  else
+    (cd apps/cash && npm ci --no-audit --no-fund)
+  fi
   (cd apps/cash && npx --no-install playwright install chromium)
 }
 
@@ -74,7 +90,7 @@ static_checks() {
 
 unit_checks() {
   local product script coverage test_file
-  (cd apps/landing && npm run build)
+  if ci_includes_product landing; then (cd apps/landing && npm run build); fi
   for product in "${products[@]}"; do
     script=test
     case "$product" in cash|order) script=test:unit ;; esac
@@ -90,7 +106,8 @@ unit_checks() {
   for test_file in infra/deploy/test-*.py; do
     python3 -B "$test_file"
   done
-  (cd apps/cash && python3 -B -m unittest discover -s tests/ops)
+  if ci_includes_product cash; then (cd apps/cash && python3 -B -m unittest discover -s tests/ops); fi
+  python3 -B infra/verify/test-ci-scope.py
 }
 
 landing_checks() {
@@ -246,7 +263,7 @@ for current in "${stages[@]:1}"; do
     cash) cash_started=1; scanner_possible=1 ;;
     order|booking|kos|laundry|absen) scanner_possible=1 ;;
   esac
-  stage_env=("PATH=$PATH" "HOME=$HOME" "CI_LOG_DIR=$CI_LOG_DIR" "CI_RUN_ID=$CI_RUN_ID"
+  stage_env=("PATH=$PATH" "HOME=$HOME" "CI_LOG_DIR=$CI_LOG_DIR" "CI_RUN_ID=$CI_RUN_ID" "CI_PRODUCT=$CI_PRODUCT"
     "CI_WORKTREE=$CI_WORKTREE" "NEXT_TELEMETRY_DISABLED=1" "ASTRO_TELEMETRY_DISABLED=1")
   [[ ! -v DOCKER_HOST ]] || stage_env+=("DOCKER_HOST=$DOCKER_HOST")
   [[ ! -v DOCKER_CONTEXT ]] || stage_env+=("DOCKER_CONTEXT=$DOCKER_CONTEXT")
