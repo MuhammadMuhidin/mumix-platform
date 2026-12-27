@@ -15,6 +15,8 @@
 [data-dashboard-product="booking"] .booking-admin-customers .booking-work-stats article:first-child{border-top:3px solid #7856b8;background:#faf8fd}
 [data-dashboard-product="booking"] .booking-admin-customers .mumix-record-toolbar{padding:12px;background:#f7f7fb;border:1px solid var(--dashboard-line);border-radius:10px}
 [data-dashboard-product="booking"] .booking-admin-customers .booking-work-card{border-left:3px solid #b9a7db}
+@media(max-width:44rem){[data-dashboard-product="booking"] .booking-admin-customers .booking-work-stats>article:last-child:nth-child(odd){grid-column:1/-1}}
+@media(max-width:22.5rem){[data-dashboard-product="booking"] .booking-admin-customers .mumix-record-toolbar{grid-template-columns:minmax(0,1fr)}}
 [data-dashboard-product="booking"] .booking-work-status[data-status="confirmed"],[data-dashboard-product="booking"] .booking-work-status[data-status="checked_in"],[data-dashboard-product="booking"] .booking-work-status[data-status="completed"]{color:#166534;background:#dcfce7}
 [data-dashboard-product="booking"] .booking-work-status:is([data-status="held"],[data-status="proof_pending"],[data-status="approval_pending"],[data-status="correction"]){color:#92400e;background:#fef3c7}
 [data-dashboard-product="booking"] .booking-work-status:is([data-status="cancelled"],[data-status="rejected"],[data-status="no_show"]){color:#991b1b;background:#fee2e2}

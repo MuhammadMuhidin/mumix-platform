@@ -601,6 +601,11 @@ body[data-mumix-product] .mumix-shared-dashboard .mumix-auth-card {
     grid-column: 1 / -1;
   }
 }
+@media (max-width: 23rem) {
+  .mumix-shared-dashboard .mumix-dashboard-brand { gap: 6px; font-size: .875rem; }
+  .mumix-dashboard-brand-group { gap: 4px; }
+  .mumix-dashboard-brand > span:last-child { white-space: nowrap; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .mumix-shared-dashboard :is(.mumix-dashboard-menu-trigger, .mumix-dashboard-account > summary, .mumix-dashboard-side nav a, .mumix-dashboard-drawer nav a, .ops-admin-stat) {
     transition: color var(--mumix-motion-fast) ease, background-color var(--mumix-motion-fast) ease, border-color var(--mumix-motion-fast) ease;

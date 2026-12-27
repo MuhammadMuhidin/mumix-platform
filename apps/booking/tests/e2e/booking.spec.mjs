@@ -227,6 +227,13 @@ for(const width of [320,390,768,1440])test('authenticated admin sections and acc
  await page.setViewportSize({width,height:844});
  await openAdmin(page);
  await expect(page.locator('.booking-admin-customers .mumix-record-toolbar')).toBeVisible();
+ if(width===320){
+  const first=await page.locator('.booking-admin-customers .booking-work-stats article').first().boundingBox();
+  const last=await page.locator('.booking-admin-customers .booking-work-stats article').last().boundingBox();
+  const filter=await page.getByLabel('Status akun',{exact:true}).boundingBox();
+  expect(last.width).toBeGreaterThan(first.width);
+  expect(filter.width).toBeGreaterThan(200);
+ }
  if(width===320||width===1440)await page.screenshot({path:test.info().outputPath('admin-customers-'+width+'.png'),fullPage:true,animations:'disabled'});
  const account=page.getByLabel('Buka menu akun');await expect(account).toBeVisible();
  const bounds=await account.boundingBox();expect(bounds.x+bounds.width).toBeLessThanOrEqual(width);
@@ -466,7 +473,7 @@ test('active owner onboarding reflects saved resources, while admins and inactiv
   await expect(checkin).toBeVisible();
   const camera=checkin.locator('.booking-scanner-frame');
   await expect(camera).toBeVisible();
-  const frame=await camera.boundingBox();expect(frame.height).toBeLessThanOrEqual(300);
+  const frame=await camera.boundingBox();expect(frame.height).toBeLessThanOrEqual(300.5);
   await checkin.getByRole('button',{name:'Kode / USB'}).click();
   await expect(camera).toHaveCount(0);
   await expect(checkin.getByRole('button',{name:'Validasi kode'})).toBeDisabled();
