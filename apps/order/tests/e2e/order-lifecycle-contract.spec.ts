@@ -329,7 +329,15 @@ test(title, async ({ browser, page: admin }) => {
         await admin.keyboard.press("Escape");
         await button(admin, "Buka menu").click();
         const nav = admin.getByRole("dialog", { name: "Menu utama" });
-        await expect(nav.getByRole("link")).toHaveCount(5);
+        await expect(nav.getByRole("link")).toHaveText([
+          "Ringkasan",
+          "Pelanggan",
+          "Buat akun pelanggan",
+          "Paket langganan",
+          "Riwayat langganan",
+          "Monitoring Aktivitas",
+        ]);
+        await expect(nav.getByRole("link", { name: "Monitoring Aktivitas", exact: true })).toHaveAttribute("href", "/admin?bagian=monitoring");
         await nav.getByRole("link", { name: "Paket langganan", exact: true }).click();
         await expect(admin).toHaveURL(/bagian=paket/);
         await expect(admin.getByRole("heading", { name: "Aktifkan outlet" })).toHaveCount(0);
