@@ -127,7 +127,7 @@ test('admin enrollment, owner setup, subscription, business data and exports',as
  await page.getByLabel('Email pemilik',{exact:true}).fill(email);
  await page.getByRole('button',{name:'Buat pelanggan dan kirim email'}).click();
  const row=page.getByRole('row').filter({hasText:email});
- await expect(row).toContainText('Belum aktif');
+ await expect(row.locator('td[data-label="Status langganan"]')).toHaveText('Menunggu aktivasi');
  const owner=await browser.newPage({baseURL:process.env.PRODUCT_TEST_ORIGIN});
  try{
   const token=setupToken(email);
@@ -149,6 +149,7 @@ test('admin enrollment, owner setup, subscription, business data and exports',as
   await select.selectOption(await select.locator('option',{hasText:plan}).getAttribute('value'));
   await row.getByRole('button',{name:'Aktifkan',exact:true}).click();
   await expect(row.getByRole('button',{name:'Perpanjang',exact:true})).toBeVisible();
+  await expect(row.locator('td[data-label="Status langganan"]')).toHaveText('Aktif');
   await owner.reload();
   await expect(trigger).toBeVisible();
   await trigger.click();

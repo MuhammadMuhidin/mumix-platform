@@ -25,7 +25,7 @@ const customerStatus=(r,now)=>{
  return ['Aktif',''];
 };
 export function AdminPanel({data,query='',page=1,view='summary',account='',status='',month=''}){
- const plans=data.plans??[],outlets=data.outlets??[],summary=data.summary,history=data.history;
+ const plans=data.plans??[],outlets=data.outlets??[],summary=data.summary,history=data.history,now=data.now;
  const planFields=r=>[t('name','Nama paket',{default:r?.name}),text('description','Deskripsi',{default:r?.description,optional:true,max:2000}),n('durationDays','Durasi (hari)',{min:1,maxValue:3660,default:r?.duration_days}),n('price','Harga jual (Rp)',{default:r?.price}),t('regularPrice','Harga normal (opsional)',{type:'nullableNumber',min:0,default:r?.regular_price??''}),yn('featured','Unggulan',Boolean(r?.featured)),yn('active','Aktif',r?.active??true)];
  const [planOpen,setPlanOpen]=useState(false);
  const planDialog=useRef(null);

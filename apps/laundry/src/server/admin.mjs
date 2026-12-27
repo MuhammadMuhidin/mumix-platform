@@ -129,6 +129,7 @@ export async function overview(raw,input){
    c.query("SELECT p.id,p.action,p.resource_id,p.created_at,a.username AS actor_username FROM platform_audit p JOIN accounts a ON a.id=p.actor_id WHERE p.action ILIKE $1 OR p.resource_id::text ILIKE $1 OR a.username ILIKE $1 ORDER BY p.created_at DESC,p.id DESC LIMIT 26 OFFSET $2",[q,(x.page-1)*25]),
   ]);
   return {
+   now:Date.now(),
    outlets:outlets.map(o=>({...o,passwordDelivery:passwords.get(o.owner_id)??null,emailChange:emails.get(o.owner_id)??null})),
    hasNext:data.rows.length>25,
    plans:(await c.query('SELECT id,name,description,duration_days,price,regular_price,active,featured FROM plans ORDER BY price,id LIMIT 100')).rows,

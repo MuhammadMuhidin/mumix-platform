@@ -51,6 +51,7 @@ install_dependencies() {
   done
   npm ci --prefix apps/landing/tooling --no-audit --no-fund
   npm ci --prefix apps/cash/infra/operator --no-audit --no-fund
+  (cd apps/cash && npx --no-install playwright install chromium)
 }
 
 static_checks() {
@@ -122,6 +123,12 @@ product_checks() {
 
 shared_security() {
   bash infra/verify/scan-source.sh shared
+  archive=$(mktemp -d)
+  trap 'rm -rf -- "$archive"' EXIT
+  git archive HEAD | tar -x -C "$archive"
+  docker run --rm -v "$archive:/src:ro" \
+    docker.io/zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+    dir /src --redact --no-banner
 }
 
 if [[ ${1:-} == --stage ]]; then
