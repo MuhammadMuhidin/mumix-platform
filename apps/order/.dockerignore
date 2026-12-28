@@ -7,6 +7,8 @@
 !prisma/**
 !src/
 !src/**
+!public/
+!public/**
 src/generated/
 !scripts/
 !scripts/admin.mjs
