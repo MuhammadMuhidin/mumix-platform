@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { privateHeaders, assetHeaders } from "./src/seo/headers.mjs";
 const config: NextConfig = {
   poweredByHeader: false,
   output: "standalone",
@@ -10,10 +11,9 @@ const config: NextConfig = {
       {key:"Referrer-Policy",value:"no-referrer"},
       {key:"X-Frame-Options",value:"DENY"},
       {key:"Permissions-Policy",value:"camera=(), microphone=(), geolocation=()"},
-      {key:"X-Robots-Tag",value:"noindex, nofollow"},
     ]},{source:"/login/:path(lupa-kata-sandi|pengaturan-kata-sandi)",headers:[
       {key:"Cache-Control",value:"no-store"},
-    ]}];
+    ]}, ...privateHeaders, ...assetHeaders];
   },
 };
 export default config;

@@ -6,7 +6,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 FROM deps AS build
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build && mkdir -p .next/standalone/.next && cp -r .next/static .next/standalone/.next/static
+RUN npm run build && mkdir -p .next/standalone/.next && cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public
 # PDFKit resolves these font files at runtime; retain them explicitly even if tracing changes.
 RUN mkdir -p .next/standalone/node_modules/@fontsource/noto-sans/files && \
     cp node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff .next/standalone/node_modules/@fontsource/noto-sans/files/

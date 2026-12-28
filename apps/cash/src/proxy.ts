@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import { site } from "./seo/site.mjs";
+import { legacyHostRedirect } from "./seo/legacy-host.mjs";
 export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
+  const redirect = legacyHostRedirect(
+    req.url,
+    req.headers.get("host") ?? req.headers.get("x-forwarded-host") ?? "",
+    site.baseUrl,
+    ["cash.mumix.biz.id", "www.cash.mumix.biz.id"],
+  );
+  if (redirect) return NextResponse.redirect(redirect, 308);
   if (
     (path.startsWith("/member/") || path.startsWith("/api/public/")) &&
     path.includes("%")
@@ -34,14 +43,22 @@ export function proxy(req: NextRequest) {
   headers.set("Content-Security-Policy", policy);
   const res = NextResponse.next({ request: { headers } });
   res.headers.set("Content-Security-Policy", policy);
-  res.headers.set("Cache-Control", "private, no-store");
-  if (
-    req.nextUrl.pathname.startsWith("/member/") ||
-    req.nextUrl.pathname.startsWith("/api/public/")
-  )
+  const privatePath = [
+    "/login",
+    "/dashboard",
+    "/admin",
+    "/member",
+    "/portal",
+    "/api",
+  ].some((prefix) => path === prefix || path.startsWith(prefix + "/"));
+  if (privatePath) {
+    res.headers.set("Cache-Control", "private, no-store");
     res.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
   return res;
 }
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|icons/|og/|apple-touch-icon.png|manifest.webmanifest|robots.txt|sitemap.xml).*)",
+  ],
 };

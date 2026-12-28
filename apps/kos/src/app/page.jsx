@@ -1,8 +1,14 @@
 import OperationsLanding from './components/operations-landing.jsx';
 import EcosystemFooter from './components/ecosystem-footer.jsx';
 import { db } from '../server/db.mjs';
+import { faqs, details } from '../content/product.mjs';
+import { pageMetadata, site } from '../seo/site.mjs';
+import { softwareApplicationSchema } from '../seo/schema.mjs';
+import JsonLd from '../seo/json-ld.jsx';
+import EcosystemLinks from './components/ecosystem-links.jsx';
 
 export const dynamic = 'force-dynamic';
+export const metadata = pageMetadata('/');
 
 const marketing = {
   eyebrow: "MUMIX KOS · UNTUK PENGELOLA KOS",
@@ -53,18 +59,7 @@ const marketing = {
     ["calendar","Tagihan diterbitkan","Tagihan dibuat sesuai periode dan dapat dilihat melalui portal privat."],
     ["check","Catat pembayaran","Pengelola mencatat pembayaran dan memantau kewajiban yang tersisa."],
   ],
-  faq: [
-    ["Apakah penghuni perlu membuat akun?","Tidak. Penghuni dapat melihat tagihan melalui tautan privat sewanya."],
-    ["Apakah pembayaran dapat dicicil?","Ya. Pengelola dapat mencatat pembayaran sebagian hingga tagihan lunas."],
-    ["Apakah mendukung sewa bulanan dan tahunan?","Ya. Keduanya didukung dengan tagihan sesuai periode sewa."],
-    ["Bagaimana jika langganan berakhir?","Riwayat dapat dibaca, sedangkan perubahan data dibatasi."],
-  ],
-};
-const details = {
-  product: 'Kos',
-  features: ["Kamar dan penghuni", "Tagihan berkala", "Pembayaran dan deposit", "Portal privat", "Laporan PDF/Excel"],
-  scope: 'Satu rumah kos',
-  expiry: 'Histori dapat dibaca; perubahan data dibatasi.',
+  faq: faqs,
 };
 
 export default async function Page() {
@@ -81,6 +76,8 @@ export default async function Page() {
         plans={plans}
         phone={process.env.WHATSAPP_NUMBER}
       />
+      <JsonLd data={softwareApplicationSchema({ site, description: site.description, features: details.features, plans })} />
+      <EcosystemLinks />
       <EcosystemFooter />
     </>
   );

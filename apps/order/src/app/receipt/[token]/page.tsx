@@ -5,6 +5,7 @@ import {Icon} from "@/app/components/icons";
 import {ReceiptLine,ReceiptPair} from "@/app/components/receipt-document";
 const rupiah=(n:bigint)=>"Rp"+n.toLocaleString("id-ID");
 export const dynamic="force-dynamic";
+export const metadata={robots:{index:false,follow:false}};
 export default async function Receipt({params}:{params:Promise<{token:string}>}){
  const {token}=await params;
  const o=await requireReceipt(token);

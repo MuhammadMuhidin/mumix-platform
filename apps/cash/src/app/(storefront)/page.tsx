@@ -6,6 +6,12 @@ import { formatMoney } from "@/modules/finance/input";
 import { config } from "@/shared/config";
 import SubscriptionCard from "../components/subscription-card";
 import { presentPlans } from "../plan-presentation";
+import { pageMetadata, site } from "../../seo/site.mjs";
+import { softwareApplicationSchema } from "../../seo/schema.mjs";
+import JsonLd from "../../seo/json-ld.jsx";
+import EcosystemLinks from "../components/ecosystem-links.jsx";
+
+export const metadata = pageMetadata("/");
 
 const features = [
   [
@@ -145,6 +151,8 @@ export default async function Home() {
           </details>
         ))}
       </section>
+      <JsonLd data={softwareApplicationSchema({ site, description: site.description, features: features.map(([title]) => title), plans: cards })} />
+      <EcosystemLinks />
       <EcosystemFooter />
     </ScrollReveal>
   );

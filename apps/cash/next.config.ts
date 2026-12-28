@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { privateHeaders, assetHeaders } from "./src/seo/headers.mjs";
 const config: NextConfig = {
   poweredByHeader: false,
   async headers() {
@@ -10,6 +11,8 @@ const config: NextConfig = {
           { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
+      ...privateHeaders,
+      ...assetHeaders,
     ];
   },
   output: "standalone",

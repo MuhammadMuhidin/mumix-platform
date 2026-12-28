@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { createHash } from "node:crypto";
 import { qrMatrix, qrSvg } from "../../src/modules/table/qr.ts";
 
+// Stable test-vector input; production QR origins are configured separately.
 const prefix = "https://order.mumix.biz.id/kopi-senja/t/";
 const fingerprint = (value: string) => {
   const matrix = qrMatrix(value);

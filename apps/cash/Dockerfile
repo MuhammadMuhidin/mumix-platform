@@ -65,7 +65,7 @@ CMD ["node_modules/.bin/prisma", "migrate", "deploy"]
 FROM base AS build
 RUN --mount=type=bind,from=dependencies,source=/app/node_modules,target=/app/node_modules \
     --mount=type=bind,target=/source \
-    cp -R /source/src /source/scripts /source/prisma /source/*.json /source/*.ts /app/ && npm run build
+    cp -R /source/src /source/scripts /source/prisma /source/public /source/*.json /source/*.ts /app/ && npm run build
 
 FROM cgr.dev/chainguard/glibc-dynamic@sha256:b5a44dcc898ff8303843118ace1c0ff7be53b260915e3fae8a38112528de4c22 AS runtime
 WORKDIR /app

@@ -36,7 +36,7 @@ const routes = [
         assert.equal(fixture.unusableImages, 0);
         assert.equal(fixture.width, viewport.width);
         for (const product of ['cash', 'order', 'booking']) assert.ok(fixture.hrefs.includes(`https://${product}.mumix.biz.id/`));
-        assert.ok(fixture.hrefs.includes('https://cash.mumix.biz.id/'));
+        assert.ok(fixture.hrefs.includes('https://kas.mumix.biz.id/'));
         assert.deepEqual(localFailures, []);
         const keys = [];
         for (let index = 0; index < 8; index++) {
