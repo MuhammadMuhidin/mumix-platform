@@ -5,7 +5,7 @@ import { legacyHostRedirect } from "./seo/legacy-host.mjs";
 export function proxy(request: NextRequest) {
   const target = legacyHostRedirect(
     request.url,
-    request.headers.get("host") ?? request.headers.get("x-forwarded-host") ?? "",
+    request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "",
     site.baseUrl,
     ["order.mumix.biz.id", "www.order.mumix.biz.id"],
   );

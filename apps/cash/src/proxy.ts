@@ -5,7 +5,7 @@ export function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   const redirect = legacyHostRedirect(
     req.url,
-    req.headers.get("host") ?? req.headers.get("x-forwarded-host") ?? "",
+    req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "",
     site.baseUrl,
     ["cash.mumix.biz.id", "www.cash.mumix.biz.id"],
   );
