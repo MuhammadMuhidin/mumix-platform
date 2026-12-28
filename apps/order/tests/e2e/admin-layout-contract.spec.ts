@@ -1,5 +1,38 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { button, loginAdmin, noOverflow, viewports } from "./support";
+
+test("admin and owner KPI grids use two columns on mobile", async ({ page }) => {
+  await page.setContent(`
+    <div class="mumix-shared-dashboard"><div class="mumix-dashboard-content">
+      <div class="order-admin-stats">${"<div></div>".repeat(5)}</div>
+      <div class="order-owner"><div class="owner-kpis">${'<div class="owner-kpi"></div>'.repeat(5)}</div></div>
+    </div></div>
+  `);
+  for (const path of ["src/app/admin/admin.css", "src/app/dashboard/owner.css", "src/app/dashboard.css"]) {
+    await page.addStyleTag({ content: readFileSync(path, "utf8") });
+  }
+  for (const width of [320, 600, 704, 705]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const selector of [".order-admin-stats", ".owner-kpis"]) {
+      const grid = page.locator(selector);
+      const layout = await grid.evaluate(el => {
+        const cards = [...el.children].map(card => card.getBoundingClientRect());
+        return {
+          columns: getComputedStyle(el).gridTemplateColumns.split(" ").length,
+          lastWidth: cards.at(-1)!.width,
+          gridWidth: el.getBoundingClientRect().width,
+        };
+      });
+      if (width <= 704) {
+        expect(layout.columns, `${selector} at ${width}px`).toBe(2);
+        expect(Math.abs(layout.lastWidth - layout.gridWidth)).toBeLessThanOrEqual(1);
+      } else {
+        expect(layout.columns, `${selector} at ${width}px`).toBeGreaterThan(2);
+      }
+    }
+  }
+});
 
 test("account popover does not move the shared dashboard header", async ({ page }) => {
   await loginAdmin(page);
