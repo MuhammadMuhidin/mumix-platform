@@ -36,7 +36,7 @@ export default async function Home(){
  })}</SubscriptionPlans></section>
  <section className="marketing-section"><h2 data-reveal>Pertanyaan umum</h2><div className="faq-list">{faqs.map(([q,a])=><details key={q} data-reveal><summary>{q}</summary><p>{a}</p></details>)}</div></section>
  <JsonLd data={softwareApplicationSchema({site,description:site.description,features:features.map(f=>f.title),plans})}/>
- <EcosystemLinks/>
+ <EcosystemLinks current="order" />
  <EcosystemFooter />
  </ScrollReveal>;
 }

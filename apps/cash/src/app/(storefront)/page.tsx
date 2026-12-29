@@ -152,7 +152,7 @@ export default async function Home() {
         ))}
       </section>
       <JsonLd data={softwareApplicationSchema({ site, description: site.description, features: features.map(([title]) => title), plans: cards })} />
-      <EcosystemLinks />
+      <EcosystemLinks current="cash" />
       <EcosystemFooter />
     </ScrollReveal>
   );

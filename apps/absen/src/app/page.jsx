@@ -75,7 +75,7 @@ export default async function Page() {
         phone={process.env.WHATSAPP_NUMBER}
       />
       <JsonLd data={softwareApplicationSchema({ site, description: site.description, features: details.features, plans })} />
-      <EcosystemLinks />
+      <EcosystemLinks current="absen" />
       <EcosystemFooter />
     </>
   );

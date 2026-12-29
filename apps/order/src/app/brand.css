@@ -140,6 +140,36 @@ footer.mumix-ecosystem-footer a:focus-visible {
   outline-offset: 3px;
   border-radius: 4px;
 }
+
+/* Related product navigation: aligns with the shared ecosystem footer. */
+.mumix-ecosystem-links.mumix-ecosystem-links {
+  box-sizing: border-box;
+  width: min(75rem, calc(100% - 32px));
+  max-width: 75rem;
+  margin: 1rem auto 0;
+  padding: 0;
+  color: #475569;
+  text-align: left;
+  font: 400 .875rem/1.5 system-ui, sans-serif;
+}
+.mumix-ecosystem-links.mumix-ecosystem-links > p { margin: 0; font: inherit; line-height: inherit; }
+.mumix-ecosystem-links.mumix-ecosystem-links > p + p { margin-top: .25rem; }
+.mumix-ecosystem-links.mumix-ecosystem-links strong { color: #253746; font-weight: 700; }
+.mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-link {
+  color: #475569;
+  font: inherit;
+  line-height: inherit;
+  text-decoration: none;
+}
+.mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-link:hover {
+  color: #253746;
+  text-decoration: underline;
+}
+.mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-link:focus-visible {
+  outline: 2px solid #253746;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
 footer.mumix-ecosystem-footer .mumix-footer-brand {
   color: #253746;
   font: 800 1rem/1.25 system-ui, sans-serif;
