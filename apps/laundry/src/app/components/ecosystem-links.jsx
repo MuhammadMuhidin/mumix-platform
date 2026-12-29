@@ -1,32 +1,34 @@
 import Link from 'next/link';
 
 const products = [
-  ['Mumix Kas', 'https://kas.mumix.biz.id/'],
-  ['Mumix Resto', 'https://resto.mumix.biz.id/'],
-  ['Mumix Reservasi', 'https://booking.mumix.biz.id/'],
-  ['Mumix Kos', 'https://kos.mumix.biz.id/'],
-  ['Mumix Laundry', 'https://laundry.mumix.biz.id/'],
-  ['Mumix Absen', 'https://absen.mumix.biz.id/'],
+  ['cash', 'Mumix Kas', 'https://kas.mumix.biz.id/'],
+  ['order', 'Mumix Resto', 'https://resto.mumix.biz.id/'],
+  ['booking', 'Mumix Reservasi', 'https://booking.mumix.biz.id/'],
+  ['kos', 'Mumix Kos', 'https://kos.mumix.biz.id/'],
+  ['laundry', 'Mumix Laundry', 'https://laundry.mumix.biz.id/'],
+  ['absen', 'Mumix Absen', 'https://absen.mumix.biz.id/'],
 ];
 
-export default function EcosystemLinks() {
+/** @param {{ current?: 'cash' | 'order' | 'booking' | 'kos' | 'laundry' | 'absen' | null }} props */
+export default function EcosystemLinks({ current = null }) {
+  const others = products.filter(([id]) => id !== current);
   return (
     <nav className="mumix-ecosystem-links" aria-label="Produk MUMIX lainnya">
       <p>
-        <Link href="/paket">Paket dan harga produk ini</Link>
+        <Link className="mumix-ecosystem-link" href="/paket">Paket dan harga produk ini</Link>
         {' · '}
-        <Link href="/faq">Pertanyaan umum produk ini</Link>
+        <Link className="mumix-ecosystem-link" href="/faq">Pertanyaan umum produk ini</Link>
       </p>
       <p>
         <strong>Jelajahi produk MUMIX lainnya:</strong>{' '}
-        {products.map(([name, href], index) => (
+        {others.map(([, name, href], index) => (
           <span key={href}>
             {index > 0 && ' · '}
-            <a href={href}>{name}</a>
+            <a className="mumix-ecosystem-link" href={href}>{name}</a>
           </span>
         ))}
         {' · '}
-        <a href="https://www.mumix.biz.id/">Semua aplikasi MUMIX</a>
+        <a className="mumix-ecosystem-link" href="https://www.mumix.biz.id/">Semua aplikasi MUMIX</a>
       </p>
     </nav>
   );

@@ -29,7 +29,7 @@ export default function FaqPage() {
         <p>Ingin melihat pilihan durasi dan harga? <Link href="/paket">Lihat paket langganan Mumix Absen</Link>.</p>
       </section>
       <JsonLd data={faqPageSchema(faqs, new URL('/faq', site.baseUrl).href)} />
-      <EcosystemLinks />
+      <EcosystemLinks current="absen" />
       <EcosystemFooter />
     </ScrollReveal>
   );
