@@ -1,8 +1,14 @@
 import OperationsLanding from './components/operations-landing.jsx';
 import EcosystemFooter from './components/ecosystem-footer.jsx';
 import { db } from '../server/db.mjs';
+import { faqs, details } from '../content/product.mjs';
+import { pageMetadata, site } from '../seo/site.mjs';
+import { softwareApplicationSchema } from '../seo/schema.mjs';
+import JsonLd from '../seo/json-ld.jsx';
+import EcosystemLinks from './components/ecosystem-links.jsx';
 
 export const dynamic = 'force-dynamic';
+export const metadata = pageMetadata('/');
 
 const marketing = {
   eyebrow: "MUMIX LAUNDRY · UNTUK USAHA LAUNDRY",
@@ -53,18 +59,7 @@ const marketing = {
     ["laundry","Proses pesanan","Perbarui status pengerjaan secara berurutan hingga siap diambil."],
     ["check","Serahkan cucian","Pastikan pembayaran lunas sebelum mencatat pengambilan."],
   ],
-  faq: [
-    ["Apakah pelanggan perlu membuat akun?","Tidak. Pelanggan dapat melihat pesanan melalui tautan privat."],
-    ["Apakah mendukung laundry kiloan dan satuan?","Ya. Tarif dapat ditetapkan berdasarkan berat atau jumlah item."],
-    ["Kapan pembayaran dilakukan?","Pembayaran dapat diterima saat cucian masuk atau sebelum diambil. Cucian harus lunas sebelum diserahkan."],
-    ["Bagaimana jika langganan berakhir?","Riwayat dapat dibaca, sedangkan perubahan data dibatasi."],
-  ],
-};
-const details = {
-  product: 'Laundry',
-  features: ["Kiloan dan satuan", "Status pengerjaan", "Pembayaran dan pengambilan", "Nota privat", "Laporan PDF/Excel"],
-  scope: 'Satu outlet',
-  expiry: 'Histori dapat dibaca; perubahan data dibatasi.',
+  faq: faqs,
 };
 
 export default async function Page() {
@@ -81,6 +76,8 @@ export default async function Page() {
         plans={plans}
         phone={process.env.WHATSAPP_NUMBER}
       />
+      <JsonLd data={softwareApplicationSchema({ site, description: site.description, features: details.features, plans })} />
+      <EcosystemLinks />
       <EcosystemFooter />
     </>
   );

@@ -22,7 +22,7 @@ settings = {key: secrets.token_hex(32) for key in
              "PUBLIC_PASSWORD","MINIO_ROOT_PASSWORD","STORAGE_SECRET_KEY","RATE_KEY")}
 settings.update(MINIO_ROOT_USER="root-"+secrets.token_hex(8), STORAGE_ACCESS_KEY="cash-"+secrets.token_hex(8),
                 STORAGE_BUCKET="cash-private", APP_PORT="3130",
-                APP_ORIGIN="https://cash.mumix.biz.id" if project == "cash" else "http://localhost:3130",
+                APP_ORIGIN="https://kas.mumix.biz.id" if project == "cash" else "http://localhost:3130",
                 WHATSAPP_NUMBER="", BACKUP_MODE="local", BACKUP_LOCAL_DIR="", BACKUP_REMOTE="", BACKUP_RECIPIENT="", BACKUP_SSH_CONFIG="", STAGING_DIR="")
 # Instalasi tiga-perintah memakai nama resource kanonis saja. Tanpa rencana
 # bootstrap, pertahankan placeholder legacy untuk workflow fixture lama.

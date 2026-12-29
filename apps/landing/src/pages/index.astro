@@ -4,18 +4,44 @@ import '../styles/brand.css';
 import '../styles/scroll-reveal.css';
 import EcosystemFooter from '../components/ecosystem-footer.astro';
 import ProductPreview from '../components/ProductPreview.astro';
-const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', description: 'Kelola kas bersama, iuran, pembayaran, saldo dan laporan dengan lebih teratur.', features: ['Kas masuk & keluar', 'Saldo', 'Laporan'], icon: 'M3 6h18v13H3z M3 9h18 M15 13h6 M16 15h.01' };
+import { site } from '../seo/site.mjs';
+import { organizationWebsiteSchema, serializeJsonLd } from '../seo/schema.mjs';
+const canonical = new URL('/', site.baseUrl).href;
+const socialImage = new URL(site.ogImage, site.baseUrl).href;
+const structuredData = serializeJsonLd(organizationWebsiteSchema());
+const cash = { type: 'Manajemen kas', href: 'https://kas.mumix.biz.id/', description: 'Kelola kas bersama, iuran, pembayaran, saldo dan laporan dengan lebih teratur.', features: ['Kas masuk & keluar', 'Saldo', 'Laporan'], icon: 'M3 6h18v13H3z M3 9h18 M15 13h6 M16 15h.01' };
 ---
 <!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Mumix, rumah bagi berbagai aplikasi digital. Jelajahi Mumix Kas, Resto, Reservasi, Kos, Laundry dan Absen." />
-  <meta name="theme-color" content="#f5f7fa" />
-  <link rel="canonical" href="https://www.mumix.biz.id/" />
+  <meta name="description" content={site.description} />
+  <meta name="theme-color" content={site.themeColor} />
+  <link rel="canonical" href={canonical} />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
-  <title>Mumix — Solusi digital untuk berbagai kebutuhan</title>
+  <link rel="icon" type="image/png" sizes="48x48" href="/icons/icon-48.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="application-name" content={site.name} />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="id_ID" />
+  <meta property="og:site_name" content={site.name} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:title" content={site.title} />
+  <meta property="og:description" content={site.description} />
+  <meta property="og:image" content={socialImage} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={site.title} />
+  <meta name="twitter:description" content={site.description} />
+  <meta name="twitter:image" content={socialImage} />
+  <title>{site.title}</title>
+  {/* eslint-disable-next-line astro/no-set-html-directive -- serialized JSON-LD contains no raw HTML */}
+  <script type="application/ld+json" set:html={structuredData} />
 </head>
 <body data-mumix-product="landing">
 <a class="skip-link" href="#main">Lewati ke konten</a>
@@ -178,7 +204,7 @@ const cash = { type: 'Manajemen kas', href: 'https://cash.mumix.biz.id/', descri
     </article>
     <article class="featured" data-product-card="order" data-reveal>
       <div class="featured-art"><ProductPreview product="order" steps={[["Pindai QR meja","Buka menu"],["Pilih menu","Kirim pesanan"],["Konfirmasi kasir","Cek ketersediaan"],["Bayar di kasir","Pembayaran manual"],["Laporan penjualan","Transaksi tercatat"]]}/><div class="photo-caption">MUMIX RESTO</div></div>
-      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4"/></svg></div><p class="eyebrow">Pemesanan digital</p><h3>Mumix <em>Resto</em></h3><p>Pengunjung memilih menu melalui QR meja, kasir mengonfirmasi pesanan dan pembayaran, lalu pemilik memantau penjualan.</p><ul class="tags" aria-label="Fitur Resto"><li>QR meja</li><li>Menu dan kasir</li><li>Laporan penjualan</li></ul><a class="button" href="https://order.mumix.biz.id/">Buka Mumix Resto <span aria-hidden="true">↗</span></a></div>
+      <div class="feature-copy"><div class="product-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v7h-7M17 17v4"/></svg></div><p class="eyebrow">Pemesanan digital</p><h3>Mumix <em>Resto</em></h3><p>Pengunjung memilih menu melalui QR meja, kasir mengonfirmasi pesanan dan pembayaran, lalu pemilik memantau penjualan.</p><ul class="tags" aria-label="Fitur Resto"><li>QR meja</li><li>Menu dan kasir</li><li>Laporan penjualan</li></ul><a class="button" href="https://resto.mumix.biz.id/">Buka Mumix Resto <span aria-hidden="true">↗</span></a></div>
     </article>
     <article class="featured" data-product-card="booking" data-reveal>
       <div class="featured-art"><ProductPreview product="booking" steps={[["Pilih layanan","Cek jadwal"],["Pilih waktu","Cek ketersediaan"],["Kirim reservasi","Isi data"],["Konfirmasi reservasi","Sesuai aturan layanan"],["Lihat status","Tautan privat"]]}/><div class="photo-caption">MUMIX RESERVASI</div></div>

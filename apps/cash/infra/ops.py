@@ -668,9 +668,9 @@ if __name__ == "__main__":
     if config_path != directory / "stack.env" and not config_path.exists() and (directory / "stack.env").exists():
         sys.exit("Salin konfigurasi Cash lama ke apps/cash/.env (0600) sebelum menjalankan operasi.")
     settings = config(config_path)
-    expected_origin = "https://cash.mumix.biz.id" if project == "cash" else "http://localhost:"+settings["APP_PORT"]
+    expected_origin = "https://kas.mumix.biz.id" if project == "cash" else "http://localhost:"+settings["APP_PORT"]
     require(settings.get("APP_ORIGIN") == expected_origin or (project.startswith("cash-restore-")
-            and settings.get("APP_ORIGIN") == "https://cash.mumix.biz.id"), "Origin tidak cocok dengan project.")
+            and settings.get("APP_ORIGIN") == "https://kas.mumix.biz.id"), "Origin tidak cocok dengan project.")
     # Compose shell precedence must never substitute inherited DB credentials or volume names.
     env = {k:v for k,v in os.environ.items() if k in ("PATH","HOME","DOCKER_CONFIG","XDG_RUNTIME_DIR","SSH_AUTH_SOCK")}
     env.update(settings, TRUST_PROXY_IP="yes", COMPOSE_PROJECT_NAME=project,

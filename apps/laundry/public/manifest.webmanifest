@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Mumix Laundry",
+  "short_name": "Mumix Laundry",
+  "description": "Aplikasi kasir laundry untuk usaha kiloan dan satuan: catat pesanan, hitung harga, pantau proses, dan kirim nota digital.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ecfeff",
+  "theme_color": "#0e7490",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

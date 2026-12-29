@@ -5,7 +5,12 @@ import SubscriptionCard from './components/subscription-card';
 const packageDetails={product:"Mumix Reservasi",features:["Halaman reservasi dan tautan status privat tanpa akun pelanggan","Layanan berdurasi tetap dan sumber daya eksklusif","Jadwal operasional, jeda dan blok jadwal","Reservasi mandiri atau manual; konfirmasi sesuai aturan layanan","Bayar di tempat, DP atau lunas di muka dengan verifikasi manual","Unggah bukti pembayaran, rekonsiliasi dan pencatatan refund","Pembatalan dan perubahan jadwal melalui pengelola","Check-in manual atau QR","Daftar dan kalender reservasi; akun pemilik dan staf","Laporan operasional, pelanggan dan keuangan sesuai hak akses; ekspor Excel/PDF"],scope:"Satu cabang",expiry:"Reservasi baru ditutup; riwayat dan penyelesaian reservasi lama sesuai aturan akun."};
 import {publicPackages} from '../server/packages.mjs';
 import {savingsTenths,monthlyEquivalent} from '../domain/plan-pricing.mjs';
+import {pageMetadata,site} from '../seo/site.mjs';
+import {softwareApplicationSchema} from '../seo/schema.mjs';
+import JsonLd from '../seo/json-ld.jsx';
+import EcosystemLinks from './components/ecosystem-links.jsx';
 export const dynamic='force-dynamic';
+export const metadata=pageMetadata('/');
 const money=v=>'Rp'+BigInt(v).toLocaleString('id-ID');
 const paths={calendar:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16',clock:'M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',wallet:'M3 5h18v14H3zM3 10h18m-6 5h6',check:'M5 12l4 4L19 6',chart:'M3 3v18h18M7 16v-4m5 4V7m5 9v-7',users:'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M4 21v-2a8 8 0 0 1 16 0v2',arrow:'M5 12h14m-6-6 6 6-6 6'};
 function Icon({name}){return <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>}
@@ -27,6 +32,8 @@ export default async function Home(){
  return <SubscriptionCard key={p.id} name={p.name} price={price} duration={p.duration_days+" hari"} reference={reference} savings={savingLabel} monthly={monthly!==null?money(monthly):null} featured={Boolean(p.featured)} description={p.description??null} href={href} details={packageDetails}/>;
  })}</SubscriptionPlans></section>
  <section id="faq"><div className="booking-heading" data-reveal><h2>Pertanyaan umum</h2></div><div className="booking-faq">{faqs.map(([q,a])=><details key={q} data-reveal><summary>{q}</summary><p>{a}</p></details>)}</div></section>
+ <JsonLd data={softwareApplicationSchema({site,description:site.description,features:features.map(feature=>feature[1]),plans})}/>
+ <EcosystemLinks/>
  <EcosystemFooter />
  </ScrollReveal>;
 }

@@ -21,7 +21,7 @@ STATE = ROOT / ".state" / "order"
 ENV = ROOT / ".env"
 RELEASE = STATE / "release.json"
 PENDING = STATE / "pending.json"
-ORIGIN = "https://order.mumix.biz.id"
+ORIGIN = "https://resto.mumix.biz.id"
 SECRET_KEYS = ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD",
                "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY")
 RESOURCE_KEYS = tuple(f"ORDER_{service}_{kind}" for service in ("APP", "DB", "STORAGE") for kind in ("CPUS", "MEMORY"))

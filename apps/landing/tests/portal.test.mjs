@@ -5,14 +5,14 @@ const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8'
 test('portal provides active links to all six products', () => {
   assert.match(html, /<title>Mumix —/);
   assert.doesNotMatch(html, />Buka Kas /);
-  assert.equal((html.match(/href="https:\/\/(cash|order|booking|kos|laundry|absen)\.mumix\.biz\.id\/"/g) ?? []).length, 6);
+  assert.equal((html.match(/href="https:\/\/(kas|resto|booking|kos|laundry|absen)\.mumix\.biz\.id\/"/g) ?? []).length, 6);
   assert.match(html, /<svg\b[^>]*class="preview-svg cash-preview"/);
   assert.match(html, />Catat arus kas<\/text>[\s\S]*>Pilih dan bayar tagihan<\/text>[\s\S]*>Saldo bertambah<\/text>[\s\S]*>Buat laporan<\/text>[\s\S]*>Publikasikan laporan<\/text>/);
   assert.match(html, />Rp4\.250\.000<\/text>/);
   assert.doesNotMatch(html, /preview-pause|preview-control/);
   assert.match(html, /Mumix <em>Kas<\/em>/);
   assert.doesNotMatch(html, /\bEdu\b|Coming Soon|Segera hadir|Tersedia sekarang|Siap digunakan/);
-  assert.match(html, /href="https:\/\/cash\.mumix\.biz\.id\/"[^>]*>Buka Mumix Kas /);
+  assert.match(html, /href="https:\/\/kas\.mumix\.biz\.id\/"[^>]*>Buka Mumix Kas /);
   assert.doesNotMatch(html, /Mumix Store/);
 });
 test('portal references local artwork', () => {
@@ -53,13 +53,14 @@ test('Kas product displays animated phone artwork and the short brand caption', 
 });
 
 test('all catalogue previews include the same five workflow steps', () => {
+  const hosts = { cash: 'kas', order: 'resto', booking: 'booking', kos: 'kos', laundry: 'laundry', absen: 'absen' };
   for (const product of ['cash', 'order', 'booking', 'kos', 'laundry', 'absen']) {
     const card = html.match(new RegExp('<article[^>]*data-product-card="' + product + '"[^>]*>[\\s\\S]*?</article>'))?.[0];
     assert.ok(card, product);
     assert.equal((card.match(/class="preview-step"/g) ?? []).length, 5, product);
     assert.match(card, /class="cash-phone(?: workflow-phone)?"/);
     assert.equal((card.match(/<a\b/g) ?? []).length, 1, product);
-    assert.ok(card.includes('href="https://' + product + '.mumix.biz.id/"'), product);
+    assert.ok(card.includes('href="https://' + hosts[product] + '.mumix.biz.id/"'), product);
   }
   assert.match(html, /Pindai QR meja[\s\S]*Bayar di kasir[\s\S]*Laporan penjualan/);
   assert.match(html, /Pilih layanan[\s\S]*Kirim reservasi[\s\S]*Lihat status/);
@@ -112,7 +113,7 @@ test('retired product is absent from the rendered catalogue and assets', () => {
 
 
 test('new public names retain existing product links', () => {
-  for (const [id, name] of [['cash', 'Kas'], ['order', 'Resto'], ['booking', 'Reservasi']]) {
+  for (const [id, name] of [['kas', 'Kas'], ['resto', 'Resto'], ['booking', 'Reservasi']]) {
     assert.ok(html.includes('Mumix <em>' + name + '</em>'), name);
     assert.ok(html.includes('href="https://' + id + '.mumix.biz.id/"'), id);
     assert.ok(html.includes('Buka Mumix ' + name), name);

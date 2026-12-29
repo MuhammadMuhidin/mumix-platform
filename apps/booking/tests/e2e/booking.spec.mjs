@@ -129,7 +129,8 @@ test('admin controls real public package presentation and inactive plans are hid
  await expect(detailTrigger).toHaveCSS('color','rgb(120, 86, 184)');
  await expect(detailTrigger).toHaveCSS('background-color','rgb(240, 234, 249)');
  await detailTrigger.hover();
- await expect(detailTrigger).toHaveCSS('background-color','rgb(240, 234, 249)');
+ await expect(detailTrigger).toHaveCSS('background-color','rgb(120, 86, 184)');
+ await expect(detailTrigger).toHaveCSS('color','rgb(255, 255, 255)');
  await detailTrigger.click();
  const details=page.getByRole('dialog',{name:'Detail yang didapat'});
  await expect(details.getByRole('heading',{name:'Fitur Mumix Reservasi'})).toBeVisible();

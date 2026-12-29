@@ -5,8 +5,8 @@ Mumix runs seven independent applications on one VPS. Use the public names in th
 | Application | ID | Public host | HTTP upstream on `proxy` |
 | --- | --- | --- | --- |
 | [Landing](apps/landing/README.md) | `landing` | www.mumix.biz.id | `landing-frontend:8080` |
-| [Mumix Kas](apps/cash/README.md) | `cash` | cash.mumix.biz.id | `cash-frontend:3000` |
-| [Mumix Resto](apps/order/README.md) | `order` | order.mumix.biz.id | `order-frontend:3000` |
+| [Mumix Kas](apps/cash/README.md) | `cash` | kas.mumix.biz.id | `cash-frontend:3000` |
+| [Mumix Resto](apps/order/README.md) | `order` | resto.mumix.biz.id | `order-frontend:3000` |
 | [Mumix Reservasi](apps/booking/README.md) | `booking` | booking.mumix.biz.id | `booking-frontend:3000` |
 | [Mumix Kos](apps/kos/README.md) | `kos` | kos.mumix.biz.id | `kos-frontend:3000` |
 | [Mumix Laundry](apps/laundry/README.md) | `laundry` | laundry.mumix.biz.id | `laundry-frontend:3000` |

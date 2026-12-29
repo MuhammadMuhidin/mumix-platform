@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Mumix Resto",
+  "short_name": "Mumix Resto",
+  "description": "Aplikasi resto untuk menu digital QR meja, pemesanan pelanggan, kasir, pembayaran, dan laporan penjualan usaha kuliner.",
+  "lang": "id",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e7f4ed",
+  "theme_color": "#14654c",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

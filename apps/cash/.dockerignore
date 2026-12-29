@@ -14,6 +14,8 @@
 !scripts/admin.ts
 !src/
 !src/**
+!public/
+!public/**
 src/generated/
 !infra/operator/
 !infra/operator/package*.json

@@ -6,7 +6,12 @@ const packageDetails={product:"Mumix Resto",features:["Menu digital: kategori, f
 import {db} from "@/shared/db";
 import {monthlyEquivalent,savingsTenths} from "@/modules/subscription/plan-pricing";
 import {Icon,type IconName} from "../components/icons";
+import {pageMetadata,site} from "../../seo/site.mjs";
+import {softwareApplicationSchema} from "../../seo/schema.mjs";
+import JsonLd from "../../seo/json-ld.jsx";
+import EcosystemLinks from "../components/ecosystem-links.jsx";
 export const dynamic="force-dynamic";
+export const metadata=pageMetadata("/");
 const rupiah=(v:bigint)=>"Rp"+v.toLocaleString("id-ID");
 const features:{icon:IconName;title:string;description:string}[]=[
  {icon:"qr",title:"QR setiap meja",description:"Pengunjung cukup memindai QR, tanpa mengunduh aplikasi atau membuat akun."},
@@ -30,6 +35,8 @@ export default async function Home(){
  return <SubscriptionCard key={p.id} name={p.name} price={price} duration={p.duration_days+" hari"} reference={reference} savings={savingLabel} monthly={monthly!==null?rupiah(monthly):null} featured={Boolean(p.featured)} description={p.description??null} href={href} details={packageDetails}/>;
  })}</SubscriptionPlans></section>
  <section className="marketing-section"><h2 data-reveal>Pertanyaan umum</h2><div className="faq-list">{faqs.map(([q,a])=><details key={q} data-reveal><summary>{q}</summary><p>{a}</p></details>)}</div></section>
+ <JsonLd data={softwareApplicationSchema({site,description:site.description,features:features.map(f=>f.title),plans})}/>
+ <EcosystemLinks/>
  <EcosystemFooter />
  </ScrollReveal>;
 }

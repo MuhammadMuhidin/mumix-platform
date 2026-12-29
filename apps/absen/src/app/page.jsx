@@ -1,8 +1,14 @@
 import OperationsLanding from './components/operations-landing.jsx';
 import EcosystemFooter from './components/ecosystem-footer.jsx';
 import { db } from '../server/db.mjs';
+import { faqs, details } from '../content/product.mjs';
+import { pageMetadata, site } from '../seo/site.mjs';
+import { softwareApplicationSchema } from '../seo/schema.mjs';
+import JsonLd from '../seo/json-ld.jsx';
+import EcosystemLinks from './components/ecosystem-links.jsx';
 
 export const dynamic = 'force-dynamic';
+export const metadata = pageMetadata('/');
 
 const marketing = {
   eyebrow: "MUMIX ABSEN · KEHADIRAN DIGITAL",
@@ -51,18 +57,7 @@ const marketing = {
     ["qr","Pindai QR absensi","Karyawan melakukan absensi masuk dan pulang dengan validasi lokasi."],
     ["approve","Pantau kehadiran","Pengelola memeriksa rekap, izin dan permintaan koreksi."],
   ],
-  faq: [
-    ["Apakah perlu mesin fingerprint?","Tidak. Absensi menggunakan perangkat dengan browser, QR dan validasi lokasi."],
-    ["Apakah setiap karyawan memiliki akun?","Ya. Setiap karyawan menggunakan akunnya sendiri dan hanya dapat melihat datanya sendiri."],
-    ["Apakah mendukung penggajian?","Tidak. MUMIX Absen berfokus pada kehadiran, jadwal, izin, koreksi dan durasi lembur."],
-    ["Bagaimana jika langganan berakhir?","Riwayat dapat dibaca, sedangkan perubahan data dibatasi."],
-  ],
-};
-const details = {
-  product: 'Absen',
-  features: ["Jadwal kerja", "QR dan lokasi", "Izin dan koreksi", "Lembur dalam durasi", "Laporan PDF/Excel"],
-  scope: 'Satu lokasi usaha',
-  expiry: 'Histori dapat dibaca; perubahan data dibatasi.',
+  faq: faqs,
 };
 
 export default async function Page() {
@@ -79,6 +74,8 @@ export default async function Page() {
         plans={plans}
         phone={process.env.WHATSAPP_NUMBER}
       />
+      <JsonLd data={softwareApplicationSchema({ site, description: site.description, features: details.features, plans })} />
+      <EcosystemLinks />
       <EcosystemFooter />
     </>
   );

@@ -11,8 +11,9 @@ const { chromium } = require("../../apps/cash/node_modules/@playwright/test");
     const response = await page.goto(origin.href);
     assert.equal(response.status(), 200);
     assert.ok(await page.title());
-    for (const product of ["cash", "order", "booking", "kos", "laundry", "absen"]) {
-      assert.equal(await page.locator(`a[href="https://${product}.mumix.biz.id/"]`).count() > 0, true);
+    const hosts = { cash: "kas", order: "resto", booking: "booking", kos: "kos", laundry: "laundry", absen: "absen" };
+    for (const product of Object.keys(hosts)) {
+      assert.equal(await page.locator(`a[href="https://${hosts[product]}.mumix.biz.id/"]`).count() > 0, true);
     }
     const health = await page.request.get(new URL("/healthz", origin).href);
     assert.equal(health.status(), 200);

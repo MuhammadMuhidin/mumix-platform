@@ -1,4 +1,4 @@
-cash.mumix.biz.id {
+kas.mumix.biz.id {
     encode zstd gzip
     request_body {
         max_size 6MB

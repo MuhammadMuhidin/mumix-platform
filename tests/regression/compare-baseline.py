@@ -77,7 +77,7 @@ def fixtures(product, directory):
         ("POSTGRES_PASSWORD", "MIGRATOR_PASSWORD", "CONTROL_PASSWORD", "TENANT_PASSWORD", "PUBLIC_PASSWORD",
          "MINIO_ROOT_USER", "MINIO_ROOT_PASSWORD", "STORAGE_ACCESS_KEY", "STORAGE_SECRET_KEY", "RATE_KEY")
     }
-    settings.update(APP_ORIGIN="https://cash.mumix.biz.id", STORAGE_BUCKET="cash-private", APP_PORT="3130",
+    settings.update(APP_ORIGIN="https://kas.mumix.biz.id", STORAGE_BUCKET="cash-private", APP_PORT="3130",
                     PG_PORT="55432", S3_PORT="59000", PROXY_NETWORK="proxy", APP_IMAGE="cash-fixture-runtime:audit",
                     OPERATOR_IMAGE="cash-fixture-operator:audit")
     for service in ("DB", "STORAGE", "SCANNER", "APP"):
