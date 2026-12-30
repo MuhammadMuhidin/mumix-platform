@@ -144,18 +144,54 @@ footer.mumix-ecosystem-footer a:focus-visible {
 /* Related product navigation: aligns with the shared ecosystem footer. */
 .mumix-ecosystem-links.mumix-ecosystem-links {
   box-sizing: border-box;
+  display: grid;
+  gap: 1rem;
   width: min(75rem, calc(100% - 32px));
   max-width: 75rem;
-  margin: 1rem auto 0;
+  margin: 2rem auto 0;
   padding: 0;
   color: #475569;
   text-align: left;
   font: 400 .875rem/1.5 system-ui, sans-serif;
 }
-.mumix-ecosystem-links.mumix-ecosystem-links > p { margin: 0; font: inherit; line-height: inherit; }
-.mumix-ecosystem-links.mumix-ecosystem-links > p + p { margin-top: .25rem; }
-.mumix-ecosystem-links.mumix-ecosystem-links strong { color: #253746; font-weight: 700; }
+.mumix-ecosystem-links.mumix-ecosystem-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mumix-ecosystem-links.mumix-ecosystem-links li { min-width: 0; margin: 0; }
+.mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-primary {
+  gap: 0 1.5rem;
+}
+.mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-discovery {
+  display: grid;
+  gap: .25rem;
+  min-width: 0;
+}
+.mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-label {
+  margin: 0;
+  color: #475569;
+  font: inherit;
+  font-weight: 600;
+}
+.mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem 1.5rem;
+  min-width: 0;
+}
+.mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-products {
+  flex: 0 1 auto;
+  min-width: 0;
+}
 .mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: #475569;
   font: inherit;
   line-height: inherit;
@@ -169,6 +205,38 @@ footer.mumix-ecosystem-footer a:focus-visible {
   outline: 2px solid #253746;
   outline-offset: 3px;
   border-radius: 4px;
+}
+.mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-all {
+  color: #253746;
+  font-weight: 650;
+}
+@media (max-width: 52rem) {
+  .mumix-ecosystem-links.mumix-ecosystem-links {
+    margin-top: 1.5rem;
+  }
+  .mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-primary {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-primary .mumix-ecosystem-link {
+    width: 100%;
+  }
+  .mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-list {
+    display: grid;
+    gap: 0;
+    align-items: stretch;
+  }
+  .mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-products {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 1rem;
+  }
+  .mumix-ecosystem-links.mumix-ecosystem-links .mumix-ecosystem-all {
+    margin-top: .5rem;
+    padding-top: .5rem;
+    border-top: 1px solid #e2e8f0;
+  }
 }
 footer.mumix-ecosystem-footer .mumix-footer-brand {
   color: #253746;

@@ -150,6 +150,16 @@ for filename in ("ecosystem-footer.jsx", "ecosystem-footer-data.mjs", "ecosystem
         else: path.write_bytes(source)
 print("MUMIX ecosystem footer: four product contexts")
 
+# Product-specific footer navigation stays identical across every storefront.
+link_source=(ROOT/"design-system/ecosystem-links.jsx").read_bytes()
+for product in ("cash","order","booking","kos","laundry","absen"):
+    path=ROOT/"apps"/product/"src"/"app"/"components"/"ecosystem-links.jsx"
+    if args.check:
+        if path.read_bytes()!=link_source: raise SystemExit("Ecosystem links drift: "+str(path.relative_to(ROOT)))
+    else:
+        path.write_bytes(link_source)
+print("MUMIX ecosystem links: six product contexts")
+
 # Shared viewport reveal: committed copies keep the four build contexts isolated.
 for filename in ("scroll-reveal.mjs", "scroll-reveal.css", "scroll-reveal.jsx"):
     source=(ROOT/"design-system"/filename).read_bytes()
