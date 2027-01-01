@@ -20,7 +20,9 @@ Filter paid sales by period, cashier and method. Reconcile subtotal, tax, servic
 
 ## Subscription and verification
 
-Activation follows manual payment. Renew from the active end date or from reactivation after expiry. Historical owner reads, exports and reprints remain available after expiry. Close cashier operations and the catalogue. Plan comparison prices are display-only.
+Paid activation follows manual payment. Renew from the active end date or from reactivation after expiry. Historical owner reads, exports and reprints remain available after expiry. Close cashier operations and the catalogue. Plan comparison prices are display-only.
+
+Email-verified self-registration is disabled by default and can be enabled by a platform admin after SMTP is configured. It creates one outlet with a 30-day trial, not a payment or paid subscription. The owner retains historical read access after expiry; paid renewal starts at the later of the current expiry or payment recording. The admin can disable new registrations without cancelling existing trials. Failed signup email deliveries should be investigated through the existing SMTP operational procedures; no OTPs or credentials should be logged.
 
 Use Next.js, Prisma, PostgreSQL, private MinIO and ClamAV. Enforce role, tenant, object and subscription checks with RLS and tenant foreign keys. Test QR rotation, concurrent checkout, stale carts, payment finality and cross-tenant denial.
 

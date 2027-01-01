@@ -1,0 +1,1 @@
+export const TRIAL_PLAN_ID = "cafe0000-0000-4000-8000-000000000030";

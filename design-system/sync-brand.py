@@ -89,7 +89,7 @@ for target in ["apps/booking/src/app/components/secure-password-field.jsx","apps
     else: path.write_bytes(source)
 print("MUMIX password fields: Cash, Order, Booking")
 
-for filename in ("password-recovery.jsx", "password-recovery.css", "login-shell.jsx", "pagination-controls.jsx", "pagination.css", "password-change-card.jsx", "email-verification-status.jsx"):
+for filename in ("password-recovery.jsx", "password-recovery.css", "login-shell.jsx", "pagination-controls.jsx", "pagination.css", "password-change-card.jsx", "email-verification-status.jsx", "trial-signup.jsx"):
     source=(ROOT/"design-system"/filename).read_bytes()
     for directory in ["apps/booking/src/app/components","apps/cash/src/app/components","apps/order/src/app/components"]:
         path=ROOT/directory/filename
@@ -178,7 +178,7 @@ print("MUMIX scroll reveal: four product contexts")
 # New independent products follow the same canonical presentation and route loading contract.
 for product in ("kos","laundry","absen"):
     app=ROOT/"apps"/product/"src"/"app"
-    for name in ["store-nav.jsx","product-header.jsx","subscription-card.jsx","subscription-plans.jsx","operations-landing.jsx","page-skeleton.jsx","landing-skeleton.jsx","landing-skeleton.css","secure-password-field.jsx","password-recovery.jsx","password-recovery.css","login-shell.jsx","pagination-controls.jsx","pagination.css","password-change-card.jsx","copyright-year.mjs","copyright-year-view.jsx","ecosystem-footer.jsx","ecosystem-footer-data.mjs","scroll-reveal.mjs","scroll-reveal.css","scroll-reveal.jsx"]:
+    for name in ["store-nav.jsx","product-header.jsx","subscription-card.jsx","subscription-plans.jsx","operations-landing.jsx","page-skeleton.jsx","landing-skeleton.jsx","landing-skeleton.css","secure-password-field.jsx","password-recovery.jsx","password-recovery.css","login-shell.jsx","pagination-controls.jsx","pagination.css","password-change-card.jsx","copyright-year.mjs","copyright-year-view.jsx","ecosystem-footer.jsx","ecosystem-footer-data.mjs","scroll-reveal.mjs","scroll-reveal.css","scroll-reveal.jsx","trial-signup.jsx"]:
         source=(ROOT/"design-system"/name).read_bytes()
         path=app/"components"/name
         if args.check:

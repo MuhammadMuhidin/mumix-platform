@@ -6,11 +6,20 @@ import { fromHours, sameSchedule, validSchedule } from "../../src/modules/tenant
 import { formatPercentage, percentageToBps } from "../../src/modules/tenant/fee-percentage.ts";
 import { extendSubscription } from "../../src/modules/subscription/period.ts";
 import { monthlyEquivalent, savingsTenths } from "../../src/modules/subscription/plan-pricing.ts";
+import { slugCandidate } from "../../src/shared/password-email/signup.mjs";
 
 test("outlet slugs accept canonical path segments and reject reserved or unsafe values", () => {
   for (const slug of ["kopi-senja", "abc", "a".repeat(63), "kopi-123"]) assert.equal(validSlug(slug), true);
   for (const slug of ["api", "login", "Admin", "../cash", "a--b", "a_b", "ab", "-kopi", "kopi-", "a".repeat(64), "receipt", "dashboard", "auth", "a/b", "a%2fb"])
     assert.equal(validSlug(slug), false, slug);
+});
+test("signup slug candidates recover from reserved names and non-Latin names", () => {
+  for (const name of ["admin", "register", "東京", "é", "a".repeat(100)]) {
+    const first = slugCandidate(name);
+    const fallback = slugCandidate(name, 1);
+    if (name === "admin" || name === "register") assert.equal(validSlug(first), false);
+    assert.equal(validSlug(fallback), true, fallback);
+  }
 });
 test("operating hours include overnight windows, midnight, week rollover and pause override", () => {
   const hours = [{ weekday: 1, openMinute: 1200, closeMinute: 120, allDay: false }];

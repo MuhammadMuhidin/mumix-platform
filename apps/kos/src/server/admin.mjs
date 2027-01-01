@@ -4,6 +4,7 @@ import {hashPassword} from './auth.mjs';
 import {opaqueToken} from '../shared/platform-security.mjs';
 import {passwordRecovery,recoveryOwner,customerEmail} from './recovery.mjs';
 import {canResendReset} from '../shared/password-email/recovery.mjs';
+import {smtpOptions} from '../shared/password-email/index.mjs';
 const email=z.string().refine(v=>{try{customerEmail(v);return true;}catch{return false;}}).transform(customerEmail);
 const amount=z.number().int().min(0).max(1e12);
 const plan=z.strictObject({id:id.optional(),name:z.string().trim().min(1).max(100),description:z.string().trim().max(2000),durationDays:z.number().int().min(1).max(3660),price:amount,regularPrice:amount.nullable(),featured:z.boolean(),active:z.boolean()}).refine(v=>v.regularPrice===null||v.regularPrice>v.price);
@@ -34,17 +35,33 @@ export async function createCustomer(raw,input){
 export async function grantSubscription(raw,input){
  const x=parse(z.strictObject({tenantId:id,planId:id,requestKey:id,expectedEnd:z.iso.datetime(),activate:z.boolean()}),input);
  return adminTask(raw,async(c,a)=>{
-  const o=await one(c,'SELECT id,subscription_end,enabled FROM outlets WHERE id=$1 FOR UPDATE',[x.tenantId]);
+  const o=await one(c,'SELECT id,subscription_end,subscription_end::text AS subscription_end_exact,enabled FROM outlets WHERE id=$1 FOR UPDATE',[x.tenantId]);
   const prior=(await c.query('SELECT id,tenant_id,plan_id FROM subscriptions WHERE request_key=$1',[x.requestKey])).rows[0];
   if(prior){if(prior.tenant_id!==o.id||prior.plan_id!==x.planId)throw conflict();return {id:prior.id};}
   if(!o.enabled||(o.subscription_end.getTime()===0)!==x.activate||o.subscription_end.toISOString()!==x.expectedEnd)throw conflict();
   const p=await one(c,'SELECT id,name,duration_days,price FROM plans WHERE id=$1 AND active FOR SHARE',[x.planId]);
-  const s=await one(c,"SELECT greatest(clock_timestamp(),$1::timestamptz) AS start",[o.subscription_end]);
-  const e=await one(c,"SELECT $1::timestamptz+($2::integer*interval '24 hours') AS finish",[s.start,p.duration_days]);
+  const s=await one(c,"SELECT greatest(clock_timestamp(),$1::timestamptz)::text AS start",[o.subscription_end_exact]);
+  const e=await one(c,"SELECT ($1::timestamptz+($2::integer*interval '24 hours'))::text AS finish",[s.start,p.duration_days]);
   const sid=randomUUID();
   await c.query('UPDATE outlets SET subscription_end=$2 WHERE id=$1',[o.id,e.finish]);
   await c.query('INSERT INTO subscriptions(id,tenant_id,plan_id,plan_name,duration_days,price,starts_at,ends_at,admin_id,request_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[sid,o.id,p.id,p.name,p.duration_days,p.price,s.start,e.finish,a.account_id,x.requestKey]);
   await event(c,a,x.activate?'SUBSCRIPTION_ACTIVATED':'SUBSCRIPTION_RENEWED',o.id);return {id:sid};
+ });
+}
+export async function changeSignupSetting(raw,input){
+ const x=parse(z.strictObject({enabled:z.boolean()}),input);
+ return adminTask(raw,async(c,a)=>{
+  if(x.enabled){
+   try{
+    smtpOptions(process.env);
+    if(!/^[a-fA-F0-9]{64}$/.test(process.env.SMTP_OUTBOX_KEY??''))throw new Error('INVALID_OUTBOX_KEY');
+   }catch{
+    throw new HttpError(503,'Konfigurasi email belum siap. Hubungi operator.');
+   }
+  }
+  const row=await one(c,'UPDATE signup_settings SET enabled=$1 WHERE singleton=true RETURNING enabled',[x.enabled]);
+  await event(c,a,x.enabled?'SIGNUP_ENABLED':'SIGNUP_DISABLED',a.account_id);
+  return {enabled:row.enabled};
  });
 }
 export async function manageCustomer(raw,input){
@@ -102,7 +119,7 @@ export async function overview(raw,input){
   q:z.string().trim().max(100).default(''),
   page:z.number().int().min(1).max(100000).default(1),
   account:z.enum(['','aktif','nonaktif']).default(''),
-  status:z.enum(['','aktif','segera','menunggu','kedaluwarsa','nonaktif']).default(''),
+  status:z.enum(['','aktif','segera','menunggu','kedaluwarsa','nonaktif','uji-coba']).default(''),
   month:monthSchema,
  }),input??{});
  const month=x.month||wibMonth();
@@ -118,15 +135,18 @@ export async function overview(raw,input){
   else if(status==='kedaluwarsa')where.push("o.subscription_end<>'epoch'::timestamptz AND o.subscription_end<=clock_timestamp()");
   else if(status==='segera')where.push("o.subscription_end>clock_timestamp() AND o.subscription_end<=clock_timestamp()+interval '7 days'");
   else if(status==='aktif')where.push("o.subscription_end>clock_timestamp()");
-  const data=await c.query(`SELECT o.id,o.name,o.slug,o.enabled,o.subscription_end,a.id AS owner_id,a.username,a.email_verified_at,a.password_updated_at,a.password_setup_pending,(SELECT s.plan_name FROM subscriptions s WHERE s.tenant_id=o.id ORDER BY s.created_at DESC,s.id DESC LIMIT 1) AS last_plan FROM outlets o JOIN accounts a ON a.tenant_id=o.id AND a.role='OWNER' WHERE ${where.join(' AND ')} ORDER BY o.created_at DESC,o.id LIMIT 26 OFFSET $2`,params);
+  else if(status==='uji-coba')where.push("o.enabled AND o.subscription_end>clock_timestamp() AND EXISTS(SELECT 1 FROM signup_trials t WHERE t.tenant_id=o.id AND t.started_at<=clock_timestamp() AND t.ends_at>clock_timestamp() AND o.subscription_end>=t.ends_at)");
+  const data=await c.query(`SELECT o.id,o.name,o.slug,o.enabled,o.subscription_end,a.id AS owner_id,a.username,a.email_verified_at,a.password_updated_at,a.password_setup_pending,EXISTS(SELECT 1 FROM signup_trials t WHERE t.tenant_id=o.id AND (t.ends_at=o.subscription_end OR (t.started_at<=clock_timestamp() AND t.ends_at>clock_timestamp() AND o.subscription_end>t.ends_at))) AS is_trial,(SELECT s.plan_name FROM subscriptions s WHERE s.tenant_id=o.id ORDER BY s.created_at DESC,s.id DESC LIMIT 1) AS last_plan FROM outlets o JOIN accounts a ON a.tenant_id=o.id AND a.role='OWNER' WHERE ${where.join(' AND ')} ORDER BY o.created_at DESC,o.id LIMIT 26 OFFSET $2`,params);
   const outlets=data.rows.slice(0,25),ids=outlets.map(o=>o.owner_id),passwords=await passwordRecovery.statuses(c,ids),emails=await passwordRecovery.emailStatuses(c,ids);
   const currentMonth=wibMonth();
-  const [summaryRow,revRow,historyRows,historyAgg,monitoringRows]=await Promise.all([
+  const [summaryRow,revRow,historyRows,historyAgg,monitoringRows,signupRow,trialRow]=await Promise.all([
    c.query("SELECT count(*)::int AS total, count(*) FILTER (WHERE enabled=false)::int AS disabled, count(*) FILTER (WHERE subscription_end='epoch'::timestamptz)::int AS pending, count(*) FILTER (WHERE subscription_end<>'epoch'::timestamptz AND subscription_end<=clock_timestamp())::int AS expired, count(*) FILTER (WHERE subscription_end>clock_timestamp() AND subscription_end<=clock_timestamp()+interval '7 days')::int AS expiring, count(*) FILTER (WHERE subscription_end>clock_timestamp())::int AS active, (SELECT count(*)::int FROM plans WHERE active) AS plans FROM outlets"),
    c.query("SELECT coalesce(sum(price),0)::text AS revenue FROM subscriptions WHERE to_char(created_at AT TIME ZONE 'Asia/Jakarta','YYYY-MM')=$1",[currentMonth]),
    c.query("SELECT s.id,s.plan_name,s.price,s.created_at,s.starts_at,s.ends_at,o.name AS outlet_name,o.slug AS outlet_slug FROM subscriptions s JOIN outlets o ON o.id=s.tenant_id WHERE to_char(s.created_at AT TIME ZONE 'Asia/Jakarta','YYYY-MM')=$1 AND (o.name ILIKE $2 OR o.slug ILIKE $2 OR s.plan_name ILIKE $2) ORDER BY s.created_at DESC,s.id DESC LIMIT 26 OFFSET $3",[month,q,(x.page-1)*25]),
    c.query("SELECT count(*)::int AS count,coalesce(sum(s.price),0)::text AS total FROM subscriptions s JOIN outlets o ON o.id=s.tenant_id WHERE to_char(s.created_at AT TIME ZONE 'Asia/Jakarta','YYYY-MM')=$1 AND (o.name ILIKE $2 OR o.slug ILIKE $2 OR s.plan_name ILIKE $2)",[month,q]),
    c.query("SELECT p.id,p.action,p.resource_id,p.created_at,a.username AS actor_username FROM platform_audit p JOIN accounts a ON a.id=p.actor_id WHERE p.action ILIKE $1 OR p.resource_id::text ILIKE $1 OR a.username ILIKE $1 ORDER BY p.created_at DESC,p.id DESC LIMIT 26 OFFSET $2",[q,(x.page-1)*25]),
+   c.query("SELECT enabled FROM signup_settings WHERE singleton=true"),
+   c.query("SELECT count(*)::int AS count, count(*) FILTER (WHERE o.enabled AND t.started_at<=clock_timestamp() AND t.ends_at>clock_timestamp() AND o.subscription_end>=t.ends_at)::int AS active FROM signup_trials t JOIN outlets o ON o.id=t.tenant_id"),
   ]);
   return {
    now:Date.now(),
@@ -136,6 +156,7 @@ export async function overview(raw,input){
    summary:{...summaryRow.rows[0],revenue:revRow.rows[0].revenue,month:currentMonth},
    history:{rows:historyRows.rows.slice(0,25),hasNext:historyRows.rows.length>25,count:historyAgg.rows[0].count,total:historyAgg.rows[0].total,month},
    monitoring:{rows:monitoringRows.rows.slice(0,25),hasNext:monitoringRows.rows.length>25},
+   signup:{enabled:Boolean(signupRow.rows[0]?.enabled),trialCount:trialRow.rows[0]?.count??0,activeTrials:trialRow.rows[0]?.active??0},
   };
  });
 }

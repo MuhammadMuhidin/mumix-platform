@@ -9,6 +9,7 @@ import {
   accountFilters, subscriptionFilters, auditFilters,
 } from "@/modules/customer-admin/read-model";
 import { protectedPage } from "@/shared/page-auth";
+import { signupSetting } from "@/modules/customer-admin/signup-settings";
 
 import { formatMoney } from "@/modules/finance/input";
 import { snapshotLabel } from "@/modules/report/labels";
@@ -19,12 +20,14 @@ import PageSkeleton from "../components/page-skeleton";
 import "./admin.css";
 
 
-const states:Record<string,string>={ACTIVE:"Aktif",SUSPENDED:"Ditangguhkan",PENDING:"Menunggu aktivasi",ENDING:"Segera berakhir",EXPIRED:"Kedaluwarsa",REVOKED:"Dicabut",CUSTOMER:"Pelanggan",PLAN:"Paket",SUBSCRIPTION:"Langganan",ADMIN:"Administrator"};
+const states:Record<string,string>={ACTIVE:"Aktif",SUSPENDED:"Ditangguhkan",PENDING:"Menunggu aktivasi",ENDING:"Segera berakhir",EXPIRED:"Kedaluwarsa",REVOKED:"Dicabut",CUSTOMER:"Pelanggan",PLAN:"Paket",SUBSCRIPTION:"Langganan",ADMIN:"Administrator",SIGNUP:"Pendaftaran"};
 const actions:Record<string,string>={
   CUSTOMER_PASSWORD_CHANGED:"Kata sandi pelanggan diubah",CUSTOMER_CREATED:"Akun pelanggan dibuat",CUSTOMER_RESET:"Kredensial pelanggan direset",CUSTOMER_SUSPEND:"Akun pelanggan ditangguhkan",CUSTOMER_RESTORE:"Akun pelanggan dipulihkan",
   CUSTOMER_EMAIL_CHANGED:"Email pelanggan diubah",CUSTOMER_EMAIL_REQUEST:"Perubahan email diminta",CUSTOMER_EMAIL_CONFIRMED:"Email baru dikonfirmasi",CUSTOMER_EMAIL_RESEND:"Konfirmasi email dikirim ulang",CUSTOMER_EMAIL_CANCEL:"Perubahan email dibatalkan",CUSTOMER_PASSWORD_RECOVERED:"Kata sandi pelanggan diubah melalui email",CUSTOMER_RESET_EMAIL_QUEUED:"Email reset dimasukkan ke antrean",CUSTOMER_RESEND_SETUP:"Email pengaturan dimasukkan kembali ke antrean",CUSTOMER_RESEND_RESET:"Email reset dimasukkan kembali ke antrean",
   PLAN_CREATED:"Paket dibuat",PLAN_UPDATED:"Paket diperbarui",SUBSCRIPTION_ACTIVATE:"Langganan diaktifkan",SUBSCRIPTION_RENEW:"Langganan diperpanjang",SUBSCRIPTION_REVOKE:"Langganan dicabut",
   ADMIN_BOOTSTRAP:"Akun admin disiapkan",ADMIN_RESET:"Kredensial admin direset",ADMIN_PASSWORD_CHANGED:"Kata sandi admin diubah",
+  SIGNUP_ENABLED:"Pendaftaran mandiri diaktifkan",SIGNUP_DISABLED:"Pendaftaran mandiri dinonaktifkan",
+  CUSTOMER_TRIAL_CREATED:"Akun uji coba dibuat",
   ACTIVATE:"Aktivasi",RENEW:"Perpanjangan",REVOKE:"Pencabutan",
 };
 
@@ -91,11 +94,18 @@ export default async function Admin({searchParams}:PageProps<"/admin">){
 }
 async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
   if(tab==="ringkasan"){
-    const metrics=await protectedPage("admin", adminMetrics);
+    const [metrics, signupEnabled]=await Promise.all([
+      protectedPage("admin", adminMetrics),
+      protectedPage("admin", signupSetting),
+    ]);
     return <>
       <div className="cash-admin-summary"><div className="cash-admin-hero"><div><span>Langganan aktif</span><strong>{metrics.active}</strong><p>{metrics.ending} langganan berakhir dalam 7 hari.</p></div><Link href={href("langganan",{status:"ENDING"})}>Lihat masa aktif →</Link></div>
       <SubscriptionMetrics metrics={metrics} all/></div>
       <section><h2>Pintasan</h2><div className="cash-admin-shortcuts">{(["pelanggan","langganan","paket"] as const).map(t=><Link href={href(t)} key={t}><Icon name={t}/>{tabs[t]}</Link>)}</div></section>
+      <section><h2>Pendaftaran mandiri</h2><p>{signupEnabled?"Aktif":"Nonaktif"}. Akun yang dibuat admin tidak mendapat uji coba.</p>
+        <ActionForm path="/api/admin/signup-settings" label={signupEnabled?"Nonaktifkan pendaftaran":"Aktifkan pendaftaran"}
+          fixed={{enabled:!signupEnabled}} confirmText={signupEnabled?"Nonaktifkan pendaftaran mandiri?":"Aktifkan pendaftaran mandiri dengan uji coba 30 hari?"}
+          successMessage="Pengaturan pendaftaran diperbarui."/></section>
     </>
   }
 
@@ -137,7 +147,7 @@ async function AdminContent({tab,page,query}:{tab:Tab;page:number;query:Query}){
       const progress=c.days?Math.min(100,Math.max(0,remaining/c.days*100)):0;
       return <article className="cash-admin-card" key={c.id}>
         <div className="cash-admin-person"><Icon name="pelanggan"/><div><h3>{c.email}</h3><small>Terdaftar {date(c.createdAt)}</small></div></div>
-        <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Status langganan</dt><dd><Status value={c.entitlement}/>{c.ending&&<Status value="ENDING"/>}</dd></div><div><dt>Paket</dt><dd>{c.planName??"Belum ada paket"}</dd></div>{subscriptions&&<div><dt>Mulai</dt><dd>{date(c.startsAt)}</dd></div>}<div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div>{subscriptions&&active&&<div><dt>Sisa masa aktif</dt><dd>{remaining} hari</dd></div>}</dl>
+        <dl className="cash-admin-data"><div><dt>Status akun</dt><dd><Status value={c.status}/></dd></div><div><dt>Status langganan</dt><dd><Status value={c.entitlement}/>{c.ending&&<Status value="ENDING"/>}{c.isTrial&&<Status value="TRIAL" label="Uji coba"/>}</dd></div><div><dt>Paket</dt><dd>{c.planName??"Belum ada paket"}</dd></div>{subscriptions&&<div><dt>Mulai</dt><dd>{date(c.startsAt)}</dd></div>}<div><dt>Masa aktif hingga</dt><dd>{date(c.endsAt)}</dd></div>{subscriptions&&active&&<div><dt>Sisa masa aktif</dt><dd>{remaining} hari</dd></div>}</dl>
         {subscriptions&&active&&<progress className="cash-admin-progress" value={progress} max={100} aria-label="Sisa masa aktif"/>}
         <div className="cash-admin-card-actions">
           {subscriptions?<>{c.status==="ACTIVE"&&choices.length>0&&<AdminModal label={["PENDING","REVOKED"].includes(c.entitlement)?"Aktifkan":c.entitlement==="EXPIRED"?"Aktifkan kembali":"Perpanjang"} title={"Langganan "+c.email}><SubscriptionAction customerId={c.id} email={c.email} entitlement={c.entitlement} endsAt={c.endsAt?.toISOString()??null} asOf={now.toISOString()} choices={choices}/></AdminModal>}

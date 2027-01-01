@@ -78,6 +78,14 @@ function grantSubscription(token:string|undefined,raw:unknown,activation:boolean
 }
 export function activateSubscription(token:string|undefined,raw:unknown){return grantSubscription(token,raw,true);}
 export function renew(token:string|undefined,raw:unknown){return grantSubscription(token,raw,false);}
+export function setSignupEnabled(token:string|undefined,enabled:boolean){
+ return adminTask(token,async(tx,a)=>{
+  const [row]=await tx.$queryRaw<{enabled:boolean}[]>`UPDATE signup_settings SET enabled=${enabled}
+   WHERE singleton=true RETURNING enabled`;
+  if(!row)throw Error("SIGNUP_SETTINGS_MISSING");
+  await event(tx,a.account_id,enabled?"SIGNUP_ENABLED":"SIGNUP_DISABLED",a.account_id);
+ });
+}
 
 export function manageCustomer(token:string|undefined,raw:unknown){
  const v=z.strictObject({tenantId:z.uuid(),enabled:z.boolean()}).parse(raw);

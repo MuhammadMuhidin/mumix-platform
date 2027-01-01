@@ -118,6 +118,7 @@ export async function catalogImpact(c,t,cmd){
   if(cmd.state==='paused'&&!t.published_at)blocks.push('Belum dipublikasikan.');
   if(cmd.state==='live'){
    if(!profile.safeParse({slug:t.slug,name:t.name,timezone:t.timezone,...t.config}).success)blocks.push('Lengkapi profil.');
+    if(t.slug==='register'&&!t.published_at)blocks.push('Alamat register tidak tersedia. Ubah alamat pada profil.');
    const usable=await count(c,`SELECT count(*)::int n FROM services s WHERE s.tenant_id=$1 AND s.active AND EXISTS(SELECT 1 FROM service_resources g WHERE g.tenant_id=s.tenant_id AND g.service_id=s.id) AND NOT EXISTS(SELECT 1 FROM service_resources g JOIN resources r ON r.tenant_id=g.tenant_id AND r.id=g.resource_id WHERE g.tenant_id=s.tenant_id AND g.service_id=s.id GROUP BY g.group_key HAVING count(*) FILTER(WHERE r.active)=0)`,[t.id]);
    if(!usable)blocks.push('Belum ada layanan dengan sumber daya aktif.');
    if((await paymentServices(c,t.id)).length&&!await count(c,'SELECT count(*)::int n FROM payment_methods WHERE tenant_id=$1 AND active',[t.id]))blocks.push('Lengkapi metode pembayaran.');

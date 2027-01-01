@@ -1,5 +1,6 @@
 import {readdir,readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {migrationBody} from '../src/shared/platform-migration.mjs';
 
 export async function migrations(){
  const dir=new URL('../db/migrations/',import.meta.url);
@@ -24,7 +25,7 @@ export async function apply(db,files){
   for(const {sql,name,sha} of files.slice(history.length)){
    await db.query('BEGIN');
    try{
-    await db.query(sql);
+    await db.query(migrationBody(name,sql,sha));
     await db.query('INSERT INTO public.schema_migrations(name,sha) VALUES($1,$2)',[name,sha]);
     await db.query('COMMIT');
    }catch(error){await db.query('ROLLBACK');throw error;}

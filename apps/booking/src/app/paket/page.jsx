@@ -5,6 +5,7 @@ import EcosystemFooter from '../components/ecosystem-footer';
 import SubscriptionCard from '../components/subscription-card';
 import { packageDetails } from '../../content/product.mjs';
 import { publicPackages } from '../../server/packages.mjs';
+import { signupEnabled } from '../../server/signup.mjs';
 import { savingsTenths, monthlyEquivalent } from '../../domain/plan-pricing.mjs';
 import { pageMetadata } from '../../seo/site.mjs';
 
@@ -15,6 +16,7 @@ const money = (value) => 'Rp' + BigInt(value).toLocaleString('id-ID');
 
 export default async function PaketPage() {
   const plans = await publicPackages();
+  const trialOpen = await signupEnabled();
   const number = process.env.WHATSAPP_NUMBER;
   const contact = number && /^\d{8,15}$/.test(number) ? 'https://wa.me/' + number : null;
   return (
@@ -25,6 +27,7 @@ export default async function PaketPage() {
           <h1>Paket langganan Mumix Reservasi</h1>
           <p>Satu cabang, seluruh fitur. Pilih masa langganan yang sesuai kebutuhan usaha Anda.</p>
         </div>
+        {trialOpen && <p><Link className="button" href="/register">Coba gratis 30 hari</Link></p>}
         <SubscriptionPlans>
           {plans.map((plan) => {
             const savings = savingsTenths(plan.price, plan.regular_price);

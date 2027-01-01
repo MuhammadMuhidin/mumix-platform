@@ -1,9 +1,9 @@
 // Display only; PostgreSQL remains authoritative for subscription activation.
-export function subscriptionPreview(expiresAt,durationDays,now,subscriptionCount=0){
+export function subscriptionPreview(expiresAt,durationDays,now,subscriptionCount=0,trial=false){
  const expiry=expiresAt?Date.parse(expiresAt):NaN;
  const active=Number.isFinite(expiry)&&expiry>now;
- const status=active?'Aktif':Number.isFinite(expiry)?'Kedaluwarsa':'Belum aktif';
- const transactionType=active?'Perpanjangan':Number.isFinite(expiry)||Number(subscriptionCount)>0?'Aktivasi kembali':'Aktivasi pertama';
+ const status=trial?active?'Uji coba':'Uji coba berakhir':active?'Aktif':Number.isFinite(expiry)?'Kedaluwarsa':'Belum aktif';
+ const transactionType=trial?'Konversi uji coba':active?'Perpanjangan':Number.isFinite(expiry)||Number(subscriptionCount)>0?'Aktivasi kembali':'Aktivasi pertama';
  return {active,status,transactionType,end:Math.max(Number.isFinite(expiry)?expiry:0,now)+Number(durationDays)*86400000};
 }
 const dateFormat=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',day:'numeric',month:'short',year:'numeric'});

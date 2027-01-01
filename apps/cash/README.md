@@ -4,7 +4,7 @@ One customer manages one collective fund. Mumix administrators manage accounts, 
 
 ## Financial workflow
 
-1. Create the customer and activate a plan. The customer sets a password by email and configures the fund. Preserve subscription history and restrict writes on expiry. Suspension revokes access.
+1. Create the customer and activate a plan. The customer sets a password by email and configures the fund. Alternatively, when an administrator enables self-registration, a verified email can create one 30-day trial. Administrator-created accounts do not receive a trial. Preserve subscription history and restrict writes on expiry. Suspension revokes access.
 2. Record an opening balance, income or expense. Use exact integer rupiah and positive transaction amounts. Derive balances from posted entries. Correct mistakes with a linked reversal.
 3. Register members with effective dates. Set contribution schedules and generate invoices with rate snapshots. Preserve prior periods when membership or rates change. Prevent duplicate active invoices, including concurrent generation. Show unpaid periods even without payments.
 4. Select eligible invoices for one member. A reservation holds invoices without posting money. Record actual receipt date separately from billing period. Require allocations to cover the selected invoices in full. Commit payment, allocations, ledger and audit atomically. A reversal offsets the entry once and reopens eligible invoices.
@@ -25,6 +25,8 @@ From `apps/cash` on a disposable host with Node 24 and Docker, run `npm ci`, `ma
 ## Operations
 
 Follow the [VPS guide](../../infra/README.md) with `PRODUCT=cash`. Preserve `apps/cash/.env`, `.state/cash/` inside the app, `cash_postgres_data`, `cash_minio_data` and the original outbox and rate keys. Recover legacy `.state/cash/stack.env` before generating any new configuration. Stop timers and operators before moving state. Keep the same project identity and a private original copy. Never point new engines at existing volumes without a verified [cutover](infra/image-candidates.md).
+
+Self-registration is disabled by default. An administrator may enable it after SMTP and the outbox key are configured; disabling it prevents new requests and completions without affecting existing customers. A trial expires after 30 days unless an administrator applies a paid plan. The reserved trial plan is not available for manual activation or editing.
 
 From `apps/cash`, `make backup` locks deployment and pauses writes to capture PostgreSQL, private objects and ledger reconciliation. Default local archives live in `.state/cash/backups/`. Protect the disk, provision encrypted off-host copies and agree on retention, recovery point and downtime. Preserve keys separately.
 

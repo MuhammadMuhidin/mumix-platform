@@ -18,7 +18,7 @@ export function isCustomerEmail(value:unknown){
 }
 
 // The shared adapter sends SQL with numbered value placeholders through Prisma's SQL tag.
-function query(tx:Tx,statement:string,values:(string|number|Date)[]){
+export function query(tx:Tx,statement:string,values:(string|number|Date)[]){
   const {strings,parameters}=bindQueryParameters(statement,values);
   return tx.$queryRaw<Record<string,unknown>[]>(Prisma.sql(strings,...parameters));
 }

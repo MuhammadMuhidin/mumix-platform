@@ -4,6 +4,7 @@ import {controlTx as tx,db,tenantLock,HttpError,audit} from './db.mjs';
 import {randomBytes} from 'node:crypto';
 import {hashPassword} from './auth.mjs';
 import {customerEmail,isCustomerEmail,passwordRecovery} from './recovery.mjs';
+import {smtpOptions} from '../shared/password-email/index.mjs';
 import {canResendReset,deliveryStatusLabels,emailChangeStatusLabels,pendingDelivery,passwordStatusLabel} from '../shared/password-email/recovery.mjs';
 const uuid=z.string().uuid(),name=z.string().trim().min(1).max(150),email=z.string().refine(isCustomerEmail).transform(customerEmail),money=z.number().int().min(0).max(1000000000000);
 const recoveryActions=/** @type {const} */(['reset_owner','resend_setup','resend_reset']);
@@ -19,13 +20,17 @@ const command=z.discriminatedUnion('action',[
  z.object({action:z.literal('change_owner_email'),tenantId:uuid,username:z.string().max(150),email}).strict(),
  z.object({action:z.literal('resend_owner_email'),tenantId:uuid,username:z.string().max(150)}).strict(),
  z.object({action:z.literal('cancel_owner_email'),tenantId:uuid,username:z.string().max(150)}).strict(),
+ z.object({action:z.literal('set_signup'),enabled:z.boolean()}).strict(),
  z.object({action:z.literal('suspend'),tenantId:uuid,state:z.enum(['none','limited','blocked']),reason:name})
 ]);
-export async function adminList(){const [p,t,stats]=await Promise.all([
+export async function adminList(){const [p,t,stats,signupSettings]=await Promise.all([
  db().query('SELECT id,name,description,price,duration_days,active,regular_price,featured FROM packages ORDER BY name,id LIMIT 500'),
  db().query(`SELECT t.id,t.name,t.slug,t.publication,t.suspension,t.expires_at,a.username,a.active,a.password_setup_pending,(a.email_verified_at IS NOT NULL) AS email_verified,(a.password_updated_at IS NOT NULL) AS password_updated,a.id AS account_id,
-  (SELECT count(*)::int FROM subscriptions s WHERE s.tenant_id=t.id) AS subscription_count FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner' ORDER BY t.name,t.id LIMIT 500`),
- db().query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE t.expires_at>now())::int AS active,count(*) FILTER (WHERE t.expires_at<=now())::int AS expired,count(*) FILTER (WHERE t.expires_at IS NULL)::int AS pending,count(*) FILTER (WHERE t.suspension='blocked')::int AS blocked FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner'`)
+  (SELECT count(*)::int FROM subscriptions s WHERE s.tenant_id=t.id) AS subscription_count,
+  (EXISTS(SELECT 1 FROM signup_trials st WHERE st.tenant_id=t.id) AND NOT EXISTS(SELECT 1 FROM subscriptions s WHERE s.tenant_id=t.id)) AS trial FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner' ORDER BY t.name,t.id LIMIT 500`),
+ db().query(`SELECT count(*)::int AS total,count(*) FILTER (WHERE t.expires_at>now() AND NOT trial.value)::int AS active,count(*) FILTER (WHERE t.expires_at>now() AND trial.value)::int AS trial,count(*) FILTER (WHERE t.expires_at<=now())::int AS expired,count(*) FILTER (WHERE t.expires_at IS NULL)::int AS pending,count(*) FILTER (WHERE t.suspension='blocked')::int AS blocked FROM tenants t JOIN accounts a ON a.tenant_id=t.id AND a.role='owner'
+  CROSS JOIN LATERAL (SELECT EXISTS(SELECT 1 FROM signup_trials st WHERE st.tenant_id=t.id) AND NOT EXISTS(SELECT 1 FROM subscriptions s WHERE s.tenant_id=t.id) AS value) trial`),
+ db().query('SELECT enabled FROM signup_settings WHERE singleton=true')
 ]);
  const ids=t.rows.map(row=>row.account_id);
  const [statuses,emailChanges]=await Promise.all([passwordRecovery.statuses(db(),ids),passwordRecovery.emailStatuses(db(),ids)]);
@@ -35,7 +40,7 @@ export async function adminList(){const [p,t,stats]=await Promise.all([
   return {...tenant,passwordLabel,hasEmail:isCustomerEmail(tenant.username),emailChange:change?{...change,label:emailChangeStatusLabels[change.status],smtpLabel:deliveryStatusLabels[change.smtpStatus]}:null,pending:pendingDelivery(delivery)||change?.status==='pending',
    delivery:delivery?{purpose:delivery.purpose,status:delivery.status,label:passwordStatusLabel(delivery,tenant.password_setup_pending),smtpLabel:deliveryStatusLabels[delivery.smtpStatus]}:null};
  });
- return {packages:p.rows,tenants,tenantSummary:stats.rows[0]};
+ return {packages:p.rows,tenants,tenantSummary:stats.rows[0],signupEnabled:signupSettings.rows[0]?.enabled===true};
 }
 export async function adminSubscriptionHistory(actor,tenantId,page){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
@@ -51,7 +56,7 @@ export async function adminSubscriptionHistory(actor,tenantId,page){
   WHERE s.tenant_id=$1
  )
  SELECT id,reference,package_name,price,duration_days,start_at,end_at,activated_at,
- CASE WHEN recorded_type IN ('Aktivasi pertama','Perpanjangan','Aktivasi kembali') THEN recorded_type
+ CASE WHEN recorded_type IN ('Konversi uji coba','Aktivasi pertama','Perpanjangan','Aktivasi kembali') THEN recorded_type
       WHEN activated_at IS NULL THEN 'Tidak diketahui'
       WHEN start_at>activated_at THEN 'Perpanjangan'
       WHEN previous_end IS NULL THEN 'Aktivasi pertama'
@@ -70,6 +75,21 @@ export async function adminMonitoring(actor,q,page){
  const {rows}=await db().query('SELECT ae.id,ae.action,ae.created_at,a.username AS actor_username FROM audit_events ae LEFT JOIN accounts a ON a.id=ae.actor_id'+(where.length?' WHERE '+where.join(' AND '):'')+' ORDER BY ae.created_at DESC,ae.id DESC LIMIT $'+(params.push(size)&&params.length)+' OFFSET $'+(params.push((page-1)*size)&&params.length),params.slice(0,-2));
  return {items:rows,hasMore:rows.length>size};
  }
+
+async function setSignup(c,actor,enabled,preview){
+ if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
+ if(enabled){
+  let ready=/^[a-fA-F0-9]{64}$/.test(process.env.SMTP_OUTBOX_KEY??'');
+  try{smtpOptions(process.env);}catch{ready=false;}
+  if(!ready)throw new HttpError(503,'Pengiriman email belum dikonfigurasi. Pendaftaran tidak dapat diaktifkan.');
+ }
+ await c.query('UPDATE signup_settings SET enabled=$1 WHERE singleton=true',[enabled]);
+ // A business published at /register before signup existed keeps that address.
+ if(enabled&&(await c.query("SELECT 1 FROM tenants WHERE slug='register' AND published_at IS NOT NULL")).rowCount)
+  throw new HttpError(409,'Alamat /register sudah dipakai halaman usaha yang terbit. Pendaftaran tidak dapat diaktifkan.');
+ await audit(c,null,actor.id,enabled?'signup_enabled':'signup_disabled');
+ return {ok:true};
+}
 
 export async function adminCommand(actor,input,preview=false){
  if(actor.role!=='admin'||actor.tenant_id!==null)throw new HttpError(403,'Akses ditolak');
@@ -104,6 +124,7 @@ export async function adminCommand(actor,input,preview=false){
   await audit(c,tenant.id,actor.id,x.action,tenant.id);
   return {...tenant,email:x.username};
  }
+ if(x.action==='set_signup')return setSignup(c,actor,x.enabled,preview);
  const t=await tenantLock(c,x.tenantId);
  if(x.action==='suspend'){const impact=await adminImpact(c,x,t);if(preview)return impact;enforceImpact(impact);}
  else if(preview)throw new HttpError(400,'Pratinjau tidak didukung');
@@ -119,7 +140,8 @@ export async function adminCommand(actor,input,preview=false){
   const kind=(await c.query(`SELECT CASE WHEN $1::timestamptz>now() THEN 'Perpanjangan'
    WHEN $1::timestamptz IS NOT NULL OR EXISTS(SELECT 1 FROM subscriptions WHERE tenant_id=$2 AND id<>$3) THEN 'Aktivasi kembali'
    ELSE 'Aktivasi pertama' END AS kind`,[t.expires_at,t.id,row.id])).rows[0].kind;
-   await c.query('UPDATE tenants SET expires_at=$2 WHERE id=$1',[t.id,row.end_at]);await audit(c,t.id,actor.id,x.action,row.id,{transactionType:kind});return row;
+  const conversion=(await c.query('SELECT 1 FROM signup_trials st WHERE st.tenant_id=$1 AND NOT EXISTS(SELECT 1 FROM subscriptions WHERE tenant_id=$1 AND id<>$2)',[t.id,row.id])).rowCount;
+   await c.query('UPDATE tenants SET expires_at=$2 WHERE id=$1',[t.id,row.end_at]);await audit(c,t.id,actor.id,x.action,row.id,{transactionType:conversion?'Konversi uji coba':kind});return row;
  }
  if(x.action==='reset_owner'||x.action==='resend_setup'||x.action==='resend_reset'||x.action==='migrate_owner_email'||x.action==='change_owner_email'||x.action==='resend_owner_email'||x.action==='cancel_owner_email'){
   const owner=(await c.query(`SELECT id,username,active,password_setup_pending FROM accounts

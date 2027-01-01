@@ -45,6 +45,7 @@ export function proxy(req: NextRequest) {
   res.headers.set("Content-Security-Policy", policy);
   const privatePath = [
     "/login",
+    "/register",
     "/dashboard",
     "/admin",
     "/member",
