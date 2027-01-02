@@ -1,11 +1,12 @@
 import { adminTask } from "@/modules/auth/guards";
 import type { Tx } from "@/shared/db";
 import { recovery } from '@/modules/auth/customer-recovery';
+import { TRIAL_PLAN_ID } from "@/modules/subscription/trial";
 
 export const ADMIN_PAGE_SIZE = 20;
 export const accountFilters = ["ACTIVE", "SUSPENDED"] as const;
 export const subscriptionFilters = ["ACTIVE", "PENDING", "ENDING", "EXPIRED", "REVOKED"] as const;
-export const auditFilters = ["CUSTOMER", "PLAN", "SUBSCRIPTION", "ADMIN"] as const;
+export const auditFilters = ["CUSTOMER", "PLAN", "SUBSCRIPTION", "ADMIN", "SIGNUP"] as const;
 
 export type CustomerFilter = {
   page: number;
@@ -18,6 +19,7 @@ type Customer = {
   id: string; email: string; status: string; createdAt: Date;
   entitlement: string; planName: string | null; startsAt: Date | null;
   endsAt: Date | null; days: number | null; ending: boolean;
+  isTrial: boolean;
   setupPending: boolean; emailVerified: boolean; passwordUpdated: boolean;
 };
 
@@ -33,6 +35,7 @@ export function adminCustomers(token: string | undefined, filter: CustomerFilter
         SELECT a.id,a.email,a.status::text AS status,a.created_at AS "createdAt",
           (a.password_hash IS NULL) AS "setupPending", (a.email_verified_at IS NOT NULL) AS "emailVerified", (a.password_updated_at IS NOT NULL) AS "passwordUpdated",
           effective_subscription(t.id) AS entitlement,s.plan_name AS "planName",
+          coalesce(s.plan_id=${TRIAL_PLAN_ID}::uuid,false) AS "isTrial",
           s.starts_at AS "startsAt",s.ends_at AS "endsAt",s.days,
           coalesce(s.revoked_at IS NULL
             AND s.starts_at<=statement_timestamp() AND s.ends_at>statement_timestamp()
@@ -82,7 +85,7 @@ export function adminMetrics(token: string | undefined) {
 const planSelect = { id:true, name:true, description:true, days:true, price:true, available:true } as const;
 async function plans(tx: Tx, page: number, availableOnly: boolean, unbounded = false, archived = false) {
   const rows = await tx.plan.findMany({
-    where: availableOnly ? { available:true } : archived ? { available:false } : {},
+    where: { id: { not: TRIAL_PLAN_ID }, ...(availableOnly ? { available:true } : archived ? { available:false } : {}) },
     orderBy: [{price:"asc"},{days:"asc"},{name:"asc"},{id:"asc"}],
     ...(unbounded ? {} : { skip:(page-1)*ADMIN_PAGE_SIZE, take:ADMIN_PAGE_SIZE+1 }),
     select:planSelect,

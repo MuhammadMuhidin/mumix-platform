@@ -3,7 +3,7 @@ import {ZodError} from "zod";
 import {randomUUID} from "node:crypto";
 import {redirect} from "next/navigation";
 import {checkOrigin,sessionToken} from "@/shared/page-auth";
-import {createPlan,updatePlan,createCustomer,activateSubscription,renew,manageCustomer,changeCustomerEmail,sendCustomerRecovery} from "@/modules/customer-admin/service";
+import {createPlan,updatePlan,createCustomer,activateSubscription,renew,manageCustomer,changeCustomerEmail,sendCustomerRecovery,setSignupEnabled} from "@/modules/customer-admin/service";
 function fields(form:FormData,keys:string[]){return Object.fromEntries(keys.map(k=>[k,form.get(k)]));}
 function errorCode(error:unknown){
  if(error instanceof ZodError)return "validation";
@@ -22,6 +22,11 @@ async function submit(panel:string,work:()=>Promise<unknown>){
 export async function createPlanAction(form:FormData){return submit("paket",async()=>createPlan(await sessionToken("admin"),{...fields(form,["name","description","durationDays","price","regularPrice"]),featured:form.get("featured")==="on"}));}
 export async function updatePlanAction(form:FormData){return submit("paket",async()=>updatePlan(await sessionToken("admin"),{...fields(form,["id","name","description","durationDays","price","regularPrice"]),featured:form.get("featured")==="on",active:form.get("active")==="on"}));}
 export async function renewAction(form:FormData){return submit("pelanggan",async()=>{if(form.get("paid")!=="on")throw Error();await renew(await sessionToken("admin"),fields(form,["tenantId","planId","requestKey","expectedEnd"]));});}
+export async function signupSettingAction(form:FormData){return submit("ringkasan",async()=>{
+ const value=form.get("enabled");
+ if(value!=="true"&&value!=="false")throw Error();
+ await setSignupEnabled(await sessionToken("admin"),value==="true");
+});}
 export async function activateSubscriptionAction(form:FormData){return submit("pelanggan",async()=>{if(form.get("paid")!=="on")throw Error();await activateSubscription(await sessionToken("admin"),fields(form,["tenantId","planId","requestKey","expectedEnd"]));});}
 
 type CustomerResult={ok:boolean;message:string;email?:string};

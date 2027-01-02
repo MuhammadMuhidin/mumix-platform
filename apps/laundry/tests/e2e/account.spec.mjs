@@ -43,12 +43,16 @@ for(const width of [1280,390]){
   else expect(revenue.y).toBeGreaterThan(overviewStats.y);
   await page.setViewportSize({width:320,height:844});
   const stats=page.locator('.ops-admin-stat');
+  const count=await stats.count();
+  expect(count).toBeGreaterThan(0);
   const first=await stats.nth(0).boundingBox(),second=await stats.nth(1).boundingBox();
   expect(first).not.toBeNull();expect(second).not.toBeNull();
   expect(second.x).toBeGreaterThan(first.x);
   expect(second.x+second.width).toBeLessThanOrEqual(320);
   const last=await stats.last().boundingBox();
-  expect(last.width).toBeGreaterThan(first.width);
+  expect(last).not.toBeNull();
+  if(count%2===1)expect(last.width).toBeGreaterThan(first.width);
+  else expect(last.width).toBeCloseTo(first.width,0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
   await page.screenshot({path:testInfo.outputPath('admin-320.png'),fullPage:true,animations:'disabled'});
   await page.setViewportSize({width,height:844});

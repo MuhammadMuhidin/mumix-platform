@@ -22,7 +22,15 @@ if [[ $product != cash ]]; then
   # Reuse the persistent host vulnerability database and allow slow first-time
   # downloads; the scan rules stay pinned to the digest-locked Trivy image.
   mkdir -p "${HOME:?}/.cache/trivy"
-  docker run --rm --user "$(id -u):$(id -g)" \
+  # In rootless Docker, container root maps to the invoking host user. An
+  # explicit host UID maps to a subordinate UID and cannot write this cache.
+  security_options=$(docker info --format '{{json .SecurityOptions}}')
+  if [[ $security_options == *rootless* ]]; then
+    scanner_user=(--user 0:0)
+  else
+    scanner_user=(--user "$(id -u):$(id -g)")
+  fi
+  docker run --rm "${scanner_user[@]}" \
     -e TRIVY_CACHE_DIR=/cache -v "${HOME:?}/.cache/trivy:/cache" \
     -v "$tmp:/src:ro" "$trivy" fs --timeout 30m --scanners vuln --severity HIGH,CRITICAL --exit-code 1 /src || failed=1
 fi

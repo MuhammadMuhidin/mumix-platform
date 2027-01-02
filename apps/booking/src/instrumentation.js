@@ -5,5 +5,7 @@ export async function register(){
   const {passwordRecovery,notificationWorker}=await import('./server/recovery.mjs');
   passwordRecovery.startWorker();
     notificationWorker.startWorker();
+    const {signup}=await import('./server/signup.mjs');
+    signup.startWorker();
  }
 }

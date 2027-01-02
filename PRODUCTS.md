@@ -64,10 +64,12 @@ Test concurrent and overnight shifts with one arrival and departure per assignme
 | ID | Option | Requirement |
 | --- | --- | --- |
 | S1 | A | Plans offer the same features for different durations. |
-| S2 | A | Mumix administrators register customers. |
+| S2 | A | Mumix administrators register customers; an administrator may also enable email-verified self-registration for a 30-day trial. Administrator-created accounts do not receive a trial. |
 | S3 | A | Administrators activate subscriptions manually. |
 | S4 | A | Preserve historical reads and restrict writes after expiry. |
 | S5 | A | Provide PDF and Excel exports. |
 | S6 | A | Use independent subdomains. |
 
 Verify onboarding, session revocation, expiry, role isolation, exports and HTTPS for each [product host](README.md). Platform administrators cannot inspect private operations. Owners control settings, rates and financial reports. Restrict staff to authorized operations. Keep uploads, marketplaces, payment gateways, general POS and full HR systems outside these contracts.
+
+Self-registration is disabled by default. A verified new email can create one trial per product; after expiry, existing read-only restrictions apply. Administrators may renew with a paid plan and active trial time remains in the subscription period.

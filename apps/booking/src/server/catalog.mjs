@@ -61,6 +61,7 @@ export async function catalogCommand(a,cmd,preview=false){
  if(action==='profile'){
   const v=validate(profile,cmd.data);
   if(t.published_at&&t.slug!==v.slug)throw new HttpError(409,'Slug terkunci');
+  if(v.slug==='register'&&t.slug!==v.slug)throw new HttpError(409,'Alamat tidak tersedia. Pilih alamat lain.');
   const {slug,name,timezone,...config}=v;
   // Business policy has a dedicated audited command; profile saves cannot overwrite it.
   delete config.reservationPolicy;if(t.config.reservationPolicy)config.reservationPolicy=t.config.reservationPolicy;
@@ -132,6 +133,7 @@ export async function catalogCommand(a,cmd,preview=false){
   if(v==='paused'&&!t.published_at)throw new HttpError(409,'Belum dipublikasikan');
   if(v==='live'){
    if(!profile.safeParse({slug:t.slug,name:t.name,timezone:t.timezone,...t.config}).success)throw new HttpError(409,'Lengkapi profil');
+   if(t.slug==='register'&&!t.published_at)throw new HttpError(409,'Alamat register tidak tersedia. Ubah alamat pada profil.');
    const usable=await c.query(`SELECT 1 FROM services s WHERE s.tenant_id=$1 AND s.active AND EXISTS(SELECT 1 FROM service_resources g WHERE g.tenant_id=s.tenant_id AND g.service_id=s.id) AND NOT EXISTS(SELECT 1 FROM service_resources g JOIN resources r ON r.tenant_id=g.tenant_id AND r.id=g.resource_id WHERE g.tenant_id=s.tenant_id AND g.service_id=s.id GROUP BY g.group_key HAVING count(*) FILTER(WHERE r.active)=0) LIMIT 1`,[t.id]);if(!usable.rowCount)throw new HttpError(409,'Belum ada layanan dengan sumber daya aktif');
    if((await c.query("SELECT 1 FROM services WHERE tenant_id=$1 AND active AND payment_mode<>'onsite' AND (price>0 OR EXISTS(SELECT 1 FROM jsonb_array_elements(config->'rates') x WHERE (x->>'amount')::bigint>0))",[t.id])).rowCount&&!(await c.query('SELECT 1 FROM payment_methods WHERE tenant_id=$1 AND active',[t.id])).rowCount)throw new HttpError(409,'Lengkapi metode pembayaran');
   }

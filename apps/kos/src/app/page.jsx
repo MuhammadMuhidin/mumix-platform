@@ -1,6 +1,7 @@
 import OperationsLanding from './components/operations-landing.jsx';
 import EcosystemFooter from './components/ecosystem-footer.jsx';
 import { db } from '../server/db.mjs';
+import { signupEnabled } from '../server/signup.mjs';
 import { faqs, details } from '../content/product.mjs';
 import { pageMetadata, site } from '../seo/site.mjs';
 import { softwareApplicationSchema } from '../seo/schema.mjs';
@@ -75,6 +76,7 @@ export default async function Page() {
         details={details}
         plans={plans}
         phone={process.env.WHATSAPP_NUMBER}
+        signupEnabled={await signupEnabled()}
       />
       <JsonLd data={softwareApplicationSchema({ site, description: site.description, features: details.features, plans })} />
       <EcosystemLinks current="kos" />

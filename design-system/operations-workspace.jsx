@@ -40,6 +40,7 @@ export function AdminPanel({data,query='',page=1,view='summary',account='',statu
   const stats=[
    ['Total pelanggan',summary?.total??0,''],
    ['Langganan aktif',summary?.active??0,'aktif'],
+   ['Uji coba aktif',data.signup?.activeTrials??0,'uji-coba'],
    ['Segera berakhir (7 hari)',summary?.expiring??0,'segera'],
    ['Menunggu aktivasi',summary?.pending??0,'menunggu'],
    ['Kedaluwarsa',summary?.expired??0,'kedaluwarsa'],
@@ -120,19 +121,26 @@ export function AdminPanel({data,query='',page=1,view='summary',account='',statu
    </Box>
   </div>;
  }
+ if(view==='settings'){
+  return <Box title="Pendaftaran mandiri">
+   <p>{data.signup.enabled?'Pendaftaran sedang dibuka.':'Pendaftaran sedang ditutup.'} {data.signup.trialCount} pelanggan pernah memulai uji coba.</p>
+   <p>Uji coba berlaku 30 hari. Penonaktifan tidak mengubah akun yang sudah dibuat.</p>
+   <ActionForm area="admin" action="changeSignupSetting" keyed={false} values={{enabled:!data.signup.enabled}} button={data.signup.enabled?'Tutup pendaftaran':'Buka pendaftaran'}/>
+  </Box>;
+ }
  return <Box title={null}>
   <form method="get" action="/dashboard" className="ops-admin-filter ops-admin-filter-customers">
    <input type="hidden" name="area" value="admin"/>
    <input type="hidden" name="view" value="customers"/>
    <label>Cari pelanggan<input name="q" defaultValue={query} placeholder="Nama, slug, email" maxLength={100}/></label>
    <label>Status akun<select name="account" defaultValue={account}><option value="">Semua akun</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></label>
-   <label>Status langganan<select name="status" defaultValue={status}><option value="">Semua</option><option value="aktif">Aktif</option><option value="segera">Segera berakhir (7 hari)</option><option value="menunggu">Menunggu aktivasi</option><option value="kedaluwarsa">Kedaluwarsa</option></select></label>
+   <label>Status langganan<select name="status" defaultValue={status}><option value="">Semua</option><option value="aktif">Aktif</option><option value="uji-coba">Uji coba aktif</option><option value="segera">Segera berakhir (7 hari)</option><option value="menunggu">Menunggu aktivasi</option><option value="kedaluwarsa">Kedaluwarsa</option></select></label>
    <button>Cari</button>
   </form>
   <Table rows={outlets} columns={[
    {label:'Outlet',render:r=><div><strong>{r.name}</strong><br/><small className="muted">{r.slug} · {r.username}</small></div>},
    {label:'Status akun',render:r=><span className={'ops-badge '+(r.enabled?'':'neutral')}>{r.enabled?'Aktif':'Nonaktif'}</span>},
-   {label:'Paket terakhir',render:r=>r.last_plan??'—'},
+   {label:'Paket terakhir',render:r=>r.is_trial?'Uji coba':r.last_plan??'—'},
    {label:'Status langganan',render:r=>{const [label,tone]=customerStatus(r,now);return <span className={'ops-badge '+tone}>{label}</span>;}},
    {label:'Masa berlaku (WIB)',render:r=>+new Date(r.subscription_end)===0?'—':dateTime(r.subscription_end)},
   ]} actions={r=><div className="work-grid"><Edit title="Kelola langganan">{r.enabled&&plans.some(p=>p.active)&&<ActionForm area="admin" action="grantSubscription" keyed="requestKey" values={{tenantId:r.id,expectedEnd:new Date(r.subscription_end).toISOString(),activate:+new Date(r.subscription_end)===0}} fields={[pick('planId','Paket',plans.filter(p=>p.active).map(p=>[p.id,p.name+' · '+rupiah(p.price)]))]} button={+new Date(r.subscription_end)===0?'Aktifkan':'Perpanjang'}/>}<ActionForm area="admin" action="manageCustomer" keyed={false} values={{tenantId:r.id,enabled:!r.enabled}} button={r.enabled?'Nonaktifkan usaha':'Aktifkan usaha'}/></Edit>{r.enabled&&<Edit title="Kelola akun"><ActionForm area="admin" action="sendCustomerRecovery" keyed={false} values={{tenantId:r.id,username:r.username,action:r.password_setup_pending?'resend_setup':'reset'}} button={r.password_setup_pending?'Kirim ulang pengaturan':'Kirim tautan reset'}/><ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'request'}} fields={[t('email','Email baru',{type:'email',max:120})]} button="Minta konfirmasi email"/>{r.emailChange?.status==='pending'&&<div className="work-grid"><p>Menunggu konfirmasi {r.emailChange.email}</p><ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'resend'}} button="Kirim ulang konfirmasi"/><ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'cancel'}} button="Batalkan perubahan"/></div>}{r.emailChange?.status==='expired'&&<ActionForm area="admin" action="changeCustomerEmail" keyed={false} values={{tenantId:r.id,username:r.username,action:'resend'}} button="Kirim ulang konfirmasi"/>}</Edit>}</div>}/>

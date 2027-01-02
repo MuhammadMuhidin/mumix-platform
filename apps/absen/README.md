@@ -10,6 +10,8 @@ Test overnight shifts, concurrent submissions, lateness, overtime and employee i
 
 ## Operations and tests
 
+Self-registration is disabled by default. After SMTP is configured, an administrator can enable an email-verified 30-day trial for a new email address. Administrator-created accounts do not receive a trial. After expiry, writes are restricted until an administrator applies a paid plan.
+
 See the [approved decisions](../../PRODUCTS.md) and [VPS runbook](../../infra/README.md). Use `PRODUCT=absen` for targeted commands. Preserve the provisioned slug, original secrets and audited history. Owners can edit business details. Time zone changes are restricted after operational history exists. Expiry restricts writes while retaining authorized historical reads.
 
 PostgreSQL stores the business data. Generate PDF and Excel exports on demand. This product has no file uploads or MinIO. During a maintenance window run `(cd apps/absen && python3 -B infra/ops.py backup)` from the root. Verify the archive and rehearse [recovery](../../infra/deploy/MIGRATION-BACKUPS.md) off production.

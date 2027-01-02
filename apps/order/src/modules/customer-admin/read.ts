@@ -3,6 +3,7 @@ import {isCustomerEmail,passwordRecovery} from "@/modules/auth/recovery";
 import {deliveryStatusLabels,emailChangeStatusLabels,passwordStatusLabel} from "@/shared/password-email/recovery.mjs";
 import {pageWindow} from "@/shared/pagination";
 import {expiryWindow,monthPeriod} from "./reporting";
+import {Prisma} from "@/generated/prisma/client";
 const query=(raw:unknown)=>typeof raw==="string"?raw.trim().slice(0,100):"";
 function outletSearch(raw:unknown){
  const q=query(raw);
@@ -25,6 +26,18 @@ export function adminSummary(token:string|undefined){
   return {total,active,expiring,pending,expired,disabled,plans,revenue:revenue._sum.price??0n,month:period.month};
  });
 }
+export function signupSetting(token:string|undefined){
+ return adminTask(token,async tx=>{
+  const [row]=await tx.$queryRaw<{enabled:boolean}[]>`SELECT enabled FROM signup_settings WHERE singleton=true`;
+  if(!row)throw Error("SIGNUP_SETTINGS_MISSING");
+  return row.enabled;
+ });
+}
+export function adminTrials(token:string|undefined){
+ return adminTask(token,tx=>tx.$queryRaw<{name:string;slug:string;started_at:Date;ends_at:Date;subscription_end:Date}[]>`
+  SELECT o.name,o.slug,t.started_at,t.ends_at,o.subscription_end FROM signup_trials t
+  JOIN outlets o ON o.id=t.tenant_id ORDER BY t.started_at DESC LIMIT 50`);
+}
 export function adminCustomers(token:string|undefined,q:unknown,status:unknown,page:number,account:unknown=undefined){
  return adminTask(token,async tx=>{
   const now=new Date(),soon=expiryWindow(now);
@@ -37,10 +50,15 @@ export function adminCustomers(token:string|undefined,q:unknown,status:unknown,p
    tx.plan.findMany({where:{active:true},orderBy:planOrder})
   ]);
   const ids=outlets.flatMap(outlet=>outlet.accounts.map(account=>account.id));
+  const trials=outlets.length?await tx.$queryRaw<{tenant_id:string;ends_at:Date}[]>`
+   SELECT tenant_id,ends_at FROM signup_trials WHERE tenant_id IN (${Prisma.join(outlets.map(o=>Prisma.sql`${o.id}::uuid`))})`:[];
+  const trialByTenant=new Map(trials.map(t=>[t.tenant_id,t]));
   const statuses=await passwordRecovery.statuses(tx,ids);
   const emailChanges=await passwordRecovery.emailStatuses(tx,ids);
   return {outlets:outlets.map(outlet=>({
    ...outlet,
+   subscriptions:outlet.subscriptions.length?outlet.subscriptions:trialByTenant.has(outlet.id)
+    ?[{plan_name:trialByTenant.get(outlet.id)!.ends_at>now?"Uji coba aktif":"Uji coba berakhir"}]:[],
    accounts:outlet.accounts.map(account=>{
     const delivery=statuses.get(account.id),change=emailChanges.get(account.id);
     const passwordLabel=passwordStatusLabel(delivery,account.password_setup_pending,Boolean(account.password_updated_at));

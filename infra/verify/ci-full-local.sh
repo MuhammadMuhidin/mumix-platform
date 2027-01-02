@@ -29,17 +29,17 @@ preflight() {
   [[ -z $worktree_status ]] || {
     echo 'A clean committed checkout is required to verify the exact revision.'; return 1;
   }
-  # Native product verifiers use these fixed project names. Refuse to adopt
-  # any existing resources, including resources from an interrupted run.
+  # Fixed project names may have retained CI volumes, but no live resources.
   local project kind existing
   for project in cash-dev order-dev shared-dev; do
-    for kind in container volume network; do
+    for kind in container network; do
       case "$kind" in
         container) existing=$(docker ps -aq --filter "label=com.docker.compose.project=$project") || return 1 ;;
         *) existing=$(docker "$kind" ls -q --filter "label=com.docker.compose.project=$project") || return 1 ;;
       esac
       [[ -z $existing ]] || { echo "Existing $project $kind resources; use a disposable Docker host."; return 1; }
     done
+    ci_check_retained_volumes "$project" || return 1
   done
   for project in cash-dev-postgres cash-dev-minio cash-dev-storage-init cash-dev-frontend \
     order-dev-postgres order-dev-postgres-init order-dev-minio order-dev-storage-init \
@@ -55,7 +55,9 @@ preflight() {
     fi
   done
   for project in cash-dev_postgres_data cash-dev_minio_data order-dev_postgres_data \
-    order-dev_minio_data shared-dev_scanner_signatures; do
+    order-dev_minio_data shared-dev_scanner_signatures \
+    "$MUMIX_CI_CASH_POSTGRES_VOLUME" "$MUMIX_CI_CASH_MINIO_VOLUME" \
+    "$MUMIX_CI_ORDER_POSTGRES_VOLUME" "$MUMIX_CI_ORDER_MINIO_VOLUME" "$MUMIX_CI_SCANNER_VOLUME"; do
     if docker volume inspect "$project" >/dev/null 2>&1; then
       echo "Existing volume $project"; return 1
     fi
@@ -134,7 +136,7 @@ landing_checks() {
 
 cash_checks() {
   cd apps/cash
-  make test
+  make 'COMPOSE=COMPOSE_PROJECT_NAME=cash-dev docker compose -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml -f infra/compose.ci.yml' test
   make security
   bash ../../infra/verify/scan-source.sh cash
 }
@@ -176,7 +178,15 @@ CI_LOG_DIR=$(mktemp -d "$root/.local/ci-full-local/run.XXXXXXXX")
 : >"$CI_LOG_DIR/cleanup.log"
 CI_RUN_ID=${CI_LOG_DIR##*run.}
 CI_WORKTREE="$CI_LOG_DIR/worktree"
-export CI_LOG_DIR CI_RUN_ID CI_WORKTREE
+MUMIX_CI_VOLUME_ID=$(node -p 'require("node:crypto").randomBytes(12).toString("hex")')
+MUMIX_CI_CASH_POSTGRES_VOLUME="mumix-ci-$MUMIX_CI_VOLUME_ID-cash-postgres"
+MUMIX_CI_CASH_MINIO_VOLUME="mumix-ci-$MUMIX_CI_VOLUME_ID-cash-minio"
+MUMIX_CI_ORDER_POSTGRES_VOLUME="mumix-ci-$MUMIX_CI_VOLUME_ID-order-postgres"
+MUMIX_CI_ORDER_MINIO_VOLUME="mumix-ci-$MUMIX_CI_VOLUME_ID-order-minio"
+MUMIX_CI_SCANNER_VOLUME="mumix-ci-$MUMIX_CI_VOLUME_ID-scanner"
+export CI_LOG_DIR CI_RUN_ID CI_WORKTREE MUMIX_CI_VOLUME_ID
+export MUMIX_CI_CASH_POSTGRES_VOLUME MUMIX_CI_CASH_MINIO_VOLUME
+export MUMIX_CI_ORDER_POSTGRES_VOLUME MUMIX_CI_ORDER_MINIO_VOLUME MUMIX_CI_SCANNER_VOLUME
 export NEXT_TELEMETRY_DISABLED=1 ASTRO_TELEMETRY_DISABLED=1
 declare -A status duration
 for stage in "${stages[@]}"; do status[$stage]=NOT_RUN; duration[$stage]=0; done
@@ -204,8 +214,8 @@ finish() {
   fi
   if (( cash_started )) && [[ -f $CI_WORKTREE/apps/cash/.local/stack.env ]]; then
     (cd "$CI_WORKTREE/apps/cash" && COMPOSE_PROJECT_NAME=cash-dev docker compose \
-      -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml \
-      down --volumes --remove-orphans) >>"$CI_LOG_DIR/cleanup.log" 2>&1 || cleanup=1
+      -p cash-dev --env-file .local/stack.env -f docker-compose.yml -f docker-compose.dev.yml -f infra/compose.ci.yml \
+      down --remove-orphans) >>"$CI_LOG_DIR/cleanup.log" 2>&1 || cleanup=1
   fi
   if (( scanner_possible )); then
     (cd "$CI_WORKTREE" && bash infra/scanner/manage.sh cleanup-ci-dev) \
@@ -235,6 +245,7 @@ finish() {
   if (( cleanup )); then echo "Cleanup: FAIL ($CI_LOG_DIR/cleanup.log)" >&2; rc=1
   else echo "Cleanup: PASS ($CI_LOG_DIR/cleanup.log)"; fi
   echo "Artifacts: $CI_LOG_DIR"
+  echo "CI volume ID (retained): $MUMIX_CI_VOLUME_ID"
   exit "$rc"
 }
 trap finish EXIT
@@ -264,7 +275,10 @@ for current in "${stages[@]:1}"; do
     order|booking|kos|laundry|absen) scanner_possible=1 ;;
   esac
   stage_env=("PATH=$PATH" "HOME=$HOME" "CI_LOG_DIR=$CI_LOG_DIR" "CI_RUN_ID=$CI_RUN_ID" "CI_PRODUCT=$CI_PRODUCT"
-    "CI_WORKTREE=$CI_WORKTREE" "NEXT_TELEMETRY_DISABLED=1" "ASTRO_TELEMETRY_DISABLED=1")
+    "CI_WORKTREE=$CI_WORKTREE" "NEXT_TELEMETRY_DISABLED=1" "ASTRO_TELEMETRY_DISABLED=1"
+    "MUMIX_CI_VOLUME_ID=$MUMIX_CI_VOLUME_ID" "MUMIX_CI_CASH_POSTGRES_VOLUME=$MUMIX_CI_CASH_POSTGRES_VOLUME"
+    "MUMIX_CI_CASH_MINIO_VOLUME=$MUMIX_CI_CASH_MINIO_VOLUME" "MUMIX_CI_ORDER_POSTGRES_VOLUME=$MUMIX_CI_ORDER_POSTGRES_VOLUME"
+    "MUMIX_CI_ORDER_MINIO_VOLUME=$MUMIX_CI_ORDER_MINIO_VOLUME" "MUMIX_CI_SCANNER_VOLUME=$MUMIX_CI_SCANNER_VOLUME")
   [[ ! -v DOCKER_HOST ]] || stage_env+=("DOCKER_HOST=$DOCKER_HOST")
   [[ ! -v DOCKER_CONTEXT ]] || stage_env+=("DOCKER_CONTEXT=$DOCKER_CONTEXT")
   [[ ! -v DOCKER_CONFIG ]] || stage_env+=("DOCKER_CONFIG=$DOCKER_CONFIG")

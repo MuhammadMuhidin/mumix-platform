@@ -9,6 +9,10 @@ case "$action" in
   start-dev|cleanup-ci-dev|status-dev|logs-dev)
     project=shared-dev
     files+=(--file docker-compose.dev.yml)
+    if [[ -n ${MUMIX_CI_SCANNER_VOLUME:-} ]]; then
+      [[ ${MUMIX_CI_VOLUME_ID:-} =~ ^[a-f0-9]{24}$ &&
+         $MUMIX_CI_SCANNER_VOLUME == "mumix-ci-$MUMIX_CI_VOLUME_ID-scanner" ]] || exit 2
+    fi
     ;;
 esac
 # Serialize scanner mutations in this checkout without creating a host lock file.
@@ -42,14 +46,17 @@ owned_network() {
   [[ $(docker network inspect --format '{{.Internal}} {{index .Labels "com.docker.compose.project"}} {{index .Labels "com.docker.compose.network"}}' "$network") == "$internal $project $key" ]]
 }
 guard_resources() {
-  local network key internal
+  local network key internal volume="${project}_scanner_signatures"
+  if [[ $project == shared-dev ]]; then
+    volume=${MUMIX_CI_SCANNER_VOLUME:-$volume}
+  fi
   for key in scanner scanner_updates; do
     network="${project}_$key"
     internal=false; [[ $key != scanner ]] || internal=true
     if docker network inspect "$network" >/dev/null 2>&1; then owned_network "$network" "$internal" "$key"; fi
   done
-  if docker volume inspect "${project}_scanner_signatures" >/dev/null 2>&1; then
-    [[ $(docker volume inspect --format '{{index .Labels "com.docker.compose.project"}} {{index .Labels "com.docker.compose.volume"}}' "${project}_scanner_signatures") == "$project scanner_signatures" ]]
+  if docker volume inspect "$volume" >/dev/null 2>&1; then
+    [[ $(docker volume inspect --format '{{index .Labels "com.docker.compose.project"}} {{index .Labels "com.docker.compose.volume"}}' "$volume") == "$project scanner_signatures" ]]
   fi
   if docker container inspect "$project-scanner" >/dev/null 2>&1; then
     [[ $(docker container inspect --format '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}}' "$project-scanner") == "$project scanner" ]]
@@ -96,7 +103,7 @@ case "$action" in
     ;;
   cleanup-ci-dev)
     guard_resources
-    exec "${compose[@]}" down --volumes ;;
+    exec "${compose[@]}" down ;;
   status|status-dev) exec "${compose[@]}" ps --all ;;
   logs|logs-dev) exec "${compose[@]}" logs --tail=100 scanner ;;
   verify) guard_resources ;;

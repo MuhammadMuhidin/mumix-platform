@@ -3,6 +3,7 @@ import { adminTask } from "@/modules/auth/guards";
 import { lockCustomer } from "@/modules/customer-admin/service";
 import { platformEvent } from "@/modules/audit/service";
 import { conflict, missing } from "@/shared/errors";
+import { TRIAL_PLAN_ID } from "./trial";
 export const planInput = z.strictObject({
   id: z.uuid().optional(),
   name: z.string().trim().min(1).max(100),
@@ -18,6 +19,7 @@ export function savePlan(
 ) {
   return adminTask(token, async (tx, admin) => {
     const { id, ...fields } = input;
+    if (id?.toLowerCase() === TRIAL_PLAN_ID) throw conflict();
     const data = { ...fields, price: BigInt(fields.price) };
     const p = id
       ? await tx.plan.update({ where: { id }, data, select: { id: true } })
@@ -77,6 +79,7 @@ export function changeSubscription(
         if (prior?.ends_at.toISOString() !== input.expectedEnd)
           throw conflict();
       }
+      if (input.planId.toLowerCase() === TRIAL_PLAN_ID) throw missing();
       const plan = await tx.plan.findFirst({
         where: { id: input.planId, available: true },
       });

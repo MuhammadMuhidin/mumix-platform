@@ -1,4 +1,5 @@
 import { ScrollReveal } from './scroll-reveal.jsx';
+import Link from 'next/link';
 import SubscriptionCard from './subscription-card.jsx';
 import SubscriptionPlans from './subscription-plans.jsx';
 
@@ -72,7 +73,7 @@ function ProductPreview({ preview }) {
   );
 }
 
-export default function OperationsLanding({ product, marketing, details, plans, phone }) {
+export default function OperationsLanding({ product, marketing, details, plans, phone, signupEnabled = false }) {
   const contact = /^\d{8,15}$/.test(phone ?? '') ? 'https://wa.me/' + phone : null;
 
   return (
@@ -82,6 +83,7 @@ export default function OperationsLanding({ product, marketing, details, plans, 
           <p className="eyebrow">{marketing.eyebrow}</p>
           <h1>{marketing.title}<br /><em>{marketing.emphasis}</em></h1>
           <p>{marketing.description}</p>
+          {signupEnabled && <Link className="primary-link" href="/register">Coba gratis 30 hari</Link>}
           <div className="mumix-hero-benefits">
             {marketing.benefits.map((benefit) => <span key={benefit}>{benefit}</span>)}
           </div>

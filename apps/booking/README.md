@@ -8,6 +8,14 @@ Platform administrators manage accounts, plans, subscription and publication met
 
 An owner pause stops public requests. Expiry or limited access stops new bookings, configuration and rescheduling while allowing history, private status and existing obligations. Blocking revokes sessions and closes access including status. Keep suspension reasons and history. Never cancel reservations implicitly.
 
+## Self-registration and trial
+
+Self-registration is disabled by default. Enable it on the admin customer page after SMTP and `SMTP_OUTBOX_KEY` are configured. At `/register` a visitor verifies an email code, then sets the business name and password. Tenant, owner, 30-day trial and session are created in one transaction. Each email gets one trial, and disabling the switch stops new accounts without changing existing ones. The generated slug stays editable until publication.
+
+A trial is a self-registered tenant with no subscription. It follows the normal expiry rules. Recording a payment through renewal is labelled `Konversi uji coba` and starts after the remaining trial days.
+
+`register` is reserved. A business already published at `/register` keeps its immutable address and booking page, and self-registration cannot be enabled while it exists.
+
 ## Booking lifecycle
 
 1. Choose one service and one facility in its exclusive group. Use fixed duration, buffers, weekly hours and lead times. Evaluate half-open intervals in the business time zone and store UTC. Reject overlapping holds and conflicting blocks. Prevent deactivation of resources or services with active reservations.

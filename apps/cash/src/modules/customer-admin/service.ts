@@ -3,6 +3,7 @@ import { z } from "zod";
 import { adminTask } from "@/modules/auth/guards";
 import { recovery } from "@/modules/auth/customer-recovery";
 import { platformEvent } from "@/modules/audit/service";
+import { TRIAL_PLAN_ID } from "@/modules/subscription/trial";
 import type { Tx } from "@/shared/db";
 import { missing, conflict, Fault } from "@/shared/errors";
 import { normalizeEmail } from "@/shared/password-email/recovery.mjs";
@@ -101,6 +102,7 @@ export function adminOverview(
       }[]
     >`SELECT a.id,a.email,a.status::text,effective_subscription(t.id) AS entitlement,s.ends_at AS "endsAt" FROM accounts a JOIN tenants t ON t.owner_id=a.id LEFT JOIN subscriptions s ON s.tenant_id=t.id ORDER BY a.email LIMIT 50 OFFSET ${offset}`;
     const plans = await tx.plan.findMany({
+      where: { id: { not: TRIAL_PLAN_ID } },
       orderBy: [{ price: "asc" }, { days: "asc" }, { name: "asc" }, { id: "asc" }],
       skip: (planPage - 1) * 50,
       take: 50,

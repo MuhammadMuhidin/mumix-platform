@@ -1,6 +1,7 @@
 const privateSources = [
   '/login',
   '/login/:path*',
+  '/register',
   '/dashboard',
   '/dashboard/:path*',
   '/preview',

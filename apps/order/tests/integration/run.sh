@@ -6,7 +6,7 @@ password="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
 created=0
 cleanup_fixture(){
   if (( created )) && docker container inspect "$container" >/dev/null 2>&1; then
-    docker rm -fv "$container" >/dev/null
+    docker rm -f "$container" >/dev/null
   fi
 }
 trap cleanup_fixture EXIT
@@ -16,7 +16,12 @@ postgres_image=$(sed -nE 's/^x-postgres:[[:space:]]*&postgres[[:space:]]*"\$\{OR
   echo 'Missing or ambiguous PostgreSQL engine in docker-compose.yml' >&2
   exit 1
 }
-docker run -d --rm --name "$container" -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=order_test "$postgres_image" >/dev/null
+if docker volume inspect "$container-db" >/dev/null 2>&1; then
+  echo 'Fixture volume already exists' >&2
+  exit 1
+fi
+docker run -d --name "$container" --mount "type=volume,source=$container-db,target=/var/lib/postgresql/data" \
+  -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=order_test "$postgres_image" >/dev/null
 created=1
 ready=0
 for i in {1..45}; do
@@ -52,6 +57,7 @@ psql_test < tests/integration/identity-contract.sql
 psql_test < tests/integration/runtime-privileges-contract.sql
 psql_test < tests/integration/subscription-plan-contract.sql
 psql_test < tests/integration/notification-contract.sql
+psql_test < tests/integration/signup-trial-contract.sql
 for suite in tenant-isolation-contract.sql payment-finality-contract.sql catalog-history-contract.sql \
     received-payment-contract.sql disabled-cashier-recovery-contract.sql expired-subscription-contract.sql photo-cleanup-contract.sql; do
   run_contract "$suite"

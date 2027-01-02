@@ -2,3 +2,7 @@
 services:
   scanner:
     ports: ["127.0.0.1:53310:3310"]
+
+volumes:
+  scanner_signatures:
+    name: ${MUMIX_CI_SCANNER_VOLUME:-shared-dev_scanner_signatures}

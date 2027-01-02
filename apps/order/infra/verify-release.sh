@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 phase_product=order
 source ../../infra/verify/run-product-phases.sh
+source ../../infra/verify/ci-scope.sh
 phase_preflight() {
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == 24 ]] || { echo 'Node 24 required'; exit 1; }
 docker info >/dev/null
@@ -13,10 +14,16 @@ docker compose version
 exec 9>"${TMPDIR:-/tmp}/mumix-order-release-verify.lock"
 flock -n 9 || { echo 'Another verification is running'; exit 1; }
 filter=label=com.docker.compose.project=order-dev
-for kind in volume network; do
+for kind in network; do
   resources=$(docker "$kind" ls -q --filter "$filter")
   [[ -z "$resources" ]] || { echo "Existing order-dev $kind"; exit 1; }
 done
+if [[ -n ${MUMIX_CI_VOLUME_ID:-} ]]; then
+  ci_check_retained_volumes order-dev
+else
+  resources=$(docker volume ls -q --filter "$filter")
+  [[ -z "$resources" ]] || { echo 'Existing order-dev volume'; exit 1; }
+fi
 containers=$(docker ps -aq --filter "$filter")
 [[ -z "$containers" ]] || { echo 'Existing order-dev containers'; exit 1; }
 changes=$(git status --porcelain -- . ../../infra/verify)
@@ -69,7 +76,7 @@ bash ../../infra/verify/scan-images.sh "${images[@]}" "${SHARED_SCANNER_IMAGE:-s
 }
 phase_cleanup() {
 if [[ -f $phase_root/owned ]]; then
-  bash infra/local.sh --profile provision down --volumes --remove-orphans
+  bash infra/local.sh --profile provision down --remove-orphans
 fi
 }
 run_product_phases

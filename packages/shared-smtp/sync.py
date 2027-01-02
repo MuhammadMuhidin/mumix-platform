@@ -13,7 +13,7 @@ APPS = (
     "apps/laundry",
     "apps/absen",
 )
-FILES = ("index.mjs", "index.d.mts", "recovery.mjs", "recovery.d.mts", "message.mjs", "marks.mjs", "notification.mjs", "notification-worker.mjs", "notification-worker.d.mts")
+FILES = ("index.mjs", "index.d.mts", "recovery.mjs", "recovery.d.mts", "message.mjs", "marks.mjs", "notification.mjs", "notification-worker.mjs", "notification-worker.d.mts", "signup.mjs", "signup.d.mts")
 
 
 def main():
