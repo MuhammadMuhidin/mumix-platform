@@ -70,7 +70,7 @@ test("OTP dan bukti tahan permintaan bersamaan, penonaktifan, dan kode baru", as
     const requests = await Promise.all(Array.from({ length: 4 }, () => signup.request(first, "192.0.2.31")));
     assert.equal(requests.filter(status => status === "sent").length, 1);
     assert.equal(requests.filter(status => status === "rate_limited").length, 3);
-    await signup.deliverNext(mailer);
+    assert.equal(await signup.deliverNext(mailer), true);
     const code = message.match(/\b\d{6}\b/)?.[0];
     assert.ok(code);
     const checks = await Promise.all(Array.from({ length: 4 }, () => signup.verify({ email: first, code }, "192.0.2.31")));

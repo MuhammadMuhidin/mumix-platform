@@ -14,7 +14,7 @@
     "db:migrate": "prisma migrate deploy",
     "admin": "tsx scripts/admin.ts",
     "test:unit": "node --import tsx --test tests/unit/*.test.ts",
-    "test:integration": "node --import tsx --test --test-concurrency=1 tests/integration/*.test.ts",
+    "test:integration": "sh tests/integration/run.sh",
     "test:security": "node --import tsx --test --test-concurrency=1 tests/security/*.test.ts",
     "test:e2e": "playwright test",
     "postinstall": "prisma generate"
