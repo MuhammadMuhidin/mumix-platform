@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import test from "node:test";
 import type { PoolClient } from "pg";
-import { control, label } from "../synthetic";
+import { configureSignupTestSmtp, control, label } from "../synthetic";
 import { createSignup } from "../../src/shared/password-email/signup.mjs";
 
-test("OTP dan bukti tahan permintaan bersamaan, penonaktifan, dan kode baru", async () => {
+test("OTP dan bukti tahan permintaan bersamaan, penonaktifan, dan kode baru", async (t) => {
+  t.after(configureSignupTestSmtp());
   const pool = control();
   let pause: (() => Promise<void>) | undefined;
   const signup = createSignup<PoolClient, string>({

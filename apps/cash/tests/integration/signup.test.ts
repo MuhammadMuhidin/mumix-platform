@@ -7,8 +7,10 @@ import { changeSubscription, savePlan } from "../../src/modules/subscription/ser
 import { adminCustomers, adminPlans, subscriptionChoices } from "../../src/modules/customer-admin/read-model";
 import { changeSignupSetting, signupAvailable, signupSetting } from "../../src/modules/customer-admin/signup-settings";
 import { TRIAL_PLAN_ID } from "../../src/modules/subscription/trial";
+import { configureSignupTestSmtp } from "../synthetic";
 
-test("pendaftaran OTP membuat trial, kedaluwarsa membatasi penulisan, dan admin memperpanjang", async () => {
+test("pendaftaran OTP membuat trial, kedaluwarsa membatasi penulisan, dan admin memperpanjang", async (t) => {
+  t.after(configureSignupTestSmtp());
   const pool = control();
   const email = `${label()}@example.test`;
   const password = "synthetic signup password 123";

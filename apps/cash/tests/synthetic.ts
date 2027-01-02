@@ -16,6 +16,26 @@ function localPool(variable: 'TEST_DATABASE_URL' | 'CONTROL_DATABASE_URL', usern
 }
 export const operator = () => localPool('TEST_DATABASE_URL', 'cash_migrator');
 export const control = () => localPool('CONTROL_DATABASE_URL', 'cash_control');
+export function configureSignupTestSmtp() {
+  if (process.env.TEST_FIXTURES !== "synthetic-local") throw Error("SMTP fixture hanya untuk pengujian sintetis.");
+  const values = {
+    SMTP_HOST: "smtp.example.test",
+    SMTP_PORT: "587",
+    SMTP_SECURE: "false",
+    SMTP_REQUIRE_TLS: "true",
+    SMTP_USER: "sender@example.test",
+    SMTP_FROM_EMAIL: "sender@example.test",
+    SMTP_PASSWORD: "synthetic-only",
+  };
+  const previous = Object.fromEntries(Object.keys(values).map(key => [key, process.env[key]]));
+  Object.assign(process.env, values);
+  return () => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+}
 export async function syntheticAdmin() {
   const pool = operator();
   const email = "admin-" + label() + "@example.invalid";

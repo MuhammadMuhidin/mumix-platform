@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { control, label } from "../fixtures";
+import { configureSignupTestSmtp } from "../synthetic";
 import { signup } from "../../src/modules/auth/signup";
 
-test("permintaan dan penggunaan OTP bersamaan hanya membuat satu akun", async () => {
+test("permintaan dan penggunaan OTP bersamaan hanya membuat satu akun", async (t) => {
+  t.after(configureSignupTestSmtp());
   const pool = control();
   const email = `${label()}@example.test`;
   let message = "";
