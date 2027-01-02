@@ -1,4 +1,6 @@
+import os
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -76,6 +78,34 @@ class LocalCiScopeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("Unknown CI product: unknown", result.stderr)
 
-
+    def test_retained_volumes_are_checked_without_accepting_other_resources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            docker = Path(directory) / "docker"
+            docker.write_text(
+                '#!/bin/sh\n'
+                'if [ "$2" = ls ]; then printf "%s\\n" "$VOLUMES"; '
+                'elif [ "$2" = inspect ]; then printf "%s\\n" "$OWNER"; '
+                'else exit 2; fi\n'
+            )
+            docker.chmod(0o755)
+            env = dict(os.environ, PATH=f"{directory}:{os.environ['PATH']}")
+            command = [
+                "bash", "-c",
+                'source infra/verify/ci-scope.sh; ci_check_retained_volumes cash-dev',
+            ]
+            retained = "mumix-ci-0123456789abcdef01234567-cash-postgres"
+            for volumes, owner, expected in (
+                ("", "", 0),
+                (retained, "cash-dev", 0),
+                ("cash-dev_postgres_data", "cash-dev", 1),
+                (retained, "order-dev", 1),
+                ("mumix-ci-0123456789abcdef01234567-order-postgres", "cash-dev", 1),
+            ):
+                with self.subTest(volumes=volumes, owner=owner):
+                    result = subprocess.run(
+                        command, cwd=ROOT, env=dict(env, VOLUMES=volumes, OWNER=owner),
+                        text=True, capture_output=True, check=False,
+                    )
+                    self.assertEqual(result.returncode, expected, result.stderr)
 if __name__ == "__main__":
     unittest.main()

@@ -143,7 +143,7 @@ image_list=$(dc --profile provision config --images | sort -u)
 mapfile -t images <<<"$image_list"
 [[ ${#images[@]} -eq 4 ]]
 bash ../../infra/verify/scan-images.sh "${images[@]}" "${SHARED_SCANNER_IMAGE:-shared-scanner:20261217-shared1}"
-dc --profile provision down --volumes --remove-orphans
+dc --profile provision down --remove-orphans
 rm -f "$phase_root/owned"
 # Only successful gates produce an attestation for the exact checkout.
 python3 - "$revision" "$RELEASE_E2E" <<'PY'
@@ -162,7 +162,7 @@ echo 'Manual acceptance/security/restore gates are still required.'
 phase_cleanup() {
 if [[ -f $phase_root/owned ]]; then
   load_booking || return 1
-  dc --profile provision down --volumes --remove-orphans
+  dc --profile provision down --remove-orphans
 fi
 }
 run_product_phases

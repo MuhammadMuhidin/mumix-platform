@@ -1,0 +1,5 @@
+volumes:
+  postgres_data:
+    name: ${MUMIX_CI_ORDER_POSTGRES_VOLUME:?}
+  minio_data:
+    name: ${MUMIX_CI_ORDER_MINIO_VOLUME:?}
