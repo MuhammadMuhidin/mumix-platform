@@ -1,3 +1,4 @@
+// Signup yields to other due mail, so run this suite before unrelated queue fixtures.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac,randomBytes,randomUUID} from 'node:crypto';
@@ -10,6 +11,7 @@ Object.assign(process.env,{
  SMTP_HOST:'smtp.example.test',SMTP_PORT:'465',SMTP_SECURE:'true',SMTP_REQUIRE_TLS:'true',SMTP_USER:'noreply@example.test',SMTP_FROM_EMAIL:'noreply@example.test',SMTP_PASSWORD:'synthetic-fixture',
 });
 const {signup,onTrial}=await import('../../src/server/signup.mjs');
+const {notificationWorker}=await import('../../src/server/recovery.mjs');
 const {adminCommand,adminList,adminSubscriptionHistory}=await import('../../src/server/admin.mjs');
 const {login,session,hashPassword}=await import('../../src/server/auth.mjs');
 const {publicCatalog}=await import('../../src/server/public.mjs');
@@ -32,7 +34,7 @@ async function codeFor(email){
  await database.query("UPDATE notification_outbox SET status='expired' WHERE scope_id=ANY($1::uuid[]) AND status='queued'",[ownedTenants]);
  assert.equal(await signup.request(email,'untrusted-proxy'),'sent');
  let message;
- for(let i=0;i<10&&message?.to!==email;i++)await signup.deliverNext({send:async value=>{message=value;}});
+ assert.equal(await signup.deliverNext({send:async value=>{message=value;}}),true);
  assert.equal(message?.to,email);
  return message.text.match(/\d{6}/)[0];
 }
@@ -53,6 +55,21 @@ test('the disabled-by-default switch is admin controlled and gates signup',async
  finally{process.env.SMTP_HOST=host;}
  await adminCommand(actor,{action:'set_signup',enabled:true});
  assert.equal((await adminList()).signupEnabled,true);
+});
+
+test('signup delivery yields to due notifications',async()=>{
+ const email=address();
+ assert.equal(await signup.request(email,'untrusted-proxy'),'sent');
+ await database.query("SELECT enqueue_system_notification('account.password-updated','account',$1::uuid,$2)",[randomUUID(),randomUUID()]);
+ const unexpected=[];
+ const mailer={send:async value=>{unexpected.push(value);}};
+ assert.equal(await signup.deliverNext(mailer),false);
+ assert.equal(await notificationWorker.deliverNext(mailer),true);
+ assert.deepEqual(unexpected,[]);
+ let message;
+ assert.equal(await signup.deliverNext({send:async value=>{message=value;}}),true);
+ assert.equal(message?.to,email);
+ assert.equal((await signup.verify({email,code:message.text.match(/\d{6}/)[0]},'untrusted-proxy')).status,'verified');
 });
 
 test('concurrent completion creates one private trial; renewal keeps the remaining days',async()=>{
