@@ -47,8 +47,9 @@ test('public landing and login validation',async({page})=>{await page.goto('/');
 test('unknown tenant and private token do not disclose records',async({request})=>{const p=await request.get('/api/public/not-a-real-tenant');expect(p.status()).toBe(404);const t=await request.get('/api/status/'+'a'.repeat(43));expect(t.status()).toBe(404);});
 test('login links to the forgot form and requests return generic feedback',async({page})=>{
  await page.goto('/login');
- const [field,link,button]=await Promise.all([page.getByLabel('Kata sandi',{exact:true}).boundingBox(),
-  page.getByRole('link',{name:'Lupa kata sandi?'}).boundingBox(),page.getByRole('button',{name:'Masuk',exact:true}).boundingBox()]);
+ const fieldLocator=page.getByLabel('Kata sandi',{exact:true}),linkLocator=page.getByRole('link',{name:'Lupa kata sandi?'}),buttonLocator=page.getByRole('button',{name:'Masuk',exact:true});
+ await Promise.all([expect(fieldLocator).toBeVisible(),expect(linkLocator).toBeVisible(),expect(buttonLocator).toBeVisible()]);
+ const [field,link,button]=await Promise.all([fieldLocator.boundingBox(),linkLocator.boundingBox(),buttonLocator.boundingBox()]);
  expect(field&&link&&button&&field.y<link.y&&link.y<button.y).toBe(true);
  await page.getByRole('link',{name:'Lupa kata sandi?'}).click();
  await expect(page.getByRole('heading',{name:'Lupa kata sandi'})).toBeVisible();
@@ -229,10 +230,15 @@ for(const width of [320,390,768,1440])test('authenticated admin sections and acc
  await openAdmin(page);
  await expect(page.locator('.booking-admin-customers .mumix-record-toolbar')).toBeVisible();
  if(width===320){
-  const first=await page.locator('.booking-admin-customers .booking-work-stats article').first().boundingBox();
-  const last=await page.locator('.booking-admin-customers .booking-work-stats article').last().boundingBox();
+  const stats=page.locator('.booking-admin-customers .booking-work-stats article');
+  const count=await stats.count();
+  expect(count).toBeGreaterThan(0);
+  const first=await stats.first().boundingBox();
+  const last=await stats.last().boundingBox();
   const filter=await page.getByRole('combobox',{name:'Status akun',exact:true}).boundingBox();
-  expect(last.width).toBeGreaterThan(first.width);
+  expect(first).not.toBeNull();expect(last).not.toBeNull();expect(filter).not.toBeNull();
+  if(count%2===1)expect(last.width).toBeGreaterThan(first.width);
+  else expect(last.width).toBeCloseTo(first.width,0);
   expect(filter.width).toBeGreaterThan(200);
  }
  if(width===320||width===1440)await page.screenshot({path:test.info().outputPath('admin-customers-'+width+'.png'),fullPage:true,animations:'disabled'});
