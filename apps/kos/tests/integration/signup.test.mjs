@@ -34,10 +34,12 @@ test('trial signup is atomic, isolated, expires read-only and can be renewed',as
  const email=randomUUID()+'@example.invalid';
  const ip=`2001:db8:${randomBytes(2).toString('hex')}:${randomBytes(2).toString('hex')}::1`;
  let tenantId;
+ let createdAdmin=false;
  let {rows:[admin]}=await seed.query("SELECT id FROM accounts WHERE role='ADMIN'");
  if(!admin){
   const {rows}=await seed.query("INSERT INTO accounts(id,username,password_hash,role,must_change_password) VALUES($1,$2,'synthetic','ADMIN',false) RETURNING id",[randomUUID(),randomUUID()+'@example.invalid']);
   admin=rows[0];
+  createdAdmin=true;
  }
  await seed.query("INSERT INTO sessions(token_hash,account_id,expires_at) VALUES($1,$2,clock_timestamp()+interval '1 hour')",[createHash('sha256').update(adminToken).digest('hex'),admin.id]);
  assert.equal(await signupEnabled(),false);
@@ -106,5 +108,12 @@ test('trial signup is atomic, isolated, expires read-only and can be renewed',as
   await db('control').query(`UPDATE signup_outbox SET status='expired',payload=NULL,claim_id=NULL,lease_until=NULL,updated_at=clock_timestamp()
    WHERE email_hash=$1 AND status IN ('queued','processing')`,[emailHash]);
   await changeSignupSetting(adminToken,{enabled:false});
+  await seed.query('DELETE FROM sessions WHERE token_hash=$1',[createHash('sha256').update(adminToken).digest('hex')]);
+  if(createdAdmin){
+   await seed.query('DELETE FROM platform_audit WHERE actor_id=$1',[admin.id]);
+   await seed.query('DELETE FROM subscriptions WHERE admin_id=$1',[admin.id]);
+   await seed.query('DELETE FROM sessions WHERE account_id=$1',[admin.id]);
+   await seed.query('DELETE FROM accounts WHERE id=$1',[admin.id]);
+  }
  }
 });
