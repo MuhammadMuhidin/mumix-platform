@@ -1,3 +1,8 @@
+services:
+  postgres-init:
+    tmpfs:
+      - /var/lib/postgresql/data
+
 volumes:
   postgres_data:
     name: ${MUMIX_CI_ORDER_POSTGRES_VOLUME:?}
